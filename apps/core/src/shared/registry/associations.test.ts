@@ -12,7 +12,7 @@ import {
   useAssociationStore,
 } from "./associations";
 import { useAddonStore } from "../store/addonStore";
-import { APP_REGISTRY } from "./registry";
+import { APP_REGISTRY } from "../../manifest";
 import { DOTFILE_KEYS } from "../../lib/prefs";
 import { allOpenerCandidates, openerName } from "./associations";
 import { syncLinuxLaunchers } from "../../modules/linux-windows/launchers";

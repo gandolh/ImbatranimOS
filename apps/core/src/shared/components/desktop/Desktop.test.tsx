@@ -2,7 +2,7 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
-import type { AppConfig } from "../../registry/registry";
+import type { AppConfig } from "../../../contract";
 import { useNotificationStore } from "../../store/notificationStore";
 
 const ctl = vi.hoisted(() => ({ apps: [] as AppConfig[] }));

@@ -4,7 +4,7 @@ import { Search } from "lucide-react";
 import { cn } from "@imbatranim/ui";
 import { topVisibleWindowId, useWindowStore, type WorkspaceId } from "../../store/windowStore";
 import { usePaletteStore } from "../../store/paletteStore";
-import { APP_REGISTRY } from "../../registry/registry";
+import { APP_REGISTRY } from "../../../manifest";
 import { openApp } from "../../intents/openApp";
 import { Logo } from "../brand/Logo";
 import { Tray } from "./Tray";

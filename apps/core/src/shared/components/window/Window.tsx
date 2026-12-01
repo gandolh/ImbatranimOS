@@ -3,7 +3,7 @@ import { m, AnimatePresence, useReducedMotion } from "framer-motion";
 import { createPortal } from "react-dom";
 import { Minus, Square, X, Copy } from "lucide-react";
 import { cn } from "@imbatranim/ui";
-import { APP_REGISTRY } from "../../registry/registry";
+import { APP_REGISTRY } from "../../../manifest";
 import { useRegistryVersion } from "../../registry/marketplace";
 import {
   useWindowStore,

@@ -1,5 +1,5 @@
-import { APP_REGISTRY } from "./registry";
-import type { AppConfig } from "./registry";
+import { APP_REGISTRY } from "../../manifest";
+import type { AppConfig } from "../../contract";
 import { useAddonStore } from "../store/addonStore";
 import { useRegistryVersion } from "./marketplace";
 

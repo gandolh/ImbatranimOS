@@ -1,7 +1,7 @@
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import { prefsStorage } from "../../lib/prefs";
-import { APP_REGISTRY } from "./registry";
+import { APP_REGISTRY } from "../../manifest";
 import { useAddonStore } from "../store/addonStore";
 import { NON_DISABLEABLE } from "./enabledApps";
 import { linuxAppsOpening, linuxOpenedKeys } from "../../modules/linux-windows/launchers";

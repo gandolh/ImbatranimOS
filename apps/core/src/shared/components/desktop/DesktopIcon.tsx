@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { m } from "framer-motion";
 import { cn } from "@imbatranim/ui";
-import type { AppConfig } from "../../registry/registry";
+import type { AppConfig } from "../../../contract";
 import { ICON_HEIGHT, ICON_WIDTH, clampToDesktop } from "./layoutIcons";
 
 type DesktopIconProps = {

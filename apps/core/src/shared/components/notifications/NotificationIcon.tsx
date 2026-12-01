@@ -1,4 +1,4 @@
-import { APP_REGISTRY } from "../../registry/registry";
+import { APP_REGISTRY } from "../../../manifest";
 import { cn } from "@imbatranim/ui";
 import { LevelIcon } from "./LevelIcon";
 import { levelColorClass } from "./levelStyle";

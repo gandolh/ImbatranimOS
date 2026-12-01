@@ -9,7 +9,7 @@ const { focusIntoWindowSoon, openApp } = vi.hoisted(() => ({
 }));
 vi.mock("../window/focusIntoWindow", () => ({ focusIntoWindowSoon }));
 vi.mock("../../intents/openApp", () => ({ openApp }));
-vi.mock("../../registry/registry", () => ({ APP_REGISTRY: [] }));
+vi.mock("../../../manifest", () => ({ APP_REGISTRY: [] }));
 vi.mock("./Tray", () => ({ Tray: () => null }));
 vi.mock("./WorkspacePips", () => ({ WorkspacePips: () => null }));
 vi.mock("../brand/Logo", () => ({ Logo: () => null }));

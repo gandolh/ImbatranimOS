@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useWindowStore } from "../../store/windowStore";
 import { isShellSuspended } from "../../../modules/auth/store/authStore";
-import { APP_REGISTRY } from "../../registry/registry";
+import { APP_REGISTRY } from "../../../manifest";
 import { useDocumentedShortcuts } from "../../hooks/useRegisteredHotkeys";
 import { cn } from "@imbatranim/ui";
 import { focusIntoWindowSoon } from "../window/focusIntoWindow";

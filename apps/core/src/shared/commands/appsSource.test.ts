@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const { focusIntoWindowSoon } = vi.hoisted(() => ({ focusIntoWindowSoon: vi.fn() }));
 vi.mock("../components/window/focusIntoWindow", () => ({ focusIntoWindowSoon }));
-vi.mock("../registry/registry", () => ({
+vi.mock("../../manifest", () => ({
   APP_REGISTRY: [
     {
       id: "terminal",

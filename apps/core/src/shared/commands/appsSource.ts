@@ -1,4 +1,4 @@
-import { APP_REGISTRY } from "../registry/registry";
+import { APP_REGISTRY } from "../../manifest";
 import { getEnabledApps } from "../registry/enabledApps";
 import { useWindowStore } from "../store/windowStore";
 import { focusIntoWindowSoon } from "../components/window/focusIntoWindow";

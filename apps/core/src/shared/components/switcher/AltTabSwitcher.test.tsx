@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const { focusIntoWindowSoon } = vi.hoisted(() => ({ focusIntoWindowSoon: vi.fn() }));
 vi.mock("../window/focusIntoWindow", () => ({ focusIntoWindowSoon }));
-vi.mock("../../registry/registry", () => ({ APP_REGISTRY: [] }));
+vi.mock("../../../manifest", () => ({ APP_REGISTRY: [] }));
 
 import { useWindowStore, type WindowInstance } from "../../store/windowStore";
 import { useAuthStore } from "../../../modules/auth/store/authStore";

@@ -23,7 +23,7 @@ import { useSoundStore } from "../shared/store/soundStore";
 import { useIntentStore } from "../shared/store/intentStore";
 import { isTopWindow, useWindowStore, WINDOW_STATE_MAX } from "../shared/store/windowStore";
 import { openApp } from "../shared/intents/openApp";
-import { APP_REGISTRY } from "../shared/registry/registry";
+import { APP_REGISTRY } from "../manifest";
 import { focusIntoWindowSoon } from "../shared/components/window/focusIntoWindow";
 import { isShellSuspended } from "../modules/auth/store/authStore";
 import { useShortcutStore } from "../shared/hooks/shortcutRegistry";

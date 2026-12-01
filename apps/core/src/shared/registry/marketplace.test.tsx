@@ -7,7 +7,7 @@ import { readdirSync, readFileSync } from "fs";
 import { join } from "path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { FileText, Gamepad2, Package } from "lucide-react";
-import { APP_REGISTRY } from "./registry";
+import { APP_REGISTRY } from "../../manifest";
 import {
   MARKETPLACE_ICON_NAMES,
   descriptorIdOf,

@@ -4,7 +4,7 @@ import { m, useReducedMotion } from "framer-motion";
 import { History, Lock, LogOut, Search, Trash2 } from "lucide-react";
 import { cn } from "@imbatranim/ui";
 import { useEnabledApps } from "../../registry/enabledApps";
-import type { AppConfig } from "../../registry/registry";
+import type { AppConfig } from "../../../contract";
 import { activateItem, searchAllSources, type CommandItem } from "../../commands/CommandSourcesRegistry";
 import { rankApps } from "../../commands/coreSources";
 import { useStartPinsStore } from "../../store/startPinsStore";

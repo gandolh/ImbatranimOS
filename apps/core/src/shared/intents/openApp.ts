@@ -1,7 +1,7 @@
 import { useWindowStore } from "../store/windowStore";
 import { recordRecentFile } from "../../lib/recentFiles";
 import { useIntentStore } from "../store/intentStore";
-import { APP_REGISTRY } from "../registry/registry";
+import { APP_REGISTRY } from "../../manifest";
 import { NON_DISABLEABLE } from "../registry/enabledApps";
 import { useAddonStore } from "../store/addonStore";
 import { isLinuxLauncher, launchLinuxApp } from "../../modules/linux-windows/launchers";

@@ -2,7 +2,8 @@ import { Suspense, lazy, memo, useCallback, useEffect, useMemo, useState } from 
 import { useShallow } from "zustand/shallow";
 import { topVisibleWindowId, useWindowStore } from "../../store/windowStore";
 import { Window } from "./Window";
-import { APP_REGISTRY, type AppConfig } from "../../registry/registry";
+import { APP_REGISTRY } from "../../../manifest";
+import type { AppConfig } from "../../../contract";
 import { SystemProvider } from "@imbatranim/ui";
 import { createSystemHandle } from "../../../system/createSystemHandle";
 import { AppErrorBoundary } from "./AppErrorBoundary";

@@ -14,7 +14,7 @@ const { registry, chunk } = vi.hoisted(() => ({
   registry: [] as unknown[],
   chunk: { gate: null as Gate | null },
 }));
-vi.mock("../../registry/registry", () => ({ APP_REGISTRY: registry }));
+vi.mock("../../../manifest", () => ({ APP_REGISTRY: registry }));
 vi.mock("../../registry/marketplace", () => ({ useRegistryVersion: () => 0 }));
 
 import { useWindowStore } from "../../store/windowStore";

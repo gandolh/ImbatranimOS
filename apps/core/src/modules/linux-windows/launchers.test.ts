@@ -14,7 +14,7 @@ const {
   linuxAppsOpening,
   linuxOpenedKeys,
 } = await import("./launchers");
-const { APP_REGISTRY } = await import("../../shared/registry/registry");
+const { APP_REGISTRY } = await import("../../manifest");
 const { openApp } = await import("../../shared/intents/openApp");
 const { useWindowStore } = await import("../../shared/store/windowStore");
 

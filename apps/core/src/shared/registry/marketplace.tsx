@@ -33,7 +33,8 @@ import {
 import { api } from "../../lib/axios";
 import { pruneKitStyles } from "../../modules/marketplace/kitStyles";
 import { preloadKitApp } from "../../modules/marketplace/kitPreload";
-import { APP_REGISTRY, type AppConfig } from "./registry";
+import { APP_REGISTRY } from "../../manifest";
+import type { AppConfig } from "../../contract";
 
 /**
  * The second registry beside `manifest.ts`: apps installed from

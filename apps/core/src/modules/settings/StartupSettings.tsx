@@ -1,7 +1,7 @@
 import { ArrowDown, ArrowUp, Camera, RotateCcw } from "lucide-react";
 import { Button, Checkbox } from "../../shared/components/ui";
 import { cn } from "@imbatranim/ui";
-import { APP_REGISTRY } from "../../shared/registry/registry";
+import { APP_REGISTRY } from "../../manifest";
 import { NON_DISABLEABLE } from "../../shared/registry/enabledApps";
 import { useAddonStore } from "../../shared/store/addonStore";
 import { useStartupStore } from "../../shared/store/startupStore";

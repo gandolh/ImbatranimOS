@@ -3,7 +3,7 @@ import { Taskbar } from "./shared/components/taskbar";
 import { Desktop } from "./shared/components/desktop";
 import { useCurrentWallpaper } from "./shared/store/wallpaperStore";
 import { setMinSizeResolver, useWindowStore } from "./shared/store/windowStore";
-import { APP_REGISTRY } from "./shared/registry/registry";
+import { APP_REGISTRY } from "./manifest";
 import { usePaletteStore } from "./shared/store/paletteStore";
 import { useAppearanceStore, applyAppearance, watchSystemMode } from "./shared/store/appearanceStore";
 import { ToastHost } from "./shared/components/notifications";

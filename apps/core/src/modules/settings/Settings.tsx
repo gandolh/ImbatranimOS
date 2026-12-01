@@ -14,7 +14,7 @@ import {
 } from "lucide-react";
 import { useSystem } from "@imbatranim/ui";
 import { Checkbox } from "../../shared/components/ui";
-import { APP_REGISTRY } from "../../shared/registry/registry";
+import { APP_REGISTRY } from "../../manifest";
 import { NON_DISABLEABLE } from "../../shared/registry/enabledApps";
 import { useAddonStore } from "../../shared/store/addonStore";
 import { ShortcutList } from "../../shared/components/shortcuts/ShortcutsOverlay";

@@ -82,8 +82,6 @@ describe("a click on a notification", () => {
     expect(sent).toEqual([{ type: "notification_action", id: 4, key: "default" }]);
     expect(focusWindow).toHaveBeenCalledWith("w1");
     expect(showWindow).toHaveBeenCalledWith("w1");
-    // The app answers by closing it, so the tab says nothing more, and a
-    // second click does nothing.
     const item = store().notifications[0];
     store().remove(item.id);
     expect(activateNotification(item)).toBe(true);

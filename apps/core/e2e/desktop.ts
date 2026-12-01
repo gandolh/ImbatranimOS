@@ -1,6 +1,5 @@
 import { expect, type APIRequestContext, type Locator, type Page } from "@playwright/test";
 
-/** The appearance dotfile's key (appearanceStore.ts). */
 export const APPEARANCE_KEY = "imbatranimos:appearance";
 
 export type Look = { theme: "apricot" | "classic"; mode: "light" | "dark" };
@@ -12,11 +11,6 @@ export const LOOKS: Record<string, Look> = {
   "classic-dark": { theme: "classic", mode: "dark" },
 };
 
-/**
- * Saves a theme and mode for the dev account, with the default accents, the
- * way the store writes them. Load the page after it: the desktop reads the
- * dotfile when it starts.
- */
 export async function setLook(api: APIRequestContext, look: Look): Promise<void> {
   const state = {
     theme: look.theme,
@@ -30,7 +24,6 @@ export async function setLook(api: APIRequestContext, look: Look): Promise<void>
   expect(res.ok(), "the appearance was saved").toBe(true);
 }
 
-/** The desktop, signed in, with the taskbar drawn and the fonts loaded. */
 export async function openDesktop(page: Page): Promise<void> {
   await page.goto("/");
   await expect(page.getByTestId("taskbar")).toBeVisible();
@@ -52,7 +45,6 @@ export async function openStart(page: Page): Promise<Locator> {
   return menu;
 }
 
-/** Opens an app through Start's search, the way a person would. */
 export async function openFromStart(page: Page, name: string): Promise<Locator> {
   const menu = await openStart(page);
   await menu.getByRole("searchbox", { name: "Search apps and files" }).fill(name);
@@ -60,7 +52,6 @@ export async function openFromStart(page: Page, name: string): Promise<Locator> 
   await page.keyboard.press("Enter");
   const win = page.locator(`[data-window-id]`).filter({ hasText: name }).last();
   await expect(win).toBeVisible();
-  // A lazy app shows "Loading…" until its code arrives.
   await expect(win.getByText("Loading…")).toHaveCount(0, { timeout: 15_000 });
   return win;
 }
@@ -71,11 +62,6 @@ export async function closeWindows(page: Page): Promise<void> {
   }
 }
 
-/**
- * The focus ring of the focused element: its width, and its contrast against
- * the surface it is drawn on. A Tailwind ring is a box-shadow with a spread
- * and no blur; an outline counts too.
- */
 export async function focusRing(page: Page): Promise<{ width: number; contrast: number; on: string }> {
   return page.evaluate(() => {
     const el = document.activeElement as HTMLElement | null;
@@ -102,8 +88,6 @@ export async function focusRing(page: Page): Promise<{ width: number; contrast: 
       ring = { width: parseFloat(cs.outlineWidth), color: cs.outlineColor, inset: parseFloat(cs.outlineOffset) < 0 };
     }
     if (!ring) return { width: 0, contrast: 0, on: "" };
-    // The surface the ring is drawn on: the element's own fill for an inset
-    // ring, else what is behind it. Translucent fills are blended down.
     const layers: [number, number, number, number][] = [];
     for (let n: HTMLElement | null = ring.inset ? el : el.parentElement; n; n = n.parentElement) {
       const bg = parse(getComputedStyle(n).backgroundColor);
@@ -126,7 +110,6 @@ export async function focusRing(page: Page): Promise<{ width: number; contrast: 
   });
 }
 
-/** Every box of `selector` that leaves the viewport sideways, by its text. */
 export async function outsideViewport(page: Page, selector: string): Promise<string[]> {
   return page.evaluate((sel) => {
     const width = document.documentElement.clientWidth;

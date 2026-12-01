@@ -48,7 +48,6 @@ export function openOrAdvance(state: SwitcherState | null, orderedIds: string[],
   if (state === null) {
     if (orderedIds.length === 0) return null;
     if (orderedIds.length === 1) return { ids: orderedIds, index: 0 };
-    // Opening backwards (alt+shift+tab first press) starts at the far end.
     const index = dir === 1 ? 1 : orderedIds.length - 1;
     return { ids: orderedIds, index };
   }

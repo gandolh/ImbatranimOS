@@ -1,11 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { openDesktop, openStart } from "./desktop";
 
-/**
- * What Start shows without a scroll, at each size the board measured: A-Z rows
- * whole, pins, recent files, the foot band and the clock. The counts print
- * for the outcome note; the foot band and the clock must be in view.
- */
 test("Start's first screen", async ({ page }, info) => {
   await openDesktop(page);
   const menu = await openStart(page);
@@ -13,7 +8,6 @@ test("Start's first screen", async ({ page }, info) => {
   const counts = await menu.evaluate((root) => {
     const view = { top: 0, left: 0, right: window.innerWidth, bottom: window.innerHeight };
     const bar = document.querySelector("[data-testid='taskbar']")?.getBoundingClientRect();
-    /** Whole inside the viewport, above the taskbar, and inside every clipping box around it. */
     const whole = (el: Element) => {
       const r = el.getBoundingClientRect();
       if (r.width === 0 || r.top < view.top - 0.5 || r.bottom > (bar?.top ?? view.bottom) + 0.5) return false;

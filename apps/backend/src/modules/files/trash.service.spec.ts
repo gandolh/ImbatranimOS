@@ -5,15 +5,6 @@ import { join } from "path";
 import { FilesService } from "./files.service";
 import { TRASH_DIR, TrashService } from "./trash.service";
 
-/**
- * Real files in a real temp home, mirroring FilesService's own test style.
- *
- * The adversarial cases are the point: restore reads an ORIGINAL PATH out of a
- * `.trashinfo` file, and that file is ordinary content inside the user's home
- * — writable through the normal files API, and present in any archive a user
- * might extract. If restore trusted it, it would be a write-anywhere
- * primitive.
- */
 describe("TrashService", () => {
   let home: string;
   let files: FilesService;
@@ -98,23 +89,16 @@ describe("TrashService", () => {
     expect(await trash.list()).toHaveLength(0);
   });
 
-  // ── adversarial ────────────────────────────────────────────────────────────
-
   it("refuses a .trashinfo whose Path traverses out of the home root", async () => {
     const { id } = await trash.trash("Documents/a.txt");
     await fs.writeFile(infoPath(id), "[Trash Info]\nPath=../../../../etc/passwd\nDeletionDate=2026-01-01T00:00:00Z\n");
     await expect(trash.restore(id)).rejects.toThrow();
-    // The payload must still be sitting in the trash, not written anywhere.
     expect(await fs.lstat(filesPath(id))).toBeTruthy();
   });
 
   it("refuses a .trashinfo with an absolute Path", async () => {
     const { id } = await trash.trash("Documents/a.txt");
     await fs.writeFile(infoPath(id), "[Trash Info]\nPath=/etc/cron.d/evil\nDeletionDate=2026-01-01T00:00:00Z\n");
-    // resolveSafe strips leading separators, so an absolute Path is treated as
-    // relative to the home root. Restore therefore succeeds, but lands INSIDE
-    // the jail — the attack produces a junk file in the user's home, not a
-    // write to /etc.
     const { path } = await trash.restore(id);
     expect(path).toBe("etc/cron.d/evil");
     expect(await fs.lstat(join(home, "etc", "cron.d", "evil"))).toBeTruthy();
@@ -169,10 +153,6 @@ describe("notes root honours NOTES_DIR", () => {
   });
 
   it("reads and writes notes under NOTES_DIR, not <cwd>/data/notes", async () => {
-    // Regression: the notes root was hardcoded to resolve(cwd, 'data/notes'),
-    // so in the container it landed in the image's writable layer at
-    // /app/data/notes while the volume was /home/imbatranim — every note was
-    // lost when the container was recreated.
     const files = new FilesService();
     await fs.writeFile(join(dir, "note.md"), "# hi\n");
     const entries = await files.list("notes", "");
@@ -217,8 +197,6 @@ describe("FilesService.dirSize", () => {
   });
 
   it("never follows a symlink out of the jail", async () => {
-    // A symlink to /etc must contribute nothing, or the walk both leaves the
-    // jail and reports sizes the user cannot see.
     await fs.mkdir(join(home, "d"));
     await fs.writeFile(join(home, "d", "real.txt"), "a".repeat(10));
     await fs.symlink("/etc", join(home, "d", "escape"));

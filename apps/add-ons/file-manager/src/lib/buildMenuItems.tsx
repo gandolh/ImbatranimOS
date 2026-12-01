@@ -27,19 +27,10 @@ import { newFileOpener, type NewFileKind } from "./newFileTemplates";
 import { archiveKind } from "./archiveView";
 
 export type BuildMenuItemsCtx = {
-  /** The right-clicked entry, or null for the empty-background menu. */
   entry: FsEntry | null;
   root: string;
-  /** The handle's association registry — menus resolve labels against it. */
   assoc: Associations;
-  /** Whether the clipboard holds something (gates the Paste item). */
   hasClipboard: boolean;
-  /**
-   * How many entries the row verbs will act on: 1 for a lone row,
-   * the selection size when the clicked row is part of a multi-selection. The
-   * labels say so — "Copy 3 items" — because a Copy that silently takes four
-   * more files than the one you right-clicked is a trap.
-   */
   verbCount?: number;
   onOpen: (entry: FsEntry) => void;
   onDownload: (entry: FsEntry) => void;
@@ -54,40 +45,18 @@ export type BuildMenuItemsCtx = {
   onUpload: () => void;
   onPaste: () => void;
   onRefresh: () => void;
-  /** Show the "Open with" chooser for this entry. */
   onOpenWith: (entry: FsEntry) => void;
-  /** Extract an archive file, or, inside an archive, the clicked entry or selection. */
   onExtract: (entry: FsEntry) => void;
-  /** Compress the current selection (or this entry) to a .zip. */
   onCompress: (entry: FsEntry) => void;
-  /**
-   * Inside an archive's read-only folder view: the menu offers only opening
-   * folders and extracting, since nothing there can be changed.
-   */
   inArchive?: boolean;
-  /** Extract everything in the archive being viewed. */
   onExtractAll?: () => void;
-  /**
-   * Compare the two selected files in the Diff tool. Non-null only
-   * when exactly two files are selected and the clicked entry is one of them —
-   * the builder shows the item exactly when the action can mean something.
-   */
   onCompare: (() => void) | null;
-  /** Open a bitmap in Paint — an Edit verb beside the viewer's Open. */
   onEditInPaint: (entry: FsEntry) => void;
-  /** Open a Terminal in this folder, or in the folder on show (null: the background menu). */
   onOpenInTerminal: (entry: FsEntry | null) => void;
 };
 
-/** Bitmaps Paint can edit — the viewer keeps the double-click. */
 const PAINTABLE_RE = /\.(png|jpe?g|gif|webp|bmp)$/i;
 
-/**
- * Pure builder for the right-click context menu descriptor tree. Same two-mode
- * shape as before: an entry-scoped menu (Open, optional Download, Rename, Copy,
- * Cut, Delete) versus the empty-background menu (New Folder / Spreadsheet /
- * Document, Upload, Paste, Refresh).
- */
 export function buildMenuItems(ctx: BuildMenuItemsCtx): ContextMenuItem[] {
   const {
     entry,
@@ -166,8 +135,6 @@ export function buildMenuItems(ctx: BuildMenuItemsCtx): ContextMenuItem[] {
         icon: <FolderPlus size={13} />,
         onSelect: onNewFolder,
       },
-      // Only while an installed app opens the kind: the office
-      // apps live in the Marketplace's Office, which may not be installed.
       ...(newFileOpener(ctx.assoc, "spreadsheet")
         ? [
             {
@@ -212,9 +179,6 @@ export function buildMenuItems(ctx: BuildMenuItemsCtx): ContextMenuItem[] {
       label: entry.type === "directory" ? "Open" : openAppLabel(ctx.assoc, resolveOpenApp(ctx.assoc, root, entry.name)),
       icon: <FolderOpen size={13} />,
       onSelect: () => onOpen(entry),
-      // Never disabled for a file any more: resolution always ends
-      // somewhere, and when it genuinely cannot, `onOpen` shows the chooser
-      // rather than nothing happening.
     },
     ...(entry.type === "directory" ? [openInTerminal(entry)] : []),
     ...(entry.type === "file"

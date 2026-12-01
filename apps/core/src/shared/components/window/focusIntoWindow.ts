@@ -21,14 +21,8 @@ import { topVisibleWindowId } from "../../store/windowStore";
 /** Marks a window's content area (Window.tsx): the app's part, not the title bar. */
 export const CONTENT_ATTR = "data-window-content";
 
-/**
- * The element that last had focus in each window's content area. Window.tsx
- * records it on every focus inside the content, never on the title bar: a
- * restore that put focus back on Minimize would make Enter minimise again.
- */
 const lastFocused = new Map<string, HTMLElement>();
 
-/** What can take the keyboard by Tab, a frame included. */
 const FOCUSABLE = [
   "a[href]",
   "area[href]",
@@ -45,13 +39,10 @@ const FOCUSABLE = [
 ].join(", ");
 
 function visible(el: HTMLElement): boolean {
-  // jsdom has no layout; a browser without checkVisibility is too old to
-  // matter here. Either way, assume visible rather than skip everything.
   return typeof el.checkVisibility !== "function" || el.checkVisibility();
 }
 
 function windowRoot(windowId: string): HTMLElement | null {
-  // Compared, not interpolated into a selector, so no id can break the query.
   for (const el of document.querySelectorAll<HTMLElement>("[data-window-id]")) {
     if (el.getAttribute("data-window-id") === windowId) return el;
   }

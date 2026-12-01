@@ -1,4 +1,3 @@
-// In-memory DB so this e2e never touches real data.
 process.env.DB_PATH = ":memory:";
 
 import { Test, type TestingModule } from "@nestjs/testing";
@@ -51,7 +50,6 @@ describe("Sticky notes (e2e) — the desktop surface", () => {
 
   describe("the shape of a note", () => {
     it("is camelCase, with x/y instead of pos_x/pos_y", async () => {
-      // This is the module the clock fixes named as leaking snake_case into React props.
       const res = await add({ content: "buy milk" }).expect(201);
       const note = res.body as StickyNote;
       expect(note).not.toHaveProperty("pos_x");
@@ -71,7 +69,6 @@ describe("Sticky notes (e2e) — the desktop surface", () => {
     });
 
     it("defaults a new note to list-only", async () => {
-      // The brief is explicit: placing a note on the desktop is a user action.
       const res = await add({}).expect(201);
       expect((res.body as StickyNote).onDesktop).toBe(false);
     });
@@ -97,7 +94,6 @@ describe("Sticky notes (e2e) — the desktop surface", () => {
     });
 
     it("refuses a colour outside the shared palette", async () => {
-      // The palette is Calendar's — reused, not reinvented.
       await add({ color: "yellow" }).expect(400);
       await add({ color: "#ffcc00" }).expect(400);
       for (const color of ["blue", "green", "amber", "red", "purple", "slate"]) {
@@ -157,11 +153,8 @@ describe("Sticky notes (e2e) — the desktop surface", () => {
 
   describe("the migration", () => {
     it("leaves an existing note editable, off the desktop, with its content", async () => {
-      // A note as it existed before the sticky-notes work: content and pos_x/pos_y only.
       db.db.exec("DELETE FROM sticky_notes");
       db.db.prepare("INSERT INTO sticky_notes (id, content, pos_x, pos_y) VALUES (1, 'inherited', 42, 84)").run();
-      // Simulate an OLD database: since the migration ledger the ledger runs each
-      // step once, so replaying a historical repair resets the stamp.
       db.db.pragma("user_version = 0");
       db.migrate();
 
@@ -170,7 +163,6 @@ describe("Sticky notes (e2e) — the desktop surface", () => {
       expect(notes).toHaveLength(1);
       expect(notes[0]).toMatchObject({
         content: "inherited",
-        // The old spawn position becomes the desktop position — same column.
         x: 42,
         y: 84,
         width: 200,
@@ -179,14 +171,11 @@ describe("Sticky notes (e2e) — the desktop surface", () => {
         onDesktop: false,
       });
 
-      // And it is still editable.
       const edited = await patch(1, { content: "inherited, edited" }).expect(200);
       expect((edited.body as StickyNote).content).toBe("inherited, edited");
     });
 
     it("is idempotent", () => {
-      // Simulate an OLD database: since the migration ledger the ledger runs each
-      // step once, so replaying a historical repair resets the stamp.
       db.db.pragma("user_version = 0");
       db.migrate();
       db.migrate();
@@ -196,7 +185,6 @@ describe("Sticky notes (e2e) — the desktop surface", () => {
         }[]
       ).map((c) => c.name);
       expect(columns).toEqual(expect.arrayContaining(["width", "height", "color", "on_desktop"]));
-      // No duplicates from the repeated ALTERs.
       expect(new Set(columns).size).toBe(columns.length);
     });
   });

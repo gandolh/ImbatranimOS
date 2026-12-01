@@ -30,8 +30,6 @@
 
 export const PROTOCOL_VERSION = 2;
 
-// ── Files ─────────────────────────────────────────────────────────────────────
-
 /** A chosen file: which jailed root it lives in, and the path inside it. */
 export type FileChoice = { root: string; path: string };
 
@@ -132,8 +130,6 @@ export interface SystemFs {
   reopenRecent(root: string, path: string): Promise<void>;
 }
 
-// ── The app's own data ────────────────────────────────────────────────────────
-
 /**
  * What a file in an app's folders is for. Each kind is a folder of its own,
  * laid out the XDG way under `imbatranim/<app-id>/` in the home:
@@ -211,8 +207,6 @@ export interface SystemData {
   remove(path: string, opts?: DataRemoveOptions): Promise<void>;
 }
 
-// ── HTTP (the escape hatch) ───────────────────────────────────────────────────
-
 export type SystemHttpRequestConfig = {
   params?: Record<string, unknown>;
   headers?: Record<string, string>;
@@ -245,8 +239,6 @@ export interface SystemHttp {
   put<T = unknown>(url: string, data?: unknown, config?: SystemHttpRequestConfig): Promise<SystemHttpResponse<T>>;
   patch<T = unknown>(url: string, data?: unknown, config?: SystemHttpRequestConfig): Promise<SystemHttpResponse<T>>;
 }
-
-// ── Window ────────────────────────────────────────────────────────────────────
 
 /**
  * `system.window` — the app-facing slice of the compositor, scoped to the
@@ -313,8 +305,6 @@ export type SystemProgressState = "none" | "normal" | "error" | "indeterminate" 
 /** What {@link SystemWindow.setProgress} shows: a state, and for a bar its value from 0 to 100. */
 export type SystemProgress = { state: SystemProgressState; value?: number };
 
-// ── Intents ───────────────────────────────────────────────────────────────────
-
 /** Why the opener resolved the way it did. */
 export type OpenerResolution = {
   appId: string;
@@ -363,8 +353,6 @@ export interface SystemIntents {
   };
 }
 
-// ── Notifications ─────────────────────────────────────────────────────────────
-
 export type SystemNotifyLevel = "info" | "success" | "warning" | "error";
 
 /**
@@ -406,8 +394,6 @@ export type SystemNotifyInput = {
   actions?: readonly SystemNotifyAction[];
 };
 
-// ── Shortcuts ─────────────────────────────────────────────────────────────────
-
 export type ShortcutScope = "Global" | "Window management" | "Editing";
 
 export type ShortcutDoc = {
@@ -434,8 +420,6 @@ export interface SystemShortcuts {
   document(docs: ShortcutDoc[]): () => void;
 }
 
-// ── Appearance ────────────────────────────────────────────────────────────────
-
 /**
  * `theme` here is the mode, light or dark, inside whichever desktop theme
  * (Apricot or Classic) is on; `accent` is the current accent's hex.
@@ -451,8 +435,6 @@ export type SystemAppearanceState = { theme: "dark" | "light"; accent: string };
 export interface SystemAppearance {
   get(): SystemAppearanceState;
 }
-
-// ── Sound ─────────────────────────────────────────────────────────────────────
 
 /**
  * The OS volume from the tray: `volume` from 0 to 1, on the same scale as a
@@ -471,8 +453,6 @@ export interface SystemSound {
   get(): SystemSoundState;
 }
 
-// ── Schedule ──────────────────────────────────────────────────────────────────
-
 export type ScheduleDomain = "clock" | "calendar" | "todo";
 
 /**
@@ -484,8 +464,6 @@ export type ScheduleDomain = "clock" | "calendar" | "todo";
 export interface SystemSchedule {
   claim(domain: ScheduleDomain, itemId: string, occurrenceMs: number): Promise<boolean>;
 }
-
-// ── The app's server ──────────────────────────────────────────────────────────
 
 /** Where an app's server answers, through the desktop's session-checked proxy. */
 export type SystemServerAddress = { http: string; ws: string };
@@ -515,8 +493,6 @@ export interface SystemServer {
   request(): Promise<SystemServerAddress>;
 }
 
-// ── Events ────────────────────────────────────────────────────────────────────
-
 /**
  * Compositor → app events. `focus`/`blur` track top-most-visible status;
  * `visibility` fires with the new value on minimise/restore and workspace
@@ -532,8 +508,6 @@ export type SystemEventMap = {
 };
 
 export type SystemEvent = keyof SystemEventMap;
-
-// ── The handle ────────────────────────────────────────────────────────────────
 
 export interface SystemHandle {
   readonly protocolVersion: number;

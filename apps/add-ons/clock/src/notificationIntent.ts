@@ -1,11 +1,3 @@
-/**
- * Payloads Clock accepts from its own notification actions.
- *
- * A toast action is intent-shaped DATA — `openApp('clock', payload)` — so the
- * app must be able to recognise its own payload after a reload, from history,
- * or with no Clock window previously open. Pure, so the recogniser is
- * unit-tested without React.
- */
 export type ClockNotificationIntent = { action: "snooze"; alarmId: number };
 
 export function normaliseClockIntent(raw: unknown): ClockNotificationIntent | null {

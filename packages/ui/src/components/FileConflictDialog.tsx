@@ -3,24 +3,13 @@ import { Dialog } from "./Dialog";
 
 export type FileConflictDialogProps = {
   open: boolean;
-  /** The file's name, shown in the question. */
   name: string;
-  /** Disables every button while the chosen action runs. */
   busy?: boolean;
-  /** Save mine anyway, replacing what is on disk. */
   onOverwrite: () => void;
-  /** Discard my edits and load what is on disk now. */
   onReload: () => void;
-  /** Keep editing, saving nothing (for example to copy my text out first). */
   onCancel: () => void;
 };
 
-/**
- * Asked when a save finds the file changed on disk since the editor read it
- *: a `git checkout` in the Terminal, another window, another app.
- * The save has written nothing yet. Esc, backdrop and the title-bar × mean
- * Cancel, and Cancel has the focus: the one answer that loses nothing.
- */
 export function FileConflictDialog({
   open,
   name,

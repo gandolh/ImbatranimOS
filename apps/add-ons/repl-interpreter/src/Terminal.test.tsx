@@ -4,12 +4,6 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { SystemProvider, type SystemHandle } from "@imbatranim/ui";
 
-/**
- * Every paste into the Terminal goes through one function: plain text goes straight in through xterm's own
- * paste, and text that could run a command as it lands (a line break the shell won't hold, a bracket's end
- * marker) asks first. xterm can't render in jsdom, so it is replaced by a fake with the members the app uses;
- * the PTY socket is replaced by a recorder.
- */
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 Element.prototype.getAnimations ??= () => [];
 globalThis.ResizeObserver ??= class {
@@ -29,9 +23,7 @@ type CsiHandler = (params: (number | number[])[]) => boolean;
 class FakeXTerm {
   static last: FakeXTerm | null = null;
   linkHandler: LinkHandler | null = null;
-  /** One line of output, where an OSC 8 link's text sits. */
   line = "see docs here";
-  /** Text by buffer line, for the rows a click reads; `line` stands in where none is set. */
   lines = new Map<number, string>();
   buffer = {
     active: {
@@ -59,7 +51,6 @@ class FakeXTerm {
   cols = 80;
   rows = 24;
   textarea: HTMLTextAreaElement | null = null;
-  /** The OSC handlers the app registered, by number. */
   osc = new Map<number, (payload: string) => boolean>();
   parser = {
     registerOscHandler: (code: number, handler: (payload: string) => boolean) => {
@@ -73,9 +64,7 @@ class FakeXTerm {
     },
     registerEscHandler: () => ({ dispose: () => undefined }),
   };
-  /** The CSI handlers the app registered, by prefix, intermediates and final. */
   csi = new Map<string, CsiHandler>();
-  /** What a program sends, as far as the app's CSI handlers see it. */
   emitCsi(key: string, params: number[]) {
     return this.csi.get(key)?.(params);
   }
@@ -87,12 +76,10 @@ class FakeXTerm {
   }
   loadAddon() {}
   open(host: HTMLElement) {
-    // The grid, 10 px a cell: what a click's position is measured against.
     const screen = document.createElement("div");
     screen.className = "xterm-screen";
     screen.getBoundingClientRect = () => ({ left: 0, top: 0, width: 800, height: 240 }) as DOMRect;
     host.appendChild(screen);
-    // xterm's helper textarea, where the browser delivers a keyboard paste.
     this.textarea = document.createElement("textarea");
     this.textarea.addEventListener("paste", (e) =>
       this.pasted.push(`textarea:${e.clipboardData?.getData("text/plain")}`),
@@ -122,7 +109,6 @@ class FakeXTerm {
     this.markers.push(marker);
     return marker;
   }
-  /** What the shell prints, as far as the app's handlers see it. */
   emitOsc(code: number, payload: string) {
     return this.osc.get(code)?.(payload);
   }
@@ -167,7 +153,6 @@ vi.mock("@xterm/addon-web-links", () => ({
 }));
 const sendInput = vi.fn();
 const sendClose = vi.fn();
-/** What the Terminal last gave the connection hook. */
 let hookArgs: { start?: unknown } = {};
 vi.mock("./hooks/usePtyConnection", () => ({
   usePtyConnection: (args: { start?: unknown }) => {
@@ -187,7 +172,6 @@ const setTitle = vi.fn();
 const setProgress = vi.fn();
 const requestAttention = vi.fn();
 const documented = vi.fn((_docs: { id: string; keys: string }[]) => () => undefined);
-/** The close guard the Terminal gave its window. */
 let closeGuard: (() => boolean | Promise<boolean>) | null = null;
 let focused = false;
 const openApp = vi.fn((_appId: string, _payload?: unknown) => "w2");
@@ -293,7 +277,6 @@ describe("the shell's marks and titles", () => {
       t.emitOsc(133, "A");
     });
     expect(shown()).toMatchObject({ shellPhase: "prompt", shellExit: "2" });
-    // One at each of the two prompts, and one where typing started.
     expect(t.markers).toHaveLength(3);
   });
 
@@ -402,7 +385,6 @@ describe("jumping between prompts", () => {
 });
 
 describe("a click in the command being typed", () => {
-  /** "$ echo hi" on line 0, typing from column 2, the cursor at its end. */
   const typing = () => {
     const t = term();
     t.lines.set(0, "$ echo hi");
@@ -582,7 +564,7 @@ describe("pasting into the Terminal", () => {
 });
 
 describe("links in the Terminal", () => {
-  const range = { start: { x: 5, y: 1 }, end: { x: 8, y: 1 } }; // "docs"
+  const range = { start: { x: 5, y: 1 }, end: { x: 8, y: 1 } };
   const click = new MouseEvent("click", { clientX: 200, clientY: 120 });
   let open: ReturnType<typeof vi.spyOn>;
   let nativeConfirm: ReturnType<typeof vi.spyOn>;

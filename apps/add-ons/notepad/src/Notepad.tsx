@@ -6,7 +6,6 @@ import { useNotepadStore, type OpenDoc } from "./store/notepadStore";
 import { useNotesRootHasFilesQuery } from "./queries/notepadQueries";
 import { defaultRoot, formatBytes, isTooLarge, MAX_OPEN_BYTES, type NotepadRoot } from "./lib/notepadRoot";
 
-/** Is a path inside the legacy notes tree, per the intent that opened us? */
 function rootOf(value: unknown): NotepadRoot {
   return value === "notes" ? "notes" : "home";
 }
@@ -17,22 +16,12 @@ export function Notepad({ windowId }: { windowId: string }) {
   const setEditor = useNotepadStore((s) => s.setEditor);
   const clearEditor = useNotepadStore((s) => s.clearEditor);
 
-  // Which root to offer first. Asked once per session; see `lib/notepadRoot.ts` for
-  // why the answer depends on whether the legacy notes root still has anything in it.
   const legacyQuery = useNotesRootHasFilesQuery();
   const initialRoot = defaultRoot(legacyQuery.data ?? null);
 
   const { openFile } = useFileDialog();
   const [checking, setChecking] = useState(false);
 
-  /**
-   * Refuse to open a file too large for a controlled textarea, and offer the app
-   * that can handle it.
-   *
-   * The size is read from the directory listing rather than by downloading the file
-   * — downloading a 200 MB log to discover it is too big to open would be the exact
-   * problem this guard exists to avoid.
-   */
   const openDoc = useCallback(
     async (next: OpenDoc) => {
       setChecking(true);
@@ -49,10 +38,7 @@ export function Notepad({ windowId }: { windowId: string }) {
             body: `${next.path.split("/").pop()} is ${formatBytes(size)}. Notepad holds the whole file in memory, so anything over ${formatBytes(MAX_OPEN_BYTES)} types badly. Opening it in Code Editor instead.`,
             level: "warning",
           });
-          // Handed off rather than just refused: "no" with nowhere to go is not help.
           system.intents.openApp("code-editor", { openPath: next.path, root: next.root });
-          // This window opened for that file and has nothing else: it goes
-          // too, rather than sit empty in the taskbar.
           system.window.requestClose();
           return;
         }
@@ -68,39 +54,18 @@ export function Notepad({ windowId }: { windowId: string }) {
     [setEditor, system, windowId],
   );
 
-  // Drain the one-shot open intent exactly once in a ref-guarded effect — never in a
-  // render selector, because StrictMode double-renders would drain it twice and
-  // open-from-Files would arrive empty.
   const consumedRef = useRef(false);
   useEffect(() => {
     if (consumedRef.current) return;
     consumedRef.current = true;
     const intent = system.intents.consume<{ openPath?: string; root?: string }>();
     if (intent?.openPath && !doc) {
-      // The root comes from the intent: File Manager opens home files, and the
-      // launcher can open either. Defaulting to `home` when absent matches every
-      // other app rather than the old hardwired `notes`.
-      //
-      // Draining a one-shot intent IS the "sync from an external system" an effect is
-      // for, and it runs at most once (ref-guarded). The state it sets is inside
-      // `openDoc`'s async body, but the rule traces the call — same scoped disable
-      // file-manager uses for the identical drain.
       /* eslint-disable-next-line react-hooks/set-state-in-effect */
       void openDoc({ root: rootOf(intent.root), path: intent.openPath });
     }
-    // Mount-once drain; `doc`/`openDoc` are read at that instant only.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [windowId]);
 
-  /**
-   * Open through the shared picker.
-   *
-   * ONE button, not one per root: core's `FilePicker` already has a root switcher
-   * (Home / Notes), which is the point of the shared file open dialog work promoting it — there is one picker
-   * in the OS rather than Notepad's private copy plus everyone else's. The chosen
-   * root comes back in the result, so both filesystems stay reachable without this
-   * app reimplementing the switch.
-   */
   const pick = useCallback(async () => {
     const choice = await openFile({
       title: "Open in Notepad",
@@ -111,13 +76,8 @@ export function Notepad({ windowId }: { windowId: string }) {
   }, [openFile, openDoc]);
 
   function handleOpenInNewWindow(next: OpenDoc) {
-    // Launching ourselves goes through the shell like any other app; title and
-    // size come from the manifest. The doc is seeded before the window mounts,
-    // so the new instance renders straight into the editor.
     const newWindowId = system.intents.openApp("notepad");
     if (!newWindowId) return;
-    // A new file isn't on disk, so nothing is given or recorded yet: its
-    // first save goes through the Save dialog.
     setEditor(newWindowId, next);
   }
 

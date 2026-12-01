@@ -1,17 +1,6 @@
 import { randomBytes, scrypt, timingSafeEqual } from "crypto";
 
-/**
- * The owner's password, hashed with scrypt from `node:crypto`.
- *
- * scrypt rather than argon2id (which the store deleted on 2026-09-06 used): no
- * native module, so a Node upgrade cannot break sign-in, and the server ISO's
- * musl build needs nothing compiled.
- *
- * Stored as `scrypt$<log2 N>$<r>$<p>$<salt>$<hash>`, base64url, so the cost can
- * be raised later and old hashes still verify.
- */
-
-const LOG_N = 15; // N = 32768: ~32 MiB and tens of milliseconds per check
+const LOG_N = 15;
 const R = 8;
 const P = 1;
 const KEY_LENGTH = 64;
@@ -31,7 +20,6 @@ export async function hashPassword(password: string): Promise<string> {
   return ["scrypt", LOG_N, R, P, salt.toString("base64url"), key.toString("base64url")].join("$");
 }
 
-/** True only for the password the hash was made from. Constant-time compare. */
 export async function verifyPassword(password: string, stored: string): Promise<boolean> {
   const parts = stored.split("$");
   if (parts.length !== 6 || parts[0] !== "scrypt") return false;

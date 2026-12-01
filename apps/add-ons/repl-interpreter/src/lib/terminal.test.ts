@@ -13,9 +13,6 @@ import {
 
 describe("classifyClose", () => {
   it("never reconnects after the user typed exit", () => {
-    // The single most important case: reconnecting here would be the app
-    // overriding an explicit instruction, and it would look like the terminal
-    // refusing to close.
     const v = classifyClose(1000, "pty-exit", true);
     expect(v.retry).toBe(false);
     expect(v.terminal).toBe(true);
@@ -30,8 +27,6 @@ describe("classifyClose", () => {
   });
 
   it("does not retry a shell that could not be spawned", () => {
-    // A retry loop would spawn-fail just as fast; this needs $SHELL or the image
-    // looked at.
     for (const v of [classifyClose(1011, "spawn-failed", false), classifyClose(1011, "", true)]) {
       expect(v.retry).toBe(false);
       expect(v.terminal).toBe(true);
@@ -53,8 +48,6 @@ describe("classifyClose", () => {
   });
 
   it("flags a never-opened socket for an auth check", () => {
-    // A refused handshake (401 or the session cap) and a dead backend both arrive
-    // as 1006 with no reason, so the cause has to be resolved out of band.
     const v = classifyClose(1006, "", false);
     expect(v.retry).toBe(true);
     expect(v.checkAuth).toBe(true);
@@ -71,7 +64,6 @@ describe("classifyClose", () => {
   });
 
   it("does not retry a plain code-1000 close", () => {
-    // The generic dispose path. Nothing is wrong, so nothing needs reconnecting.
     const v = classifyClose(1000, "closed", true);
     expect(v.retry).toBe(false);
   });
@@ -83,8 +75,6 @@ describe("retryDelay", () => {
   });
 
   it("is capped so the last wait is not absurd", () => {
-    // The common cause is a dev-server restart taking a few seconds. A 30-second
-    // wait would feel broken even while it is working correctly.
     expect(retryDelay(MAX_RETRIES)).toBeLessThanOrEqual(8000);
   });
 
@@ -106,14 +96,10 @@ describe("buildXtermTheme", () => {
     const t = buildXtermTheme("dark", resolve);
     expect(t.background).toBe("#0d0d0e");
     expect(t.foreground).toBe("#f2f2ef");
-    // The accent, not a hardcoded crimson — this is what makes changing the accent
-    // in Settings restyle an open terminal.
     expect(t.cursor).toBe("#1f5fd6");
   });
 
   it("sets cursorAccent to the background, not a fixed near-black", () => {
-    // The cursor block is filled with the accent; the glyph beneath it must be the
-    // surface colour or it is invisible on the light theme.
     const light: VarResolver = (n) =>
       ({ "--k-surface": "#f3f3f1", "--k-on-surface": "#16161a", "--accent": "#c0263a" })[n] ?? "";
     expect(buildXtermTheme("light", light).cursorAccent).toBe("#f3f3f1");
@@ -127,14 +113,11 @@ describe("buildXtermTheme", () => {
   });
 
   it("trims whatever getPropertyValue returns", () => {
-    // Real `getPropertyValue` hands back a leading space for these.
     const t = buildXtermTheme("dark", (n) => (n === "--k-surface" ? "  #111213  " : ""));
     expect(t.background).toBe("#111213");
   });
 
   it("ships a DIFFERENT ANSI palette per mode", () => {
-    // The whole point: flipping only the background would leave xterm's
-    // dark-tuned ANSI colours on a near-white surface.
     const dark = buildXtermTheme("dark", resolve);
     const light = buildXtermTheme("light", resolve);
     expect(light.yellow).not.toBe(dark.yellow);
@@ -142,9 +125,6 @@ describe("buildXtermTheme", () => {
   });
 
   it("keeps every light-mode ANSI colour dark enough to read on the light surfaces", () => {
-    // The regression this guards: a "bright" colour that is brighter than the page.
-    // Relative luminance per WCAG; Classic's light surface (#f3f3f1) is ~0.89 and
-    // Apricot's cream (#fbf3ea, 2026-11-03) is lighter still.
     const lum = (hex: string) => {
       const c = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
       const lin = c.map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
@@ -174,8 +154,6 @@ describe("buildXtermTheme", () => {
       for (const key of ansiKeys) {
         const value = light[key];
         const contrast = (surface + 0.05) / (lum(value) + 0.05);
-        // 3:1 — the large-text/UI threshold. Terminal glyphs are small but this is
-        // the floor below which a colour is simply not readable.
         expect(contrast, `${key} (${value}) on ${page}`).toBeGreaterThan(3);
       }
     }
@@ -188,11 +166,7 @@ describe("buildXtermTheme", () => {
       return 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2];
     };
     const dark = buildXtermTheme("dark", resolve);
-    // Classic's dark surface and Apricot's dusk one (2026-11-03).
     const pages = ["#0d0d0e", "#1c1613"];
-    // `black`/`brightBlack` are conventionally near-background (they are what
-    // dimmed text uses) so they are excluded — a terminal palette where ANSI black
-    // is readable on black is not a terminal palette.
     const keys = [
       "red",
       "green",
@@ -254,9 +228,6 @@ describe("font size", () => {
   });
 
   it("returns the default for junk in storage, not the clamp floor", () => {
-    // `Number('abc')` is NaN and `Number('')` is 0. Clamping either would give an
-    // 8px terminal forever, which reads as a rendering bug rather than a bad
-    // stored value.
     for (const junk of ["abc", "", "0", "-4"]) {
       store.set("imbatranim:terminal:font-size", junk);
       expect(loadFontSize(), junk).toBe(DEFAULT_FONT_SIZE);
@@ -282,8 +253,6 @@ describe("font size", () => {
 
 describe("allowManualRetry", () => {
   it("is false ONLY for a revoked session", () => {
-    // A Reconnect button that can only 401 is worse than no button. Every other
-    // settled state is worth one more try because the user may have fixed the cause.
     expect(classifyClose(CLOSE_SESSION_REVOKED, "session-revoked", true).allowManualRetry).toBe(false);
     for (const v of [
       classifyClose(1000, "pty-exit", true),

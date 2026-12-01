@@ -17,14 +17,6 @@ import { DOTFILE_KEYS } from "../../lib/prefs";
 import { allOpenerCandidates, openerName } from "./associations";
 import { syncLinuxLaunchers } from "../../modules/linux-windows/launchers";
 
-/**
- * Default apps and Open with — default apps.
- *
- * The headline is the last group: **a double-click must always do something.**
- * Everything before it is resolution order, which matters mostly because getting
- * it wrong silently reverses a decision another brief already made.
- */
-
 beforeEach(() => {
   localStorage.clear();
   useAssociationStore.setState({ overrides: {} });
@@ -38,8 +30,6 @@ describe("extension parsing", () => {
   });
 
   it("treats a leading-dot name as having NO extension", () => {
-    // `.env`.split('.') gives ['', 'env'], so a naive parse would call this an
-    // "env file" and then fail to match the `.env` entry in the text-ish names.
     expect(extensionOf(".env")).toBe("");
     expect(extensionOf(".gitignore")).toBe("");
   });
@@ -131,7 +121,6 @@ describe("a disabled app is not a candidate", () => {
 
   it("FALLS BACK rather than dead-ending when it owned the extension", () => {
     useAddonStore.setState({ disabled: ["notepad"] });
-    // `.md` is text, so the fallback catches it — not a dead double-click.
     expect(resolveOpener("a.md")).toEqual({
       appId: TEXT_FALLBACK_APP,
       reason: "text-fallback",
@@ -139,8 +128,6 @@ describe("a disabled app is not a candidate", () => {
   });
 
   it("hands a contested extension to the other claimant", () => {
-    // No two built-ins share a type since the PDF viewer's retirement (norPDF and PDF Viewer
-    // left together); a Marketplace app beside a built-in is the case now.
     const markdown = APP_REGISTRY.find((a) => a.id === "notepad")!;
     APP_REGISTRY.push({ ...markdown, id: "other-markdown" });
     try {
@@ -187,8 +174,6 @@ describe("THE DEAD DOUBLE-CLICK IS GONE", () => {
   });
 
   it("an unknown BINARY resolves to nothing, so the caller offers a chooser", () => {
-    // The one honest "we don't know" — and the caller must still show a dialog
-    // rather than swallow the click.
     const resolved = resolveOpener("firmware.bin");
     expect(resolved.reason).toBe("none");
     expect(resolved.appId).toBe("");
@@ -196,14 +181,11 @@ describe("THE DEAD DOUBLE-CLICK IS GONE", () => {
   });
 
   it("a .docx with Docs retired resolves to nothing, never to a text editor", () => {
-    // Office in the Marketplace opens it; with the suite not installed the
-    // file manager shows the chooser and names it.
     expect(resolveOpener("letter.docx")).toEqual({ appId: "", reason: "none" });
     expect(isTextish("letter.docx")).toBe(false);
   });
 
   it("a .pptx or .ppt with Slides retired resolves to nothing", () => {
-    // Office's Slides opens .pptx; nothing installed opens .ppt.
     expect(resolveOpener("deck.pptx")).toEqual({ appId: "", reason: "none" });
     expect(resolveOpener("deck.ppt")).toEqual({ appId: "", reason: "none" });
     expect(isTextish("deck.pptx")).toBe(false);
@@ -218,8 +200,6 @@ describe("THE DEAD DOUBLE-CLICK IS GONE", () => {
     expect(resolveOpener("book.xlsx")).toEqual({ appId: "", reason: "none" });
     expect(resolveOpener("book.xls")).toEqual({ appId: "", reason: "none" });
     expect(isTextish("book.xlsx")).toBe(false);
-    // CSV is text: with nothing installed that claims it, the text editor
-    // opens it, as it does a .tsv. Office's Sheets, once installed, claims it.
     expect(resolveOpener("data.csv")).toEqual({ appId: "code-editor", reason: "text-fallback" });
   });
 
@@ -231,10 +211,6 @@ describe("THE DEAD DOUBLE-CLICK IS GONE", () => {
 
 describe("the choice is a dotfile, not a browser-local setting", () => {
   it("the persist key is registered in DOTFILE_KEYS", () => {
-    // Wiring the store to `prefsStorage` is NOT enough: `writePref` drops any key
-    // that is not in this list, so the override persisted to localStorage and
-    // never reached the server. Green unit tests and a working single browser
-    // hid it — the only symptom was signing in somewhere else.
     expect(DOTFILE_KEYS as readonly string[]).toContain(ASSOCIATIONS_KEY);
   });
 });
@@ -246,7 +222,6 @@ describe("the Settings row list", () => {
     expect(known).toContain("png");
     expect(known).toContain("mp3");
     expect(known).toContain("mkv");
-    // Sorted and unique.
     expect([...new Set(known)]).toEqual(known);
     expect([...known].sort()).toEqual(known);
   });
@@ -274,9 +249,7 @@ describe("installed Linux apps in Open with", () => {
 
   it("never become the default by themselves", () => {
     syncLinuxLaunchers([writer]);
-    // A type an OS app opens keeps its OS default.
     expect(resolveOpener("notes.md").appId).toBe("notepad");
-    // A type only a Linux app opens still asks: nothing opens without a choice.
     expect(candidatesFor("letter.odt").map((c) => c.appId)).toEqual(["linux:writer"]);
     expect(resolveOpener("letter.odt")).toEqual({ appId: "", reason: "none" });
   });
@@ -285,7 +258,6 @@ describe("installed Linux apps in Open with", () => {
     syncLinuxLaunchers([writer]);
     useAssociationStore.getState().setDefault("odt", "linux:writer");
     expect(resolveOpener("letter.odt")).toEqual({ appId: "linux:writer", reason: "override" });
-    // Uninstalled, the choice stops applying instead of dead-ending.
     syncLinuxLaunchers([]);
     expect(resolveOpener("letter.odt").reason).toBe("none");
   });

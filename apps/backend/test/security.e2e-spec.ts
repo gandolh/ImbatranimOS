@@ -1,5 +1,3 @@
-// In-memory DB so this e2e never touches a real file. Must be set before the
-// AppModule (and its config validation) is imported.
 process.env.DB_PATH = ":memory:";
 
 import { Test, type TestingModule } from "@nestjs/testing";
@@ -9,11 +7,6 @@ import request from "supertest";
 import { AppModule } from "./../src/app.module";
 import { EMBEDDER_POLICY, securityHeaders } from "../src/security-headers";
 
-/**
- * Verifies the hardening added in The v1 release work: the hand-rolled security-headers
- * middleware, and the adversarial auth-surface edges (HEAD/OPTIONS, unknown
- * /api paths, the public /health handler).
- */
 describe("Security hardening (e2e)", () => {
   let app: INestApplication<Server>;
   let http: ReturnType<typeof request>;
@@ -24,11 +17,9 @@ describe("Security hardening (e2e)", () => {
     }).compile();
 
     app = moduleFixture.createNestApplication();
-    // Mirror main.ts bootstrap order: security headers first, then the rest.
     app.use(securityHeaders);
     app.setGlobalPrefix("api");
     app.useGlobalPipes(new ValidationPipe({ whitelist: true, transform: true }));
-    // Re-create the /health handler main.ts registers outside the api prefix.
     app
       .getHttpAdapter()
       .get("/health", (_req: unknown, res: { json: (d: unknown) => void }) => res.json({ status: "ok" }));
@@ -42,9 +33,6 @@ describe("Security hardening (e2e)", () => {
 
   describe("security headers", () => {
     it("sets nosniff / frame-deny / referrer / CSP on responses", async () => {
-      // The headers under test are set by middleware that runs before any
-      // route, so any 200 will do. `/health` is the one endpoint guaranteed to
-      // be reachable with no session at all.
       const res = await http.get("/health").expect(200);
       expect(res.headers["x-content-type-options"]).toBe("nosniff");
       expect(res.headers["x-frame-options"]).toBe("DENY");
@@ -52,16 +40,10 @@ describe("Security hardening (e2e)", () => {
       const csp = res.headers["content-security-policy"];
       expect(csp).toContain("default-src 'self'");
       expect(csp).toContain("frame-ancestors 'none'");
-      // Fonts are vendored and served from 'self' — no Google Fonts origin is
-      // whitelisted, so the offline kiosk / air-gapped LAN renders its real
-      // fonts with no external fetch and leaks no visitor IP to Google.
       expect(csp).not.toContain("fonts.googleapis.com");
       expect(csp).not.toContain("fonts.gstatic.com");
       expect(csp).toContain("font-src 'self'");
       expect(csp).toMatch(/style-src 'self' 'unsafe-inline'(;|$)/);
-      // connect-src is scoped to same-origin only (SEC-9): 'self' covers the
-      // terminal ws/wss on the page's own origin per CSP3, and the bare
-      // ws:/wss: wildcards are gone so an XSS can't open a socket off-origin.
       expect(csp).toContain("connect-src");
       expect(csp).toMatch(/connect-src 'self'(;|$)/);
       expect(csp).not.toMatch(/connect-src[^;]*\bwss?:/);

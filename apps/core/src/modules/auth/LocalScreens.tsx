@@ -4,18 +4,9 @@ import { AuthShell, FieldHint } from "./AuthShell";
 import { errorMessage, localChangePassword, localSetup, localSignIn } from "./api/authApi";
 import { useAuthStore } from "./store/authStore";
 
-/**
- * The machine's own sign-in (the only one since the move off Ward):
- * claiming an unclaimed machine, and signing its owner in. Both end in
- * `refresh()`, so `/me` stays the one source of truth for who is in.
- */
-
-/** Matches the backend's `MIN_PASSWORD_LENGTH`. The backend is what enforces it. */
 const MIN_LENGTH = 10;
 
-/** The sign-in card's one action: a full-width band, 44 px, 48 on a phone. */
 const SUBMIT = "text-body h-[44px] w-full justify-center font-semibold phone:h-[48px]";
-/** The card's fields: 44 px, 48 and 16 px type on a phone so it does not zoom on focus. */
 const FIELD = "h-[44px] phone:h-[48px] pointer-coarse:text-index";
 
 export function LocalSetupScreen({ tokenRequired }: { tokenRequired: boolean }) {

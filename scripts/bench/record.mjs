@@ -1,11 +1,3 @@
-// Records a command's terminal output, with its timing, as an asciicast v2 file (asciinema's format):
-//
-//   node scripts/bench/record.mjs <name> [--cols 120] [--rows 40] [--keys <text>] [--every <ms>] -- <command...>
-//
-// The command runs under a real PTY (node-pty, taken from the backend workspace that owns it), and the cast
-// lands in <bench folder>/recordings/<name>.cast; its sha256 is printed. `--keys` types text into it once
-// it starts, one character every `--every` ms (default 50), for a program that needs input, such as an
-// editor scrolling: escapes like \x06 are read as such.
 import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -16,7 +8,6 @@ import { benchDir } from "./lib.mjs";
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const pty = createRequire(path.join(root, "apps/backend/package.json"))("node-pty");
 
-/** Spawns `command` under a PTY and resolves with its asciicast v2 text when it exits. */
 export function record(command, { cols = 120, rows = 40, keys = "", every = 50, env = process.env } = {}) {
   const [file, ...args] = command;
   const started = Date.now();
@@ -52,7 +43,6 @@ export function record(command, { cols = 120, rows = 40, keys = "", every = 50, 
   });
 }
 
-/** `--keys` text with \xNN, \r and \n escapes read. */
 function unescape(text) {
   return text.replace(/\\x([0-9a-fA-F]{2})|\\r|\\n/g, (m, hex) =>
     hex ? String.fromCharCode(parseInt(hex, 16)) : m === "\\r" ? "\r" : "\n",

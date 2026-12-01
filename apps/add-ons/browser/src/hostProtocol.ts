@@ -1,12 +1,3 @@
-/**
- * The messages between this window and the proxy origin's host page.
- * The host's side is `apps/backend/src/modules/browser/static/host.js`; the two
- * must agree.
- *
- * The desktop checks every message's origin AND source before reading it:
- * proxied pages share the host page's origin, so the origin alone proves
- * nothing.
- */
 export type ToHost =
   | { imb: "start"; url: string; jar: string | null }
   | { imb: "go"; url: string }

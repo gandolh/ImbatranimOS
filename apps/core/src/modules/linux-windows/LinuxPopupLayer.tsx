@@ -3,12 +3,6 @@ import { useWindowStore } from "../../shared/store/windowStore";
 import { canvasFor, useLinuxWindowsStore, type LinuxPopup } from "./linuxWindowsStore";
 import { attachPointer } from "./pointerInput";
 
-/**
- * Where a Linux window's geometry starts on the page, or null when it isn't
- * showing (its OS window is minimized, on another workspace, or gone). A
- * toplevel's is its window body's corner; a popup's is its parent's plus
- * its own position.
- */
 function windowOrigin(id: number, depth = 0): { x: number; y: number } | null {
   if (depth > 32) return null;
   const popup = useLinuxWindowsStore.getState().popups[id];
@@ -30,7 +24,6 @@ function windowOrigin(id: number, depth = 0): { x: number; y: number } | null {
  */
 export function LinuxPopupLayer() {
   const popups = useLinuxWindowsStore((s) => s.popups);
-  // Above every window: the next window to come to the front takes this.
   const zIndex = useWindowStore((s) => s.nextZIndex);
   const list = Object.values(popups);
   if (list.length === 0) return null;
@@ -48,7 +41,6 @@ function LinuxPopupView({ popup }: { popup: LinuxPopup }) {
   const cursor = useLinuxWindowsStore((s) => s.cursor);
   const { popup: id, geometry } = popup;
 
-  // The canvas, moved into this popup and offset by its geometry.
   useEffect(() => {
     const el = holder.current;
     if (!el) return;
@@ -66,7 +58,6 @@ function LinuxPopupView({ popup }: { popup: LinuxPopup }) {
     canvasFor(id).style.transform = `translate(${-geometry.x}px, ${-geometry.y}px)`;
   }, [id, geometry.x, geometry.y]);
 
-  // Follow the parent every frame while open; popups are short-lived.
   useEffect(() => {
     const el = holder.current;
     if (!el) return;
@@ -85,8 +76,6 @@ function LinuxPopupView({ popup }: { popup: LinuxPopup }) {
     return () => cancelAnimationFrame(frame);
   }, [id]);
 
-  // The pointer goes to the popup. The keyboard stays where it was: the
-  // host sends keys to the popup holding the grab.
   useEffect(() => {
     const el = holder.current;
     if (!el) return;

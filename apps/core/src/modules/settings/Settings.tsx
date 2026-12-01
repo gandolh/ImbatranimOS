@@ -44,18 +44,13 @@ function SectionHeader({ icon: Icon, title }: { icon: typeof Monitor; title: str
 }
 
 export function Settings() {
-  // Lifted so the footer and the About panel show the same version from one fetch,
-  // rather than either hardcoding it or fetching twice.
   const [imageVersion, setImageVersion] = useState<string | null>(null);
   const onVersion = useCallback((v: string) => setImageVersion(v), []);
 
   const disabledApps = useAddonStore((s) => s.disabled);
   const toggleApp = useAddonStore((s) => s.toggle);
-  // The Apps list includes installed marketplace apps.
   useRegistryVersion();
 
-  // An intent `{ marketplace: <descriptor id> }` asks for that row of the
-  // Marketplace pane. The counter lets the same row be asked for again.
   const system = useSystem();
   const [focusRow, setFocusRow] = useState<{ id: string; n: number } | null>(null);
   useEffect(
@@ -68,9 +63,6 @@ export function Settings() {
   );
 
   return (
-    // The window's body, surface-container-low like every floating layer
-    // (2026-11-13). One scrolling page of sections, fading at its foot so the
-    // next section shows it is there.
     <div className="bg-surface-container-low text-on-surface flex h-full flex-col select-none">
       <div
         data-settings-page=""
@@ -81,14 +73,12 @@ export function Settings() {
           <p className="font-content text-on-surface-variant text-body mt-0.5">Tune the look of ImbatranimOS.</p>
         </header>
 
-        {/* Appearance ─────────────────────────────────────────── */}
         <section className="mb-double">
           <SectionHeader icon={Palette} title="Appearance" />
 
           <AppearanceSettings />
         </section>
 
-        {/* Apps ────────────────────────────────────────────────── */}
         <section className="mb-double">
           <SectionHeader icon={LayoutGrid} title="Apps" />
           <p className="text-on-surface-variant text-control mb-5">
@@ -125,7 +115,6 @@ export function Settings() {
           </div>
         </section>
 
-        {/* Marketplace ──────────────────────────────────────────── */}
         <section className="mb-double">
           <SectionHeader icon={Store} title="Marketplace" />
           <DeferredSection now={focusRow !== null}>
@@ -133,7 +122,6 @@ export function Settings() {
           </DeferredSection>
         </section>
 
-        {/* Linux apps ─────────────────────────────────────────── */}
         <section className="mb-double">
           <SectionHeader icon={Boxes} title="Linux apps" />
           <DeferredSection>
@@ -141,7 +129,6 @@ export function Settings() {
           </DeferredSection>
         </section>
 
-        {/* Updates (for Linux apps) ──────────────────────────── */}
         <section className="mb-double">
           <SectionHeader icon={RefreshCw} title="Updates" />
           <DeferredSection>
@@ -149,7 +136,6 @@ export function Settings() {
           </DeferredSection>
         </section>
 
-        {/* Storage ────────────────────────────────────────────── */}
         <section className="mb-double">
           <SectionHeader icon={HardDrive} title="Storage" />
           <DeferredSection>
@@ -158,7 +144,6 @@ export function Settings() {
           </DeferredSection>
         </section>
 
-        {/* Default apps ───────────────────────────────────────── */}
         <section className="mb-double">
           <SectionHeader icon={FileCog} title="Default apps" />
           <DeferredSection minHeight={360}>
@@ -166,7 +151,6 @@ export function Settings() {
           </DeferredSection>
         </section>
 
-        {/* Startup ────────────────────────────────────────────── */}
         <section className="mb-double">
           <SectionHeader icon={Power} title="Startup" />
           <DeferredSection>
@@ -174,7 +158,6 @@ export function Settings() {
           </DeferredSection>
         </section>
 
-        {/* Backup ─────────────────────────────────────────────── */}
         <section className="mb-double">
           <SectionHeader icon={DatabaseBackup} title="Backup" />
           <DeferredSection>
@@ -182,7 +165,6 @@ export function Settings() {
           </DeferredSection>
         </section>
 
-        {/* Keyboard ───────────────────────────────────────────── */}
         <section className="mb-double">
           <SectionHeader icon={Keyboard} title="Keyboard shortcuts" />
           <p className="font-ui text-on-surface-variant text-label mb-3">
@@ -193,14 +175,11 @@ export function Settings() {
           </DeferredSection>
         </section>
 
-        {/* Security ───────────────────────────────────────────── */}
         <section className="border-outline-variant mb-6 border-t pt-8">
           <SectionHeader icon={Monitor} title="Security" />
-          {/* The machine's own password. */}
           <LocalPasswordForm />
         </section>
 
-        {/* About ──────────────────────────────────────────────── */}
         <section className="border-outline-variant mb-6 border-t pt-8">
           <SectionHeader icon={Monitor} title="About this machine" />
           <AboutMachine onVersion={onVersion} />
@@ -211,8 +190,6 @@ export function Settings() {
         <span className="font-display text-on-surface text-body font-bold">
           Imbatranim<span className="text-primary">OS</span>
         </span>
-        {/* Driven by IMAGE_VERSION, not a literal. This said "v0.1 · preview" while
-            package.json was at 1.0.0 — the OS reporting a version it was not. */}
         <span className="font-ui text-on-surface-variant text-label tabular-nums">
           {imageVersion ? `v${imageVersion}` : "—"}
         </span>

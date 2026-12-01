@@ -7,15 +7,6 @@ import { PrefEntryDto } from "./dto/prefs.dto";
 import { PrefsController } from "./prefs.controller";
 import { PrefsService } from "./prefs.service";
 
-/**
- * The ephemeral-session work — durable dotfiles.
- *
- * The server's whole job here is durability and access control; the *meaning* of
- * a value belongs to the client store that wrote it. So these test round-tripping
- * and isolation, and deliberately do not test any store's shape — a backend that
- * knew the schema of every client store would need changing every time one gained
- * a field.
- */
 describe("PrefsService", () => {
   let dir: string;
   let db: DbService;
@@ -39,10 +30,6 @@ describe("PrefsService", () => {
   });
 
   it("accepts a DTO CLASS INSTANCE, which is what the pipe actually delivers", () => {
-    // The ValidationPipe runs with transform:true, so the controller receives
-    // class instances rather than the object literals a spec naturally writes.
-    // better-sqlite3 rejects a class instance for named parameters, and that
-    // gap made every real write 500 while this file was green.
     const entry = new PrefEntryDto();
     entry.key = "imbatranimos:appearance";
     entry.value = '{"state":{"theme":"light"}}';
@@ -64,8 +51,6 @@ describe("PrefsService", () => {
   });
 
   it("treats the value as OPAQUE — it is not parsed, reshaped or validated", () => {
-    // Not valid JSON at all. The server has no business caring, and a server
-    // that rejected this would be a server with an opinion about client schemas.
     controller.put({
       entries: [{ key: "wallpaper-storage", value: "not json {" }],
     });
@@ -102,7 +87,6 @@ describe("PrefsService", () => {
     reopened.onModuleInit();
     expect(new PrefsService(reopened).all()["wallpaper-storage"]).toBe('{"w":"grid"}');
     reopened.db.close();
-    // Reassign so afterEach closes something live.
     db = reopened;
     db.onModuleInit();
   });
@@ -143,8 +127,6 @@ describe("PrefsService", () => {
     controller.put({ entries: [{ key: "desktop-storage", value: big }] });
     expect(controller.all()["desktop-storage"]).toBe(big);
   });
-  // The PUT echoes each key's updated_at, so a two-browser conflict
-  // has a timestamp to reason with. Last-writer-wins stays the merge rule.
   it("echoes updated_at per key alongside the written count", () => {
     const res = controller.put({
       entries: [

@@ -8,18 +8,9 @@ import { TrashService } from "../files/trash.service";
 import { MAX_VALUE_LENGTH, REDACTED, isSecretKey, redact, serialiseEntry } from "./redact";
 import type { LogEntry } from "./log.service";
 
-/** JSON.parse returns `any`; every read here goes through this instead. */
 const parseEntry = (line: string): LogEntry & { meta?: Record<string, unknown> } =>
   JSON.parse(line) as LogEntry & { meta?: Record<string, unknown> };
 
-/**
- * The system log — the machine's memory of itself.
- *
- * The load-bearing test in this file is the one asserting a failed login does
- * **not** record the attempted password. A log written by the process that also
- * handles credentials is exactly where a secret leaks, and "we were careful at
- * the call sites" is not a guarantee — the guard has to be provable.
- */
 describe("LogService", () => {
   let home: string;
   let logs: LogService;
@@ -45,17 +36,12 @@ describe("LogService", () => {
   });
 
   afterEach(async () => {
-    // Delete rather than assign: `process.env.X = undefined` stores the literal
-    // string "undefined", which would point the next test's home at a directory
-    // called that.
     if (prevRoot === undefined) delete process.env.FILES_ROOT;
     else process.env.FILES_ROOT = prevRoot;
     if (prevMax === undefined) delete process.env.LOG_MAX_FILE_BYTES;
     else process.env.LOG_MAX_FILE_BYTES = prevMax;
     await fs.rm(home, { recursive: true, force: true });
   });
-
-  // ── redaction: the guarantee, tested as a pure function ──────────────────
 
   describe("redaction", () => {
     it("drops every value whose key names a secret", () => {
@@ -157,8 +143,6 @@ describe("LogService", () => {
     });
   });
 
-  // ── writing ──────────────────────────────────────────────────────────────
-
   describe("writing", () => {
     it("writes one JSON object per line", async () => {
       logs.audit("a.b", "first");
@@ -188,8 +172,6 @@ describe("LogService", () => {
     });
 
     it("does not throw, or reject, when the log cannot be written", async () => {
-      // A FILE where a directory should be: mkdir fails with ENOTDIR straight
-      // away, which is the disk-is-broken case without waiting on a real one.
       const blocker = join(home, "not-a-directory");
       await fs.writeFile(blocker, "x");
       const broken = new LogService();
@@ -201,8 +183,6 @@ describe("LogService", () => {
       await expect(broken.flush()).resolves.toBeUndefined();
     });
   });
-
-  // ── rotation ─────────────────────────────────────────────────────────────
 
   describe("rotation", () => {
     it("rotates at the cap and keeps exactly two files", async () => {
@@ -216,7 +196,6 @@ describe("LogService", () => {
       const rotated = await read(rotatedPath());
       expect(current.length).toBeGreaterThan(0);
       expect(rotated.length).toBeGreaterThan(0);
-      // The whole point: a flood cannot exceed the cap.
       expect(current.length).toBeLessThanOrEqual(2048 + 200);
 
       const dir = await fs.readdir(join(home, ".imbatranim", "logs"));
@@ -232,13 +211,8 @@ describe("LogService", () => {
       const dir = join(home, ".imbatranim", "logs");
       const total = (await fs.readdir(dir)).length;
       expect(total).toBe(2);
-      // Two thousand rotations: about 1.5 s alone, and past jest's 5 s default
-      // when the whole repo's tests run at once. Timing out here also leaves
-      // the flood writing into the next test's log.
     }, 20_000);
   });
-
-  // ── reading ──────────────────────────────────────────────────────────────
 
   describe("the tail endpoint", () => {
     const seed = async (n: number): Promise<void> => {
@@ -289,7 +263,6 @@ describe("LogService", () => {
       for (let i = 0; i < 40; i++) small.audit("roll", `entry ${i}`);
       await small.flush();
       const { entries } = await small.tail({ limit: 40 });
-      // More than one file's worth, so the walk continued into system.log.1.
       expect(entries.length).toBeGreaterThan(8);
     });
 
@@ -313,8 +286,6 @@ describe("LogService", () => {
       });
     });
   });
-
-  // ── the client-reported path ─────────────────────────────────────────────
 
   describe("crashes reported by the browser", () => {
     it("is tagged as client, so it can never pass for a server observation", async () => {
@@ -341,8 +312,6 @@ describe("LogService", () => {
   });
 });
 
-// ── the deliberate call sites ──────────────────────────────────────────────
-
 describe("audit call sites", () => {
   let home: string;
   let logs: LogService;
@@ -362,11 +331,6 @@ describe("audit call sites", () => {
     await fs.rm(home, { recursive: true, force: true });
   });
 
-  /*
-   * Two throttle tests lived here and went with `ThrottleService` on
-   * 2026-09-06. The sign-in's backoff now lives in
-   * `local-identity/throttle.ts`, tested beside it.
-   */
   it("a permanent delete records the ORIGINAL path, not the trash id", async () => {
     const files = new FilesService();
     const trash = new TrashService(files, logs);

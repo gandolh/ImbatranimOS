@@ -31,8 +31,6 @@ describe("getOrInsert", () => {
   });
 
   it("treats a stored undefined as present", () => {
-    // `get(key) ?? insert` would overwrite it. pdf.js stores optional config
-    // values, so this is not hypothetical.
     const m = new Map<string, number | undefined>([["a", undefined]]) as M<string, number | undefined>;
     expect(m.getOrInsert("a", 5)).toBeUndefined();
     expect(m.size).toBe(1);
@@ -44,7 +42,6 @@ describe("getOrInsertComputed", () => {
     const m = new Map<string, number[]>() as M<string, number[]>;
     const arr = m.getOrInsertComputed("k", () => []);
     arr.push(1);
-    // The array pdf.js pushes into must be the one in the map, not a copy.
     expect(m.get("k")).toEqual([1]);
   });
 
@@ -71,8 +68,6 @@ describe("getOrInsertComputed", () => {
   });
 
   it("is idempotent to install", () => {
-    // Read through a cast: the repo's `lib` target predates these methods, which
-    // is exactly why the polyfill exists.
     const proto = Map.prototype as unknown as Record<string, unknown>;
     const before = proto.getOrInsertComputed;
     installMapGetOrInsert();

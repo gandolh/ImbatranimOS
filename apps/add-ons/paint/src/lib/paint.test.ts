@@ -7,7 +7,6 @@ const WHITE: Rgba = [255, 255, 255, 255];
 const BLACK: Rgba = [0, 0, 0, 255];
 const RED: Rgba = [200, 30, 30, 255];
 
-/** width × height pixels of one colour, with optional overrides. */
 function image(width: number, height: number, base: Rgba, over: Record<string, Rgba> = {}): Pixels {
   const data = new Uint8ClampedArray(width * height * 4);
   for (let i = 0; i < width * height; i++) data.set(base, i * 4);
@@ -20,7 +19,6 @@ function image(width: number, height: number, base: Rgba, over: Record<string, R
 
 describe("floodFill", () => {
   it("fills a bounded region and stops at the border", () => {
-    // A 5×5 white image with a black vertical wall at x=2.
     const p = image(5, 5, WHITE, {
       "2,0": BLACK,
       "2,1": BLACK,
@@ -30,8 +28,8 @@ describe("floodFill", () => {
     });
     expect(floodFill(p, 0, 0, RED)).toBe(true);
     expect(pixelAt(p, 1, 4)).toEqual(RED);
-    expect(pixelAt(p, 2, 2)).toEqual(BLACK); // the wall holds
-    expect(pixelAt(p, 3, 0)).toEqual(WHITE); // the far side is untouched
+    expect(pixelAt(p, 2, 2)).toEqual(BLACK);
+    expect(pixelAt(p, 3, 0)).toEqual(WHITE);
   });
 
   it("filling with the colour already there is a no-op", () => {
@@ -48,7 +46,6 @@ describe("floodFill", () => {
   });
 
   it("is 4-connected: no leaking through a diagonal gap", () => {
-    // Diagonal wall of black: (1,0) and (0,1) — the corner (0,0) is sealed.
     const p = image(3, 3, WHITE, { "1,0": BLACK, "0,1": BLACK });
     floodFill(p, 0, 0, RED);
     expect(pixelAt(p, 0, 0)).toEqual(RED);
@@ -102,10 +99,10 @@ describe("geometry", () => {
   });
 
   it("canvasPoint maps through CSS zoom into bitmap coordinates", () => {
-    const bounds = { left: 100, top: 50, width: 200, height: 100 }; // 2× zoom of 100×50
+    const bounds = { left: 100, top: 50, width: 200, height: 100 };
     expect(canvasPoint(100, 50, bounds, 100, 50)).toEqual({ x: 0, y: 0 });
     expect(canvasPoint(299, 149, bounds, 100, 50)).toEqual({ x: 99, y: 49 });
-    expect(canvasPoint(0, 0, bounds, 100, 50)).toEqual({ x: 0, y: 0 }); // clamped
+    expect(canvasPoint(0, 0, bounds, 100, 50)).toEqual({ x: 0, y: 0 });
   });
 
   it("parseCanvasSize refuses fractions, zero and the beyond-cap", () => {

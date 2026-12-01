@@ -7,13 +7,11 @@ import {
   type SystemHttp,
 } from "@imbatranim/ui";
 
-/** The status of an axios-style error, if it carries one. */
 function statusOf(err: unknown): number | undefined {
   const status = (err as { response?: { status?: unknown } } | null)?.response?.status;
   return typeof status === "number" ? status : undefined;
 }
 
-/** The 409 body's `current` version (null when the file is gone). */
 function conflictCurrent(err: unknown): string | null {
   const current = (err as { response?: { data?: { current?: unknown } } }).response?.data?.current;
   return typeof current === "string" ? current : null;
@@ -47,7 +45,6 @@ export function createSystemData(http: SystemHttp): SystemData {
         const res = await http.put<{ version: string }>(route(opts?.kind, "file"), {
           path,
           content,
-          // Left out when absent, so the write goes over whatever is there.
           ...(opts?.expected !== undefined ? { expected: opts.expected } : {}),
         });
         return { version: res.data.version };

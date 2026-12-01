@@ -59,11 +59,6 @@ export class AppErrorBoundary extends Component<Props, State> {
         level: "error",
         appId,
       });
-      // Also into the system log, so the crash is still findable
-      // tomorrow rather than only in a toast the user may have missed. Behind
-      // the same guard as the toast — a render loop should not become a
-      // request loop — and fire-and-forget, because failing to record a crash
-      // must not itself become an error.
       void api
         .post("/logs/client-error", {
           appId,
@@ -71,8 +66,6 @@ export class AppErrorBoundary extends Component<Props, State> {
         })
         .catch(() => undefined);
     }
-    // Still goes to the console: the toast is for the user, this is for whoever
-    // is debugging, and the component stack is the useful half.
     // eslint-disable-next-line no-console -- no client logger yet (2026-11-11)
     console.error(`[${appId}] crashed`, error, info.componentStack);
   }

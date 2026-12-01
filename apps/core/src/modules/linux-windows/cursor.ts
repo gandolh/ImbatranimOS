@@ -20,12 +20,9 @@ export type LinuxCursorImage = {
   hotspot_y: number;
 };
 
-/** The host sends no cursor larger than this, in image pixels each way. */
 const MAX_SIZE = 128;
-/** The most PNG a 128x128 RGBA image can take, in base64, with room. */
 const MAX_PNG_BASE64 = 256 * 1024;
 const BASE64 = /^[A-Za-z0-9+/]+={0,2}$/;
-/** CSS cursor names are lower-case words joined by hyphens. */
 const NAME = /^[a-z]+(-[a-z]+)*$/;
 
 /** Whether the browser takes this `cursor` value. */
@@ -34,7 +31,6 @@ export type CursorSupport = (value: string) => boolean;
 const browserSupport: CursorSupport = (value) =>
   typeof CSS !== "undefined" && typeof CSS.supports === "function" && CSS.supports("cursor", value);
 
-/** The image-set function the browser takes in `cursor`, probed once. */
 let probed: { fn: string | null } | null = null;
 
 function imageSetFunction(supports: CursorSupport): string | null {

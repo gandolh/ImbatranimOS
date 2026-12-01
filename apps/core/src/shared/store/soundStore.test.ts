@@ -11,12 +11,6 @@ vi.mock("../../lib/axios", () => ({
 import { DOTFILE_KEYS, prefsStorage } from "../../lib/prefs";
 import { readSound, soundGain, useSoundStore } from "./soundStore";
 
-/**
- * The OS volume: a preference that round-trips through its dotfile, reads
- * anything odd as full volume and unmuted, and unmutes when the slider goes
- * up.
- */
-
 const KEY = "imbatranimos:sound";
 
 beforeEach(() => {
@@ -34,7 +28,6 @@ describe("the sound preference", () => {
     useSoundStore.getState().setMuted(true);
     const saved = prefsStorage.getItem(KEY) as string;
     expect(JSON.parse(saved).state).toEqual({ volume: 0.35, muted: true });
-    // A fresh read (a reload, another browser signing in) gets it back.
     useSoundStore.setState({ volume: 1, muted: false });
     prefsStorage.setItem(KEY, saved);
     await useSoundStore.persist.rehydrate();

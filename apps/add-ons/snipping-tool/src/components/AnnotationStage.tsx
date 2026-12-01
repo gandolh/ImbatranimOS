@@ -23,11 +23,8 @@ import { isWorthKeeping, normalizeRect, pixelateBlockSize } from "../lib/annotat
 import { canCopyImages, canvasToPng, copyPng } from "../lib/clipboard";
 
 type Props = {
-  /** The cropped base image, at device-pixel resolution. */
   image: HTMLCanvasElement;
-  /** What the capture may have missed, or null when the region was clean. */
   notice: string | null;
-  /** Back to the launcher, keeping the app open. */
   onBack: () => void;
   onClose: () => void;
 };
@@ -38,8 +35,6 @@ const TOOLS: { id: Tool; label: string; Icon: typeof Square }[] = [
   { id: "arrow", label: "Arrow", Icon: ArrowUpRight },
   { id: "rect", label: "Rectangle", Icon: Square },
   { id: "text", label: "Text", Icon: Type },
-  // Two redaction tools, in the order you should reach for them. Black out destroys the
-  // pixels; pixelate only scrambles them, and a fine mosaic of *text* is recoverable.
   {
     id: "blackout",
     label: "Black out (destroys the pixels — use this for secrets)",
@@ -49,14 +44,8 @@ const TOOLS: { id: Tool; label: string; Icon: typeof Square }[] = [
   { id: "freehand", label: "Freehand", Icon: Pencil },
 ];
 
-/** The one fixed colour in the app: a redaction is not a styling choice. */
 const BLACKOUT_FILL = "#0b0b0d";
 
-/**
- * The desktop's UI font stack, read at draw time: `ctx.font` can't take a CSS
- * variable, and the font follows the theme (Figtree in Apricot, Space Grotesk
- * in Classic).
- */
 function uiFont(): string {
   const stack = getComputedStyle(document.documentElement).getPropertyValue("--font-ui").trim();
   return stack || "sans-serif";
@@ -85,17 +74,11 @@ export function AnnotationStage({ image, notice, onBack, onClose }: Props) {
   } | null>(null);
   const [status, setStatus] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  /**
-   * The OS's Save dialog is open. The stage sits above every window and
-   * dialog (it covers the desktop it captured), so it steps aside while the
-   * dialog is up, or the dialog would open under it, unseen.
-   */
   const [picking, setPicking] = useState(false);
   const [noticeOpen, setNoticeOpen] = useState(true);
 
   const draggingRef = useRef(false);
 
-  // ── drawing ────────────────────────────────────────────────────────────────
   const drawOne = useCallback(
     (ctx: CanvasRenderingContext2D, a: Annotation) => {
       ctx.save();
@@ -148,8 +131,6 @@ export function AnnotationStage({ image, notice, onBack, onClose }: Props) {
           break;
         }
         case "blackout": {
-          // A flat fill on the same canvas the export reads, so the pixels underneath are
-          // gone from the moment it is drawn — there is no layer to peel off in the PNG.
           ctx.fillStyle = BLACKOUT_FILL;
           ctx.fillRect(Math.min(a.x, a.x + a.w), Math.min(a.y, a.y + a.h), Math.abs(a.w), Math.abs(a.h));
           break;
@@ -166,7 +147,6 @@ export function AnnotationStage({ image, notice, onBack, onClose }: Props) {
           const tctx = tmp.getContext("2d");
           if (!tctx) break;
           tctx.imageSmoothingEnabled = false;
-          // Sample from the pristine base image so redaction is irreversible.
           tctx.drawImage(image, x, y, w, h, 0, 0, tmp.width, tmp.height);
           ctx.imageSmoothingEnabled = false;
           ctx.drawImage(tmp, 0, 0, tmp.width, tmp.height, x, y, w, h);
@@ -201,7 +181,6 @@ export function AnnotationStage({ image, notice, onBack, onClose }: Props) {
     redraw();
   }, [redraw]);
 
-  // ── pointer → canvas coordinate mapping ──────────────────────────────────────
   function toCanvasCoords(e: React.PointerEvent): Point {
     const canvas = required(canvasRef.current, "the canvas");
     const rect = canvas.getBoundingClientRect();
@@ -241,11 +220,6 @@ export function AnnotationStage({ image, notice, onBack, onClose }: Props) {
     });
   }
 
-  // The two setStates run SEQUENTIALLY, never one nested in the other's updater.
-  // Calling `setAnnotations` inside the `setDraft`/`setTextDraft` updater meant
-  // that under StrictMode — which double-invokes updaters to surface impurity —
-  // the annotation was committed twice. Reading the current draft and then
-  // issuing each update once keeps every commit exactly once.
   function commitDraft() {
     draggingRef.current = false;
     const d = draft;
@@ -266,7 +240,6 @@ export function AnnotationStage({ image, notice, onBack, onClose }: Props) {
     setAnnotations((prev) => prev.slice(0, -1));
   }
 
-  // ── exits ────────────────────────────────────────────────────────────────────
   async function doExit(fn: () => Promise<string>) {
     if (busy) return;
     setBusy(true);
@@ -289,7 +262,6 @@ export function AnnotationStage({ image, notice, onBack, onClose }: Props) {
       const blob = await toBlob(required(canvasRef.current, "the canvas"));
       setPicking(true);
       const where = await saveScreenshot(system.fs, blob, () => setPicking(false));
-      // Cancelled: the capture stays open to save, copy or edit.
       if (where === null) {
         setBusy(false);
         return;
@@ -309,7 +281,6 @@ export function AnnotationStage({ image, notice, onBack, onClose }: Props) {
       return "Copied to clipboard";
     });
 
-  // The two apps are a pipeline — annotate here, edit properly there.
   const onEditInPaint = () =>
     doExit(() => {
       system.intents.openApp("paint", { dataUrl: required(canvasRef.current, "the canvas").toDataURL("image/png") });
@@ -332,7 +303,6 @@ export function AnnotationStage({ image, notice, onBack, onClose }: Props) {
 
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
-      // The Save dialog's Escape cancels the dialog, not the capture.
       if (textDraft || picking) return;
       if (e.key === "Escape") onBack();
       else if ((e.ctrlKey || e.metaKey) && e.key === "z") {
@@ -364,13 +334,11 @@ export function AnnotationStage({ image, notice, onBack, onClose }: Props) {
         fontFamily: "var(--font-ui)",
       }}
     >
-      {/* Win7-classic toolbar */}
       <div className="bg-surface-container-low border-outline-variant flex flex-wrap items-center gap-2 border-b px-3 py-2">
         <span className="text-on-surface text-control mr-1 font-bold tracking-tight">
           Snipping<span className="text-primary">Tool</span>
         </span>
 
-        {/* tools */}
         <div className="flex items-center gap-1">
           {TOOLS.map(({ id, label, Icon }) => (
             <button
@@ -386,7 +354,6 @@ export function AnnotationStage({ image, notice, onBack, onClose }: Props) {
 
         <div className="bg-outline-variant mx-1 h-6 w-px" />
 
-        {/* color swatch */}
         <div className="flex items-center gap-1">
           {COLORS.map((c) => (
             <button
@@ -415,7 +382,6 @@ export function AnnotationStage({ image, notice, onBack, onClose }: Props) {
 
         <div className="flex-1" />
 
-        {/* exits */}
         <div className="flex items-center gap-1">
           <button
             title="Save to ~/Pictures/Screenshots"
@@ -482,7 +448,6 @@ export function AnnotationStage({ image, notice, onBack, onClose }: Props) {
         </div>
       )}
 
-      {/* canvas stage */}
       <div className="relative flex min-h-0 flex-1 items-center justify-center overflow-auto p-4">
         <canvas
           ref={canvasRef}
@@ -490,10 +455,6 @@ export function AnnotationStage({ image, notice, onBack, onClose }: Props) {
           onPointerMove={handlePointerMove}
           onPointerUp={commitDraft}
           style={{
-            // Sized against the flex parent, not the viewport. The old
-            // `calc(100vh - 140px)` hardcoded the toolbar height — and this toolbar wraps,
-            // so at narrow widths it is two or three rows tall and the canvas ran off the
-            // bottom of its own stage.
             maxWidth: "100%",
             maxHeight: "100%",
             cursor: tool === "text" ? "text" : "crosshair",
@@ -503,7 +464,6 @@ export function AnnotationStage({ image, notice, onBack, onClose }: Props) {
           }}
         />
 
-        {/* inline text entry */}
         {textDraft && (
           <input
             autoFocus

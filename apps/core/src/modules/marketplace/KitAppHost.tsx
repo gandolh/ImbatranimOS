@@ -36,21 +36,16 @@ import { createServerClaim } from "./useServerLease";
  * Loading. A refusal is not a throw, so it raises no crash toast.
  */
 export function KitAppHost({ windowId, app }: { windowId: string; app: MarketplaceApp }) {
-  // Checked here, outside the host that does the work: an early return in
-  // front of its hooks would change their order between renders.
   const refusal = protocolRefusal(app) ?? kitRefusal(app);
   if (refusal) return <RefusalPanel appName={app.name} reason={refusal} />;
   return <KitApp windowId={windowId} app={app} />;
 }
 
-/** The kit app itself, once {@link KitAppHost} has found it can run here. */
 function KitApp({ windowId, app }: { windowId: string; app: MarketplaceApp }) {
   const entryPath = app.installed?.entryPath;
   if (!entryPath) throw new Error(`${app.name} has no module to load`);
 
   const system = useSystem();
-  // Made with the window, not in an effect: the app's own effects run before
-  // this component's, and it may ask for its server in its first one.
   const [claim] = useState(() => createServerClaim(app));
   useEffect(() => {
     claim.open();
@@ -80,7 +75,6 @@ function KitApp({ windowId, app }: { windowId: string; app: MarketplaceApp }) {
           (app.installed?.stylePaths ?? []).map((p) => apiUrl(p).href),
         )
       : Promise.resolve();
-    // Usually under way already: the registry started it.
     void Promise.all([importKitModule(entry.href), styles])
       .then(([mod]) => {
         if (cancelled) return;
@@ -88,7 +82,6 @@ function KitApp({ windowId, app }: { windowId: string; app: MarketplaceApp }) {
         if (!isComponent<KitAppProps>(App)) {
           throw new Error(`${app.name}'s module does not export App, a React component`);
         }
-        // Wrapped: a bare function handed to a state setter would be called as an updater.
         setLoaded({ App });
       })
       .catch((err: unknown) => {

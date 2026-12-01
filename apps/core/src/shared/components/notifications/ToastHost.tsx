@@ -1,24 +1,21 @@
 import { useEffect, useRef, useState } from "react";
 import { X } from "lucide-react";
-import { cn } from "../../../lib/cn";
+import { cn } from "@imbatranim/ui";
 import { openApp } from "../../intents/openApp";
 import { useNotificationStore, type NotificationItem } from "../../store/notificationStore";
 import { activateNotification } from "./activation";
 import { NotificationIcon } from "./NotificationIcon";
 import { levelStripeClass } from "./levelStyle";
 
-/** Non-error toasts auto-dismiss after this long. Errors are sticky. */
 const AUTO_DISMISS_MS = 6000;
 
 function Toast({ item }: { item: NotificationItem }) {
   const dismissToast = useNotificationStore((s) => s.dismissToast);
   const markRead = useNotificationStore((s) => s.markRead);
-  // Buttons must not be a race against six seconds: hovering or tabbing into
-  // the toast holds it open until the pointer/focus leaves.
   const [held, setHeld] = useState(false);
 
   useEffect(() => {
-    if (item.level === "error") return; // sticky until dismissed
+    if (item.level === "error") return;
     if (held) return;
     const id = setTimeout(() => dismissToast(item.id), AUTO_DISMISS_MS);
     return () => clearTimeout(id);
@@ -29,20 +26,13 @@ function Toast({ item }: { item: NotificationItem }) {
     markRead(item.id);
     dismissToast(item.id);
   };
-  /**
-   * Open the raising app, optionally with an action's payload. An app already
-   * open comes to the front with the keyboard.
-   */
   const activate = (payload?: unknown) => {
-    // A notification with its own click (a Linux app's) runs that instead.
     if (activateNotification(item)) {
       close();
       return;
     }
     const appId = item.appId;
     if (!appId) return;
-    // An action's payload is the app's own words, not the owner's pick: it
-    // opens as the app's, so a file it names is given only if the app gives it.
     openApp(appId, payload, payload === undefined ? undefined : { appId });
     close();
   };
@@ -65,9 +55,6 @@ function Toast({ item }: { item: NotificationItem }) {
       <span className={cn("absolute inset-y-0 left-0 w-[3px]", levelStripeClass(item.level))} />
       <NotificationIcon appId={item.appId} level={item.level} size={16} className="mt-0.5 shrink-0" />
       <div className="min-w-0 flex-1">
-        {/* The body is the click target when there is an app to open — the
-            panel row for the same item has always done this, so a live toast
-            was strictly less capable than its own history entry. */}
         <div
           className={cn("min-w-0", clickable && "cursor-pointer")}
           onClick={clickable ? () => activate() : undefined}
@@ -133,8 +120,6 @@ function Toast({ item }: { item: NotificationItem }) {
 export function ToastHost() {
   const toasts = useNotificationStore((s) => s.toasts);
   const byId = useNotificationStore((s) => s.notifications);
-  // Newest toast on top of the stack; cap the rendered count so a burst can't
-  // fill the screen (older ones remain in history).
   const items = toasts
     .map((id) => byId.find((n) => n.id === id))
     .filter((n): n is NotificationItem => n !== undefined)
@@ -147,7 +132,6 @@ export function ToastHost() {
   return (
     <div
       ref={stackRef}
-      // 12 px above the taskbar (44 px, 56 on a phone).
       className="z-toast phone:bottom-[68px] pointer-events-none fixed right-3 bottom-[56px] flex flex-col gap-2"
     >
       {items.map((item) => (

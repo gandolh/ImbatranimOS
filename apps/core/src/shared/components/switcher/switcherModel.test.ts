@@ -1,12 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { commitTarget, openOrAdvance, switcherOrder } from "./switcherModel";
 
-/**
- * The Alt+Tab semantics the old blind cycle got wrong, pinned as units:
- * MRU-first ordering, quick-tap toggling the last TWO windows (not the LRU),
- * minimized windows included, reverse wrapping, cancel touching nothing.
- */
-
 const win = (id: string, zIndex: number, opts: Partial<{ isVisible: boolean; ws: number }> = {}) => ({
   id,
   appId: id,
@@ -34,7 +28,7 @@ describe("switcherOrder", () => {
 });
 
 describe("openOrAdvance", () => {
-  const ids = ["c", "b", "a"]; // MRU order: c focused, b second-most-recent
+  const ids = ["c", "b", "a"];
 
   it("a quick tap selects the SECOND-most-recent — the pairwise toggle", () => {
     const s = openOrAdvance(null, ids, 1);
@@ -50,10 +44,10 @@ describe("openOrAdvance", () => {
   });
 
   it("retreat (shift) moves back and wraps below zero", () => {
-    let s = openOrAdvance(null, ids, 1); // b
-    s = openOrAdvance(s, ids, -1); // back to c (index 0)
+    let s = openOrAdvance(null, ids, 1);
+    s = openOrAdvance(s, ids, -1);
     expect(commitTarget(s)).toBe("c");
-    s = openOrAdvance(s, ids, -1); // wraps to the far end
+    s = openOrAdvance(s, ids, -1);
     expect(commitTarget(s)).toBe("a");
   });
 

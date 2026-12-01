@@ -1,13 +1,8 @@
 import { FileConflictError, UploadTooLargeError, type SystemHttp, type VersionedBytes } from "@imbatranim/ui";
 import { api } from "./axios";
 
-/**
- * The client a call goes out on: core's shared one by default (the user's
- * calls), or an app's own `system.http`, which carries that app's token.
- */
 const shared = api as unknown as SystemHttp;
 
-/** True when an error carries an HTTP status (axios-style), matching `status`. */
 function hasHttpStatus(err: unknown, status: number): boolean {
   return (
     typeof err === "object" &&
@@ -33,7 +28,6 @@ export async function fetchFileBytes(root: string, path: string, client: SystemH
   return res.data;
 }
 
-/** The backend's version token for the bytes it streamed. */
 const VERSION_HEADER = "x-file-version";
 
 function versionFrom(headers: unknown): string | null {
@@ -54,9 +48,6 @@ export async function fetchFileBytesWithVersion(
   return { bytes: res.data, version: versionFrom(res.headers) };
 }
 
-// UploadTooLargeError moved to @imbatranim/ui: the class is part of
-// the protocol — apps `instanceof` against it, so it ships with the SDK and the
-// capability implementation here throws the SDK's class.
 export { UploadTooLargeError } from "@imbatranim/ui";
 
 /**
@@ -74,7 +65,6 @@ export async function uploadFileBytes(
   client: SystemHttp = shared,
 ): Promise<{ version: string | null }> {
   const view = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
-  // Copy into a standalone ArrayBuffer so the Blob owns contiguous bytes.
   const blob = new Blob([view.slice()], {
     type: "application/octet-stream",
   });
@@ -100,7 +90,6 @@ export async function uploadFileBytes(
   }
 }
 
-/** The 409 body's `current` token (null when the file is gone). */
 function conflictCurrent(err: unknown): string | null {
   const current = (err as { response?: { data?: { current?: unknown } } }).response?.data?.current;
   return typeof current === "string" ? current : null;
@@ -116,5 +105,4 @@ export function downloadUrl(root: string, path: string): string {
   return `${base}/files/download?root=${encodeURIComponent(root)}&path=${encodeURIComponent(path)}`;
 }
 
-// fileName moved to @imbatranim/ui: pure string helper, SDK-side.
 export { fileName } from "@imbatranim/ui";

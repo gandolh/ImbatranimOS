@@ -1,20 +1,11 @@
 import type { SystemHttp } from "@imbatranim/ui";
 import type { ArchiveJob, ArchiveListing, CompressResult } from "../types";
 
-// The backend's archive module. Every path is jailed there, and every entry
-// name, a selected subset included, is re-validated against zip-slip there.
-// GET  /api/archive/list?root=&path=
-// POST /api/archive/extract-job   (json: root, path, dest?, entries?)
-// GET  /api/archive/job/:id
-// POST /api/archive/compress      (json: root, paths, dest, format)
-
-/** Read an archive's contents, extracting nothing. */
 export async function listArchive(http: SystemHttp, root: string, path: string): Promise<ArchiveListing> {
   const res = await http.get<ArchiveListing>("/archive/list", { params: { root, path } });
   return res.data;
 }
 
-/** Start an extraction and get an id to poll. `entries` absent means everything. */
 export async function startExtractJob(
   http: SystemHttp,
   root: string,
@@ -47,7 +38,6 @@ export async function compressPaths(
   return res.data;
 }
 
-/** The message from an axios-style failure, else a plain fallback. */
 export function errorMessage(err: unknown): string {
   if (err && typeof err === "object") {
     const maybe = err as {

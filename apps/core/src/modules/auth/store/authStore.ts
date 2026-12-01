@@ -1,19 +1,6 @@
 import { create } from "zustand";
 import { getIdentity, getStatus, type Identity, type Session } from "../api/authApi";
 
-/**
- * Who is signed in, and whether the screen is covered.
- *
- * ## `locked` is a privacy screen, not a lock
- *
- * Covering the desktop ends **nothing**: it stays mounted, PTY sockets stay
- * open, dirty editor buffers survive. Dismissing the cover asks
- * only that the session is still live. That is a screensaver, not a lock. It
- * is worth keeping (walking away from a shared room and coming back to a live
- * terminal is the real use), but it must not be described as security, and
- * the cover's copy says so plainly. A real lock would re-prove the password
- * without leaving the page; nothing asks for that yet.
- */
 interface AuthState {
   /** True once the initial probe has completed (avoids a flash of the cover). */
   ready: boolean;
@@ -53,16 +40,12 @@ export const useAuthStore = create<AuthState>((set) => ({
   everAuthenticated: false,
   identity: null,
   refresh: async () => {
-    // Both at once: a signed-out person sees the setup or the sign-in form.
     const [status, identity] = await Promise.all([getStatus(), getIdentity().catch(() => null)]);
     set((prev) => ({
       identity: identity ?? prev.identity,
       ready: true,
       authenticated: status.authenticated,
       session: status.session,
-      // Latches: once this tab has seen the desktop, it keeps the overlay model
-      // until an explicit sign-out. `refresh` leaves `locked` alone — a status
-      // poll must never uncover the screen.
       everAuthenticated: prev.everAuthenticated || status.authenticated,
     }));
   },

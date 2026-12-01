@@ -22,9 +22,6 @@ afterEach(() => {
 const mark = () => container.querySelector("[data-error-mark]");
 
 describe("Input error mark", () => {
-  // The mark and the room for it are CSS variants of the input's own state, so
-  // one rule serves both signals; jsdom does no CSS, so each signal is checked
-  // as the attribute the rule reads, plus the rule on the mark and the input.
   const markClass = () => mark()?.getAttribute("class") ?? "";
   const inputClass = () => container.querySelector("input")?.className ?? "";
 

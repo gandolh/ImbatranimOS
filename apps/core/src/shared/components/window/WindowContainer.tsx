@@ -12,23 +12,12 @@ import { focusIntoNewWindowSoon } from "./focusIntoWindow";
 import { isLinuxWindow } from "../../../modules/linux-windows/kind";
 import { useLinuxWindowsStore } from "../../../modules/linux-windows/linuxWindowsStore";
 
-/** A Linux window's inside (its input, the phone's keyboard, the stream overlay): a chunk the first such window loads. */
 const LinuxWindowBody = lazy(() =>
   import("../../../modules/linux-windows/LinuxWindowBody").then((m) => ({ default: m.LinuxWindowBody })),
 );
 
-// Field separator for the per-window projection key. `␟` (SYMBOL FOR UNIT
-// SEPARATOR) cannot occur in a uuid or an app-id slug, so splitting is safe.
 const SEP = "␟";
 
-/**
- * Subscribe to a projection that deliberately omits `position`/`size`, so the
- * ~60fps geometry churn of a drag/resize does NOT re-render this container —
- * only a change to identity, stacking order (zIndex), visibility or workspace
- * does. `useShallow` caches the array while the projected strings are unchanged;
- * projecting to *objects* would defeat it (freshly-built objects are never
- * shallow-equal), the trap the old raw-`windows` subscription fell into.
- */
 function useOrderedWindows(): {
   id: string;
   appId: string;
@@ -53,40 +42,16 @@ function useOrderedWindows(): {
       workspaceId: Number(workspaceId),
     };
   });
-  // Deliberately NOT sorted by zIndex: each Window stacks by its own CSS
-  // z-index inside this container's stacking context, so DOM order doesn't
-  // decide what is on top. Reordering the list on every focus would make React
-  // move window nodes in the DOM, and a browser reloads any iframe whose node
-  // is moved: a URL app or the Browser's page would restart every
-  // time its window was raised.
 }
 
 export function WindowContainer() {
   const orderedWindows = useOrderedWindows();
   const activeWorkspace = useWindowStore((s) => s.activeWorkspace);
-  // A restored window of a marketplace app finds its app once the catalog
-  // has loaded; until then it is an empty frame.
   useRegistryVersion();
-  // The one shared definition of "focused", now workspace-scoped:
-  // the taskbar highlight, window chrome and every window-scoped hotkey read
-  // this same helper so they can never disagree.
   const focusedId = topVisibleWindowId();
 
   return (
-    // Own stacking context: window zIndex grows unboundedly (persisted, bumped
-    // on every focus), so left in the root context it would climb past portaled
-    // overlays and swallow dialogs/selects/tooltips. `isolation:isolate` confines
-    // the whole window band to this wrapper; overlays sit in a higher band above it.
     <div className="isolate">
-      {/*
-        EVERY window is rendered, on every workspace — a window on an inactive
-        workspace is hidden with `display:none`, exactly as a minimised one is,
-        NOT unmounted. Filtering the list here would look identical and be
-        badly wrong: switching workspaces would tear down the Terminal's PTY
-        socket, throw away an editor's unsaved buffer, and restart every
-        in-flight request, once per switch. Real virtual desktops hide windows;
-        they do not close them.
-      */}
       {orderedWindows.map((w) => (
         <WindowSlot
           key={w.id}
@@ -101,21 +66,6 @@ export function WindowContainer() {
   );
 }
 
-/**
- * One window and the app inside it.
- *
- * Extracted from the map so each window can own a remount counter — the "Reload"
- * a crashed app offers is a key change, and a key needs state, which a
- * map callback cannot hold. Memoised so that when the container re-renders (a
- * zIndex bump, a visibility or workspace change), only the windows whose props
- * actually changed re-render.
- *
- * The layering is the point: `Window` renders the chrome and takes the app as
- * children, so the boundary sits **inside** the frame. A crashed app therefore
- * still has a title bar that drags, a taskbar button that focuses it, and a close
- * button that works — putting the chrome inside the boundary would take away the
- * exact controls the user needs to deal with the crash.
- */
 const WindowSlot = memo(function WindowSlot({
   windowId,
   app,
@@ -130,27 +80,19 @@ const WindowSlot = memo(function WindowSlot({
   onActiveWorkspace: boolean;
 }) {
   const closeWindow = useWindowStore((s) => s.closeWindow);
-  // A Linux app that draws its own title bar gets the frame only.
   const frameOnly = useLinuxWindowsStore((s) => s.byWindow[windowId]?.decorations === "client");
-  // While a Linux app's window is open, windows open and close without the
-  // zoom (see Window's fadeOnly).
   const linuxOpen = useLinuxWindowsStore((s) => Object.keys(s.byWindow).length > 0);
   const [remountKey, setRemountKey] = useState(0);
 
   const reload = useCallback(() => setRemountKey((k) => k + 1), []);
   const close = useCallback(() => closeWindow(windowId), [closeWindow, windowId]);
 
-  // One handle per (app, window) mount, stable across renders — hooks key
-  // their effects on it, and a fresh object per render would re-bind them all.
   const system = useMemo(() => createSystemHandle(appId, windowId), [appId, windowId]);
 
   const AppComponent = app?.component;
   const minSize = app?.minSize ?? { width: 240, height: 180 };
   const appName = app?.name ?? appId;
 
-  // The app, kept as the same element while only the frame changes. Focus moving to or from this window
-  // re-renders the slot for `isFocused`; with a fresh element here, the whole app re-rendered with it, about
-  // 260 components a window. The same element lets React skip the app, which reads what it needs itself.
   const body = useMemo(
     () => (
       <WindowBody
@@ -181,7 +123,6 @@ const WindowSlot = memo(function WindowSlot({
   );
 });
 
-/** What a window shows inside its frame: a Linux app's picture, or the add-on behind its error boundary. */
 function WindowBody({
   windowId,
   appId,
@@ -204,8 +145,6 @@ function WindowBody({
   return (
     <>
       {isLinuxWindow(appId) ? (
-        // A Linux app's window: no add-on and no system handle, just its picture. The
-        // boundary is for its chunk: one that fails to load offers Reload, as an app's does.
         <AppErrorBoundary
           key={remountKey}
           appId={appId}
@@ -218,20 +157,11 @@ function WindowBody({
         </AppErrorBoundary>
       ) : AppComponent ? (
         <AppErrorBoundary
-          // Bumping the key remounts the boundary AND the app beneath it, which
-          // is what makes Reload a real recovery rather than a re-render of the
-          // state that just threw.
           key={remountKey}
           appId={appId}
           appName={appName}
           fallback={(error) => <AppErrorFallback appName={appName} error={error} onReload={reload} onClose={close} />}
         >
-          {/* Inside the boundary on purpose: a lazy chunk that fails to load
-              throws, and that is a crash the user should see handled the same
-              way as any other. */}
-          {/* The seam: the compositor hands the app its one
-              connection to the OS here. Scoped to this app in this window —
-              `system.window.*` cannot address anything else. */}
           <SystemProvider system={system}>
             <Suspense
               fallback={
@@ -241,9 +171,6 @@ function WindowBody({
               }
             >
               <AppComponent windowId={windowId} />
-              {/* After the app, in the same boundary: it mounts once the app's
-                  lazy chunk has resolved and the app's own mount effects
-                  (an input that focuses itself) have run. */}
               <FirstFocus windowId={windowId} />
             </Suspense>
           </SystemProvider>
@@ -255,7 +182,6 @@ function WindowBody({
   );
 }
 
-/** A new window takes the keyboard once its app is on screen. */
 function FirstFocus({ windowId }: { windowId: string }) {
   useEffect(() => focusIntoNewWindowSoon(windowId), [windowId]);
   return null;

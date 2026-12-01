@@ -1,15 +1,3 @@
-//! The Wayland host: the display Linux apps connect to.
-//!
-//! One process per machine, started by the backend, which listens on the
-//! control socket and passes its path. Each desktop session (one browser tab)
-//! gets its own Wayland display and its own socket,
-//! `$XDG_RUNTIME_DIR/wayland-<session id>`. Windows go to the backend as
-//! images; the backend relays them to the tab over the signed-in WebSocket.
-//! A session also reserves an X display; Xwayland starts on it when the
-//! first X11 app connects (xwayland.rs, session/x11.rs), and runs a sound
-//! server its apps play to, whose mix goes to the tab as Opus (sound/).
-//! PROTOCOL.md describes the control socket.
-
 mod clipboard;
 mod cursor;
 mod pixels;
@@ -45,27 +33,16 @@ use session::{ClientState, SessionState};
 use sound::Sound;
 use xwayland::XwaylandConfig;
 
-/// Frames go out at most this often per window: about 30 per second.
 const TICK: Duration = Duration::from_millis(33);
 
-/// How long an app gets to write the text it copied. One that hasn't closed
-/// its end by then (frozen under the cover screen, or stuck) sends nothing.
 const CLIPBOARD_READ_TIMEOUT: Duration = Duration::from_secs(5);
 
-/// How long a closing session waits for its Xwayland window manager's
-/// connection to close, so that connection's event source goes too.
 const X11_SHUTDOWN_WAIT: Duration = Duration::from_millis(20);
 const X11_SHUTDOWN_TRIES: u32 = 10;
 
-/// How often the sound mix runs while something plays. It takes whatever
-/// real time has passed, so a late tick plays no slower.
 const SOUND_TICK: Duration = Duration::from_millis(10);
-/// An app that lets this much of the sound server's messages pile up isn't
-/// reading them: its connection closes.
 const SOUND_MAX_UNSENT: usize = 1024 * 1024;
 
-/// An app's connection to a session's sound server: the source that reads
-/// it, and a second handle on the socket to write with.
 struct SoundClient {
     token: RegistrationToken,
     writer: UnixStream,
@@ -74,20 +51,14 @@ struct SoundClient {
 struct Session {
     display: Display<SessionState>,
     state: SessionState,
-    /// The session's own loop, for Xwayland and its window manager, whose
-    /// handlers take the session's state. The host's loop dispatches it
-    /// whenever it has events.
     x11_loop: EventLoop<'static, SessionState>,
     tokens: Vec<RegistrationToken>,
     sound: Sound,
     sound_clients: HashMap<u32, SoundClient>,
-    /// The sound server's socket, removed with the session.
     sound_path: Option<PathBuf>,
 }
 
 impl Session {
-    /// Let go of the session's X display and Xwayland before the session
-    /// goes.
     fn shutdown_x11(&mut self) {
         if self.state.x11_begin_shutdown() {
             for _ in 0..X11_SHUTDOWN_TRIES {
@@ -100,9 +71,6 @@ impl Session {
         self.state.x11_finish_shutdown();
     }
 
-    /// Write what the sound server has for an app, as far as its socket
-    /// takes it now; the rest goes after the next tick. False when the app
-    /// isn't reading and should go.
     fn flush_sound_client(&mut self, id: u32) -> bool {
         let (Some(client), Some(out)) = (self.sound_clients.get(&id), self.sound.output(id)) else {
             return true;
@@ -121,15 +89,12 @@ impl Session {
         out.len() <= SOUND_MAX_UNSENT
     }
 
-    /// Forget an app's sound connection; its source goes on its own.
     fn drop_sound_client(&mut self, id: u32) {
         self.sound.disconnect(id);
         self.sound_clients.remove(&id);
     }
 }
 
-/// Listen for a session's apps' sound, in a directory only the OS user can
-/// enter. A socket left behind by a host that was killed is replaced.
 fn listen_for_sound(path: &std::path::Path) -> std::io::Result<UnixListener> {
     let dir = path.parent().ok_or(ErrorKind::InvalidInput)?;
     std::fs::DirBuilder::new().recursive(true).mode(0o700).create(dir)?;
@@ -149,19 +114,12 @@ struct Host {
     decoder: Decoder,
     out: Vec<u8>,
     encoding: Encoding,
-    /// How sessions start Xwayland, when the backend named one.
     xwayland: Option<Rc<XwaylandConfig>>,
     started: Instant,
     handle: LoopHandle<'static, Host>,
     signal: LoopSignal,
-    /// The sound mix's timer, while some session plays sound.
     sound_clock: Option<RegistrationToken>,
-    /// The frame clock's timer, while some session has something for it to
-    /// do (`SessionState::wants_tick`); idle, the host sleeps.
     frame_clock: Option<RegistrationToken>,
-    /// When the frame clock last ticked, so a clock started again never ticks
-    /// sooner than [`TICK`] after the last: a window still gets at most one
-    /// frame every 33 ms.
     last_tick: Instant,
 }
 
@@ -229,7 +187,6 @@ impl Host {
         }
     }
 
-    /// Run `f` on a session's state, if the session is open.
     fn with(&mut self, session: &str, f: impl FnOnce(&mut SessionState)) {
         if let Some(s) = self.sessions.get(session) {
             f(&mut s.borrow_mut().state);
@@ -284,8 +241,6 @@ impl Host {
                 let s = &mut *guard;
                 let data = Arc::new(ClientState::default());
                 match s.display.handle().insert_client(stream, data.clone()) {
-                    // Who connected, for the backend to stop with the
-                    // session or freeze under the cover screen.
                     Ok(client) => {
                         let pid = client.get_credentials(&s.display.handle()).map(|c| c.pid as u32).unwrap_or(0);
                         s.state.add_client(pid, data);
@@ -322,7 +277,6 @@ impl Host {
             .map_err(|e| e.error.to_string())?;
 
         let mut tokens = vec![listen_token, dispatch_token, x11_token];
-        // Sound is optional: a session whose socket can't be made is silent.
         let runtime_dir = std::env::var_os("XDG_RUNTIME_DIR").map(PathBuf::from).unwrap_or_default();
         let sound_path = sound::socket_path(&runtime_dir, id);
         match listen_for_sound(&sound_path) {
@@ -351,7 +305,6 @@ impl Host {
         Ok((name, x11_display))
     }
 
-    /// An app connected to a session's sound server.
     fn add_sound_client(&mut self, session: &Rc<RefCell<Session>>, stream: UnixStream) {
         let Ok(writer) = stream.try_clone() else {
             return;
@@ -369,7 +322,6 @@ impl Host {
             let s = &mut *guard;
             let mut buf = [0u8; 64 * 1024];
             loop {
-                // Ready to read, so this returns without waiting.
                 match (&**stream).read(&mut buf) {
                     Ok(0) => {
                         s.drop_sound_client(id);
@@ -404,8 +356,6 @@ impl Host {
         }
     }
 
-    /// Start the sound mix's timer when a session has something playing.
-    /// It stops itself once none has.
     fn ensure_sound_clock(&mut self) {
         if self.sound_clock.is_some() || !self.sessions.values().any(|s| s.borrow().sound.wants_clock()) {
             return;
@@ -422,8 +372,6 @@ impl Host {
         self.sound_clock = token.ok();
     }
 
-    /// Mix every session's sound up to now, send the packets, and write the
-    /// sound server's messages to its apps.
     fn sound_tick(&mut self) {
         let now = Instant::now();
         let mut packets = Vec::new();
@@ -447,8 +395,6 @@ impl Host {
         }
     }
 
-    /// Removing the sources drops the listening socket (which unlinks it) and
-    /// the display, which disconnects every client of the session.
     fn close(&mut self, id: &str) {
         if let Some(session) = self.sessions.remove(id) {
             let mut s = session.borrow_mut();
@@ -465,9 +411,6 @@ impl Host {
         }
     }
 
-    /// The frame clock has work: a session's (see `SessionState::wants_tick`),
-    /// or output the control socket didn't take, which a tick's round of
-    /// events writes again.
     fn wants_tick(&self) -> bool {
         !self.out.is_empty() || self.sessions.values().any(|s| s.borrow().state.wants_tick())
     }
@@ -488,18 +431,14 @@ impl Host {
         }
     }
 
-    /// After every round of events: flush the clients, collect what the
-    /// sessions want to say, write as much as the control socket takes.
     fn after_dispatch(&mut self) {
         let mut outbound = Vec::new();
         let mut clipboard_reads = Vec::new();
         for (id, session) in &self.sessions {
             let mut s = session.borrow_mut();
-            // Before the flush, so the app hears the request this round.
             if let Some(reader) = s.state.start_clipboard_read() {
                 clipboard_reads.push((id.clone(), reader));
             }
-            // The focused text field's state and the cursor, once per round.
             s.state.flush_text_input();
             s.state.flush_cursor();
             let _ = s.display.flush_clients();
@@ -516,12 +455,6 @@ impl Host {
         self.flush_control();
     }
 
-    /// Start the frame clock when a session has something for it: a frame
-    /// to send, frame callbacks to answer, a lossy region settling or a
-    /// client to drop. It stops itself once none has, so an idle host
-    /// doesn't wake 30 times a second. Started after a rest of at least a
-    /// tick, it ticks at once: the first frame after idle (a keystroke's
-    /// echo) doesn't wait for the clock's next turn.
     fn ensure_frame_clock(&mut self) {
         if self.frame_clock.is_some() || !self.wants_tick() {
             return;
@@ -539,9 +472,6 @@ impl Host {
         self.frame_clock = token.ok();
     }
 
-    /// Read the text an app copied from the pipe it writes into, on the event
-    /// loop, and send it to the tab once the app closes its end. Over the
-    /// limit, or not done within [`CLIPBOARD_READ_TIMEOUT`], nothing goes.
     fn read_clipboard(&mut self, session: String, reader: PipeReader) {
         let token = Rc::new(Cell::new(None::<RegistrationToken>));
         let mut collector = clipboard::Collector::default();
@@ -549,7 +479,6 @@ impl Host {
             let token = Rc::clone(&token);
             move |_, reader, host| {
                 let mut buf = [0u8; 64 * 1024];
-                // Ready to read, so this returns without waiting.
                 let done = match (&**reader).read(&mut buf) {
                     Ok(0) => {
                         if let Some(text) = std::mem::take(&mut collector).finish() {
@@ -603,7 +532,6 @@ impl Host {
         loop {
             match self.control.read(&mut buf) {
                 Ok(0) => {
-                    // The backend went away; nothing left to serve.
                     self.signal.stop();
                     return;
                 }
@@ -634,7 +562,6 @@ impl Host {
 struct Args {
     control: String,
     encoding: Encoding,
-    /// The real Xwayland's path. Without it, sessions reserve no X display.
     xwayland: Option<PathBuf>,
 }
 
@@ -678,8 +605,6 @@ fn main() {
             std::process::exit(1);
         }
     };
-    // The launcher's link sits beside the control socket, in the backend's
-    // private directory.
     let xwayland = args.xwayland.and_then(|binary| {
         let dir = std::path::Path::new(&args.control).parent()?.join("xwayland");
         match XwaylandConfig::new(binary, dir) {
@@ -709,7 +634,6 @@ fn main() {
         last_tick: Instant::now(),
     };
     host.send(&Outbound::Hello { version: PROTOCOL_VERSION });
-    // Written now: until the backend speaks, no round of events runs to write it.
     host.flush_control();
     host.ensure_frame_clock();
 

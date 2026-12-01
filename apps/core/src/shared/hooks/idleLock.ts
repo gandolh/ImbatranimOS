@@ -56,19 +56,15 @@ export function createIdleLock(deps: IdleLockDeps): IdleLockController {
     if (disposed || timeoutMs === null) return;
     const remaining = lastActivity + timeoutMs - now();
     if (remaining > 0) {
-      // Activity arrived while the timer was pending — sleep out the remainder.
       arm(remaining);
       return;
     }
     if (deps.isMediaPlaying()) {
-      // Playback counts as continuous activity: stamp and start a fresh period.
       lastActivity = now();
       arm(timeoutMs);
       return;
     }
     deps.onLock();
-    // Locking unmounts the desktop (and this controller with it); if the caller
-    // keeps it alive anyway, start a fresh period rather than lock-looping.
     lastActivity = now();
     arm(timeoutMs);
   }
@@ -91,8 +87,6 @@ export function createIdleLock(deps: IdleLockDeps): IdleLockController {
     setTimeoutMs: (ms) => {
       timeoutMs = ms;
       clearTimer();
-      // A changed period measures from now, not from the stale stamp — changing
-      // "30 min" to "5 min" after 20 idle minutes should not lock instantly.
       start();
     },
     dispose: () => {

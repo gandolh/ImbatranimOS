@@ -17,7 +17,6 @@ import {
   type TabCodec,
 } from "./wayland.protocol";
 
-/** A tab's output: its viewport, devicePixelRatio and the optional encodings it draws. */
 export interface SessionOutput {
   width: number;
   height: number;
@@ -25,26 +24,13 @@ export interface SessionOutput {
   codecs: TabCodec[];
 }
 
-/** What one desktop session hears from the host. */
 export interface SessionListener {
   message(message: HostOutbound): void;
   frame(body: Buffer): void;
-  /** A packet of the session's sound: sequence number, then Opus. */
   audio(body: Buffer): void;
-  /** The host exited or was never there; the session is gone. */
   gone(reason: string): void;
 }
 
-/**
- * The Wayland host process: one per machine, started when the first desktop
- * session opens and stopped with the backend.
- *
- * The backend listens on a control socket in a private directory under
- * `XDG_RUNTIME_DIR` and starts the host with its path; the host connects back
- * and the two speak the framed protocol in `wayland.protocol.ts`. Messages
- * for a session the host names go to that session's listener and nowhere
- * else.
- */
 @Injectable()
 export class WaylandHostService implements OnModuleDestroy {
   private readonly logger = new Logger(WaylandHostService.name);
@@ -52,26 +38,16 @@ export class WaylandHostService implements OnModuleDestroy {
   private server: Server | null = null;
   private conn: Socket | null = null;
   private decoder = new Decoder();
-  /** Written before the host connected; sent once it does. */
   private queued: Buffer[] = [];
   private readonly sessions = new Map<string, SessionListener>();
-  /** Each session's X display for X11 apps, as the host reserved it. */
   private readonly x11Displays = new Map<string, number>();
 
   constructor(private readonly config: ConfigService<Env, true>) {}
 
-  /**
-   * The X display (`DISPLAY=:<n>`) a session's X11 apps use, once the host
-   * has opened the session; null before, or when it has none.
-   */
   x11Display(session: string): number | null {
     return this.x11Displays.get(session) ?? null;
   }
 
-  /**
-   * Ask the host for a session's display, starting the host if needed.
-   * Returns a reason when Linux apps can't run here at all.
-   */
   open(session: string, output: SessionOutput, listener: SessionListener): string | null {
     const failure = this.ensureStarted();
     if (failure) return failure;
@@ -116,8 +92,6 @@ export class WaylandHostService implements OnModuleDestroy {
     const bin = this.config.get("WAYLAND_HOST_BIN", { infer: true });
     const encoding = this.config.get("WAYLAND_HOST_ENCODING", { infer: true });
     const args = ["--control", controlPath, "--encoding", encoding];
-    // X11 apps, through the Xwayland Nix installs with the first app that
-    // speaks X11. The host checks for it when an X client connects.
     const nix = linuxAppsPaths();
     if (nix) args.push("--xwayland", xwaylandBinary(nix));
     const child = spawn(bin, args, {
@@ -145,7 +119,6 @@ export class WaylandHostService implements OnModuleDestroy {
       return;
     }
     this.conn = socket;
-    // One connection, from the host we started; nobody else gets to dial in.
     this.server?.close();
     socket.on("data", (chunk: Buffer) => this.onData(chunk));
     socket.on("error", () => this.stop("control socket error"));
@@ -190,7 +163,6 @@ export class WaylandHostService implements OnModuleDestroy {
     }
   }
 
-  /** Tear everything down; every open session hears why. */
   private stop(reason: string): void {
     const child = this.child;
     if (!child && !this.server && !this.conn) return;

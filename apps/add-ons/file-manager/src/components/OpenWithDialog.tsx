@@ -2,24 +2,6 @@ import { useMemo, useState } from "react";
 import { Button, Checkbox, Dialog, Radio, RadioGroup, cn, useSystem } from "@imbatranim/ui";
 import { marketplaceGap, marketplaceIntent, marketplaceTarget } from "../lib/marketplaceOpeners";
 
-/**
- * "Open with…" — the chooser, and the place a default gets set.
- *
- * It serves two arrivals, and they want different lists:
- *
- * - **the context menu**, where the user is overriding a working default, so the
- *   apps that claim this type come first and the rest are behind "Show all";
- * - **a double-click on something nothing claims**, where the claimants list is
- *   empty and the honest thing is to show everything immediately.
- *
- * Installed Linux apps that claim the type come after the OS's own apps, marked
- * as Linux apps; for a type only they claim (an `.odt`), a double-click opens
- * this dialog with them first.
- *
- * "Always use this" writes a dotfile, so the choice follows the
- * account rather than the browser — and it is keyed by *extension*, not by file:
- * per-file overrides are state nobody can find again later.
- */
 export function OpenWithDialog({
   fileName,
   onPick,
@@ -60,8 +42,6 @@ export function OpenWithDialog({
       <div className="flex flex-col gap-2">
         {claimants.length === 0 && (
           <p className="text-on-surface-variant text-control">
-            {/* An office file with Office not installed says where to get it
-                rather than steering it into the text editor. */}
             {target ? (
               <>
                 No installed app opens .{key} files.{" "}
@@ -117,8 +97,6 @@ export function OpenWithDialog({
           </button>
         )}
 
-        {/* Core's Checkbox is its own <label>; wrapping it in another would nest
-            two labels for one control. */}
         <Checkbox
           label={`Always use this for ${key.startsWith(".") ? key : `.${key}`} files`}
           checked={remember}

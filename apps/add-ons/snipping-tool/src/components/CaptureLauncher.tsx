@@ -2,20 +2,6 @@ import { Crop, FolderOpen, Monitor, Timer } from "lucide-react";
 import { Button, cn } from "@imbatranim/ui";
 import { DELAYS, type LaunchMode } from "../lib/captureModes";
 
-/**
- * What the app opens to.
- *
- * The app used to arm capture on launch: opening it dropped a full-screen overlay that
- * swallowed every click on the desktop. Escape did get out (and the overlay said so, which
- * the brief claims it did not), but an app that seizes the whole screen the instant it is
- * launched is startling, and it made the desktop unusable for anyone who had opened it by
- * accident. Capture is now armed by choosing a mode.
- *
- * The capture model is stated here rather than left implicit. This tool rasterises the DOM;
- * it is not reading the screen, and the difference shows up in `<canvas>`, `<video>` and
- * cross-origin images. Saying so once, where the user is deciding, is cheaper than a
- * mysterious blank rectangle in a saved PNG.
- */
 export function CaptureLauncher({
   onArm,
   onOpenSaved,

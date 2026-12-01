@@ -1,23 +1,3 @@
-/*
- * The Browser's host page script, on the proxy origin.
- *
- * It talks to exactly two parties:
- *
- *  - the desktop's Browser window (its parent), by postMessage. Only messages
- *    whose source IS the parent are obeyed. The host page's CSP lets only the
- *    desktop's origin frame it, so the parent is the desktop, and replies go
- *    to the origin the parent's messages came from, never '*';
- *  - the proxy's service worker, which holds the proxied sites' cookie jar.
- *
- * Proxied pages share this origin (that is what makes them work), so nothing
- * here trusts a message from any other window.
- *
- * Messages from the desktop: { imb: 'start', url, jar } once, then
- * { imb: 'go', url } | { imb: 'back' } | { imb: 'forward' } | { imb: 'reload' }
- * | { imb: 'jar-clear' }.
- * Messages to the desktop: { imb: 'ready' } | { imb: 'url', url }
- * | { imb: 'title', title } | { imb: 'jar', jar } | { imb: 'error', message }.
- */
 (() => {
   "use strict";
 
@@ -76,7 +56,6 @@
         latestJar = data.jar;
         tell({ imb: "jar", jar: data.jar });
       } else if (data.imb === "jar-request") {
-        // The worker restarted and lost its memory: give it the jar back.
         sendJarToWorker(latestJar);
       }
     });

@@ -51,24 +51,14 @@ type View = "single" | "date";
 export function ImageViewer({ windowId: _windowId }: { windowId: string }) {
   const system = useSystem();
 
-  // One-shot open intent, drained by the shared hook (StrictMode-safe). This is
-  // the file the window was opened with; folder navigation below only ever
-  // moves a local `index` over the sibling list — it never re-drains an intent.
   const source = useOpenIntent();
 
-  // Lets the app open a file on its own instead of dead-ending on
-  // "open one from Files". The pick latches into the same store
-  // useOpenIntent reads, so the existing load path runs unchanged.
   const { openFile, saveFile } = useFileDialog();
   const pickFile = () =>
     void openFile({
       extensions: ["png", "jpg", "jpeg", "gif", "webp", "bmp", "svg", "avif", "ico"],
     });
-  // Sibling image files in the same folder, name-sorted. `null` = not resolved
-  // yet (or the listing failed) — prev/next stay disabled and the opened file
-  // is still shown on its own via `source`.
   const [siblings, setSiblings] = useState<FsEntry[] | null>(null);
-  // A failed listing is its own state, not an empty folder: the grid offers Retry.
   const [listFailed, setListFailed] = useState(false);
   const [listTry, setListTry] = useState(0);
   const retryList = useCallback(() => {
@@ -76,44 +66,23 @@ export function ImageViewer({ windowId: _windowId }: { windowId: string }) {
     setSiblings(null);
     setListTry((n) => n + 1);
   }, []);
-  // The photo on screen, by path (null = the one the window was opened with).
-  // A path, not a position, so the step list can change order under it.
   const [cur, setCur] = useState<string | null>(null);
-  // Single image or the By date grid. A device-only choice, not saved. Opened
-  // on a file the window starts on the single image, as before.
   const [view, setView] = useState<View>("single");
-  // Next and previous follow name order, as opened from Files; opening a photo
-  // from the grid switches them to the order the grid showed at that moment.
   const [dateOrder, setDateOrder] = useState<FsEntry[] | null>(null);
-  // The dates are read the first time the grid is shown, never otherwise.
   const [datesWanted, setDatesWanted] = useState(false);
 
-  const [rotation, setRotation] = useState(0); // degrees, always a multiple of 90
+  const [rotation, setRotation] = useState(0);
   const [zoomMode, setZoomMode] = useState<ZoomMode>("fit");
   const [zoom, setZoom] = useState(1);
 
-  // The pane's live box, via core's `useElementSize` — a ref callback, because a
-  // mount effect never binds: this component early-returns an "Nothing open" tree
-  // until the open intent is drained, so the pane does not exist on the first
-  // commit. See that hook's doc for the three apps this silently broke.
   const [containerSize, attachScroll] = useElementSize();
   const [naturalSize, setNaturalSize] = useState<Size | null>(null);
-  // Starts true: the effect that resets per-image state also arms this, and it
-  // only flips in the <img> load/error callbacks (avoids setState-in-render).
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  // Rotation the file on disk already has. Rotating away from it makes the image
-  // dirty; saving brings the two back together. Without this, rotate was
-  // display-only — turn a sideways photo upright, close the window, and it is
-  // sideways again, with the user's action silently discarded.
   const [savedRotation, setSavedRotation] = useState(0);
   const [saving, setSaving] = useState(false);
   const [offset, setOffset] = useState<Offset>(NO_PAN);
-  // Mirrors `dragRef` for the cursor only. The ref is the source of truth during
-  // a drag (a pointermove must not wait for a render), but the cursor has to be
-  // state: a ref read during render would never re-render, so the grabbing
-  // cursor would simply never appear.
   const [dragging, setDragging] = useState(false);
 
   const focusRef = useRef<HTMLDivElement>(null);
@@ -128,8 +97,6 @@ export function ImageViewer({ windowId: _windowId }: { windowId: string }) {
   const currentRoot = source?.root ?? null;
   const dates = useFolderDates(system, currentRoot, siblings, datesWanted);
   const dateList = useMemo(() => dates.groups.flatMap((g) => g.items.map((i) => i.entry)), [dates.groups]);
-  // A tile shows its photo's embedded preview, turned the way the photo is; a JPEG not read yet waits for its
-  // preview rather than fetch the whole file; everything else is the file itself.
   const tileSource = (path: string): TileSource | null => {
     if (!currentRoot) return null;
     const preview = dates.previews.get(path);
@@ -137,8 +104,6 @@ export function ImageViewer({ windowId: _windowId }: { windowId: string }) {
     if (preview === undefined && dates.reading && isJpeg(path)) return null;
     return { src: system.fs.downloadUrl(currentRoot, path) };
   };
-  // The step list: name order, or the grid's order when a photo was opened
-  // from it (kept as shown, so a regroup after the open moves no step).
   const stepList = useMemo(
     () => (siblings && siblings.length > 0 ? (dateOrder ?? siblings) : []),
     [siblings, dateOrder],
@@ -147,8 +112,6 @@ export function ImageViewer({ windowId: _windowId }: { windowId: string }) {
   const index = found >= 0 ? found : 0;
   const currentPath = stepList.length > 0 ? (stepList[index]?.path ?? null) : (source?.path ?? null);
 
-  // Resolve the folder's image siblings once, from the path we were opened
-  // with. Not re-run on navigation — `index` alone drives prev/next.
   useEffect(() => {
     if (!source) return;
     let cancelled = false;
@@ -163,10 +126,6 @@ export function ImageViewer({ windowId: _windowId }: { windowId: string }) {
         if (images.some((e) => e.path === source.path)) {
           setSiblings(images);
         } else {
-          // The opened file is not among the folder's images (deleted, renamed, or
-          // not itself an image). Show the opened path alone — falling back through
-          // `currentPath` to `source.path` — rather than silently displaying
-          // `images[0]` while the counter claims "1 / N" (L6).
           setSiblings([]);
         }
       } catch (err) {
@@ -183,10 +142,6 @@ export function ImageViewer({ windowId: _windowId }: { windowId: string }) {
     };
   }, [source, system, listTry]);
 
-  // Loading a new image resets zoom/rotate and the loaded-natural-size cache.
-  // Deliberately NOT a `useEffect` (which would set state synchronously inside
-  // an effect body — a cascading-render footgun); this is React's documented
-  // "adjust state during render when a prop changes" bail-out instead.
   const [resetForPath, setResetForPath] = useState<string | null>(null);
   if (currentPath !== resetForPath) {
     setResetForPath(currentPath);
@@ -200,18 +155,10 @@ export function ImageViewer({ windowId: _windowId }: { windowId: string }) {
     setSavedRotation(0);
   }
 
-  // Focus the pane once a file is open so keyboard shortcuts work without an
-  // extra click.
   useEffect(() => {
     if (source) focusRef.current?.focus();
   }, [source]);
 
-  // Moving to a sibling throws away an unsaved rotation, because every per-image
-  // piece of state is reset for the new path. `useUnsavedGuard` only covers
-  // *closing* the window, so without this an arrow key silently discards the
-  // user's turn — the same defect as rotate not persisting at all, just harder to
-  // notice. Asks with the kit's themed confirm — the OS has no
-  // native dialogs left.
   const { confirm, confirmDialog } = useConfirm();
   const confirmDiscard = useCallback(async () => {
     if (rotation === savedRotation) return true;
@@ -238,21 +185,17 @@ export function ImageViewer({ windowId: _windowId }: { windowId: string }) {
     if (next === "date") setDatesWanted(true);
     setView(next);
   };
-  // A photo opened from the grid: the viewer shows it and steps in date order.
   const openFromGrid = useCallback(
     async (path: string) => {
       if (path !== currentPath && !(await confirmDiscard())) return;
       setDateOrder(dateList);
       setCur(path);
       setView("single");
-      // The tile that held focus leaves the tree; keep the keys working.
       focusRef.current?.focus();
     },
     [currentPath, confirmDiscard, dateList],
   );
 
-  // Rotation flips which natural axis maps to width vs. height, so "fit"
-  // fits the rotated bounding box, not the raw pixel one.
   const contentWidth = naturalSize ? (rotation % 180 === 0 ? naturalSize.width : naturalSize.height) : 0;
   const contentHeight = naturalSize ? (rotation % 180 === 0 ? naturalSize.height : naturalSize.width) : 0;
   const fitScale =
@@ -261,12 +204,8 @@ export function ImageViewer({ windowId: _windowId }: { windowId: string }) {
       : 1;
   const scale = zoomMode === "fit" ? fitScale : zoom;
 
-  // On-screen bounding box, so pan bounds are right for a rotated image too.
   const content = renderedSize(naturalSize, scale, rotation);
   const pannable = canPan(content, containerSize);
-  // Clamped on read as well as on write: a zoom-out or a window resize can leave
-  // a previously-legal offset out of bounds, and the image would sit stranded
-  // half off-screen with no way to bring it back.
   const pan = clampPan(offset, content, containerSize);
 
   const onPointerDown = useCallback(
@@ -309,8 +248,6 @@ export function ImageViewer({ windowId: _windowId }: { windowId: string }) {
     setZoomMode("manual");
     setZoom(1);
   }, []);
-  // Rotating changes which axis overflows, so a pan offset from before the turn
-  // is meaningless — reset it rather than leaving the image somewhere arbitrary.
   const rotateLeft = useCallback(() => {
     setRotation((r) => (r - 90 + 360) % 360);
     setOffset(NO_PAN);
@@ -320,19 +257,10 @@ export function ImageViewer({ windowId: _windowId }: { windowId: string }) {
     setOffset(NO_PAN);
   }, []);
 
-  // ── Saving a rotation ───────────────────────────────────────────────────────
-
   const dirty = rotation !== savedRotation;
   const savable = currentPath ? canSaveInPlace(currentPath) : false;
   const cannotSaveWhy = currentPath ? noSaveReason(currentPath) : null;
 
-  /**
-   * Re-encode the visible image at its current rotation.
-   *
-   * `drawImage` receives the pixels the user is looking at — the browser has
-   * already applied any EXIF orientation (measured; see `lib/encode.ts`) — so the
-   * output needs no orientation tag and cannot disagree with itself.
-   */
   const encodeRotated = useCallback(
     async (mime: string): Promise<ArrayBuffer> => {
       const img = imgRef.current;
@@ -343,16 +271,10 @@ export function ImageViewer({ windowId: _windowId }: { windowId: string }) {
       canvas.height = size.height;
       const ctx = canvas.getContext("2d");
       if (!ctx) throw new Error("This browser would not provide a 2D canvas.");
-      // Rotate about the centre of the OUTPUT box, then draw the image centred on
-      // its own axes — the only ordering that works for both quarter turns.
       ctx.translate(size.width / 2, size.height / 2);
       ctx.rotate((rotation * Math.PI) / 180);
       ctx.drawImage(img, -naturalSize.width / 2, -naturalSize.height / 2);
-      const blob = await new Promise<Blob | null>((resolve) =>
-        // JPEG quality 0.92: a re-encode is a generation loss either way, and this
-        // is high enough that one rotation is not visible.
-        canvas.toBlob((b) => resolve(b), mime, 0.92),
-      );
+      const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob((b) => resolve(b), mime, 0.92));
       if (!blob) throw new Error("The image could not be re-encoded.");
       return blob.arrayBuffer();
     },
@@ -367,8 +289,6 @@ export function ImageViewer({ windowId: _windowId }: { windowId: string }) {
     try {
       const bytes = await encodeRotated(encodeMime(currentPath));
       await system.fs.upload(currentRoot, currentPath, bytes, fileName(currentPath, "image"));
-      // Only now is the file's rotation the one on screen. If the user turned it
-      // again mid-save, `rotation` has moved on and it stays dirty.
       setSavedRotation(turnedTo);
     } catch (err) {
       setError(
@@ -384,10 +304,6 @@ export function ImageViewer({ windowId: _windowId }: { windowId: string }) {
 
   useSaveHotkey(saveRotation);
 
-  // Same spine as every other editor in the OS: the title carries a dirty marker
-  // and closing with unsaved changes asks through the themed dialog. The Save
-  // button appears only for formats that can save in place — everything else
-  // gets the two-button discard-or-stay form.
   const unsavedDialog = useUnsavedGuard(
     dirty,
     currentPath ? fileName(currentPath, "image") : "",
@@ -405,8 +321,6 @@ export function ImageViewer({ windowId: _windowId }: { windowId: string }) {
     setSaving(true);
     setError(null);
     try {
-      // Always PNG: a copy is a new file, so there is no extension to keep
-      // faithful to, and lossless is the right default for one.
       const bytes = await encodeRotated("image/png");
       await system.fs.upload(choice.root, choice.path, bytes, fileName(choice.path, "image.png"));
     } catch (err) {
@@ -443,7 +357,6 @@ export function ImageViewer({ windowId: _windowId }: { windowId: string }) {
   }
 
   function handleKeyDown(e: React.KeyboardEvent<HTMLDivElement>) {
-    // The grid has its own keys; the view switch keeps its arrow keys too.
     if (view === "date" || (e.target as HTMLElement).closest('[role="radiogroup"]')) return;
     switch (e.key) {
       case "ArrowLeft":
@@ -500,7 +413,6 @@ export function ImageViewer({ windowId: _windowId }: { windowId: string }) {
       onKeyDown={handleKeyDown}
       className="bg-surface-container-lowest flex h-full flex-col outline-none"
     >
-      {/* Toolbar */}
       <div className="border-outline-variant bg-surface-container-low phone:flex-wrap flex items-center gap-1 border-b px-2 py-1">
         <RadioGroup<View>
           aria-label="View"
@@ -611,10 +523,6 @@ export function ImageViewer({ windowId: _windowId }: { windowId: string }) {
 
             {dirty && (
               <>
-                {/* When the format cannot take a rotation, there is no Save button at
-                all rather than a greyed one: a Tooltip on a disabled trigger never
-                opens, so the reason would have been unreachable — measured. The
-                reason goes inline instead, where it is always readable. */}
                 {savable ? (
                   <Tooltip content="Save the rotation to the file (Ctrl+S)">
                     <Button
@@ -668,11 +576,6 @@ export function ImageViewer({ windowId: _windowId }: { windowId: string }) {
         )}
       </div>
 
-      {/* Image surface.
-          `overflow-hidden`, not `overflow-auto`: now that the image is sized
-          explicitly it genuinely overflows when zoomed, and native scrollbars
-          plus dragging would be two competing ways to move the same picture.
-          Panning is the single mechanism. */}
       {view === "date" && (
         <DateGrid
           groups={siblings === null ? null : dates.groups}
@@ -720,26 +623,12 @@ export function ImageViewer({ windowId: _windowId }: { windowId: string }) {
               pannable && (dragging ? "cursor-grabbing" : "cursor-grab"),
             )}
             style={{
-              // Sized explicitly, NOT scaled by the transform. As a flex child the
-              // image was already shrunk to the pane's width before any transform
-              // ran, so `scale(fitScale)` shrank an already-shrunk box — fit came
-              // out at a third of the right size and "100%" showed 638px of a
-              // 2000px photo. Measured; see the ref-callback note above for the
-              // other half of the same bug.
               ...(naturalSize ? { width: naturalSize.width * scale, height: naturalSize.height * scale } : null),
-              // Defeat the flex/CSS constraints that caused it: the pane centres
-              // the image and panning moves it, so it must keep its own size.
               flexShrink: 0,
               maxWidth: "none",
               maxHeight: "none",
-              // Translate FIRST, in screen space, so a drag moves the image by the
-              // pointer distance regardless of rotation. Putting it after rotate
-              // would move it along the image's rotated axes instead.
               transform: `translate(${pan.x}px, ${pan.y}px) rotate(${rotation}deg)`,
               transformOrigin: "center center",
-              // The image is not decoded through a canvas for display, only for
-              // save — SVG stays an <img> src, which is the form that cannot
-              // execute script. Do not inline SVG here for any reason.
               touchAction: pannable ? "none" : undefined,
             }}
           />

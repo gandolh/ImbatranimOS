@@ -14,16 +14,12 @@ import { authorizeUpgrade } from "../pty/pty-upgrade";
 import { GuardedTcpSocket, RefusedUdpSocket } from "./guarded-socket";
 import { proxyAssets, type ProxyAsset } from "./proxy-assets";
 
-/** The Wisp relay's path on the proxy origin. */
 export const WISP_PATH = "/wisp/";
 
-/** Open relays at once. One Browser window holds one; a few tabs of the desktop hold a few. */
 export const MAX_RELAYS = 8;
 
-/** Streams (TCP connections) one relay may hold open. */
 const MAX_STREAMS_PER_RELAY = 96;
 
-/** Same cadence as the terminal's: a revoked session loses the relay within it. */
 const REVOKE_SWEEP_MS = 30_000;
 
 interface LiveRelay {
@@ -31,24 +27,6 @@ interface LiveRelay {
   cookie: string | undefined;
 }
 
-/**
- * The Browser's proxy origin: a second HTTP listener in the same
- * process, on BROWSER_PROXY_PORT.
- *
- * Proxied pages are served to the viewing browser from here, never from the
- * desktop's origin. Scramjet rewrites a page so it believes it is on its real
- * site, but the browser runs it on whatever origin served it; on the desktop's,
- * a single rewriter escape would hold the session and could open the terminal.
- * On this origin it can reach neither: the desktop's API refuses its mutating
- * requests (the guard's Origin check), CORS hides the rest, and the terminal's
- * upgrade checks Origin too.
- *
- * It serves a fixed list of static files ({@link proxyAssets}) and one
- * WebSocket, the Wisp relay at {@link WISP_PATH}. The relay is authenticated
- * exactly like the terminal (a session, through `LocalIdentityService`), must
- * come from this origin, and connects only where {@link GuardedTcpSocket}
- * allows: public addresses on web ports.
- */
 @Injectable()
 export class BrowserProxyServer implements OnApplicationBootstrap, OnModuleDestroy {
   private readonly logger = new Logger(BrowserProxyServer.name);
@@ -57,7 +35,6 @@ export class BrowserProxyServer implements OnApplicationBootstrap, OnModuleDestr
   private readonly live = new Set<LiveRelay>();
   private sweepTimer: NodeJS.Timeout | null = null;
   private assets: ReadonlyMap<string, ProxyAsset> = new Map();
-  /** The proxy origin, or null when the Browser is off. */
   readonly origin: string | null;
   private readonly frontendOrigin: string;
 
@@ -82,13 +59,9 @@ export class BrowserProxyServer implements OnApplicationBootstrap, OnModuleDestr
     const port = this.config.get("BROWSER_PROXY_PORT", { infer: true });
     if (port === undefined || !this.origin) return;
 
-    // wisp-js keeps its settings in one module-level object. Its own filter
-    // is left at its defaults and not relied on (see GuardedTcpSocket).
     wisp.options.allow_udp_streams = false;
     wisp.options.stream_limit_total = MAX_STREAMS_PER_RELAY;
     wisp.options.parse_real_ip = false;
-    // At INFO it logs every destination a page connects to: the browsing
-    // history, in the container log. Refusals are logged by the socket.
     logging.set_level(logging.ERROR);
 
     this.assets = proxyAssets();
@@ -107,17 +80,9 @@ export class BrowserProxyServer implements OnApplicationBootstrap, OnModuleDestr
     this.logger.log(`Browser proxy origin ${this.origin} (port ${port})`);
   }
 
-  // ── static files ─────────────────────────────────────────────────────────
-
   private async serveAsset(req: IncomingMessage, res: ServerResponse): Promise<void> {
     res.setHeader("X-Content-Type-Options", "nosniff");
     res.setHeader("Referrer-Policy", "no-referrer");
-    // The desktop is cross-origin isolated, so the frame it holds here must
-    // be too: an embedder policy of its own, and a resource policy that lets
-    // another origin frame it (`frame-ancestors` below still names the only
-    // one that may). The headers go on every file, so the service worker
-    // and bare-mux's shared worker are isolated like the page that starts
-    // them. Proxied pages get theirs from the service worker (sw.js).
     res.setHeader("Cross-Origin-Opener-Policy", "same-origin");
     res.setHeader("Cross-Origin-Embedder-Policy", FRAME_EMBEDDER_POLICY);
     res.setHeader("Cross-Origin-Resource-Policy", "cross-origin");
@@ -161,16 +126,6 @@ export class BrowserProxyServer implements OnApplicationBootstrap, OnModuleDestr
       .pipe(res);
   }
 
-  /**
-   * The host page's policy. What it is for is `frame-ancestors`: only the
-   * desktop may frame it, so no other site can wrap a signed-in proxy in its
-   * own UI. Proxied pages are served by the service worker and carry their own
-   * headers, not this.
-   *
-   * `'unsafe-eval'` because Scramjet's controller compiles code from strings.
-   * It costs little here: every proxied site's own scripts run on this origin
-   * by design, which is why it is not the desktop's.
-   */
   private hostPolicy(): string {
     return [
       "default-src 'self'",
@@ -184,11 +139,7 @@ export class BrowserProxyServer implements OnApplicationBootstrap, OnModuleDestr
     ].join("; ");
   }
 
-  // ── the relay ────────────────────────────────────────────────────────────
-
   private onUpgrade(req: IncomingMessage, socket: Duplex, head: Buffer): void {
-    // See the terminal's gateway: an unhandled socket error while the session
-    // is checked would take the process down.
     const onSocketError = () => socket.destroy();
     socket.on("error", onSocketError);
 
@@ -201,9 +152,6 @@ export class BrowserProxyServer implements OnApplicationBootstrap, OnModuleDestr
 
     const origin = this.origin;
     void (async () => {
-      // The same check as the terminal: a live session, and an Origin of
-      // this proxy origin (or none). The desktop's
-      // own origin is not accepted: the relay is for the proxy's pages.
       const record =
         req.headers.origin === undefined || req.headers.origin === origin
           ? await authorizeUpgrade(req, this.identity, origin)
@@ -235,7 +183,6 @@ export class BrowserProxyServer implements OnApplicationBootstrap, OnModuleDestr
     const conn = new wisp.ServerConnection(ws, WISP_PATH, {
       TCPSocket: GuardedTcpSocket,
       UDPSocket: RefusedUdpSocket,
-      // wisp-js's own rule: v2 when the client offers a subprotocol.
       wisp_version: req.headers["sec-websocket-protocol"] ? 2 : 1,
     });
     try {
@@ -246,7 +193,6 @@ export class BrowserProxyServer implements OnApplicationBootstrap, OnModuleDestr
     }
   }
 
-  /** Close every relay whose session ended. See PtyGateway. */
   private async sweepRevoked(): Promise<void> {
     if (!this.origin) return;
     for (const entry of [...this.live]) {
@@ -270,7 +216,6 @@ export class BrowserProxyServer implements OnApplicationBootstrap, OnModuleDestr
     }
   }
 
-  /** The port actually bound. For tests that listen on port 0. */
   boundPort(): number | null {
     const address = this.server?.address();
     return address && typeof address === "object" ? address.port : null;

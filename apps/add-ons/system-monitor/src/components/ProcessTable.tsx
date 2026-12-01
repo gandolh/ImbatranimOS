@@ -14,18 +14,9 @@ const COLUMNS: { key: SortKey; label: string; align?: "right" }[] = [
   { key: "memPercent", label: "MEM%", align: "right" },
 ];
 
-// Shared grid template so the header and every virtual row keep their columns
-// aligned (PID · Name · CPU% · MEM% · Kill). Replaces the old <table> layout.
 const GRID = "grid grid-cols-[52px_1fr_65px_65px_45.5px]";
 
-export function ProcessTable({
-  processes,
-  serverPid,
-}: {
-  processes: ProcessInfo[];
-  /** This backend's own pid, so killing it can be called out rather than forbidden. */
-  serverPid?: number;
-}) {
+export function ProcessTable({ processes, serverPid }: { processes: ProcessInfo[]; serverPid?: number }) {
   const [sortKey, setSortKey] = useState<SortKey>("cpuPercent");
   const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
   const [filter, setFilter] = useState("");
@@ -46,17 +37,12 @@ export function ProcessTable({
 
   const visible = useMemo(
     () =>
-      // Filtered BEFORE sorting, and both before the virtualizer sees a count — the
-      // brief's regression surface calls this out, and passing a different array
-      // length than the virtualizer was built with is how rows drift.
       processes
         .filter((p) => matchesFilter(p, filter))
         .sort((a, b) => {
           const dir = sortDir === "desc" ? -1 : 1;
           if (sortKey === "name") return a.name.localeCompare(b.name) * dir;
           if (sortKey === "cpuPercent") {
-            // `?? -1` keeps a null out of the subtraction. NaN there would make the
-            // order depend on the input order and the engine's sort implementation.
             return ((a.cpuPercent ?? -1) - (b.cpuPercent ?? -1)) * dir;
           }
           return (a[sortKey] - b[sortKey]) * dir;
@@ -70,24 +56,12 @@ export function ProcessTable({
     estimateSize: () => 22,
   });
 
-  /**
-   * Confirm, then kill.
-   *
-   * The old code fired the mutation straight from the row's ⊗ button. The kill is
-   * uid-scoped, but **the backend runs as that same uid** — so one misclick on the
-   * wrong row could terminate the process serving the desktop and take the whole OS
-   * down. `ui-conventions.md` §24 requires a destructive action to be both a
-   * `destructive` variant and gated by `confirm({ destructive: true })`; this was the
-   * clearest violation of it in the repo.
-   */
   async function handleKill(process: ProcessInfo) {
     const isSelf = serverPid !== undefined && process.pid === serverPid;
     const ok = await confirm({
       title: isSelf ? "This is the OS itself" : "End this process?",
       message: isSelf
-        ? // Warned, not forbidden: a real OS lets you shoot your own foot. It just
-          // should not happen by accident.
-          `Process ${process.pid} (${process.name}) is the ImbatranimOS backend — the process serving this desktop. Ending it will disconnect every app and terminate your session. Continue?`
+        ? `Process ${process.pid} (${process.name}) is the ImbatranimOS backend — the process serving this desktop. Ending it will disconnect every app and terminate your session. Continue?`
         : `Send SIGTERM to ${process.name} (pid ${process.pid})? Unsaved work in that process is lost.`,
       confirmLabel: isSelf ? "End the OS process" : "Send SIGTERM",
       destructive: true,
@@ -104,9 +78,6 @@ export function ProcessTable({
             level: "info",
           }),
         onError: () =>
-          // A notification rather than the old inline "not permitted", which sat in
-          // a virtualized row that scrolls away — and did so in a window the user may
-          // not be looking at.
           system.notify({
             title: "Could not end the process",
             body: `${process.name} (pid ${process.pid}) — it may belong to another user, or have already exited.`,
@@ -120,7 +91,6 @@ export function ProcessTable({
 
   return (
     <div className="text-label flex h-full flex-col font-mono">
-      {/* Filter */}
       <div className="border-outline-variant bg-surface-container-low flex items-center gap-1.5 border-b px-2 py-1">
         <Search size={11} className="text-on-surface-variant shrink-0" />
         <input
@@ -135,7 +105,6 @@ export function ProcessTable({
         </span>
       </div>
 
-      {/* Sortable header — kept outside the virtualized body so it never scrolls. */}
       <div className="bg-surface-container-low border-outline-variant text-on-surface-variant border-b">
         <div className={GRID}>
           {COLUMNS.map((col) => (
@@ -175,8 +144,6 @@ export function ProcessTable({
                     {p.name}
                     {isSelf && <span className="text-on-surface-variant text-micro ml-1">(this OS)</span>}
                   </div>
-                  {/* An em dash, not `0.0`: the first poll has no baseline, and a
-                      confident zero for a busy process is a lie. */}
                   <div className="px-2 py-0.5 text-right">{p.cpuPercent === null ? "—" : p.cpuPercent.toFixed(1)}</div>
                   <div className="px-2 py-0.5 text-right">{p.memPercent.toFixed(1)}</div>
                   <div className="px-2 py-0.5 text-right">

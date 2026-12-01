@@ -9,7 +9,6 @@ import { canvasFor, sendToLinuxApps, useLinuxWindowsStore } from "./linuxWindows
 import { StreamStatsOverlay } from "./StreamStatsOverlay";
 import { attachPointer } from "./pointerInput";
 
-/** A resize sends at most one configure this often while the edge is dragged. */
 const CONFIGURE_THROTTLE_MS = 50;
 
 type Grab =
@@ -48,7 +47,6 @@ export function LinuxWindowBody({ windowId }: { windowId: string }) {
   const pointer = useRef({ down: false, x: 0, y: 0, grab: null as Grab | null });
   const sent = useRef({ width: 0, height: 0, maximized: false });
 
-  // The canvas, moved into this window and offset by the geometry.
   useEffect(() => {
     const el = holder.current;
     if (!el || toplevel === undefined) return;
@@ -67,7 +65,6 @@ export function LinuxWindowBody({ windowId }: { windowId: string }) {
     canvasFor(toplevel).style.transform = `translate(${-gx}px, ${-gy}px)`;
   }, [toplevel, gx, gy]);
 
-  // Pointer and keyboard.
   useEffect(() => {
     const el = holder.current;
     if (!el || toplevel === undefined) return;
@@ -77,8 +74,6 @@ export function LinuxWindowBody({ windowId }: { windowId: string }) {
     const detachPointer = attachPointer(el, toplevel, () => canvasFor(toplevel), {
       onDown: (e) => {
         if (e.pointerType === "touch") {
-          // No compatibility mouse events: their mousedown would take focus
-          // from the hidden input. The window still gets its click.
           e.preventDefault();
           if (!field.touchDown(e)) el.focus({ preventScroll: true });
         } else {
@@ -97,11 +92,9 @@ export function LinuxWindowBody({ windowId }: { windowId: string }) {
       onUp: (e) => {
         pointer.current.down = false;
         pointer.current.grab = null;
-        // Inside the tap's user activation, which a phone's keyboard needs.
         if (e.pointerType === "touch") field.touchUp(e);
       },
     });
-    // The app's field with text-input focus: the hidden input follows it.
     field.update(useLinuxWindowsStore.getState().textInput);
     const unsubscribeText = useLinuxWindowsStore.subscribe((s) => field.update(s.textInput));
     const onKeyDown = (e: KeyboardEvent) => {
@@ -110,11 +103,9 @@ export function LinuxWindowBody({ windowId }: { windowId: string }) {
       if (code === undefined) return;
       e.preventDefault();
       e.stopPropagation();
-      // The app repeats keys itself (wl_keyboard.repeat_info).
       if (e.repeat || pressedKeys.has(code)) return;
       pressedKeys.add(code);
       const press = { type: "key", keycode: code, pressed: true };
-      // A paste key brings the clipboard's text over before the app sees it.
       if (isPasteKey(e)) linuxKeys.paste(press);
       else linuxKeys.key(press);
     };
@@ -126,7 +117,6 @@ export function LinuxWindowBody({ windowId }: { windowId: string }) {
       pressedKeys.delete(code);
       linuxKeys.key({ type: "key", keycode: code, pressed: false });
     };
-    // Keys held when the keyboard leaves would stay down in the app.
     const onBlur = () => {
       for (const code of pressedKeys) linuxKeys.key({ type: "key", keycode: code, pressed: false });
       pressedKeys.clear();
@@ -146,9 +136,6 @@ export function LinuxWindowBody({ windowId }: { windowId: string }) {
     };
   }, [toplevel, windowId]);
 
-  // Where the app's window starts on the output, for the host to keep its
-  // popups on screen. Read from the page after the window manager moves,
-  // resizes or maximizes the OS window.
   useEffect(() => {
     const el = holder.current;
     if (!el || toplevel === undefined) return;
@@ -179,7 +166,6 @@ export function LinuxWindowBody({ windowId }: { windowId: string }) {
     };
   }, [toplevel]);
 
-  // The OS window's size is the app's window size: tell it on every change.
   useEffect(() => {
     const el = holder.current;
     if (!el || toplevel === undefined) return;
@@ -210,7 +196,6 @@ export function LinuxWindowBody({ windowId }: { windowId: string }) {
     };
   }, [toplevel, windowId, isMaximized]);
 
-  // A move or resize the app asked for, from where the pointer is now.
   useEffect(() => {
     if (!request || request.windowId !== windowId || !pointer.current.down) return;
     const win = useWindowStore.getState().windows.find((w) => w.id === windowId);
@@ -232,9 +217,6 @@ export function LinuxWindowBody({ windowId }: { windowId: string }) {
     useWindowStore.getState().focusWindow(windowId);
   }, [request, windowId]);
 
-  // No accent focus ring here, on purpose (owner, 2026-11-03): this surface is
-  // the Linux app's own, and the app draws its own focus inside its frames.
-  // A ring would sit over the app's pixels. The title bar's controls keep theirs.
   return (
     <div
       ref={holder}
@@ -252,7 +234,6 @@ export function LinuxWindowBody({ windowId }: { windowId: string }) {
   );
 }
 
-/** One step of an app-started drag, with the window manager's own limits. */
 function runGrab(windowId: string, grab: Grab, px: number, py: number): void {
   const store = useWindowStore.getState();
   const win = store.windows.find((w) => w.id === windowId);

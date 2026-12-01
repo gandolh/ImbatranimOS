@@ -41,7 +41,6 @@ describe("truncationNote", () => {
     const note = truncationNote(100);
     expect(note).toContain("100");
     expect(note).toMatch(/stopped early/i);
-    // The distinction the palette loses: this is not "no more matches".
     expect(note).not.toMatch(/no more|nothing else/i);
   });
 });

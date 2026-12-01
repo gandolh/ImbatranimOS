@@ -5,12 +5,7 @@ import { StorageHealthGuard } from "./storage-health.guard";
 
 @Global()
 @Module({
-  providers: [
-    DbService,
-    // Every API request answers an honest 503 while a migration has failed
-    // — the same APP_GUARD pattern auth and logs already use.
-    { provide: APP_GUARD, useClass: StorageHealthGuard },
-  ],
+  providers: [DbService, { provide: APP_GUARD, useClass: StorageHealthGuard }],
   exports: [DbService],
 })
 export class DbModule {}

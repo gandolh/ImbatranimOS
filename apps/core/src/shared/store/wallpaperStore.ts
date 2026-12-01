@@ -68,13 +68,7 @@ export const useWallpaperStore = create<WallpaperStore>()(
     }),
     {
       name: "wallpaper-storage",
-      /**
-       * Server-backed dotfile: durable user config that belongs to the
-       * account, not to one browser. `prefsStorage` mirrors to localStorage for
-       * the pre-auth first paint and writes through to `/api/prefs`.
-       */
       storage: createJSONStorage(() => prefsStorage),
-      // Version 0 is the blob from before themes; see readWallpapers.
       version: 1,
       migrate: (saved) => readWallpapers(saved),
       merge: (saved, current) => (saved === undefined ? current : { ...current, ...readWallpapers(saved) }),

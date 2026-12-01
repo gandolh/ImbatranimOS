@@ -20,14 +20,6 @@ type PromptDialogProps = Omit<PromptOptions, "initialValue"> & {
   onCancel: () => void;
 };
 
-/**
- * A themed prompt dialog built on core's {@link Dialog} + {@link Input}.
- * Controlled: the parent owns `open` and the input `value`, and is notified via
- * `onConfirm` (with the trimmed value) / `onCancel`. Dismissing (backdrop,
- * Escape, close button) counts as a cancel. Enter in the input confirms; confirm
- * is disabled while the trimmed value is empty. Prefer the {@link usePrompt} hook
- * for the common imperative `await prompt(...)` flow.
- */
 export function PromptDialog({
   open,
   value,
@@ -69,21 +61,6 @@ export function PromptDialog({
 
 type PromptState = PromptOptions & { open: boolean; value: string };
 
-/**
- * Imperative prompt dialog. Call `prompt(opts)` to open the themed dialog and
- * `await` the user's input: it resolves the trimmed string on confirm, `null` on
- * cancel/dismiss. Render `promptDialog` somewhere in your tree.
- *
- * ```tsx
- * const { prompt, promptDialog } = usePrompt()
- * const name = await prompt({ title: 'New file', placeholder: 'name.md' })
- * // ...somewhere in JSX: {promptDialog}
- * ```
- *
- * Self-contained — no global provider required.
- */
-// Co-located with its component by design; the hook is not a Fast Refresh
-// boundary, so exporting it alongside <PromptDialog> is safe.
 // eslint-disable-next-line react-refresh/only-export-components
 export function usePrompt(): {
   prompt: (opts: PromptOptions) => Promise<string | null>;
@@ -98,8 +75,6 @@ export function usePrompt(): {
 
   const prompt = useCallback((opts: PromptOptions) => {
     return new Promise<string | null>((resolve) => {
-      // A re-entrant call while a dialog is still pending settles the prior
-      // promise as null so its awaiter never hangs.
       resolverRef.current?.(null);
       resolverRef.current = resolve;
       setState({ ...opts, open: true, value: opts.initialValue ?? "" });
@@ -112,8 +87,6 @@ export function usePrompt(): {
     setState((prev) => ({ ...prev, open: false }));
   }, []);
 
-  // If the host unmounts with a prompt still pending, settle it null rather than
-  // leaving the awaiter hung forever.
   useEffect(() => {
     return () => {
       resolverRef.current?.(null);

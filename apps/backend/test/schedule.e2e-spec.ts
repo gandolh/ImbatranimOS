@@ -1,4 +1,3 @@
-// In-memory DB so this e2e never touches real data.
 process.env.DB_PATH = ":memory:";
 
 import { Test, type TestingModule } from "@nestjs/testing";

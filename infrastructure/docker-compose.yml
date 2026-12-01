@@ -1,31 +1,13 @@
-# ImbatranimOS compose. Build context is the repo root (..) because the
-# image needs the workspace root (package.json, lockfile, turbo.json) plus
-# the apps/ tree.
-#
-#   Prod (the friend-run experience):
-#     docker compose -f infrastructure/docker-compose.yml up imbatranimos
-#   Dev (HMR), the container rebuilt only when a dependency changes:
-#     npm run dev       (scripts/dev.mjs, which runs `--profile dev watch`)
 services:
-  # Slim single-container product: desktop + API + (future) WS on one port.
   imbatranimos:
-    # Its own profile, so `npm run dev` (`--profile dev`) starts the dev
-    # container alone. Without one, Compose starts every profile-less service
-    # with any profile asked for, and the first dev run built and started
-    # production beside it. Naming the service, as the commands above do,
-    # turns the profile on by itself.
     profiles: ["prod"]
     build:
       context: ..
       dockerfile: infrastructure/Dockerfile
       target: prod
-      # Sub-path build args (default root / same-origin). A Caddy sub-path
-      # deploy exports VITE_BASE + VITE_API_URL before `docker compose build`.
       args:
         VITE_BASE: ${VITE_BASE:-/}
         VITE_API_URL: ${VITE_API_URL:-/api}
-        # Prebuilt bases: infrastructure/image.sh sets these to local tags. Unset, they name the
-        # Dockerfile's own stages and the build runs everything, as before.
         RUNTIME_BASE: ${RUNTIME_BASE:-runtime-base}
         WAYLAND_HOST: ${WAYLAND_HOST:-wayland-host-bin}
         BUILD_DEPS: ${BUILD_DEPS:-deps}
@@ -39,54 +21,21 @@ services:
       # processes on the box) can reach it now. For a LAN/localhost run this is
       # still what you want; drop the prefix only to expose it deliberately.
       - "127.0.0.1:8080:8080"
-      # The Browser app's proxy origin: proxied web pages are served
-      # from this second port, never the desktop's, so a hostile page cannot
-      # act as you on the desktop. Loopback-bound for the same reason as above.
       - "127.0.0.1:8081:8081"
-    # Runtime configuration, when there is any. vps-deploy's `server` phase
-    # writes this file (0600) with the deploy's SETUP_TOKEN, so the public
-    # deploy cannot be claimed by whoever reaches it before its owner.
-    #
-    # `required: false` keeps the standalone run in the README working: a
-    # friend cloning this repo has no .env, and compose treats a missing
-    # env_file as fatal unless told otherwise. The first visit sets the
-    # password. Add SETUP_TOKEN here when the machine is reachable by others
-    # before you claim it.
     env_file:
       - path: .env
         required: false
     environment:
-      # The Browser listens for its proxy origin here. Its address is
-      # FRONTEND_URL's host on this port; behind a TLS proxy, set
-      # BROWSER_PROXY_ORIGIN to where browsers reach it. Remove to turn the
-      # Browser off.
       - BROWSER_PROXY_PORT=8081
     volumes:
       - imbatranim-home:/home/imbatranim
-      # Nix's store and profiles: the Linux apps the user installs. Outside
-      # the home on purpose, so Settings → Backup skips it.
       - imbatranim-nix:/nix
     restart: unless-stopped
-    # Mirrors the Dockerfile HEALTHCHECK (the image already carries one); stated
-    # here too so `docker compose ps` reports health and the interval is tunable.
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/health"]
       interval: 30s
       timeout: 3s
       start_period: 10s
-    # TRUST_PROXY MUST stay at its safe default (false) unless the proxy in
-    # front is known to OVERWRITE X-Forwarded-* rather than append to it: a
-    # client that forges the header would otherwise defeat IP-based login
-    # rate-limiting. Caddy's reverse_proxy appends, so the forged prefix
-    # survives — leave this alone until the Caddyfile resets the header.
-    # The local sign-in needs no switch for HTTPS: its session cookie is
-    # marked Secure whenever the proxy says the browser used HTTPS
-    # (X-Forwarded-Proto). Behind Caddy with TRUST_PROXY off, every client
-    # shares the proxy's address, so the sign-in backoff is shared too.
-    # Optional settings:
-    # environment:
-    #   - SETUP_TOKEN=<only you know it>   # needed to claim the machine first
-    #   - TRUST_PROXY=true                 # only behind a proxy that OVERWRITES X-Forwarded-For
 
   # Development, fully contained: Nest watch + Vite HMR with source
   # changes SYNCED into the container by `docker compose watch` — run it via
@@ -106,61 +55,37 @@ services:
     ports:
       - "3001:3001"
       - "5173:5173"
-      # The Browser's proxy origin.
       - "3002:3002"
     environment:
-      # Same origin as the desktop, through Vite's dev proxy, the way the
-      # deploy serves it. A marketplace app's module is imported from the API
-      #, and a cross-origin module import carries no cookie.
       - VITE_API_URL=/api
       - BROWSER_PROXY_PORT=3002
-      # `file://` repositories in marketplace descriptors, for trying a local
-      # checkout. Off unless the shell that starts the dev
-      # container turns it on:
-      #   MARKETPLACE_ALLOW_LOCAL_REPOS=true npm run dev
-      # The repository must be a path inside the container (docker cp it).
       - MARKETPLACE_ALLOW_LOCAL_REPOS=${MARKETPLACE_ALLOW_LOCAL_REPOS:-false}
     develop:
       watch:
-        # Source sync — node_modules excluded: the container owns its deps.
         - action: sync
           path: ../apps
           target: /app/apps
           ignore:
             - "**/node_modules/**"
-            # Rust, built into the image (below), never synced.
             - "wayland-host/**"
-        # The Wayland host is compiled in its own image stage, so a change to
-        # it rebuilds the image.
         - action: rebuild
           path: ../apps/wayland-host
           ignore:
             - "target/**"
-        # The shared workspace packages (the @imbatranim/ui SDK) are
-        # source too — the old bind-mount flow never covered them at all.
         - action: sync
           path: ../packages
           target: /app/packages
           ignore:
             - "**/node_modules/**"
-        # The marketplace catalog, read on every listing.
         - action: sync
           path: ../marketplace
           target: /app/marketplace
-        # Dependency- or image-shape changes need a real rebuild, not a sync.
-        # package.json, the lockfile and the Dockerfile are watched through
-        # normalised copies in .dev-deps/, without the version, which every
-        # commit bumps: watched directly, each commit rebuilt and restarted
-        # this container though nothing it runs had changed.
-        # scripts/dev.mjs (`npm run dev`) writes the copies and keeps them
-        # current; run `watch` some other way and they go stale.
         - action: rebuild
           path: .dev-deps
         - action: rebuild
           path: ../turbo.json
     volumes:
       - imbatranim-home-dev:/home/imbatranim
-      # Its own Nix store, as the dev home is its own home.
       - imbatranim-nix-dev:/nix
 
 volumes:

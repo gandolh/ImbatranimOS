@@ -18,7 +18,6 @@ type TooltipProps = {
   side?: "top" | "bottom" | "left" | "right";
 };
 
-/** How long the pointer rests on a trigger before its tooltip opens. */
 const OPEN_DELAY_MS = 400;
 
 type TriggerProps = {
@@ -30,17 +29,6 @@ type TriggerProps = {
   onKeyDown?: (event: KeyboardEvent<HTMLElement>) => void;
 };
 
-/**
- * A tooltip for `children`, shown after a mouse rests on it for 400 ms or while it has keyboard focus, and hidden
- * when the pointer leaves, the child is pressed, focus moves on, or Escape is pressed.
- *
- * The child stays the element it is, where it is: the tooltip only adds its handlers. Base UI's tooltip, with its
- * floating-ui context, mounts while the tooltip is open, anchored to the child. A list renders a row's tooltips
- * on every scroll frame that brings the row in, and most are never hovered: with Base UI's trigger around every
- * child, the tooltips were a third of the File Manager's main thread a wheel step in a 20,000-file folder
- * (2026-11-24). Mounting Base UI's trigger only when asked for would remount the child, and a radio in a group
- * then loses its place in the Tab order.
- */
 export function Tooltip({ content, children, side = "top" }: TooltipProps) {
   const [open, setOpen] = useState(false);
   const anchor = useRef<HTMLElement | null>(null);
@@ -48,7 +36,6 @@ export function Tooltip({ content, children, side = "top" }: TooltipProps) {
   const cancel = () => window.clearTimeout(timer.current);
   useEffect(() => cancel, []);
 
-  // Not an element: Base UI's trigger wraps it in a focusable button, as it always has.
   if (!isValidElement(children)) {
     return (
       <BaseTooltip.Provider delay={OPEN_DELAY_MS}>
@@ -66,13 +53,10 @@ export function Tooltip({ content, children, side = "top" }: TooltipProps) {
     cancel();
     setOpen(false);
   };
-  // The child, as it was (its own props and ref), with the tooltip's handlers over its own; the tooltip finds the
-  // element through the events that open it.
   const Trigger = child.type;
   const handlers = {
     onPointerEnter: (event: PointerEvent<HTMLElement>) => {
       own.onPointerEnter?.(event);
-      // A touch's emulated hover opens nothing, as with Base UI's trigger.
       if (event.pointerType !== "mouse") return;
       anchor.current = event.currentTarget;
       cancel();
@@ -115,12 +99,10 @@ export function Tooltip({ content, children, side = "top" }: TooltipProps) {
   );
 }
 
-/** Keyboard focus, not a click's: Base UI's tooltips open for focus-visible only. */
 function focusVisible(el: HTMLElement): boolean {
   try {
     return el.matches(":focus-visible");
   } catch {
-    // A DOM without the selector (a test's).
     return true;
   }
 }
@@ -136,7 +118,6 @@ function Popup({
 }) {
   return (
     <BaseTooltip.Portal>
-      {/* Above the window band and above dialogs (a tooltip can sit over a dialog). */}
       <BaseTooltip.Positioner side={side} sideOffset={4} anchor={anchor} className="z-tooltip">
         <BaseTooltip.Popup
           className={cn(

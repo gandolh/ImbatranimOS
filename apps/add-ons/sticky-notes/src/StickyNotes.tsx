@@ -12,33 +12,9 @@ import { useStickyNoteEditorStore } from "./stickyNoteEditorStore";
 import { COLOR_OPTIONS, COLOR_SWATCH, notePreview } from "./noteStyle";
 import type { NoteColor, StickyNote } from "./types";
 
-// Debounce before persisting an edit, and how long the "Saved" flash lingers.
 const SAVE_DEBOUNCE_MS = 800;
 const SAVED_FLASH_MS = 1500;
 
-/**
- * The manager window.
- *
- * The sticky-notes work made this the *manager*, not the only surface: notes live on the desktop
- * (see `DesktopNotes.tsx`), and this is where you search them, place them, and edit
- * the ones you have not placed.
- *
- * It also pays the style debt `ui-conventions.md` §45 recorded — this file was named
- * there as "NOT a template" — so it is worth listing what changed: rows are real
- * `<button>`s (they were `<div onClick>`, unreachable from a keyboard), the row
- * controls are ghost `Button`s from the kit, `ScrollArea` replaced a raw
- * `overflow-y-auto`, and every failure path notifies instead of calling
- * `console.error`.
- *
- * One thing the brief suspected and the code did not have: clicking delete did
- * **not** also open the note — `stopPropagation` was already there. Verified, and
- * now moot anyway, because the controls are siblings of the row button rather than
- * nested inside it.
- */
-
-// ---------------------------------------------------------------------------
-// Editor view
-// ---------------------------------------------------------------------------
 function NoteEditor({ noteId, windowId }: { noteId: number; windowId: string }) {
   const { data: notes } = useStickyNotesQuery();
   const note = notes?.find((n) => n.id === noteId);
@@ -49,17 +25,12 @@ function NoteEditor({ noteId, windowId }: { noteId: number; windowId: string }) 
   const [savedAt, setSavedAt] = useState<number | null>(null);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  // Typed-but-unsaved value + latest mutation, so the debounce is FLUSHED (not
-  // dropped) when the editor unmounts — pressing Back within 800ms of a keystroke
-  // used to lose it (M7).
   const pending = useRef<string | null>(null);
   const latest = useRef({ noteId, update });
   useEffect(() => {
     latest.current = { noteId, update };
   });
 
-  // Sync content when the note (re)loads from the query — state adjustment
-  // during render instead of an effect (react.dev/you-might-not-need-an-effect)
   const [prevNoteId, setPrevNoteId] = useState(note?.id);
   if (note && note.id !== prevNoteId) {
     setPrevNoteId(note.id);
@@ -91,9 +62,6 @@ function NoteEditor({ noteId, windowId }: { noteId: number; windowId: string }) 
   useEffect(() => {
     return () => {
       if (debounceRef.current) clearTimeout(debounceRef.current);
-      // Flush the last unsaved keystrokes on unmount (Back / window close). No
-      // success callback here: the component is gone, so there is no "Saved" flash
-      // to show and no state to touch — just persist the content.
       if (pending.current !== null) {
         latest.current.update.mutate({
           id: latest.current.noteId,
@@ -197,9 +165,6 @@ function ColorRow({ value, onPick }: { value: NoteColor | null; onPick: (color: 
   );
 }
 
-// ---------------------------------------------------------------------------
-// List / manager view
-// ---------------------------------------------------------------------------
 function NoteList({ windowId }: { windowId: string }) {
   const { data: notes, isPending } = useStickyNotesQuery();
   const create = useCreateStickyNoteMutation();
@@ -219,8 +184,6 @@ function NoteList({ windowId }: { windowId: string }) {
   }
 
   function handleNewNote() {
-    // Failures surface through the mutation's notify, not a console.error nobody
-    // reads — that was this app's only failure signal before the sticky-notes work.
     create.mutate({}, { onSuccess: (note) => setEditor(windowId, note.id) });
   }
 
@@ -301,12 +264,6 @@ function NoteRow({
 
   return (
     <div className="group border-outline-variant flex items-center gap-1 border-b pr-1">
-      {/*
-        A real button, not a `<div onClick>`: the old row could not be reached from
-        the keyboard at all, which is the accessibility floor (§35). The controls are
-        SIBLINGS of it rather than nested inside, so there is no propagation to stop
-        and no way for Delete to also open the note.
-      */}
       <button
         type="button"
         onClick={onOpen}
@@ -354,9 +311,6 @@ function NoteRow({
   );
 }
 
-// ---------------------------------------------------------------------------
-// Root export
-// ---------------------------------------------------------------------------
 export function StickyNotes({ windowId }: { windowId: string }) {
   const noteId = useStickyNoteEditorStore((s) => s.editorMap[windowId]);
 

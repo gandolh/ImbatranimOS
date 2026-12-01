@@ -2,12 +2,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { useNotificationStore } from "./notificationStore";
 
-/**
- * Toast actions: intent-shaped data that has to survive the
- * persisted history and the raising window closing, which is the whole reason
- * they are not callbacks.
- */
-
 beforeEach(() => {
   useNotificationStore.setState({ notifications: [], toasts: [], dnd: false });
 });
@@ -30,8 +24,6 @@ describe("notify with actions", () => {
     const { notify } = useNotificationStore.getState();
     const id = notify({ title: "Saved", appId: "notepad", level: "success" });
     const item = useNotificationStore.getState().notifications.find((n) => n.id === id)!;
-    // Not `undefined`-valued: the key is absent, so persisted JSON written by
-    // this build is byte-identical to what the old one wrote.
     expect("actions" in item).toBe(false);
   });
 

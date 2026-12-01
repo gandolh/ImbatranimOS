@@ -23,14 +23,11 @@ import { useServerLease } from "./useServerLease";
  * refusal is not a crash.
  */
 export function NativeAppHost({ windowId, app }: { windowId: string; app: MarketplaceApp }) {
-  // Checked here, outside the host's hooks, so an early return cannot change
-  // their order.
   const refusal = protocolRefusal(app);
   if (refusal) return <RefusalPanel appName={app.name} reason={refusal} />;
   return <NativeApp windowId={windowId} app={app} />;
 }
 
-/** The mounted app, once {@link NativeAppHost} has found it can run here. */
 function NativeApp({ windowId, app }: { windowId: string; app: MarketplaceApp }) {
   const system = useSystem();
   const container = useRef<HTMLDivElement>(null);
@@ -85,7 +82,6 @@ function NativeApp({ windowId, app }: { windowId: string; app: MarketplaceApp })
 
   return (
     <div className="relative h-full w-full overflow-hidden bg-black">
-      {/* The app owns this node and everything in it. */}
       <div ref={container} className="h-full w-full contain-strict" />
       {status && (
         <div className="text-on-surface-variant bg-surface text-note pointer-events-none absolute inset-0 flex items-center justify-center">

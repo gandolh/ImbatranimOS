@@ -8,30 +8,14 @@ type AgendaViewProps = {
   anchor: Dayjs;
   occurrences: Occurrence[];
   onOpen: (occurrence: Occurrence) => void;
-  /** Non-empty when a search is filtering the list, for the empty-state wording. */
   query: string;
 };
 
-/**
- * A flat, chronological list of what is coming up — grouped by day.
- *
- * The brief asks for "a day or agenda view", and an agenda is the more useful of
- * the two here: a day view is a week view with one column, whereas a list answers
- * "what is next?" without any grid at all. It is also the only view where **search**
- * makes sense — a matching event three months away is unreachable in a month grid,
- * but it is one row here.
- *
- * The range comes from the parent, so the same expansion feeds every view.
- */
 export function AgendaView({ anchor, occurrences, onOpen, query }: AgendaViewProps) {
   const today = dayjs();
 
-  /** Grouped by calendar day, in order. */
   const groups = new Map<string, Occurrence[]>();
   for (const occurrence of occurrences) {
-    // Grouped by the day the occurrence *starts*, so a multi-day event appears
-    // once in a list rather than on every day it covers — the row says how long
-    // it runs instead.
     const key = dayjs(occurrence.start).format("YYYY-MM-DD");
     const existing = groups.get(key);
     if (existing) existing.push(occurrence);

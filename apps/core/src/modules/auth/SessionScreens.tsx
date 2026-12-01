@@ -31,8 +31,6 @@ export function ScreenCover({ onDismiss }: { onDismiss: () => void }) {
     >
       <div className="flex flex-col gap-2">
         <Button onClick={onDismiss}>Uncover</Button>
-        {/* Signing out really does end the session, which is why it is a link
-            away from here and not a button beside "Uncover". */}
         <button
           type="button"
           className="font-content text-on-surface-variant focus-visible:ring-primary text-label text-center underline outline-none focus-visible:ring-2 focus-visible:ring-inset"

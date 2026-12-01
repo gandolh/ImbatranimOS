@@ -20,8 +20,6 @@ import {
   useSystem,
   useUnsavedGuard,
 } from "@imbatranim/ui";
-// Side-effect: point @monaco-editor/react at the bundled Monaco and wire the
-// same-origin web workers. MUST run before the editor first renders.
 import "./monacoSetup";
 import { useOsMonacoTheme } from "./lib/useOsMonacoTheme";
 import { languageForPath } from "./language";
@@ -30,11 +28,6 @@ import { SearchPanel } from "./components/SearchPanel";
 import { FONT_SIZES, useEditorPrefs } from "./lib/editorPrefs";
 import { claimTabSession, forgetTabSession, saveTabSession } from "./lib/tabSession";
 
-// Types are derived from the OnMount callback so we never deep-import Monaco's
-// own type modules here — Monaco stays a runtime-only, lazily-loaded dependency.
-// The namespace is the exception: @monaco-editor/react types it through a deep
-// path Monaco 0.56+ no longer exports, which leaves it `any`, so it comes from
-// a type-only reference instead (erased at compile, like the rest).
 type StandaloneEditor = Parameters<OnMount>[0];
 type MonacoInstance = typeof import("monaco-editor");
 type TextModel = NonNullable<ReturnType<StandaloneEditor["getModel"]>>;
@@ -42,9 +35,7 @@ type ViewState = ReturnType<StandaloneEditor["saveViewState"]>;
 type Disposable = ReturnType<TextModel["onDidChangeContent"]>;
 
 type Tab = {
-  /** Stable per-file id — also the Monaco model URI. Unique across roots. */
   id: string;
-  /** null until the buffer has been written somewhere (a New File tab). */
   root: string | null;
   path: string | null;
   name: string;
@@ -54,23 +45,15 @@ type Tab = {
 const decoder = new TextDecoder();
 const encoder = new TextEncoder();
 
-/** A Monaco model URI unique per `{root, path}`, valid to `Uri.parse`. */
 function tabId(root: string, path: string): string {
   const clean = path.replace(/^\/+/, "");
   return `file:///${encodeURI(root)}/${encodeURI(clean)}`;
 }
 
-/**
- * Reject the characters that make a *name* not a name. Path separators are the
- * real target: the backend's `resolveSafe` would refuse them anyway, but a
- * clear message beats a 400 the user has to interpret.
- */
 function invalidNameReason(name: string): string | null {
   if (!name) return "Enter a name.";
   if (name.includes("/") || name.includes("\\")) return "A name cannot contain slashes.";
   if (name === "." || name === "..") return "That name is reserved.";
-  // Control characters, checked by code point rather than a regex literal —
-  // a regex with a raw \x00 in it is unreadable and lint-hostile.
   if ([...name].some((c) => (c.codePointAt(0) ?? 0) < 0x20)) return "That name contains an invalid character.";
   return null;
 }
@@ -78,12 +61,8 @@ function invalidNameReason(name: string): string | null {
 export function CodeEditor({ windowId }: { windowId: string }) {
   const system = useSystem();
 
-  // One-shot open intent, drained by the shared hook (StrictMode-safe).
   const source = useOpenIntent();
 
-  // Lets the app open a file on its own instead of dead-ending on
-  // "open one from Files". The pick latches into the same store
-  // useOpenIntent reads, so the existing load path runs unchanged.
   const { openFile, saveFile, pickDirectory } = useFileDialog();
   const { confirm, confirmDialog } = useConfirm();
   const { prompt, promptDialog } = usePrompt();
@@ -96,7 +75,6 @@ export function CodeEditor({ windowId }: { windowId: string }) {
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  /** Find-in-files panel — window state, nothing persisted. */
   const [findOpen, setFindOpen] = useState(false);
   const findInputRef = useRef<HTMLInputElement>(null);
 
@@ -108,19 +86,10 @@ export function CodeEditor({ windowId }: { windowId: string }) {
   const modelsRef = useRef<Map<string, TextModel>>(new Map());
   const viewStatesRef = useRef<Map<string, ViewState>>(new Map());
   const listenersRef = useRef<Map<string, Disposable>>(new Map());
-  // Alternative-version-id captured at last save; drives an undo-aware dirty flag.
   const savedVersionRef = useRef<Map<string, number>>(new Map());
-  // The file's version on disk as of the last read or save, keyed
-  // by tab id. Sent with each save, so a file changed underneath asks first.
   const diskVersionRef = useRef<Map<string, string | null>>(new Map());
-  // Decoded file contents awaiting model creation (once the editor is mounted).
   const pendingContentRef = useRef<Map<string, string>>(new Map());
   const openedIdsRef = useRef<Set<string>>(new Set());
-  /**
-   * Lines to reveal once a tab's model is live. The activation
-   * effect drains this AFTER `restoreViewState`, because restoring a saved
-   * scroll position would otherwise undo the reveal we just performed.
-   */
   const pendingRevealRef = useRef<Map<string, number>>(new Map());
   const lastActiveRef = useRef<string | null>(null);
   const untitledSeqRef = useRef(0);
@@ -129,9 +98,6 @@ export function CodeEditor({ windowId }: { windowId: string }) {
   const activeName = activeTab?.name ?? "";
   const anyDirty = dirtyIds.size > 0;
 
-  // Subscribed, not read once at mount: changing the desktop appearance in
-  // Settings has to restyle an already-open editor, which a `useMemo(…, [])`
-  // over `matchMedia` could not do (it froze Monaco's theme at mount).
   const theme = useOsMonacoTheme();
 
   const options = useMemo(
@@ -149,8 +115,6 @@ export function CodeEditor({ windowId }: { windowId: string }) {
     [prefs.fontSize, prefs.minimap, prefs.wordWrap],
   );
 
-  // Recompute the dirty flag for one tab from its model's alternative version id
-  // (so a full undo back to the saved state clears dirty, an edit re-sets it).
   const recomputeDirty = useCallback((id: string) => {
     const model = modelsRef.current.get(id);
     if (!model) return;
@@ -168,15 +132,12 @@ export function CodeEditor({ windowId }: { windowId: string }) {
   const handleMount = useCallback<OnMount>((editor, monaco) => {
     editorRef.current = editor;
     monacoRef.current = monaco;
-    // Drop the auto-created empty model; tab models are set on activation.
     const initial = editor.getModel();
     editor.setModel(null);
     initial?.dispose();
     setReady(true);
   }, []);
 
-  // Ensure the active tab has a model, then swap the editor to it while
-  // preserving each tab's scroll/cursor (view) state.
   useEffect(() => {
     const editor = editorRef.current;
     const monaco = monacoRef.current;
@@ -208,11 +169,6 @@ export function CodeEditor({ windowId }: { windowId: string }) {
       const saved = viewStatesRef.current.get(activeId);
       if (saved) editor.restoreViewState(saved);
     }
-    // A find-in-files click asked for a line. Do it after restoreViewState —
-    // in the other order the restored scroll position wins and the reveal is
-    // silently undone. Best-effort by design: an already-open dirty buffer may
-    // have drifted from what is on disk, and moving the cursor to roughly the
-    // right place beats refusing to move it at all.
     const reveal = pendingRevealRef.current.get(activeId);
     if (reveal !== undefined) {
       pendingRevealRef.current.delete(activeId);
@@ -224,30 +180,12 @@ export function CodeEditor({ windowId }: { windowId: string }) {
     editor.focus();
   }, [activeId, ready, tabs, recomputeDirty]);
 
-  /**
-   * Everything that becomes a tab arrives here: the launch intent, the Open
-   * dialog (which latches into the same store the intent reads) and the tabs
-   * restored from the session record. One loader, so there is no second way for
-   * a file to become a tab and drift from this one.
-   *
-   * Deliberately not cancelled on cleanup. StrictMode runs this effect twice on
-   * mount and `claimTabSession` only answers once, so a cancel-on-cleanup guard
-   * would throw away the restored tabs the first run had already started
-   * fetching and the second run would no longer ask for. Re-entry is prevented
-   * by `openedIdsRef` instead, which is the guard that actually matters — and a
-   * late state update after the window closes is a no-op in React 19.
-   */
   const openTargets = useCallback(
     async (
       targets: { root: string; path: string; revealLine?: number }[],
       {
         quiet = false,
       }: {
-        /**
-         * A tab that fails to open says nothing: a restored tab whose file
-         * the editor may no longer be given (another app opened it since, or
-         * it is gone) isn't something the user just asked for.
-         */
         quiet?: boolean;
       } = {},
     ) => {
@@ -257,11 +195,7 @@ export function CodeEditor({ windowId }: { windowId: string }) {
       const alreadyOpen: string[] = [];
       for (const t of targets) {
         const id = tabId(t.root, t.path);
-        // Queue the reveal whether or not the tab is new: the activation effect
-        // is the single place it is applied.
         if (t.revealLine !== undefined) pendingRevealRef.current.set(id, t.revealLine);
-        // Already open: it gets focused, not re-read. Re-reading would replace a
-        // buffer that may hold unsaved edits.
         if (openedIdsRef.current.has(id)) {
           alreadyOpen.push(id);
           continue;
@@ -272,12 +206,8 @@ export function CodeEditor({ windowId }: { windowId: string }) {
       if (toLoad.length === 0 && alreadyOpen.length === 0) return;
 
       if (toLoad.length === 0) {
-        // Every target was already open: bring the last one forward.
         const id = alreadyOpen[alreadyOpen.length - 1];
         setActiveId(id);
-        // Re-clicking a result for the tab that is ALREADY active changes no
-        // state, so the activation effect will not re-run and the queued reveal
-        // would sit there forever. Apply it here instead.
         const pending = pendingRevealRef.current.get(id);
         const editor = editorRef.current;
         const model = modelsRef.current.get(id);
@@ -306,13 +236,8 @@ export function CodeEditor({ windowId }: { windowId: string }) {
           };
           setTabs((prev) => (prev.some((x) => x.id === tab.id) ? prev : [...prev, tab]));
           setActiveId(t.id);
-          // A file opened here is one of the editor's recents, with what the
-          // window may do to it: after a reload the tab comes back through
-          // them, also when another app handed it on or find in files found it.
           if (!quiet) system.fs.recordRecent(t.root, t.path);
         } catch (err) {
-          // One unreadable file (deleted since the session was recorded, say)
-          // must not stop the rest of the set from opening.
           openedIdsRef.current.delete(t.id);
           pendingRevealRef.current.delete(t.id);
           // eslint-disable-next-line no-console -- no client logger yet (2026-11-11)
@@ -325,11 +250,6 @@ export function CodeEditor({ windowId }: { windowId: string }) {
     [system],
   );
 
-  /**
-   * Open one file, optionally landing on a line. The find-in-files panel's
-   * only door into the editor — the same door the intent and the session
-   * restore use, so there is still exactly one way for a file to become a tab.
-   */
   const openPath = useCallback(
     (root: string, path: string, opts: { revealLine?: number } = {}) => {
       void openTargets([{ root, path, revealLine: opts.revealLine }]);
@@ -340,21 +260,12 @@ export function CodeEditor({ windowId }: { windowId: string }) {
   useEffect(() => {
     const restored = claimTabSession(windowId);
     if (restored.length === 0 && !source) return;
-    // A restored tab is a path this window wasn't given: ask the OS for it
-    // again, as one of the editor's own recent files. One that isn't (another
-    // app opened it since) fails on its own, like a deleted file.
     const reopened = Promise.all(restored.map((t) => system.fs.reopenRecent(t.root, t.path)));
-    // Hop a microtask before touching state. `openTargets` reaches setState
-    // synchronously on one path (everything already open), and a render
-    // cascading out of the effect that scheduled it is exactly what the old
-    // inline async IIFE existed to avoid. `claimTabSession` still runs here,
-    // synchronously, because it answers only once.
     void reopened
       .then(() => openTargets(restored, { quiet: true }))
       .then(() => (source ? openTargets([{ root: source.root, path: source.path }]) : undefined));
   }, [source, openTargets, system, windowId]);
 
-  // Record this window's on-disk tabs for this session on every change.
   useEffect(() => {
     saveTabSession(
       windowId,
@@ -364,8 +275,6 @@ export function CodeEditor({ windowId }: { windowId: string }) {
     );
   }, [tabs, windowId]);
 
-  // A window closed on purpose forgets its tabs; one still open as the page
-  // goes (a reload) keeps them for the window that comes back.
   useEffect(() => {
     let leaving = false;
     const onPageHide = () => {
@@ -378,7 +287,6 @@ export function CodeEditor({ windowId }: { windowId: string }) {
     };
   }, [windowId]);
 
-  // Dispose every model + listener when the window closes.
   useEffect(() => {
     const models = modelsRef.current;
     const listeners = listenersRef.current;
@@ -392,16 +300,6 @@ export function CodeEditor({ windowId }: { windowId: string }) {
 
   const { ask: askConflict, dialog: conflictDialog } = useFileConflict();
 
-  /**
-   * Write one tab's buffer to `{root, path}`. Runs format-on-save first when it
-   * is enabled, and only then reads the text — formatting after the read would
-   * store the unformatted bytes and leave the buffer looking modified.
-   *
-   * A save over the tab's own file sends the version it read; if the file
-   * changed on disk since, the user picks Overwrite, Reload from disk or Cancel
-   *. Save As onto another path is a deliberate overwrite and sends
-   * none.
-   */
   const writeTab = useCallback(
     async (id: string, root: string, path: string, name: string): Promise<boolean> => {
       const model = modelsRef.current.get(id);
@@ -410,12 +308,8 @@ export function CodeEditor({ windowId }: { windowId: string }) {
       setError(null);
       try {
         if (useEditorPrefs.getState().formatOnSave && editorRef.current?.getModel() === model) {
-          // No formatter for this language is not a failure — the action
-          // resolves having done nothing, and the save proceeds.
           await editorRef.current.getAction("editor.action.formatDocument")?.run();
         }
-        // Snapshot after formatting: if the user edits mid-flight the version
-        // advances and the tab stays dirty (those edits aren't on disk yet).
         const uploadedVersion = model.getAlternativeVersionId();
         const text = model.getValue();
         const target = tabId(root, path);
@@ -429,7 +323,6 @@ export function CodeEditor({ windowId }: { windowId: string }) {
           if (choice === "cancel") return false;
           if (choice === "reload") {
             const fresh = await system.fs.readWithVersion(root, path);
-            // An edit, not setValue: Ctrl+Z still brings the discarded text back.
             model.pushEditOperations(
               [],
               [{ range: model.getFullModelRange(), text: decoder.decode(fresh.bytes) }],
@@ -470,8 +363,6 @@ export function CodeEditor({ windowId }: { windowId: string }) {
 
     const newId = tabId(choice.root, choice.path);
     if (newId !== tab.id && tabs.some((t) => t.id === newId)) {
-      // Retargeting onto an id another tab owns would leave two tabs sharing one
-      // Monaco model URI, and the loser's unsaved edits would vanish with it.
       setError("That file is already open in another tab.");
       return;
     }
@@ -480,9 +371,6 @@ export function CodeEditor({ windowId }: { windowId: string }) {
     const ok = await writeTab(tab.id, choice.root, choice.path, name);
     if (!ok || newId === tab.id) return;
 
-    // The model URI is immutable, so retargeting means moving the buffer to a
-    // new model. Hand the text to pendingContent and let the activation effect
-    // build it, rather than duplicating model creation here.
     const oldId = tab.id;
     const model = modelsRef.current.get(oldId);
     const value = model?.getValue() ?? "";
@@ -528,7 +416,6 @@ export function CodeEditor({ windowId }: { windowId: string }) {
   const handleSave = useCallback(async () => {
     const tab = tabs.find((t) => t.id === activeId);
     if (!tab || saving) return;
-    // A New File tab has no home yet; Save is Save As until it does.
     if (tab.root === null || tab.path === null) {
       await handleSaveAs();
       return;
@@ -536,34 +423,18 @@ export function CodeEditor({ windowId }: { windowId: string }) {
     await writeTab(tab.id, tab.root, tab.path, tab.name);
   }, [activeId, tabs, saving, writeTab, handleSaveAs]);
 
-  // Ctrl/Cmd+S saves the active tab — only for the top-most window.
   useSaveHotkey(handleSave);
 
-  /** Open the find-in-files panel and put the caret in its box. */
   const openFindInFiles = useCallback(() => {
     setFindOpen(true);
-    // The input mounts in this commit; focus it once it exists. A rAF rather
-    // than an effect keeps the "focus on demand" intent local to the action.
     requestAnimationFrame(() => findInputRef.current?.focus());
   }, []);
 
   const closeFindInFiles = useCallback(() => {
     setFindOpen(false);
-    // After the commit that unmounts the panel, not before it: focusing while
-    // the panel's input is still mounted lets the unmount put focus back on
-    // <body>, and the caret never reaches Monaco. Same rAF as opening.
     requestAnimationFrame(() => editorRef.current?.focus());
   }, []);
 
-  /**
-   * Ctrl+Shift+F, on the `useSaveHotkey` pattern: a window-level CAPTURE
-   * listener gated on `system.window.isFocused()`.
-   *
-   * Not `useTopWindowKeydown` — its default ignores text entry, and focus in
-   * this app almost always sits in Monaco's own textarea, so the binding would
-   * be dead exactly when it is wanted. Capture phase so Monaco cannot swallow
-   * it first, and it must not shadow Ctrl+F (Monaco's in-file find) or Ctrl+S.
-   */
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
       if (!(e.ctrlKey || e.metaKey) || !e.shiftKey) return;
@@ -577,10 +448,6 @@ export function CodeEditor({ windowId }: { windowId: string }) {
     return () => window.removeEventListener("keydown", onKey, true);
   }, [system, openFindInFiles]);
 
-  // Save-and-close writes every dirty tab that has a home on disk. A homeless
-  // (untitled) dirty tab cannot be batch-saved — a Save-As picker stacked under
-  // the close dialog would be two competing questions — so it stays dirty and
-  // the close is honestly aborted with the work intact.
   const handleSaveAllDirty = useCallback(async () => {
     for (const tab of tabs) {
       if (!dirtyIds.has(tab.id)) continue;
@@ -589,8 +456,6 @@ export function CodeEditor({ windowId }: { windowId: string }) {
     }
   }, [tabs, dirtyIds, writeTab]);
 
-  // Reflect the active filename + a dirty marker in the window title, and ask
-  // Save / Don't Save / Cancel before closing while any tab has unsaved changes.
   const unsavedDialog = useUnsavedGuard(anyDirty, activeName, handleSaveAllDirty);
 
   const handleNewFile = useCallback(async () => {
@@ -607,8 +472,6 @@ export function CodeEditor({ windowId }: { windowId: string }) {
       setError(reason);
       return;
     }
-    // Untitled until saved: the buffer is real, the file is not. Save As is what
-    // gives it a home, which is also where the user gets to choose one.
     const id = `untitled:///${++untitledSeqRef.current}/${encodeURIComponent(name)}`;
     pendingContentRef.current.set(id, "");
     openedIdsRef.current.add(id);
@@ -660,8 +523,6 @@ export function CodeEditor({ windowId }: { windowId: string }) {
       }
       const model = modelsRef.current.get(id);
       const editor = editorRef.current;
-      // Detach before dispose — leaving the editor holding a disposed model
-      // throws on its next layout pass.
       if (editor && model && editor.getModel() === model) editor.setModel(null);
       listenersRef.current.get(id)?.dispose();
       listenersRef.current.delete(id);
@@ -711,8 +572,6 @@ export function CodeEditor({ windowId }: { windowId: string }) {
 
   return (
     <div className="bg-surface-container-lowest flex h-full flex-col">
-      {/* Menu bar + Save. The menus own the file operations; Save stays a button
-          because it is the one action used often enough to deserve one. */}
       <div className="border-outline-variant bg-surface-container-low flex items-center gap-1 border-b px-1 py-0.5">
         <MenuButton
           label="File"
@@ -749,8 +608,6 @@ export function CodeEditor({ windowId }: { windowId: string }) {
           items={[
             { label: "Find…", hint: "Ctrl+F", disabled: !activeTab, onSelect: findInFile },
             { label: "Go to Line…", hint: "Ctrl+G", disabled: !activeTab, onSelect: goToLine },
-            // Deliberately NOT disabled without a tab: searching the project is
-            // how you find the file to open in the first place.
             { label: "Find in Files…", hint: "Ctrl+Shift+F", onSelect: openFindInFiles },
             { type: "separator" },
             {
@@ -813,7 +670,6 @@ export function CodeEditor({ windowId }: { windowId: string }) {
         </span>
       </div>
 
-      {/* Tab strip — one entry per open file (each its own Monaco model). */}
       {hasTabs && (
         <Tabs value={activeId} onValueChange={(next) => setActiveId(next as string)}>
           <TabsList
@@ -862,8 +718,6 @@ export function CodeEditor({ windowId }: { windowId: string }) {
         </Tabs>
       )}
 
-      {/* Editor surface — Monaco is always mounted so its instance is stable;
-          an overlay covers it before any file is open. */}
       <div className="relative min-h-0 flex-1">
         <Editor
           theme={theme}

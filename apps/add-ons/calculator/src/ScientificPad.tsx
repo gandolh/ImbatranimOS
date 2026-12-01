@@ -34,7 +34,6 @@ function reducer(state: SciInputState, action: Action): SciInputState {
   }
 }
 
-/** One keypad button: what it inserts, and what it shows. */
 type Key = { label: string; insert: string; title?: string; wide?: boolean };
 
 const FUNCTION_KEYS: Key[][] = [
@@ -93,23 +92,12 @@ const PAD_KEYS: Key[][] = [
   ],
 ];
 
-/**
- * Scientific mode: parentheses, trig, logs, powers, roots, factorial and constants, on the
- * same evaluator Basic mode uses.
- *
- * Layout follows the rule the brief is really about: **the keypad is privileged.** The display
- * is the flexible element and shrinks (its text stays right-aligned and truncates); the keys
- * are `flex-none`, because a calculator whose bottom row has been pushed off-screen is not a
- * calculator. The window's `minSize` is measured against this pad, which is the tallest of the
- * three.
- */
 export function ScientificPad({ windowId: _windowId, session }: { windowId: string; session: CalcSession }) {
   const [state, dispatch] = useReducer(reducer, INITIAL_SCI_STATE);
   const [angleMode, setAngleMode] = useState<AngleMode>("deg");
   const [tapeOpen, setTapeOpen] = useState(false);
   const [copied, setCopied] = useState(false);
 
-  /** `=`, plus the tape entry it produces. */
   const equals = useCallback(() => {
     const expression = normalizeForEval(state.expr);
     const next = evaluateState(state, angleMode);
@@ -178,7 +166,6 @@ export function ScientificPad({ windowId: _windowId, session }: { windowId: stri
     );
   }, [copyValue]);
 
-  /** The value the memory keys and the tape act on: the last result, else what is typed. */
   const currentValue = useCallback((): number | null => {
     if (state.resultValue !== null) return state.resultValue;
     const asNumber = Number(state.expr);
@@ -191,7 +178,6 @@ export function ScientificPad({ windowId: _windowId, session }: { windowId: stri
 
   return (
     <div className="flex h-full flex-col">
-      {/* Display: the flexible element, so the keypad never loses the layout fight. */}
       <div className="border-outline-variant bg-surface-container-lowest flex min-h-[36px] flex-1 flex-col items-end justify-end overflow-hidden border-b px-3 py-2">
         <span
           className={cn(

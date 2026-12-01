@@ -34,7 +34,6 @@ export type ServerClaim = {
   close(): void;
 };
 
-/** The backend's sentence when it gave one (a full server table, a start that failed). */
 function reason(err: unknown): string | null {
   const message = (err as { response?: { data?: { message?: unknown } } })?.response?.data?.message;
   if (typeof message === "string" && message) return message;
@@ -71,7 +70,6 @@ export function createServerClaim(app: LeasedApp): ServerClaim {
       throw new Error(`${owner}'s server didn't start${why ? `: ${why}` : "."}`, { cause: err });
     }
     if (closed) {
-      // The window closed while the server was starting.
       drop(data.lease);
       throw new Error(`${app.name}'s window is closed.`);
     }
@@ -104,7 +102,6 @@ export function createServerClaim(app: LeasedApp): ServerClaim {
   };
 }
 
-/** A static app has no server, and nothing to wait for. */
 const NO_SERVER: ServerLease = { state: "ready", server: null };
 
 /**

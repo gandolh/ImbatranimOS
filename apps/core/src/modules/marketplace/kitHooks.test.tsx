@@ -18,14 +18,6 @@ import { useAddonStore } from "../../shared/store/addonStore";
 import { useNotificationStore } from "../../shared/store/notificationStore";
 import { apiUrl } from "./apiUrl";
 
-/**
- * A kit app's hooks, from the registry's sync to what the owner sees: its
- * module imported once the page is idle, its `Background` mounted with no
- * window, its sources in the palette and Start's search, and every failure
- * kept to that app with one notification.
- */
-
-/** The modules the desktop "imports", by URL: an Error is a module that fails to load. */
 const modules = vi.hoisted(() => new Map<string, unknown>());
 const importKitModule = vi.hoisted(() =>
   vi.fn((href: string) => {
@@ -81,11 +73,9 @@ function hookApp(id: string, extra: Partial<MarketplaceApp> = {}, buildId = "b1"
 
 const hrefOf = (app: MarketplaceApp) => apiUrl(app.installed!.entryPath!).href;
 
-/** What the services mounted saw, by app id. */
 const running = new Map<string, { windowId: string | null; host: KitBackgroundProps["host"] }>();
 const reached = new Map<string, string>();
 
-/** A `Background` that records itself while mounted, and what reaching for `fs` said. */
 function background(appId: string) {
   return function Background({ host }: KitBackgroundProps) {
     const system = useSystem();
@@ -105,7 +95,6 @@ function background(appId: string) {
   };
 }
 
-/** A source answering one result per query, recording what it was asked. */
 function source(group: string): CommandSource & { activated: CommandItem[] } {
   const activated: CommandItem[] = [];
   return {
@@ -123,7 +112,6 @@ let container: HTMLDivElement;
 let root: Root;
 let consoleError: MockInstance<typeof console.error>;
 
-/** Sync the registry the way a listing does, then let the idle load run. */
 async function sync(apps: MarketplaceApp[]): Promise<void> {
   await act(async () => {
     syncMarketplaceApps(apps);
@@ -131,7 +119,6 @@ async function sync(apps: MarketplaceApp[]): Promise<void> {
   });
 }
 
-/** Wait, rendering, until `check` holds. */
 async function until(check: () => void | Promise<void>): Promise<void> {
   await vi.waitFor(async () => {
     await act(async () => {
@@ -160,7 +147,6 @@ beforeEach(async () => {
   useAddonStore.setState({ disabled: [] });
   container = document.createElement("div");
   document.body.appendChild(container);
-  // React 19 re-reports a caught error to window.onerror; the boundary handled it.
   root = createRoot(container, { onCaughtError: () => {} });
   act(() => root.render(<BackgroundServices />));
   useNotificationStore.setState({ notifications: [], toasts: [] });
@@ -168,7 +154,6 @@ beforeEach(async () => {
 
 afterEach(async () => {
   await sync([]);
-  // The hook waits for the registry to empty before the next test starts, so its `expect` is a retried wait.
   await until(() => expect(groups()).not.toContain("Ticker"));
   act(() => root.unmount());
   container.remove();
@@ -180,7 +165,6 @@ describe("a kit app's hooks", () => {
     const quiet = hookApp("quiet", { background: false, commandSources: false });
     modules.set(hrefOf(ticker), { App: () => null, Background: background("ticker") });
     act(() => syncMarketplaceApps([ticker, quiet]));
-    // The sync returns before any app's module is asked for.
     expect(importKitModule).not.toHaveBeenCalled();
     await until(() => expect(running.has("ticker")).toBe(true));
     expect(importKitModule.mock.calls.map(([href]) => href)).toEqual([hrefOf(ticker)]);
@@ -212,7 +196,6 @@ describe("a kit app's hooks", () => {
       ),
     );
 
-    // The palette and Start's search read the same sources.
     const [item] = await results("Ticker");
     expect(item).toEqual({
       id: "ticker:count",
@@ -221,7 +204,6 @@ describe("a kit app's hooks", () => {
       group: "Ticker",
     });
     activateItem(item);
-    // Handed back as the source answered it.
     expect(ticks.activated).toEqual([{ ...item, id: "count" }]);
     expect(notices()).toEqual([]);
   });
@@ -243,7 +225,6 @@ describe("a kit app's hooks", () => {
     act(() => useAddonStore.getState().enable("ticker"));
     await until(() => expect(running.has("ticker")).toBe(true));
     expect(await results("Ticker")).toHaveLength(1);
-    // One import: turning an app off and on does not load its module again.
     expect(importKitModule).toHaveBeenCalledTimes(1);
   });
 
@@ -344,7 +325,6 @@ describe("a kit app's hooks", () => {
       appId: "broken",
       level: "error",
     });
-    // Another sync of the same build neither imports it again nor repeats the notice.
     await sync([broken, ticker, hookApp("quiet", { background: false, commandSources: false })]);
     await act(async () => {
       await new Promise((r) => setTimeout(r, 20));

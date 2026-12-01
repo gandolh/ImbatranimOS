@@ -32,11 +32,6 @@ function invalidate(): void {
   void queryClient.invalidateQueries({ queryKey: RECENT_FILES_KEY });
 }
 
-/**
- * The server's rows, with a retired built-in's id read as its suite app's
- *. Rewriting them would mean re-recording each one, which moves
- * it to the top of the list; reading through the map keeps the order.
- */
 async function getRecentFiles(): Promise<RecentFile[]> {
   const rows = (await api.get<RecentFile[]>("/files/recent")).data;
   return rows.map((r) => ({ ...r, appId: currentAppId(r.appId) }));

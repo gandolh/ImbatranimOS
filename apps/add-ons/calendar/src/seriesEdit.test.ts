@@ -7,7 +7,6 @@ import type { EditedFields as Fields } from "./seriesEdit";
 
 const at = (iso: string): number => dayjs(iso).valueOf();
 
-/** Mon 2026-07-06 09:00–09:30, weekly on Mondays. */
 function series(over: Partial<CalendarEvent> = {}): CalendarEvent {
   return {
     id: 7,
@@ -25,7 +24,6 @@ function oneOff(over: Partial<CalendarEvent> = {}): CalendarEvent {
   return series({ recurrence: null, ...over });
 }
 
-/** The dialog's output for an occurrence, as absolute instants. */
 function edited(start: string, end: string, over: Partial<Fields> = {}): Fields {
   return {
     title: "Standup",
@@ -36,7 +34,6 @@ function edited(start: string, end: string, over: Partial<Fields> = {}): Fields 
   };
 }
 
-/** The third Monday of the series. */
 const third = { start: at("2026-07-20T09:00"), index: 2, date: "2026-07-20" };
 
 describe("needsScopeChoice", () => {
@@ -63,9 +60,6 @@ describe("a one-off event", () => {
 
 describe("scope: all", () => {
   it("moves the whole series by the delta, keeping earlier occurrences", () => {
-    // Open the THIRD Monday, change 09:00 to 10:00, apply to all. The series must
-    // still start on 2026-07-06 — at 10:00. Setting start to the edited
-    // occurrence would silently delete the first two occurrences.
     const e = series();
     const plan = planEdit(
       e,
@@ -81,7 +75,6 @@ describe("scope: all", () => {
   });
 
   it("shifts the series when the date moves too", () => {
-    // Third Monday dragged to the Tuesday after it: the whole series shifts a day.
     const e = series();
     const plan = planEdit(
       e,
@@ -125,8 +118,6 @@ describe("scope: all", () => {
   });
 
   it('clears the rule when the dialog set "Does not repeat" (T1-6)', () => {
-    // `null` is the dialog saying "Does not repeat" and must strip the rule, not
-    // be treated as "untouched" and silently re-apply the old weekly rule.
     const e = series();
     const plan = planEdit(
       e,
@@ -219,14 +210,11 @@ describe("scope: following — split", () => {
     const tailDates = expandOccurrences(tail, ...window).map((o) => o.occurrenceDate);
     expect(headDates).toEqual(["2026-07-06", "2026-07-13"]);
     expect(tailDates).toEqual(["2026-07-20", "2026-07-27", "2026-08-03", "2026-08-10"]);
-    // No date appears in both halves, and none is lost.
     expect(new Set([...headDates, ...tailDates]).size).toBe(headDates.length + tailDates.length);
     expect([...headDates, ...tailDates]).toEqual(expandOccurrences(e, ...window).map((o) => o.occurrenceDate));
   });
 
   it('splitting at the first occurrence is the same as "all"', () => {
-    // Truncating the original to end before its own start would leave an empty
-    // series behind, so this case must collapse.
     const e = series();
     const plan = planEdit(e, occurrenceOf(e, e.start, 0), edited("2026-07-06T10:00", "2026-07-06T11:00"), "following");
     expect(plan.create).toBeUndefined();
@@ -234,7 +222,6 @@ describe("scope: following — split", () => {
   });
 
   it("splits a counted series into the right two counts", () => {
-    // 10 occurrences split at the third: two before, eight from here on.
     const e = series({ recurrence: { freq: "weekly", interval: 1, count: 10 } });
     const plan = planEdit(
       e,
@@ -249,7 +236,6 @@ describe("scope: following — split", () => {
     const tail: CalendarEvent = { id: 99, exceptions: [], ...plan.create } as CalendarEvent;
     const headDates = expandOccurrences(head, at("2026-07-01"), at("2027-01-01"));
     const tailDates = expandOccurrences(tail, at("2026-07-01"), at("2027-01-01"));
-    // Still ten in total, which is what the user asked for when they said "10 times".
     expect(headDates.length + tailDates.length).toBe(10);
   });
 
@@ -265,8 +251,6 @@ describe("scope: following — split", () => {
   });
 
   it("honours a just-set end on the tail instead of the original one (M6)", () => {
-    // The user edited the rule AND gave it a new `until`; the tail must carry the
-    // edited end, not silently revert to the original series' end.
     const e = series({ recurrence: { freq: "weekly", interval: 1, until: "2026-09-30" } });
     const plan = planEdit(
       e,

@@ -10,37 +10,17 @@ import {
   type TimerEntry,
 } from "./timerModel";
 
-/**
- * Clock's **session** state: the stopwatch, the countdown timers, and which
- * alarms are ringing right now.
- *
- * There is no `persist` middleware here any more, and that is the point of brief
- * 71. World clocks and alarms are documents — they belong to the computer, so
- * they live in the container behind `/api/clock` (see `queries/clockQueries.ts`).
- * What is left is genuinely ephemeral: a running countdown must not resurrect
- * after a reload, nobody expects to find yesterday's stopwatch, and a ringing
- * alarm is a thing happening now.
- *
- * All timer transitions delegate to `timerModel`, which takes `now` explicitly —
- * that is what keeps the countdown timestamp-driven rather than tick-counted.
- */
-
 type StopwatchState = {
-  /** Timestamp the current running segment started, or null when paused/reset. */
   startedAt: number | null;
-  /** Elapsed ms accumulated from previous run segments. */
   accumulatedMs: number;
   running: boolean;
-  /** Lap elapsed-ms readings, newest first. */
   laps: number[];
 };
 
-/** An alarm the user has to deal with: snooze it or dismiss it. */
 export type RingingAlarm = {
   alarmId: number;
   label: string;
   time: string;
-  /** epoch ms it rang, so the banner can say "3 min ago" if it ever wants to. */
   at: number;
 };
 
@@ -56,18 +36,15 @@ const newId = (): string =>
     ? crypto.randomUUID()
     : `c-${Date.now()}-${Math.floor(Math.random() * 1e9)}`;
 
-/** Guard-rail: a list model invites "add" being held down. */
 export const MAX_TIMERS = 8;
 
 type ClockStore = {
-  // --- session-only: stopwatch ---------------------------------------------
   stopwatch: StopwatchState;
   startStopwatch: () => void;
   stopStopwatch: () => void;
   lapStopwatch: () => void;
   resetStopwatch: () => void;
 
-  // --- session-only: countdown timers ---------------------------------------
   timers: TimerEntry[];
   addTimer: (label: string, durationMs: number) => void;
   removeTimer: (id: string) => void;
@@ -76,19 +53,15 @@ type ClockStore = {
   startTimer: (id: string) => void;
   pauseTimer: (id: string) => void;
   resetTimer: (id: string) => void;
-  /** Called by the notification watcher once a countdown hits zero. */
   completeTimer: (id: string) => void;
 
-  // --- session-only: ringing alarms -----------------------------------------
   ringing: RingingAlarm[];
   ringAlarm: (entry: RingingAlarm) => void;
   clearRinging: (alarmId: number) => void;
 };
 
-/** The window opens with one five-minute timer, so the tab is usable at once. */
 const initialTimers = (): TimerEntry[] => [createTimer(newId(), "", DEFAULT_TIMER_MS)];
 
-/** Applies a `timerModel` transition to one timer by id. */
 function mapTimer(timers: TimerEntry[], id: string, fn: (timer: TimerEntry) => TimerEntry): TimerEntry[] {
   return timers.map((t) => (t.id === id ? fn(t) : t));
 }
@@ -138,8 +111,6 @@ export const useClockStore = create<ClockStore>()((set) => ({
   clearRinging: (alarmId) => set((s) => ({ ringing: s.ringing.filter((r) => r.alarmId !== alarmId) })),
 }));
 
-// Re-exported for callers that just need a fresh read without subscribing (the
-// notification watcher).
 export function getClockState() {
   return useClockStore.getState();
 }

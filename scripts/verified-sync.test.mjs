@@ -1,4 +1,3 @@
-// node --test scripts/verified-sync.test.mjs
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -50,7 +49,6 @@ describe("verified:sync", () => {
     );
     git(apps, "commit", "-qam", "one app");
     second = git(apps, "rev-parse", "HEAD");
-    // The working tree is never read: an uncommitted edit changes nothing.
     writeFileSync(path.join(apps, "verified.json"), '{ "apps": "not committed" }');
   });
 
@@ -96,7 +94,6 @@ describe("verified:sync", () => {
     const run = (...args) => spawnSync(process.execPath, [script, ...args], { encoding: "utf8" });
     assert.equal(run().status, 2);
     assert.equal(run(apps).status, 2);
-    // The repository's own copy against a commit of this throwaway repo.
     assert.equal(run(apps, first, "--check").status, 1);
   });
 });

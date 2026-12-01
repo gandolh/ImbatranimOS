@@ -9,7 +9,6 @@ vi.mock("../store/notificationStore", () => ({ notify }));
 import { lazyPart } from "./lazyPart";
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-/** A shell part whose chunk is a promise the test settles. */
 function Greeting({ name }: { name: string }) {
   return <p>Hello, {name}</p>;
 }
@@ -54,7 +53,6 @@ describe("a lazily loaded part of the shell", () => {
     act(() => root.render(<Part name="Bo" />));
     await settle();
     expect(container.textContent).toBe("Hello, Bo");
-    // The preload and the first render; the module system keeps one copy of the chunk.
     expect(load).toHaveBeenCalledTimes(2);
   });
 
@@ -78,7 +76,6 @@ describe("a lazily loaded part of the shell", () => {
       expect.objectContaining({ title: "Greeting could not load", level: "error" }),
     );
 
-    // The same part with new props (the palette opened again) asks for the chunk again.
     act(() =>
       root.render(
         <div>

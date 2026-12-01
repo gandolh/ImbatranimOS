@@ -6,20 +6,13 @@ import type { DialogChangeDetails } from "./Dialog";
 type PaletteDialogProps = {
   open: boolean;
   onOpenChange: (open: boolean, details: DialogChangeDetails) => void;
-  /** The dialog's name for a screen reader. It is not drawn: the content brings its own header. */
   label: string;
   onKeyDown?: (event: KeyboardEvent<HTMLDivElement>) => void;
-  /** Where focus goes on open: a ref to the search field. */
   initialFocus?: ComponentProps<typeof BaseDialog.Popup>["initialFocus"];
   children: ReactNode;
   className?: string;
 };
 
-/**
- * A key-driven overlay near the top of the screen: the command palette's
- * frame. A light scrim, no title bar and no body padding; the children are the
- * whole panel. Esc that a control inside already used does not close it.
- */
 export function PaletteDialog({
   open,
   onOpenChange,

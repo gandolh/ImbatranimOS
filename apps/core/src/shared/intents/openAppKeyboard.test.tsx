@@ -3,8 +3,6 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-// Recents are read through the API; these tests only need one entry, and
-// openApp's recording of the open is a fire-and-forget POST.
 vi.mock("../../lib/recentFiles", () => ({
   recordRecentFile: vi.fn(),
   clearRecentFiles: vi.fn(),
@@ -26,23 +24,11 @@ import { useNotificationStore } from "../store/notificationStore";
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 Element.prototype.getAnimations ??= () => [];
 
-/**
- * `openApp` moves the keyboard into a window it raises, so every launcher
- * gets it without doing anything: the palette's recent files, Start's recent
- * files and the Notification panel's rows once raised an open window and left
- * the keyboard on the launcher. A new window gets it from its own mount, so
- * `openApp` leaves that one alone.
- *
- * The windows are the real store's; the DOM is a fixture shaped like
- * Window.tsx's (`data-window-id`, a content area), since no window renders.
- */
-
 let frames: FrameRequestCallback[];
 let container: HTMLDivElement;
 let root: Root;
 
 function flushFrames() {
-  // A frame can schedule another (the new-window path does); run until quiet.
   for (let i = 0; i < 5 && frames.length; i++) {
     const now = frames;
     frames = [];
@@ -50,7 +36,6 @@ function flushFrames() {
   }
 }
 
-/** A window's DOM as Window.tsx lays it out, with one input in its content. */
 function mountWindowDom(id: string): HTMLInputElement {
   const el = document.createElement("div");
   el.setAttribute("data-window-id", id);
@@ -60,7 +45,6 @@ function mountWindowDom(id: string): HTMLInputElement {
   return el.querySelector("input")!;
 }
 
-/** Clock open behind Calculator, the keyboard on a launcher button. */
 function openClockBehind(): { clockId: string; input: HTMLInputElement; launcher: HTMLElement } {
   const clockId = openApp("clock");
   openApp("calculator");
@@ -138,7 +122,6 @@ describe("launchers that raise an open window give it the keyboard", () => {
 
   it("Start's recent files", () => {
     const { clockId, input, launcher } = openClockBehind();
-    // Closing the menu hands focus back to the Start button, as in the taskbar.
     const onClose = vi.fn(() => act(() => root.render(null)));
     act(() => {
       root.render(<StartMenu onClose={onClose} onOpenApp={() => undefined} anchorRef={{ current: launcher }} />);

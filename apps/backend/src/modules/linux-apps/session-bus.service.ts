@@ -11,27 +11,12 @@ import { SessionApps } from "../wayland/session-apps";
 import { WaylandGateway } from "../wayland/wayland.gateway";
 import { sessionBusPath } from "./session-bus.paths";
 
-/** RequestName flag: fail rather than wait in the queue for the name. */
 const DO_NOT_QUEUE = 4;
-/** RequestName reply: this connection now owns the name. */
 const PRIMARY_OWNER = 1;
-/** How long the bus gets to say it's listening. */
 const START_TIMEOUT_MS = 5_000;
 
 const isU32 = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v) && v > 0 && v <= 0xffffffff;
 
-/**
- * A D-Bus session bus for each desktop session (one tab), and the OS's
- * notification service on it.
- *
- * The bus starts with the session, from the image's `dbus-daemon` (Alpine's,
- * about 0.7 MB). It runs in its own process group, recorded with the
- * session's apps, so it sleeps with them under the cover screen and stops
- * when the session ends. Every app the session starts, from Start or a
- * Terminal, gets its address (`terminalEnv`): Firefox keeps one instance and
- * opens New Window in it, and apps can notify. Nothing is shared between
- * sessions, and there is no system bus.
- */
 @Injectable()
 export class SessionBusService implements OnModuleInit {
   private readonly logger = new Logger(SessionBusService.name);
@@ -46,7 +31,6 @@ export class SessionBusService implements OnModuleInit {
   ) {}
 
   onModuleInit(): void {
-    // The desktop's mode or accent changed: every open app restyles.
     this.prefs.onChange((key, value) => {
       if (key !== APPEARANCE_PREF) return;
       for (const server of this.settings.values()) server.update(value);
@@ -63,7 +47,6 @@ export class SessionBusService implements OnModuleInit {
     const path = sessionBusPath(runtimeDir, session);
     try {
       mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
-      // A bus that died with SIGKILL leaves its socket behind.
       rmSync(path, { force: true });
     } catch (e) {
       this.logger.warn(`No session bus: ${(e as Error).message}`);
@@ -83,7 +66,6 @@ export class SessionBusService implements OnModuleInit {
     }
   }
 
-  /** Start the session's `dbus-daemon`; true once it listens. */
   private startDaemon(session: string, path: string): Promise<boolean> {
     return new Promise((resolve) => {
       const child = spawn(
@@ -105,14 +87,12 @@ export class SessionBusService implements OnModuleInit {
       }, START_TIMEOUT_MS);
       child.once("error", (e: NodeJS.ErrnoException) => {
         if (e.code === "ENOENT") {
-          // An image without dbus-daemon: apps run without a bus, as before.
           this.unavailable = true;
           this.logger.warn("No dbus-daemon in this image: no session bus");
         }
         done(false);
       });
       child.once("spawn", () => {
-        // Its group sleeps under the cover screen and ends with the session.
         const pid = required(child.pid, "the session bus's pid");
         this.apps.record(session, pid);
         child.once("exit", () => {
@@ -120,7 +100,6 @@ export class SessionBusService implements OnModuleInit {
           done(false);
         });
       });
-      // It prints its address once it listens.
       child.stdout?.once("data", () => done(true));
       child.unref();
     });
@@ -155,7 +134,6 @@ export class SessionBusService implements OnModuleInit {
     this.servers.set(session, server);
   }
 
-  /** Answer the Settings portal with the desktop's mode and accent. */
   private async serveSettings(session: string, path: string): Promise<void> {
     const bus = await DbusConnection.open(path, process.getuid?.() ?? 0);
     const server = new SettingsServer((m) => bus.signal(m), this.prefs.get(APPEARANCE_PREF));
@@ -178,7 +156,6 @@ export class SessionBusService implements OnModuleInit {
     this.settings.set(session, server);
   }
 
-  /** The owner closed or clicked a Linux app's notification in the OS. */
   private fromTab(session: string, m: Record<string, unknown>): boolean {
     if (m.type === "notification_action") {
       if (isU32(m.id) && typeof m.key === "string" && m.key.length <= 64) {

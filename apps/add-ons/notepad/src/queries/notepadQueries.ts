@@ -15,9 +15,6 @@ import type { NotepadRoot } from "../lib/notepadRoot";
 export function useNotesQuery(root: NotepadRoot, path: string = "") {
   const system = useSystem();
   return useQuery({
-    // The root is part of the key: the same path in two roots is two documents, and
-    // sharing a cache entry between them would serve one file's content for the
-    // other.
     queryKey: ["notes", "list", root, path],
     queryFn: () => fetchNotes(system.http, root, path),
   });
@@ -32,21 +29,10 @@ export function useNoteFileQuery(root: NotepadRoot, path: string | undefined) {
       return readFile(system.http, root, path);
     },
     enabled: !!path,
-    // Re-read whenever the editor mounts. That does not catch a change made
-    // while it is open: the shared client never refetches on focus, and "focus"
-    // there would mean the browser tab, not this desktop window. What keeps a
-    // save from destroying such a change is its version precondition.
     staleTime: 0,
   });
 }
 
-/**
- * Whether the legacy `notes` root still has anything in it.
- *
- * Asked once per session — `staleTime: Infinity` — because it only decides the
- * initial root, and re-answering it mid-session would move a user's default under
- * them.
- */
 export function useNotesRootHasFilesQuery() {
   const system = useSystem();
   return useQuery({
@@ -79,7 +65,6 @@ export function useUpdateFileMutation() {
       root: NotepadRoot;
       path: string;
       content: string;
-      /** The version this save builds on; absent overwrites blindly. */
       expected?: string;
     }) => updateFile(system.http, root, path, content, expected),
     onSuccess: (data, variables) => {

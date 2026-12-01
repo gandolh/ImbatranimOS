@@ -16,11 +16,6 @@ import { MarketplaceSettings } from "./MarketplaceSettings";
 import { UpdatesSettings } from "./UpdatesSettings";
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-/**
- * A poll that only feeds its own window stops while the window is hidden (minimized or on another
- * workspace, where it stays mounted), and runs once at once when the window shows again.
- */
-
 let container: HTMLDivElement;
 let root: Root;
 let visible = true;
@@ -74,10 +69,6 @@ async function render(node: React.ReactNode) {
   await advance(10);
 }
 
-/**
- * What `path`'s poll does: whether it polled while shown, how many requests it made in 10 s hidden, and how
- * many in the moment after showing again. A window's own poll should give `{ polled: true, hidden: 0, onShow: 1 }`.
- */
 async function pollCounts(path: string, everyMs: number) {
   const before = calls(path);
   await advance(everyMs + 50);

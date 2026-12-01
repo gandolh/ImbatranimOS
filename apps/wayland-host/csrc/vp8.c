@@ -15,10 +15,6 @@ typedef struct {
 
 typedef void (*imbatranim_vp8_sink)(void *user, const uint8_t *data, size_t len);
 
-/* Real time, one thread, constant bitrate, no frame ever dropped (the tab
- * needs every one) and no keyframe unless asked for: the link is reliable,
- * so a keyframe is needed only when the stream starts. Timestamps are in
- * milliseconds, so the bitrate holds whatever the frame rate. */
 imbatranim_vp8 *imbatranim_vp8_new(int width, int height, int kbps) {
   imbatranim_vp8 *e = calloc(1, sizeof(imbatranim_vp8));
   if (!e) return NULL;
@@ -48,8 +44,6 @@ imbatranim_vp8 *imbatranim_vp8_new(int width, int height, int kbps) {
     free(e);
     return NULL;
   }
-  /* The fastest real-time speed: measured as fast as JPEG with fewer bytes
-   * (corpus/wiki/research-video-in-linux-windows.md). */
   vpx_codec_control(&e->ctx, VP8E_SET_CPUUSED, -16);
   vpx_codec_control(&e->ctx, VP8E_SET_NOISE_SENSITIVITY, 0);
   vpx_codec_control(&e->ctx, VP8E_SET_STATIC_THRESHOLD, 1);
@@ -66,8 +60,6 @@ int imbatranim_vp8_set_bitrate(imbatranim_vp8 *e, int kbps) {
   return vpx_codec_enc_config_set(&e->ctx, &e->cfg) ? -1 : 0;
 }
 
-/* `i420`: the Y plane (width × height), then U and V (each a quarter of it);
- * the width and height are even. Every packet of the frame goes to `sink`. */
 int imbatranim_vp8_encode(imbatranim_vp8 *e, uint8_t *i420, int64_t pts_ms, unsigned long duration_ms, int keyframe,
                           imbatranim_vp8_sink sink, void *user) {
   size_t luma = (size_t)e->width * e->height;

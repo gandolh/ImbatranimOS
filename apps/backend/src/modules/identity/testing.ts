@@ -10,45 +10,19 @@ import { AppTokens } from "../app-identity/app-tokens";
 import { SessionGuard } from "./identity.guard";
 import { AuthenticationError, type Caller } from "./identity.types";
 
-/**
- * Test fixtures for a guarded app.
- *
- * ## The fake replaces the sign-in, not the guard
- *
- * `IdentityTestModule` provides a `LocalIdentityService` whose sessions a test
- * declares, and registers the **real** `SessionGuard` on top of it. So an e2e
- * suite still exercises the genuine Origin check and the genuine 401: it only
- * decides which session a cookie names. Stubbing the guard instead would make
- * every "rejects without a session" test tautological.
- *
- * `local-identity.e2e-spec.ts` covers the real sign-in end to end.
- */
-
 const TEST_TOKEN = "test-session";
 
-/** The cookie every fixture below signs in with. */
 export const TEST_COOKIE = `${LOCAL_SESSION_COOKIE}=${TEST_TOKEN}`;
 
-/**
- * A `LocalIdentityService` a test drives, mapping a cookie value to a session.
- *
- * Extends the real class so it satisfies the container and the guard's
- * constructor without a cast at every call site.
- */
-// Decorated so Nest reads THIS constructor (no arguments) rather than
-// inheriting the real one's parameter list.
 @Injectable()
 export class FakeIdentityService extends LocalIdentityService {
   private readonly sessions = new Map<string, Caller>();
 
   constructor() {
-    // The real constructor's database and config are only read by the methods
-    // this class overrides or that no test using it calls.
     super(undefined as unknown as DbService, undefined as unknown as ConfigService<Env, true>);
     this.signInAs(TEST_TOKEN, "subject_test");
   }
 
-  /** Overridden: there is no environment to read. */
   override onModuleInit(): void {}
 
   signInAs(token: string, subject: string): void {
@@ -59,7 +33,6 @@ export class FakeIdentityService extends LocalIdentityService {
     });
   }
 
-  /** Forget a session, so the next request is unauthenticated. */
   forget(token: string = TEST_TOKEN): void {
     this.sessions.delete(token);
   }
@@ -80,12 +53,6 @@ export class FakeIdentityService extends LocalIdentityService {
   }
 }
 
-/**
- * The identity half of a test's `imports`. `@Global`, matching
- * `IdentityModule`, so a partial module graph still resolves the service
- * wherever a gateway injects it. The real app-identity guard runs after the
- * session guard, as in `IdentityModule`.
- */
 @Global()
 @Module({
   providers: [
@@ -98,10 +65,6 @@ export class FakeIdentityService extends LocalIdentityService {
 })
 export class IdentityTestModule {}
 
-/**
- * Build a DbService backed by a fresh in-memory SQLite DB, running the real
- * migrations. Test-only.
- */
 export function makeTestDb(): DbService {
   const config = {
     get: (key: string) => (key === "DB_PATH" ? ":memory:" : undefined),
@@ -111,7 +74,6 @@ export function makeTestDb(): DbService {
   return db;
 }
 
-/** The real sign-in over `db`, with no SETUP_TOKEN. Test-only. */
 export function makeLocalIdentity(db: DbService): LocalIdentityService {
   const config = {
     get: () => undefined,

@@ -101,7 +101,7 @@ describe("PtySession", () => {
     new PtySession(pty, socket);
     socket.emit("message", "not json");
     socket.emit("message", JSON.stringify({ type: "bogus" }));
-    socket.emit("message", JSON.stringify({ type: "input" })); // missing data
+    socket.emit("message", JSON.stringify({ type: "input" }));
     socket.emit("message", JSON.stringify({ type: "resize", cols: "x", rows: 1 }));
     expect(pty.write).not.toHaveBeenCalled();
     expect(pty.resize).not.toHaveBeenCalled();
@@ -160,16 +160,14 @@ describe("PtySession", () => {
         clearIntervalFn,
       });
 
-      socket.bufferedAmount = 200; // above high water
+      socket.bufferedAmount = 200;
       pty.emitData("flood");
       expect(pty.pause).toHaveBeenCalledTimes(1);
       expect(setIntervalFn).toHaveBeenCalledTimes(1);
 
-      // Still congested → no resume yet.
       drainFn!();
       expect(pty.resume).not.toHaveBeenCalled();
 
-      // Drained → resume and stop polling.
       socket.bufferedAmount = 5;
       drainFn!();
       expect(pty.resume).toHaveBeenCalledTimes(1);

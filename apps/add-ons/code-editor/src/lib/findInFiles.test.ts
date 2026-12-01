@@ -36,8 +36,6 @@ describe("groupHits", () => {
   });
 
   it("keeps a name-only hit, flagged, rather than silently discarding it", () => {
-    // Typing a filename into find-in-files and being told "no results" for a
-    // file you can see would be a lie about the search, not about the file.
     const r = groupHits([file("needle-utils.ts")]);
     expect(r.groups).toHaveLength(1);
     expect(r.groups[0].nameOnly).toBe(true);

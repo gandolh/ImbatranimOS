@@ -19,11 +19,9 @@ function entry(tag: number, type: number, count: number, value: number[], little
   return [...u16(tag, little), ...u16(type, little), ...u32(count, little), ...value];
 }
 
-/** A TIFF block: IFD0 -> Exif IFD -> DateTimeOriginal. `exif` omitted: IFD0 has no Exif pointer. */
 function tiff(little: boolean, opts: { date?: string; noExifIfd?: boolean; noDateTag?: boolean } = {}): number[] {
   const date = opts.date ?? DATE;
   const head = [...(little ? [0x49, 0x49] : [0x4d, 0x4d]), ...u16(42, little), ...u32(8, little)];
-  // IFD0 at 8: one entry (a Make-like tag, or the Exif pointer), next-IFD 0.
   const ifd0Len = 2 + 12 + 4;
   const exifAt = 8 + ifd0Len;
   const ifd0 = opts.noExifIfd
@@ -106,7 +104,6 @@ describe("parseExifDate", () => {
   });
 
   it("gives up when the segment would end past the 64 KB cap", () => {
-    // A 65500-byte APP1 that is not Exif, then the Exif one: the Exif block ends past 64 KB.
     const filler = app1(new Array(65500).fill(0));
     const whole = jpeg(filler, exifSegment(true));
     expect(whole.length).toBeGreaterThan(MAX_RANGE_BYTES);

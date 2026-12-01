@@ -21,9 +21,7 @@ import { FileGrants } from "./file-grants.service";
 import { groupsOf } from "./install-group";
 import { InstalledApps } from "./installed-apps";
 
-/** An app id, as the marketplace and the built-ins write them. */
 export const APP_ID = /^[a-z][a-z0-9-]{1,39}$/;
-/** Core's window ids are UUIDs; a windowless copy gets a random id of the same shape. */
 export const INSTANCE_ID = /^[A-Za-z0-9-]{1,64}$/;
 
 export class RegisterAppTokenDto {
@@ -45,24 +43,12 @@ export class RegisterAppTokenDto {
   windowId?: string | null;
 }
 
-/** What registering a token, or asking who you are, answers. */
 export interface AppIdentityResponse {
   app: AppIdentity | null;
 }
 
 type Req = IdentifiedRequest & { caller?: Caller };
 
-/**
- * `/api/system/app-tokens`: core's side of app identity.
- *
- * - `POST` registers a token core minted for a running copy of an app. Only
- *   the user may (a call with no app token): an app can't start an identity.
- *   A catalog app that isn't installed gets none: it would otherwise read as
- *   a built-in ({@link InstalledApps}).
- * - `DELETE self` ends the token the call carries, as closing the copy does,
- *   and with it what the copy was given.
- * - `GET self` says who the call is from: the user, or which app and copy.
- */
 @Controller("system/app-tokens")
 export class AppTokensController {
   constructor(
@@ -104,7 +90,6 @@ export class AppTokensController {
     if (app === null) {
       throw new BadRequestException("This call carries no app token");
     }
-    // The guard resolved it, so it is a single, well-formed header.
     this.tokens.revoke(req.headers[APP_TOKEN_HEADER] as string);
     this.grants.revokeInstance(app.instanceId);
   }
@@ -116,7 +101,6 @@ export class AppTokensController {
 }
 
 function mustHaveCaller(req: Req): Caller {
-  // SessionGuard refused this route already without a session.
   if (!req.caller) throw new ForbiddenException("No session");
   return req.caller;
 }

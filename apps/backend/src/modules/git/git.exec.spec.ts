@@ -2,10 +2,6 @@ import * as fs from "fs/promises";
 import * as os from "os";
 import { join } from "path";
 
-// Replace the real git binary with a mock so we can assert EXACTLY what is
-// handed to execa: the file, the arg array, and the options — proving no shell
-// and no command string, without depending on git being installed. The mock fn
-// is `mock`-prefixed so the (hoisted) jest.mock factory may reference it.
 const mockExeca = jest.fn();
 jest.mock("execa", () => ({
   __esModule: true,
@@ -15,7 +11,6 @@ jest.mock("execa", () => ({
 import { GitService } from "./git.service";
 import { FilesService } from "../files/files.service";
 
-/** The shape of the execa options object the service passes. */
 type ExecaOpts = {
   shell?: boolean;
   cwd?: string;
@@ -25,7 +20,6 @@ type ExecaOpts = {
 };
 type ExecaCall = [string, string[], ExecaOpts];
 
-/** Typed view over the recorded execa calls (mock.calls is otherwise `any[]`). */
 const calls = (): ExecaCall[] => mockExeca.mock.calls as ExecaCall[];
 
 describe("GitService.exec (execa contract — no shell, array args)", () => {
@@ -37,9 +31,6 @@ describe("GitService.exec (execa contract — no shell, array args)", () => {
     jail = await fs.mkdtemp(join(os.tmpdir(), "imb-git-exec-"));
     process.env.FILES_ROOT = jail;
     mockExeca.mockReset();
-    // `--is-inside-work-tree` → "true"; `--show-toplevel` → the jail dir itself
-    // (so the new top-level-within-jail containment check passes); everything
-    // else → "true". Context-aware so resolveRepo's guards are satisfied.
     mockExeca.mockImplementation((_file: string, args: string[]) => {
       const stdout = args.includes("--show-toplevel") ? jail : "true";
       return Promise.resolve({ stdout, stderr: "", exitCode: 0 });
@@ -60,18 +51,13 @@ describe("GitService.exec (execa contract — no shell, array args)", () => {
     expect(file).toBe("git");
     expect(Array.isArray(args)).toBe(true);
     expect(args).toEqual(["status", "--porcelain"]);
-    // The load-bearing assertions: no shell, bounded, fixed cwd.
     expect(opts.shell).toBe(false);
     expect(opts.cwd).toBe("/some/repo");
     expect(typeof opts.timeout).toBe("number");
     expect(typeof opts.maxBuffer).toBe("number");
-    // Pathspec magic disabled so a pathspec is always a literal path.
     expect(opts.env?.GIT_LITERAL_PATHSPECS).toBe("1");
   });
 
-  // A repository runs its own hooks, pager and helpers inside git, so git's
-  // environment is the backend's minus its secrets, and execa must not merge
-  // process.env back in (extendEnv) behind it.
   it("hands git the backend's environment without SETUP_TOKEN", async () => {
     process.env.SETUP_TOKEN = "test-secret";
     try {
@@ -87,7 +73,6 @@ describe("GitService.exec (execa contract — no shell, array args)", () => {
   });
 
   it("stage passes pathspecs after a `--` separator, even a `-`-leading one", async () => {
-    // resolveRepo stat check needs the dir to exist; rev-parse is mocked "true".
     const { entries } = await service.stage("home", ["-rf", "a.txt"], "");
     expect(Array.isArray(entries)).toBe(true);
 
@@ -95,10 +80,8 @@ describe("GitService.exec (execa contract — no shell, array args)", () => {
     expect(addCall).toBeDefined();
     const args = addCall![1];
     expect(args).toContain("--");
-    // Both pathspecs sit AFTER the `--`, so neither can be read as a flag.
     expect(args.indexOf("--")).toBeLessThan(args.indexOf("-rf"));
     expect(args.indexOf("--")).toBeLessThan(args.indexOf("a.txt"));
-    // Every execa call is (string, string[]) — never a single command string.
     for (const call of calls()) {
       expect(typeof call[0]).toBe("string");
       expect(Array.isArray(call[1])).toBe(true);
@@ -112,7 +95,6 @@ describe("GitService.exec (execa contract — no shell, array args)", () => {
     const args = commitCall![1];
     const mIdx = args.indexOf("-m");
     expect(mIdx).toBeGreaterThan(-1);
-    // The whole message is ONE argument — never split, never shell-interpreted.
     expect(args[mIdx + 1]).toBe("hello; rm -rf ~");
   });
 });

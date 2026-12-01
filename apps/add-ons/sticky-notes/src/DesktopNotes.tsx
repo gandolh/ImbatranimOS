@@ -8,23 +8,6 @@ import {
 } from "./queries/stickyNotesQueries";
 import { notePreview } from "./noteStyle";
 
-/**
- * The desktop layer — the reason this app exists next to Notepad and Todo.
- *
- * Mounted by core for every enabled app that declares a `desktopLayer` (see the
- * add-on contract), which means it is running whether or not the Sticky Notes
- * window is open. That is the whole point: notes visible without opening an app.
- *
- * Two constraints from the contract, both load-bearing:
- *
- * - The wrapper core provides is `pointer-events-none`, so this component must not
- *   place anything full-bleed and interactive. It renders one absolutely positioned
- *   note per placed note and nothing else — no backdrop, no catcher div — so every
- *   click that is not on a note still reaches the wallpaper or an icon.
- * - Notes stay **below windows** (core renders the layer before `WindowContainer`),
- *   which the brief requires: always-on-top scraps would fight the compositor for
- *   z-order, and the window manager owns that.
- */
 export function DesktopNotes() {
   const { data: notes } = useStickyNotesQuery();
   const update = useUpdateStickyNoteMutation();
@@ -33,8 +16,6 @@ export function DesktopNotes() {
   const ref = useRef<HTMLDivElement>(null);
   const [bounds, setBounds] = useState({ width: 0, height: 0 });
 
-  // The layer's own size, for clamping a drag. Measured rather than assumed from
-  // the viewport, because the desktop stops above the taskbar.
   useEffect(() => {
     const measure = () => {
       const el = ref.current;
@@ -45,10 +26,6 @@ export function DesktopNotes() {
     return () => window.removeEventListener("resize", measure);
   }, []);
 
-  // Only an array is a list of notes. A wrong API base answers with the page's
-  // HTML, and calling .filter on that took the whole desktop down with it
-  // (2026-11-03): this layer runs on the desktop, outside any window's
-  // error boundary.
   const placed = (Array.isArray(notes) ? notes : []).filter((note) => note.onDesktop);
 
   return (
@@ -72,7 +49,6 @@ export function DesktopNotes() {
             }
           />
         ))}
-      {/* The confirm dialog is a modal, so it needs pointer events back. */}
       <div className="pointer-events-auto">{confirmDialog}</div>
     </div>
   );

@@ -8,16 +8,10 @@ import {
   MAX_ROWS,
 } from "./pty.constants";
 
-/** Minimal disposable, matching node-pty's IDisposable. */
 export interface Disposable {
   dispose(): void;
 }
 
-/**
- * The subset of node-pty's `IPty` this session drives. Declaring it
- * structurally lets the lifecycle be unit-tested with a fake pty (no real
- * process spawn required).
- */
 export interface PtyLike {
   onData(cb: (data: string) => void): Disposable;
   onExit(cb: (e: { exitCode: number; signal?: number }) => void): Disposable;
@@ -28,35 +22,24 @@ export interface PtyLike {
   resume(): void;
 }
 
-/** The subset of `ws`'s WebSocket this session drives. */
 export interface SocketLike {
   readonly bufferedAmount: number;
   readonly readyState: number;
   send(data: string): void;
   close(code?: number, reason?: string): void;
   on(event: string, cb: (...args: unknown[]) => void): void;
-  /** A WebSocket ping; the peer's pong arrives as a `pong` event. */
   ping?(): void;
-  /** Drops the connection without a close handshake, for a peer that stopped answering. */
   terminate?(): void;
 }
 
-/** WebSocket.OPEN — inlined so tests need no `ws` import. */
 const WS_OPEN = 1;
 
-/** Handle returned by the backpressure poll timer (real or injected fake). */
 type TimerHandle = ReturnType<typeof setInterval>;
-/** Handle returned by the detach timer (real or injected fake). */
 type TimeoutHandle = ReturnType<typeof setTimeout>;
 
-/**
- * Client → server control frames. Keystrokes travel as `input`; `close` is the tab saying its window's
- * close went ahead, so the socket's end that follows hangs the shell up rather than detaching it.
- */
 type ClientMessage =
   { type: "input"; data: string } | { type: "resize"; cols: number; rows: number } | { type: "close" };
 
-/** Full reset (RIS): a tab that reattaches starts from a clean screen, then gets the kept output. */
 const RESET = "\x1bc";
 
 export interface PtySessionOptions {
@@ -65,36 +48,13 @@ export interface PtySessionOptions {
   pollMs?: number;
   setIntervalFn?: (fn: () => void, ms: number) => TimerHandle;
   clearIntervalFn?: (handle: TimerHandle) => void;
-  /**
-   * How long the pty waits for a reattach after its socket closes without a `close` frame. Zero or less ends
-   * it at once, as a socket with no way back (no shell token) must.
-   */
   detachMs?: number;
-  /** How much of the latest output the session keeps for a reattach, in characters. */
   ringBytes?: number;
   setTimeoutFn?: (fn: () => void, ms: number) => TimeoutHandle;
   clearTimeoutFn?: (handle: TimeoutHandle) => void;
-  /** Called once when the session ends, whatever ended it. */
   onDispose?: () => void;
 }
 
-/**
- * Bridges one pty to the socket of the tab showing it, for the pty's whole life.
- *
- *  - pty output  → raw text frames to the socket (xterm writes them verbatim)
- *  - client input → `pty.write`; `resize` → `pty.resize` (SIGWINCH)
- *  - pty exit → a short notice frame, then the socket is closed
- *  - the tab's `close` frame, then its socket's end (the window closed), or an external revoke → the pty is
- *    killed
- *  - a socket that ends WITHOUT the `close` frame (a reload, a dropped network) → the pty is detached: it keeps
- *    running and being read, and after {@link DETACH_MS} with no reattach it is killed. {@link attach} gives it a
- *    new socket: a reset, the last {@link RING_BYTES} of output (kept all along), then live
- *  - backpressure: a stdout flood pauses the pty until the send buffer drains (only while attached; a detached
- *    pty is read into the ring, so a busy command never stalls on a full pty)
- *
- * Every teardown path funnels through {@link dispose}, which is idempotent, so
- * the pty is reaped exactly once no matter which side goes away first.
- */
 export class PtySession {
   private readonly highWater: number;
   private readonly lowWater: number;
@@ -112,15 +72,11 @@ export class PtySession {
   private drainTimer: TimerHandle | null = null;
   private paused = false;
   private disposed = false;
-  /** The socket showing the pty; null while it is detached. */
   private socket: SocketLike | null = null;
-  /** Set by the tab's `close` frame: the socket's end that follows is a closed window, not a drop. */
   private closeMeant = false;
   private detachTimer: TimeoutHandle | null = null;
-  /** The latest output, oldest first, at most `ringBytes` characters in all: what a reattaching tab is sent. */
   private ring: string[] = [];
   private ringSize = 0;
-  /** Settles the pending {@link probe}: true on the socket's pong, false once the socket is gone. */
   private settleProbe: ((held: boolean) => void) | null = null;
 
   constructor(
@@ -145,11 +101,6 @@ export class PtySession {
     this.bind(socket);
   }
 
-  /**
-   * Gives a detached pty its tab back: a full reset, the latest output (what the tab showed, and what came while
-   * it was away), then live output. The caller resizes the pty to the new tab's size, so a full-screen program
-   * redraws. A session that is attached or has ended refuses (returns false) and leaves `socket` to the caller.
-   */
   attach(socket: SocketLike): boolean {
     if (this.disposed || this.socket !== null) return false;
     if (this.detachTimer !== null) {
@@ -161,24 +112,16 @@ export class PtySession {
     return true;
   }
 
-  /** Whether a socket is showing the pty now. */
   get attached(): boolean {
     return !this.disposed && this.socket !== null;
   }
 
-  /**
-   * Asks the attached socket whether its peer is still there: a ping, and `ms` for the pong. A peer that doesn't
-   * answer is a half-open connection (a phone that changed networks leaves one behind, its tab already
-   * reconnecting): its socket is dropped and the pty detached, so the tab coming back can {@link attach}.
-   * Resolves true while a live tab holds the pty, false once it is free.
-   */
   probe(ms: number): Promise<boolean> {
     const socket = this.socket;
     if (this.disposed || socket === null) return Promise.resolve(false);
     if (!socket.ping) return Promise.resolve(true);
     return new Promise((resolve) => {
       const timer = this.setTimeoutFn(() => {
-        // No pong: drop the socket, which detaches the pty and settles the probe.
         try {
           socket.terminate?.();
         } catch {
@@ -202,7 +145,6 @@ export class PtySession {
     });
   }
 
-  /** Resizes the pty (SIGWINCH), clamped to the gateway's bounds. */
   resize(cols: number, rows: number): void {
     const c = Math.min(MAX_COLS, Math.max(1, Math.floor(cols)));
     const r = Math.min(MAX_ROWS, Math.max(1, Math.floor(rows)));
@@ -216,8 +158,6 @@ export class PtySession {
   private bind(socket: SocketLike): void {
     this.socket = socket;
     this.closeMeant = false;
-    // Each listener checks it still belongs to the current socket: an old socket's late events must not
-    // touch the pty a new tab now shows.
     socket.on("message", (raw: unknown) => {
       if (this.socket === socket) this.onClientMessage(raw);
     });
@@ -232,7 +172,6 @@ export class PtySession {
     });
   }
 
-  /** The socket ended: a closed window if the tab said so first, otherwise a drop the tab may come back from. */
   private onSocketGone(): void {
     if (this.disposed) return;
     if (this.closeMeant || this.detachMs <= 0) {
@@ -253,8 +192,6 @@ export class PtySession {
     this.detachTimer = this.setTimeoutFn(() => this.dispose(1000, "detached-timeout"), this.detachMs);
   }
 
-  // ── pty → socket ───────────────────────────────────────────────────────
-
   private onPtyData(data: string): void {
     if (this.disposed) return;
     this.keep(data);
@@ -263,10 +200,6 @@ export class PtySession {
     this.applyBackpressure();
   }
 
-  /**
-   * Keeps output, dropping the oldest past `ringBytes`. A cut inside a chunk moves on to its next line where it
-   * has one, so the replay rarely starts inside an escape sequence.
-   */
   private keep(data: string): void {
     this.ring.push(data);
     this.ringSize += data.length;
@@ -288,15 +221,9 @@ export class PtySession {
   private onPtyExit(e: { exitCode: number; signal?: number }): void {
     if (this.disposed) return;
     this.safeSend(`\r\n[process exited (code ${e.exitCode})]\r\n`);
-    // Close the socket cleanly; dispose() reaps timers/listeners. The pty is
-    // already gone, so kill() is a harmless no-op guarded by try/catch.
     this.dispose(1000, "pty-exit");
   }
 
-  /**
-   * Pause the pty when the socket's send buffer is congested; poll and resume
-   * once it drains. Prevents a `yes`-style flood from ballooning memory.
-   */
   private applyBackpressure(): void {
     if (this.paused || this.disposed || this.socket === null) return;
     if (this.socket.bufferedAmount < this.highWater) return;
@@ -321,8 +248,6 @@ export class PtySession {
     }
   }
 
-  // ── socket → pty ───────────────────────────────────────────────────────
-
   private onClientMessage(raw: unknown): void {
     if (this.disposed) return;
     const msg = this.parseMessage(raw);
@@ -340,19 +265,11 @@ export class PtySession {
     }
   }
 
-  /** Parse + validate a client frame; returns null for anything malformed. */
   private parseMessage(raw: unknown): ClientMessage | null {
     let text: string;
     if (typeof raw === "string") text = raw;
     else if (raw instanceof Buffer) text = raw.toString("utf8");
     else if (raw && typeof (raw as { toString?: unknown }).toString === "function") {
-      // Catch-all for exotic WS payload shapes (e.g. ArrayBuffer) that are
-      // neither `string` nor `Buffer`. `raw` is `unknown` here and its
-      // constituents can't be narrowed further without changing which
-      // payload shapes this accepts, so a genuinely-custom-toString type
-      // can't be expressed. A default `[object X]` stringification just
-      // fails the JSON.parse below and the frame is dropped as malformed —
-      // same as today.
       // eslint-disable-next-line @typescript-eslint/no-base-to-string
       text = String(raw);
     } else return null;
@@ -380,12 +297,6 @@ export class PtySession {
     return null;
   }
 
-  // ── teardown ─────────────────────────────────────────────────────────────
-
-  /**
-   * Reap everything. Idempotent — safe to call from socket close, pty exit,
-   * or an external session-revocation sweep.
-   */
   dispose(code = 1000, reason = "closed"): void {
     if (this.disposed) return;
     this.disposed = true;

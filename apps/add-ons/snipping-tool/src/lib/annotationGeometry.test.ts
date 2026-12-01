@@ -14,7 +14,6 @@ describe("normalizeRect", () => {
   });
 
   it("normalizes both redaction shapes, not just the outline", () => {
-    // A redaction drawn in the wrong place is the worst bug this app can have.
     expect(normalizeRect({ type: "blackout", x: 50, y: 50, w: -20, h: 10 })).toEqual({
       type: "blackout",
       x: 30,
@@ -39,7 +38,6 @@ describe("normalizeRect", () => {
 
 describe("pixelateBlockSize", () => {
   it("is coarse even at ratio 1", () => {
-    // Pixelation is reversible on small text; the mosaic has to destroy real information.
     expect(pixelateBlockSize(1)).toBeGreaterThanOrEqual(14);
   });
 

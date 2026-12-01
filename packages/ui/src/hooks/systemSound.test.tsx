@@ -7,7 +7,6 @@ import { useSystemSound } from "./systemSound";
 import type { SystemHandle, SystemSoundState } from "../system";
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-/** A handle with only what the hook reads: the OS volume and its event. */
 function makeSystem(sound: SystemSoundState | null) {
   let listener: ((s: SystemSoundState) => void) | null = null;
   const system = {

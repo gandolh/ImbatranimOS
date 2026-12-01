@@ -4,7 +4,6 @@ import { cn } from "../cn";
 
 type CheckboxProps = ComponentProps<typeof BaseCheckbox.Root> & {
   label?: string;
-  /** Classes for the wrapping label, to change its text size, colour or gap. */
   labelClassName?: string;
 };
 

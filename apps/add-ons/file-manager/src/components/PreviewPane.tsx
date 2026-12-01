@@ -7,7 +7,7 @@ import { usePreviewContentQuery } from "../queries/filesQueries";
 import { useDebouncedValue } from "../lib/useDebouncedValue";
 import { getPreviewKind } from "../lib/fileKind";
 
-const TEXT_SIZE_CAP_BYTES = 1024 * 1024; // ~1 MiB
+const TEXT_SIZE_CAP_BYTES = 1024 * 1024;
 const SELECTION_DEBOUNCE_MS = 150;
 
 function formatSize(bytes: number): string {
@@ -60,8 +60,6 @@ type SinglePreviewProps = {
   entry: FsEntry;
 };
 
-// Keyed by entry.path at the call site below, so a fresh selection always
-// mounts a fresh instance — mediaFailed resets naturally without an effect.
 function SinglePreview({ root, entry }: SinglePreviewProps) {
   const { fs } = useSystem();
   const [mediaFailed, setMediaFailed] = useState(false);
@@ -74,8 +72,6 @@ function SinglePreview({ root, entry }: SinglePreviewProps) {
   const src = fs.downloadUrl(root, entry.path);
 
   if (mediaFailed && (kind === "image" || kind === "audio" || kind === "video")) {
-    // Native element failed to load — fall back to the metadata card rather
-    // than a broken-image glyph or a dead player. Never an error in the pane.
     return <MetadataCard entry={entry} />;
   }
 
@@ -126,7 +122,6 @@ function SinglePreview({ root, entry }: SinglePreviewProps) {
     return <TextPreview root={root} entry={entry} />;
   }
 
-  // pdf/office/anything unrecognized — expand later; metadata card for now.
   return <MetadataCard entry={entry} />;
 }
 
@@ -137,7 +132,6 @@ function TextPreview({ root, entry }: SinglePreviewProps) {
     return <EmptyState icon={<FileText size={32} strokeWidth={1} />} label="Loading preview…" />;
   }
   if (query.isError || query.data === undefined) {
-    // Never show an error card — fall back to metadata instead.
     return <MetadataCard entry={entry} />;
   }
   return (

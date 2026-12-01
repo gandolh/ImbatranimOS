@@ -25,11 +25,6 @@ export const useAddonStore = create<AddonStore>()(
     }),
     {
       name: "imbatranimos:addons",
-      /**
-       * Server-backed dotfile: durable user config that belongs to the
-       * account, not to one browser. `prefsStorage` mirrors to localStorage for
-       * the pre-auth first paint and writes through to `/api/prefs`.
-       */
       storage: createJSONStorage(() => prefsStorage),
     },
   ),

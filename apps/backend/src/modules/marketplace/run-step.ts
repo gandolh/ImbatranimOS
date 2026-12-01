@@ -1,24 +1,13 @@
 import { spawn } from "child_process";
 import { StringDecoder } from "string_decoder";
 
-/** The most of a step's output kept for the build log. The end is what explains a failure. */
 export const LOG_TAIL_BYTES = 64 * 1024;
 
 export interface StepResult {
   ok: boolean;
-  /** Why it failed, in a sentence, when it did. */
   reason?: string;
-  /** It failed because it ran past its deadline. A URL check answers 504 for that. */
   timedOut?: boolean;
-  /**
-   * `onStdout` said to stop, so the command was killed on purpose. That is
-   * not a failure: `ok` is true, and the caller knows why it stopped.
-   */
   stopped?: boolean;
-  /**
-   * The last {@link LOG_TAIL_BYTES} of stdout and stderr, interleaved; of
-   * stderr only when `onStdout` takes stdout.
-   */
   output: string;
 }
 
@@ -26,23 +15,9 @@ export interface StepOptions {
   cwd: string;
   env: NodeJS.ProcessEnv;
   timeoutMs: number;
-  /**
-   * Read stdout as it comes instead of keeping its tail, for output too big
-   * to hold (a URL check's `git ls-tree` and `git ls-remote`).
-   * Returning false stops the command: it is killed, and the result says
-   * `stopped`.
-   */
   onStdout?: (chunk: Buffer) => boolean;
 }
 
-/**
- * Run one install or build command: an argv, no shell, with a
- * deadline and a bounded log.
- *
- * The child gets its own process group, so a timeout kills everything the
- * build started (`npm` → `node` → `esbuild` …), not just the top process.
- * Output is kept as a rolling tail: a chatty build cannot fill memory.
- */
 export function runStep(command: readonly string[], options: StepOptions): Promise<StepResult> {
   return new Promise((resolve) => {
     let tail = Buffer.alloc(0);
@@ -102,7 +77,6 @@ export function runStep(command: readonly string[], options: StepOptions): Promi
     });
     child.on("close", (code, signal) => {
       clearTimeout(timer);
-      // A build that left background children behind does not keep them.
       killGroup();
       const output = tail.toString("utf8");
       if (stopped) {
@@ -127,20 +101,12 @@ export function runStep(command: readonly string[], options: StepOptions): Promi
   });
 }
 
-/** The most characters one line of {@link eachLine}'s input may hold. A ref line is far shorter. */
 export const MAX_LINE_LENGTH = 64 * 1024;
 
-/**
- * An `onStdout` that hands each complete line (UTF-8, without its `\n`) to
- * `onLine`. A line longer than {@link MAX_LINE_LENGTH} stops the command.
- * Call the returned `end` after the command, for a last line with no `\n`.
- */
 export function eachLine(onLine: (line: string) => void): {
   onStdout: (chunk: Buffer) => boolean;
   end: () => void;
 } {
-  // `partial` is checked on every chunk, so it never grows past one chunk
-  // beyond the limit.
   const decoder = new StringDecoder("utf8");
   let partial = "";
   return {

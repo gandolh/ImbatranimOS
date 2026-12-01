@@ -31,11 +31,6 @@ function errorMessage(err: unknown): string {
   return typeof data?.message === "string" ? data.message : "The request failed";
 }
 
-/**
- * One row of the pane: a URL app, or a catalog descriptor with its apps
- *. The apps of one descriptor share its install, job, server and
- * log, so the row reads them from the first.
- */
 type Row = {
   descriptorId: string;
   /** The row's heading: the descriptor's name. */
@@ -68,18 +63,6 @@ function rowsOf(apps: MarketplaceApp[]): Row[] {
   return rows;
 }
 
-/**
- * Settings → Marketplace: the apps the OS repo's catalog
- * describes, and installing, updating and removing them. Installing clones
- * the app's repository at the commit the catalog pins and builds it here, so
- * it takes a while; the list polls until it is done.
- *
- * One row per descriptor: a suite's apps are installed, updated
- * and removed together, so its row carries those buttons once and lists its
- * apps under the heading, each with its own Open. Enabling and disabling an
- * app stays per app, in Settings → Apps.
- */
-/** Whether an install or removal is still going, so the listing polls. */
 function hasRunningJob(listing: Awaited<ReturnType<typeof loadMarketplace>> | undefined): boolean {
   return !!listing?.apps.some((a) => a.job && a.job.state !== "failed");
 }
@@ -91,11 +74,9 @@ export function MarketplaceSettings({
   focusRow?: { id: string; n: number } | null;
 } = {}) {
   const queryClient = useQueryClient();
-  // The job poll feeds only this window, so it stops while the window is hidden.
   const visible = useWindowVisible();
   const query = useQuery({
     queryKey: ["marketplace"],
-    // Also syncs the desktop's registry, so a finished install shows in Start.
     queryFn: loadMarketplace,
     refetchInterval: (q) => (visible && hasRunningJob(q.state.data) ? 2000 : false),
   });
@@ -108,7 +89,6 @@ export function MarketplaceSettings({
   const clashes = useBuiltInClashes();
 
   const [update, setUpdate] = useState<{ id: string; inspection: Inspection } | null>(null);
-  /** The URL app whose stored URL now resolves to a different app. */
   const [moved, setMoved] = useState<string | null>(null);
   const [rowNote, setRowNote] = useState<{ id: string; text: string } | null>(null);
   const noteTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -130,9 +110,6 @@ export function MarketplaceSettings({
       const discard = () =>
         void Promise.resolve(api.delete(`/marketplace/url/pending/${data.pending}`)).catch(() => {});
       if (data.id !== descriptorIdOf(app)) {
-        // The stored URL now resolves to another folder or app (its id is
-        // derived from the source). A consent card in this row would read as
-        // an update to this app while installing something else beside it.
         discard();
         setRowNote(null);
         setMoved(app.id);
@@ -154,7 +131,6 @@ export function MarketplaceSettings({
   const loaded = !!listing;
   useEffect(() => {
     if (!focusRow || !loaded) return;
-    // An id not in the catalog finds no row, and nothing happens.
     const el = rowRefs.current.get(focusRow.id);
     if (!el) return;
     el.scrollIntoView?.({ block: "center", behavior: "smooth" });
@@ -176,7 +152,6 @@ export function MarketplaceSettings({
     await refresh();
   };
 
-  /** The uninstall prompt's "Also remove its data", read once the prompt is answered. */
   const removeData = useRef(false);
 
   const uninstall = async (row: Row) => {
@@ -219,8 +194,6 @@ export function MarketplaceSettings({
     await refresh();
   };
 
-  // An installed app whose stored record is damaged is not in the list, only
-  // in `problems`; uninstalling it is the way out (the backend's own advice).
   const uninstallBroken = async (appId: string) => {
     const ok = await confirm({
       title: "Uninstall this app?",
@@ -240,8 +213,6 @@ export function MarketplaceSettings({
     await refresh();
   };
 
-  // A prebuilt app from a URL, installed before this OS stopped running that
-  // kind: it can't open, so Uninstall is all there is.
   const uninstallRetired = async (p: Problem) => {
     removeData.current = false;
     const ok = await confirm({
@@ -308,27 +279,19 @@ export function MarketplaceSettings({
       )}
       <div className="grid gap-2">
         {rowsOf(listing.apps).map((row) => {
-          // The apps of a descriptor share its install, job and server.
           const app = row.apps[0];
-          // An app from a URL: a catalog app's row, plus where it came from
-          // and who vouched for its commit.
           const nativeUrl = !!app.source;
           const badge = nativeUrl && app.trust ? trustBadge(app.trust) : null;
-          // Only a verified app updates as the verified list moves.
           const checksForUpdates = nativeUrl && badge?.label !== "Verified";
           const Icon = marketplaceIcon(row.suite ? "package" : app.icon);
           const installed = app.installed;
           const missing = row.apps.some((a) => a.installed?.missing);
           const working = app.job && app.job.state !== "failed";
           const outdated = installed && installed.ref !== app.ref;
-          // A kit app built for another shared kit will not open here.
           const mismatched = row.apps.find(
             (a) => typeof a.sharedKit === "number" && a.sharedKit !== SHARED_KIT_VERSION,
           );
           const kitMismatch = mismatched?.sharedKit;
-          // At the same ref, with the build present, Update and Reinstall do
-          // not show; if the catalog now names this desktop's kit, the same
-          // install rebuilds it for this kit.
           const rebuild =
             !!installed && !missing && !outdated && !!mismatched && rebuildFixesKit(mismatched, SHARED_KIT_VERSION);
           const clashing = (a: MarketplaceApp) => clashes.includes(a.id);
@@ -353,8 +316,6 @@ export function MarketplaceSettings({
                 if (el) rowRefs.current.set(row.descriptorId, el);
                 else rowRefs.current.delete(row.descriptorId);
               }}
-              // min-w-0: a grid item is as wide as its content by default, and
-              // a long job reason would widen every row past the window.
               className={cn(
                 "rounded-control bg-surface-container-low min-w-0 border px-3 py-2.5 transition-colors",
                 highlight === row.descriptorId ? "border-primary ring-primary ring-2" : "border-outline-variant",
@@ -405,9 +366,6 @@ export function MarketplaceSettings({
                       Rebuild
                     </Button>
                   )}
-                  {/* A verified app updates as the verified list moves;
-                        any other looks for a new commit, which asks for
-                        your trust unless that commit is verified. */}
                   {checksForUpdates && installed && !working && (
                     <Button size="sm" onClick={() => void checkForUpdate(app)}>
                       Check for update

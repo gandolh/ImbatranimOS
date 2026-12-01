@@ -14,7 +14,6 @@ import {
   ValidateNested,
 } from "class-validator";
 
-/** `YYYY-MM-DD`, the only date-without-time format this API speaks. */
 export const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 export const FREQUENCIES = ["daily", "weekly", "monthly", "yearly"] as const;
@@ -23,16 +22,8 @@ export const COLORS = ["blue", "green", "amber", "red", "purple", "slate"] as co
 const MAX_TITLE = 300;
 const MAX_NOTES = 10_000;
 
-/** A generous ceiling: enough for "skip this one" for years, bounded so a row cannot grow without limit. */
 const MAX_EXCEPTIONS = 500;
 
-/**
- * The RRULE-shaped subset the app can express.
- *
- * `count` and `until` are both optional and mutually exclusive in meaning; the
- * expansion honours whichever is present (and `count` first if a client sends
- * both), so no cross-field validator is needed to keep the data sane.
- */
 export class RecurrenceDto {
   @IsIn(FREQUENCIES)
   freq: (typeof FREQUENCIES)[number];
@@ -42,7 +33,6 @@ export class RecurrenceDto {
   @Max(365)
   interval: number;
 
-  /** Sunday-first 0..6, matching the frontend's `dayjs().day()`. */
   @IsArray()
   @ArrayMaxSize(7)
   @IsInt({ each: true })
@@ -67,7 +57,6 @@ export class CreateEventDto {
   @MaxLength(MAX_TITLE)
   title: string;
 
-  /** epoch ms, local-time semantics — see the service doc. */
   @IsInt()
   start: number;
 
@@ -89,7 +78,7 @@ export class CreateEventDto {
 
   @IsInt()
   @Min(1)
-  @Max(40_320) // four weeks, in minutes
+  @Max(40_320)
   @IsOptional()
   reminderMinutes?: number | null;
 
@@ -105,7 +94,6 @@ export class CreateEventDto {
   exceptions?: string[];
 }
 
-/** Every field is optional; `null` clears the nullable ones. */
 export class UpdateEventDto {
   @IsString()
   @MaxLength(MAX_TITLE)
@@ -151,14 +139,6 @@ export class UpdateEventDto {
   exceptions?: string[];
 }
 
-/**
- * The one-time hand-over from a browser's `localStorage`, and the landing point
- * for an ICS import.
- *
- * Bounded, and (for the migration) applied only when the table is still empty —
- * see the service. Each entry is a full `CreateEventDto`, so a malformed
- * recurrence in an imported file is rejected here rather than stored.
- */
 export class ImportEventsDto {
   @IsArray()
   @ArrayMaxSize(2000)
@@ -166,10 +146,6 @@ export class ImportEventsDto {
   @Type(() => CreateEventDto)
   events: CreateEventDto[];
 
-  /**
-   * When true (the migration), the whole import is refused if the table already
-   * has rows. When false or absent (an ICS import), events are appended.
-   */
   @IsBoolean()
   @IsOptional()
   onlyIfEmpty?: boolean;

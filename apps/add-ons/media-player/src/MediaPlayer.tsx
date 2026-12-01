@@ -11,38 +11,14 @@ import { resumeKey } from "./lib/resume";
 import { useMediaPrefs } from "./store/mediaPrefsStore";
 import { useTrackDurations } from "./hooks/useTrackDurations";
 
-/**
- * Native `<audio>`/`<video>` playback with a custom, token-styled transport
- * bar (native `controls` stay off) and a folder playlist/queue built from
- * the OS file listing. `TrackStage` sets the element's own
- * `src` to the authed download URL — playback issues HTTP Range requests
- * itself, so large files stream rather than loading into memory (see brief
- * 38). This component owns navigation (queue order, shuffle/repeat,
- * prev/next/auto-advance) and the preferences that outlive a track.
- *
- * **Closing the window stops playback**, deliberately: the window *is* the player, and an
- * audio element outliving its window would contradict the compositor model the whole
- * desktop is built on. Playback continues while the window is merely unfocused or behind
- * others — only closing it ends the track. A background mini-player is a compositor
- * feature, not something this app should smuggle in.
- */
 export function MediaPlayer({ windowId: _windowId }: { windowId: string }) {
   const system = useSystem();
 
-  // One-shot open intent, drained by the shared hook (StrictMode-safe). Fixes
-  // this window's root; the active track within that root can still change
-  // as the user browses the queue.
   const source = useOpenIntent();
 
-  // Lets the app open a file on its own instead of dead-ending on
-  // "open one from Files". The pick latches into the same store
-  // useOpenIntent reads, so the existing load path runs unchanged.
   const { openFile } = useFileDialog();
   const pickFile = () => void openFile({ extensions: MEDIA_EXTENSIONS });
 
-  // `null` until the user picks a track explicitly (queue click, prev/next,
-  // or auto-advance) — before that, the active track falls back to the
-  // opened file, and playback does NOT autostart just from opening a file.
   const [selectedPath, setSelectedPath] = useState<string | null>(null);
   const { prefs, update, rememberProgress, clearProgress } = useMediaPrefs();
 
@@ -54,25 +30,12 @@ export function MediaPlayer({ windowId: _windowId }: { windowId: string }) {
     },
     enabled: !!source,
   });
-  // Memoised so the `??` fallbacks do not mint a new array on every render and restart the
-  // derived order and the duration probe with it.
   const tracks = useMemo(() => folderQuery.data?.tracks ?? [], [folderQuery.data]);
   const siblings = useMemo(() => folderQuery.data?.siblings ?? [], [folderQuery.data]);
 
   const activePath = selectedPath ?? source?.path ?? null;
   const autoPlay = selectedPath !== null;
 
-  /**
-   * The order prev/next/auto-advance walk.
-   *
-   * Derived from the folder listing rather than replacing it, so the Playlist keeps drawing
-   * the real folder order and turning shuffle off restores navigation exactly.
-   *
-   * Deliberately independent of the playing track: an order that depends on it is
-   * re-derived on every track change, which makes Next re-permute the queue and revisit
-   * tracks. The seed is per window and not persisted — opening a folder again should
-   * shuffle it differently, which is what shuffle means.
-   */
   const [shuffleSeed, setShuffleSeed] = useState(() => Math.floor(Math.random() * 2 ** 31));
   const paths = useMemo(() => tracks.map((t) => t.path), [tracks]);
   const order = useMemo(
@@ -83,9 +46,6 @@ export function MediaPlayer({ windowId: _windowId }: { windowId: string }) {
   const canPrev = canAdvance(order, activePath, -1, prefs.repeat);
   const canNext = canAdvance(order, activePath, 1, prefs.repeat);
 
-  // Mirrors the latest queue for the stable callbacks handed down to `TrackStage`, kept
-  // fresh from an effect (never mutated during render) so prev/next/auto-advance always
-  // read the current order.
   const queueRef = useRef<{
     order: string[];
     activePath: string | null;
@@ -104,9 +64,6 @@ export function MediaPlayer({ windowId: _windowId }: { windowId: string }) {
       const queue = queueRef.current;
       const next = advance(queue.order, queue.activePath, direction, queue.repeat, reason);
       if (next === null) return;
-      // Repeat-one on `ended` resolves to the track already playing. `TrackStage` replays it
-      // on the element itself — selecting the same path again would change no state, so
-      // nothing would remount and nothing would restart. Measured: the track just stopped.
       if (next === queue.activePath) return;
       selectTrack(next);
     },
@@ -121,8 +78,6 @@ export function MediaPlayer({ windowId: _windowId }: { windowId: string }) {
   const handleRateChange = useCallback((rate: number) => update({ rate }), [update]);
 
   const toggleShuffle = useCallback(() => {
-    // A fresh seed each time shuffle is switched on, so it is not the same "random" order
-    // every time within one window.
     setShuffleSeed(Math.floor(Math.random() * 2 ** 31));
     update({ shuffle: !prefs.shuffle });
   }, [prefs.shuffle, update]);
@@ -142,8 +97,6 @@ export function MediaPlayer({ windowId: _windowId }: { windowId: string }) {
     clearProgress(source.root, activePath);
   }, [activePath, clearProgress, source]);
 
-  // Durations for the queue column. Only probed while the queue is on screen, so a single
-  // file opened on its own costs nothing.
   const showQueue = tracks.length > 1;
   const durations = useTrackDurations(source?.root ?? "", tracks, showQueue);
 
@@ -162,8 +115,6 @@ export function MediaPlayer({ windowId: _windowId }: { windowId: string }) {
   const kind = activePath ? mediaKind(activePath) : null;
   const subtitlePath = activePath && kind === "video" ? findSubtitle(siblings, activePath) : null;
   const storedPosition = activePath ? prefs.resume[resumeKey(source.root, activePath)] : undefined;
-  // The duration is only known once metadata loads, so the *decision* is deferred to the
-  // stage; what is passed here is the candidate.
   const resumeAt = storedPosition ?? null;
 
   return (

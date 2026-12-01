@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ContextMenu } from "@imbatranim/ui";
 import { m, useReducedMotion } from "framer-motion";
 import { History, Lock, LogOut, Search, Trash2 } from "lucide-react";
-import { cn } from "../../../lib/cn";
+import { cn } from "@imbatranim/ui";
 import { useEnabledApps } from "../../registry/enabledApps";
 import type { AppConfig } from "../../registry/registry";
 import { activateItem, searchAllSources, type CommandItem } from "../../commands/CommandSourcesRegistry";
@@ -18,7 +18,6 @@ import { launchLinuxApp, linuxLauncherActions } from "../../../modules/linux-win
 
 const NAV = "[data-start-nav]";
 
-/** A touch screen: Start must not raise the phone's keyboard on its own. */
 function isTouchDevice(): boolean {
   return typeof window.matchMedia === "function" && window.matchMedia("(pointer: coarse)").matches;
 }
@@ -28,26 +27,17 @@ function letterOf(name: string): string {
   return /[A-Z]/.test(c) ? c : "#";
 }
 
-/**
- * An entry: a soft fill on hover and a 2 px ring on keyboard focus
- * (2026-11-13), so the focused entry shows at 3:1 on every pane: the strong
- * accent in Apricot, the text colour in Classic, whose crimson is under 3:1 on
- * its dark panes.
- */
 const entryClass = cn(
   "group rounded-item text-left outline-none",
   "hover:bg-surface-container-high",
   "focus-visible:ring-on-surface apricot:focus-visible:ring-primary focus-visible:bg-surface-container-high focus-visible:ring-2 focus-visible:ring-inset",
 );
 
-/** A list row's tile: the glyph on a raised square, in the strong accent in Apricot. */
 const ROW_TILE =
   "rounded-item bg-surface-bright text-on-surface apricot:text-primary flex h-[28px] w-[28px] shrink-0 items-center justify-center shadow-(--k-shadow-tile)";
 
-/** A group's label: sentence case, 11 px at weight 600 (12 on a touch screen). */
 const GROUP_LABEL = "text-on-surface-variant text-label font-semibold";
 
-/** A session button in the foot band: bordered at 3:1, sized to its words. */
 const ACT = cn(
   "rounded-control bg-surface-container-lowest border-outline text-on-surface text-control flex h-[34px] shrink-0 items-center gap-2 border px-[12px] font-semibold whitespace-nowrap outline-none",
   "hover:bg-surface-container-high focus-visible:ring-primary focus-visible:ring-2",
@@ -89,20 +79,14 @@ export function StartMenu({ onClose, onOpenApp, anchorRef }: StartMenuProps) {
       if (last?.letter === letter) last.apps.push(app);
       else groups.push({ letter, apps: [app] });
     }
-    // Names that start with a symbol or digit sit under # at the end.
     return [...groups.filter((g) => g.letter !== "#"), ...groups.filter((g) => g.letter === "#")];
   }, [enabledApps]);
-  // Entries for disabled apps are filtered at render (no app to show an icon
-  // for, and openApp would refuse them anyway). Six is a glance, not a list.
   const { data: recentFiles } = useRecentFilesQuery();
   const recent = (recentFiles ?? []).slice(0, 6);
-  // An entry's own menu: a Linux app's desktop actions (Firefox's New Window).
   const [entryMenu, setEntryMenu] = useState<{ appId: string; x: number; y: number } | null>(null);
 
   useEffect(() => {
     function onPointerDown(e: MouseEvent) {
-      // An entry's menu draws outside Start (in a portal) and handles its own
-      // dismissal; a press in it must not close Start under it.
       if (entryMenu) return;
       const t = e.target as Node;
       if (menuRef.current?.contains(t)) return;
@@ -120,18 +104,13 @@ export function StartMenu({ onClose, onOpenApp, anchorRef }: StartMenuProps) {
     };
   }, [onClose, anchorRef, entryMenu]);
 
-  // Move focus into the menu on open and restore it to the trigger on close, so
-  // the menu is operable and the keyboard user is not stranded when it dismisses.
   useEffect(() => {
     const trigger = anchorRef.current;
-    // A physical keyboard types straight into the search; a touch device waits
-    // for a tap so the phone's keyboard does not cover Start.
     if (isTouchDevice()) menuRef.current?.querySelector<HTMLButtonElement>('[role="menuitem"]')?.focus();
     else searchRef.current?.focus();
     return () => trigger?.focus();
   }, [anchorRef]);
 
-  // Search the palette's sources; a newer query supersedes an older answer.
   useEffect(() => {
     const q = query.trim();
     if (!q) return;
@@ -160,9 +139,6 @@ export function StartMenu({ onClose, onOpenApp, anchorRef }: StartMenuProps) {
     if (items[0]) openResult(items[0]);
   }
 
-  // Roving focus across the search field and every entry, in the order they
-  // are drawn (search, results, grid, list, recent, session). Arrow keys wrap;
-  // Home/End jump, except inside the search field where they move the caret.
   function handleMenuKeyDown(e: React.KeyboardEvent) {
     const items = Array.from(menuRef.current?.querySelectorAll<HTMLElement>(NAV) ?? []);
     if (items.length === 0) return;
@@ -183,27 +159,16 @@ export function StartMenu({ onClose, onOpenApp, anchorRef }: StartMenuProps) {
     }
   }
 
-  // Every entry has a menu: Open, pin or unpin, then a Linux app's own actions.
   function openEntryMenu(e: React.MouseEvent, appId: string) {
     e.preventDefault();
     setEntryMenu({ appId, x: e.clientX, y: e.clientY });
   }
 
-  // Lock: cover the screen. The session stays valid and the desktop stays
-  // mounted beneath the overlay — shells and buffers survive.
   function handleLock() {
     lock();
     onClose();
   }
 
-  /**
-   * End the session and come back to the sign-in screen.
-   *
-   * The local teardown happens first, and the order matters: whatever this tab
-   * is holding (open windows, the saved layout) should not be waiting when
-   * somebody signs back in. That is the deliberate contrast with the screen
-   * cover.
-   */
   function handleLogout() {
     onClose();
     useWindowStore.setState({ windows: [] });
@@ -235,8 +200,6 @@ export function StartMenu({ onClose, onOpenApp, anchorRef }: StartMenuProps) {
         <span className={ROW_TILE}>
           <Icon size={16} strokeWidth={1.75} />
         </span>
-        {/* The path beside the name where both fit on a phone, under it where
-            not; neither is ever cut. */}
         <span className="phone:flex-row phone:flex-wrap phone:items-baseline phone:justify-between phone:gap-x-3 flex min-w-0 flex-1 flex-col">
           <span className="text-on-surface text-control phone:text-subhead font-semibold break-words">
             {f.path.split("/").pop() ?? f.path}
@@ -257,9 +220,6 @@ export function StartMenu({ onClose, onOpenApp, anchorRef }: StartMenuProps) {
       aria-label="Start menu"
       onKeyDown={handleMenuKeyDown}
       className={cn(
-        // Two panes, 704 px wide, as tall as the screen allows above the
-        // taskbar (2026-11-13); a full-screen sheet above it on a phone.
-        // Apricot's floats 8 px clear of the bar and the edge; Classic's sits on them.
         "z-start apricot:bottom-[52px] apricot:left-2 fixed bottom-[44px] left-0 flex h-[min(740px,calc(100svh-60px))] w-[704px] max-w-[calc(100vw-16px)] flex-col",
         "rounded-menu border-outline-variant bg-surface-container-low overflow-hidden border shadow-(--k-shadow-menu)",
         "phone:inset-x-0 phone:top-[10px] phone:bottom-[56px] phone:h-auto phone:w-auto phone:max-w-none",
@@ -267,7 +227,6 @@ export function StartMenu({ onClose, onOpenApp, anchorRef }: StartMenuProps) {
         "phone:rounded-t-[18px] phone:rounded-b-none phone:border-x-0 phone:border-b-0",
       )}
     >
-      {/* Search, on top: every way of finding things starts here. */}
       <div className="border-outline-variant bg-surface-container-low phone:px-[12px] shrink-0 border-b px-[16px] py-[8px]">
         <label className="text-on-surface-variant phone:h-[48px] relative block h-[40px]">
           <Search
@@ -333,9 +292,6 @@ export function StartMenu({ onClose, onOpenApp, anchorRef }: StartMenuProps) {
         </div>
       ) : (
         <div className="phone:flex phone:flex-col phone:overflow-y-auto grid min-h-0 flex-1 grid-cols-[320px_minmax(0,1fr)] grid-rows-[minmax(0,1fr)]">
-          {/* Pinned and Recent, on the panel's own surface. First in the
-              document, so the keyboard and a phone's sheet reach them first;
-              the right-hand column at desktop widths. */}
           <div className="bg-surface-container-low phone:flex-none phone:overflow-visible phone:px-[16px] phone:pt-[12px] phone:pb-[8px] col-start-2 row-start-1 flex min-h-0 flex-col overflow-y-auto px-[20px] py-[16px]">
             {pinned.length > 0 && (
               <div role="group" aria-label="Pinned">
@@ -373,8 +329,6 @@ export function StartMenu({ onClose, onOpenApp, anchorRef }: StartMenuProps) {
               </div>
             )}
 
-            {/* Recent files: hidden entirely while the list is empty. Its rows
-                share the rest of the pane's height, so no band is left empty. */}
             {recentRows.length > 0 && (
               <div role="group" aria-label="Recent" className="phone:flex-none flex flex-[1_0_auto] flex-col">
                 <div className="phone:min-h-[36px] mb-[4px] flex min-h-[32px] items-center justify-between">
@@ -399,9 +353,6 @@ export function StartMenu({ onClose, onOpenApp, anchorRef }: StartMenuProps) {
             )}
           </div>
 
-          {/* Every app A to Z, on the tinted pane, with whole descriptions. The
-              letter heads stick while their group scrolls; the list fades at
-              its foot and keeps its scrollbar, so it shows that it goes on. */}
           <div className="border-outline-variant bg-surface-container phone:flex-none phone:border-t phone:border-r-0 relative col-start-1 row-start-1 flex min-h-0 border-r">
             <div
               className={cn(
@@ -456,7 +407,6 @@ export function StartMenu({ onClose, onOpenApp, anchorRef }: StartMenuProps) {
         </div>
       )}
 
-      {/* The foot band: the account, then the two session buttons. */}
       <div className="border-outline-variant bg-surface-container phone:h-auto phone:px-[12px] phone:pt-[8px] phone:pb-[12px] flex h-[52px] shrink-0 items-center gap-2 border-t px-[16px]">
         <div role="group" aria-label="ImbatranimOS, signed in" className="flex min-w-0 flex-1 items-center gap-2">
           <span className="rounded-tile border-outline-variant bg-surface-container-lowest flex h-[32px] w-[32px] shrink-0 items-center justify-center border">
@@ -471,9 +421,6 @@ export function StartMenu({ onClose, onOpenApp, anchorRef }: StartMenuProps) {
         </div>
         <button role="menuitem" data-start-nav onClick={handleLock} className={ACT}>
           <Lock size={16} strokeWidth={1.75} className="text-on-surface-variant" />
-          {/* "Cover", not "Lock": uncovering does not re-prove the password,
-              so this hides the screen without protecting it. Calling it Lock
-              would be a claim the app cannot honour (see `SessionScreens.tsx`). */}
           Cover screen
         </button>
         <button

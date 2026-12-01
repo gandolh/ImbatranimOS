@@ -52,7 +52,6 @@ const BASES: { id: Base; label: string }[] = [
 
 const HEX_LETTERS = ["A", "B", "C", "D", "E", "F"];
 
-/** Programmer mode: HEX/DEC/OCT/BIN display + base switch, bitwise + shifts, on a 64-bit bigint. */
 export function ProgrammerPad({ windowId: _windowId }: { windowId: string }) {
   const [state, dispatch] = useReducer(reducer, INITIAL_PROGRAMMER_STATE);
   const enabledDigits = new Set(validDigitsForBase(state.base));

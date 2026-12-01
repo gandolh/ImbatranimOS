@@ -88,7 +88,6 @@ describe("the notification service", () => {
     expect(server.handle(call("CloseNotification", "u", [1]))).toEqual({});
     expect(closed).toEqual([1]);
     expect(signals).toEqual([["NotificationClosed", 1, CLOSED_BY_CALL]]);
-    // Closing it again, or one never shown, says nothing.
     server.handle(call("CloseNotification", "u", [1]));
     server.handle(call("CloseNotification", "u", [9]));
     expect(signals).toHaveLength(1);
@@ -113,7 +112,6 @@ describe("the notification service", () => {
       ["ActionInvoked", 1, "default"],
       ["NotificationClosed", 1, CLOSED_DISMISSED],
     ]);
-    // It is forgotten: a second click says nothing.
     server.actionByUser(1, "default");
     expect(signals).toHaveLength(2);
   });

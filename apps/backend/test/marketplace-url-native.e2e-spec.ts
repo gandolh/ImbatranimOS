@@ -18,14 +18,6 @@ import { deriveAppId } from "../src/modules/marketplace/source-url";
 import { PtyModule } from "../src/modules/pty/pty.module";
 import { UpgradeRoutesModule } from "../src/upgrade-routes";
 
-/**
- * Apps from a URL that build from source and run natively, end to end,
- * against real git repositories on disk (`file://`, allowed by the test-only
- * flag): a verified commit installs without the owner's trust, any other
- * commit only with it, each new commit asks again, a verified app updates as
- * the verified list moves, and the build is served on the native routes as
- * a catalog app's is.
- */
 const PASSWORD = "correct horse battery";
 
 function git(cwd: string, ...args: string[]): string {
@@ -42,7 +34,6 @@ function git(cwd: string, ...args: string[]): string {
   }).trim();
 }
 
-/** A build that writes `dist/<name>.mjs` holding `version.txt`'s text. */
 const BUILD_JS = `
 const fs = require('fs');
 const [name, fails] = process.argv.slice(2);
@@ -120,7 +111,6 @@ describe("apps from a URL built from source (e2e)", () => {
     return git(repo, "rev-parse", "HEAD");
   };
 
-  /** Write the verified list as the sync script does, naming `apps`. */
   const verify = (apps: { subdir?: string; commit: string }[]) =>
     writeFileSync(
       join(catalog, "verified.json"),
@@ -258,7 +248,6 @@ describe("apps from a URL built from source (e2e)", () => {
 
   const builds = (appId: string) => readdirSync(appsDir).filter((n) => n.startsWith(`${appId}@`));
 
-  /** The installed module's text, fetched on the native route. */
   const served = async (entryPath: string) =>
     (await http.get(`/api/${entryPath}`).set("Cookie", cookie).expect(200)).text;
 
@@ -283,12 +272,10 @@ describe("apps from a URL built from source (e2e)", () => {
       `Notes is not verified. Installing it at ${checked.source.commit.slice(0, 7)} needs your trust.`,
     );
     await install(checked.pending, false).expect(403);
-    // Refused is not used up: the same check can still be trusted.
     const queued = (await install(checked.pending, true).expect(200)).body as Listed;
     expect(queued).toMatchObject({ id, runtime: "native" });
     expect(queued.job).not.toBeNull();
     await settled();
-    // Built where it was checked: no second clone.
     expect(builds(id)).toHaveLength(1);
     expect(builds(id)[0]).toMatch(new RegExp(`^${id}@${checked.source.commit.slice(0, 12)}-`));
 
@@ -304,7 +291,6 @@ describe("apps from a URL built from source (e2e)", () => {
     });
     expect(notes.installed?.missing).toBe(false);
     expect(await served(notes.installed!.entryPath!)).toContain('"v1"');
-    // It is an installed app to app identity: its own install group.
     expect(installGroupOf(app.get(DbService), id)).toBe(id);
   }, 30_000);
 
@@ -362,7 +348,6 @@ describe("apps from a URL built from source (e2e)", () => {
 
   it("stops calling an app verified once the list no longer names its commit", async () => {
     const notes = (await listed()).find((a) => a.id === id)!;
-    // The list is empty again: the record still says how it was installed.
     expect(notes.trust).toEqual({
       by: "verified",
       at: expect.any(Number) as number,
@@ -386,7 +371,6 @@ describe("apps from a URL built from source (e2e)", () => {
     } finally {
       spy.mockRestore();
     }
-    // Still held: Cancel deletes the clone, as expiry would.
     expect(builds(deskId)).toHaveLength(1);
     await http.delete(`/api/marketplace/url/pending/${checked.pending}`).set("Cookie", cookie).expect(204);
     expect(builds(deskId)).toEqual([]);
@@ -458,8 +442,6 @@ describe("apps from a URL built from source (e2e)", () => {
   });
 
   it("reaches the native runtime's routes as a catalog app does", async () => {
-    // A static app has no server: refused as a catalog app's would be (409),
-    // not as an id no native app holds (404).
     await http.post(`/api/marketplace/apps/${id}/lease`).set("Cookie", cookie).send({}).expect(409);
     await http
       .get(`/api/marketplace/apps/${id}/log`)

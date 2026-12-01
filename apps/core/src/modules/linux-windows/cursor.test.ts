@@ -30,7 +30,6 @@ describe("cursorCss", () => {
     expect(cursorCss("default", hidpi, webkitOnly)).toBe(
       `-webkit-image-set(url("data:image/png;base64,${PNG}") 2x) 4 20, default`,
     );
-    // Without image-set: the image at its pixel size, the hotspot scaled.
     expect(cursorCss("default", hidpi, noImageSet)).toBe(`url("data:image/png;base64,${PNG}") 8 40, default`);
   });
 

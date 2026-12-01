@@ -1,12 +1,5 @@
 import type { SidebarsConfig } from "@docusaurus/plugin-content-docs";
 
-// Doc items are checked at build time: a sidebar entry for a page that does not
-// exist fails the build instead of rendering a dead link. Doc ids are paths
-// under docs/ without the extension (docs/wiki/status.md → 'wiki/status').
-//
-// The corpus pages are listed by hand, so the sidebar stays curated (labels,
-// order). scripts/sync-corpus.mjs publishes every wiki page not in its DENY set;
-// a new wiki page builds without a sidebar entry until one is added here.
 const sidebars: SidebarsConfig = {
   docs: [
     {
@@ -14,8 +7,6 @@ const sidebars: SidebarsConfig = {
       label: "Start here",
       collapsible: false,
       items: [
-        // The landing is src/pages/index.mdx, a page rather than a doc, so it has
-        // no sidebar (Starlight's splash template).
         { type: "link", label: "Overview", href: "/" },
         { type: "doc", id: "tour", label: "A tour of the desktop" },
         { type: "doc", id: "architecture", label: "Architecture at a glance" },
@@ -71,9 +62,6 @@ const sidebars: SidebarsConfig = {
       collapsible: false,
       items: [
         { type: "doc", id: "reference", label: "How the reference is generated" },
-        // Generated HTML in static/, not a Docusaurus route: `pathname://` makes
-        // it a plain link (new tab, baseUrl still applied) instead of a router
-        // navigation that would 404.
         { type: "link", label: "Backend (Compodoc) ↗", href: "pathname:///reference/backend/" },
         { type: "link", label: "Core surface (TypeDoc) ↗", href: "pathname:///reference/core/" },
       ],

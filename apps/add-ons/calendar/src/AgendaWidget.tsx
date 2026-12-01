@@ -4,14 +4,8 @@ import { useSystem } from "@imbatranim/ui";
 import { useEventsQuery } from "./queries/calendarQueries";
 import { expandOccurrences } from "./recurrence";
 
-/** Enough for a glance; the app itself is one click away. */
 const MAX_ROWS = 4;
 
-/**
- * Today's agenda on the desktop. Reads the same events cache the
- * app and the background reminder service share, so it costs no extra
- * requests while either is alive.
- */
 export function AgendaWidget() {
   const system = useSystem();
   const { data: events } = useEventsQuery();

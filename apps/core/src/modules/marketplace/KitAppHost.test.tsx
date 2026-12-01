@@ -24,8 +24,6 @@ vi.mock("../../lib/axios", () => ({
   },
 }));
 
-// The browser imports the module by URL; the test runner imports the same
-// file by path.
 const loads = vi.fn();
 vi.mock("./loadModule", () => ({
   loadModule: (url: string) => {
@@ -40,14 +38,6 @@ vi.mock("../../shared/intents/openApp", () => ({ openApp }));
 const { KitAppHost } = await import("./KitAppHost");
 const { importKitModule, startKitApp } = await import("./kitModule");
 const { apiUrl } = await import("./apiUrl");
-
-/**
- * The shared kit — a kit app in a window: a real ES module, written here as a
- * kit app's build would leave it (no imports; React, the JSX runtime and the
- * kit read from `globalThis.__imbatranimShared`), rendered in the desktop's
- * own tree inside the window's boundary, provider and Suspense, exactly as
- * `WindowContainer` wraps every app.
- */
 
 let dir: string;
 let container: HTMLDivElement;
@@ -98,7 +88,6 @@ type Seen = {
 };
 const seen = () => (globalThis as { __kitSeen?: Seen }).__kitSeen ?? {};
 
-/** A kit app: reads the shared modules as it evaluates, uses the kit's hooks and dialog. */
 const KIT_MODULE = `
 const shared = globalThis.__imbatranimShared
 const React = shared.modules['react']
@@ -132,7 +121,6 @@ export function App({ windowId, host }) {
 }
 `;
 
-/** A kit app that asks for its server when its button is clicked, and keeps what it got. */
 const SERVER_MODULE = `
 const shared = globalThis.__imbatranimShared
 const React = shared.modules['react']
@@ -155,7 +143,6 @@ export function App({ windowId, host }) {
 }
 `;
 
-/** Write the build's files and point the API base at them. */
 function writeBuild(files: Record<string, string>) {
   for (const [path, text] of Object.entries(files)) {
     mkdirSync(join(dir, path, ".."), { recursive: true });
@@ -164,7 +151,6 @@ function writeBuild(files: Record<string, string>) {
   vi.stubEnv("VITE_API_URL", pathToFileURL(dir).href);
 }
 
-/** The window's content, as `WindowContainer` wraps it. */
 function window(a: MarketplaceApp, windowId: string) {
   return (
     <AppErrorBoundary
@@ -186,7 +172,6 @@ function render(...windows: [MarketplaceApp, string][]) {
   act(() => root.render(<>{windows.map(([a, id]) => window(a, id))}</>));
 }
 
-/** Click the app's button in window `windowId` and let its ask settle. */
 async function ask(windowId: string) {
   const button = container.querySelector<HTMLButtonElement>(`[data-ask="${windowId}"]`);
   if (!button) throw new Error(`No app in window ${windowId}: ${container.textContent}`);
@@ -196,7 +181,6 @@ async function ask(windowId: string) {
 
 const kitLinks = () => [...document.head.querySelectorAll<HTMLLinkElement>("link[data-kit-build]")];
 
-/** Let the host's async load run, the page's stylesheets "load" (jsdom fetches none), and render. */
 async function settle() {
   for (let i = 0; i < 20; i++) {
     await act(async () => {
@@ -208,7 +192,6 @@ async function settle() {
 
 const fallback = (windowId = "w1") => container.querySelector(`[data-fallback="${windowId}"]`)?.textContent ?? null;
 
-/** The refusal panel's heading, sentence and button, or null. */
 const refusal = () => {
   const panel = container.querySelector("[data-refusal]");
   if (!panel) return null;
@@ -217,7 +200,6 @@ const refusal = () => {
   return { heading, sentence, button: button?.textContent ?? null, click: () => button?.click() };
 };
 
-/** The titles of the live toasts. */
 const toasts = () => {
   const { toasts: ids, notifications } = useNotificationStore.getState();
   return ids.map((id) => notifications.find((n) => n.id === id)?.title);
@@ -300,7 +282,6 @@ describe("KitAppHost", () => {
     writeBuild({ "notes/app.mjs": KIT_MODULE, "kit.css": "" });
     startKitApp(app());
     expect(loads).toHaveBeenCalledOnce();
-    // The module evaluated with the shared kit already on the global.
     await act(async () => {
       await importKitModule(apiUrl("notes/app.mjs").href);
     });
@@ -327,9 +308,6 @@ describe("KitAppHost", () => {
     });
     render([app(), "w1"]);
     await settle();
-    // The window asked again rather than reusing the failed promise. Whether
-    // the second fetch can succeed is the module loader's business: the
-    // runner, like a browser's module map, remembers a missing file.
     expect(loads).toHaveBeenCalledTimes(2);
     expect(fallback()).toContain("notes/app.mjs");
   });
@@ -346,7 +324,6 @@ describe("KitAppHost", () => {
     expect(fallback()).toBeNull();
     expect(loads).not.toHaveBeenCalled();
     expect(kitLinks()).toEqual([]);
-    // No toast and no client-error log; nothing is leased either.
     expect(toasts()).toEqual([]);
     expect(post).not.toHaveBeenCalled();
 
@@ -402,11 +379,9 @@ describe("KitAppHost", () => {
     expect(links[0].getAttribute("data-kit-build")).toBe("kit@b1");
     expect(links[0].getAttribute("href")).toBe(`${pathToFileURL(dir).href}/kit.css`);
 
-    // Closing the windows leaves it: the build is still installed.
     act(() => root.render(<></>));
     syncMarketplaceApps([notes, other]);
     expect(kitLinks()).toHaveLength(1);
-    // An update brings another build; an uninstall none.
     syncMarketplaceApps([app({ installed: { ...notes.installed!, buildId: "b2" } })]);
     expect(kitLinks()).toEqual([]);
   });

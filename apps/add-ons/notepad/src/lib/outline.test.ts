@@ -10,8 +10,6 @@ describe("parseHeadings", () => {
   });
 
   it("ignores hashes inside a fenced code block", () => {
-    // The failure this prevents is not exotic: any README with a shell snippet in it
-    // would otherwise fill the outline with comment lines.
     const text = ["# Real", "", "```sh", "# not a heading", "echo hi", "```", "", "## Also real"].join("\n");
     expect(parseHeadings(text).map((h) => h.title)).toEqual(["Real", "Also real"]);
   });

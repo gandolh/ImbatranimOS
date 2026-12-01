@@ -1,26 +1,12 @@
 import { useState } from "react";
 import { Button, Dialog, useSystem } from "@imbatranim/ui";
 
-/** What is being extracted, for the dialog to name. */
 export type ExtractPrompt = {
-  /** The archive file's name. */
   archiveName: string;
-  /** What goes out: "everything", "3 items", or one entry's name. */
   what: string;
-  /**
-   * Set for a lone compressed file (`notes.txt.gz`): the name it unpacks to,
-   * beside the archive, rather than into a folder of its own.
-   */
   beside?: string;
 };
 
-/**
- * Extract asks where. The default is the rule the backend already applies: a
- * folder named after the archive, beside it, numbered when the name is taken
- * (a lone compressed file: the one file it holds, beside it). "Choose
- * folder…" swaps it for a folder of the owner's pick, opening in the
- * archive's own folder, and the files go straight into that folder.
- */
 export function ExtractDialog({
   request,
   root,
@@ -29,11 +15,8 @@ export function ExtractDialog({
   onClose,
 }: {
   request: ExtractPrompt;
-  /** The archive's root: the backend extracts inside one root. */
   root: string;
-  /** The archive's path in that root; the folder chooser starts in its folder. */
   archivePath: string;
-  /** `dest` is undefined for the default rule. */
   onExtract: (dest: string | undefined) => void;
   onClose: () => void;
 }) {

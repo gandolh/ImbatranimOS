@@ -4,7 +4,6 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { ScrollArea } from "./ScrollArea";
 
-/** jsdom has no layout, so these hold the classes and inline min-width the content ends up with. */
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 let container: HTMLDivElement;
@@ -33,7 +32,6 @@ describe("ScrollArea content width", () => {
         </ScrollArea>,
       ),
     );
-    // Base UI's inline min-width: fit-content only loses to an important utility.
     expect(contentEl()?.className).toContain("min-w-0!");
   });
 

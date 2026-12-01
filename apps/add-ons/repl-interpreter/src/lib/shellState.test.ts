@@ -1,15 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { applyMark, cwdFromOsc7, INITIAL_SHELL_STATE, MAX_TITLE, windowTitle, type ShellState } from "./shellState";
 
-/**
- * Recorded from Alpine's bash 5.3 with the image's integration, under a pty (home renamed): a prompt,
- * `(exit 2)`, `false`, an empty line, a cd into a directory named with a newline, an ESC, a fake OSC 2
- * and a BEL, then `exit`.
- */
 const RECORDED =
   "\u001b]133;A\u0007\u001b]7;file://vm/home/imbatranim\u0007\u001b]2;~\u0007\u001b[?2004h# \u001b]133;B\u0007(exit 2)\r\n\u001b[?2004l\r\u001b]133;C\u0007\u001b]133;D;2\u0007\u001b]133;A\u0007\u001b]7;file://vm/home/imbatranim\u0007\u001b]2;~\u0007\u001b[?2004h# \u001b]133;B\u0007false\r\n\u001b[?2004l\r\u001b]133;C\u0007\u001b]133;D;1\u0007\u001b]133;A\u0007\u001b]7;file://vm/home/imbatranim\u0007\u001b]2;~\u0007\u001b[?2004h# \u001b]133;B\u0007\r\n\u001b[?2004l\r\u001b]133;D;1\u0007\u001b]133;A\u0007\u001b]7;file://vm/home/imbatranim\u0007\u001b]2;~\u0007\u001b[?2004h# \u001b]133;B\u0007cd \"$(printf 'a\\nb\\033]2;pwned\\007\\303\\251')\"\r\n\u001b[?2004l\r\u001b]133;C\u0007\u001b]133;D;0\u0007\u001b]133;A\u0007\u001b]7;file://vm/home/imbatranim/a%0Ab%1B%5D2%3Bpwned%07%C3%A9\u0007\u001b]2;~/a?b?]2;pwned?é\u0007\u001b[?2004h# \u001b]133;B\u0007exit\r\n\u001b[?2004l\r\u001b]133;C\u0007exit\r\n";
 
-/** Every OSC in the stream, in order: its number and its payload. */
 function oscs(stream: string): { code: number; payload: string }[] {
   // eslint-disable-next-line no-control-regex -- the sequences are made of control characters
   return [...stream.matchAll(/\x1b\](\d+);([^\x07\x1b]*)(?:\x07|\x1b\\)/g)].map((m) => ({
@@ -18,7 +12,6 @@ function oscs(stream: string): { code: number; payload: string }[] {
   }));
 }
 
-/** The state after each 133 or 7 in the stream, with a clock that ticks once per mark. */
 function replay(stream: string): ShellState[] {
   let state = INITIAL_SHELL_STATE;
   let now = 0;
@@ -57,7 +50,6 @@ describe("the shell state, from a recorded bash session", () => {
   });
 
   it("never lets the directory's name start a sequence of its own", () => {
-    // Only the integration's own OSCs: 133, 7 and 2, and no OSC 2 that reads "pwned".
     expect(new Set(oscs(RECORDED).map((o) => o.code))).toEqual(new Set([133, 7, 2]));
     expect(
       oscs(RECORDED)

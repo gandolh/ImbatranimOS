@@ -41,7 +41,6 @@ describe("terminalEnv", () => {
   it("names the session's X display for X11 apps, and none without a session", () => {
     expect(terminalEnv({}, "abcdefghijklmnop", 2).DISPLAY).toBe(":2");
     expect(terminalEnv({}, "abcdefghijklmnop", 0).DISPLAY).toBe(":0");
-    // No display reserved, or no session: none, not the backend's own.
     expect(terminalEnv({ DISPLAY: ":9" }, "abcdefghijklmnop", null).DISPLAY).toBeUndefined();
     expect(terminalEnv({ DISPLAY: ":9" }, null, 2).DISPLAY).toBeUndefined();
     expect(terminalEnv({}, "abcdefghijklmnop", 1.5).DISPLAY).toBeUndefined();
@@ -53,7 +52,6 @@ describe("terminalEnv", () => {
       "unix:path=/run/user/1000/imbatranim-bus/abcdefghijklmnop",
     );
     expect(terminalEnv({ ...base, DBUS_SESSION_BUS_ADDRESS: "unix:path=/x" }).DBUS_SESSION_BUS_ADDRESS).toBeUndefined();
-    // No runtime directory, no bus to name.
     expect(terminalEnv({}, "abcdefghijklmnop").DBUS_SESSION_BUS_ADDRESS).toBeUndefined();
   });
 
@@ -62,7 +60,6 @@ describe("terminalEnv", () => {
     const env = terminalEnv(base, "abcdefghijklmnop");
     expect(env.PULSE_SERVER).toBe("unix:/run/user/1000/imbatranim-sound/abcdefghijklmnop");
     expect(env.PULSE_COOKIE).toBe("/run/user/1000/imbatranim-sound/cookie");
-    // Without a session, not the backend's own either.
     const none = terminalEnv({ ...base, PULSE_SERVER: "unix:/x" });
     expect(none.PULSE_SERVER).toBeUndefined();
     expect(none.PULSE_COOKIE).toBeUndefined();

@@ -46,20 +46,11 @@ function reducer(state: BasicInputState, action: Action): BasicInputState {
   }
 }
 
-/**
- * Basic mode: `+ − × ÷`, `%`, `±`, decimal, clear/back, precedence-correct `=`.
- *
- * The keypad is the privileged element in this layout. The display is `flex-1` and shrinks
- * (with a floor, so it never vanishes); the keys are `flex-none`. That ordering plus an honest
- * `minSize` is what keeps the bottom row — `0 . =`, the entire point of the app — on screen
- * at a short window height.
- */
 export function BasicPad({ windowId: _windowId, session }: { windowId: string; session: CalcSession }) {
   const [state, dispatch] = useReducer(reducer, INITIAL_BASIC_STATE);
   const [tapeOpen, setTapeOpen] = useState(false);
   const [copied, setCopied] = useState(false);
 
-  /** `=` also writes the tape entry, using the expression as it was before evaluating. */
   const equals = useCallback(() => {
     const expression = displayString(state);
     const next = evaluateState(state);
@@ -69,8 +60,6 @@ export function BasicPad({ windowId: _windowId, session }: { windowId: string; s
     dispatch({ type: "equals" });
   }, [session, state]);
 
-  // The keyboard handler is deliberately deps-free (it is bound once); `equals` changes every
-  // time the expression does, so it is reached through a ref rather than re-binding.
   const equalsRef = useRef(equals);
   useEffect(() => {
     equalsRef.current = equals;
@@ -140,7 +129,6 @@ export function BasicPad({ windowId: _windowId, session }: { windowId: string; s
     );
   }, [copyValue]);
 
-  /** What the memory keys act on: the last result, else the number being typed. */
   const currentValue = useCallback((): number | null => {
     if (state.resultValue !== null) return state.resultValue;
     const last = state.tokens[state.tokens.length - 1];

@@ -2,35 +2,8 @@ import type { StateStorage } from "zustand/middleware";
 import { api } from "./axios";
 import { useNotificationStore } from "../shared/store/notificationStore";
 
-/**
- * Server-backed dotfiles, with a local mirror for the first paint.
- *
- * ## Why not server-only, as the brief says
- *
- * The brief says to replace each store's `persist(localStorage)` with a
- * server-backed adapter. For three of the four stores that is exactly right. For
- * **appearance it cannot be**, and the reason is structural rather than a
- * preference: `main.tsx` applies the theme and accent *synchronously, before
- * React mounts*, so that the very first paint — the lock screen — is branded.
- * That paint happens **before the user has authenticated**, and `/api/prefs` is
- * behind the session guard, as it must be. There is no server to read at the
- * moment the value is needed.
- *
- * So the model is **server as source of truth, localStorage as a first-paint
- * cache**: paint immediately from the cache, hydrate from the server once
- * authenticated, re-apply if they differ, and keep the cache updated. A browser
- * that has never seen this machine paints the default behind the lock and picks
- * up the real values on sign-in, which is correct — your wallpaper lives behind
- * your password.
- *
- * The cache is also what makes the write path cheap: a change updates memory and
- * localStorage at once, and the server write is debounced behind it.
- */
-
-/** Debounce for the write-through. Long enough to coalesce a drag, short enough to survive a close. */
 const WRITE_DEBOUNCE_MS = 400;
 
-/** Backoff for a failed flush: 5s, doubling, capped. */
 const RETRY_BASE_MS = 5_000;
 const RETRY_MAX_MS = 60_000;
 
@@ -50,32 +23,24 @@ export const DOTFILE_KEYS = [
   "imbatranimos:addons",
   "imbatranimos:file-associations",
   "imbatranimos:startup",
-  // Which retired built-ins' ids have been moved to the suite's.
   "imbatranimos:app-id-migrations",
-  // Linux apps' preferences: the keyboard layout they type in.
   "imbatranimos:linux-apps",
-  // The OS volume and mute from the tray.
   "imbatranimos:sound",
-  // Which apps Start pins.
   "imbatranimos:start-pins",
 ] as const;
 
 type Cache = Map<string, string>;
 
-/** The in-memory mirror. Populated from localStorage at import, server on login. */
 const cache: Cache = new Map();
 const pendingWrites = new Map<string, string>();
 let writeTimer: ReturnType<typeof setTimeout> | undefined;
 let hydrated = false;
 let hydrating: Promise<void> | null = null;
 
-// Durability state. A batch stays queued until the server confirms
-// it, so a blip cannot silently discard a change the UI already shows.
 let inFlight = false;
 let flushAgain = false;
 let retryTimer: ReturnType<typeof setTimeout> | undefined;
 let retryDelay = RETRY_BASE_MS;
-/** True after a 401: the writes are fine, the session is not. Wait for re-auth. */
 let waitingForAuth = false;
 
 function readLocal(key: string): string | null {
@@ -95,8 +60,6 @@ function writeLocal(key: string, value: string): void {
   }
 }
 
-// Seed the mirror from localStorage at import time, so the synchronous
-// first-paint read in main.tsx has something before any network call.
 for (const key of DOTFILE_KEYS) {
   const local = readLocal(key);
   if (local !== null) cache.set(key, local);
@@ -144,9 +107,6 @@ export function hydratePrefs(): Promise<void> {
       }
     })
     .catch(() => {
-      // Unreachable or unauthenticated: keep running on the local mirror. A
-      // desktop that refuses to render because it could not read a wallpaper
-      // would be a much worse failure than a wrong wallpaper.
       hydrated = false;
     })
     .finally(() => {
@@ -164,27 +124,16 @@ export function readPref(key: string): string | null {
 export function writePref(key: string, value: string): void {
   cache.set(key, value);
   writeLocal(key, value);
-  // Only push what the server is the owner of. A store that is not a dotfile
-  // has no business in this table.
   if (!(DOTFILE_KEYS as readonly string[]).includes(key)) return;
   pendingWrites.set(key, value);
   if (writeTimer !== undefined) clearTimeout(writeTimer);
   writeTimer = setTimeout(flushPrefs, WRITE_DEBOUNCE_MS);
 }
 
-/** HTTP status of a rejected axios call, when there is one. */
 function statusOf(err: unknown): number | undefined {
   return (err as { response?: { status?: number } } | undefined)?.response?.status;
 }
 
-/**
- * Report an unrecoverable save failure once.
- *
- * A static import since the static notification-store import. The store imports nothing of the shell
- * (only zustand), so there is no cycle, and it is already in the entry chunk;
- * the dynamic import saved nothing and, in tests, resolved after Vitest had
- * torn the environment down (`EnvironmentTeardownError`).
- */
 function reportSaveFailure(): void {
   useNotificationStore.getState().notify({
     title: "Couldn't save your settings",
@@ -217,9 +166,6 @@ export function flushPrefs(): void {
     retryTimer = undefined;
   }
   if (pendingWrites.size === 0) return;
-  // Keeping entries queued during the request means a second flush could
-  // double-send; this guard replaces the accidental protection the old
-  // clear-before-PUT provided.
   if (inFlight) {
     flushAgain = true;
     return;
@@ -233,8 +179,6 @@ export function flushPrefs(): void {
   void api
     .put("/prefs", { entries })
     .then(() => {
-      // Only retire what was actually sent: a key rewritten mid-flight keeps
-      // its newer value queued for the next flush.
       for (const [key, value] of sent) {
         if (pendingWrites.get(key) === value) pendingWrites.delete(key);
       }
@@ -243,21 +187,16 @@ export function flushPrefs(): void {
     .catch((err: unknown) => {
       const status = statusOf(err);
       if (status === 401) {
-        // Not a bad write — a dead session. Hold the batch; re-auth re-flushes
-        // (AuthGate calls flushPrefs on the authenticated transition).
         waitingForAuth = true;
         return;
       }
       if (status !== undefined && status >= 400 && status < 500) {
-        // The server saying no permanently. Retrying a malformed batch would
-        // loop forever, so drop it and say so once.
         for (const [key, value] of sent) {
           if (pendingWrites.get(key) === value) pendingWrites.delete(key);
         }
         reportSaveFailure();
         return;
       }
-      // 5xx or network: keep the batch and back off.
       retryTimer = setTimeout(flushPrefs, retryDelay);
       retryDelay = Math.min(retryDelay * 2, RETRY_MAX_MS);
     })

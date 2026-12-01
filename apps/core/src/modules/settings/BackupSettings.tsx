@@ -81,8 +81,6 @@ export function BackupSettings() {
   const download = useCallback(() => {
     if (!info) return;
     setDownloading(true);
-    // Same-origin navigation so the session cookie rides along and the browser
-    // streams the response straight to disk.
     const base = (import.meta.env.VITE_API_URL as string | undefined) ?? "";
     const frame = document.createElement("iframe");
     frame.style.display = "none";
@@ -133,11 +131,6 @@ export function BackupSettings() {
         level: "success",
         appId: "settings",
       });
-      // The restored database carries the backup's owner and password, so the
-      // restore ended every session, this one included, and every dotfile
-      // (wallpaper, accent, window preferences) changed underneath the
-      // desktop. A fresh load shows the sign-in, then reads them again. A
-      // short pause lets the toast show.
       window.setTimeout(() => window.location.reload(), 1500);
     } catch (err) {
       const message = errMessage(err, "The restore failed");
@@ -152,7 +145,6 @@ export function BackupSettings() {
 
   return (
     <div className="space-y-8">
-      {/* Back up ───────────────────────────────────────────── */}
       <div>
         <p className="font-ui text-on-surface-variant text-label mb-3 font-semibold">Back up</p>
         <p className="text-on-surface-variant text-control mb-4 max-w-prose">
@@ -188,7 +180,6 @@ export function BackupSettings() {
         </Button>
       </div>
 
-      {/* Restore ───────────────────────────────────────────── */}
       <div>
         <p className="font-ui text-on-surface-variant text-label mb-3 font-semibold">Restore</p>
         <p className="text-on-surface-variant text-control mb-4 max-w-prose">

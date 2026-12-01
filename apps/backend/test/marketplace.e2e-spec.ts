@@ -22,13 +22,6 @@ import { PtyModule } from "../src/modules/pty/pty.module";
 import { IdentityModule } from "../src/modules/identity/identity.module";
 import { UpgradeRoutesModule } from "../src/upgrade-routes";
 
-/**
- * The marketplace end to end, against a real git repository on
- * disk (a `file://` descriptor, allowed by the test-only flag): install clones
- * the pinned commit and runs the build, the build's output is served and
- * nothing outside it is, a service app's server is started, proxied behind the
- * session and stopped, and uninstall leaves nothing behind.
- */
 const DESKTOP = "http://localhost:5173";
 const PASSWORD = "correct horse battery";
 
@@ -46,7 +39,6 @@ function git(cwd: string, ...args: string[]): string {
   }).trim();
 }
 
-/** A repository holding one app at games/demo, with a build and a server. */
 function makeRepo(dir: string): string {
   const app = join(dir, "games", "demo");
   mkdirSync(app, { recursive: true });
@@ -131,7 +123,6 @@ function rawStatus(port: number, path: string, cookie: string): Promise<number> 
   });
 }
 
-/** A WebSocket and its first message, or the status it was refused with (0 an error, -1 no message in 5 s). */
 function openWs(url: string, headers: Record<string, string>): Promise<{ ws: WebSocket; first: string } | number> {
   return new Promise((resolve) => {
     const ws = new WebSocket(url, { headers });
@@ -168,7 +159,6 @@ describe("the marketplace (e2e)", () => {
 
   beforeAll(async () => {
     work = mkdtempSync(join(tmpdir(), "imb-marketplace-"));
-    // Uninstalling removes apps' cache folders from the home: this one.
     prevFilesRoot = process.env.FILES_ROOT;
     process.env.FILES_ROOT = join(work, "home");
     const repo = join(work, "repo");
@@ -189,7 +179,6 @@ describe("the marketplace (e2e)", () => {
         },
       }),
     );
-    // A service whose server installs only what it runs: its install replaces the build's dependencies.
     write(
       descriptor("lean", repoUrl, ref, {
         type: "service",
@@ -220,7 +209,6 @@ describe("the marketplace (e2e)", () => {
       }),
     );
     write(descriptor("elsewhere", repoUrl, "f".repeat(40)));
-    // Refused by the schema: a moving ref, and a shell string.
     writeFileSync(join(catalog, "tagged.json"), JSON.stringify(descriptor("tagged", repoUrl, "v1.0.0")));
     writeFileSync(
       join(catalog, "shell.json"),
@@ -234,7 +222,6 @@ describe("the marketplace (e2e)", () => {
       ),
     );
 
-    // A secret in the backend's environment that no build may see.
     process.env.SETUP_TOKEN = "must-not-leak";
 
     const values: Record<string, unknown> = {
@@ -326,9 +313,7 @@ describe("the marketplace (e2e)", () => {
     expect(entry.text).toContain("export function mount");
 
     const base = `/api/${demo.installed!.entryPath}`.replace(/demo\.mjs$/, "");
-    // The served file needs the session too.
     await http.get(`/api/${demo.installed!.entryPath}`).expect(401);
-    // A symlink out of the build, the app's source, climbing, another build.
     await http.get(`${base}link.txt`).set("Cookie", cookie).expect(404);
     expect(await rawStatus(port, `${base}../secret.txt`, cookie)).toBe(404);
     expect(await rawStatus(port, `${base}..%2Fsecret.txt`, cookie)).toBe(404);
@@ -336,7 +321,6 @@ describe("the marketplace (e2e)", () => {
       .get(`/api/${demo.installed!.entryPath}`.replace(demo.installed!.buildId, "other"))
       .set("Cookie", cookie)
       .expect(404);
-    // A static app keeps what it serves, not what built it.
     const build = join(appsDir, `demo@${demo.installed!.buildId}`, "games", "demo");
     expect(existsSync(join(build, "dist", "demo.mjs"))).toBe(true);
     expect(existsSync(join(build, "node_modules"))).toBe(false);
@@ -394,7 +378,6 @@ describe("the marketplace (e2e)", () => {
 
   it("runs a service app's server behind the session, and stops it when released", async () => {
     await installAndWait("sim");
-    // No lease, no server: the proxy has nothing to reach.
     await http.get("/api/marketplace/apps/sim/server/health").set("Cookie", cookie).expect(503);
     await http.post("/api/marketplace/apps/demo/lease").set("Cookie", cookie).expect(409);
 
@@ -403,11 +386,9 @@ describe("the marketplace (e2e)", () => {
 
     const health = await http.get("/api/marketplace/apps/sim/server/health").set("Cookie", cookie).expect(200);
     expect(health.text).toBe("ok");
-    // The app's server never sees the desktop's session, and cannot set a cookie on it.
     const headers = await http.get("/api/marketplace/apps/sim/server/headers").set("Cookie", cookie).expect(200);
     expect((headers.body as { cookie?: string }).cookie).toBeUndefined();
     expect(headers.headers["set-cookie"]).toBeUndefined();
-    // Nor clear the desktop's data or loosen its isolation and framing.
     expect(headers.headers["clear-site-data"]).toBeUndefined();
     expect(headers.headers["cross-origin-embedder-policy"]).not.toBe("unsafe-none");
     expect(headers.headers["x-frame-options"]).not.toBe("ALLOWALL");
@@ -429,7 +410,6 @@ describe("the marketplace (e2e)", () => {
     opened.ws.close();
     await new Promise((r) => opened.ws.once("close", r));
 
-    // A server that greets in the same read as its 101 still reaches the desktop.
     const greeted = await openWs(`ws://127.0.0.1:${port}/api/marketplace/apps/sim/server/greet`, {
       cookie,
       origin: DESKTOP,
@@ -440,14 +420,12 @@ describe("the marketplace (e2e)", () => {
     await new Promise((r) => greeted.ws.once("close", r));
 
     await http.delete(`/api/marketplace/apps/sim/lease/${lease}`).set("Cookie", cookie).expect(204);
-    // The sweep stops a server nobody holds.
     app.get(MarketplaceServers).sweep();
     await new Promise((r) => setTimeout(r, 500));
     await http.get("/api/marketplace/apps/sim/server/health").set("Cookie", cookie).expect(503);
   }, 60_000);
 
   it("uninstalls: the row, the build and the log go", async () => {
-    // Each app kept a file of every kind in its folders.
     const data = app.get(AppDataService);
     const as = (appId: string) => ({
       appId,
@@ -460,7 +438,6 @@ describe("the marketplace (e2e)", () => {
         await data.write(as(id), kind, "kept.json", kind);
       }
     }
-    // Each was opened with a file and worked in a folder: its recents.
     const recents = app.get(RecentService);
     for (const id of ["demo", "sim"]) {
       recents.record("home", `${id}.txt`, id);
@@ -468,7 +445,6 @@ describe("the marketplace (e2e)", () => {
     }
     recents.record("home", "notes.txt", "notepad");
 
-    // A window of demo is open, with an identity of its own.
     const token = "a".repeat(64);
     const register = (t: string) =>
       http
@@ -477,13 +453,9 @@ describe("the marketplace (e2e)", () => {
         .send({ token: t, appId: "demo", instanceId: "demo-win" });
     await register(token).expect(201);
 
-    // Without the box: the cache goes, the rest stays for a reinstall.
     await http.delete("/api/marketplace/apps/demo").set("Cookie", cookie).expect(204);
-    // With it: every kind goes.
     await http.delete("/api/marketplace/apps/sim?removeData=1").set("Cookie", cookie).expect(204);
     expect(existsSync(data.folder("demo", "cache"))).toBe(false);
-    // Its identity ended with it, it can't take a new one, and what a window
-    // still open writes puts nothing back.
     await http.get("/api/system/app-tokens/self").set("Cookie", cookie).set(APP_TOKEN_HEADER, token).expect(403);
     await register("b".repeat(64)).expect(403);
     await expect(data.write(as("demo"), "cache", "back.json", "{}")).rejects.toMatchObject({ status: 403 });
@@ -494,9 +466,6 @@ describe("the marketplace (e2e)", () => {
     for (const kind of DATA_KINDS) {
       expect(existsSync(data.folder("sim", kind))).toBe(false);
     }
-    // Its recents went with its data, so a reinstall's windows are given
-    // nothing back (the hand-on finds no recent of its own); demo's stay,
-    // and another app's are untouched.
     expect(recents.ownRecent("home", "sim.txt", "sim")).toBeNull();
     expect(recents.ownRecent("home", "sim-repo", "sim")).toBeNull();
     expect(recents.ownRecent("home", "demo.txt", "demo")).not.toBeNull();

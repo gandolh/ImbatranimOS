@@ -14,15 +14,6 @@ import type { Alarm, AlarmPatch, WorldClock } from "../types";
 export const WORLD_CLOCKS_KEY = ["clock", "world-clocks"] as const;
 export const ALARMS_KEY = ["clock", "alarms"] as const;
 
-/**
- * The alarms as the cache currently holds them, without subscribing.
- *
- * The notification watcher runs on a plain 1s interval outside React's render
- * cycle (it must keep firing whichever tab is showing), so it reads the cache
- * directly rather than through a hook. `undefined` means "not loaded yet", which
- * the watcher treats as "no alarms" — a missed check one second before the list
- * arrives is invisible.
- */
 export function peekAlarms(): Alarm[] {
   return queryClient.getQueryData<Alarm[]>(ALARMS_KEY) ?? [];
 }
@@ -31,14 +22,6 @@ export function invalidateAlarms(): void {
   void queryClient.invalidateQueries({ queryKey: ALARMS_KEY });
 }
 
-/**
- * Write a patch into the cache *synchronously*.
- *
- * The watcher needs this, not just the request: it re-reads the cache once a
- * second, so an alarm marked as rung only by an in-flight PATCH would notify
- * again on the next tick — and again, for the whole minute, until the response
- * landed. Recording it locally first makes the guard immediate.
- */
 export function applyAlarmPatchLocally(id: number, patch: AlarmPatch): void {
   queryClient.setQueryData<Alarm[]>(ALARMS_KEY, (old) => old?.map((a) => (a.id === id ? { ...a, ...patch } : a)));
 }
@@ -61,7 +44,6 @@ export function useDeleteWorldClockMutation() {
   const system = useSystem();
   return useMutation({
     mutationFn: (id: number) => deleteWorldClock(system.http, id),
-    // Optimistic: a removed row must vanish on click, not after a round trip.
     onMutate: async (id) => {
       await queryClient.cancelQueries({ queryKey: WORLD_CLOCKS_KEY });
       const previous = queryClient.getQueryData<WorldClock[]>(WORLD_CLOCKS_KEY);
@@ -80,9 +62,6 @@ export function useAlarmsQuery(options?: { refetchIntervalMs?: number }) {
   return useQuery({
     queryKey: ALARMS_KEY,
     queryFn: () => fetchAlarms(system.http),
-    // The background service keeps this cache warm for the watcher
-    // even with no Clock window open — and keeps polling while the tab is
-    // hidden, because that is exactly when an alarm must still ring.
     refetchInterval: options?.refetchIntervalMs,
     refetchIntervalInBackground: options?.refetchIntervalMs !== undefined,
   });

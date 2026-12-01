@@ -11,10 +11,6 @@ type FolderTreeProps = {
   onNavigate: (path: string) => void;
 };
 
-/**
- * Windows-explorer-style left pane: a lazily-expanding tree of folders.
- * Only directories are shown; files live in the right-hand list pane.
- */
 export function FolderTree({ root, rootLabel, currentPath, onNavigate }: FolderTreeProps) {
   return (
     <div className="font-ui text-control flex h-full flex-col gap-0.5 px-(--k-list-inset) py-1">
@@ -85,7 +81,6 @@ type TreeNodeProps = {
 function TreeNode({ root, entry, depth, currentPath, onNavigate }: TreeNodeProps) {
   const [expanded, setExpanded] = useState(false);
   const isActive = currentPath === entry.path;
-  // Keep the ancestor chain of the active path visually open.
   const onActivePath = currentPath === entry.path || currentPath.startsWith(entry.path + "/");
   const open = expanded || onActivePath;
 

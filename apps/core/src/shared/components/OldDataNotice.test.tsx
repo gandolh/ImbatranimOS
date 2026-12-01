@@ -61,7 +61,6 @@ async function render(node: React.ReactNode) {
   await settle();
 }
 
-/** The dialogs portal into the body, so look there. */
 const text = () => document.body.textContent ?? "";
 const button = (label: string) =>
   [...document.body.querySelectorAll("button")].find((b) => b.textContent === label) as HTMLButtonElement | undefined;
@@ -121,7 +120,6 @@ describe("the older data notice", () => {
     expect(button("Clean out…")).toBeDefined();
     expect(button("Download…")).toBeUndefined();
 
-    // The download was the pick: the next sign-in doesn't ask.
     await click("Close");
     await signIn();
     expect(text()).not.toContain("Saved to");

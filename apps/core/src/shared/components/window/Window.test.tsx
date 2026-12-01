@@ -8,12 +8,6 @@ import { useAuthStore } from "../../../modules/auth/store/authStore";
 import { Window } from "./Window";
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-/**
- * A click anywhere in a window raises it, unless that click
- * brought another window to the front (an Open button in Settings →
- * Marketplace), which then stays there.
- */
-
 function win(id: string, z: number, over: Partial<WindowInstance> = {}): WindowInstance {
   return {
     id,
@@ -32,7 +26,6 @@ function win(id: string, z: number, over: Partial<WindowInstance> = {}): WindowI
 let container: HTMLDivElement;
 let root: Root;
 
-/** Window `a` with one button whose click runs `action`. */
 function renderA(action: () => void) {
   act(() =>
     root.render(
@@ -100,7 +93,6 @@ describe("a click in a window", () => {
   });
 
   it("raises a background window when its button only minimises another", () => {
-    // Nothing was brought up: the top changes, but no window was raised.
     useWindowStore.setState({
       windows: [win("a", 1), win("b", 2), win("t", 3)],
       nextZIndex: 4,

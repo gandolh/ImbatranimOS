@@ -1,6 +1,6 @@
 import { ArrowDown, ArrowUp, Camera, RotateCcw } from "lucide-react";
 import { Button, Checkbox } from "../../shared/components/ui";
-import { cn } from "../../lib/cn";
+import { cn } from "@imbatranim/ui";
 import { APP_REGISTRY } from "../../shared/registry/registry";
 import { NON_DISABLEABLE } from "../../shared/registry/enabledApps";
 import { useAddonStore } from "../../shared/store/addonStore";
@@ -30,30 +30,14 @@ export function StartupSettings() {
   const disabled = useAddonStore((s) => s.disabled);
   const windows = useWindowStore((s) => s.windows);
 
-  // Marketplace apps join APP_REGISTRY when their listing arrives, which can
-  // be after this pane mounts: re-render then, and read the
-  // registry each render rather than once per mount. It is a few dozen apps.
   useRegistryVersion();
   const byId = new Map(APP_REGISTRY.map((a) => [a.id, a]));
 
-  // What boot would actually open, computed by the same function boot uses — so
-  // the count under the list cannot drift from behaviour. Not memoised: it is a
-  // filter over at most a few dozen ids, and it reads the addon store internally,
-  // so a dependency array would either be stale or be a lie eslint objects to.
   const willOpen = startupCandidates(apps);
 
   const chosen = apps.filter((id) => byId.has(id));
   const available = APP_REGISTRY.filter((app) => !apps.includes(app.id));
 
-  /**
-   * "Use my current windows" — the way people actually build this list.
-   *
-   * Taken in **z-order** rather than open order, so the arrangement you are
-   * looking at is the arrangement you get: the front-most window is opened last
-   * and therefore ends up in front again. De-duplicated, because two Notepad
-   * windows are still one startup entry (startup apps rejected per-document startup,
-   * so a second copy would open the same empty app twice).
-   */
   function snapshot() {
     const ordered = useWindowStore.getState().getOrderedWindows();
     setApps(ordered.map((w) => w.appId));

@@ -34,36 +34,26 @@ import { effectivePin, imagePin, readPinState, type Pin, type PinState } from ".
 
 const run = promisify(execFile);
 
-/** At most this many search results. */
 export const SEARCH_LIMIT = 50;
-/** The most of a job's output kept; the end explains a failure. */
 const LOG_MAX = 64 * 1024;
-/** An install may take this long before it is stopped. */
 const JOB_TIMEOUT_MS = 30 * 60_000;
-/** The in-memory index goes after this long without a search. */
 const INDEX_IDLE_MS = 15 * 60_000;
-/** The store's size is measured at most this often. */
 const STORE_SIZE_TTL_MS = 15_000;
 
 export type IndexState = "ready" | "building" | "missing" | "mismatch" | "failed";
 
 export interface LinuxAppsStatus {
-  /** Nix and the index are in this image. */
   available: boolean;
   index: IndexState;
   release: string | null;
-  /** The commit the pin names, and the one the baked index was built from. */
   pinCommit: string | null;
   indexCommit: string | null;
 }
 
 export interface InstalledApp {
-  /** The profile element's name, which removing takes. */
   name: string;
-  /** The nixpkgs attribute it came from. */
   attr: string;
   version: string;
-  /** Installed from `nixpkgs#…`, so it follows the pin when the pin moves. */
   nixpkgs: boolean;
 }
 
@@ -72,75 +62,48 @@ export type JobAction = "install" | "remove" | "free-space" | "check" | "update"
 export interface Job {
   id: number;
   action: JobAction;
-  /** The attribute installed, the element removed, the snapshot moved to, or empty. */
   target: string;
   state: "running" | "done" | "failed";
-  /** What a job of several steps is doing now. */
   phase: string | null;
   log: string;
   startedAt: number;
   finishedAt: number | null;
-  /** A sentence, when it failed. */
   error: string | null;
 }
 
-/** What a job's body runs its steps with. */
 export interface JobSteps {
   job: Job;
-  /** A command, its output in the job's log; rejects when it fails. */
   run(cmd: string, args: string[]): Promise<void>;
   log(text: string): void;
-  /** Names the step the job is on, in its log and in `job.phase`. */
   phase(text: string): void;
 }
 
-/** The pins as the service reads them on each call. */
 export interface PinsNow {
-  /** `nixpkgs-pin.env` as the image installed it. */
   pinFile: Record<string, string>;
   image: Pin | null;
   state: PinState;
-  /** The pin Nix installs from, or null when the image's pin file is incomplete. */
   effective: Pin | null;
   fromImage: boolean;
-  /** Where the effective pin's package list is. */
   indexDir: string;
 }
 
 export interface Launcher {
   id: string;
-  /** In the first of the browser's languages the entry has, else the plain one. */
   name: string;
   comment: string;
   hasIcon: boolean;
-  /** Its desktop actions (Firefox's New Window), named the same way. */
   actions: { id: string; name: string }[];
-  /**
-   * The extensions and whole file names it opens as a file (`odt`,
-   * `makefile`), from its `MimeType` and the profile's shared-mime-info
-   * globs. Empty for an entry that takes no file, or whose types the
-   * database doesn't know; Open with offers an entry only when it isn't.
-   */
   opens: string[];
 }
 
-/** Where a launch's file may be: the Files roots, resolved as Files resolves them. */
 export type FileRoot = "home" | "notes";
 
-/** The user's home, as Files' home root is: `FILES_ROOT`, else the process user's. */
 function homeDir(): string {
   return resolve(process.env.FILES_ROOT || homedir());
 }
 
-/** The same answer for a file that is missing, forbidden or not a file. */
 const NO_SUCH_FILE = "That file cannot be opened";
 
-/**
- * The real path of `path` (relative to Files' `root`, or absolute), if it is
- * a file inside the user's home once every symlink is followed. Any other
- * outcome, missing or outside the home or a directory, throws the same
- * not-found, so the answer says nothing about what exists elsewhere.
- */
 export async function resolveFileInHome(root: FileRoot, path: string): Promise<string> {
   const refuse = () => new NotFoundException(NO_SUCH_FILE);
   if (path.includes("\0")) throw refuse();
@@ -153,19 +116,13 @@ export async function resolveFileInHome(root: FileRoot, path: string): Promise<s
   return real;
 }
 
-/** A launcher's id: its desktop file's name, without `.desktop`. */
 const LAUNCHER_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
 
 /** A desktop action's id, as the spec allows them. */
 const ACTION_ID = /^[A-Za-z0-9-]{1,128}$/;
 
-/** A browser language tag, loosely: BCP 47's letters, digits and dashes. */
 const LANGUAGE_TAG = /^[A-Za-z]{1,8}(-[A-Za-z0-9]{1,8}){0,4}$/;
 
-/**
- * The browser's languages, as the desktop sends them (`ro-RO,ro,en`): the
- * well-formed ones, at most ten. Anything else reads as no preference.
- */
 export function parseLanguages(raw: unknown): string[] {
   if (typeof raw !== "string") return [];
   return raw
@@ -175,7 +132,6 @@ export function parseLanguages(raw: unknown): string[] {
     .slice(0, 10);
 }
 
-/** Icon sizes in hicolor, largest first; `scalable` holds SVGs. */
 const ICON_DIRS = [
   "scalable",
   "512x512",
@@ -190,27 +146,13 @@ const ICON_DIRS = [
   "16x16",
 ];
 
-/**
- * Linux apps from Nix: the pinned release's package list, searched locally;
- * installs and removals in the user's profile, one at a time; the store's
- * size and a garbage collection; and Start entries from the `.desktop`
- * files the installed apps ship, launched into the clicking tab's session.
- *
- * Every Nix command runs with `execFile` or `spawn` and an argument array,
- * never a shell, and a package name reaches one only after it was found in
- * the index. Anything that changes the profile, or starts an app, comes only
- * from a tab whose desktop session is live (owner, 2026-11-03): the tab that
- * holds the session the app will show in.
- */
 @Injectable()
 export class LinuxAppsService implements OnModuleDestroy {
   private readonly logger = new Logger(LinuxAppsService.name);
-  /** From the image's environment; a test points it elsewhere. */
   paths: LinuxAppsPaths | null = linuxAppsPaths();
   private rows: PackageRow[] | null = null;
   private building: Promise<PackageRow[]> | null = null;
   private indexError: string | null = null;
-  /** Counts moves of the pin, so a list read before one isn't kept after it. */
   private indexEpoch = 0;
   private idleTimer: NodeJS.Timeout | null = null;
   private job: Job | null = null;
@@ -218,7 +160,6 @@ export class LinuxAppsService implements OnModuleDestroy {
   private nextJobId = 1;
   private storeSize: { bytes: number; at: number } | null = null;
 
-  /** Out-of-memory kills in the container, to tell why an app died. */
   private readonly oomKills = new OomKills();
 
   constructor(
@@ -231,9 +172,6 @@ export class LinuxAppsService implements OnModuleDestroy {
     this.killJob();
   }
 
-  // ── The index ─────────────────────────────────────────────────────
-
-  /** The image's pin, the state file, and which of them Nix installs from. */
   async pins(): Promise<PinsNow | null> {
     const p = this.paths;
     if (!p) return null;
@@ -260,7 +198,6 @@ export class LinuxAppsService implements OnModuleDestroy {
     const pins = await this.pins();
     if (!pins) return { release: null, pin: null, index: null, indexDir: null };
     const index = (await fs.readFile(join(pins.indexDir, "git-revision"), "utf8").catch(() => "")).trim();
-    // An image pin file without a snapshot name still names a commit.
     return {
       release: pins.effective?.release ?? (pins.pinFile.NIXPKGS_RELEASE || null),
       pin: pins.effective?.commit ?? (pins.pinFile.NIXPKGS_COMMIT || null),
@@ -291,10 +228,6 @@ export class LinuxAppsService implements OnModuleDestroy {
     };
   }
 
-  /**
-   * The rows, from memory, from the compact copy on the /nix volume, or
-   * built from the release's list (a few seconds, once per pin).
-   */
   async ensureIndex(): Promise<PackageRow[]> {
     this.touchIndex();
     if (this.rows) return this.rows;
@@ -313,7 +246,6 @@ export class LinuxAppsService implements OnModuleDestroy {
     const epoch = this.indexEpoch;
     try {
       const rows = await this.building;
-      // A move while it was read: the next call reads the new pin's.
       if (epoch !== this.indexEpoch) return rows;
       this.rows = rows;
       this.indexError = null;
@@ -326,10 +258,6 @@ export class LinuxAppsService implements OnModuleDestroy {
     }
   }
 
-  /**
-   * A pin's rows: the compact copy on the /nix volume, or built from the
-   * pin's `packages.json.br` (a few seconds) and kept as one.
-   */
   private async loadRows(commit: string, dir: string): Promise<PackageRow[]> {
     const p = required(this.paths, "the Linux apps paths");
     const cached = join(p.cacheDir, `index-${commit}.json`);
@@ -349,10 +277,6 @@ export class LinuxAppsService implements OnModuleDestroy {
     return rows;
   }
 
-  /**
-   * The rows of any pin the machine keeps (the current one, the previous
-   * one, or one a check found), for comparing versions.
-   */
   async rowsFor(commit: string): Promise<PackageRow[]> {
     const pins = await this.pins();
     if (!pins) throw new NotFoundException("Linux apps are not available here");
@@ -364,17 +288,12 @@ export class LinuxAppsService implements OnModuleDestroy {
     return this.loadRows(commit, dir);
   }
 
-  /** After a move: the next search reads the new pin's list. */
   invalidateIndex(): void {
     this.indexEpoch++;
     this.rows = null;
     this.indexError = null;
   }
 
-  /**
-   * Only the pins the machine keeps keep their lists: the current and the
-   * previous one, and what the last check found. Older ones go.
-   */
   async pruneIndexes(): Promise<void> {
     const p = this.paths;
     const pins = await this.pins();
@@ -397,7 +316,6 @@ export class LinuxAppsService implements OnModuleDestroy {
     }
   }
 
-  /** The index is large in memory; it goes when nobody has searched for a while. */
   private touchIndex(): void {
     if (this.idleTimer) clearTimeout(this.idleTimer);
     this.idleTimer = setTimeout(() => {
@@ -410,8 +328,6 @@ export class LinuxAppsService implements OnModuleDestroy {
     const rows = await this.ensureIndex();
     return searchIndex(rows, query.slice(0, 100), SEARCH_LIMIT);
   }
-
-  // ── The profile ──────────────────────────────────────────────────
 
   private nixEnv(): NodeJS.ProcessEnv {
     return childEnv();
@@ -462,8 +378,6 @@ export class LinuxAppsService implements OnModuleDestroy {
     const row = rows.find((r) => r[0] === attr);
     if (!row) throw new BadRequestException(`There is no package ${attr} in this release's list`);
     const args = ["profile", "add"];
-    // Unfree packages need the environment's permission, which Nix reads only
-    // when impure.
     if (row[4] === 1) args.push("--impure");
     args.push(`nixpkgs#${attr}`);
     return this.runJob("install", attr, async (steps) => {
@@ -484,19 +398,11 @@ export class LinuxAppsService implements OnModuleDestroy {
     });
   }
 
-  /** The step an install, a removal or a Go back ends with. */
   async xwaylandSteps(steps: JobSteps): Promise<void> {
     const next = await this.xwaylandStep(steps.job);
     if (next) await steps.run("nix", next);
   }
 
-  /**
-   * Xwayland comes with the first app that speaks X11 (its closure holds
-   * libX11) and goes with the last, in a profile of its own. Alone it is
-   * 421 MiB unpacked, but about 5 MiB beside a GTK app such as Firefox, so
-   * the image doesn't carry it (decisions-linux-apps-built.md). The command
-   * for that, or null when Xwayland stays as it is.
-   */
   private async xwaylandStep(job: Job): Promise<string[] | null> {
     const p = this.paths;
     if (!p) return null;
@@ -514,7 +420,6 @@ export class LinuxAppsService implements OnModuleDestroy {
     return null;
   }
 
-  /** Whether the user's profile holds libX11; null when it can't be read. */
   private async profileSpeaksX11(): Promise<boolean | null> {
     const p = this.paths;
     if (!p) return null;
@@ -538,11 +443,6 @@ export class LinuxAppsService implements OnModuleDestroy {
     return this.runJob("free-space", "", (steps) => steps.run("nix-collect-garbage", ["-d"]));
   }
 
-  /**
-   * Run a job: `body` runs its commands through `steps`, one at a time, each
-   * one's output in the job's log. The job fails with the first error.
-   * Only one job runs at a time; callers check `requireNoJob` first.
-   */
   runJob(action: JobAction, target: string, body: (steps: JobSteps) => Promise<void>): Job {
     const job: Job = {
       id: this.nextJobId++,
@@ -575,7 +475,6 @@ export class LinuxAppsService implements OnModuleDestroy {
     return job;
   }
 
-  /** One command of a job, its output in the job's log. */
   private runStep(job: Job, cmd: string, args: string[], done: (error: string | null) => void): void {
     job.log += `$ ${cmd} ${args.join(" ")}\n`;
     let child: ChildProcess;
@@ -583,7 +482,6 @@ export class LinuxAppsService implements OnModuleDestroy {
       child = spawn(cmd, args, {
         env: this.nixEnv(),
         stdio: ["ignore", "pipe", "pipe"],
-        // Its own group, so a timeout stops everything it started.
         detached: true,
       });
     } catch (err) {
@@ -599,7 +497,6 @@ export class LinuxAppsService implements OnModuleDestroy {
       this.killJob();
     }, JOB_TIMEOUT_MS);
     timer.unref();
-    // A failed spawn emits 'error' and may still emit 'close': one answer.
     let answered = false;
     const answer = (error: string | null) => {
       if (answered) return;
@@ -635,7 +532,6 @@ export class LinuxAppsService implements OnModuleDestroy {
     }
   }
 
-  /** The store's size in bytes, measured with `du`. */
   async storeBytes(): Promise<number | null> {
     if (!this.paths) return null;
     if (this.storeSize && Date.now() - this.storeSize.at < STORE_SIZE_TTL_MS) return this.storeSize.bytes;
@@ -653,17 +549,10 @@ export class LinuxAppsService implements OnModuleDestroy {
     }
   }
 
-  // ── Start entries ────────────────────────────────────────────────
-
   private applicationsDir(): string | null {
     return this.paths ? join(this.paths.profile, "share", "applications") : null;
   }
 
-  /**
-   * Start's Linux entries, named in the first of `languages` (the browser's,
-   * which the desktop sends) that each entry has. An action whose `Exec`
-   * names no program is left out, as an entry is.
-   */
   async launchers(languages: readonly string[] = []): Promise<Launcher[]> {
     const dir = this.applicationsDir();
     if (!dir) return [];
@@ -693,13 +582,8 @@ export class LinuxAppsService implements OnModuleDestroy {
     return out;
   }
 
-  /** Whether the missing database has been logged, so it is said once per reason. */
   private globsMissing: string | null = null;
 
-  /**
-   * The profile's shared-mime-info globs. Without them no Linux app is
-   * offered for a file type, and the log says why.
-   */
   private async globs(): Promise<MimeGlobs | null> {
     if (!this.paths) return null;
     const found = await loadGlobs(this.paths.profile);
@@ -722,10 +606,6 @@ export class LinuxAppsService implements OnModuleDestroy {
     return parseDesktopEntry(await fs.readFile(join(dir, `${id}.desktop`), "utf8").catch(() => ""));
   }
 
-  /**
-   * An icon by name from the profile's hicolor theme, the largest there is,
-   * or an absolute path inside the store. Never a file elsewhere.
-   */
   private async iconFile(icon: string): Promise<string | null> {
     if (!this.paths || !icon) return null;
     const paths = this.paths;
@@ -763,14 +643,6 @@ export class LinuxAppsService implements OnModuleDestroy {
     };
   }
 
-  /**
-   * Start a launcher's app in the clicking tab's session: its `Exec`, or one
-   * of its desktop actions' (`action`), with the field codes removed, in its
-   * own process group (the session's end stops the group), with the
-   * Terminal's environment for Linux apps. With `file` (a path inside Files'
-   * `file.root`) the entry's own `Exec` gets that file for its field codes,
-   * once the path is checked to be a file in the user's home.
-   */
   async launch(
     id: string,
     session: unknown,
@@ -803,7 +675,6 @@ export class LinuxAppsService implements OnModuleDestroy {
     });
     const pid = await new Promise<number>((ok, fail) => {
       child.once("spawn", () => {
-        // Before it forks its own processes, which inherit the score.
         const childPid = required(child.pid, "the child's pid");
         raiseOomScore(childPid);
         ok(childPid);
@@ -811,7 +682,6 @@ export class LinuxAppsService implements OnModuleDestroy {
       child.once("error", (err) => fail(new BadRequestException(`Cannot start ${entry.name}: ${err.message}`)));
     });
     child.unref();
-    // Its group ends with the session, and freezes under the cover screen.
     this.sessionApps.record(sid, pid);
     // Firefox (and apps like it) sets its own main process's score back to
     // 0 while it starts, which ties it with the backend; once it is up, the
@@ -825,7 +695,6 @@ export class LinuxAppsService implements OnModuleDestroy {
     child.once("exit", (_code, signal) => {
       for (const t of reRaise) clearTimeout(t);
       this.sessionApps.exited(sid, pid);
-      // Killed by the kernel for memory: its windows have gone, say why.
       if (signal === "SIGKILL" && this.oomKills.happened()) {
         this.wayland.sendToTab(sid, {
           type: "app_stopped",
@@ -839,17 +708,11 @@ export class LinuxAppsService implements OnModuleDestroy {
   }
 }
 
-/** Adds to a job's log, keeping its end. */
 function appendLog(job: Job, text: string): void {
   job.log += text;
   if (job.log.length > LOG_MAX) job.log = job.log.slice(job.log.length - LOG_MAX);
 }
 
-/**
- * `nix profile list --json`: `{"elements": {"<name>": {"attrPath",
- * "storePaths", ...}}}` (Nix 2.31). Elements without an attribute path
- * (installed from a store path) are listed under their name.
- */
 export function parseProfileList(json: string): InstalledApp[] {
   let parsed: unknown;
   try {
@@ -869,7 +732,6 @@ export function parseProfileList(json: string): InstalledApp[] {
     const attrPath = typeof e.attrPath === "string" ? e.attrPath : "";
     const attr = attrPath.replace(/^(legacyPackages|packages)\.[^.]+\./, "") || name;
     const store = Array.isArray(e.storePaths) && typeof e.storePaths[0] === "string" ? e.storePaths[0] : "";
-    // /nix/store/<hash>-<name>-<version>
     const version = /-(\d[^-]*)$/.exec(basename(store))?.[1] ?? "";
     out.push({
       name,

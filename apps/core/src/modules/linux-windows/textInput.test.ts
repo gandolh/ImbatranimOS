@@ -16,7 +16,6 @@ const field = (over: Partial<LinuxTextInput> = {}): LinuxTextInput => ({
   ...over,
 });
 
-/** A hidden input and its bridge, with the app's field mirrored in. */
 function setup(app: Partial<LinuxTextInput> = {}) {
   const el = document.createElement("input");
   document.body.appendChild(el);
@@ -30,7 +29,6 @@ function setup(app: Partial<LinuxTextInput> = {}) {
   return { el, sent, bridge };
 }
 
-/** What the browser does to the input before it fires `input`. */
 function browser(el: HTMLInputElement, value: string, caret: number) {
   el.value = value;
   el.setSelectionRange(caret, caret);
@@ -116,7 +114,6 @@ describe("offsets between UTF-8 bytes and string indices", () => {
     expect(utf8Length(text)).toBe(8);
     expect(byteToIndex(text, 3)).toBe(2);
     expect(byteToIndex(text, 7)).toBe(4);
-    // Inside a character: pulled back to its start. Past the end: the end.
     expect(byteToIndex(text, 5)).toBe(2);
     expect(byteToIndex(text, 99)).toBe(5);
   });
@@ -130,7 +127,6 @@ describe("offsets between UTF-8 bytes and string indices", () => {
 
 describe("what the keyboard does to the hidden input, as edits for the app", () => {
   it("mirrors the app's text and selection into the input", () => {
-    // Byte offsets: "aș|b" with the cursor after ș (3 bytes), anchor at 1.
     const { el } = setup({ text: "așb", cursor: 3, anchor: 1 });
     expect(el.value).toBe("așb");
     expect([el.selectionStart, el.selectionEnd]).toEqual([1, 2]);
@@ -156,7 +152,6 @@ describe("what the keyboard does to the hidden input, as edits for the app", () 
     expect(sent).toEqual([
       { type: "text_edit", toplevel: 5, preedit: { text: "ș", cursor_begin: 2, cursor_end: 2 } },
       { type: "text_edit", toplevel: 5, preedit: { text: "șt", cursor_begin: 3, cursor_end: 3 } },
-      // The commit's `done` clears the preedit.
       { type: "text_edit", toplevel: 5, commit: "șt" },
     ]);
   });
@@ -167,15 +162,12 @@ describe("what the keyboard does to the hidden input, as edits for the app", () 
     bridge.compositionUpdate("helo");
     browser(el, "I helo", 6);
     bridge.input("insertCompositionText", "helo");
-    // The keyboard commits "hello " in the composition's place.
     browser(el, "I hello ", 8);
     bridge.compositionEnd();
     expect(sent.at(-1)).toEqual({ type: "text_edit", toplevel: 5, commit: "hello " });
   });
 
   it("takes a committed word back out of the text when the keyboard composes it again", () => {
-    // Backspacing into a word: the keyboard makes it its composition again,
-    // without changing the input's text.
     const { el, sent, bridge } = setup({ text: "hi word", cursor: 7, anchor: 7 });
     bridge.compositionStart();
     bridge.compositionUpdate("word");
@@ -233,7 +225,6 @@ describe("what the keyboard does to the hidden input, as edits for the app", () 
     expect(["Enter", "Tab", "Escape", "ArrowLeft", "ArrowDown"].map((k) => bridge.softKey(k))).toEqual([
       28, 15, 1, 105, 108,
     ]);
-    // Text before the caret: the input deletes it, and the edit follows.
     expect(bridge.softKey("Backspace")).toBeUndefined();
     expect(bridge.softKey("Delete")).toBe(111);
     el.setSelectionRange(0, 0);
@@ -254,7 +245,6 @@ describe("what the keyboard does to the hidden input, as edits for the app", () 
     const empty = setup();
     expect(empty.bridge.beforeInput("deleteContentBackward")).toBe(14);
     expect(empty.bridge.beforeInput("deleteContentForward")).toBe(111);
-    // With text there, the input deletes and the edit follows.
     const { el, bridge } = setup({ text: "ab", cursor: 1, anchor: 1 });
     expect(el.selectionStart).toBe(1);
     expect(bridge.beforeInput("deleteContentBackward")).toBeNull();
@@ -286,14 +276,11 @@ describe("the app's text, mirrored back", () => {
     const { el, bridge } = setup({ text: "xyz", cursor: 3, anchor: 3 });
     browser(el, "xyzq", 4);
     bridge.input("insertText", "q");
-    // The app's answer to an older edit: not written over what was typed.
     bridge.setApp(field({ text: "xyz", cursor: 3, anchor: 3 }));
     expect(el.value).toBe("xyzq");
-    // The answer to this one: the same text, mirrored at once.
     bridge.setApp(field({ text: "xyzq", cursor: 4, anchor: 4 }));
     vi.advanceTimersByTime(SETTLE_MS + 100);
     expect(el.value).toBe("xyzq");
-    // A change the tab didn't make, once things are quiet.
     bridge.setApp(field({ text: "XYZQ", cursor: 1, anchor: 1 }));
     expect(el.value).toBe("XYZQ");
   });

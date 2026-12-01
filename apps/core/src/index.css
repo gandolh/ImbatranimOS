@@ -1,24 +1,9 @@
 @import "tailwindcss";
-/* The design tokens (the @theme block), shared with marketplace kit apps. */
 @import "../../../packages/ui/src/theme.css";
 @plugin "@tailwindcss/typography";
-/* Add-on packages live outside core's auto-detection root — scan them too. */
 @source "../../add-ons";
 @source "../../../packages/ui";
 
-/*
- * Fonts are vendored (latin subset, variable-weight woff2) and served from
- * our own origin, not fetched from Google. The OS is meant to run offline /
- * air-gapped (the diskless kiosk, LAN deploys), where a Google Fonts @import
- * stalls and renders in fallback fonts — and it leaked every visitor's IP to
- * Google. Self-hosting lets the CSP's font-src/style-src drop to 'self'.
- * One file per family covers all weights (each is variable on the wght axis),
- * except Solway, which ships its one weight, 700.
- * Figtree is Apricot's UI font, Space Grotesk Classic's; Inter is the content
- * font in both. Solway is Apricot's display face (the wordmark, Start's letter
- * heads, page titles); Classic's display face is its UI font, Space Grotesk
- * (2026-11-13). Sources and versions: assets/fonts/README.md.
- */
 @font-face {
   font-family: "Figtree";
   font-style: normal;
@@ -48,33 +33,13 @@
   src: url("./assets/fonts/solway-latin-700.woff2") format("woff2");
 }
 
-/*
- * ImbatranimOS design tokens — Windows-7-classic layout, drawn in one of two
- * themes (decisions-themes.md, 2026-11-02): Apricot, the default (cream and
- * peach, pastel accents, soft corners, Figtree), and Classic (black and white
- * with crimson, square, Space Grotesk). Each has a light and a dark mode;
- * light is the default.
- * Everything is indirected through runtime CSS vars so:
- *   - the theme and mode are swapped via [data-os-theme] and [data-theme],
- *     on <html> or on any element that draws a theme of its own
- *   - the accent is two runtime pairs, strong (--accent) and soft
- *     (--accent-soft), stamped by applyAppearance
- *   - corners, shadows, the UI font and the wallpaper colours are --k-* vars
- *     per theme, so components never branch on the theme
- *
- * The @theme block that maps Tailwind's token names onto these variables is
- * the kit's: packages/ui/src/theme.css, imported at the top.
- */
-
-/* ── Accent: Apricot light's, so the first paint is branded before the stores load ── */
 :root {
-  --accent: #a04b23; /* strong: text, rings, borders, primary actions; white on it */
+  --accent: #a04b23;
   --accent-on: #ffffff;
-  --accent-soft: #f2a97e; /* soft: selected and current things; dark text on it */
+  --accent-soft: #f2a97e;
   --accent-soft-on: #33241b;
 }
 
-/* ── Apricot, light — also the bare default (the sign-in screen, nothing saved) ─ */
 :root,
 [data-os-theme="apricot"][data-theme="light"] {
   --k-surface: #fbf3ea;
@@ -86,10 +51,10 @@
   --k-surface-container-high: #f0e1d2;
   --k-surface-container-highest: #e9d6c3;
   --k-on-surface: #33241b;
-  --k-on-surface-variant: #6b5141; /* the canvas's #7a5f4e, deepened to clear 4.5:1 on highest */
+  --k-on-surface-variant: #6b5141;
   --k-inverse-surface: #33241b;
   --k-inverse-on-surface: #fbf3ea;
-  --k-outline: #9a7a64; /* a control's edge: 3:1 on the foot band and on a field */
+  --k-outline: #9a7a64;
   --k-outline-variant: #e0c8b2;
   --k-error: #ba1a1a;
   --k-on-error: #ffffff;
@@ -107,7 +72,6 @@
   --k-shadow-tooltip: 0 10px 28px rgba(140, 84, 48, 0.14);
   --k-shadow-tray: 0 18px 48px rgba(140, 84, 48, 0.24);
   --k-shadow-card: 0 18px 44px rgba(140, 84, 48, 0.2), 0 2px 8px rgba(140, 84, 48, 0.1);
-  /* The sunset-hills wallpaper (light: no stars) */
   --k-wall-sky-1: #fde9d8;
   --k-wall-sky-2: #fbd5bd;
   --k-wall-sky-3: #f6bfa3;
@@ -118,14 +82,11 @@
   --k-wall-hill-3: #d98d73;
   --k-wall-star: #ffffff;
   --k-wall-star-opacity: 0;
-  /* The ground under an app's page, slide or sheet (imbatranim-apps): one step
-     below the panels around it, in both modes. */
   --k-desk: var(--k-surface-container);
 
   color-scheme: light;
 }
 
-/* ── Apricot, dark ───────────────────────────────────────────────────────────── */
 [data-os-theme="apricot"][data-theme="dark"] {
   --k-surface: #1c1613;
   --k-surface-dim: #181310;
@@ -141,8 +102,8 @@
   --k-inverse-on-surface: #1c1613;
   --k-outline: #937a69;
   --k-outline-variant: #54443a;
-  --k-error: #ff8a80; /* Classic's #ff6b6b, lifted to clear 4.5:1 on highest */
-  --k-on-error: #2b0d0d; /* white on the dark error is 2.7:1 */
+  --k-error: #ff8a80;
+  --k-on-error: #2b0d0d;
   --k-error-container: #5c1a1a;
   --k-on-error-container: #ffdad6;
   --k-font-ui: "Figtree", ui-sans-serif, system-ui, sans-serif;
@@ -157,7 +118,6 @@
   --k-shadow-tooltip: 0 10px 28px rgba(0, 0, 0, 0.4);
   --k-shadow-tray: 0 18px 48px rgba(0, 0, 0, 0.6);
   --k-shadow-card: 0 18px 44px rgba(0, 0, 0, 0.55), 0 2px 8px rgba(0, 0, 0, 0.3);
-  /* The sunset-hills wallpaper at dusk, with a moon and stars */
   --k-wall-sky-1: #241c29;
   --k-wall-sky-2: #382634;
   --k-wall-sky-3: #4d2f38;
@@ -173,7 +133,6 @@
   color-scheme: dark;
 }
 
-/* ── Classic, dark ───────────────────────────────────────────────────────────── */
 [data-os-theme="classic"][data-theme="dark"] {
   --k-surface: #0d0d0e;
   --k-surface-dim: #070708;
@@ -190,7 +149,7 @@
   --k-outline: #6c6c74;
   --k-outline-variant: #2e2e33;
   --k-error: #ff6b6b;
-  --k-on-error: #2b0d0d; /* white on #ff6b6b is under 3:1 */
+  --k-on-error: #2b0d0d;
   --k-error-container: #3a1516;
   --k-on-error-container: #ffb4ab;
   --k-font-ui: "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
@@ -200,7 +159,6 @@
   color-scheme: dark;
 }
 
-/* ── Classic, light ──────────────────────────────────────────────────────────── */
 [data-os-theme="classic"][data-theme="light"] {
   --k-surface: #f3f3f1;
   --k-surface-dim: #e0e0dc;
@@ -227,9 +185,6 @@
   color-scheme: light;
 }
 
-/* ── Shapes per theme: corners, Classic's shadows, Apricot's chrome offsets ───── */
-/* The radii are Tailwind tokens in the kit's theme.css (rounded-window and so
-   on); Apricot's shadows change with the mode, so they sit in its blocks above. */
 :root,
 [data-os-theme="apricot"] {
   --k-radius-window: 12px;
@@ -238,8 +193,6 @@
   --k-radius-item: 8px;
   --k-radius-tile: 12px;
   --k-radius-small: 4px;
-  /* Side padding around rounded rows in menus, popups and lists, so a highlight
-     clears the edge. */
   --k-list-inset: 6px;
 }
 
@@ -264,33 +217,16 @@
   --k-shadow-card: 0 28px 80px rgba(0, 0, 0, 0.55);
 }
 
-/* Classic is square everywhere, so nothing can drift into a curve there —
-   except inside an element scoped to Apricot (Settings' theme card). */
 :root[data-os-theme="classic"] *:not([data-os-theme="apricot"], [data-os-theme="apricot"] *) {
   border-radius: 0 !important;
 }
 
-/*
- * `apricot:` styles a part only under Apricot: the floating Start menu, the
- * padded taskbar and its current-task dot, the borderless focused window, the
- * desktop's icon tiles. Classic keeps the plain classes, so it can't change.
- * `:root` raises the rule a step, as for `phone:`: `:where()` adds no
- * specificity, and a kit app's stylesheet loads after this one with utilities of
- * the same names, so its `.flex` or `.p-2` must never undo an Apricot style
- * while the app is open.
- */
 @custom-variant apricot {
   :root &:where([data-os-theme="apricot"], [data-os-theme="apricot"] *) {
     @slot;
   }
 }
 
-/*
- * `phone:` styles a part on a phone, a viewport under 600 px (2026-11-13,
- * lib/phone.ts). `:root` raises the rule a step: a kit app's stylesheet loads
- * after this one with utilities of the same names, and its `.flex` or `.grid`
- * must never undo the desktop's phone layout while the app is open.
- */
 @custom-variant phone {
   @media (width < 600px) {
     :root & {
@@ -318,17 +254,10 @@ body,
   -moz-osx-font-smoothing: grayscale;
 }
 
-/* The app's 13 px sits on body, so the root keeps the reader's own size and
-   rem utilities scale from it (--spacing in the kit's theme.css is 13/16 of
-   Tailwind's step). */
 body {
   font-size: 13px;
 }
 
-/* A phone or another coarse pointer: label, control and body type one step up
-   (2026-11-13). Here and not in the kit's theme.css, which holds one @theme
-   block; these override its variables, so every text-label, text-control and
-   text-body follows. */
 @media (pointer: coarse) {
   :root {
     --text-label: 12px;
@@ -340,7 +269,6 @@ body {
   }
 }
 
-/* Thin, on-brand scrollbars */
 .custom-scrollbar::-webkit-scrollbar,
 *::-webkit-scrollbar {
   width: 10px;
@@ -359,9 +287,6 @@ body {
   background-clip: padding-box;
 }
 
-/* Taskbar buttons (2026-11-22): a task with no known end sweeps a segment across its progress bar, and a
-   window that asks for attention pulses its button twice. Both run only where motion is welcome
-   (motion-safe in Taskbar.tsx). */
 @keyframes task-sweep {
   from {
     transform: translateX(-100%);

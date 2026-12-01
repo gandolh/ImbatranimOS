@@ -4,10 +4,6 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { ContextMenu, type ContextMenuItem } from "./ContextMenu";
 
-/**
- * The kit context menu's ARIA contract — the part all three
- * migrated call sites inherit and none of the hand-rolled copies had.
- */
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 let container: HTMLDivElement;
@@ -108,7 +104,6 @@ describe("ContextMenu (kit)", () => {
     expect(rows).toHaveLength(4);
     for (const row of rows) {
       const classes = (row.getAttribute("class") ?? "").split(/\s+/);
-      // `target` is 44 px in the kit's theme.css; the desktop's row keeps its padding.
       expect(classes).toContain("max-[600px]:min-h-target");
       expect(classes).toContain("py-1");
       expect(classes.filter((c) => /^(h|min-h)-/.test(c))).toEqual([]);

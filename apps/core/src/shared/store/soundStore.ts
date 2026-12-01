@@ -45,8 +45,6 @@ export const useSoundStore = create<SoundStore>()(
       setVolume: (volume) =>
         set((s) => {
           const next = level(volume);
-          // Dragging the slider up from a mute turns the sound back on, as on
-          // Windows; dragging it while muted to 0 leaves it muted.
           return { volume: next, muted: next > 0 ? false : s.muted };
         }),
       setMuted: (muted) => set({ muted }),

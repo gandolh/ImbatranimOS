@@ -28,15 +28,10 @@ const get = vi.fn();
 vi.mock("../../lib/axios", () => ({
   api: {
     get: (...args: unknown[]) => get(...args) as unknown,
-    // The stores this file writes are dotfiles: prefs.ts's debounced flush
-    // PUTs them a moment later, sometimes after the test that wrote them
-    //.
     put: () => Promise.resolve({ data: { written: 0 } }),
   },
 }));
 
-// Which host a window gets is the registry's decision; the hosts themselves
-// have their own tests.
 vi.mock("../../modules/marketplace/NativeAppHost", () => ({
   NativeAppHost: ({ app }: { app: MarketplaceApp }) => <p data-host="native">{app.id}</p>,
 }));
@@ -81,7 +76,6 @@ function app(
   } satisfies MarketplaceApp;
 }
 
-/** A URL app as the listing has it: built from source, with its source and trust. */
 function urlApp(id: string, commit = "c".repeat(40), missing = false): MarketplaceApp {
   const buildId = `${commit.slice(0, 12)}-0123abcd`;
   return app(
@@ -105,7 +99,6 @@ function urlApp(id: string, commit = "c".repeat(40), missing = false): Marketpla
   );
 }
 
-/** Render the window component the registry made for `id`, and say which host it used. */
 async function hostOf(id: string): Promise<string | null> {
   const config = APP_REGISTRY.find((a) => a.id === id)!;
   const Component = config.component;
@@ -213,7 +206,6 @@ describe("apps from a URL in the registry", () => {
 });
 
 describe("marketplaceIcon", () => {
-  // The name comes from an unreviewed app's manifest.
   it("looks up a listed icon", () => {
     expect(marketplaceIcon("gamepad-2")).toBe(Gamepad2);
     expect(marketplaceIcon("package")).toBe(Package);
@@ -240,7 +232,6 @@ describe("marketplaceIcon", () => {
   });
 });
 
-/** An app of a two-app suite, installed. */
 function suiteApp(id: string, extra: Partial<MarketplaceApp> = {}): MarketplaceApp {
   return app(
     id,
@@ -285,14 +276,11 @@ describe("several apps from one descriptor", () => {
   });
 
   it("offers a marketplace app in Open With after the built-in that claims the type", () => {
-    // Markdown, not an office type: the built-in Docs, Slides, Sheets and PDF
-    // apps leave for the suite, Notepad stays.
     syncMarketplaceApps([suiteApp("office-notes", { opens: ["md"] })]);
     expect(APP_REGISTRY.find((a) => a.id === "office-notes")?.opens).toEqual(["md"]);
     const ids = candidatesFor("notes.md").map((c) => c.appId);
     expect(ids).toContain("notepad");
     expect(ids.indexOf("office-notes")).toBeGreaterThan(ids.indexOf("notepad"));
-    // The built-in stays the default, until the owner picks the other.
     expect(resolveOpener("notes.md").appId).toBe("notepad");
     useAssociationStore.getState().setDefault("md", "office-notes");
     expect(resolveOpener("notes.md")).toEqual({ appId: "office-notes", reason: "override" });
@@ -341,7 +329,6 @@ describe("several apps from one descriptor", () => {
 });
 
 describe("the icons committed descriptors name", () => {
-  // vitest runs from apps/core.
   const catalog = join(process.cwd(), "..", "..", "marketplace");
   const files = readdirSync(catalog).filter((f) => f.endsWith(".json"));
 
@@ -389,7 +376,6 @@ describe("kit apps in the registry", () => {
       legacy as MarketplaceApp,
     ]);
     expect(await hostOf("office-docs")).toBe("kit");
-    // A mismatch is still the kit host's to refuse, in its window.
     syncMarketplaceApps([suiteApp("office-docs", { sharedKit: 99 })]);
     expect(await hostOf("office-docs")).toBe("kit");
     syncMarketplaceApps([app("hollow", {}, { sharedKit: null }), legacy as MarketplaceApp]);
@@ -401,15 +387,10 @@ describe("kit apps in the registry", () => {
   it("offers a rebuild only when the catalog now names this desktop’s kit", () => {
     const built = (sharedKit: number, catalogSharedKit?: number | null) =>
       suiteApp("office-docs", { sharedKit, catalogSharedKit });
-    // Built for kit 1, the catalog moved to 2, the desktop has 2.
     expect(rebuildFixesKit(built(1, 2), 2)).toBe(true);
-    // The catalog still names kit 1: a rebuild would make the same mismatch.
     expect(rebuildFixesKit(built(1, 1), 2)).toBe(false);
-    // A backend from before the same-ref rebuild says nothing about the catalog: unknown.
     expect(rebuildFixesKit(built(1), 2)).toBe(false);
-    // Nothing to fix.
     expect(rebuildFixesKit(built(2, 2), 2)).toBe(false);
-    // Not installed, a mount app.
     expect(rebuildFixesKit({ ...built(1, 2), installed: null }, 2)).toBe(false);
     expect(rebuildFixesKit(app("hollow", {}, { sharedKit: null, catalogSharedKit: null }), 2)).toBe(false);
   });
@@ -424,26 +405,22 @@ describe("kit apps in the registry", () => {
   it("starts a kit app's entry as its window opens, and no other host's", async () => {
     const preloads = () =>
       [...document.head.querySelectorAll('link[rel="modulepreload"]')].map((l) => l.getAttribute("href"));
-    // The windows earlier tests opened left theirs: jsdom never loads a link.
     document.head.querySelectorAll("link").forEach((l) => l.remove());
     syncMarketplaceApps([
       suiteApp("office-docs", { sharedKit: SHARED_KIT_VERSION }),
       app("hollow", {}, { sharedKit: null }),
     ]);
-    // Listed and in the registry, but no window yet: nothing fetched.
     expect(preloads()).toEqual([]);
     expect(await hostOf("hollow")).toBe("native");
     expect(preloads()).toEqual([]);
     startKitApp.mockClear();
     expect(await hostOf("office-docs")).toBe("kit");
     expect(preloads()).toEqual([new URL("/api/marketplace/apps/office/b/b1/office-docs/app.mjs", location.href).href]);
-    // And the import itself starts as the host's chunk arrives, before it mounts.
     expect(startKitApp).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ id: "office-docs" }));
     document.head.querySelectorAll("link").forEach((l) => l.remove());
     syncMarketplaceApps([]);
   });
 
-  /** A stylesheet link in the page, as the kit host adds it. */
   const link = (build: string, href: string) => {
     const l = document.createElement("link");
     l.rel = "stylesheet";
@@ -465,7 +442,6 @@ describe("kit apps in the registry", () => {
     ]);
     expect(kitBuildKey(suiteApp("office-docs"))).toBe("office@b1");
     expect(links()).toEqual(["office@b1"]);
-    // Uninstalled: the listing has it, not installed.
     syncMarketplaceApps([app("office-docs", null, { descriptorId: "office", sharedKit: SHARED_KIT_VERSION })]);
     expect(links()).toEqual([]);
   });

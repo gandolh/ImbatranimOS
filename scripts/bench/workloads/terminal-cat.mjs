@@ -1,12 +1,3 @@
-// The Terminal path end to end: `cat` of the 50 MB plain input in a desktop Terminal window (PTY, socket,
-// xterm in headless Chromium), timed from the first socket message after the command to the frame that
-// shows the end marker. Needs a running desktop and a signed-in session:
-//
-//   BENCH_URL=http://localhost:5173 BENCH_STATE=<storage-state.json> \
-//     node scripts/bench/run.mjs scripts/bench/workloads/terminal-cat.mjs
-//
-// BENCH_STATE is a Playwright storage state saved after signing in; BENCH_FILE overrides the input (a path
-// the desktop's shell can read, default the plain input in the bench folder).
 /* global window, document -- the functions handed to page.evaluate run in the browser */
 import { createRequire } from "node:module";
 import path from "node:path";
@@ -15,7 +6,6 @@ import { benchDir } from "../lib.mjs";
 import { INPUTS } from "../generate.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
-// Playwright comes from the desktop workspace, which owns the end-to-end tests.
 const { chromium } = createRequire(path.join(root, "apps/core/package.json"))("@playwright/test");
 
 export const name = "terminal-cat-50mb";
@@ -30,8 +20,6 @@ export async function setup() {
   if (!storageState) throw new Error("BENCH_STATE: a Playwright storage state of a signed-in session");
   browser = await chromium.launch();
   const context = await browser.newContext({ viewport: { width: 1280, height: 800 }, storageState });
-  // Timestamps every socket message once a run is armed; the page's clock, so first byte and last frame
-  // are read on one timeline.
   await context.addInitScript(() => {
     const Original = window.WebSocket;
     window.__bench = { armed: false, first: null };
@@ -60,7 +48,6 @@ export async function run() {
     window.__bench.armed = true;
     window.__bench.first = null;
   });
-  // The marker is printed in two parts, so the typed command line never matches it.
   await page.keyboard.type(`cat ${file}; printf '__BENCH_%s_%s__\\n' DONE ${n}`);
   await page.keyboard.press("Enter");
   const last = await page.waitForFunction(

@@ -4,7 +4,6 @@ import { loadModule } from "./loadModule";
 import { kitRefusal, protocolRefusal } from "./refusals";
 import { installSharedKit } from "./sharedKit";
 
-/** A kit app's entry module per URL, imported at most once at a time. */
 const imports = new Map<string, Promise<unknown>>();
 
 /**

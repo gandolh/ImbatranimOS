@@ -5,12 +5,6 @@ import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } fr
 import type { AppConfig } from "../../registry/registry";
 import { useNotificationStore } from "../../store/notificationStore";
 
-/**
- * A desktop layer is an add-on's code mounted straight into the desktop, so one
- * that throws must take down only itself. Driven with `react-dom/client` and
- * React 19's `act`, as the window boundary's tests are.
- */
-
 const ctl = vi.hoisted(() => ({ apps: [] as AppConfig[] }));
 
 vi.mock("../../registry/enabledApps", () => ({
@@ -19,12 +13,10 @@ vi.mock("../../registry/enabledApps", () => ({
   NON_DISABLEABLE: new Set<string>(),
 }));
 
-// The boundary records a crash in the system log; no server here.
 vi.mock("../../../lib/axios", () => ({
   api: { post: vi.fn(() => Promise.resolve({ data: {} })), get: vi.fn(() => Promise.reject(new Error("offline"))) },
 }));
 
-// jsdom has no ResizeObserver; the desktop measures itself with one.
 globalThis.ResizeObserver ??= class {
   observe() {}
   unobserve() {}
@@ -63,8 +55,6 @@ let consoleError: MockInstance<typeof console.error>;
 beforeEach(() => {
   container = document.createElement("div");
   document.body.appendChild(container);
-  // React 19 re-reports a caught error to window.onerror, which vitest counts
-  // as a failure; the boundary handled it, so say so.
   root = createRoot(container, { onCaughtError: () => {} });
   useNotificationStore.setState({ notifications: [], toasts: [] });
   consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
@@ -95,7 +85,6 @@ describe("desktop layers", () => {
   it("hides a layer that throws, keeps the desktop and the other layers, and says so once", () => {
     ctl.apps = [app("broken-notes", "Broken Notes", BrokenLayer), app("sticky-notes", "Sticky Notes", NotesLayer)];
     mount();
-    // The desktop is still there: its icons and the other add-on's layer.
     expect(container.querySelectorAll('[data-testid="notes-layer"]')).toHaveLength(1);
     expect(container.textContent).toContain("Broken Notes");
 
@@ -107,8 +96,6 @@ describe("desktop layers", () => {
       level: "error",
     });
 
-    // A later render of the desktop neither brings the layer back nor repeats
-    // the notice.
     mount();
     expect(useNotificationStore.getState().notifications).toHaveLength(1);
   });

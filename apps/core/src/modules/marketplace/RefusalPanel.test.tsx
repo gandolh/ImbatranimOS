@@ -9,8 +9,6 @@ vi.mock("../../shared/intents/openApp", () => ({ openApp }));
 import { RefusalPanel } from "./RefusalPanel";
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-/** The plain kit-app refusal: the window of an app that cannot run here says so, and points to Settings. */
-
 let container: HTMLDivElement;
 let root: Root;
 
@@ -27,8 +25,6 @@ afterEach(() => {
 });
 
 describe("RefusalPanel", () => {
-  // Settings staying in front of this window is Window.tsx's job since brief
-  // 179 (Window.test.tsx), so the click is free to bubble.
   it("names the app and the reason, and opens Settings", () => {
     act(() => root.render(<RefusalPanel appName="Kit Notes" reason="Kit Notes needs system protocol 9." />));
     expect(container.textContent).toContain("Can't open Kit Notes");

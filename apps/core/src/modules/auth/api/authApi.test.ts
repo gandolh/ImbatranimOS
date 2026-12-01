@@ -5,7 +5,6 @@ vi.mock("../../../lib/axios", () => ({ api: { get } }));
 
 import { getStatus } from "./authApi";
 
-/** The session probe: 200 is signed in, anything else is signed out. */
 describe("getStatus", () => {
   beforeEach(() => get.mockReset());
 

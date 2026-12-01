@@ -3,26 +3,11 @@ import { ArrowLeftRight } from "lucide-react";
 import { Radio, RadioGroup, Select, cn } from "@imbatranim/ui";
 import { CATEGORIES, categoryById, convert, formatResult, type UnitId } from "./engine/units";
 
-/**
- * The unit converter — the fourth mode tab every OS calculator
- * ships with.
- *
- * Static tables over the same window as the other three pads; no evaluator, no
- * number type of its own, and deliberately no memory register or tape. Those
- * belong to Basic/Scientific, which share one double; a converted value is a
- * *pair* of numbers with units attached, and pushing one half of it onto the
- * tape would record something the user never computed.
- *
- * Both sides are live: type in either and the other follows, so it reads as one
- * conversion rather than an input and an output. The arithmetic and the tables
- * live in `engine/units.ts` and are tested there against the definitions.
- */
 export function ConverterPad({ windowId: _windowId }: { windowId: string }) {
   const [categoryId, setCategoryId] = useState(CATEGORIES[0].id);
   const category = useMemo(() => categoryById(categoryId), [categoryId]);
   const [from, setFrom] = useState<UnitId>(CATEGORIES[0].defaults[0]);
   const [to, setTo] = useState<UnitId>(CATEGORIES[0].defaults[1]);
-  /** The side the user is typing into, and its raw text. */
   const [edited, setEdited] = useState<"from" | "to">("from");
   const [raw, setRaw] = useState("1");
 
@@ -45,9 +30,6 @@ export function ConverterPad({ windowId: _windowId }: { windowId: string }) {
   }
 
   function swap() {
-    // Swapping keeps the number the user is looking at on the side they are
-    // looking at, which is what makes it read as "the other way round" rather
-    // than as a reset.
     const shown = edited === "from" ? fromValue : toValue;
     const otherShown = edited === "from" ? toValue : fromValue;
     setFrom(to);

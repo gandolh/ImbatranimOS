@@ -26,7 +26,7 @@ describe("SystemService.killProcess (uid scoping)", () => {
   });
 
   it("refuses (403) to signal a process owned by a different uid", async () => {
-    jest.spyOn(service, "getProcessUid").mockResolvedValue(0); // e.g. root-owned
+    jest.spyOn(service, "getProcessUid").mockResolvedValue(0);
 
     await expect(service.killProcess(1)).rejects.toThrow(ForbiddenException);
     expect(killSpy).not.toHaveBeenCalled();
@@ -80,9 +80,6 @@ describe("SystemService.killProcess (uid scoping)", () => {
 
 describe("SystemService.getProcessUid (real /proc read)", () => {
   it("reads the uid of the current test process from /proc/self equivalent", async () => {
-    // Not mocked here: exercises the real /proc/<pid>/status parser against
-    // this Jest process itself, which is guaranteed to exist and be owned
-    // by the current uid — a real (non-simulated) sanity check.
     const service = new SystemService();
     const ownUid = typeof process.getuid === "function" ? process.getuid() : 0;
     const uid = await service.getProcessUid(process.pid);
@@ -91,15 +88,11 @@ describe("SystemService.getProcessUid (real /proc read)", () => {
 
   it("throws NotFoundException for a pid that does not exist", async () => {
     const service = new SystemService();
-    // PID 4-billion-ish is never valid; guaranteed to miss /proc.
     await expect(service.getProcessUid(999999999)).rejects.toThrow(NotFoundException);
   });
 });
 
 describe("parseProcStat", () => {
-  // Real line shapes from /proc/<pid>/stat. Fields after the comm are, in
-  // order: state ppid pgrp session tty tpgid flags minflt cminflt majflt
-  // cmajflt utime stime ... so utime is the 12th token after ')'.
   const line = (comm: string, utime: number, stime: number, rss: number) =>
     `1234 (${comm}) S 1 1234 1234 0 -1 4194560 900 0 0 0 ` +
     `${utime} ${stime} 0 0 20 0 1 0 4242 12345678 ${rss} ` +
@@ -116,7 +109,6 @@ describe("parseProcStat", () => {
   });
 
   it("handles a comm containing spaces without shifting later fields", () => {
-    // Naive whitespace tokenising misreads every field after a spaced comm.
     const out = parseProcStat(line("Web Content", 10, 5, 99));
     expect(out).toMatchObject({
       comm: "Web Content",
@@ -143,15 +135,9 @@ describe("SystemService.getProcesses", () => {
 
     const first = await service.getProcesses();
     expect(Array.isArray(first)).toBe(true);
-    // /proc always has at least this process.
     expect(first.length).toBeGreaterThan(0);
-    // NULL, not 0, on the first poll — the system monitor work. There is no baseline to diff
-    // against yet, so nothing is known about any process's CPU use, and a confident
-    // `0.0` for a busy process is a lie that persists until the next poll. This
-    // assertion previously required 0; the change is deliberate.
     expect(first.every((p) => p.cpuPercent === null)).toBe(true);
 
-    // Every row must be shaped correctly and carry real memory numbers.
     for (const p of first) {
       expect(Number.isInteger(p.pid)).toBe(true);
       expect(Number.isInteger(p.uid)).toBe(true);
@@ -160,13 +146,11 @@ describe("SystemService.getProcesses", () => {
       expect(p.memPercent).toBeGreaterThanOrEqual(0);
     }
 
-    // Burn CPU so the delta is non-zero, then poll again.
     const spin = Date.now();
     while (Date.now() - spin < 120) {
       /* busy */
     }
     const second = await service.getProcesses();
-    // Second poll HAS a baseline, so the values are real numbers again.
     expect(second.some((p) => p.cpuPercent !== null && p.cpuPercent > 0)).toBe(true);
   });
 

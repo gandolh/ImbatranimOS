@@ -3,31 +3,12 @@ import { PLAYBACK_RATES } from "../lib/transport";
 import { forgetPosition, rememberPosition, resumeKey, shouldRemember } from "../lib/resume";
 import type { RepeatMode } from "../lib/queueOrder";
 
-/**
- * Playback preferences that outlive a window: volume, mute, rate, repeat, shuffle, and
- * where you were in each long file.
- *
- * Hand-rolled localStorage rather than a state library, because this add-on ships with
- * zero non-core dependencies and four scalars plus a map do not justify breaking that.
- *
- * The brief wants these on the ephemeral-session work's durable dotfiles ("my volume should follow the
- * account"), and that is right — `CONFIGS_DIR` is declared in the backend env schema and
- * **not used by any module yet**, so there is nowhere durable to put them today. The
- * brief's own fallback ("until then, the existing persisted-store pattern") is what this
- * is; moving it is a one-function change when 49 lands.
- *
- * Every field is validated on read: this value survives upgrades, and a rate that is no
- * longer in `PLAYBACK_RATES` must not come back out of storage and get assigned to a media
- * element.
- */
-
 export type MediaPrefs = {
   volume: number;
   muted: boolean;
   rate: number;
   repeat: RepeatMode;
   shuffle: boolean;
-  /** `root:path` → seconds. */
   resume: Record<string, number>;
 };
 
@@ -95,20 +76,11 @@ export function useMediaPrefs() {
     });
   }, []);
 
-  /**
-   * Record where the user is in a file, or forget it once they have effectively finished.
-   *
-   * Called on a timer while playing, so it must be cheap and must not write on every
-   * `timeupdate` — the caller throttles; this decides whether the position is worth
-   * keeping at all.
-   */
   const rememberProgress = useCallback((root: string, path: string, position: number, duration: number) => {
     const key = resumeKey(root, path);
     setPrefs((prev) => {
       const keep = shouldRemember(position, duration);
       const resume = keep ? rememberPosition(prev.resume, key, Math.floor(position)) : forgetPosition(prev.resume, key);
-      // Nothing changed (the common case, several times a minute) — return the same
-      // object so React skips the re-render and storage is left alone.
       if (resume === prev.resume) return prev;
       if (Object.keys(resume).length === Object.keys(prev.resume).length && resume[key] === prev.resume[key]) {
         return prev;

@@ -39,10 +39,10 @@ describe("focusWindow", () => {
     const b = openWindow("files", "B", DEFAULT, MIN);
 
     const before = useWindowStore.getState().nextZIndex;
-    focusWindow(b); // b is already top — must be a no-op
+    focusWindow(b);
     expect(useWindowStore.getState().nextZIndex).toBe(before);
 
-    focusWindow(a); // a is behind — must promote it
+    focusWindow(a);
     expect(useWindowStore.getState().nextZIndex).toBe(before + 1);
     const win = useWindowStore.getState().windows.find((w) => w.id === a)!;
     expect(win.zIndex).toBe(before);
@@ -71,15 +71,12 @@ describe("restoreWindow", () => {
     const id = openWindow("files", "A", DEFAULT, MIN);
 
     maximizeWindow(id);
-    // Simulate restoreLayout(): the layout is loaded while maximized, and it wipes
-    // the pre-maximize map — the case that used to make restore a silent no-op.
     useWindowStore.setState({ preMaximizeStates: {} });
 
     restoreWindow(id);
 
     const win = useWindowStore.getState().windows.find((w) => w.id === id)!;
     expect(win.isMaximized).toBe(false);
-    // Floating, not still filling the desktop.
     expect(win.size.width).toBeLessThan(window.innerWidth);
     expect(win.size.width).toBeGreaterThanOrEqual(360);
     expect(win.size.height).toBeGreaterThanOrEqual(240);
@@ -88,10 +85,6 @@ describe("restoreWindow", () => {
 
 describe("closeWindow cleanup", () => {
   it("clears the pending intent for the closed window", () => {
-    // The opened-file latch moved into the SDK with the system-handle seam and is private to
-    // it, so the compositor's cleanup covers exactly what the compositor owns:
-    // the intent map. The SDK's latch is keyed by uuid window ids that never
-    // recur, so a closed window's record is inert.
     const { openWindow, closeWindow } = useWindowStore.getState();
     const id = openWindow("files", "A", DEFAULT, MIN);
 
@@ -110,7 +103,6 @@ describe("async close guards", () => {
     const { openWindow, closeWindow } = useWindowStore.getState();
     const id = openWindow("files", "A", DEFAULT, MIN);
     closeWindow(id);
-    // Synchronous: no await, no microtask turn — the window is already gone.
     expect(useWindowStore.getState().windows).toHaveLength(0);
   });
 
@@ -141,7 +133,6 @@ describe("async close guards", () => {
         }),
     );
     closeWindow(id);
-    // Held open while the guard decides.
     expect(useWindowStore.getState().windows).toHaveLength(1);
     expect(useWindowStore.getState().pendingCloses.has(id)).toBe(true);
 
@@ -149,7 +140,6 @@ describe("async close guards", () => {
     await Promise.resolve();
     expect(useWindowStore.getState().windows).toHaveLength(1);
     expect(useWindowStore.getState().pendingCloses.has(id)).toBe(false);
-    // An aborted close cleans nothing: the intent and the guard both survive.
     expect(useIntentStore.getState().intents.has(id)).toBe(true);
     expect(useWindowStore.getState().closeGuards[id]).toBeDefined();
   });
@@ -191,7 +181,7 @@ describe("async close guards", () => {
       });
     });
     closeWindow(id);
-    closeWindow(id); // the dialog is up — must not ask again nor close
+    closeWindow(id);
     expect(calls).toBe(1);
     expect(useWindowStore.getState().windows).toHaveLength(1);
 
@@ -211,7 +201,6 @@ describe("async close guards", () => {
     expect(useWindowStore.getState().windows).toHaveLength(1);
     expect(useWindowStore.getState().pendingCloses.has(id)).toBe(false);
 
-    // Not wedged: a later close (guard now allows) proceeds.
     registerCloseGuard(id, () => true);
     closeWindow(id);
     expect(useWindowStore.getState().windows).toHaveLength(0);
@@ -224,7 +213,6 @@ describe("reflowToViewport", () => {
     const id = openWindow("files", "A", DEFAULT, MIN);
     maximizeWindow(id);
 
-    // Simulate a viewport change after the fact: the stored size is stale now.
     useWindowStore.setState((s) => ({
       windows: s.windows.map((w) => (w.id === id ? { ...w, size: { width: 5000, height: 5000 } } : w)),
     }));
@@ -250,7 +238,6 @@ describe("reflowToViewport", () => {
 
     const win = useWindowStore.getState().windows.find((w) => w.id === id)!;
     expect({ position: win.position, size: win.size }).toEqual(computeSnapGeometry("left"));
-    // The pre-snap entry survives the reflow — unsnap must still round-trip.
     expect(useWindowStore.getState().preSnapStates[id]).toBeDefined();
   });
 
@@ -260,7 +247,6 @@ describe("reflowToViewport", () => {
     const before = useWindowStore.getState().windows.find((w) => w.id === id)!;
     const keptSize = before.size;
 
-    // A window parked beyond the desktop's bottom-right, oversized for it.
     useWindowStore.setState((s) => ({
       windows: s.windows.map((w) =>
         w.id === id
@@ -279,12 +265,10 @@ describe("reflowToViewport", () => {
     expect(win.position.y).toBeLessThanOrEqual(window.innerHeight - TASKBAR_HEIGHT - TITLEBAR_MIN_VISIBLE);
     expect(win.position.x).toBeGreaterThanOrEqual(0);
 
-    // A second reflow with nothing overflowing changes nothing (no churn).
     const arr = useWindowStore.getState().windows;
     useWindowStore.getState().reflowToViewport();
     expect(useWindowStore.getState().windows).toBe(arr);
 
-    // And a window that already fits is not shrunk.
     useWindowStore.setState((s) => ({
       windows: s.windows.map((w) => (w.id === id ? { ...w, size: keptSize } : w)),
     }));
@@ -315,9 +299,7 @@ describe("reflowToViewport", () => {
     useWindowStore.getState().reflowToViewport();
 
     const win = useWindowStore.getState().windows.find((w) => w.id === id)!;
-    // Honest minimum: still overflowing…
     expect(win.size.width).toBe(window.innerWidth + 200);
-    // …but pinned so the title-bar row is on screen.
     expect(win.position.x).toBe(0);
     expect(win.position.y).toBeLessThanOrEqual(window.innerHeight - TASKBAR_HEIGHT - TITLEBAR_MIN_VISIBLE);
   });
@@ -392,7 +374,6 @@ describe("toggleShowDesktop", () => {
     useWindowStore.getState().toggleShowDesktop();
     const wins = useWindowStore.getState().windows;
     expect(wins.every((w) => w.isVisible)).toBe(true);
-    // Stacking survived the round trip: a < b < c in z, as opened.
     const z = (id: string) => wins.find((w) => w.id === id)!.zIndex;
     expect(z(a)).toBeLessThan(z(b));
     expect(z(b)).toBeLessThan(z(c));
@@ -402,13 +383,10 @@ describe("toggleShowDesktop", () => {
     const { openWindow, toggleShowDesktop } = useWindowStore.getState();
     openWindow("files", "A", DEFAULT, MIN);
     toggleShowDesktop();
-    // Something new appears on the cleared desktop…
     const late = useWindowStore.getState().openWindow("notepad", "B", DEFAULT, MIN);
-    // …so the next press hides (Windows' behaviour), not restores.
     useWindowStore.getState().toggleShowDesktop();
     const wins = useWindowStore.getState().windows;
     expect(wins.every((w) => !w.isVisible)).toBe(true);
-    // And the third press brings back what the second hid.
     useWindowStore.getState().toggleShowDesktop();
     expect(useWindowStore.getState().windows.find((w) => w.id === late)!.isVisible).toBe(true);
   });
@@ -433,13 +411,11 @@ describe("intent re-delivery", () => {
 
     setIntent(id, { openPath: "a.txt", root: "home" });
     setIntent(id, { openPath: "b.txt", root: "home" });
-    // The latest payload is what a reactive subscriber reads.
     expect(useIntentStore.getState().intents.get(id)).toEqual({ openPath: "b.txt", root: "home" });
 
     expect(consumeIntent(id)).toEqual({ openPath: "b.txt", root: "home" });
     expect(useIntentStore.getState().intents.has(id)).toBe(false);
 
-    // A fresh delivery after a consume is seen again (the dead-letter fix).
     setIntent(id, { openPath: "c.txt", root: "home" });
     expect(useIntentStore.getState().intents.get(id)).toEqual({ openPath: "c.txt", root: "home" });
   });

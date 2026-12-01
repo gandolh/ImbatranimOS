@@ -7,17 +7,10 @@ import { TILE_HEIGHT, TILE_WIDTH } from "../lib/fileSort";
 import { getFileIcon } from "../lib/entryPresentation";
 
 type FileGridProps = {
-  /**
-   * Already filtered and sorted by FileManager, exactly as FileList receives them.
-   * Do not reorder here — the virtualizer's row indices and the keyboard
-   * navigation are derived from this same array.
-   */
   entries: FsEntry[];
-  /** Row virtualizer over GRID ROWS, not entries. Created in FileManager. */
   virtualizer: VirtualList<HTMLElement>;
   columns: number;
   selected: Set<string>;
-  /** `mode` comes from the modifiers — see lib/selectionModel. */
   onSelect: (path: string, mode: SelectMode) => void;
   onOpen: (entry: FsEntry) => void;
   onContextMenu?: (entry: FsEntry, e: React.MouseEvent) => void;
@@ -28,20 +21,6 @@ type FileGridProps = {
   onRenameCancel: () => void;
 };
 
-/**
- * The Icons view.
- *
- * Virtualized like the Details list, but **one virtual item is a row of
- * `columns` tiles**, not one entry. Getting that mapping wrong is the whole risk
- * here: the virtualizer's `count` is the row count, while selection, keyboard
- * navigation and the context menu all speak in entry indices. The single
- * conversion lives in `slice()` below, and `FileManager` does the matching
- * `Math.floor(index / columns)` when it scrolls a selected entry into view.
- *
- * There is no `<thead>` in this mode, so `FileManager` feeds the virtualizer a
- * `scrollMargin` of 0 — a leftover header offset here would put every tile a
- * header's height off from where the virtualizer thinks it is.
- */
 export function FileGrid({
   entries,
   virtualizer,
@@ -87,9 +66,6 @@ export function FileGrid({
                   data-entry-path={entry.path}
                   style={{ width: TILE_WIDTH, height: TILE_HEIGHT }}
                   onClick={(e) => {
-                    // Same reason as the Details rows: without stopping the bubble
-                    // the background container's "clear selection" handler runs in
-                    // the same tick and undoes the select.
                     e.stopPropagation();
                     onSelect(entry.path, modeFromEvent(e));
                   }}
@@ -105,9 +81,6 @@ export function FileGrid({
                     "rounded-item flex cursor-pointer flex-col items-center gap-1 px-1 py-2 text-center transition-colors",
                     isSelected ? "bg-primary-container text-on-primary-container" : "hover:bg-surface-container",
                   )}
-                  // The last tile in a partly-filled row must not stretch; a fixed
-                  // width above plus this keeps the grid aligned column-to-column
-                  // across rows regardless of how full the last one is.
                   data-col={col}
                 >
                   {getFileIcon(entry, 32)}
@@ -125,9 +98,6 @@ export function FileGrid({
                       className="rounded-control border-primary bg-surface-container-lowest font-content text-on-surface focus-visible:ring-primary text-label w-full border px-1 py-0 text-center outline-none focus-visible:ring-2 focus-visible:ring-inset"
                     />
                   ) : (
-                    // Two lines then ellipsis: a long filename must not change the
-                    // tile's height, or the virtualizer's row estimate drifts and
-                    // scrolling jumps.
                     <span title={entry.name} className="line-clamp-2 leading-tight break-all select-none">
                       {entry.name}
                     </span>

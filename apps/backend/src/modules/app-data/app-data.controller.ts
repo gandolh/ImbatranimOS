@@ -18,7 +18,6 @@ import { CallingApp } from "../app-identity/calling-app";
 import { MAX_DATA_PATH, kindOf } from "./app-data.paths";
 import { AppDataService, type DataEntry, type DataFile } from "./app-data.service";
 
-/** The `code` in a 403's body when a call to `system.data` carries no app. */
 export const DATA_NEEDS_APP = "DATA_NEEDS_APP";
 
 export class DataPathQuery {
@@ -29,7 +28,6 @@ export class DataPathQuery {
 }
 
 export class RemoveDataQuery extends DataPathQuery {
-  /** The version the app read; a file that changed since is not removed (409). */
   @IsOptional()
   @IsString()
   @MaxLength(128)
@@ -41,32 +39,15 @@ export class WriteDataDto {
   @MaxLength(MAX_DATA_PATH)
   path!: string;
 
-  /** Checked in bytes by the service; the JSON body limit bounds it first. */
   @IsString()
   content!: string;
 
-  /**
-   * The version the app read: a string, or null when it read no file. Absent
-   * writes whatever is there.
-   */
   @ValidateIf((_o, value) => value !== null && value !== undefined)
   @IsString()
   @MaxLength(128)
   expected?: string | null;
 }
 
-/**
- * `/api/system/data/:kind/…`: `system.data`, an app's own folders. The
- * folder is the calling app's, named from its token; a call with no app token
- * (the desktop's own UI, Files, the Terminal) has no folder and is refused.
- *
- * - `GET file?path=` → `{ path, content, version }`, 404 when there is none;
- * - `PUT file` `{ path, content, expected? }` → `{ path, version }`, 409
- *   `{ current }` when `expected` is stale;
- * - `GET list?path=` → the entries, `[]` for a folder not made yet;
- * - `DELETE file?path=&expected=` → 204, whether or not there was one; 409
- *   `{ current }` when `expected` names a version the file no longer has.
- */
 @Controller("system/data")
 export class AppDataController {
   constructor(private readonly data: AppDataService) {}

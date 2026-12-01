@@ -4,7 +4,6 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DeferredSection } from "./DeferredSection";
 
-/** An IntersectionObserver whose callback the test calls; it never fires by itself. */
 let fire: ((isIntersecting: boolean) => void) | null = null;
 class FakeObserver {
   constructor(callback: (entries: { isIntersecting: boolean }[]) => void) {

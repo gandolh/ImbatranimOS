@@ -1,7 +1,7 @@
 import { useState, useRef } from "react";
 import { useShallow } from "zustand/shallow";
 import { Search } from "lucide-react";
-import { cn } from "../../../lib/cn";
+import { cn } from "@imbatranim/ui";
 import { topVisibleWindowId, useWindowStore, type WorkspaceId } from "../../store/windowStore";
 import { usePaletteStore } from "../../store/paletteStore";
 import { APP_REGISTRY } from "../../registry/registry";
@@ -14,15 +14,8 @@ import { launchLinuxApp, linuxLauncherActions } from "../../../modules/linux-win
 import { focusIntoWindowSoon } from "../window/focusIntoWindow";
 import { lazyPart } from "../lazyPart";
 
-/**
- * Start's menu is a chunk of its own, so the first page load does not carry it.
- * The pointer reaching the button, or focus landing on it, fetches the chunk,
- * so the menu is there by the time the click comes.
- */
 const StartMenu = lazyPart("Start", () => import("./StartMenu").then((m) => m.StartMenu));
 
-// Field separator for the task-button projection; cannot occur in a uuid, slug,
-// or realistic window title. Title goes last and is rejoined so a stray one is harmless.
 const SEP = "␟";
 
 export function Taskbar() {
@@ -40,10 +33,6 @@ export function Taskbar() {
   const startBtnRef = useRef<HTMLButtonElement>(null);
   const [menu, setMenu] = useState<{ id: string; x: number; y: number } | null>(null);
 
-  // Project only what a task button renders (id/appId/visibility/workspace/title)
-  // — NOT position or size — so a drag/resize does not re-render the whole
-  // taskbar every frame. `useShallow` caches the array while those strings are
-  // unchanged; projecting to objects would defeat it (never shallow-equal).
   const allTasks = useWindowStore(
     useShallow((s) =>
       s.windows.map(
@@ -68,39 +57,16 @@ export function Taskbar() {
     };
   });
 
-  // Only the current workspace's windows get a button — that is what a taskbar
-  // per virtual desktop means. The others are reachable via their pip.
   const visibleWindows = allTasks.filter((w) => w.workspaceId === activeWorkspace);
 
-  // Focus from the shared, workspace-scoped helper (topmost visible window on the
-  // active desktop). Selecting the derived id keeps this re-rendering only when
-  // focus changes, not on every drag frame.
   const focusedId = useWindowStore(() => topVisibleWindowId());
 
   const menuWindow = menu ? allTasks.find((w) => w.id === menu.id) : undefined;
 
-  /**
-   * Start-menu launch, through the shared `openApp`.
-   *
-   * Was `openWindow` directly, which bypassed the single-instance check — see
-   * the same fix in `Desktop.tsx`. Two launchers had each grown their own
-   * three-line version of "open an app", and both were missing the rule.
-   *
-   * The keyboard follows: `openApp` moves it into a single-instance app that
-   * was already open and came to the front, a frame later, once the menu has
-   * handed focus back to the Start button. A new window gets it from its own
-   * mount, once its content is there, unless the app already focused
-   * something of its own.
-   */
   function launchApp(appId: string) {
     openApp(appId);
   }
 
-  /**
-   * A task button: restore a minimised window, minimise the focused one, or
-   * bring another to the front. Restoring and raising move the keyboard into
-   * the window; minimising leaves it on the button.
-   */
   function handleTaskClick(id: string) {
     const win = useWindowStore.getState().windows.find((w) => w.id === id);
     if (!win) return;
@@ -109,7 +75,7 @@ export function Taskbar() {
       focusWindow(id);
       focusIntoWindowSoon(id);
     } else if (win.id === topVisibleWindowId()) {
-      hideWindow(id); // minimize the focused window
+      hideWindow(id);
     } else {
       focusWindow(id);
       focusIntoWindowSoon(id);
@@ -122,11 +88,9 @@ export function Taskbar() {
       className={cn(
         "border-outline-variant bg-surface-container-low font-ui z-taskbar fixed inset-x-0 bottom-0 flex h-[44px] items-stretch border-t",
         "apricot:gap-1 apricot:py-[6px] apricot:pr-[12px] apricot:pl-[8px]",
-        // A phone: 48 px targets in a 56 px bar, the clock always in view.
         "phone:h-[56px] phone:gap-0 phone:py-[4px] phone:pr-[8px] phone:pl-[4px]",
       )}
     >
-      {/* Start button */}
       <button
         ref={startBtnRef}
         onClick={() => setStartOpen((o) => !o)}
@@ -144,7 +108,6 @@ export function Taskbar() {
           startOpen && "bg-primary-container text-on-primary-container apricot:border apricot:border-primary",
         )}
       >
-        {/* accent edge when open */}
         <span
           className={cn(
             "bg-primary apricot:hidden absolute inset-x-0 top-0 h-[2px] transition-opacity motion-reduce:transition-none",
@@ -167,7 +130,6 @@ export function Taskbar() {
 
       {startOpen && <StartMenu anchorRef={startBtnRef} onClose={() => setStartOpen(false)} onOpenApp={launchApp} />}
 
-      {/* Search launcher — opens the command palette (also Mod+K) */}
       <button
         onClick={openPalette}
         aria-label="Search"
@@ -183,7 +145,6 @@ export function Taskbar() {
         <Search size={18} strokeWidth={1.75} className="phone:size-[20px] shrink-0" />
       </button>
 
-      {/* Running-window buttons; on a phone each is its icon over the current underline. */}
       <div className="apricot:px-0 phone:gap-0 phone:px-0 flex min-w-0 flex-1 items-center gap-1 overflow-x-auto px-1.5">
         {visibleWindows.map((win) => {
           const app = APP_REGISTRY.find((a) => a.id === win.appId);
@@ -219,7 +180,6 @@ export function Taskbar() {
               )}
             >
               {win.progress && <TaskProgress state={win.progress.state} value={win.progress.value} />}
-              {/* The current task's underline, in the strong accent. */}
               <span
                 className={cn(
                   "bg-primary absolute inset-x-0 bottom-0 h-[2px] transition-opacity motion-reduce:transition-none",
@@ -243,7 +203,6 @@ export function Taskbar() {
 
       <WorkspacePips />
 
-      {/* System tray */}
       <div className="border-outline-variant apricot:border-l-0 phone:border-l-0 flex shrink-0 items-stretch border-l">
         <Tray />
       </div>
@@ -289,7 +248,6 @@ export function Taskbar() {
   );
 }
 
-/** What a task button says to a screen reader: its title, then its progress and a request for attention. */
 function taskLabel(title: string, progress: { state: string; value?: number } | null, attention: boolean): string {
   const parts = [title];
   if (progress?.state === "normal") parts.push(progress.value === undefined ? "working" : `${progress.value}% done`);
@@ -301,11 +259,6 @@ function taskLabel(title: string, progress: { state: string; value?: number } | 
   return parts.join(", ");
 }
 
-/**
- * A task's progress along the bottom of its button, above the current-task underline: the accent for a task
- * going well, the error token for a failed one, on-surface-variant for a paused one, and for one with no
- * known end a segment that sweeps across (a still striped bar under reduced motion).
- */
 function TaskProgress({ state, value }: { state: string; value?: number | undefined }) {
   const fill = state === "error" ? "bg-error" : state === "paused" ? "bg-on-surface-variant" : "bg-primary";
   return (

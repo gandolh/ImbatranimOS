@@ -1,15 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * The ephemeral-session work — the dotfile adapter.
- *
- * The two things worth pinning down are the two the brief did not anticipate:
- * that the mirror has to answer **synchronously** (an async storage makes every
- * persisted store flash its default first), and that a value the server has
- * never seen is a **migration**, not an absence.
- */
-
 const get = vi.fn();
 const put = vi.fn();
 const del = vi.fn();
@@ -22,12 +13,6 @@ vi.mock("./axios", () => ({
   },
 }));
 
-/**
- * Every module a test loaded. `resetModules` gives the next test a new one,
- * but the old one's debounce and retry timers still run: under the full turbo
- * run a 503 test's 5 s retry landed in a later test as an extra PUT (brief
- * 181). Each is stopped after its test.
- */
 const loaded: { resetPrefsForTest: () => void }[] = [];
 
 async function freshModule() {
@@ -56,7 +41,6 @@ describe("the first-paint mirror", () => {
   it("answers synchronously from localStorage, before any network call", async () => {
     localStorage.setItem("imbatranimos:appearance", '{"state":{"theme":"light"}}');
     const { prefsStorage } = await freshModule();
-    // No await anywhere: this is what lets main.tsx brand the very first paint.
     expect(prefsStorage.getItem("imbatranimos:appearance")).toBe('{"state":{"theme":"light"}}');
     expect(get).not.toHaveBeenCalled();
   });
@@ -81,7 +65,6 @@ describe("hydration", () => {
 
     await hydratePrefs();
     expect(readPref("wallpaper-storage")).toBe('{"state":{"wallpaper":"real"}}');
-    // …and refreshes the cache, so the next first paint is already right.
     expect(localStorage.getItem("wallpaper-storage")).toBe('{"state":{"wallpaper":"real"}}');
   });
 
@@ -114,8 +97,6 @@ describe("hydration", () => {
     const { hydratePrefs, readPref, prefsHydrated } = await freshModule();
 
     await expect(hydratePrefs()).resolves.toBeUndefined();
-    // A desktop that refused to render because it could not read a wallpaper
-    // would be a far worse failure than a wrong wallpaper.
     expect(readPref("wallpaper-storage")).toBe('{"state":{"wallpaper":"grid"}}');
     expect(prefsHydrated()).toBe(false);
   });
@@ -168,7 +149,6 @@ describe("writing through", () => {
     flushPrefs();
     expect(put).toHaveBeenCalledTimes(1);
 
-    // …and the pending set is cleared, so the debounce cannot send it twice.
     vi.advanceTimersByTime(500);
     expect(put).toHaveBeenCalledTimes(1);
   });
@@ -183,7 +163,6 @@ describe("writing through", () => {
     vi.useFakeTimers();
     const { prefsStorage, readPref } = await freshModule();
 
-    // Window layout is per-tab session state; it must never reach the server.
     prefsStorage.setItem("imbatranimos:window-layout", '[{"appId":"clock"}]');
     vi.advanceTimersByTime(500);
 
@@ -202,11 +181,6 @@ describe("writing through", () => {
   });
 });
 
-/**
- * The dotfile write durability work — durability. The old flush cleared the batch BEFORE the request
- * and swallowed the rejection, so one blip lost the write forever while the
- * localStorage mirror went on showing it as applied.
- */
 describe("a flush that fails", () => {
   const flushMicrotasks = () => new Promise((r) => setTimeout(r, 0));
 
@@ -218,7 +192,6 @@ describe("a flush that fails", () => {
     flushPrefs();
     await flushMicrotasks();
     expect(put).toHaveBeenCalledTimes(1);
-    // Still ours: the server never confirmed it.
     expect(pendingPrefsForTest()).toEqual({ "wallpaper-storage": '{"w":1}' });
 
     put.mockResolvedValueOnce({ data: { written: 1, updatedAt: {} } });
@@ -239,7 +212,6 @@ describe("a flush that fails", () => {
 
     prefsStorage.setItem("wallpaper-storage", '{"w":1}');
     flushPrefs();
-    // The user changes it again while the first PUT is still in the air.
     prefsStorage.setItem("wallpaper-storage", '{"w":2}');
     reject({ response: { status: 500 } });
     await flushMicrotasks();
@@ -260,7 +232,6 @@ describe("a flush that fails", () => {
 
   it("a refused save says so once, at once (no late import)", async () => {
     const { prefsStorage, flushPrefs } = await freshModule();
-    // The same module registry prefs.ts just loaded into.
     const { useNotificationStore } = await import("../shared/store/notificationStore");
     useNotificationStore.setState({ notifications: [], toasts: [] });
     put.mockRejectedValueOnce({ response: { status: 422 } });
@@ -283,7 +254,6 @@ describe("a flush that fails", () => {
     expect(pendingPrefsForTest()).toEqual({ "wallpaper-storage": '{"w":1}' });
     expect(prefsWaitingForAuth()).toBe(true);
 
-    // Re-auth: AuthGate calls flushPrefs on the authenticated transition.
     put.mockResolvedValueOnce({ data: { written: 1, updatedAt: {} } });
     flushPrefs();
     await flushMicrotasks();
@@ -302,12 +272,11 @@ describe("a flush that fails", () => {
 
     prefsStorage.setItem("wallpaper-storage", '{"w":1}');
     flushPrefs();
-    flushPrefs(); // while the first is still in flight
+    flushPrefs();
     expect(put).toHaveBeenCalledTimes(1);
 
     resolve({ data: { written: 1, updatedAt: {} } });
     await flushMicrotasks();
-    // Nothing left to send, so the queued follow-up is a no-op.
     expect(put).toHaveBeenCalledTimes(1);
   });
 });

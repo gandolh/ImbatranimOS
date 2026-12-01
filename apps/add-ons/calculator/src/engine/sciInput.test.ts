@@ -43,7 +43,6 @@ describe("insert", () => {
 
 describe("backspace", () => {
   it("deletes a function name whole", () => {
-    // Dropping one character leaves `si(`, which looks fine and fails at `=`.
     expect(displayExpr(backspace(typeIn(["sin("])))).toBe("0");
     expect(displayExpr(backspace(typeIn(["2", "+", "sqrt("])))).toBe("2+");
   });
@@ -66,7 +65,6 @@ describe("openParens and normalizeForEval", () => {
   });
 
   it("closes what the user left open", () => {
-    // `sin(30` then `=` is a request, not a mistake.
     expect(normalizeForEval("sin(30")).toBe("sin(30)");
     expect(normalizeForEval("2*(3+(4")).toBe("2*(3+(4))");
   });

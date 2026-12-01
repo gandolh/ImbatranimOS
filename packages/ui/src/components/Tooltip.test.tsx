@@ -25,8 +25,6 @@ const popup = () => document.body.querySelector('[role="tooltip"], [data-side]')
 const button = () => container.querySelector("button") as HTMLButtonElement;
 const pointer = (el: Element, type: "pointerenter" | "pointerleave", pointerType = "mouse") => {
   act(() => {
-    // jsdom has no PointerEvent: a MouseEvent carrying pointerType is what React reads. React makes onPointerEnter
-    // and onPointerLeave from `pointerover` and `pointerout` with the other side outside the element.
     const native = type === "pointerenter" ? "pointerover" : "pointerout";
     const event = new MouseEvent(native, { bubbles: true, relatedTarget: document.body });
     Object.defineProperty(event, "pointerType", { value: pointerType });

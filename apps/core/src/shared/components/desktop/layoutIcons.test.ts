@@ -14,7 +14,6 @@ import {
 const STRIDE = ICON_HEIGHT + GRID_GAP;
 const ids = (n: number) => Array.from({ length: n }, (_, i) => `app-${i}`);
 
-/** Every icon must sit inside the usable area and never share a cell. */
 function assertSane(out: Record<string, { x: number; y: number }>, viewport: { width: number; height: number }) {
   const seen = new Set<string>();
   for (const [id, p] of Object.entries(out)) {
@@ -29,8 +28,6 @@ function assertSane(out: Record<string, { x: number; y: number }>, viewport: { w
 
 describe("layoutIcons", () => {
   it("derives rows from the viewport height instead of a fixed 8", () => {
-    // The old code hardcoded 8 rows, needing 8*96=768px. A short desktop has
-    // nowhere near that, and the overflow was clipped away with the apps in it.
     const short = layoutIcons(ids(23), {}, { width: 1280, height: 533 });
     const tall = layoutIcons(ids(23), {}, { width: 1440, height: 856 });
 
@@ -51,7 +48,6 @@ describe("layoutIcons", () => {
   });
 
   it("places nothing on top of a pinned icon", () => {
-    // Pin the cell an auto icon would otherwise take (col 0, row 1).
     const pinned = { pinnedApp: { x: PADDING, y: PADDING + STRIDE } };
     const out = layoutIcons(ids(6), pinned, { width: 1280, height: 533 });
 
@@ -63,11 +59,8 @@ describe("layoutIcons", () => {
   });
 
   it("lays out only the ids it is given", () => {
-    // `settings` used to consume an index while never being rendered, which
-    // left a permanent hole in the grid.
     const out = layoutIcons(["a", "b", "c"], {}, { width: 1280, height: 533 });
     expect(Object.keys(out).sort()).toEqual(["a", "b", "c"]);
-    // Consecutive ids occupy consecutive rows — no gap.
     expect(out.b.y - out.a.y).toBe(STRIDE);
     expect(out.c.y - out.b.y).toBe(STRIDE);
   });
@@ -75,8 +68,6 @@ describe("layoutIcons", () => {
   it("survives a viewport too short for even one row", () => {
     const out = layoutIcons(ids(3), {}, { width: 400, height: 10 });
     expect(Object.keys(out)).toHaveLength(3);
-    // One row minimum, so each icon goes into its own column rather than
-    // stacking invisibly on top of the previous one.
     expect(new Set(Object.values(out).map((p) => p.x)).size).toBe(3);
   });
 
@@ -90,7 +81,6 @@ describe("layoutIcons", () => {
     const TALL = { width: 1440, height: 856 };
     const SHORT = { width: 1440, height: 456 };
 
-    /** Lay out, then draw the pinned icons clamped, the way Desktop does. */
     function drawn(n: number, pinned: Record<string, Point>, viewport: typeof TALL) {
       const out: Record<string, Point> = { ...layoutIcons(ids(n), pinned, viewport) };
       for (const [id, p] of Object.entries(pinned)) out[id] = clampToDesktop(p, viewport);
@@ -109,9 +99,6 @@ describe("layoutIcons", () => {
     }
 
     it("keeps auto icons off a pinned icon that sits between grid cells", () => {
-      // Measured in the browser: Paint dropped at 64,70 covers cells (0,0),
-      // (1,0), (0,1) and (1,1). Only (1,1) used to be marked taken, so three
-      // auto icons were laid on top of it.
       const pinned = { "app-3": { x: 64, y: 70 } };
       expect(overlapping(drawn(29, pinned, TALL))).toEqual([]);
       expect(overlapping(drawn(29, pinned, SHORT))).toEqual([]);
@@ -131,7 +118,6 @@ describe("layoutIcons", () => {
     });
 
     it("clamps a pinned icon the shrunken desktop no longer contains", () => {
-      // Pinned near the bottom of a tall desktop: y 700 is below a 456px one.
       const pinned = { "app-2": { x: 16, y: 700 } };
       const out = drawn(29, pinned, SHORT);
       expect(out["app-2"]).toEqual({ x: 16, y: SHORT.height - ICON_HEIGHT });
@@ -178,7 +164,6 @@ describe("layoutIcons on a phone", () => {
   });
 });
 
-/** Pairs of icons whose footprints intersect. */
 function overlappingPairs(out: Record<string, Point>): string[] {
   const entries = Object.entries(out);
   return entries.flatMap(([a, pa], i) =>
@@ -189,7 +174,6 @@ function overlappingPairs(out: Record<string, Point>): string[] {
   );
 }
 
-/** Every icon's whole footprint lies inside the desktop. */
 function assertInside(out: Record<string, Point>, viewport: { width: number; height: number }) {
   for (const [id, p] of Object.entries(out)) {
     expect(p.x, `${id} left`).toBeGreaterThanOrEqual(0);

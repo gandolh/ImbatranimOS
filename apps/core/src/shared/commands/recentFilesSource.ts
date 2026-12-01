@@ -7,7 +7,6 @@ import type { CommandSource, CommandItem } from "./CommandSourcesRegistry";
 
 const GROUP = "Recent files";
 
-/** `recent:<root>:<appId>:<path>` — root/appId never contain ':', path is the tail. */
 function encodeId(root: string, appId: string, path: string): string {
   return `recent:${root}:${appId}:${path}`;
 }
@@ -52,7 +51,6 @@ export const recentFilesSource: CommandSource = {
           group: GROUP,
         }));
     } catch {
-      // A failing source is skipped — matches searchAllSources' contract.
       return [];
     }
   },

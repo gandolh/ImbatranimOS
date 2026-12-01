@@ -35,7 +35,6 @@ describe("runStep", () => {
 
   it("kills the whole process group at the deadline", async () => {
     const started = Date.now();
-    // A child that would outlive its parent if only the parent were killed.
     const r = await runStep(["sh", "-c", "sleep 30 & sleep 30"], {
       cwd: process.cwd(),
       env,

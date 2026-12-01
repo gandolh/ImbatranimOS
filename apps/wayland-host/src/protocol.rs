@@ -1,17 +1,9 @@
-//! The framed protocol between the backend and the host, over the control
-//! socket. PROTOCOL.md is the description both sides follow; the fixtures in
-//! `protocol-fixtures/` are encoded here and decoded by the backend's tests.
-
 use serde::{Deserialize, Serialize};
 
-/// Every message: `u32` little-endian length of what follows, then a kind
-/// byte, then the payload.
 pub const KIND_JSON: u8 = 1;
 pub const KIND_FRAME: u8 = 2;
-/// A session's sound: one Opus packet.
 pub const KIND_AUDIO: u8 = 3;
 
-/// Refuse anything larger: a full 4K frame deflated is far below this.
 pub const MAX_MESSAGE: usize = 64 * 1024 * 1024;
 
 pub const PROTOCOL_VERSION: u32 = 10;
@@ -20,41 +12,25 @@ pub const PROTOCOL_VERSION: u32 = 10;
 /// caps surrounding text there, under the Wayland message size.
 pub const MAX_TEXT_INPUT_BYTES: usize = 4000;
 
-/// Pixel encodings of a frame's rectangles.
 pub const ENC_DEFLATE_RGBA: u8 = 1;
 pub const ENC_WEBP_LOSSLESS: u8 = 2;
-/// A JPEG: a large region that changes on most frames (a video), sent lossy.
 pub const ENC_JPEG: u8 = 3;
-/// The same region as one frame of the window's VP8 stream, for a tab that
-/// said on connect it decodes VP8: a keyframe when the stream starts, else a
-/// delta from the stream's last frame.
 pub const ENC_VP8: u8 = 4;
-/// Pixels the tab already has, moved: the rectangle is where they go, the
-/// data where they come from (`x`, `y` as two u32), in the window's image
-/// before this frame. Only for a tab whose `codecs` holds `copy`.
 pub const ENC_COPY: u8 = 5;
 
-/// Backend to host.
 #[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum Inbound {
-    /// A desktop session (one tab) wants Linux apps: listen on its socket.
-    /// `ratio` is the tab's `devicePixelRatio`; the output's scale is its
-    /// ceiling (`pixels::output_scale`).
     SessionOpen {
         session: String,
         width: u32,
         height: u32,
         #[serde(default = "one")]
         ratio: f64,
-        /// The video codecs the tab decodes (`vp8`); none means JPEG.
         #[serde(default)]
         codecs: Vec<String>,
     },
-    /// The tab went away: disconnect its clients and remove its socket.
     SessionClose { session: String },
-    /// The tab's viewport changed size, or its `devicePixelRatio` changed
-    /// (another screen, a page zoom); the session's output follows it.
     Output {
         session: String,
         width: u32,
@@ -62,28 +38,20 @@ pub enum Inbound {
         #[serde(default = "one")]
         ratio: f64,
     },
-    /// The backend has passed a frame to the WebSocket and the socket has
-    /// room again: the toplevel may send its next one.
     FrameAck { session: String, toplevel: u32 },
-    /// Keyboard focus moved to this toplevel's OS window, or (None) to a
-    /// window that isn't a Linux app's.
     Focus { session: String, toplevel: Option<u32> },
-    /// The pointer is over a toplevel, at surface coordinates.
     PointerMotion {
         session: String,
         toplevel: u32,
         x: f64,
         y: f64,
     },
-    /// A Linux button code (BTN_LEFT is 0x110).
     PointerButton {
         session: String,
         toplevel: u32,
         button: u32,
         pressed: bool,
     },
-    /// Scrolling, in surface pixels, plus wheel steps in 120ths of a notch
-    /// when it came from a wheel.
     PointerAxis {
         session: String,
         toplevel: u32,
@@ -93,15 +61,12 @@ pub enum Inbound {
         v120y: i32,
         wheel: bool,
     },
-    /// The pointer left the session's Linux windows.
     PointerLeave { session: String },
-    /// A key, as a Linux (evdev) key code.
     Key {
         session: String,
         keycode: u32,
         pressed: bool,
     },
-    /// The OS window's size and state changed: tell the app.
     Configure {
         session: String,
         toplevel: u32,
@@ -109,55 +74,29 @@ pub enum Inbound {
         height: u32,
         maximized: bool,
     },
-    /// The OS window's close button: ask the app to close.
     Close { session: String, toplevel: u32 },
-    /// The OS window moved or resized: its toplevel's window geometry now
-    /// starts here on the output. Popups are kept on the output from it.
     Position {
         session: String,
         toplevel: u32,
         x: i32,
         y: i32,
     },
-    /// The owner pressed outside every Linux window: the keyboard leaves the
-    /// session's apps (they close the menus they track themselves) and popups
-    /// holding a grab close, until the next press in a Linux window or focus
-    /// change.
     PressOutside { session: String },
-    /// A tab took the session back after a reload: announce every window
-    /// again and send each one whole. `codecs` as in `SessionOpen`, for the
-    /// tab that took it.
     Resync {
         session: String,
         #[serde(default)]
         codecs: Vec<String>,
     },
-    /// The tab lost the toplevel's video decoder: start its stream again
-    /// from a keyframe.
     Keyframe { session: String, toplevel: u32 },
-    /// The backend froze (or woke) the session's apps under the cover
-    /// screen: no frames and no frame callbacks meanwhile, everything
-    /// redrawn after.
     Freeze { session: String, frozen: bool },
-    /// The tab was hidden or shown again: a hidden session gets no frames
-    /// and its apps no frame callbacks.
     Visibility { session: String, visible: bool },
-    /// The toplevel's OS window was minimized (or shown): the same, for it
-    /// and its popups.
     ToplevelVisible {
         session: String,
         toplevel: u32,
         visible: bool,
     },
-    /// The keyboard layout chosen in Settings → Linux apps, by its id (see
-    /// `session::KEYBOARD_LAYOUTS`): the session's apps get its keymap.
     KeyboardLayout { session: String, layout: String },
-    /// The tab read its clipboard for a paste key in a Linux window: offer
-    /// this text as the session's selection. The key follows.
     Clipboard { session: String, text: String },
-    /// The tab's hidden input changed the text of the field with text-input
-    /// focus, in `toplevel`: delete around the cursor, commit text, and show
-    /// a preedit, each when present. The app gets them with one `done`.
     TextEdit {
         session: String,
         toplevel: u32,
@@ -170,9 +109,6 @@ pub enum Inbound {
     },
 }
 
-/// Text being composed, shown in the field (the app underlines it) until it
-/// is committed or replaced. The cursor's begin and end are byte offsets in
-/// `text`, -1 to hide it; left out, it sits at the end.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]
 pub struct TextPreedit {
     pub text: String,
@@ -182,29 +118,23 @@ pub struct TextPreedit {
     pub cursor_end: Option<i32>,
 }
 
-/// Bytes to delete before and after the cursor (outside the selection).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
 pub struct TextDelete {
     pub before: u32,
     pub after: u32,
 }
 
-/// A ratio the backend left out: a scale-1 screen.
 fn one() -> f64 {
     1.0
 }
 
-/// How a toplevel's title bar is drawn.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Decorations {
-    /// The app asked the display to draw it: the OS title bar.
     Server,
-    /// The app draws its own: the OS window is a frame only.
     Client,
 }
 
-/// The part of a toplevel's image that is the window (without shadows).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
 pub struct Geometry {
     pub x: i32,
@@ -213,67 +143,45 @@ pub struct Geometry {
     pub height: u32,
 }
 
-/// What a toplevel is, as the backend and the tab see it.
 #[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
 pub struct ToplevelInfo {
     pub toplevel: u32,
     pub title: String,
     pub app_id: String,
-    /// The image's size, in surface coordinates (CSS pixels in the tab).
     pub width: u32,
     pub height: u32,
-    /// Image pixels per surface coordinate: a frame is `width × scale` by
-    /// `height × scale` pixels. 1 unless the app draws for a HiDPI output.
     pub scale: u32,
     pub geometry: Geometry,
     pub decorations: Decorations,
-    /// The app's limits on its window geometry; 0 means none.
     pub min_width: u32,
     pub min_height: u32,
     pub max_width: u32,
     pub max_height: u32,
 }
 
-/// What a popup is, as the backend and the tab see it. Its id shares the
-/// toplevels' id space: frames and input name it the same way.
 #[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
 pub struct PopupInfo {
     pub popup: u32,
-    /// The toplevel or popup it opened from.
     pub parent: u32,
-    /// Its window geometry's top-left, relative to the parent's window
-    /// geometry, after it was kept on the output.
     pub x: i32,
     pub y: i32,
-    /// The image's size, in surface coordinates.
     pub width: u32,
     pub height: u32,
-    /// Image pixels per surface coordinate, as for a toplevel.
     pub scale: u32,
-    /// The part of the image that is the popup (without shadows).
     pub geometry: Geometry,
-    /// It holds an explicit grab: it has the keyboard, and a press outside
-    /// its app closes it.
     pub grab: bool,
 }
 
-/// A cursor an app drew itself (a cursor surface), for the tab to show as a
-/// CSS cursor.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]
 pub struct CursorImage {
-    /// A PNG of the image, straight alpha, in base64.
     pub png: String,
-    /// Its size in image pixels, at most `cursor::MAX_CURSOR_SIZE` each way.
     pub width: u32,
     pub height: u32,
-    /// Image pixels per CSS pixel: the scale the app drew it at.
     pub scale: u32,
-    /// The hotspot in CSS pixels from the image's top-left, inside it.
     pub hotspot_x: u32,
     pub hotspot_y: u32,
 }
 
-/// A rectangle in surface coordinates that may sit partly outside them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
 pub struct TextRect {
     pub x: i32,
@@ -282,36 +190,20 @@ pub struct TextRect {
     pub height: i32,
 }
 
-/// The text field with text-input focus, as its app last committed it.
 #[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
 pub struct TextInputInfo {
-    /// The toplevel the field is in (a field in a popup names the popup's
-    /// toplevel, and its rectangle is moved into the toplevel's coordinates).
     pub toplevel: u32,
-    /// The app wants text: a field has focus. When false, the rest is empty.
     pub enabled: bool,
-    /// The field's purpose, by its text-input-v3 name: `normal`, `email`,
-    /// `url`, `phone`, `number`, `digits`, `password`, `pin`, `terminal`...
     pub purpose: String,
-    /// Its content hints, by name: `multiline`, `sensitive_data`,
-    /// `hidden_text`, `auto_capitalization`, `spellcheck`...
     pub hints: Vec<String>,
-    /// The text around the cursor, without any preedit, or None when the app
-    /// doesn't say. At most a text-input-v3 message's worth.
     pub text: Option<String>,
-    /// The cursor and the selection's anchor, as byte offsets in `text`.
     pub cursor: u32,
     pub anchor: u32,
-    /// The cursor's rectangle in the toplevel's surface coordinates, if the
-    /// app gave one.
     pub rect: Option<TextRect>,
-    /// What changed the text last: `input_method` (the tab's edits) or
-    /// `other` (the owner tapped elsewhere, the app changed it).
     pub cause: String,
 }
 
 impl TextInputInfo {
-    /// The field in `toplevel` lost text-input focus, or its app disabled it.
     pub fn disabled(toplevel: u32) -> TextInputInfo {
         TextInputInfo {
             toplevel,
@@ -327,7 +219,6 @@ impl TextInputInfo {
     }
 }
 
-/// Host to backend (JSON kind). Frames travel as [`KIND_FRAME`].
 #[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum Outbound {
@@ -337,8 +228,6 @@ pub enum Outbound {
     SessionReady {
         session: String,
         display: String,
-        /// The X display the session reserved for X11 apps (`DISPLAY=:<n>`),
-        /// or None when it has none. Xwayland starts on its first client.
         x11_display: Option<u32>,
     },
     SessionFailed {
@@ -373,25 +262,16 @@ pub enum Outbound {
         session: String,
         popup: u32,
     },
-    /// The processes connected to the session's socket, by pid (from
-    /// `SO_PEERCRED`), whenever one connects or goes.
     Clients {
         session: String,
         pids: Vec<u32>,
     },
-    /// The cursor the app asked for, as a CSS cursor name, with the image
-    /// when it drew its own (`name` is then `default`, the tab's fallback).
     Cursor {
         session: String,
         name: String,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         image: Option<CursorImage>,
     },
-    /// The app asked the window manager for something: `move` and `resize`
-    /// (with `edges`) start the OS window's own drag; `maximize`,
-    /// `unmaximize`, `minimize`, `fullscreen` and `unfullscreen` map to its
-    /// actions; `attention` (an activation request, or an X11 urgency hint
-    /// turning on) marks its taskbar button and raises nothing.
     Request {
         session: String,
         toplevel: u32,
@@ -399,13 +279,10 @@ pub enum Outbound {
         #[serde(skip_serializing_if = "Option::is_none")]
         edges: Option<String>,
     },
-    /// An app copied text: the tab writes it to its clipboard.
     Clipboard {
         session: String,
         text: String,
     },
-    /// The text field with text-input focus changed: after a commit by its
-    /// app that changed what the tab knows, or when focus moved.
     TextInput {
         session: String,
         #[serde(flatten)]
@@ -413,7 +290,6 @@ pub enum Outbound {
     },
 }
 
-/// A rectangle in buffer pixels.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Rect {
     pub x: u32,
@@ -422,7 +298,6 @@ pub struct Rect {
     pub h: u32,
 }
 
-/// One encoded rectangle of a frame.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct EncodedRect {
     pub rect: Rect,
@@ -430,7 +305,6 @@ pub struct EncodedRect {
     pub data: Vec<u8>,
 }
 
-/// A session id: what names the socket, so it must be safe in a file name.
 pub fn valid_session_id(id: &str) -> bool {
     (16..=64).contains(&id.len())
         && id
@@ -445,7 +319,6 @@ fn push_message(out: &mut Vec<u8>, kind: u8, payload: &[u8]) {
     out.extend_from_slice(payload);
 }
 
-/// Encode a JSON message, framed.
 pub fn encode_json(msg: &Outbound) -> Vec<u8> {
     let json = serde_json::to_vec(msg).expect("outbound messages serialize");
     let mut out = Vec::with_capacity(json.len() + 5);
@@ -453,8 +326,6 @@ pub fn encode_json(msg: &Outbound) -> Vec<u8> {
     out
 }
 
-/// The part of a frame message the backend forwards to the WebSocket after
-/// its own kind byte: toplevel, window size, then the rectangles.
 pub fn encode_frame_body(toplevel: u32, width: u32, height: u32, rects: &[EncodedRect]) -> Vec<u8> {
     let size: usize = 14 + rects.iter().map(|r| 21 + r.data.len()).sum::<usize>();
     let mut body = Vec::with_capacity(size);
@@ -475,15 +346,10 @@ pub fn encode_frame_body(toplevel: u32, width: u32, height: u32, rects: &[Encode
     body
 }
 
-/// Encode a frame message, framed: the session id (one length byte, then the
-/// id) and the body from [`encode_frame_body`].
 pub fn encode_frame(session: &str, body: &[u8]) -> Vec<u8> {
     encode_for_session(KIND_FRAME, session, body)
 }
 
-/// Encode a sound message, framed like a frame: the session id, then the
-/// body (the packet's sequence number, `u32`, and the Opus packet), which the
-/// backend forwards to the WebSocket after its own kind byte.
 pub fn encode_audio(session: &str, body: &[u8]) -> Vec<u8> {
     encode_for_session(KIND_AUDIO, session, body)
 }
@@ -508,7 +374,6 @@ pub enum DecodeError {
     BadJson(String),
 }
 
-/// Reads framed messages out of a byte stream as they arrive.
 #[derive(Default)]
 pub struct Decoder {
     buf: Vec<u8>,
@@ -519,8 +384,6 @@ impl Decoder {
         self.buf.extend_from_slice(bytes);
     }
 
-    /// The next complete inbound message, if one has fully arrived. Only JSON
-    /// travels backend to host.
     pub fn next_inbound(&mut self) -> Result<Option<Inbound>, DecodeError> {
         if self.buf.len() < 4 {
             return Ok(None);
@@ -822,7 +685,6 @@ mod tests {
                 session: "abcdefghijklmnop".into(),
                 width: 1280,
                 height: 720,
-                // Left out: a scale-1 screen, and a tab that decodes no video.
                 ratio: 1.0,
                 codecs: vec![],
             }))
@@ -849,8 +711,6 @@ mod tests {
         assert_eq!(d.next_inbound(), Err(DecodeError::UnknownKind(9)));
     }
 
-    /// The backend's tests decode these same bytes; a change to the layout
-    /// fails one side or the other until both and PROTOCOL.md agree.
     #[test]
     fn fixtures_match_the_encoder() {
         let cases = [

@@ -1,17 +1,7 @@
-/**
- * Desktop entries (`.desktop` files), the way every Linux app says what to
- * show in a menu and how to start it. Only what a Start entry needs is read:
- * the `[Desktop Entry]` group, with its localized keys (`Name[ro]`), and the
- * `[Desktop Action <id>]` groups its `Actions` key lists.
- * Spec: https://specifications.freedesktop.org/desktop-entry-spec/latest/
- */
-
 import { pathToFileURL } from "url";
 
-/** A key's localized values, by locale as the file writes it (`ro`, `pt_BR`, `sr@latin`). */
 export type Localized = Record<string, string>;
 
-/** A desktop action: another way to start the app, such as Firefox's New Window. */
 export interface DesktopAction {
   id: string;
   name: string;
@@ -26,41 +16,30 @@ export interface DesktopEntry {
   genericNames: Localized;
   comment: string;
   comments: Localized;
-  /** An icon name, or an absolute path. */
   icon: string;
-  /** The `Exec` line, unescaped as a string value; {@link execArgv} splits it. */
   exec: string;
-  /** The `MimeType` key's types, lowercased, as the entry lists them. */
   mimeTypes: string[];
-  /** The actions `Actions` lists that have a group with a `Name` and an `Exec`, in its order. */
   actions: DesktopAction[];
 }
 
 /** An action's identifier, as the spec allows them: letters, digits and `-`. */
 const ACTION_ID = /^[A-Za-z0-9-]+$/;
 
-/** One group's keys: plain values, and localized ones by key and locale. */
 interface Group {
   plain: Map<string, string>;
   localized: Map<string, Localized>;
 }
 
-/**
- * A locale as a key's brackets give it, `lang_COUNTRY.ENCODING@MODIFIER`,
- * without the encoding, which matching ignores.
- */
 function keyLocale(raw: string): string {
   return raw.replace(/\.[^@]*/, "");
 }
 
-/** Unescape a string value: `\s`, `\n`, `\t`, `\r` and `\\`. */
 function unescapeValue(v: string): string {
   return v.replace(/\\([sntr\\])/g, (_, c: string) =>
     c === "s" ? " " : c === "n" ? "\n" : c === "t" ? "\t" : c === "r" ? "\r" : "\\",
   );
 }
 
-/** Split a file into its groups, by header. Only the first value of a key counts. */
 function groups(text: string): Map<string, Group> {
   const out = new Map<string, Group>();
   let current: Group | null = null;
@@ -94,10 +73,6 @@ function groups(text: string): Map<string, Group> {
   return out;
 }
 
-/**
- * The entry, if it is one to show: `Type=Application` with a `Name` and an
- * `Exec`, and neither `NoDisplay=true` nor `Hidden=true`.
- */
 export function parseDesktopEntry(text: string): DesktopEntry | null {
   const all = groups(text);
   const entry = all.get("Desktop Entry");
@@ -150,10 +125,6 @@ const SCRIPT_MODIFIERS: Record<string, string> = {
   cyrl: "cyrillic",
 };
 
-/**
- * A browser language tag (`ro-RO`, `sr-Latn-RS`) as the spec's locale parts.
- * Null when it isn't one.
- */
 function posixParts(tag: string): { lang: string; country?: string; modifier?: string } | null {
   const parts = tag.split(/[-_]/);
   const lang = parts[0]?.toLowerCase();
@@ -167,13 +138,6 @@ function posixParts(tag: string): { lang: string; country?: string; modifier?: s
   return { lang, country, modifier };
 }
 
-/**
- * The value for the first of `languages` (the browser's, in its order) that
- * the file has, matched the way the Desktop Entry spec matches one locale:
- * `lang_COUNTRY@MODIFIER`, then `lang_COUNTRY`, then `lang@MODIFIER`, then
- * `lang`. The plain value when none matches. The OS has no language setting
- * of its own; the browser's is the user's.
- */
 export function pickLocalized(plain: string, values: Localized, languages: readonly string[]): string {
   for (const tag of languages) {
     const p = posixParts(tag);
@@ -191,9 +155,7 @@ export function pickLocalized(plain: string, values: Localized, languages: reado
   return plain;
 }
 
-/** Whether an `Exec` value has a field code that takes a file: `%f`, `%F`, `%u` or `%U`. */
 export function execTakesFile(exec: string): boolean {
-  // `%%` is a literal percent sign, so it is read as a pair.
   return /%[fFuU]/.test(exec.replace(/%%/g, ""));
 }
 
@@ -211,7 +173,6 @@ export function execArgv(exec: string, file?: string): string[] | null {
   let cur = "";
   let started = false;
   let quoted = false;
-  // The program must be written out, not come from a field code.
   let programFromCode = false;
   for (let i = 0; i < exec.length; i++) {
     const c = exec[i];
@@ -246,7 +207,6 @@ export function execArgv(exec: string, file?: string): string[] | null {
         started = true;
         if (args.length === 0) programFromCode = true;
       }
-      // Every other field code expands to nothing here.
     } else {
       cur += c;
       started = true;

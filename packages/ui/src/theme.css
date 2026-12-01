@@ -1,21 +1,4 @@
-/*
- * The desktop's design tokens (moved here from apps/core/src/index.css,
- * no value changed). They live in the kit because a marketplace kit app builds
- * its utilities against these names and resolves them to the desktop's CSS
- * variables at runtime: an outside repo snapshots this file with the rest of
- * packages/ui/src.
- *
- * `static`: every token below is emitted as a CSS variable whether or not the
- * desktop's own classes use it. A kit app's stylesheet may reference a token
- * the desktop never does, and that variable must still exist.
- *
- * The values point at runtime variables the desktop's index.css sets: --k-*
- * per theme and mode ([data-os-theme] and [data-theme] on <html>), the strong
- * accent --accent / --accent-on and the soft one --accent-soft /
- * --accent-soft-on. In Classic the strong and soft pairs are the same colour.
- */
 @theme static {
-  /* Surfaces + text — resolved from the active theme block (index.css) */
   --color-surface: var(--k-surface);
   --color-surface-dim: var(--k-surface-dim);
   --color-surface-bright: var(--k-surface-bright);
@@ -33,12 +16,8 @@
   --color-background: var(--k-surface);
   --color-on-background: var(--k-on-surface);
   --color-surface-variant: var(--k-surface-container-high);
-  /* The ground under an app's page, slide or sheet: surface-container in
-     light and surface-container-lowest in dark, so the panels around it read
-     one step up in both modes (2026-11-13, for imbatranim-apps). */
   --color-desk: var(--k-desk);
 
-  /* Accent — the single parameterized identity color */
   --color-surface-tint: var(--accent);
   --color-primary: var(--accent);
   --color-on-primary: var(--accent-on);
@@ -47,7 +26,6 @@
   --color-inverse-primary: var(--accent);
   --color-heritage: var(--accent);
 
-  /* Secondary / tertiary collapse to neutral — the palette is B&W + one accent */
   --color-secondary: var(--k-on-surface-variant);
   --color-on-secondary: var(--k-surface);
   --color-secondary-container: var(--k-surface-container-high);
@@ -57,23 +35,15 @@
   --color-tertiary-container: var(--k-surface-container-high);
   --color-on-tertiary-container: var(--k-on-surface);
 
-  /* Error stays a restrained functional red (usability > purity) */
   --color-error: var(--k-error);
   --color-on-error: var(--k-on-error);
   --color-error-container: var(--k-error-container);
   --color-on-error-container: var(--k-on-error-container);
 
-  /* Fonts — the UI font follows the theme (Figtree in Apricot, Space Grotesk
-     in Classic, set per token block in index.css); Inter is the content font.
-     The display face (Solway 700 in Apricot, Space Grotesk in Classic) is for
-     the wordmark, Start's letter heads and page titles. */
   --font-ui: var(--k-font-ui);
   --font-display: var(--k-font-display);
   --font-content: "Inter", ui-sans-serif, system-ui, sans-serif;
 
-  /* Corners — per theme (index.css): Apricot's soft radii, 0 in Classic.
-     Only these six; numeric rounded-* classes are not used. `small` is for
-     boxes too small for the control radius (checkboxes, swatches, key caps). */
   --radius-window: var(--k-radius-window);
   --radius-menu: var(--k-radius-menu);
   --radius-control: var(--k-radius-control);
@@ -81,13 +51,8 @@
   --radius-tile: var(--k-radius-tile);
   --radius-small: var(--k-radius-small);
 
-  /* Scrim behind a modal dialog (was bg-black/50) */
   --color-scrim: #00000080;
 
-  /* Layers. The literal z-[N] values this replaces, in the same order. A
-     window's own z-index grows past these, so a popup's Positioner carries one
-     of them. select sits above dialog so a Select opens in front of the
-     Dialog that holds it. */
   --z-index-palette-scrim: 900;
   --z-index-palette: 901;
   --z-index-popover: 1000;
@@ -102,12 +67,6 @@
   --z-index-menu: 10000;
   --z-index-switcher: 10001;
 
-  /* Type scale. The sizes the shell draws carry their line height
-     (2026-11-13): label 11/15, control 12/16, body 13/18, lead 15/18, index
-     16/20 (Start's letter heads), title 17/22, headline 24/30 (page titles).
-     A coarse pointer raises label, control and body one step (index.css).
-     nano, micro and tiny stay for the kit apps that use them; the shell draws
-     nothing under 11 px. */
   --text-nano: 8px;
   --text-micro: 9px;
   --text-tiny: 10px;
@@ -137,20 +96,14 @@
   --text-headline: 24px;
   --text-headline--line-height: 30px;
 
-  /* Spacing. The root is the browser's 16 px and the app's 13 px sits on
-     body, so one step is 13/16 of Tailwind's 0.25rem: p-2 stays 6.5 px. */
   --spacing: 0.203125rem;
 
-  /* Named spacing */
   --spacing-half: 4px;
   --spacing-base: 8px;
   --spacing-double: 16px;
   --spacing-window-padding: 12px;
   --spacing-container-gap: 8px;
 
-  /* imbatranim-apps' geometry (2026-11-13): the side panels' widths
-     (w-navigator, max-w-navigator-max and so on) and the bars' heights
-     (h-appbar, min-h-target). One value in both modes. */
   --container-navigator: 132px;
   --container-navigator-max: 220px;
   --container-inspector: 272px;

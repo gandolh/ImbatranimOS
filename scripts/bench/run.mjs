@@ -1,25 +1,14 @@
-// One runner for every measuring brief:
-//
-//   node scripts/bench/run.mjs <workload.mjs> [--warmups 2] [--runs 10]
-//
-// A workload module exports `name` and `run()`, which resolves with the milliseconds one run took (it
-// measures its own span), plus optional `setup()` and `teardown()`. The runner does the warmups, then the
-// runs, and prints the median and the 95th percentile with the machine and the CPU and memory cap beside
-// them; the result is also saved under <bench folder>/results/. A lock file refuses a second run while one
-// is going: two benchmarks on one machine measure each other.
 import { closeSync, existsSync, mkdirSync, openSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { benchDir } from "./lib.mjs";
 
-/** The nearest-rank percentile of ascending numbers, `p` from 0 to 1. */
 export function percentile(sorted, p) {
   if (sorted.length === 0) return 0;
   return sorted[Math.min(sorted.length - 1, Math.max(0, Math.ceil(p * sorted.length) - 1))];
 }
 
-/** Median and 95th percentile of `ms`, rounded to 0.1 ms. */
 export function summarize(ms) {
   const sorted = [...ms].sort((a, b) => a - b);
   const round = (v) => Math.round(v * 10) / 10;
@@ -34,7 +23,6 @@ function readOr(file, fallback) {
   }
 }
 
-/** The machine and the cap the numbers ran under, written beside them. */
 export function machine() {
   const cpus = os.cpus();
   return {
@@ -43,7 +31,6 @@ export function machine() {
     cpus: cpus.length,
     memoryGiB: Math.round((os.totalmem() / 1024 ** 3) * 10) / 10,
     node: process.version,
-    // cgroup v2: "max 100000" is no CPU cap, "100000 100000" one CPU; memory.max in bytes or "max".
     cpuMax: readOr("/sys/fs/cgroup/cpu.max", "unreadable"),
     memoryMax: readOr("/sys/fs/cgroup/memory.max", "unreadable"),
   };
@@ -59,13 +46,12 @@ function isAlive(pid) {
   }
 }
 
-/** Takes the lock, or throws if a live run holds it. */
 function lock(dir) {
   const file = path.join(dir, "run.lock");
   if (existsSync(file)) {
     const pid = Number(readOr(file, "0"));
     if (isAlive(pid)) throw new Error(`another benchmark is running (pid ${pid}); never run two at once`);
-    rmSync(file); // left by a run that died
+    rmSync(file);
   }
   closeSync(openSync(file, "wx"));
   writeFileSync(file, String(process.pid));

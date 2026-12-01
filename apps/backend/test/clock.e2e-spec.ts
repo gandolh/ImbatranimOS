@@ -1,4 +1,3 @@
-// In-memory DB so this e2e never touches real data.
 process.env.DB_PATH = ":memory:";
 
 import { Test, type TestingModule } from "@nestjs/testing";
@@ -17,8 +16,6 @@ describe("Clock (e2e) — persisted world clocks and alarms", () => {
   let cookie: string;
 
   beforeEach(async () => {
-    // A fresh app per test so the in-memory DB starts empty — the import
-    // endpoint's whole contract is "only into an empty table".
     const moduleFixture: TestingModule = await Test.createTestingModule({
       imports: [ConfigModule, DbModule, IdentityTestModule, ClockModule],
     }).compile();
@@ -57,8 +54,6 @@ describe("Clock (e2e) — persisted world clocks and alarms", () => {
         .expect(201);
       const body = created.body as WorldClock;
       expect(typeof body.id).toBe("number");
-      // camelCase, not the `time_zone` column name: the mapping happens in the
-      // service so no client has to know the schema.
       expect({ label: body.label, timeZone: body.timeZone }).toEqual({
         label: "Tokyo",
         timeZone: "Asia/Tokyo",
@@ -72,8 +67,6 @@ describe("Clock (e2e) — persisted world clocks and alarms", () => {
     });
 
     it("refuses a time zone this system does not know", async () => {
-      // The reason this is a 400 and not a shrug: a bogus zone stored here would
-      // throw inside Intl.DateTimeFormat on every render in the browser.
       await http
         .post("/api/clock/world-clocks")
         .set("Cookie", cookie)
@@ -96,7 +89,6 @@ describe("Clock (e2e) — persisted world clocks and alarms", () => {
       const res = await http.post("/api/clock/alarms").set("Cookie", cookie).send({ time: "07:00" }).expect(201);
       const alarm = res.body as Alarm;
       expect(typeof alarm.id).toBe("number");
-      // Enabled, no repeat, never fired, not snoozed — a plain one-shot alarm.
       expect({ ...alarm, id: 0 }).toEqual({
         id: 0,
         label: "",
@@ -143,7 +135,6 @@ describe("Clock (e2e) — persisted world clocks and alarms", () => {
         .expect(200);
       expect(snoozed.body).toMatchObject({ snoozedUntil: 1800000300000 });
 
-      // null must clear the snooze rather than being ignored as falsy.
       const cleared = await http
         .patch(`/api/clock/alarms/${id}`)
         .set("Cookie", cookie)
@@ -187,8 +178,6 @@ describe("Clock (e2e) — persisted world clocks and alarms", () => {
       expect(res.body).toEqual({ imported: true, worldClocks: 1, alarms: 2 });
 
       const alarms = await http.get("/api/clock/alarms").set("Cookie", cookie).expect(200);
-      // They rang every day before repeat existed; importing them as one-shots
-      // would silently change what the user had.
       expect((alarms.body as Alarm[]).map((a) => [a.time, a.days, a.enabled])).toEqual([
         ["07:00", "1111111", true],
         ["18:30", "1111111", false],
@@ -211,8 +200,6 @@ describe("Clock (e2e) — persisted world clocks and alarms", () => {
     it("does not import into a table that already has rows", async () => {
       await http.post("/api/clock/alarms").set("Cookie", cookie).send({ time: "05:00" }).expect(201);
       const res = await http.post("/api/clock/import").set("Cookie", cookie).send(payload).expect(201);
-      // The world clocks table was still empty, so that half went in; the alarms
-      // table was not, so it was left alone.
       expect(res.body).toEqual({ imported: true, worldClocks: 1, alarms: 0 });
       const alarms = await http.get("/api/clock/alarms").set("Cookie", cookie).expect(200);
       expect(alarms.body).toHaveLength(1);

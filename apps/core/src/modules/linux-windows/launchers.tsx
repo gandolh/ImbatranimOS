@@ -65,7 +65,6 @@ export function linuxLauncherActions(appId: string): LinuxAction[] {
   return launcherActions.get(appId) ?? [];
 }
 
-/** The browser's languages, the user's, for the backend to name entries in. */
 function languages(): string {
   const list = typeof navigator === "undefined" ? [] : (navigator.languages ?? [navigator.language]);
   return list.filter(Boolean).join(",");
@@ -93,7 +92,6 @@ function toAppConfig(l: LinuxLauncher): AppConfig {
     description: l.comment || "A Linux app",
     meta: ["Linux app"],
     icon: Icon,
-    // Never rendered: opening a launcher starts the program.
     component: () => null,
     multiInstance: true,
     defaultSize: { width: 800, height: 600 },

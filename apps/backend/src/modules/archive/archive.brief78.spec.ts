@@ -12,14 +12,6 @@ const tar = async (args: string[]): Promise<void> => {
   await execFileAsync("tar", args);
 };
 
-/**
- * Browsing, selective extraction and progress — against the REAL
- * filesystem and the REAL `tar`, like the module's existing spec.
- *
- * The point of these is the same as the originals: **a selection comes from the
- * client**, so it is a new way to reach the zip-slip machinery, and it must not
- * become a way around it.
- */
 describe("ArchiveService (list, selective extract, jobs)", () => {
   let files: FilesService;
   let service: ArchiveService;
@@ -41,7 +33,6 @@ describe("ArchiveService (list, selective extract, jobs)", () => {
     await fs.rm(outside, { recursive: true, force: true });
   });
 
-  /** Write a zip into the jail and return its root-relative path. */
   const writeZip = async (name: string, tree: Zippable): Promise<string> => {
     await fs.writeFile(join(jail, name), zipSync(tree));
     return name;
@@ -64,7 +55,6 @@ describe("ArchiveService (list, selective extract, jobs)", () => {
       expect(listing.entries.find((e) => e.name === "a.txt")?.size).toBe(5);
       expect(listing.entries.find((e) => e.name === "sub/b.txt")?.size).toBe(7);
       expect(listing.encrypted).toBe(false);
-      // Nothing was extracted — the whole point.
       expect(await fs.readdir(jail)).toEqual(before);
     });
 
@@ -82,8 +72,6 @@ describe("ArchiveService (list, selective extract, jobs)", () => {
     });
 
     it("REPORTS a traversal entry as refused instead of hiding it", async () => {
-      // A listing that silently dropped the dangerous entry would be a listing
-      // that lies about the file.
       const path = await writeZip("evil.zip", {
         "ok.txt": bytes("fine"),
         "../escaped.txt": bytes("nope"),
@@ -139,8 +127,6 @@ describe("ArchiveService (list, selective extract, jobs)", () => {
     });
 
     it("REFUSES a selected name the archive does not declare", async () => {
-      // A client inventing a path is the whole risk of a selection. It must not
-      // be handed to tar "just in case".
       const path = await writeZip("pick.zip", { "real.txt": bytes("x") });
       await expect(service.extract("home", path, "out", ["../../etc/passwd"])).rejects.toThrow(
         /does not contain an entry named/,
@@ -151,8 +137,6 @@ describe("ArchiveService (list, selective extract, jobs)", () => {
     });
 
     it("still refuses the WHOLE archive when a non-selected entry is dangerous", async () => {
-      // The selection must not become a way to sneak past the jail check by
-      // simply not selecting the bad entry.
       const path = await writeZip("mixed.zip", {
         "safe.txt": bytes("ok"),
         "../escaped.txt": bytes("nope"),
@@ -213,7 +197,6 @@ describe("ArchiveService (list, selective extract, jobs)", () => {
       const a = service.startExtractJob("home", path, "outA").id;
       const b = service.startExtractJob("home", path, "outB").id;
       expect(a).not.toBe(b);
-      // A UUID, so another request cannot enumerate someone else's result.
       expect(a).toMatch(/^[0-9a-f-]{36}$/);
       await settle(a);
       await settle(b);
@@ -251,9 +234,6 @@ describe("ArchiveService (list, selective extract, jobs)", () => {
     });
 
     it("READS a .tar.xz — the image can decompress it even though it cannot create one", async () => {
-      // Verified from Alpine's busybox config: FEATURE_SEAMLESS_XZ=y (read), but
-      // `# CONFIG_XZ is not set` (no xz applet to exec for create). This asserts
-      // the read half; the create half is refused by the DTO's format union.
       await fs.mkdir(join(jail, "src"), { recursive: true });
       await fs.writeFile(join(jail, "src", "a.txt"), "xz content");
       await tar(["-cJf", join(jail, "x.tar.xz"), "-C", jail, "src"]);
@@ -286,12 +266,10 @@ describe("archive pure helpers", () => {
     });
 
     it("repairs invalid bytes and SAYS it repaired them", () => {
-      // A legacy CP437 name: 0xE9 is 'é' in CP437 but invalid alone in UTF-8.
       const bytes = new Uint8Array([0x63, 0x61, 0x66, 0xe9, 0x2e, 0x74, 0x78, 0x74]);
       const result = decodeEntryName(bytes, false);
       expect(result.repaired).toBe(true);
       expect(result.name).toContain("�");
-      // The repair cannot invent a traversal or a NUL.
       expect(result.name).not.toContain("..");
       expect(result.name).not.toContain("\0");
     });
@@ -306,7 +284,6 @@ describe("archive pure helpers", () => {
 
   describe("dosDateToIso", () => {
     it("converts a real DOS timestamp", () => {
-      // 2026-08-05 12:34:56 → date=((2026-1980)<<9)|(8<<5)|5, time=(12<<11)|(34<<5)|28
       const dosDate = ((2026 - 1980) << 9) | (8 << 5) | 5;
       const dosTime = (12 << 11) | (34 << 5) | 28;
       expect(dosDateToIso(dosDate, dosTime)).toBe("2026-08-05T12:34:56.000Z");
@@ -340,7 +317,6 @@ describe("archive pure helpers", () => {
     });
 
     it("keeps a filename containing spaces whole", () => {
-      // Parsing by column index would truncate this at the first space.
       const row = parseTarListLine("-rw-r--r-- 1000/1000 5 2026-08-05 12:34:56 dir/my long name.txt");
       expect(row.name).toBe("dir/my long name.txt");
     });

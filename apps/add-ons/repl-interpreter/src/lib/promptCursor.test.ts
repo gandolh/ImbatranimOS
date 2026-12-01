@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { arrowKeys, arrowsTo, type Cell, type CommandLine } from "./promptCursor";
 
-/** A row of `cols` cells from text; "界" and other wide characters take two cells, the second of width 0. */
 function row(text: string, cols = 10): Cell[] {
   const cells: Cell[] = [];
   for (const ch of text) {
@@ -14,7 +13,6 @@ function row(text: string, cols = 10): Cell[] {
 }
 
 describe("arrowsTo", () => {
-  // "$ " is the prompt; typing starts at column 2.
   const typed: CommandLine = { rows: [row("$ echo hi")], startCol: 2, cursor: { row: 0, col: 9 } };
 
   it("moves left to a click in the command, one per character", () => {
@@ -34,7 +32,6 @@ describe("arrowsTo", () => {
   });
 
   it("counts across a wrapped line", () => {
-    // "$ " then 12 characters on 10 columns: 8 on the first row, 4 on the second.
     const wrapped: CommandLine = {
       rows: [row("$ abcdefgh"), row("ijkl")],
       startCol: 2,
@@ -45,7 +42,6 @@ describe("arrowsTo", () => {
   });
 
   it("counts a wide character once, whichever half is clicked", () => {
-    // "a界b": the CJK character takes columns 3 and 4.
     const cjk: CommandLine = { rows: [row("$ a界b")], startCol: 2, cursor: { row: 0, col: 6 } };
     expect(arrowsTo(cjk, { row: 0, col: 3 })).toBe(-2);
     expect(arrowsTo(cjk, { row: 0, col: 4 })).toBe(-2);

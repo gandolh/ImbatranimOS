@@ -1,13 +1,7 @@
 import { recordedBuild } from "./recorded-build";
 
-/** No hook declared: what every row from before hooks reads as. */
 const NO_HOOKS = { background: false, commandSources: false };
 
-/**
- * What an installed row says its live build holds. The listing
- * reads this, not the descriptor, so editing a descriptor without a
- * reinstall cannot point an app at a file that was never built.
- */
 describe("recordedBuild", () => {
   it("reads a row with no entries as one app, served from its entry directory", () => {
     const r = recordedBuild({

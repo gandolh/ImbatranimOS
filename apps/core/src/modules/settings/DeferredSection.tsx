@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
-/** How far below (or above) the view a section starts mounting, so it is there before it scrolls in. */
 const AHEAD = "600px 0px";
 
 /**

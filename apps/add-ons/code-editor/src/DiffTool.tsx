@@ -18,63 +18,32 @@ import "./monacoSetup";
 import { useOsMonacoTheme } from "./lib/useOsMonacoTheme";
 import { languageForPath } from "./language";
 
-/**
- * Whole-file in-memory diffing: Monaco holds both sides plus the diff model.
- * The cap is per side, stated in the refusal.
- */
 const MAX_DIFF_BYTES = 5 * 1024 * 1024;
 
 type Side = {
   root: string;
   path: string;
   text: string;
-  /**
-   * Display name override for a side with no file behind it. Also
-   * the marker that this side is NOT on disk: `readOnly` sides are never saved.
-   */
   label?: string;
 };
 
-/** Payload from the file manager's two-selection "Compare". */
 type DiffIntent = {
   leftRoot?: string;
   leftPath?: string;
   rightRoot?: string;
   rightPath?: string;
-  /**
-   * A left side that is not a file on disk — Git GUI's
-   * "Compare with HEAD" hands over the committed blob. Additive: when absent,
-   * the leftRoot/leftPath path below is exactly what it was. When present it
-   * wins, because there is nothing to read.
-   */
   leftText?: string;
-  /** What to call that side in the header, e.g. "a.ts @ HEAD". */
   leftLabel?: string;
 };
 
 const decoder = new TextDecoder();
 const encoder = new TextEncoder();
 
-/**
- * A file the text pipeline would garble. The same null-byte sniff the preview
- * pane uses: real text virtually never contains NUL; most binary formats do
- * within the first few KB.
- */
 function looksBinary(bytes: Uint8Array): boolean {
   const head = bytes.subarray(0, 8192);
   return head.includes(0);
 }
 
-/**
- * The Diff tool: Monaco's DiffEditor, which has been in the
- * code-editor package's lazy chunk since the Monaco editor, finally given a window.
- * Lives in this package so it shares the self-hosted Monaco + worker setup —
- * a separate add-on would duplicate that dependency wholesale.
- *
- * The right side is editable with the full save spine: "apply the fix while
- * looking at the diff" is what makes this a tool rather than a viewer. The
- * left side is read-only context.
- */
 export function DiffTool({ windowId: _windowId }: { windowId: string }) {
   const system = useSystem();
   const [left, setLeft] = useState<Side | null>(null);
@@ -124,18 +93,12 @@ export function DiffTool({ windowId: _windowId }: { windowId: string }) {
     [system],
   );
 
-  // Drain the one-shot open intent exactly once in a ref-guarded effect (the
-  // brief-30 StrictMode rule): the file manager's Compare hands both sides.
   const consumedRef = useRef(false);
   useEffect(() => {
     if (consumedRef.current) return;
     consumedRef.current = true;
     const intent = system.intents.consume<DiffIntent>();
-    // Draining a one-shot intent IS the "sync from an external system" an
-    // effect is for, and it runs at most once (ref-guarded).
     if (intent?.leftText !== undefined) {
-      // A literal side: nothing to fetch, nothing to record as a recent. Same
-      // one-shot drain as below, so the same scoped disable applies.
       // eslint-disable-next-line react-hooks/set-state-in-effect
       setLeft({
         root: "",
@@ -145,20 +108,9 @@ export function DiffTool({ windowId: _windowId }: { windowId: string }) {
       });
     } else if (intent?.leftPath && intent.leftRoot) void loadSide("left", intent.leftRoot, intent.leftPath);
     if (intent?.rightPath && intent.rightRoot) void loadSide("right", intent.rightRoot, intent.rightPath);
-    // Mount-once drain.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [system]);
 
-  /**
-   * Detach the widget from its models before the window goes away.
-   *
-   * `keepCurrentOriginalModel`/`keepCurrentModifiedModel` are false, so
-   * @monaco-editor/react disposes both text models when the DiffEditor
-   * unmounts — and Monaco logs "TextModel got disposed before
-   * DiffEditorWidget model got reset" if the widget is still pointing at them
-   * when that happens. React runs a parent's cleanup before its children's on
-   * a deletion, so clearing the model here wins the race deterministically.
-   */
   useEffect(() => {
     return () => {
       editorRef.current?.setModel(null);
@@ -197,7 +149,6 @@ export function DiffTool({ windowId: _windowId }: { windowId: string }) {
   useSaveHotkey(() => void save());
   const unsavedDialog = useUnsavedGuard(dirty, right ? fileName(right.path) : "Diff", save);
 
-  // The OS's colours and mode, not the device's `prefers-color-scheme`.
   const theme = useOsMonacoTheme();
 
   const options = useMemo<monaco.editor.IDiffEditorConstructionOptions>(
@@ -224,7 +175,6 @@ export function DiffTool({ windowId: _windowId }: { windowId: string }) {
 
   return (
     <div className="bg-surface flex h-full flex-col">
-      {/* Toolbar: the two sides, then the view toggles */}
       <div className="border-outline-variant bg-surface-container-low flex flex-none flex-wrap items-center gap-1 border-b px-2 py-1">
         <Button size="sm" variant="ghost" className="max-w-56" onClick={() => void pick("left")}>
           <FileDiff size={12} />

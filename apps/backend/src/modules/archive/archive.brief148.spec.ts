@@ -9,13 +9,6 @@ import { ArchiveService } from "./archive.service";
 
 const execFileAsync = promisify(execFile);
 
-/**
- * The tar extract never deletes existing files work — extracting never deletes what is already there.
- *
- * Extracting `project.tar.gz` a second time used to `rm -rf` the existing
- * `project/` folder (every edit, every new file) and rename the archive's copy
- * into its place.
- */
 describe("ArchiveService — extracting over existing files", () => {
   let service: ArchiveService;
   let jail: string;
@@ -40,7 +33,6 @@ describe("ArchiveService — extracting over existing files", () => {
       () => false,
     );
 
-  /** A tar.gz of `tree` (relative path → contents) at `name` in the jail. */
   async function writeTarGz(name: string, tree: Record<string, string>) {
     const src = await fs.mkdtemp(join(os.tmpdir(), "imb-a148-src-"));
     try {
@@ -60,7 +52,6 @@ describe("ArchiveService — extracting over existing files", () => {
     return name;
   }
 
-  /** What a user did after the first extraction: an edit and a new file. */
   async function workInside(dir: string) {
     await fs.writeFile(join(jail, dir, "project/readme.txt"), "my edits");
     await fs.writeFile(join(jail, dir, "project/notes.txt"), "a new file");

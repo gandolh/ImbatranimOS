@@ -1,16 +1,4 @@
 #!/usr/bin/env node
-// npm run verified:sync -- <apps-checkout> [<commit>] [--check]
-//
-// Copies imbatranim-apps' verified.json at <commit> into marketplace/verified.json,
-// recording the commit, which is the pin: the OS reads only this copy, and the
-// image carries it, so what counts as verified changes only with an OS release.
-// It reads git objects (`git show <commit>:verified.json`), never the checkout's
-// working tree. <commit> is any name git resolves there (a hash, a tag, main).
-//
-// --check writes nothing and exits 1 when marketplace/verified.json is not
-// exactly what <commit> holds, or, with no <commit>, what the commit it records
-// holds. The backend validates the entries when it reads the copy; the apps
-// repository's own test checks them before they get here.
 
 import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
@@ -29,7 +17,6 @@ function git(cwd, ...args) {
   });
 }
 
-/** The copy's text for `commit` of the apps checkout: what sync writes. */
 export function render(appsDir, commit) {
   let sha;
   try {
@@ -58,7 +45,6 @@ export function render(appsDir, commit) {
   };
 }
 
-/** The commit the copy at `target` records, or null when there is none. */
 export function recordedCommit(target = TARGET) {
   try {
     const commit = JSON.parse(readFileSync(target, "utf8")).commit;
@@ -68,10 +54,6 @@ export function recordedCommit(target = TARGET) {
   }
 }
 
-/**
- * Sync, or with `check` compare. Answers `{ sha, changed }`: `changed` says
- * the copy differed (and, without `check`, was written).
- */
 export function syncVerified({ appsDir, commit, check = false, target = TARGET }) {
   const wanted = commit ?? recordedCommit(target);
   if (!wanted) throw new Error(`${path.basename(target)} records no commit: name one`);

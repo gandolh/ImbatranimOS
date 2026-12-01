@@ -46,36 +46,18 @@ import {
 } from "./source-url";
 import { TreeTally } from "./tree-tally";
 
-/** How long listing a repository's refs may take. */
 const LS_REMOTE_TIMEOUT_MS = 60_000;
-/** How long listing the fetched commit's files may take. Local: the objects are on disk. */
 const LS_TREE_TIMEOUT_MS = 60_000;
-/** The most a URL app's clone may hold, history and all. */
 export const MAX_CLONE_BYTES = 512 * 1024 * 1024;
-/** The most paths a URL app's commit may hold. Far more than a built app needs. */
 export const MAX_CLONE_ENTRIES = 20_000;
-/**
- * The `schemaVersion` of the prebuilt apps that ran in a sandboxed frame. The
- * OS no longer installs them.
- */
 const OLD_MANIFEST_VERSION = 1;
-/** What the check answers for one. */
 export const OLD_FORMAT_REFUSAL = "This app uses the old format, which this OS no longer installs.";
 
-/**
- * What the pane's consent card shows for a checked app.
- *
- * It is built from source and runs natively (`runtime` is always `native`).
- * It is `verified` when the OS's verified list names it at this commit;
- * otherwise installing it needs the owner's trust. `manifest` sums up its
- * apps (the capabilities any of them asks for), and `apps` lists them.
- */
 export interface Inspection {
   pending: string;
   id: string;
   runtime: "native";
   verified: boolean;
-  /** Its build type: `service` runs a server of its own. */
   type: Descriptor["type"];
   apps: { id: string; name: string; icon: string; capabilities: string[] }[];
   manifest: {
@@ -91,34 +73,9 @@ export interface Inspection {
   current: { commit: string } | null;
 }
 
-/**
- * Apps installed from a URL.
- *
- * A check (`inspect`) resolves the URL to a commit, clones it (measured
- * before its checkout, since nobody has agreed to anything yet), reads and
- * validates `imbatranim.json`, and holds the clone for the owner's answer.
- * The check takes its turn on the builds' queue.
- *
- * The manifest (version 2) is an app built from source that runs natively,
- * like a catalog app (`native-manifest.ts`). It installs at once when the
- * verified list (`verified.ts`) names its repository at this commit;
- * otherwise only when the owner trusts this commit, since a native app acts
- * as the owner. `install` builds the checked clone in place with the
- * catalog's installer.
- *
- * Version 1, a prebuilt app that ran in a sandboxed frame, is refused at the
- * check ({@link OLD_FORMAT_REFUSAL}). One still installed lists as no longer
- * supported, for its uninstall (`MarketplaceService.list`).
- */
 @Injectable()
 export class MarketplaceUrlApps {
   private readonly logger = new Logger(MarketplaceUrlApps.name);
-  /**
-   * The most a check's clone may hold ({@link MAX_CLONE_BYTES}, for the
-   * history and for the files a checkout would write, each), and the most
-   * paths its commit may list ({@link MAX_CLONE_ENTRIES}). Settable so a test
-   * can make a repository too big without writing 512 MB.
-   */
   cloneLimits = { bytes: MAX_CLONE_BYTES, entries: MAX_CLONE_ENTRIES };
 
   constructor(
@@ -127,13 +84,6 @@ export class MarketplaceUrlApps {
     private readonly pendings: PendingInspections,
   ) {}
 
-  // ── checking and installing ──────────────────────────────────────────────
-
-  /**
-   * Resolve a pasted URL, clone it and validate its manifest: 400 for a bad
-   * URL, ref or manifest, 502 when the repository cannot be read, 504 when
-   * that takes too long, 429 when `MAX_PENDING` checks are waiting.
-   */
   async inspect(url: string): Promise<Inspection> {
     let parsed: ParsedSourceUrl;
     try {
@@ -156,13 +106,7 @@ export class MarketplaceUrlApps {
     const resolved = await this.resolve(parsed);
     const id = deriveAppId(parsed.repo, resolved.subdir);
     const source: AppSource = {
-      url: sourceUrl(
-        parsed.repo,
-        // The default branch stays implicit in the URL, so an update follows
-        // it even when it is renamed.
-        parsed.refPath.length === 0 ? null : resolved.ref,
-        resolved.subdir,
-      ),
+      url: sourceUrl(parsed.repo, parsed.refPath.length === 0 ? null : resolved.ref, resolved.subdir),
       repo: parsed.repo,
       ref: resolved.ref,
       commit: resolved.commit,
@@ -185,10 +129,6 @@ export class MarketplaceUrlApps {
     }
   }
 
-  /**
-   * A checked app: its descriptor, and whether the verified list names it at
-   * this commit. Held until the owner's answer.
-   */
   private checkedNative(
     id: string,
     buildId: string,
@@ -235,17 +175,12 @@ export class MarketplaceUrlApps {
         minSystemVersion: d.minSystemVersion,
       },
       source,
-      // A leftover sandboxed install of the same app is replaced by this one.
       current: row ? { commit: row.ref } : null,
     };
   }
 
-  /** The commit and subdirectory a parsed URL names, from `git ls-remote`. */
   private async resolve(parsed: ParsedSourceUrl): Promise<ResolvedRef> {
     try {
-      // A commit must be a branch's or a tag's tip (see `resolveRef`), so
-      // every branch and tag is listed, and only the lines about that commit
-      // are kept: a repository may have thousands.
       const commit = isCommitRefPath(parsed.refPath);
       const args =
         parsed.refPath.length === 0
@@ -258,11 +193,7 @@ export class MarketplaceUrlApps {
       const lines = eachLine((line) => {
         if (keep(line)) kept.push(line);
       });
-      // ls-remote needs no repository, but git looks for one around its cwd
-      // and would read that one's config, which the env's "no system or
       // global config" does not cover (in development, `data/apps` sits inside
-      // the OS's own checkout). So: an empty directory of its own, and no
-      // looking above it.
       const cwd = join(this.marketplace.appsDir(), ".cache", "ls-remote");
       await fs.mkdir(cwd, { recursive: true, mode: 0o700 });
       const listed = await runStep(gitArgv(...args), {
@@ -284,11 +215,6 @@ export class MarketplaceUrlApps {
     }
   }
 
-  /**
-   * Fetch the commit into `dir` (no install or build step yet) and check what
-   * came: the clone's size and the subdirectory. Answers the app's folder in
-   * the clone and its `imbatranim.json`, parsed as JSON but not validated.
-   */
   private async cloneAndRead(dir: string, source: AppSource): Promise<{ root: string; raw: unknown }> {
     await fs.mkdir(dir, { recursive: true });
     const step: StepRunner = async (label, argv, cwd, env, timeoutMs) => {
@@ -305,9 +231,6 @@ export class MarketplaceUrlApps {
       (gitEnv) => this.measureBeforeCheckout(dir, source, gitEnv),
     );
 
-    // Checked again with the files out: what was measured before the
-    // checkout, plus the history, must still fit. A clone this big is
-    // deleted before anything else reads it.
     const { bytes } = this.cloneLimits;
     if ((await directorySize(dir, dir, bytes)) > bytes) {
       throw new BadRequestException(overClone(bytes));
@@ -325,14 +248,6 @@ export class MarketplaceUrlApps {
     return { root: rootRel === "." ? "" : rootRel, raw };
   }
 
-  /**
-   * Between the fetch and the checkout: refuse a commit whose checkout would
-   * write more than the clone may hold. A pack of a few KB can expand to
-   * hundreds of MB of files (one blob of zeros under many names), and the
-   * check runs before the owner has agreed to anything, so this is measured
-   * before a single file is written: the fetched history's size first, then
-   * the tree's, from `git ls-tree`, every path's blob counted.
-   */
   private async measureBeforeCheckout(dir: string, source: AppSource, gitEnv: NodeJS.ProcessEnv): Promise<boolean> {
     const limits = this.cloneLimits;
     const gitDir = join(dir, ".git");
@@ -340,13 +255,6 @@ export class MarketplaceUrlApps {
       throw new BadRequestException(overClone(limits.bytes));
     }
 
-    // The tree's blob sizes are what the checkout writes only when nothing
-    // rewrites them on the way out. The repository's own .gitattributes could
-    // (`ident` turns each 4-byte `$Id$` into 47 bytes; `eol=crlf` and
-    // `working-tree-encoding` grow text too), and info/attributes outranks
-    // it. No filter driver is configured (no system or global config), so
-    // `-filter` only makes that explicit. The files come out byte for byte as
-    // committed.
     await fs.mkdir(join(gitDir, "info"), { recursive: true });
     await fs.writeFile(join(gitDir, "info", "attributes"), "* -text -eol -ident -filter -working-tree-encoding\n");
 
@@ -377,15 +285,6 @@ export class MarketplaceUrlApps {
     return true;
   }
 
-  /**
-   * Install a checked app. 404 when the check is unknown or expired, 409 while
-   * the app is being installed.
-   *
-   * It is queued to build from the checked clone, and answers with its
-   * listing (its job queued). Unless the verified list names it at this
-   * commit, it needs `trust`: the owner's word for this commit, kept as its
-   * trust record. Without it the answer is a 403.
-   */
   async install(pending: string, trust = false): Promise<MarketplaceApp> {
     const gone = () => new NotFoundException("That check has expired. Check the URL again.");
     const checked = this.pendings.get(pending);
@@ -393,7 +292,6 @@ export class MarketplaceUrlApps {
     if (this.marketplace.isInstalling(checked.id)) {
       throw new ConflictException("It is being installed; wait for that to finish");
     }
-    // Read again now: the list could have changed since the check.
     const verified = this.marketplace.isVerified(checked.source);
     if (!verified && !trust) {
       throw new ForbiddenException(
@@ -405,10 +303,6 @@ export class MarketplaceUrlApps {
       throw gone();
     }
     if (this.pendings.get(pending) !== checked) throw gone();
-    // Queued first, then taken, with nothing awaited between: if another
-    // install of the app started meanwhile, this one is refused (409)
-    // while the check still holds its clone, which Cancel or expiry
-    // deletes.
     this.marketplace.installFromUrl(checked.id, {
       kind: "url",
       d: checked.native.descriptor,
@@ -426,33 +320,26 @@ export class MarketplaceUrlApps {
     return listed;
   }
 
-  /** Drop a check and its clone. Unknown is not an error: it may have expired. */
   cancel(pending: string): Promise<void> {
     return this.pendings.cancel(pending);
   }
 }
 
-/** The refusal of a clone over `bytes`, before or after its checkout. */
 function overClone(bytes: number): string {
   return `The repository is over ${bytes / 1048576} MB at that commit, the most an app from a URL may be.`;
 }
 
-/** A refused URL or ref is the owner's to fix: 400. Anything already HTTP stays as it is. */
 function asHttpError(err: unknown): unknown {
   if (err instanceof SourceUrlError) return new BadRequestException(err.message);
   return err;
 }
 
-/** A git command that failed against the repository: 504 past its deadline, 502 otherwise. */
 function fetchFailure(label: string, result: StepResult, repo: string): HttpException {
   if (result.timedOut) {
     return new GatewayTimeoutException(`${label} from ${repo} took too long. Try again later.`);
   }
   const lines = result.output.trim().split("\n");
   const last = lines[lines.length - 1]?.trim().slice(0, 300);
-  // What git says for a repository that does not exist: GitHub asks for a
-  // password (and prompts are off) rather than admit it, as it does for a
-  // private one.
   if (
     /could not read Username|terminal prompts disabled|repository not found|does not appear to be a git repository/i.test(
       result.output,

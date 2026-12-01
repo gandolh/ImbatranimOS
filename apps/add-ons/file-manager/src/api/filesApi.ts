@@ -1,17 +1,6 @@
 import type { SystemHttp } from "@imbatranim/ui";
 import type { FsEntry } from "../types";
 
-// S2 — wired against S1 FilesService contract:
-// GET    /api/files?root=&path=
-// GET    /api/files/content?root=&path=
-// GET    /api/files/download?root=&path=
-// POST   /api/files/upload          (multipart: root, path, file)
-// PUT    /api/files/content         (json: root, path, content)
-// POST   /api/files/directory       (json: root, path)
-// POST   /api/files/move            (json: root, from, to)
-// POST   /api/files/copy            (json: root, from, to)
-// DELETE /api/files?root=&path=
-
 export async function listDirectory(http: SystemHttp, root: string, path: string): Promise<FsEntry[]> {
   const res = await http.get<FsEntry[]>("/files", { params: { root, path } });
   return res.data;
@@ -49,9 +38,6 @@ export async function copyEntry(http: SystemHttp, root: string, from: string, to
 }
 
 export async function deleteEntry(http: SystemHttp, root: string, path: string, toTrash = false): Promise<void> {
-  // `trash=1` is only honoured for the home root; the backend falls back to a
-  // permanent delete otherwise, which is what the notes root and Shift+Delete
-  // both want.
   await http.delete("/files", {
     params: { root, path, ...(toTrash ? { trash: "1" } : {}) },
   });
@@ -67,8 +53,6 @@ export async function uploadFile(http: SystemHttp, root: string, path: string, f
   });
   return res.data;
 }
-
-// ── Trash ─────────────────────────────────────────────────────────────────────
 
 export type TrashEntry = {
   id: string;
@@ -98,9 +82,6 @@ export async function emptyTrash(http: SystemHttp): Promise<{ removed: number }>
   return res.data;
 }
 
-// ── Search ────────────────────────────────────────────────────────────────────
-
-/** One hit from GET /files/search. `path` is always ROOT-relative, scope or not. */
 export type SearchHit = {
   name: string;
   path: string;
@@ -109,18 +90,9 @@ export type SearchHit = {
 
 export type SearchResponse = {
   items: SearchHit[];
-  /** True when the walk hit a bound (results/dirents/depth/time) and stopped. */
   truncated: boolean;
 };
 
-/**
- * Bounded, jailed grep over a root — optionally scoped to a folder inside it.
- *
- * `path` is the brief-112 addition: omit it and the backend walks the whole
- * root, which is exactly what the command palette still asks for. `content`
- * opts into the (far heavier) text grep, so callers must gate it behind an
- * explicit user action rather than firing it per keystroke.
- */
 export async function searchFiles(
   http: SystemHttp,
   root: string,
@@ -131,8 +103,6 @@ export async function searchFiles(
     params: {
       root,
       query,
-      // Omitted at the root: an absent scope IS the whole-root walk, and
-      // sending `path: ''` would only make the request differ for no reason.
       ...(opts.path ? { path: opts.path } : {}),
       ...(opts.content ? { content: 1 } : {}),
     },

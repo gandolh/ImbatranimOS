@@ -1,10 +1,5 @@
 import { useCallback, useState } from "react";
 
-// Component-local persistence for the preview pane (on/off + width), same
-// load/save-with-try/catch shape as the core window-layout store — just
-// without a zustand dependency, since file-manager doesn't already have one
-// and this add-on stays at zero new deps.
-
 export type PreviewPaneSettings = {
   open: boolean;
   width: number;
@@ -15,7 +10,6 @@ const STORAGE_KEY = "imbatranim:file-manager:preview-pane";
 export const PREVIEW_PANE_MIN_WIDTH = 220;
 export const PREVIEW_PANE_MAX_WIDTH = 480;
 
-/** Where Home (and a double-click on the splitter) puts the pane back. */
 export const PREVIEW_PANE_DEFAULT_WIDTH = 280;
 
 const DEFAULT_SETTINGS: PreviewPaneSettings = { open: false, width: PREVIEW_PANE_DEFAULT_WIDTH };

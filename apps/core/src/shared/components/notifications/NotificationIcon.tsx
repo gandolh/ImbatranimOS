@@ -1,5 +1,5 @@
 import { APP_REGISTRY } from "../../registry/registry";
-import { cn } from "../../../lib/cn";
+import { cn } from "@imbatranim/ui";
 import { LevelIcon } from "./LevelIcon";
 import { levelColorClass } from "./levelStyle";
 import type { NotificationLevel } from "../../store/notificationStore";

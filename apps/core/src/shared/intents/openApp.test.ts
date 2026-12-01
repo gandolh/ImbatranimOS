@@ -5,13 +5,6 @@ import { useWindowStore } from "../store/windowStore";
 import { useIntentStore } from "../store/intentStore";
 import { useAddonStore } from "../store/addonStore";
 
-/**
- * The relaunch shows minimized apps work — the one launcher every other launcher funnels through.
- *
- * Clock is the fixture because it is single-instance and disableable (Notepad is
- * multi-instance: relaunching it opens a second window, by design).
- */
-
 const clockWindows = () => useWindowStore.getState().windows.filter((w) => w.appId === "clock");
 const win = (id: string) => useWindowStore.getState().windows.find((w) => w.id === id)!;
 

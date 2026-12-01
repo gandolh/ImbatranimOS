@@ -70,7 +70,6 @@ export function LinuxAppsSettings() {
     return () => clearTimeout(t);
   }, [query]);
 
-  // The index and job polls feed only this window, so they stop while the window is hidden.
   const visible = useWindowVisible();
   const status = useQuery({
     queryKey: ["linux-apps", "status"],
@@ -107,7 +106,6 @@ export function LinuxAppsSettings() {
     enabled: !!status.data?.available,
   });
 
-  // When a job ends: the installed list, Start's entries and the size change.
   const lastJob = useRef<{ id: number; state: string } | null>(null);
   useEffect(() => {
     const j = job.data;
@@ -192,7 +190,6 @@ export function LinuxAppsSettings() {
         </p>
       )}
 
-      {/* Search */}
       <div>
         <div className="max-w-[420px]">
           <Input
@@ -250,7 +247,6 @@ export function LinuxAppsSettings() {
 
       {error && <p className="text-error text-control">{error}</p>}
 
-      {/* The current or last job; an update's is shown under Updates. */}
       {running && UPDATE_ACTIONS.has(required(job.data, "the job").action) && (
         <p className="text-on-surface-variant text-control" data-linux-job="update">
           {required(job.data, "the job").action === "check"
@@ -272,7 +268,6 @@ export function LinuxAppsSettings() {
         </div>
       )}
 
-      {/* Installed */}
       <div>
         <p className="text-on-surface-variant text-label mb-2 font-semibold">Installed</p>
         {installed.data?.length ? (
@@ -293,7 +288,6 @@ export function LinuxAppsSettings() {
         )}
       </div>
 
-      {/* Keyboard layout */}
       <div className="max-w-[260px]" data-linux-keyboard-layout="">
         <Select
           label="Keyboard layout"
@@ -306,7 +300,6 @@ export function LinuxAppsSettings() {
         </p>
       </div>
 
-      {/* Stream stats */}
       <div data-linux-stream-stats="">
         <Checkbox
           label="Show stream stats"
@@ -319,7 +312,6 @@ export function LinuxAppsSettings() {
         </p>
       </div>
 
-      {/* Disk */}
       <div className="flex items-center gap-3">
         <p className="text-on-surface text-control flex-1" data-linux-store="">
           {store.data == null

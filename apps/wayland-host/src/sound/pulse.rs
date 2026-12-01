@@ -1,11 +1,3 @@
-//! One app's connection to the session's sound server, in PulseAudio's
-//! native protocol: the handshake, the questions apps ask about the server
-//! and its one sink, and playback streams. The `pulseaudio` crate reads and
-//! writes the messages; this decides what to answer.
-//!
-//! No I/O here: bytes come in through [`Client::receive`] and the answers
-//! collect in [`Client::out`] for the caller to write.
-
 use std::collections::BTreeMap;
 use std::ffi::CString;
 use std::io::Cursor;
@@ -18,33 +10,23 @@ use pulseaudio::protocol::{
 
 use super::stream::{Event, Stream, RATE};
 
-/// The one sink every stream plays to: the tab.
 pub const SINK_NAME: &str = "tab";
-/// Our own cap on a message from an app. PulseAudio's blocks are 64 KiB.
 const MAX_PACKET: u32 = 1024 * 1024;
-/// Streams one app may hold at once.
 const MAX_STREAMS: usize = 32;
-/// PulseAudio's descriptor flag for data in shared memory, which this server
-/// never offers.
 const FLAG_SHMDATA: u32 = 0x8000_0000;
 
-/// What the server tells a client about the state around it.
 pub struct Context {
-    /// The index the next stream gets, unique within the session.
     pub next_stream_index: u32,
-    /// How long after the mix takes a sample the tab plays it, about.
     pub latency: Duration,
 }
 
 pub struct Client {
     pub id: u32,
     inbuf: Vec<u8>,
-    /// Messages for the app, not yet written.
     pub out: Vec<u8>,
     version: u16,
     authorized: bool,
     named: bool,
-    /// By channel, the app's handle for a stream.
     pub streams: BTreeMap<u32, Stream>,
     next_channel: u32,
 }
@@ -63,8 +45,6 @@ impl Client {
         }
     }
 
-    /// Bytes from the app. Err when the connection should close: a malformed
-    /// message, or a command before the handshake.
     pub fn receive(&mut self, bytes: &[u8], ctx: &mut Context) -> Result<(), String> {
         self.inbuf.extend_from_slice(bytes);
         let mut at = 0;
@@ -97,8 +77,6 @@ impl Client {
         let (seq, cmd) = match Command::read_tag_prefixed(&mut Cursor::new(payload), self.version) {
             Ok(v) => v,
             Err(_) => {
-                // A command this server doesn't read. Its sequence number
-                // follows the tag: refuse it, so the app's call returns.
                 let seq = command_seq(payload).ok_or("a command without a sequence number")?;
                 self.error(seq, PulseError::NotSupported);
                 return Ok(());
@@ -110,7 +88,6 @@ impl Client {
             };
             self.authorized = true;
             self.version = params.version.clamp(protocol::MIN_VERSION, protocol::MAX_VERSION);
-            // Data comes inline on the socket: no shared memory.
             let reply = protocol::AuthReply { version: self.version, use_shm: false, use_memfd: false };
             self.reply(seq, &reply);
             return Ok(());
@@ -145,7 +122,6 @@ impl Client {
                     self.error(seq, PulseError::NoEntity);
                 }
             }
-            // No microphone: there are no sources.
             Command::GetSourceInfoList => self.reply(seq, &protocol::SourceInfoList::new()),
             Command::GetSourceInfo(_) | Command::LookupSource(_) | Command::CreateRecordStream(_) => {
                 self.error(seq, PulseError::NoEntity)
@@ -172,7 +148,6 @@ impl Client {
             Command::TriggerPlaybackStream(channel) => self.with_stream(seq, channel, Stream::trigger),
             Command::PrebufPlaybackStream(channel) => self.with_stream(seq, channel, Stream::prebuf),
             Command::DrainPlaybackStream(channel) => match self.streams.get_mut(&channel) {
-                // Acknowledged once the stream has played out.
                 Some(s) => s.drain(seq),
                 None => self.error(seq, PulseError::NoEntity),
             },
@@ -211,7 +186,6 @@ impl Client {
                 },
                 None => self.error(seq, PulseError::NoEntity),
             },
-            // Volume and mute name the stream by its session-wide index.
             Command::SetSinkInputVolume(p) => match self.stream_by_index(p.index) {
                 Some(s) => {
                     s.set_volume(p.volume.channels());
@@ -227,20 +201,16 @@ impl Client {
                 None => self.error(seq, PulseError::NoEntity),
             },
 
-            // Names and properties: nothing reads them back.
             Command::SetClientName(_)
             | Command::UpdateClientProplist(_)
             | Command::RemoveClientProplist
             | Command::SetPlaybackStreamName(_)
             | Command::UpdatePlaybackStreamProplist(_)
             | Command::RemovePlaybackStreamProplist(_)
-            // No events are ever sent, so any mask will do.
             | Command::Subscribe(_)
-            // One sink, always on: there is nothing to move, choose or wake.
             | Command::SetDefaultSink(_)
             | Command::SuspendSink(_)
             | Command::MoveSinkInput(_)
-            // The tab's volume is the OS's own, set in the tray.
             | Command::SetSinkVolume(_)
             | Command::SetSinkMute(_) => self.ack(seq),
 
@@ -307,14 +277,11 @@ impl Client {
         }
     }
 
-    /// Samples for a stream. Only appending is supported, which is how apps
-    /// write; a seek elsewhere is played as if it were appended.
     fn data(&mut self, desc: &Descriptor, payload: &[u8]) -> Result<(), String> {
         if desc.flags.bits() & FLAG_SHMDATA != 0 {
             return Err("shared memory data, which wasn't offered".into());
         }
         let Some(stream) = self.streams.get_mut(&desc.channel) else {
-            // A stream deleted while its data was on the way.
             return Ok(());
         };
         let overflow = stream.write(payload);
@@ -324,8 +291,6 @@ impl Client {
         Ok(())
     }
 
-    /// After data came in or a round of mixing: tell the app what its
-    /// streams did, and ask for more data where they have room.
     pub fn report(&mut self) {
         let mut messages = Vec::new();
         let mut acks = Vec::new();
@@ -368,9 +333,6 @@ impl Client {
     }
 }
 
-/// A command's sequence number, read by hand: the tagstruct starts with two
-/// `u32`s, each a tag byte `L` and four bytes big-endian, the command and
-/// then the sequence.
 fn command_seq(payload: &[u8]) -> Option<u32> {
     if payload.len() < 10 || payload[0] != b'L' || payload[5] != b'L' {
         return None;
@@ -382,7 +344,6 @@ fn is_our_sink(name: &std::ffi::CStr) -> bool {
     name == protocol::DEFAULT_SINK || name.to_bytes() == SINK_NAME.as_bytes()
 }
 
-/// The mix's own format, which apps that ask match.
 fn mix_spec() -> SampleSpec {
     SampleSpec { format: SampleFormat::Float32Le, channels: 2, sample_rate: RATE }
 }
@@ -450,7 +411,6 @@ mod tests {
         client.out.clear();
     }
 
-    /// The commands and replies in the client's output, in order.
     fn sent(client: &mut Client) -> Vec<(u32, Command)> {
         let out = std::mem::take(&mut client.out);
         let mut cursor = Cursor::new(&out[..]);
@@ -520,7 +480,6 @@ mod tests {
         let mut data = Vec::new();
         protocol::write_memblock(&mut data, reply.channel, &[0u8; 19200], 0).unwrap();
         client.receive(&data, &mut ctx).unwrap();
-        // 50 ms played: half the target, past the minimum request of a quarter.
         let mut mix = vec![0.0f32; 2 * 2400];
         client.streams.get_mut(&reply.channel).unwrap().mix_into(&mut mix);
         client.report();
@@ -534,7 +493,6 @@ mod tests {
         let mut client = Client::new(1);
         let mut ctx = ctx();
         handshake(&mut client, &mut ctx);
-        // A made-up command tag (200) with sequence number 9.
         let payload = [b'L', 0, 0, 0, 200, b'L', 0, 0, 0, 9];
         let mut bytes = Vec::new();
         let desc = Descriptor {

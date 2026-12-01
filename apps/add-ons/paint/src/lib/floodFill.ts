@@ -1,14 +1,6 @@
-/**
- * Scanline flood fill over raw RGBA pixels. Pure — takes the
- * buffer, returns whether anything changed — so the boundary cases (fill on
- * the target colour, fill at an edge, anti-aliased borders) are testable
- * without a canvas.
- */
-
 export type Pixels = {
   width: number;
   height: number;
-  /** RGBA, row-major, 4 bytes per pixel — ImageData.data's exact shape. */
   data: Uint8ClampedArray;
 };
 
@@ -27,11 +19,6 @@ function setPixel(p: Pixels, x: number, y: number, c: Rgba): void {
   p.data[i + 3] = c[3];
 }
 
-/**
- * Colour distance tolerance: a JPEG's "white" background is not uniformly
- * 255,255,255, and a zero-tolerance fill leaves speckle halos. 32 per channel
- * (squared distance) matches what desktop editors default to.
- */
 const TOLERANCE_SQ = 32 * 32;
 
 function matches(p: Pixels, x: number, y: number, target: Rgba): boolean {
@@ -43,7 +30,6 @@ function matches(p: Pixels, x: number, y: number, target: Rgba): boolean {
   return dr * dr + dg * dg + db * db + da * da <= TOLERANCE_SQ;
 }
 
-/** Fill the 4-connected region under (x, y) with `fill`. True if pixels changed. */
 export function floodFill(p: Pixels, x: number, y: number, fill: Rgba): boolean {
   if (x < 0 || x >= p.width || y < 0 || y >= p.height) return false;
   const target = pixelAt(p, x, y);

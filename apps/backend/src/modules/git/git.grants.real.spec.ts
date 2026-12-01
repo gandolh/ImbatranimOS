@@ -2,8 +2,6 @@ import * as fs from "fs/promises";
 import * as os from "os";
 import { join } from "path";
 
-// Same stand-in as git.service.spec.ts: REAL git runs via execFile; only the ESM
-// module Jest cannot parse is swapped out. Nothing under test is simulated.
 jest.mock("execa", () => {
   const { execFile } =
     // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -40,7 +38,6 @@ jest.mock("execa", () => {
             });
           },
         );
-        // execa's `input` option, reproduced: the patch reaches git on stdin.
         if (opts.input !== undefined) child.stdin?.end(opts.input);
       }),
   };
@@ -62,7 +59,6 @@ function testDb(): DbService {
   return db;
 }
 
-/** Git GUI as an installed app: not in group `system`, so it reaches only what it was given. */
 const gitGui: AppIdentity = {
   appId: "git-gui",
   instanceId: "w1",
@@ -70,7 +66,6 @@ const gitGui: AppIdentity = {
   groups: ["git-gui"],
 };
 
-/** A repo opened as an app: it reaches a work tree it was given, whole. */
 describe("git as an app, against a real repository", () => {
   let service: GitService;
   let grants: FileGrants;
@@ -98,7 +93,6 @@ describe("git as an app, against a real repository", () => {
     await expect(service.as(gitGui).status("home", "repo")).rejects.toMatchObject({
       response: { code: FILE_NOT_GRANTED },
     });
-    // The user opens any repo in the jail.
     await expect(service.as(null).status("home", "repo")).resolves.toEqual({
       entries: [],
     });
@@ -110,7 +104,6 @@ describe("git as an app, against a real repository", () => {
       entries: [],
     });
     await expect(service.as(gitGui).status("home", "repo/src")).resolves.toEqual({ entries: [] });
-    // Another window of the app holds nothing.
     await expect(service.as({ ...gitGui, instanceId: "w2" }).status("home", "repo")).rejects.toMatchObject({
       response: { code: FILE_NOT_GRANTED },
     });

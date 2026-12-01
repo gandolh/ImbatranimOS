@@ -19,19 +19,12 @@ export const RETIRED_APP_IDS: readonly (readonly [from: string, to: string])[] =
   ["docs", "office-docs"],
   ["slides", "office-slides"],
   ["sheets", "office-sheets"],
-  // norPDF first: it was the default for .pdf, so its icon's place wins when
-  // both were pinned.
   ["norpdf", "office-pdf"],
   ["pdf-viewer", "office-pdf"],
   ["markdown-editor", "notepad"],
   ["archive-manager", "file-manager"],
 ];
 
-/**
- * Replacements that were already installed built-ins. Hiding the retired app
- * says nothing about wanting no replacement (Notepad opens every text file, Files every
- * archive), so the disabled set only drops the retired id and never disables these.
- */
 const BUILT_IN_TARGETS: ReadonlySet<string> = new Set(["notepad", "file-manager"]);
 
 /** The dotfile that records which pairs have been moved. */
@@ -71,22 +64,13 @@ function swapIn(list: readonly string[], from: string, to: string): string[] | n
   return next;
 }
 
-/**
- * `from` becomes `to` in place. A `to` that is already in the list keeps its own
- * place and `from` is just dropped.
- */
 function swapKeepingTarget(list: readonly string[], from: string, to: string): string[] | null {
   if (!list.includes(from)) return null;
   if (list.includes(to)) return list.filter((id) => id !== from);
   return list.map((id) => (id === from ? to : id));
 }
 
-/**
- * Rewrite `from` to `to` in every dotfile that keeps an app id, except the
- * disabled set, which {@link moveDisabled} handles per suite app.
- */
 function moveChoices(from: string, to: string): void {
-  // "Always open .docx with Docs" becomes "with Office's Docs".
   const { overrides } = useAssociationStore.getState();
   if (Object.values(overrides).includes(from)) {
     useAssociationStore.setState({
@@ -94,8 +78,6 @@ function moveChoices(from: string, to: string): void {
     });
   }
 
-  // The icon keeps the place the owner gave it, unless the suite's icon
-  // already has one they chose.
   const { iconPositions } = useDesktopStore.getState();
   const old = iconPositions[from];
   if (old) {
@@ -107,16 +89,10 @@ function moveChoices(from: string, to: string): void {
   const apps = swapIn(useStartupStore.getState().apps, from, to);
   if (apps) useStartupStore.setState({ apps });
 
-  // Start's grid: the target takes the retired pin's place.
   const pins = swapKeepingTarget(useStartPinsStore.getState().pins, from, to);
   if (pins) useStartPinsStore.setState({ pins });
 }
 
-/**
- * A disabled built-in stays disabled under its suite app's id. A suite app
- * that replaces two built-ins is disabled only when both were:
- * hiding PDF Viewer, the light option, said nothing about wanting no PDF app.
- */
 function moveDisabled(froms: readonly string[], to: string): void {
   let disabled: readonly string[] = useAddonStore.getState().disabled;
   if (BUILT_IN_TARGETS.has(to)) {

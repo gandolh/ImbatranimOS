@@ -7,14 +7,6 @@ import request from "supertest";
 import { DbModule } from "../src/db/db.module";
 import { IdentityModule } from "../src/modules/identity/identity.module";
 
-/**
- * The single-owner sign-in, end to end: the only sign-in since
- * the move off Ward, in the estate, standalone and on the ISO. Through the real
- * guard, `/api/me` and the cookie.
- *
- * It supplies its own `ConfigService` holding exactly the variables it means,
- * rather than whatever `process.env` holds.
- */
 async function boot(env: Record<string, string>): Promise<INestApplication<Server>> {
   const values: Record<string, string> = { DB_PATH: ":memory:", ...env };
 

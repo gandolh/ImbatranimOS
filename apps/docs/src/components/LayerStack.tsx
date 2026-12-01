@@ -1,10 +1,3 @@
-/**
- * The ImbatranimOS three-layer diagram, as light-themed HTML/CSS (no deps).
- * Server (kernel) at the base, the client layers stacked above, the seam
- * between apps and the compositor called out.
- *
- * Light-only: literal colours, so the diagram cannot invert.
- */
 import clsx from "clsx";
 import styles from "./LayerStack.module.css";
 

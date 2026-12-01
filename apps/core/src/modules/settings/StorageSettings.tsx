@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import { ChevronRight, RefreshCw, Trash2 } from "lucide-react";
 import { api } from "../../lib/axios";
-import { Button } from "../../shared/components/ui/Button";
-import { cn } from "../../lib/cn";
+import { Button } from "@imbatranim/ui";
+import { cn } from "@imbatranim/ui";
 import { formatBytes } from "../../lib/formatBytes";
 
 type DiskStats = {
@@ -37,9 +37,6 @@ export function StorageSettings() {
   const [dir, setDir] = useState("");
   const [nonce, setNonce] = useState(0);
 
-  // State is tagged with the directory it describes, so `loading` is derived
-  // and the effect never calls setState synchronously — and a slow size walk
-  // for a folder the user has already left cannot overwrite the current view.
   const [data, setData] = useState<{
     dir: string;
     disk: DiskStats | null;
@@ -66,9 +63,6 @@ export function StorageSettings() {
       if (cancelled) return;
 
       const dirs = listing.filter((e) => e.type === "directory");
-      // Render the rows immediately, then fill each size in as it arrives — a
-      // recursive walk per row is slow enough that waiting for all of them
-      // would look like a hang.
       setData({
         dir,
         disk: stats,

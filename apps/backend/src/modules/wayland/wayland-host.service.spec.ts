@@ -5,10 +5,6 @@ import { join } from "path";
 import { WaylandHostService, type SessionListener } from "./wayland-host.service";
 import { PROTOCOL_VERSION, type HostOutbound } from "./wayland.protocol";
 
-/**
- * A stand-in host, as a script: connects to the control socket it is given,
- * says hello, and answers a session_open with a toplevel and one frame.
- */
 const FAKE_HOST = `#!/usr/bin/env node
 const net = require('net');
 const path = process.argv[process.argv.indexOf('--control') + 1];
@@ -37,7 +33,6 @@ describe("WaylandHostService", () => {
   let oldRuntime: string | undefined;
 
   beforeEach(() => {
-    // Short: a Unix socket's path has a length limit.
     dir = mkdtempSync(join(tmpdir(), "wh-"));
     oldRuntime = process.env.XDG_RUNTIME_DIR;
     process.env.XDG_RUNTIME_DIR = dir;
@@ -49,7 +44,6 @@ describe("WaylandHostService", () => {
     rmSync(dir, { recursive: true, force: true });
   });
 
-  /** A tab's output at a ratio of 1, decoding no video. */
   const out = (width: number, height: number) => ({ width, height, ratio: 1, codecs: [] });
 
   const service = (bin: string) =>
@@ -90,13 +84,10 @@ describe("WaylandHostService", () => {
     expect(a.messages.map((m) => m.type)).toEqual(["session_ready", "toplevel_created"]);
     expect(a.messages[1]).toMatchObject({ width: 640, height: 480 });
     expect(b.messages[1]).toMatchObject({ width: 800, height: 600 });
-    // Each session's X display, for its X11 apps' DISPLAY; none for B.
     expect(svc.x11Display("sessionAAAAAAAAAAAA")).toBe(4);
     expect(svc.x11Display("sessionBBBBBBBBBBBB")).toBeNull();
-    // The control socket's directory is private to the user.
     expect(statSync(join(dir, "imbatranim-wayland")).mode & 0o777).toBe(0o700);
 
-    // The fake exits on the first close; every remaining session hears it.
     svc.close("sessionAAAAAAAAAAAA");
     expect(svc.x11Display("sessionAAAAAAAAAAAA")).toBeNull();
     await until(() => b.gone() !== null);

@@ -1,31 +1,3 @@
-/**
- * The page's network primitives, as they were when core's entry started.
- *
- * Every app runs in the desktop's page, so any app may replace `fetch`,
- * `XMLHttpRequest`, `WebSocket` or `Headers` on the global object, and see
- * whatever goes through the replacement afterwards. Core keeps its own
- * references from before the first app module loads (this module is the first
- * import of core's entry), and sends every call that carries an app's token
- * through them only. An app that patches the globals then sees its own calls,
- * never another app's token.
- *
- * What this does not stop, as far as one page goes:
- * - a call with no token, which is the user's: any app can make one with the
- *   global `fetch` and the session cookie, and act as the user;
- * - an app reaching another app's `system` handle (through the DOM and
- *   React's internals) and calling it, so acting as that app without ever
- *   reading its token;
- * - an app rewriting the language's own built-ins (`Function.prototype`,
- *   `Object`, `Promise`, `JSON`) to watch values in flight inside the HTTP
- *   client, a token among them;
- * - anything that runs before core's entry (nothing does: the page loads
- *   core's bundle first).
- * The catalog's review and the trust prompt guard the rest.
- *
- * `XMLHttpRequest` and `WebSocket` are kept for the system calls that will
- * need them; the HTTP client uses `fetch` with `Request` and `Response`.
- */
-
 const g = globalThis;
 
 export const network = Object.freeze({

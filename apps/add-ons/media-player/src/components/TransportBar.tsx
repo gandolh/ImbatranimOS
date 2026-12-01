@@ -36,19 +36,15 @@ type TransportBarProps = {
   onToggleMute: () => void;
   onPrev: () => void;
   onNext: () => void;
-  /** Buffered ranges as [start, end] pairs. */
   buffered: [number, number][];
   playbackRate: number;
   onRateChange: (rate: number) => void;
-  /** Relative skip in seconds; negative goes back. */
   onSkip: (seconds: number) => void;
   repeat: RepeatMode;
   onCycleRepeat: () => void;
   shuffle: boolean;
   onToggleShuffle: () => void;
-  /** Only offered for video. */
   onFullscreen: (() => void) | null;
-  /** `null` when the file has no sidecar subtitle. */
   subtitlesOn: boolean | null;
   onToggleSubtitles: () => void;
 };
@@ -61,7 +57,6 @@ function VolumeIcon({ volume, muted }: { volume: number; muted: boolean }) {
   return <Volume2 size={14} />;
 }
 
-/** Custom transport bar over a native media element with `controls` off. */
 export function TransportBar({
   isPlaying,
   currentTime,
@@ -136,8 +131,6 @@ export function TransportBar({
             variant="primary"
             size="sm"
             className="h-7 w-7 shrink-0 p-0"
-            // Icon-only, so the tooltip is not enough: a tooltip is not an accessible name
-            // and never reaches a screen reader.
             aria-label={isPlaying ? "Pause" : "Play"}
             onClick={onTogglePlay}
             disabled={disabled}
@@ -186,8 +179,6 @@ export function TransportBar({
             variant={repeat === "off" ? "ghost" : "selected"}
             size="sm"
             className="h-6 w-6 shrink-0 p-0"
-            // Three states, so `aria-pressed` cannot carry it: the mode goes in the label
-            // instead, which is what a screen reader reads out.
             aria-label={`Repeat: ${repeat}`}
             onClick={onCycleRepeat}
           >

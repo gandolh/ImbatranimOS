@@ -5,7 +5,6 @@ import { describe, expect, it } from "vitest";
 import { cn } from "./cn";
 
 const THEME = readFileSync(join(__dirname, "theme.css"), "utf8");
-// The sizes, not their `--line-height` companions.
 const SCALE = [...THEME.matchAll(/--text-([a-z-]+?):\s*[\d.]+px;/g)]
   .map((m) => m[1])
   .filter((name) => !name.endsWith("--line-height"));

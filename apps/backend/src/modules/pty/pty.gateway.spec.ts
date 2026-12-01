@@ -15,13 +15,6 @@ import { mkdtempSync, rmSync } from "fs";
 import { tmpdir } from "os";
 import { join } from "path";
 
-/**
- * The raw `'upgrade'` handler, against a real HTTP server.
- *
- * The sign-in is a fake whose answers the test controls: `hold()` makes the next
- * `authenticate` wait on a promise the test resolves, which is the window an
- * unauthenticated client can reset the connection in.
- */
 describe("PtyGateway upgrade handler", () => {
   let app: INestApplication<Server>;
   let port: number;
@@ -35,7 +28,6 @@ describe("PtyGateway upgrade handler", () => {
   let held: Promise<Caller> | null = null;
   let release: () => void = () => undefined;
   let authStarted: () => void = () => undefined;
-  /** Hold the next `authenticate` until `release()`; resolves once it starts. */
   const hold = () => {
     held = new Promise<Caller>((r) => {
       release = () => r(session);
@@ -83,7 +75,6 @@ describe("PtyGateway upgrade handler", () => {
     await app.close();
   });
 
-  /** A raw upgrade request, written by hand so the test owns the socket. */
   const rawUpgrade = (path: string, cookie?: string): Socket => {
     const socket = connect(port, "127.0.0.1");
     socket.write(
@@ -99,7 +90,6 @@ describe("PtyGateway upgrade handler", () => {
     return socket;
   };
 
-  /** Resolves with whether a real terminal opened and echoed. */
   const openTerminal = () =>
     new Promise<string>((resolve, reject) => {
       const ws = new WebSocket(`ws://127.0.0.1:${port}/api/pty`, {
@@ -112,7 +102,6 @@ describe("PtyGateway upgrade handler", () => {
       }, 8000);
       ws.on("open", () => ws.send(JSON.stringify({ type: "input", data: "echo STILL_UP\r" })));
       ws.on("message", (data) => {
-        // This server only sends text frames.
         // eslint-disable-next-line @typescript-eslint/no-base-to-string
         buf += data.toString();
         if (buf.includes("STILL_UP")) {
@@ -130,8 +119,6 @@ describe("PtyGateway upgrade handler", () => {
     socket.on("error", () => undefined);
     await started;
 
-    // An RST, not a FIN: the server's socket sees ECONNRESET while nothing
-    // but this handler is listening to it.
     socket.resetAndDestroy();
     await new Promise((r) => setTimeout(r, 100));
     release();
@@ -160,18 +147,12 @@ describe("PtyGateway upgrade handler", () => {
   });
 });
 
-/**
- * The revocation sweep, against a fake sign-in keyed by cookie. The sweep is
- * called directly: driving its 30 s interval with fake timers would also fake
- * the timers inside `ws` and the PTY session.
- */
 describe("PtyGateway revocation sweep", () => {
   let app: INestApplication<Server>;
   let gateway: PtyGateway;
   let url: string;
   const open: WebSocket[] = [];
 
-  /** The cookies that name a live session. Absent = signed out or expired. */
   const live = new Set<string>();
   const caller: Caller = {
     subject: "subject_owner",
@@ -214,10 +195,8 @@ describe("PtyGateway revocation sweep", () => {
     await app.close();
   });
 
-  /** What each socket has received, from its first frame: a frame can arrive with the handshake. */
   const texts = new Map<WebSocket, { text: string }>();
 
-  /** Open a shell with `cookie` (and `query`, a shell token's); resolves once the socket is open. */
   const shell = (cookie: string, query = "") =>
     new Promise<WebSocket>((resolve, reject) => {
       const ws = new WebSocket(`${url}${query}`, { headers: { cookie } });
@@ -225,7 +204,6 @@ describe("PtyGateway revocation sweep", () => {
       const got = { text: "" };
       texts.set(ws, got);
       ws.on("message", (data) => {
-        // This server only sends text frames.
         // eslint-disable-next-line @typescript-eslint/no-base-to-string
         got.text += data.toString();
       });
@@ -234,7 +212,6 @@ describe("PtyGateway revocation sweep", () => {
       ws.on("error", reject);
     });
 
-  /** The close code, or 'open' if the socket is still open after `ms`. */
   const closeCode = (ws: WebSocket, ms = 1000) =>
     new Promise<number | "open">((resolve) => {
       if (ws.readyState === WebSocket.CLOSED) return resolve(-1);
@@ -257,7 +234,7 @@ describe("PtyGateway revocation sweep", () => {
     live.add("imb_session=A");
     const ws = await shell("imb_session=A");
 
-    live.clear(); // signed out, expired, or another session changed the password
+    live.clear();
     const closed = closeCode(ws);
     await sweep();
     expect(await closed).toBe(4401);
@@ -269,10 +246,8 @@ describe("PtyGateway revocation sweep", () => {
     await expect(shell("imb_session=A")).rejects.toThrow("refused 503");
   }, 30_000);
 
-  /** Everything the socket has received. */
   const received = (ws: WebSocket) => texts.get(ws) ?? { text: "" };
 
-  /** Runs `echo <label>=$$` in the shell and resolves with the shell's pid. */
   const pidOf = (ws: WebSocket, label: string, got: { text: string }) =>
     new Promise<number>((resolve, reject) => {
       const pattern = new RegExp(`${label}=(\\d+)`);
@@ -288,7 +263,6 @@ describe("PtyGateway revocation sweep", () => {
       ws.send(JSON.stringify({ type: "input", data: `echo ${label}=$$\r` }));
     });
 
-  /** Closes the socket from the tab's side, as a reload or a drop does, and waits for the server to see it. */
   const drop = async (ws: WebSocket) => {
     const closed = closeCode(ws);
     ws.close();

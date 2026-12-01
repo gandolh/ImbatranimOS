@@ -1,16 +1,6 @@
 import { Eraser } from "lucide-react";
 import type { TapeEntry } from "../hooks/useCalcSession";
 
-/**
- * Recent calculations, newest first, click to reuse.
- *
- * A strip above the keypad rather than a side panel: this window is 320px wide by default,
- * and a column narrow enough to fit beside the keys is too narrow to read an expression in.
- * Collapsed by default, so it costs nothing until asked for — which is also why the keypad's
- * minimum height, and therefore the window's, is unaffected by it.
- *
- * Clicking an entry inserts the value it computed, not the twelve digits shown.
- */
 export function Tape({
   entries,
   onReuse,

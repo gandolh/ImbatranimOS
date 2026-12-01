@@ -24,7 +24,6 @@ const SHAPE = {
   max_height: 0,
 };
 
-/** Stands in for the host process: records what the gateway asks of it. */
 class FakeHost {
   listeners = new Map<string, SessionListener>();
   sent: HostInbound[] = [];
@@ -79,7 +78,6 @@ describe("WaylandGateway", () => {
       ],
     }).compile();
     app = moduleRef.createNestApplication({ logger: false });
-    // A reload's grace and SIGTERM's turn, shortened for the tests.
     const gateway = moduleRef.get(WaylandGateway);
     gateway.graceMs = 150;
     gateway.killAfterMs = 50;
@@ -94,7 +92,6 @@ describe("WaylandGateway", () => {
   const url = (q: string) => `ws://127.0.0.1:${port}/api/wayland?${q}`;
   const signedIn = { headers: { cookie: "imb_session=good" } };
 
-  /** Collect a socket's messages and its close. */
   function open(q: string, opts: object = signedIn) {
     const ws = new WebSocket(url(q), opts);
     const messages: { text?: unknown; binary?: Buffer }[] = [];
@@ -130,7 +127,6 @@ describe("WaylandGateway", () => {
   });
 
   it("opens the session's display at the tab's viewport and relays its windows", async () => {
-    // The codecs the tab decodes: the known ones, each once.
     const c = open(`session=${SESSION}&width=1280&height=720&ratio=2&codecs=vp8,av1,vp8`);
     await c.opened;
     await until(() => host.opened.length === 1);
@@ -157,7 +153,6 @@ describe("WaylandGateway", () => {
     body.writeUInt32LE(3, 0);
     l.frame(body);
     await until(() => c.messages.length === 3);
-    // A new session says so first.
     expect(c.messages.shift()?.text).toEqual({
       type: "session",
       resumed: false,
@@ -173,7 +168,6 @@ describe("WaylandGateway", () => {
     });
     expect(c.messages[1].binary?.[0]).toBe(2);
     expect(c.messages[1].binary?.subarray(1)).toEqual(body);
-    // The socket drained at once, so the window may send its next frame.
     expect(host.sent).toContainEqual({
       type: "frame_ack",
       session: SESSION,
@@ -268,7 +262,6 @@ describe("WaylandGateway", () => {
     await until(() => host.sent.some((m) => m.type === "resync"));
     expect(host.opened).toHaveLength(1);
     expect(host.closed).not.toContain(SESSION);
-    // A tab that doesn't say its ratio gets a scale-1 output.
     expect(host.sent).toContainEqual({
       type: "output",
       session: SESSION,
@@ -276,9 +269,7 @@ describe("WaylandGateway", () => {
       height: 800,
       ratio: 1,
     });
-    // A reloaded tab that said no codecs gets JPEG for its video.
     expect(host.sent).toContainEqual({ type: "resync", session: SESSION, codecs: [] });
-    // The reloaded tab is told the session resumed, then gets its windows.
     host.listeners.get(SESSION)!.message({ type: "toplevel_destroyed", session: SESSION, toplevel: 9 });
     await until(() => again.messages.length > 1);
     expect(again.messages.shift()?.text).toEqual({

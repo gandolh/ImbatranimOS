@@ -8,9 +8,7 @@ import type { WaylandGateway } from "../wayland/wayland.gateway";
 import { SessionApps } from "../wayland/session-apps";
 import { LinuxAppsService, parseLanguages, parseProfileList, resolveFileInHome } from "./linux-apps.service";
 
-// Every spawn the service makes goes through this; nothing really runs.
 const mockSpawn = jest.fn<ChildProcess, unknown[]>();
-// The service's promisified execFile: the real one unless a test says.
 const mockRun = jest.fn((...args: unknown[]) => {
   const { execFile } = jest.requireActual<typeof import("child_process")>("child_process");
   const { promisify } = jest.requireActual<typeof import("util")>("util");
@@ -20,7 +18,6 @@ jest.mock("child_process", (): typeof import("child_process") => {
   const actual = jest.requireActual<typeof import("child_process")>("child_process");
   const { promisify } = jest.requireActual<typeof import("util")>("util");
   const execFile = ((...args: unknown[]) => (actual.execFile as (...a: unknown[]) => unknown)(...args)) as never;
-  // Read when the service promisifies it, after this file has run.
   Object.assign(execFile, {
     [promisify.custom]: (...args: unknown[]) => mockRun(...args),
   });
@@ -31,7 +28,6 @@ jest.mock("child_process", (): typeof import("child_process") => {
   };
 });
 
-/** A Nix command that exits with `code` once the test has looked at it. */
 function finishing(code: number): ChildProcess {
   const child = Object.assign(new EventEmitter(), {
     pid: 5151,
@@ -178,9 +174,7 @@ describe("LinuxAppsService", () => {
         name: "Firefox",
         comment: "",
         hasIcon: true,
-        // The action whose Exec names no program is left out, as an entry is.
         actions: [{ id: "new-window", name: "New Window" }],
-        // No shared-mime-info database in this profile: nothing claims a type.
         opens: [],
       },
     ]);
@@ -204,7 +198,6 @@ describe("LinuxAppsService", () => {
     expect(args).toEqual(["--name", "firefox"]);
     expect(opts).toMatchObject({ detached: true });
     expect((opts as { env: NodeJS.ProcessEnv }).env.WAYLAND_DISPLAY).toBe(`wayland-${SESSION}`);
-    // The session's X display, for an X11 app.
     expect((opts as { env: NodeJS.ProcessEnv }).env.DISPLAY).toBe(":3");
     expect(sessionApps.groups(SESSION)).toEqual([4242]);
   });
@@ -380,7 +373,6 @@ describe("LinuxAppsService", () => {
     await expect(apps.launch("firefox", SESSION, "nope")).rejects.toThrow(/no such action/);
     await expect(apps.launch("firefox", SESSION, "../x")).rejects.toThrow(/no such action/);
     await expect(apps.launch("firefox", SESSION, "broken")).rejects.toThrow(/No such Linux app/);
-    // From a tab that doesn't hold a live session, nothing starts.
     await expect(apps.launch("firefox", "zzzzzzzzzzzzzzzz", "new-window")).rejects.toThrow(/session/);
     expect(mockSpawn).toHaveBeenCalledTimes(1);
   });
@@ -441,7 +433,6 @@ describe("reading the profile's list", () => {
       version: 3,
     });
     expect(parseProfileList(json)).toEqual([
-      // Not from `nixpkgs#…`, so a pin move leaves it alone.
       {
         name: "CuboCore.corefm",
         attr: "CuboCore.corefm",

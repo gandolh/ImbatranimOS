@@ -1,5 +1,3 @@
-// Shapes and helpers for apps installed from a URL.
-
 import type { AppSource, MarketplaceApp } from "../../shared/registry/marketplace";
 
 /**

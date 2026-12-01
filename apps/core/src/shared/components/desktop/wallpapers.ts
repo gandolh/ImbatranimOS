@@ -22,8 +22,6 @@ export type WallpaperDef = {
 
 const SKY = "linear-gradient(180deg, var(--k-wall-sky-1) 0%, var(--k-wall-sky-2) 55%, var(--k-wall-sky-3) 100%)";
 
-// Theme-aware patterns — lines use the active outline token, the base the
-// active surface token, so both modes read correctly.
 export const WALLPAPERS: Record<ThemeId, WallpaperDef[]> = {
   apricot: [
     {

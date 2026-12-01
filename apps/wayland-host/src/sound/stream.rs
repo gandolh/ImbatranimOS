@@ -1,63 +1,42 @@
-//! One app's playback stream: its buffer, where it stands in PulseAudio's
-//! playback model (corked, prebuffering, playing, draining), and its samples
-//! turned into the session's mix: 48 kHz stereo floats.
-
 use std::collections::VecDeque;
 
 use pulseaudio::protocol::stream::BufferAttr;
 use pulseaudio::protocol::{ChannelMap, ChannelPosition, PulseError, SampleFormat, SampleSpec};
 
-/// The mix's rate, and so the rate every stream is resampled to.
 pub const RATE: u32 = 48_000;
 
-/// The most a stream may hold, whatever it asks for: two seconds of 8
-/// channels of 32-bit samples at 48 kHz is 3 MiB.
 const MAX_LENGTH: u32 = 4 * 1024 * 1024;
-/// The target an app gets when it names none: PulseAudio's own default.
 const DEFAULT_TARGET: std::time::Duration = std::time::Duration::from_secs(2);
-/// No app gets less than this buffered: the mix takes 10 ms at a time.
 const MIN_TARGET: std::time::Duration = std::time::Duration::from_millis(20);
 
-/// What a stream has to tell its app after a round of mixing.
 #[derive(Debug, PartialEq)]
 pub enum Event {
-    /// Playback began, after prebuffering or an uncork.
     Started,
-    /// The buffer ran dry while playing, at this read index.
     Underflow(i64),
-    /// The drain asked for with this sequence number is done.
     Drained(u32),
 }
 
 pub struct Stream {
-    /// The stream's index across the session (PulseAudio's sink input index).
     pub index: u32,
     pub spec: SampleSpec,
     pub attr: BufferAttr,
     buffer: VecDeque<u8>,
-    /// Bytes the app has written, and bytes the mix has taken.
     pub write_index: u64,
     pub read_index: u64,
-    /// Bytes asked of the app that haven't arrived.
     requested: u64,
     corked: bool,
     prebuffering: bool,
     draining: Option<u32>,
-    /// Ran dry and stays so until data comes.
     underflowed: bool,
-    /// Bytes played since playback last started.
     pub playing_for: u64,
     volume: f32,
     muted: bool,
-    /// How much of each channel goes to the left and the right.
     gains: Vec<(f32, f32)>,
     resampler: Resampler,
     pub events: Vec<Event>,
 }
 
 impl Stream {
-    /// A stream as the app asked for it, its buffer attributes filled in.
-    /// Formats the mix can't read are refused.
     pub fn new(
         index: u32,
         spec: SampleSpec,
@@ -91,7 +70,6 @@ impl Stream {
             events: Vec::new(),
         };
         stream.set_attr(attr);
-        // The app writes the whole target at once.
         stream.requested = u64::from(stream.attr.target_length);
         Ok(stream)
     }
@@ -105,9 +83,6 @@ impl Stream {
         (frames as u32).saturating_mul(self.frame_size() as u32)
     }
 
-    /// Apply the app's buffer attributes, PulseAudio's way: `u32::MAX` means
-    /// the server picks, lengths are whole frames, and the target, prebuffer
-    /// and request size fit inside the maximum.
     pub fn set_attr(&mut self, asked: BufferAttr) {
         let frame = self.frame_size() as u32;
         let whole = |n: u32| (n / frame).max(1) * frame;
@@ -137,8 +112,6 @@ impl Stream {
         Ok(())
     }
 
-    /// The stream's volume, from PulseAudio's per-channel volumes: their
-    /// average, on PulseAudio's cubic scale.
     pub fn set_volume(&mut self, volumes: &[pulseaudio::protocol::Volume]) {
         if volumes.is_empty() {
             return;
@@ -150,7 +123,6 @@ impl Stream {
         self.muted = muted;
     }
 
-    /// Data from the app. Returns how many bytes didn't fit (an overflow).
     pub fn write(&mut self, data: &[u8]) -> usize {
         let room = (self.attr.max_length as usize).saturating_sub(self.buffer.len());
         let taken = data.len().min(room);
@@ -189,7 +161,6 @@ impl Stream {
         }
     }
 
-    /// Drop what's buffered: the app seeks or stops.
     pub fn flush(&mut self) {
         self.read_index = self.write_index;
         self.buffer.clear();
@@ -199,21 +170,18 @@ impl Stream {
         self.requested = 0;
     }
 
-    /// Play now, whatever has been buffered.
     pub fn trigger(&mut self) {
         if self.prebuffering {
             self.start();
         }
     }
 
-    /// Wait for the prebuffer again before playing.
     pub fn prebuf(&mut self) {
         if self.attr.pre_buffering > 0 {
             self.prebuffering = true;
         }
     }
 
-    /// Play what's left, then acknowledge `seq`.
     pub fn drain(&mut self, seq: u32) {
         if let Some(old) = self.draining.replace(seq) {
             self.events.push(Event::Drained(old));
@@ -230,18 +198,14 @@ impl Stream {
         }
     }
 
-    /// Whether the stream is playing: uncorked, past its prebuffer.
     pub fn playing(&self) -> bool {
         !self.corked && !self.prebuffering
     }
 
-    /// Whether the mix has anything to take from it: playing, and not dry.
     pub fn active(&self) -> bool {
         self.playing() && !(self.underflowed && self.buffer.is_empty())
     }
 
-    /// Bytes to ask the app for: what the target lacks, once it is at least
-    /// the minimum request. Counted as requested.
     pub fn take_request(&mut self) -> Option<u32> {
         let have = self.buffer.len() as u64 + self.requested;
         let missing = u64::from(self.attr.target_length).saturating_sub(have);
@@ -252,8 +216,6 @@ impl Stream {
         Some(missing as u32)
     }
 
-    /// Add `out.len() / 2` frames of the stream to `out` (interleaved stereo
-    /// at [`RATE`]), taking them from the buffer.
     pub fn mix_into(&mut self, out: &mut [f32]) {
         if !self.active() {
             return;
@@ -292,8 +254,6 @@ impl Stream {
         if produced < out.len() / 2 && !self.underflowed {
             self.underflowed = true;
             self.events.push(Event::Underflow(self.read_index as i64));
-            // As PulseAudio: a stream that ran dry fills its prebuffer again
-            // before it plays, unless it is draining.
             if self.attr.pre_buffering > 0 && self.draining.is_none() {
                 self.prebuffering = true;
             }
@@ -302,8 +262,6 @@ impl Stream {
     }
 }
 
-/// The formats the mix reads. The rest (a-law, mu-law, big-endian floats
-/// and 24-bit) are refused; apps fall back to one of these.
 fn readable(format: SampleFormat) -> bool {
     matches!(
         format,
@@ -316,7 +274,6 @@ fn readable(format: SampleFormat) -> bool {
     )
 }
 
-/// One sample at the start of `b`, as a float from -1 to 1.
 fn sample(format: SampleFormat, b: &[u8]) -> f32 {
     match format {
         SampleFormat::U8 => (f32::from(b[0]) - 128.0) / 128.0,
@@ -325,7 +282,6 @@ fn sample(format: SampleFormat, b: &[u8]) -> f32 {
         SampleFormat::Float32Le => f32::from_le_bytes([b[0], b[1], b[2], b[3]]),
         SampleFormat::S32Le => i32::from_le_bytes([b[0], b[1], b[2], b[3]]) as f32 / 2_147_483_648.0,
         SampleFormat::S24In32Le => {
-            // The low 24 bits, sign-extended.
             let v = i32::from_le_bytes([b[0], b[1], b[2], b[3]]) << 8 >> 8;
             v as f32 / 8_388_608.0
         }
@@ -333,8 +289,6 @@ fn sample(format: SampleFormat, b: &[u8]) -> f32 {
     }
 }
 
-/// How each channel reaches stereo: left and right as they are, the centre
-/// and mono in both, surround folded into its side, LFE left out.
 fn channel_gains(map: &ChannelMap, channels: u8) -> Vec<(f32, f32)> {
     use ChannelPosition as P;
     let positions: Vec<ChannelPosition> = map.into_iter().collect();
@@ -362,12 +316,8 @@ fn channel_gains(map: &ChannelMap, channels: u8) -> Vec<(f32, f32)> {
         .collect()
 }
 
-/// A linear resampler from a stream's rate to [`RATE`]. It steps through the
-/// input by the ratio of the rates, reading a frame ahead only when it falls
-/// between two, so at 48 kHz frames pass through as they are.
 struct Resampler {
     step: f64,
-    /// Where the next output falls, from `prev` (0) towards the frame after.
     pos: f64,
     prev: [f32; 2],
     next: Option<[f32; 2]>,
@@ -389,8 +339,6 @@ impl Resampler {
         self.pos = 0.0;
     }
 
-    /// The next output frame, or None when the input ran out (the state is
-    /// kept, so the next call carries on where this one stopped).
     fn next(&mut self, pull: &mut impl FnMut() -> Option<[f32; 2]>) -> Option<[f32; 2]> {
         if !self.primed {
             self.prev = pull()?;
@@ -503,7 +451,6 @@ mod tests {
     fn requests_ask_for_what_the_target_lacks() {
         let s = spec(SampleFormat::S16Le, 2, RATE);
         let mut st = Stream::new(1, s, &ChannelMap::stereo(), attr(19200, 0), false).unwrap();
-        // The create reply asked for the whole target.
         assert_eq!(st.take_request(), None);
         st.write(&vec![0; 19200]);
         let mut out = vec![0.0f32; 2 * 2400];
@@ -531,7 +478,6 @@ mod tests {
         st.write(&s16_stereo(&[(0, 0), (16384, 16384), (0, 0), (16384, 16384)]));
         let mut out = [0.0f32; 12];
         st.mix_into(&mut out);
-        // Half the input rate: every input frame, then a frame halfway.
         let left: Vec<f32> = out.chunks(2).map(|f| f[0]).collect();
         assert_eq!(left, vec![0.0, 0.25, 0.5, 0.25, 0.0, 0.25]);
     }

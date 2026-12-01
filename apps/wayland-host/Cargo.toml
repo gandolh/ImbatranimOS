@@ -11,35 +11,16 @@ name = "imbatranim-wayland-host"
 path = "src/main.rs"
 
 [dependencies]
-# Only the Wayland server side. No renderer, winit, udev or backend features:
-# the host never draws, it reads the buffers clients hand it. `xwayland` is
-# the X11 window manager for Xwayland, which runs only once an X client
-# connects (src/xwayland.rs).
 smithay = { version = "0.7.0", default-features = false, features = ["wayland_frontend", "xwayland"] }
 flate2 = "1.1"
 image-webp = "0.2.4"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 jpeg-encoder = "0.7.1"
-# Already built for smithay (with these features): fd flags, the X lock
-# files' liveness check, and a blocking end for clipboard pipes.
 rustix = { version = "1.0.7", default-features = false, features = ["std", "process", "event"] }
-# Linux apps' sound. The host is each session's PulseAudio server (sound/):
-# this crate reads and writes PulseAudio's native protocol, so no sound
-# daemon goes in the image (PulseAudio or PipeWire with its shim cost about
-# 250 MB there, with mesa and gstreamer). libopus is built from the source
-# the crate bundles and linked in statically, so the runtime image needs
-# nothing either; the build stage needs cmake.
 pulseaudio = "0.3.2"
 opus = "0.4.0"
 
-# Video regions as VP8 (src/video.rs): libvpx through a small C shim, built
-# here against Alpine's libvpx-dev and linked to its libvpx at run time. VP8
-# is royalty-free built from source; the numbers that earned the dependency
-# are in corpus/wiki/research-video-in-linux-windows.md.
-# The end-to-end tests' hand-written Wayland client passes a buffer's fd
-# (SCM_RIGHTS) and makes it with memfd: the same rustix as above, two more
-# features, tests only.
 [dev-dependencies]
 rustix = { version = "1.0.7", default-features = false, features = ["std", "net", "fs"] }
 

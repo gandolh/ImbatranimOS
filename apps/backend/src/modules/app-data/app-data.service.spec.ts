@@ -24,7 +24,6 @@ const hollow = app("hollow", "hollow");
 const other = app("other", "other");
 const notepad = app("notepad", "system");
 
-/** The status and body of a Nest HTTP exception, for the refusals. */
 async function refusal(work: Promise<unknown>) {
   try {
     await work;
@@ -45,7 +44,6 @@ describe("AppDataService", () => {
   let dbs: DbService;
   let modes: ModeStore;
   let data: AppDataService;
-  /** The apps the stand-in for the catalog check calls gone. */
   let gone: Set<string>;
   const prevRoot = process.env.FILES_ROOT;
 
@@ -111,7 +109,6 @@ describe("AppDataService", () => {
         group: "hollow",
         mode: 0o600,
       });
-      // `imbatranim/` above stays the user's.
       expect(modes.stat(join(home, ".local/share/imbatranim"))).toBeNull();
     });
 
@@ -194,7 +191,6 @@ describe("AppDataService", () => {
     });
 
     it("refuses a folder that is itself a link", async () => {
-      // Pointing hollow's folder at another app's would hand it that app's files.
       await data.write(other, "data", "secret.json", "other’s");
       await fs.symlink(join(home, ".local/share/imbatranim/other"), shared().replace(/\/$/, ""));
       expect((await refusal(data.read(hollow, "data", "secret.json"))).status).toBe(400);
@@ -339,7 +335,6 @@ describe("AppDataService", () => {
         group: "hollow",
         mode: 0o600,
       });
-      // The app itself still may not, until it is installed.
       expect((await refusal(data.write(hollow, "data", "m.json", "x"))).status).toBe(403);
     });
 
@@ -397,7 +392,6 @@ describe("AppDataService", () => {
         expect(modes.stat(data.folder("hollow", kind))).toBeNull();
         expect((await data.read(other, kind, "f.json"))?.content).toBe(kind);
       }
-      // A reinstall starts with folders of its own again.
       await data.write(hollow, "data", "f.json", "again");
       expect(modes.stat(shared())?.owner).toBe("hollow");
     });
@@ -408,13 +402,10 @@ describe("AppDataService", () => {
       expect((await refusal(data.write(hollow, "data", "f.json", "back"))).status).toBe(403);
       expect((await refusal(data.remove(hollow, "data", "f.json"))).status).toBe(403);
       await expect(fs.stat(data.folder("hollow", "data"))).rejects.toThrow();
-      // Another app is not touched by it.
       expect((await data.write(other, "data", "g.json", "x")).path).toBe("g.json");
     });
 
     it("makes a write that waited behind the removal find the app gone", async () => {
-      // The uninstall marks the app leaving, then takes its folders; a write
-      // from a window still open queues on the same folder and comes after.
       gone.add("hollow");
       const removal = data.removeFolders(["hollow"]);
       const write = data.write(hollow, "data", "f.json", "back");
@@ -457,7 +448,6 @@ describe("AppDataService", () => {
   it("refuses a name too long to stage beside, in bytes", () => {
     expect(normaliseDataPath("a".repeat(200) + "/b")).toBe("a".repeat(200) + "/b");
     expect(() => normaliseDataPath("a".repeat(201))).toThrow(/at most 200 bytes/);
-    // 101 two-byte letters are 202 bytes, though only 101 characters.
     expect(() => normaliseDataPath("ș".repeat(101))).toThrow(/at most 200 bytes/);
   });
 });

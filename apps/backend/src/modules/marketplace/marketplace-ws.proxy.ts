@@ -11,14 +11,10 @@ import { authorizeUpgrade } from "../pty/pty-upgrade";
 import { MarketplaceServers } from "./marketplace-servers.service";
 import { MarketplaceService } from "./marketplace.service";
 
-/** `/api/marketplace/apps/<id>/server[/rest]`. */
 const SERVER_PATH = /^\/api\/marketplace\/apps\/([a-z][a-z0-9-]{1,39})\/server(\/[^?#]*)?$/;
-/** The most proxied sockets one app may hold. */
 export const MAX_SOCKETS_PER_APP = 32;
-/** A socket whose peer is not reading is closed past this much unsent data. */
 const MAX_BUFFERED_BYTES = 8 * 1024 * 1024;
 const CONNECT_TIMEOUT_MS = 10_000;
-/** Same cadence as the terminal's and the Browser relay's sweep. */
 const REVOKE_SWEEP_MS = 30_000;
 
 interface Live {
@@ -27,22 +23,11 @@ interface Live {
   cookie: string | undefined;
 }
 
-/**
- * A service app's WebSocket, reached through the desktop's own port (brief
- * 120). The app's server listens on 127.0.0.1 only; this is the one way in,
- * and it asks exactly what the terminal asks: a live session, from the
- * desktop's origin. Sessions are re-checked every
- * {@link REVOKE_SWEEP_MS}, as the terminal's are.
- *
- * The upstream connection carries no cookie and no Authorization: the
- * desktop's session is the backend's, never the app server's.
- */
 @Injectable()
 export class MarketplaceWsProxy implements OnApplicationBootstrap, OnModuleDestroy {
   private readonly logger = new Logger(MarketplaceWsProxy.name);
   private readonly wss = new WebSocketServer({
     noServer: true,
-    // Answer with the subprotocol the app's server chose.
     handleProtocols: (_protocols, req) => this.chosenProtocol.get(req) ?? false,
   });
   private readonly chosenProtocol = new WeakMap<IncomingMessage, string>();
@@ -80,8 +65,6 @@ export class MarketplaceWsProxy implements OnApplicationBootstrap, OnModuleDestr
   }
 
   private onUpgrade(req: IncomingMessage, socket: Duplex, head: Buffer): void {
-    // See PtyGateway: an unhandled socket error while the session is checked
-    // would take the process down.
     const onSocketError = () => socket.destroy();
     socket.on("error", onSocketError);
     const refuse = (status: string) => {
@@ -102,17 +85,11 @@ export class MarketplaceWsProxy implements OnApplicationBootstrap, OnModuleDestr
         this.logger.warn(`Rejected an unauthorized upgrade to ${id}'s server`);
         return refuse("401 Unauthorized");
       }
-      // A leftover sandboxed app from a URL has no server; one that runs
-      // natively may. Asked only once the session is checked, so a stranger
-      // can't learn what is installed.
       try {
         this.marketplace.refuseUnlessNative(id);
       } catch {
         return refuse("404 Not Found");
       }
-      // Only a server the desktop started (through the session-checked
-      // lease route) has a port; that is also what makes `id` an installed
-      // descriptor's (a suite's apps share its server).
       const port = this.servers.portFor(id);
       if (port === null) return refuse("503 Service Unavailable");
       if ((this.perApp.get(id) ?? 0) >= MAX_SOCKETS_PER_APP) {
@@ -127,12 +104,9 @@ export class MarketplaceWsProxy implements OnApplicationBootstrap, OnModuleDestr
         handshakeTimeout: CONNECT_TIMEOUT_MS,
         perMessageDeflate: false,
       });
-      // An 'error' with no listener throws; `pipe` adds the real one.
       upstream.on("error", () => undefined);
       const opened = await new Promise<boolean>((resolve) => {
         upstream.once("open", () => {
-          // Held until `pipe` listens. A server that greets on connect can send its first frame in the same read
-          // as its 101, and the socket emits it on the next tick, before this await resumes: that frame was lost.
           upstream.pause();
           resolve(true);
         });
@@ -162,8 +136,6 @@ export class MarketplaceWsProxy implements OnApplicationBootstrap, OnModuleDestr
     const forward = (to: WebSocket) => (data: RawData, isBinary: boolean) => {
       if (to.readyState !== WebSocket.OPEN) return;
       if (to.bufferedAmount > MAX_BUFFERED_BYTES) {
-        // The far side stopped reading. Better a closed socket than the
-        // backend's memory.
         client.close(1009, "backpressure");
         upstream.terminate();
         return;
@@ -196,7 +168,6 @@ export class MarketplaceWsProxy implements OnApplicationBootstrap, OnModuleDestr
     upstream.resume();
   }
 
-  /** Close every socket whose session ended. See PtyGateway. */
   private async sweepRevoked(): Promise<void> {
     for (const entry of [...this.live]) {
       const still = await authorizeUpgrade(

@@ -4,12 +4,10 @@ import { UploadTooLargeError } from "./files";
 import { reportFileFailure, reportFileRefusal } from "../hooks/systemHooks";
 import type { SystemNotifyInput } from "../system";
 
-/** An axios-shaped rejection: what the http capability actually throws. */
 const http = (status: number, message?: string | string[]) => ({
   response: { status, data: message === undefined ? {} : { message } },
 });
 
-/** A capturing stand-in for the handle's notify — the SDK never sees a store. */
 function fakeSystem() {
   const seen: SystemNotifyInput[] = [];
   return {
@@ -28,9 +26,6 @@ describe("describeFileFailure", () => {
   });
 
   it("passes the disk-full message through instead of replacing it", () => {
-    // The files service translates ENOSPC/EDQUOT into a 503 whose message says
-    // the volume is full. Overwriting that with "could not save"
-    // throws away the one sentence that tells the user what to do.
     const err = http(503, "The disk is full. Free some space and try again.");
     expect(describeFileFailure("save", err, "spreadsheet")).toBe("The disk is full. Free some space and try again.");
   });
@@ -83,7 +78,6 @@ describe("reportFileFailure", () => {
     expect(system.seen[0].level).toBe("error");
     expect(system.seen[0].title).toBe("Save failed");
     expect(system.seen[0].body).toContain("report.docx");
-    // No appId anywhere: the handle stamps it, the SDK cannot forge it.
     expect("appId" in system.seen[0]).toBe(false);
   });
 });

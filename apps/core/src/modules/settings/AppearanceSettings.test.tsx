@@ -16,12 +16,6 @@ import { useWallpaperStore } from "../../shared/store/wallpaperStore";
 import { AppearanceSettings } from "./AppearanceSettings";
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-/**
- * Settings → Appearance: Theme, Mode, Accent and Wallpaper as radio groups.
- * The arrow keys move between options and Space/Enter chooses; switching
- * theme brings back that theme's own accent and wallpaper.
- */
-
 let root: Root;
 let host: HTMLDivElement;
 
@@ -63,7 +57,6 @@ function checked(g: HTMLElement): string[] {
     .map((r) => r.getAttribute("aria-label") ?? r.textContent ?? "");
 }
 
-/** An arrow key moves focus, and focus on a radio chooses it a tick later. */
 async function key(el: Element, k: string) {
   await act(async () => {
     el.dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true, cancelable: true }));

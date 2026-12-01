@@ -62,15 +62,10 @@ describe("parentheses", () => {
   });
 
   it("negates a parenthesised group instead of throwing (L9)", () => {
-    // Both used to throw "Expected a number": unary minus was only accepted as the
-    // sign of a numeric literal, never in front of a group.
     expect(evaluate("-(2+3)")).toBe(-5);
     expect(evaluate("2*-(4)")).toBe(-8);
-    // At the start, after an operator, and doubled — and binding tighter than the
-    // binary operators around it.
     expect(evaluate("10--(2+3)")).toBe(15);
     expect(evaluate("-(2+3)*2")).toBe(-10);
-    // A negated group as an exponent matches the folded-literal case (`2^-3`).
     near("2^-(3)", 0.125);
   });
 });
@@ -81,7 +76,6 @@ describe("power and factorial", () => {
   });
 
   it("is right-associative", () => {
-    // Left-associative would give 64. Every calculator and every maths convention says 512.
     expect(evaluate("2^3^2")).toBe(512);
   });
 
@@ -98,7 +92,6 @@ describe("power and factorial", () => {
   });
 
   it("refuses factorials it cannot represent", () => {
-    // 171! is Infinity in a double; saying so beats printing Infinity.
     expect(() => evaluate("171!")).toThrow(/too large/);
     expect(() => evaluate("2.5!")).toThrow(/whole number/);
     expect(() => evaluate("-3!")).toThrow();
@@ -168,8 +161,6 @@ describe("constants", () => {
   });
 
   it("does not read the e in exp as Euler’s number", () => {
-    // Function names are matched before constants; otherwise `exp(1)` would tokenize as
-    // `e`, `x`, `p`… and throw on the `x`.
     near("exp(1)", Math.E);
   });
 

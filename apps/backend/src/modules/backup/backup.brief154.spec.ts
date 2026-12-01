@@ -17,12 +17,6 @@ import { BackupService } from "./backup.service";
 
 const execFileAsync = promisify(execFile);
 
-/**
- * The restore validates its database work — a restore whose database cannot be installed puts everything
- * back. Before it, a backup carrying a corrupt `db.sqlite` swapped the home
- * tree in, failed to open the database (a 500, not the migration ledger's 503), and
- * deleted the moved-aside pre-restore copy on the way out.
- */
 describe("BackupService — a restore that cannot install its database", () => {
   let home: string;
   let outside: string;
@@ -74,7 +68,6 @@ describe("BackupService — a restore that cannot install its database", () => {
     return dest;
   };
 
-  /** Rewrite the backup's database snapshot with `mutate`, and re-pack it. */
   const tamper = async (tarball: string, mutate: (snapshotPath: string) => Promise<void>): Promise<string> => {
     const dir = join(outside, "unpacked");
     await fs.mkdir(dir, { recursive: true });
@@ -85,13 +78,11 @@ describe("BackupService — a restore that cannot install its database", () => {
     return out;
   };
 
-  /** Every file under the home, with its contents: "nothing changed" made checkable. */
   const snapshotHome = async (): Promise<Record<string, string>> => {
     const out: Record<string, string> = {};
     const walk = async (abs: string, rel: string) => {
       for (const d of await fs.readdir(abs, { withFileTypes: true })) {
         const childRel = rel ? `${rel}/${d.name}` : d.name;
-        // The live database is compared through queries; its bytes move with WAL.
         if (childRel.startsWith(".imbatranim/db.sqlite")) continue;
         if (childRel.startsWith(".imbatranim/logs")) continue;
         if (d.isDirectory()) await walk(join(abs, d.name), childRel);
@@ -109,7 +100,6 @@ describe("BackupService — a restore that cannot install its database", () => {
       }[]
     ).map((r) => r.text);
 
-  /** A backup, then work done after it that a failed restore must not lose. */
   const backupThenWork = async () => {
     db.db.prepare("INSERT INTO todos (text) VALUES ('in the backup')").run();
     const tarball = await takeBackup();

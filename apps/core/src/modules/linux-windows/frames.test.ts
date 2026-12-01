@@ -11,7 +11,6 @@ import {
   ENC_WEBP_LOSSLESS,
 } from "./frames";
 
-/** A frame as the socket carries it: kind 2, then the body PROTOCOL.md lays out. */
 function frameBytes(rects: { x: number; y: number; w: number; h: number; data: number[] }[]) {
   const size = 15 + rects.reduce((n, r) => n + 21 + r.data.length, 0);
   const buf = new ArrayBuffer(size);
@@ -80,7 +79,6 @@ describe("parseFrame", () => {
 });
 
 describe("paintFrame", () => {
-  /** What paintFrame touches of a canvas; no 2D context, so nothing is drawn. */
   const fakeCanvas = () =>
     ({
       width: 0,
@@ -108,10 +106,6 @@ describe("paintFrame", () => {
   });
 });
 
-/**
- * WebCodecs' VideoDecoder as far as VideoStreams uses it: each chunk comes out
- * as a frame, unless `mode` breaks it the ways a real one breaks.
- */
 class FakeDecoder {
   static made: FakeDecoder[] = [];
   static supported = true;
@@ -140,7 +134,6 @@ class FakeDecoder {
         this.init.output({ chunk, close: vi.fn() });
         return;
       }
-      // A decoder that fails closes itself, then says why.
       this.state = "closed";
       this.init.error(new Error("EncodingError"));
     });
@@ -150,7 +143,6 @@ class FakeDecoder {
   }
 }
 
-/** A VP8 rectangle: a keyframe's frame tag has bit 0 clear. */
 const vp8 = (key: boolean, w = 640, h = 360) => ({
   x: 10,
   y: 20,
@@ -216,7 +208,6 @@ describe("VP8 video regions", () => {
     expect(await videos.decode(3, vp8(false))).toBeNull();
     expect(ask).toHaveBeenCalledTimes(1);
     expect(ask).toHaveBeenCalledWith(3);
-    // The keyframe comes: decoding goes on, and a later loss asks again.
     expect(await videos.decode(3, vp8(true))).not.toBeNull();
     FakeDecoder.made[0]?.init.error(new Error("reclaimed"));
     expect(await videos.decode(3, vp8(false))).toBeNull();
@@ -234,7 +225,6 @@ describe("VP8 video regions", () => {
   });
 
   it("draws the decoded picture where its rectangle is, then lets it go", async () => {
-    // Node has no ImageData; paintFrame tells pictures from raw pixels by it.
     vi.stubGlobal("ImageData", class {});
     const drawn: unknown[][] = [];
     const ctx = {
@@ -254,7 +244,6 @@ describe("VP8 video regions", () => {
     const [picture, x, y] = drawn[0] ?? [];
     expect([x, y]).toEqual([10, 20]);
     expect((picture as { close: () => void }).close).toHaveBeenCalled();
-    // A tab without a decoder for it draws nothing there.
     await paintFrame(canvas, { toplevel: 2, width: 1280, height: 720, rects: [vp8(false)] });
     expect(drawn).toHaveLength(1);
   });
@@ -278,7 +267,6 @@ describe("VP8 video regions", () => {
       style: { width: "", height: "" },
       getContext: () => ctx,
     } as unknown as HTMLCanvasElement;
-    // From (0, 36), 640×400, to (0, 0): a scroll of 36 rows.
     const from = new Uint8Array(8);
     new DataView(from.buffer).setUint32(0, 0, true);
     new DataView(from.buffer).setUint32(4, 36, true);
@@ -292,7 +280,6 @@ describe("VP8 video regions", () => {
       ["drawImage", "copy", canvas, 0, 36, 640, 400, 0, 0, 640, 400],
       ["restore", "copy"],
     ]);
-    // A copy without its source draws nothing.
     calls.length = 0;
     await paintFrame(canvas, { toplevel: 3, width: 640, height: 480, rects: [{ ...copy, data: new Uint8Array(4) }] });
     expect(calls).toEqual([]);
@@ -306,16 +293,13 @@ describe("VP8 video regions", () => {
         const ask = vi.fn();
         const fallBack = vi.fn();
         const videos = new VideoStreams(ask, fallBack);
-        // Two failures: each asks for a keyframe, and the tab tries again.
         expect(await videos.decode(1, vp8(true))).toBeNull();
         expect(await videos.decode(1, vp8(true))).toBeNull();
         expect(ask).toHaveBeenCalledTimes(2);
         expect(fallBack).not.toHaveBeenCalled();
-        // The third: no keyframe asked, VP8 given up, once.
         expect(await videos.decode(1, vp8(true))).toBeNull();
         expect(ask).toHaveBeenCalledTimes(2);
         expect(fallBack).toHaveBeenCalledTimes(1);
-        // From then on nothing is decoded, opened or asked for, in any window.
         const made = FakeDecoder.made.length;
         expect(await videos.decode(1, vp8(true))).toBeNull();
         expect(await videos.decode(2, vp8(false))).toBeNull();
@@ -335,7 +319,6 @@ describe("VP8 video regions", () => {
         const picture = videos.decode(1, vp8(true));
         await vi.advanceTimersByTimeAsync(1000);
         expect(await picture).toBeNull();
-        // The keyframe it asked for takes two seconds to come.
         await vi.advanceTimersByTimeAsync(2000);
       }
       expect(ask).toHaveBeenCalledTimes(2);
@@ -362,7 +345,6 @@ describe("VP8 video regions", () => {
       }
       expect(ask).toHaveBeenCalledTimes(5);
       expect(fallBack).not.toHaveBeenCalled();
-      // A decoder that works again draws again.
       FakeDecoder.mode = "works";
       expect(await videos.decode(1, vp8(true))).not.toBeNull();
     });

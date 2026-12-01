@@ -4,10 +4,6 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { SearchBox } from "./SearchBox";
 
-/**
- * Under reduced motion the search's busy glyph holds still; it is still the
- * busy glyph, in the accent and named, so the state reads without the spin.
- */
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 let container: HTMLDivElement;

@@ -11,7 +11,6 @@ import { ArchiveService, loneOutputName, numberedName } from "./archive.service"
 
 const execFileAsync = promisify(execFile);
 
-/** Compress `data` with the host's own `xz` or `bzip2` CLI. */
 function compressWith(tool: "xz" | "bzip2", data: Buffer): Buffer {
   const run = spawnSync(tool, ["-c"], { input: data });
   if (run.status !== 0) throw new Error(`${tool} failed: ${run.stderr.toString()}`);
@@ -24,12 +23,6 @@ const COMPRESS: Record<"gz" | "xz" | "bz2", (data: Buffer) => Buffer> = {
   bz2: (data) => compressWith("bzip2", data),
 };
 
-/**
- * One compressed file that is not a tarball (`notes.txt.gz`): it unpacks to
- * one file beside itself, named without the suffix, numbered on a clash, and
- * the compressed file stays. Real files, real zlib, and the host's real
- * `xzcat`/`bzcat` (the image's are busybox applets that read the same way).
- */
 describe("ArchiveService — a lone compressed file", () => {
   let files: FilesService;
   let service: ArchiveService;
@@ -72,7 +65,6 @@ describe("ArchiveService — a lone compressed file", () => {
       });
       expect(await fs.readFile(join(jail, "docs/notes.txt"))).toEqual(text);
       expect(await fs.readFile(join(jail, `docs/notes.txt.${kind}`))).toEqual(packed);
-      // Nothing else: no staging file left behind.
       expect(await docs()).toEqual(["notes.txt", `notes.txt.${kind}`]);
     });
 
@@ -91,7 +83,6 @@ describe("ArchiveService — a lone compressed file", () => {
 
     it("refuses past the size cap and leaves nothing behind", async () => {
       process.env.ARCHIVE_MAX_TOTAL_BYTES = "4096";
-      // A few hundred bytes that expand to 1 MiB: a small bomb.
       await fs.writeFile(join(jail, `docs/zeros.${kind}`), COMPRESS[kind](Buffer.alloc(1024 * 1024)));
 
       await expect(service.extract("home", `docs/zeros.${kind}`)).rejects.toBeInstanceOf(PayloadTooLargeException);
@@ -100,7 +91,6 @@ describe("ArchiveService — a lone compressed file", () => {
 
     it("refuses a damaged file and leaves nothing behind", async () => {
       const packed = COMPRESS[kind](Buffer.from(text.toString().repeat(20)));
-      // The header survives (so it is still recognised); the rest is cut.
       await fs.writeFile(join(jail, `docs/cut.txt.${kind}`), packed.subarray(0, Math.floor(packed.length / 2)));
 
       await expect(service.extract("home", `docs/cut.txt.${kind}`)).rejects.toBeInstanceOf(BadRequestException);
@@ -109,7 +99,6 @@ describe("ArchiveService — a lone compressed file", () => {
   });
 
   it("reads the format from the content, not the suffix", async () => {
-    // xz bytes under a .gz name still unpack (with xzcat).
     await fs.writeFile(join(jail, "docs/odd.txt.gz"), COMPRESS.xz(text));
     const res = await service.extract("home", "docs/odd.txt.gz");
     expect(res.dest).toBe("docs/odd.txt");
@@ -156,7 +145,6 @@ describe("ArchiveService — a lone compressed file", () => {
 
   it("does not write through a symlink at the name: it takes the next number", async () => {
     await fs.writeFile(join(jail, "docs/notes.txt.gz"), COMPRESS.gz(text));
-    // A dangling link pointing out of the jail, sitting on the output name.
     await fs.symlink(join(outside, "planted"), join(jail, "docs/notes.txt"));
 
     const res = await service.extract("home", "docs/notes.txt.gz");
@@ -180,7 +168,6 @@ describe("ArchiveService — a lone compressed file", () => {
     await expect(service.extract("home", "docs/notes.txt.gz", undefined, ["../x"])).rejects.toThrow(
       /does not contain an entry named \.\.\/x/,
     );
-    // Its one entry, by the listed name, is fine.
     const res = await service.extract("home", "docs/notes.txt.gz", undefined, ["notes.txt"]);
     expect(res.dest).toBe("docs/notes.txt");
   });
@@ -272,7 +259,6 @@ describe("ArchiveService — a lone compressed file", () => {
     await fs.writeFile(join(jail, "docs/bad.gz"), packed.subarray(0, packed.length - 12));
     await expect(service.extract("home", "docs/bad.gz", "made/inside")).rejects.toThrow(BadRequestException);
     await expect(fs.stat(join(jail, "made"))).rejects.toThrow();
-    // A folder that was there already stays.
     await expect(service.extract("home", "docs/bad.gz", "docs")).rejects.toThrow(BadRequestException);
     expect(await docs()).toEqual(["bad.gz"]);
   });

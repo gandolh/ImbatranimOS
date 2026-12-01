@@ -43,41 +43,25 @@ fn log(msg: &str) {
     eprintln!("wayland-host: {msg}");
 }
 
-/// A session's X11 side.
 pub struct X11 {
     config: Option<Rc<XwaylandConfig>>,
-    /// The session's own event loop, for Xwayland and its window manager.
     handle: Option<LoopHandle<'static, SessionState>>,
-    /// The display the session's apps were given (`DISPLAY=:<n>`). It stays
-    /// the same while the session lives, through Xwayland's restarts.
     display: Option<u32>,
     stage: Stage,
-    /// Windows the window manager mapped, until Xwayland gives each its
-    /// surface.
     managed: Vec<X11Surface>,
-    /// The session is closing: Xwayland going away isn't waited for again.
     closing: bool,
 }
 
 enum Stage {
-    /// No display: X11 is off, or none was free.
     Idle,
-    /// The display is reserved and nothing runs. The first X client starts
-    /// Xwayland.
     Waiting {
         reservation: Reservation,
         token: RegistrationToken,
     },
-    /// Xwayland is starting (`wm` is None) or running.
     Running {
-        /// The XWayland source in the session's loop. Removing it drops
-        /// smithay's handle, which cuts Xwayland's Wayland connection and
-        /// removes the display's lock file and socket.
         xwayland: RegistrationToken,
         client: Client,
         wm: Option<X11Wm>,
-        /// The window manager's X11 connection, to shut it when the session
-        /// closes.
         conn: Option<UnixStream>,
     },
 }
@@ -100,13 +84,10 @@ impl X11 {
 }
 
 impl SessionState {
-    /// The X display X11 apps of this session use, if it has one.
     pub fn x11_display(&self) -> Option<u32> {
         self.x11.display
     }
 
-    /// Reserve the session's X display (`only`: the one its apps already
-    /// have) and wait for an X client on it.
     pub(super) fn x11_reserve(&mut self, only: Option<u32>) {
         let (Some(config), Some(handle)) = (self.x11.config.clone(), self.x11.handle.clone()) else {
             return;
@@ -135,9 +116,6 @@ impl SessionState {
         }
     }
 
-    /// An X client is waiting on the reserved display: start Xwayland for it.
-    /// Without Xwayland installed, the client is refused and the next one
-    /// waited for.
     fn x11_client_waiting(&mut self) -> PostAction {
         let Some(config) = self.x11.config.clone() else {
             return PostAction::Remove;
@@ -160,7 +138,6 @@ impl SessionState {
                 self.x11_reserve_later();
             }
         }
-        // This watch's socket now belongs to Xwayland, or a new one waits.
         PostAction::Remove
     }
 
@@ -171,7 +148,6 @@ impl SessionState {
         set_inherited(&listener, true).map_err(|e| e.to_string())?;
         let env = config.launch_env(listener.as_raw_fd());
         let spawned = XWayland::spawn(&self.dh, display, env, false, Stdio::null(), Stdio::inherit(), |_| ());
-        // Xwayland holds its own copy now, or never started.
         drop(listener);
         let (xwayland, client) = spawned.map_err(|e| format!("cannot start Xwayland: {e}"))?;
         let token = handle
@@ -186,7 +162,6 @@ impl SessionState {
         Ok(())
     }
 
-    /// Xwayland is up: become its window manager.
     fn x11_xwayland_event(&mut self, event: XWaylandEvent) {
         let XWaylandEvent::Ready { x11_socket, display_number } = event else {
             log("Xwayland exited while starting");
@@ -204,8 +179,6 @@ impl SessionState {
                     *wm = Some(started);
                     *conn = shutdown;
                 }
-                // X11 apps can paste what the session's selections already
-                // hold.
                 let holding: Vec<SelectionTarget> = [SelectionTarget::Clipboard, SelectionTarget::Primary]
                     .into_iter()
                     .filter(|&target| self.has_text_for_x11(target))
@@ -261,10 +234,6 @@ impl SessionState {
         });
     }
 
-    /// The session is closing. True while Xwayland's window manager is
-    /// connected: its connection is shut, and the caller dispatches the
-    /// session's loop until [`Self::x11_wm_closed`], so the window manager's
-    /// event source (which holds that loop) goes with it.
     pub fn x11_begin_shutdown(&mut self) -> bool {
         self.x11.closing = true;
         match &self.x11.stage {
@@ -280,7 +249,6 @@ impl SessionState {
         !matches!(self.x11.stage, Stage::Running { wm: Some(_), .. })
     }
 
-    /// Let go of the display and Xwayland, whatever stage they are in.
     pub fn x11_finish_shutdown(&mut self) {
         self.x11.closing = true;
         let handle = self.x11.handle.clone();
@@ -302,13 +270,7 @@ impl SessionState {
         }
     }
 
-    // ── Clipboard ───────────────────────────────────────────────────────
 
-    /// Tell X11 apps what the session's selections `targets` hold: these
-    /// text types, none (`Some(&[])`: not text, an empty selection to them),
-    /// or nothing at all (None: the window manager lets the selection go, if
-    /// it held it). Never called for an X11 app's own selection, which would
-    /// take it from the app.
     pub(super) fn x11_offer(&mut self, targets: &[SelectionTarget], mime_types: Option<&[&str]>) {
         let Stage::Running { wm: Some(wm), .. } = &mut self.x11.stage else {
             return;
@@ -349,7 +311,6 @@ impl SessionState {
         }
     }
 
-    // ── Windows ─────────────────────────────────────────────────────────
 
     fn index_of_x11(&self, window: &X11Surface) -> Option<usize> {
         self.windows.iter().position(|w| w.x11() == Some(window))
@@ -386,15 +347,10 @@ impl SessionState {
         };
         let id = self.new_id();
         self.windows.push(Window::new(id, root, role));
-        // Its surface may hold a buffer already: X named the window after
-        // Xwayland committed it.
         self.refresh_window(self.windows.len() - 1, &[]);
         self.refresh_clients();
     }
 
-    /// The window an override-redirect window (a menu, a tooltip) belongs
-    /// to: the one it says it is transient for, else the X11 window with the
-    /// keyboard, else the newest X11 window.
     fn x11_popup_parent(&self, window: &X11Surface) -> Option<u32> {
         let toplevels: Vec<(u32, &X11Surface)> = self
             .windows
@@ -416,7 +372,6 @@ impl SessionState {
         toplevels.last().map(|(id, _)| *id)
     }
 
-    /// A point on the X screen, relative to window `parent`'s top-left there.
     fn x11_relative(&self, parent: u32, at: Point<i32, Logical>) -> (i32, i32) {
         let origin = self
             .index_of(parent)
@@ -434,8 +389,6 @@ impl SessionState {
         }
     }
 
-    /// X stacks the window with the keyboard on top, as the tab shows it, so
-    /// its dialogs and menus come up over it.
     pub(super) fn x11_raise_focused(&mut self) {
         let window = self
             .focused
@@ -451,7 +404,6 @@ impl SessionState {
     }
 }
 
-/// Move an X11 window to where the tab shows it, keeping its size.
 pub(super) fn move_to(window: &X11Surface, at: (i32, i32)) {
     let mut geometry = window.geometry();
     if (geometry.loc.x, geometry.loc.y) != at {
@@ -460,7 +412,6 @@ pub(super) fn move_to(window: &X11Surface, at: (i32, i32)) {
     }
 }
 
-/// Give an X11 window the OS window's size, where the tab shows it.
 pub(super) fn resize(window: &X11Surface, origin: (i32, i32), size: (i32, i32), maximized: bool) {
     let _ = window.configure(Rectangle::new(origin.into(), size.into()));
     if window.is_maximized() != maximized {
@@ -475,8 +426,6 @@ fn app_id(class: &str) -> String {
     class.to_lowercase()
 }
 
-/// An X11 window gets the OS title bar unless it asked for no decorations
-/// (Motif hints), as apps that draw their own do.
 fn decorations(window: &X11Surface) -> Decorations {
     if window.is_decorated() {
         Decorations::Client
@@ -514,8 +463,6 @@ impl XwmHandler for SessionState {
 
     fn new_override_redirect_window(&mut self, _xwm: XwmId, _window: X11Surface) {}
 
-    /// A window asks to be shown: it is, at its own size; where it sits is
-    /// the tab's to say (`position`).
     fn map_window_request(&mut self, _xwm: XwmId, window: X11Surface) {
         if window.set_mapped(true).is_err() {
             return;
@@ -543,7 +490,6 @@ impl XwmHandler for SessionState {
         self.x11_forget(&window);
     }
 
-    /// The app may pick its own size; where it sits is the tab's call.
     fn configure_request(
         &mut self,
         _xwm: XwmId,
@@ -564,7 +510,6 @@ impl XwmHandler for SessionState {
         let _ = window.configure(geometry);
     }
 
-    /// An override-redirect window (a menu, a tooltip) placed itself.
     fn configure_notify(
         &mut self,
         _xwm: XwmId,
@@ -592,8 +537,6 @@ impl XwmHandler for SessionState {
         }
         let Some(i) = self.x11_toplevel(&window) else { return };
         if property == WmWindowProperty::Hints {
-            // The urgency hint turning on asks for attention, as an activation
-            // request does; it staying on, or turning off, asks nothing.
             let urgent = window.hints().is_some_and(|h| h.urgent);
             let was = std::mem::replace(&mut self.windows[i].urgent, urgent);
             if urgent && !was {
@@ -665,13 +608,10 @@ impl XwmHandler for SessionState {
         }
     }
 
-    /// X11 apps may read either selection from the window manager when it
-    /// holds it for the session.
     fn allow_selection_access(&mut self, _xwm: XwmId, _selection: SelectionTarget) -> bool {
         true
     }
 
-    /// An X11 app pastes one of the session's selections.
     fn send_selection(&mut self, _xwm: XwmId, selection: SelectionTarget, mime_type: String, fd: OwnedFd) {
         self.x11_paste(selection, fd, &mime_type);
     }

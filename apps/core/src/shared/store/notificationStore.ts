@@ -46,7 +46,6 @@ export type NotifyInput = {
   actions?: readonly NotificationAction[];
 };
 
-/** History is bounded so persisted storage can't grow without limit. */
 const MAX_HISTORY = 100;
 
 type NotificationStore = {
@@ -92,8 +91,6 @@ export const useNotificationStore = create<NotificationStore>()(
           level: input.level ?? "info",
           timestamp: Date.now(),
           read: false,
-          // Only kept when non-empty, so every existing caller's item shape —
-          // and its persisted JSON — is byte-identical to before.
           ...(input.actions?.length ? { actions: input.actions } : {}),
           ...(input.source ? { source: input.source } : {}),
         };
@@ -128,7 +125,6 @@ export const useNotificationStore = create<NotificationStore>()(
     }),
     {
       name: "imbatranimos:notifications",
-      // Live toasts are session-only — a toast must never resurrect on reload.
       partialize: (state) => ({ notifications: state.notifications, dnd: state.dnd }),
     },
   ),

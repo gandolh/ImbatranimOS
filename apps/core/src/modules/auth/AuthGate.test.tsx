@@ -14,7 +14,6 @@ vi.mock("./api/authApi", async (importOriginal) => ({
   getIdentity,
   localSignIn,
 }));
-// The desktop's settings round trip, which only the signed-in case reaches.
 vi.mock("../../lib/prefs", () => ({
   flushPrefs: vi.fn(),
   flushPrefsKeepalive: vi.fn(),
@@ -27,11 +26,6 @@ vi.mock("../../shared/store/dotfiles", () => ({
 import { AuthGate } from "./AuthGate";
 import { useAuthStore } from "./store/authStore";
 
-/**
- * Which screen each session answer produces, before this tab has shown the
- * desktop. Driven with `react-dom/client` + `act`, like
- * `AppErrorBoundary.test.tsx`, rather than adding Testing Library.
- */
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const SIGNED_OUT = { authenticated: false, session: null };
@@ -89,7 +83,6 @@ describe("AuthGate", () => {
     expect(text).toContain("the desktop");
   });
 
-  // The signed-out screen is the machine's own.
   it("offers first-run setup on an unclaimed machine", async () => {
     const text = await renderWith(SIGNED_OUT, { setUp: false, setupTokenRequired: true });
     expect(text).toContain("Set up this machine");
@@ -121,7 +114,6 @@ describe("AuthGate", () => {
     expect(container.textContent).toContain("the desktop");
   });
 
-  // The identity probe failing must not strand anybody.
   it("falls back to the sign-in form when the identity probe fails", async () => {
     getStatus.mockResolvedValue(SIGNED_OUT);
     getIdentity.mockRejectedValue(new Error("network"));

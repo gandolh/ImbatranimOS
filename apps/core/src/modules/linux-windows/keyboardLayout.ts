@@ -30,10 +30,7 @@ export const useLinuxAppsPrefs = create<LinuxAppsPrefs>()(
     }),
     {
       name: "imbatranimos:linux-apps",
-      // A server-backed dotfile, like the other preferences: the layout
-      // belongs to the owner, not to one browser.
       storage: createJSONStorage(() => prefsStorage),
-      // An id from a newer desktop (or a hand-edited file) reads as US.
       merge: (saved, current) => {
         const id = (saved as Partial<LinuxAppsPrefs> | undefined)?.keyboardLayout;
         return {

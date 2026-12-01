@@ -19,7 +19,6 @@ function event(over: Partial<CalendarEvent> = {}): CalendarEvent {
   };
 }
 
-/** The value of one property in the generated file. */
 function prop(ics: string, name: string): string | undefined {
   return unfold(ics)
     .map(parseContentLine)
@@ -43,7 +42,6 @@ describe("writing", () => {
   });
 
   it("writes an all-day DTEND exclusive, as the spec requires", () => {
-    // A one-day event on the 6th ends on the 7th. This is the classic off-by-one.
     const ics = eventsToIcs(
       [event({ allDay: true, start: at("2026-07-06T00:00"), end: at("2026-07-06T23:59:59") })],
       NOW,
@@ -66,15 +64,11 @@ describe("writing", () => {
   });
 
   it("folds on octets and never splits a surrogate pair (L7)", () => {
-    // Emoji are 4 UTF-8 octets and one code point built from a surrogate pair.
-    // Folding by UTF-16 units would exceed 75 octets and could sever a pair.
     const title = "😀".repeat(60);
     const ics = eventsToIcs([event({ title })], NOW);
     const enc = new TextEncoder();
     for (const line of ics.split("\r\n")) {
       expect(enc.encode(line).length).toBeLessThanOrEqual(75);
-      // A severed surrogate becomes U+FFFD on encode; the round-trip below also
-      // proves no pair was split.
     }
     expect(prop(ics, "SUMMARY")).toBe(title);
   });
@@ -100,7 +94,6 @@ describe("writing", () => {
   });
 
   it("writes UNTIL at the end of the day, so the last occurrence survives", () => {
-    // Midnight would drop the final occurrence of any event not at 00:00.
     const ics = eventsToIcs([event({ recurrence: { freq: "daily", interval: 1, until: "2026-07-09" } })], NOW);
     expect(prop(ics, "RRULE")).toBe("FREQ=DAILY;UNTIL=20260709T235959");
   });
@@ -167,7 +160,6 @@ describe("reading", () => {
     const result = icsToEvents(ics);
     expect(result.events).toHaveLength(2);
     expect(result.events[0].start).toBe(dayjs("2026-07-06T09:00:00Z").valueOf());
-    // The zoned one keeps its wall-clock reading, and the caller is told.
     expect(dayjs(result.events[1].start).format("HH:mm")).toBe("09:00");
     expect(result.timezoneFlattened).toBe(1);
   });
@@ -212,8 +204,6 @@ describe("reading", () => {
   });
 
   it("keeps an event whose RRULE is too complex, and counts it", () => {
-    // "Last Friday of the month" cannot be represented; approximating it as
-    // "monthly on the 26th" would be wrong every month with no way to notice.
     const ics = [
       "BEGIN:VCALENDAR",
       "BEGIN:VEVENT",
@@ -305,7 +295,6 @@ describe("rruleToRule", () => {
     expect(rruleToRule("FREQ=YEARLY;BYMONTH=3")).toBeNull();
     expect(rruleToRule("FREQ=DAILY;INTERVAL=0")).toBeNull();
     expect(rruleToRule("nonsense")).toBeNull();
-    // BYDAY on a non-weekly frequency is a positional rule in disguise.
     expect(rruleToRule("FREQ=MONTHLY;BYDAY=MO")).toBeNull();
   });
 });

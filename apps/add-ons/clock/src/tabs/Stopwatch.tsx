@@ -11,9 +11,6 @@ export function Stopwatch() {
   const lap = useClockStore((s) => s.lapStopwatch);
   const reset = useClockStore((s) => s.resetStopwatch);
 
-  // Tick fast enough for a smooth centisecond readout, but only while
-  // running — the value itself always comes from Date.now() math, not from
-  // counting ticks, so tab-switch or throttling never skews it.
   const now = useNow(31, stopwatch.running);
   const elapsed =
     stopwatch.accumulatedMs + (stopwatch.running && stopwatch.startedAt !== null ? now - stopwatch.startedAt : 0);

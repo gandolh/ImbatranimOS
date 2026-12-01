@@ -2,16 +2,6 @@ import * as os from "os";
 import { join } from "path";
 import { ConflictException, ServiceUnavailableException } from "@nestjs/common";
 
-/*
- * A save that fails part-way must leave the original file alone.
- *
- * The other atomicity tests use real filesystem conditions, but no real
- * condition fails `writeFile`'s own write without root (a full tmpfs) or
- * failing the old in-place write too. So this file mocks `fs/promises` (its
- * exports cannot be spied on in Node 24) with the real module plus a
- * `writeFile` a test can make fail after writing part of its data: a disk that
- * fills mid-save.
- */
 jest.mock("fs/promises", () => {
   const actual = jest.requireActual<typeof import("fs/promises")>("fs/promises");
   return {
@@ -50,7 +40,6 @@ describe("FilesService.writeFile when the disk fills mid-save", () => {
   it("keeps the original bytes and leaves no staging file", async () => {
     await actual.writeFile(join(jail, "notes.txt"), "the only copy", "utf-8");
     writeFile.mockImplementationOnce(async (path: string, data: string) => {
-      // Half the new content lands, then the disk is full.
       await actual.writeFile(path, data.slice(0, 4), "utf-8");
       throw Object.assign(new Error("ENOSPC: no space left on device"), {
         code: "ENOSPC",
@@ -75,7 +64,6 @@ describe("FilesService placing a file an app may only add", () => {
     windowId: "w1",
     groups: ["notepad"],
   };
-  // Given `assets/` to add to: making and reading there, never writing over.
   const adds = {
     how: (_who: unknown, op: string) => (op === "create" || op === "read" ? "grant" : null),
     addOnly: (_who: unknown, key: string) => (key.endsWith("/assets") ? "folder" : "file"),
@@ -100,7 +88,6 @@ describe("FilesService placing a file an app may only add", () => {
     const service = new FilesService(adds);
     const target = join(jail, "assets/shot.png");
     writeFile.mockImplementationOnce(async (path: string, data: string) => {
-      // Another window writes the same name while this one stages its bytes.
       await actual.writeFile(target, "theirs", "utf-8");
       await actual.writeFile(path, data, "utf-8");
     });
@@ -131,7 +118,6 @@ describe("FilesService placing a file an app may only add", () => {
     expect(await actual.readFile(join(jail, "assets/shot.png"), "utf-8")).toBe("mine");
     expect(await actual.readdir(join(jail, "assets"))).toEqual(["shot.png"]);
 
-    // And still never over a file there.
     link.mockRejectedValueOnce(
       Object.assign(new Error("EPERM: operation not permitted"), {
         code: "EPERM",
@@ -152,7 +138,6 @@ describe("FilesService placing a file an app may only add", () => {
     await actual.mkdir(join(jail, "assets"));
     await actual.mkdir(join(jail, "elsewhere"));
     link.mockImplementationOnce(async (from: string, to: string) => {
-      // Between the checks and the placing, assets/ becomes a link.
       await actual.rename(join(jail, "assets"), join(jail, "moved"));
       await actual.symlink(join(jail, "elsewhere"), join(jail, "assets"));
       await actual.link(from.replace(join(jail, "assets"), join(jail, "moved")), to);

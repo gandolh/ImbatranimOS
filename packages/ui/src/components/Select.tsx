@@ -14,9 +14,7 @@ type SelectProps = Omit<SelectRootProps, "className"> & {
   placeholder?: string;
   options: SelectOption[];
   className?: string;
-  /** The trigger's accessible name, when there is no visible `label`. */
   "aria-label"?: string;
-  /** The trigger's tooltip text. */
   title?: string;
 };
 
@@ -49,19 +47,6 @@ export function Select({
             className,
           )}
         >
-          {/*
-            The trigger must show the option's LABEL, not its value.
-            `<Select.Value>` with no children renders the raw value, because base-ui
-            can only look a label up when `Select.Root` is given an `items` map. So
-            every Select in the OS whose value differs from its label displayed the
-            value — found by measurement in the bookmarks work, where a folder picker read "6"
-            instead of "Work / Specs". `git-gui`'s root picker and Calendar's reminder
-            offsets had the same defect.
-
-            The lookup is by `String(value)` because a caller may pass a number even
-            though `SelectOption.value` is typed as a string, and a mismatch here would
-            silently fall back to the placeholder.
-          */}
           <BaseSelect.Value placeholder={placeholder}>
             {(value: unknown) => options.find((option) => option.value === String(value))?.label ?? placeholder}
           </BaseSelect.Value>
@@ -69,8 +54,6 @@ export function Select({
         </BaseSelect.Trigger>
 
         <BaseSelect.Portal>
-          {/* z-index on the Positioner (the fixed element): overlays must clear the
-              window band, whose zIndex grows unboundedly. */}
           <BaseSelect.Positioner sideOffset={1} className="z-select">
             <BaseSelect.Popup
               className={cn(

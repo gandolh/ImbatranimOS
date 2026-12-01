@@ -46,7 +46,6 @@ function pct(v: number, of: number): string {
   return `${((v / of) * 100).toFixed(2)}%`;
 }
 
-/** [cx, cy, r] on the canvas's 1280×756. */
 const STARS: [number, number, number][] = [
   [140, 70, 1.6],
   [420, 40, 1.2],
@@ -58,7 +57,6 @@ const STARS: [number, number, number][] = [
   [980, 330, 1.6],
 ];
 
-/** [cx, cy, rx, ry] on the canvas's 1280×756; each cloud is two ellipses. */
 const CLOUDS: [number, number, number, number][] = [
   [300, 150, 90, 20],
   [346, 134, 52, 26],

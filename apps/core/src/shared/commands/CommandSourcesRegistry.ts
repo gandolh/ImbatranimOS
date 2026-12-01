@@ -31,10 +31,7 @@ export function unregisterCommandSource(source: CommandSource): void {
  * Sources that error are silently skipped.
  */
 export async function searchAllSources(query: string): Promise<CommandItem[]> {
-  // The one context every source shares: the authed client, same object the
-  // handle exposes as system.http. Built here, not imported by sources.
   const ctx: CommandSourceContext = { http: api as unknown as SystemHttp };
-  // Async, so a source that throws before its promise is one is skipped too.
   const results = await Promise.allSettled(COMMAND_SOURCES.map(async (s) => s.search(query, ctx)));
 
   return results.flatMap((r) => (r.status === "fulfilled" ? r.value : []));

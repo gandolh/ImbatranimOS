@@ -8,14 +8,6 @@ import { SHARED_KIT_MODULES, SHARED_KIT_VERSION, type SharedKitModule } from "@i
 import { describe, expect, it } from "vitest";
 import { installSharedKit, sharedKit } from "./sharedKit";
 
-/**
- * The shared kit, contract A: the desktop's own modules on
- * `globalThis.__imbatranimShared`, for a kit app's build to read its imports
- * from. Identity is the point: the `useSystem` a kit app calls must read the
- * desktop's context, so every value is the desktop's own, not a copy.
- */
-
-/** Every export of a module, as the bundler handed it over: a CommonJS package's are on `default`. */
 function exportsOf(ns: object): Record<string, unknown> {
   const cjs = (ns as { default?: unknown }).default;
   return { ...(cjs && typeof cjs === "object" ? cjs : {}), ...ns };
@@ -81,7 +73,6 @@ describe("the shared kit global", () => {
     expect(kit.ConfirmDialog).toBe(Kit.ConfirmDialog);
     expect(kit.saveOverRead).toBe(Kit.saveOverRead);
     expect(kit.SHARED_KIT_VERSION).toBe(SHARED_KIT_VERSION);
-    // The kit is ES modules through: no default to reach for.
     expect("default" in kit).toBe(false);
   });
 });

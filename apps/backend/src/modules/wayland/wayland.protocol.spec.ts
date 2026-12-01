@@ -10,7 +10,6 @@ import {
   ProtocolError,
 } from "./wayland.protocol";
 
-/** Written by the Rust encoder's tests (apps/wayland-host). */
 const fixture = (name: string) => readFileSync(join(__dirname, "../../../../wayland-host/protocol-fixtures", name));
 
 describe("the Wayland host control protocol", () => {
@@ -23,7 +22,6 @@ describe("the Wayland host control protocol", () => {
     expect(d.body.readUInt32LE(4)).toBe(640);
     expect(d.body.readUInt32LE(8)).toBe(480);
     expect(d.body.readUInt16LE(12)).toBe(1);
-    // x, y, w, h, then the encoding byte and the length
     expect([0, 1, 2, 3].map((i) => d.body.readUInt32LE(14 + i * 4))).toEqual([1, 2, 3, 4]);
     expect(d.body[30]).toBe(1);
     expect(d.body.readUInt32LE(31)).toBe(4);
@@ -35,7 +33,6 @@ describe("the Wayland host control protocol", () => {
     expect(d.kind).toBe("audio");
     if (d.kind !== "audio") return;
     expect(d.session).toBe("abcdefghijklmnop");
-    // The sequence number, then the Opus packet.
     expect(d.body.readUInt32LE(0)).toBe(513);
     expect([...d.body.subarray(4)]).toEqual([0xfc, 0xff, 0xfe]);
   });

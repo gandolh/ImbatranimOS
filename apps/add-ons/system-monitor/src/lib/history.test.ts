@@ -20,12 +20,10 @@ describe("pushSample", () => {
     let h: number[] = [];
     for (let i = 0; i < HISTORY_LENGTH * 3; i++) h = pushSample(h, i);
     expect(h).toHaveLength(HISTORY_LENGTH);
-    // And it kept the NEWEST, not the oldest.
     expect(h[h.length - 1]).toBe(HISTORY_LENGTH * 3 - 1);
   });
 
   it("stores 0 for a non-finite reading", () => {
-    // NaN would render as a gap in the path and then poison the scale.
     expect(pushSample([], NaN)).toEqual([0]);
     expect(pushSample([], Infinity)).toEqual([0]);
   });
@@ -33,25 +31,19 @@ describe("pushSample", () => {
 
 describe("sparklinePoints", () => {
   it("returns empty for fewer than two samples", () => {
-    // A one-point polyline draws nothing, and emitting a degenerate path makes a
-    // blank sparkline look like a rendering bug instead of "not enough data yet".
     expect(sparklinePoints([], 100, 20)).toBe("");
     expect(sparklinePoints([50], 100, 20)).toBe("");
   });
 
   it("spans the full width and inverts the y axis", () => {
-    // 0% must sit at the BOTTOM (y = height) and 100% at the top (y = 0).
     const pts = sparklinePoints([0, 100], 100, 20).split(" ");
     expect(pts[0]).toBe("0.00,20.00");
     expect(pts[1]).toBe("100.00,0.00");
   });
 
   it("uses a FIXED 0-100 scale rather than auto-fitting", () => {
-    // The tempting mistake: auto-fitting makes idle noise look like a crisis,
-    // because a series wobbling between 0.1% and 0.4% would fill the whole box.
     const quiet = sparklinePoints([0.1, 0.4], 100, 20).split(" ");
     const yValues = quiet.map((p) => Number(p.split(",")[1]));
-    // Both points stay near the bottom of a 20px box.
     expect(yValues.every((y) => y > 19.9)).toBe(true);
   });
 
@@ -67,7 +59,6 @@ describe("sparklinePoints", () => {
   });
 
   it("returns empty for a zero-sized box", () => {
-    // Happens genuinely before first layout.
     expect(sparklinePoints([1, 2, 3], 0, 20)).toBe("");
     expect(sparklinePoints([1, 2, 3], 100, 0)).toBe("");
   });

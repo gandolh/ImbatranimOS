@@ -10,12 +10,6 @@ import { BrowserModule } from "../src/modules/browser/browser.module";
 import { BrowserProxyServer } from "../src/modules/browser/browser-proxy.server";
 import { IdentityModule } from "../src/modules/identity/identity.module";
 
-/**
- * The Browser's proxy origin and relay, end to end: the second
- * listener, its fixed file list, the relay's authentication and origin rule,
- * and the egress filter seen through a real Wisp connection. Local sign-in
- * mode supplies the session, the way a standalone install would.
- */
 const DESKTOP = "http://localhost:5173";
 const PROXY = "http://localhost:0";
 const PASSWORD = "correct horse battery";
@@ -49,7 +43,6 @@ async function boot(): Promise<INestApplication<Server>> {
   return app;
 }
 
-/** A Wisp v1 CONNECT packet. */
 function connectPacket(streamId: number, host: string, port: number, type: 1 | 2 = 1): Buffer {
   const name = Buffer.from(host, "utf8");
   const packet = Buffer.alloc(1 + 4 + 1 + 2 + name.length);
@@ -61,7 +54,6 @@ function connectPacket(streamId: number, host: string, port: number, type: 1 | 2
   return packet;
 }
 
-/** GET a path exactly as written, with no client-side normalisation. */
 function rawStatus(port: number, path: string): Promise<number> {
   return new Promise((resolve, reject) => {
     get({ host: "127.0.0.1", port, path }, (res) => {
@@ -71,7 +63,6 @@ function rawStatus(port: number, path: string): Promise<number> {
   });
 }
 
-/** Every frame the relay sent, collected from the first: one can arrive with the handshake. */
 const received = new WeakMap<WebSocket, Buffer[]>();
 
 function openRelay(port: number, headers: Record<string, string>): Promise<WebSocket | number> {
@@ -142,7 +133,6 @@ describe("the Browser proxy origin (e2e)", () => {
       expect(res.headers["cross-origin-embedder-policy"]).toBe("require-corp");
       expect(res.headers["cross-origin-resource-policy"]).toBe("cross-origin");
     }
-    // A revalidation keeps them too.
     const etag = responses[0].headers["etag"];
     const revalidated = await proxy().get("/host.html").set("If-None-Match", etag).expect(304);
     expect(revalidated.headers["cross-origin-embedder-policy"]).toBe("require-corp");
@@ -152,7 +142,6 @@ describe("the Browser proxy origin (e2e)", () => {
     for (const path of ["/", "/api/browser/profile", "/api/me", "/host.html/", "/HOST.HTML", "/static/host.js"]) {
       await proxy().get(path).set("Cookie", cookie).expect(404);
     }
-    // Sent raw: a client library would normalise these before they left.
     for (const path of ["/scram/../host.js", "/scram/%2e%2e/host.js", "/../../package.json"]) {
       expect(await rawStatus(proxyPort, path)).toBe(404);
     }
@@ -199,9 +188,7 @@ describe("the Browser proxy origin (e2e)", () => {
     while (closedStreams().size < targets.length && Date.now() < deadline) {
       await new Promise((resolve) => setTimeout(resolve, 25));
     }
-    // The relay's greeting: CONTINUE on stream 0.
     expect(frames.some((f) => f.readUInt8(0) === 0x03 && f.readUInt32LE(1) === 0)).toBe(true);
-    // Every stream closed by the relay, none left open to a private address.
     expect([...closedStreams()].sort()).toEqual([1, 2, 3, 4, 5, 6, 7]);
     relay.close();
   });

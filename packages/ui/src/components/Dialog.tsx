@@ -2,34 +2,22 @@ import { Dialog as BaseDialog } from "@base-ui/react/dialog";
 import { isValidElement, useRef, type ReactNode } from "react";
 import { cn } from "../cn";
 
-/** Why a dialog asked to open or close, and the event behind it (Base UI's own details). */
 export type DialogChangeDetails = BaseDialog.Root.ChangeEventDetails;
 
 type DialogProps = {
   open?: boolean;
-  /** `details.reason` says why: "escape-key", "outside-press", "close-press", "trigger-press". */
   onOpenChange?: (open: boolean, details: DialogChangeDetails) => void;
   trigger?: ReactNode;
   title?: string;
   description?: string;
   children: ReactNode;
   className?: string;
-  /**
-   * Set it on a dialog that holds a form: an outside press then does not close
-   * it, so nothing typed is thrown away. It still closes with Cancel, the X or Esc.
-   */
   disablePointerDismissal?: boolean;
 };
 
-/** Where focus goes when no `[data-autofocus]` element exists: the first field, then the first button, in the body. */
 const FIELD = "input:not(:disabled), select:not(:disabled), textarea:not(:disabled)";
 const BUTTON = "button:not(:disabled)";
 
-/**
- * A modal dialog. Esc that a control inside already used (`defaultPrevented`)
- * does not close it. Focus lands on the first `[data-autofocus]` inside, else
- * the body's first field, else its first button, never the X.
- */
 export function Dialog({
   open,
   onOpenChange,
@@ -47,7 +35,6 @@ export function Dialog({
     <BaseDialog.Root
       open={open}
       onOpenChange={(next, details) => {
-        // The Escape guard: Base UI's Esc listener doesn't look at defaultPrevented.
         if (!next && details.reason === "escape-key" && details.event.defaultPrevented) return;
         onOpenChange?.(next, details);
       }}

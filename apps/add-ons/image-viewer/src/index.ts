@@ -9,9 +9,7 @@ export const manifest: AddonManifest = {
   meta: ["image", "photo", "picture", "view", "zoom", "rotate", "png", "jpg", "gif", "svg"],
   icon: Image,
   component: lazy(() => import("./ImageViewer").then((m) => ({ default: m.ImageViewer }))),
-  // Multi-instance: viewing several images side by side is a normal workflow.
   opens: ["png", "jpg", "jpeg", "gif", "webp", "bmp", "svg", "avif", "ico"],
-  // Previous and next are the other images in the opened image's folder.
   readsOpenedFolder: true,
   multiInstance: true,
   defaultSize: { width: 640, height: 560 },

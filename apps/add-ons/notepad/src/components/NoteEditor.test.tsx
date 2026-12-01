@@ -6,14 +6,7 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { FileConflictError, queryClient, SystemProvider, type SystemHandle } from "@imbatranim/ui";
 import { NoteEditor } from "./NoteEditor";
 
-/**
- * A save over a file that changed on disk since it was opened asks
- * Overwrite / Reload from disk / Cancel instead of destroying the change.
- * `react-dom/client` plus `act`, as in apps/core; no testing library.
- */
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-// jsdom has no Web Animations or ResizeObserver; the kit's ScrollArea and the split
-// divider's size hook ask for them.
 Element.prototype.getAnimations ??= () => [];
 globalThis.ResizeObserver ??= class {
   observe() {}
@@ -33,7 +26,6 @@ const conflict = (current: string) =>
     response: { status: 409, data: { statusCode: 409, current } },
   });
 
-/** A folder's listing, as `GET /files` answers it; throw to answer with a status. */
 let listing: (path: string) => Promise<{ name: string; type: "file" | "directory" }[]>;
 let upload: ReturnType<typeof vi.fn>;
 let pickSave: ReturnType<typeof vi.fn>;
@@ -66,7 +58,6 @@ function makeSystem(): SystemHandle {
   } as unknown as SystemHandle;
 }
 
-/** Let the scripted promises settle and React commit. */
 const settle = () => act(async () => new Promise((r) => setTimeout(r, 0)));
 
 async function mount(path = "notes.txt") {
@@ -92,7 +83,6 @@ function type(value: string) {
   });
 }
 
-/** Buttons anywhere in the document: the dialog renders in a portal. */
 function button(text: string): HTMLButtonElement {
   const found = [...document.querySelectorAll("button")].find((b) => b.textContent?.trim() === text);
   if (!found) throw new Error(`button "${text}" not found`);
@@ -106,13 +96,11 @@ async function click(text: string) {
   await settle();
 }
 
-/** The conflict question is up (a closing dialog lingers for its exit animation). */
 const dialogOpen = () =>
   [...document.querySelectorAll('[role="dialog"]:not([data-closed])')].some((d) =>
     d.textContent!.includes("changed on disk since you opened it"),
   );
 
-/** Open v1, type, and let the Terminal append a line before Save. */
 async function saveOverExternalChange() {
   await mount();
   type("mine");
@@ -167,7 +155,6 @@ describe("a save over a file that changed on disk", () => {
     expect(textarea().value).toBe("theirs\nterminal");
     expect(button("Save").disabled).toBe(true);
 
-    // The next save builds on the version just reloaded.
     type("theirs\nterminal\nmine");
     await click("Save");
     expect(put.mock.calls[1][1]).toMatchObject({ expected: "v2" });
@@ -193,7 +180,6 @@ describe("a save over a file that changed on disk", () => {
 });
 
 describe("the view a file opens in", () => {
-  // The view modes are a radio group, so the chosen one is aria-checked.
   const pressed = (label: string) => container.querySelector(`[aria-label="${label}"]`)?.getAttribute("aria-checked");
 
   it("is split for a Markdown file, with the preview beside the editor", async () => {
@@ -201,7 +187,6 @@ describe("the view a file opens in", () => {
     await mount("README.md");
     expect(pressed("Split view")).toBe("true");
     expect(textarea()).not.toBeNull();
-    // The preview's code loads when it first shows.
     await vi.waitFor(() => expect(container.querySelector(".md-preview h1")?.textContent).toBe("Title"));
     expect(container.querySelector('[aria-label="Sync scrolling"]')).not.toBeNull();
   });
@@ -237,9 +222,7 @@ describe("the view a file opens in", () => {
 });
 
 describe("attaching an image to a note", () => {
-  /** Paste an image into the editor, as the clipboard hands one over. */
   async function pasteImage(name = "image.png") {
-    // jsdom's File has no arrayBuffer(); the editor needs only these three.
     const bytes = new Uint8Array([137, 80, 78, 71]).buffer;
     const file = { name, type: "image/png", arrayBuffer: async () => bytes };
     const event = new Event("paste", { bubbles: true, cancelable: true });
@@ -300,7 +283,6 @@ describe("attaching an image to a note", () => {
     await mount("docs/note.md");
     await pasteImage();
     expect(pickSave).toHaveBeenCalledTimes(1);
-    // Cancelled: nothing more is written, nothing linked.
     expect(upload).toHaveBeenCalledTimes(1);
     expect(textarea().value).not.toContain("![image]");
   });

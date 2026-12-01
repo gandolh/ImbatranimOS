@@ -1,22 +1,4 @@
 #!/bin/bash
-# Runs INSIDE the Alpine build container (as the unprivileged `build` user).
-#
-# Assembles the ImbatranimOS runtime payload and packages it into a signed
-# `imbatranim-os` .apk in a local repo that run-mkimage.sh feeds to mkimage.
-#
-# The payload mirrors the Docker prod image layout (infrastructure/Dockerfile):
-#   node_modules (prod-only, native addons compiled HERE for musl+this nodejs)
-#   apps/backend/dist   the NestJS build
-#   public              the core (React desktop) build
-# All native addons (better-sqlite3, node-pty, argon2) are compiled against
-# the same Alpine 3.22 nodejs-current (Node 24 series) the ISO ships, so the
-# ABI matches at boot and the appliance meets the engines floor (node >=24).
-#
-# Env:
-#   SCRIPTS  read-only mount of iso/scripts (rootfs/, apkbuild/, this file)
-#   BUILD    writable scratch dir (NOT inside the repo)
-#   SRC      a pristine HEAD snapshot of the repo (mounted read-only at /repo)
-# Output: $BUILD/localrepo/x86_64/{*.apk,APKINDEX.tar.gz}  (signed)
 set -euo pipefail
 
 : "${SCRIPTS:=/work}"
@@ -41,11 +23,9 @@ done
 
 echo "==> Assembling production node_modules (musl, native addons)"
 rm -rf "$PROD"; mkdir -p "$PROD/apps/backend" "$PROD/apps/core"
-# Manifests first (mirror the Dockerfile proddeps stage exactly).
 cp "$REPO/package.json" "$REPO/package-lock.json" "$PROD/"
 cp "$REPO/apps/backend/package.json" "$PROD/apps/backend/"
 cp "$REPO/apps/core/package.json" "$PROD/apps/core/"
-# Every workspace manifest must be present for `npm ci` to resolve the lockfile.
 for pkg in "$REPO"/apps/add-ons/*/package.json; do
 	sub="apps/add-ons/$(basename "$(dirname "$pkg")")"
 	mkdir -p "$PROD/$sub"
@@ -63,9 +43,6 @@ done
 	find . -name '*.o' -delete
 	find . -type d -name obj.target -prune -exec rm -rf {} +
 	rm -rf better-sqlite3/deps better-sqlite3/src node-pty/src node-pty/deps
-	# Each native module's build/ keeps only the binary the runtime loads,
-	# whether it was downloaded or compiled (mirrors the Dockerfile's
-	# proddeps strip, which says why). A build/ without it aborts here.
 	for keep in better-sqlite3/build/Release/better_sqlite3.node node-pty/build/Release/pty.node; do
 		build="${keep%%/Release/*}"
 		[ -d "$build" ] || continue
@@ -76,8 +53,6 @@ done
 	done
 	rm -rf typescript
 )
-# Drop foreign-arch prebuilt addons — dead weight on an x86_64 ISO (and they
-# trip up binary tooling). Keep only linux-x64 (the musl build lives here too).
 find "$PROD/node_modules" -type d -name prebuilds | while read -r pb; do
 	for d in "$pb"/*; do
 		case "$(basename "$d")" in
@@ -107,7 +82,6 @@ cp "$SCRIPTS/apkbuild/APKBUILD" "$SCRIPTS/apkbuild/imbatranim-os.post-install" "
 export _stagingroot="$STAGE"
 (
 	cd "$BUILDDIR"
-	# source="" -> nothing to fetch/checksum; package() copies $_stagingroot.
 	abuild -F -d clean unpack prepare build rootpkg
 )
 

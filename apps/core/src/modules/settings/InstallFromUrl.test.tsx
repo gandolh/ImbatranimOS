@@ -101,7 +101,6 @@ describe("InstallFromUrl", () => {
     await check();
     const items = [...container.querySelectorAll("li")].map((li) => li.textContent);
     expect(items).toEqual(["toString", "constructor", "<b>x</b>"]);
-    // As text, never as markup.
     expect(container.querySelector("li b")).toBeNull();
     expect(container.textContent).toContain("This commit is verified.");
   });
@@ -184,7 +183,6 @@ describe("InstallFromUrl", () => {
       expect(text).toContain("Read and write the files you give it, and keep its own");
       expect(text).toContain("Show notifications");
       expect(text).toContain("A trusted app runs as you. It can do anything you can, the Terminal included.");
-      // Trust sits behind More info; the choices are trust or cancel.
       expect(button("Trust and install")).toBeUndefined();
       expect(button("Install")).toBeUndefined();
       expect(button("More info")).toBeDefined();

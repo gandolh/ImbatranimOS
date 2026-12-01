@@ -58,8 +58,6 @@ describe("saveTabSession / loadTabSession", () => {
   });
 
   it("drops entries that are not {root, path}", () => {
-    // A record written by an older shape must not reach openPath as undefined,
-    // which would fetch `/files/content?root=undefined`.
     sessionStorage.setItem(KEY, JSON.stringify({ w1: [{ root: "home" }, 42, null, { root: 1, path: 2 }], w2: "x" }));
     expect(loadTabSession()).toEqual([]);
   });
@@ -82,13 +80,11 @@ describe("saveTabSession / loadTabSession", () => {
 
 describe("claimTabSession", () => {
   it("gives each window that comes back after a reload one window’s tabs", () => {
-    // Before the reload: two editor windows.
     saveTabSession("old-1", [
       { root: "home", path: "a.ts" },
       { root: "home", path: "b.ts" },
     ]);
     saveTabSession("old-2", [{ root: "home", path: "big.log" }]);
-    // After it, two windows with new ids mount.
     const first = claimTabSession("new-1");
     const second = claimTabSession("new-2");
     expect([first, second]).toEqual([
@@ -98,7 +94,6 @@ describe("claimTabSession", () => {
       ],
       [{ root: "home", path: "big.log" }],
     ]);
-    // A third window has nothing to take; the claimed sets left the record.
     expect(claimTabSession("new-3")).toEqual([]);
     expect(loadTabSession()).toEqual([]);
   });

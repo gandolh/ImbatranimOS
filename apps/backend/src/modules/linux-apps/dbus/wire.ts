@@ -1,13 +1,3 @@
-/**
- * The D-Bus wire format, as much of it as the session bus's one service here
- * needs: every type in the marshalling spec, the message header and the
- * framing. Values are plain JS: numbers (bigint for 64-bit integers),
- * booleans, strings, arrays, structs as arrays, dict entries as `[key,
- * value]` pairs and variants as {@link Variant}. Unix fds aren't passed.
- *
- * https://dbus.freedesktop.org/doc/dbus-specification.html#message-protocol
- */
-
 export class Variant {
   constructor(
     readonly signature: string,
@@ -23,7 +13,6 @@ export const MessageType = {
 } as const;
 export type MessageType = (typeof MessageType)[keyof typeof MessageType];
 
-/** Flag: the caller wants no reply. */
 export const NO_REPLY_EXPECTED = 0x1;
 
 export type Message = {
@@ -41,7 +30,6 @@ export type Message = {
   body: unknown[];
 };
 
-/** A message past this is refused, as the reference daemon refuses 128 MiB. */
 export const MAX_MESSAGE = 128 * 1024 * 1024;
 
 const FIELD = {
@@ -68,9 +56,6 @@ const FIELD_TYPE: Record<number, string> = {
 
 export class WireError extends Error {}
 
-// ── Signatures ───────────────────────────────────────────────────────────────
-
-/** Split a signature into its complete types: `"a{sv}is"` → `["a{sv}", "i", "s"]`. */
 export function splitSignature(signature: string): string[] {
   const out: string[] = [];
   let i = 0;
@@ -119,10 +104,7 @@ function alignmentOf(type: string): number {
   }
 }
 
-/** The member types of a struct `(…)` or dict entry `{…}`. */
 const innerTypes = (type: string) => splitSignature(type.slice(1, -1));
-
-// ── Writing ──────────────────────────────────────────────────────────────────
 
 class Writer {
   private buf = Buffer.alloc(256);
@@ -272,7 +254,6 @@ function str(v: unknown, type: string): string {
   return v;
 }
 
-/** Marshal values of a signature, starting 8-aligned (as a body does). */
 export function marshal(signature: string, values: unknown[]): Buffer {
   const types = splitSignature(signature);
   if (types.length !== values.length) {
@@ -283,8 +264,6 @@ export function marshal(signature: string, values: unknown[]): Buffer {
   return w.take();
 }
 
-// ── Reading ──────────────────────────────────────────────────────────────────
-
 class Reader {
   offset: number;
 
@@ -292,7 +271,6 @@ class Reader {
     private readonly buf: Buffer,
     private readonly little: boolean,
     start = 0,
-    /** Where alignment counts from: the message's first byte. */
     private readonly base = 0,
   ) {
     this.offset = start;
@@ -396,7 +374,6 @@ class Reader {
   }
 }
 
-/** Unmarshal a body: its bytes start 8-aligned. */
 export function unmarshal(signature: string, body: Buffer, little = true): unknown[] {
   const r = new Reader(body, little);
   const out = splitSignature(signature).map((t) => r.value(t));
@@ -404,9 +381,6 @@ export function unmarshal(signature: string, body: Buffer, little = true): unkno
   return out;
 }
 
-// ── Messages ─────────────────────────────────────────────────────────────────
-
-/** Encode a message, little-endian. */
 export function encodeMessage(m: Message): Buffer {
   const signature = m.signature ?? "";
   const body = signature ? marshal(signature, m.body) : Buffer.alloc(0);
@@ -424,7 +398,7 @@ export function encodeMessage(m: Message): Buffer {
   if (signature) add(FIELD.signature, signature);
 
   const w = new Writer();
-  w.u8(0x6c); // 'l'
+  w.u8(0x6c);
   w.u8(m.type);
   w.u8(m.flags);
   w.u8(1);
@@ -436,10 +410,6 @@ export function encodeMessage(m: Message): Buffer {
   return w.take();
 }
 
-/**
- * The length of the whole message at the start of `buf`, or null when not
- * enough of it has arrived to tell.
- */
 export function messageLength(buf: Buffer): number | null {
   if (buf.length < 16) return null;
   const little = buf[0] === 0x6c;
@@ -452,7 +422,6 @@ export function messageLength(buf: Buffer): number | null {
   return total;
 }
 
-/** Decode one complete message (as long as {@link messageLength} said). */
 export function decodeMessage(buf: Buffer): Message {
   const little = buf[0] === 0x6c;
   const r = new Reader(buf, little, 4);

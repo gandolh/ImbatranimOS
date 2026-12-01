@@ -66,17 +66,6 @@ import {
   type SharedKitModule,
 } from "@imbatranim/ui";
 
-/**
- * Every value `@imbatranim/ui` exports, by name. Named imports rather than
- * `import * as`: a namespace import makes the bundler build the kit's whole
- * namespace object in the chunk the kit lives in, which is the desktop's
- * eager one, and pulls every kit module (the virtual list and its library
- * among them) into the first page load. Named, each module stays in the chunk
- * that already needed it, and the rest load with this host.
- *
- * The type keeps the list whole: an export added to the kit and not here,
- * or a name here the kit no longer has, fails the typecheck.
- */
 const KIT: { [K in keyof typeof KitNamespace]: (typeof KitNamespace)[K] } = {
   BottomSheet,
   Button,
@@ -150,16 +139,6 @@ export type SharedKitGlobal = Readonly<{
 
 const GLOBAL = "__imbatranimShared";
 
-/**
- * A frozen copy of a module namespace. A copy because a real ES namespace
- * cannot be frozen (its bindings are live), which is what the dev server and
- * the test runner hand over; the values are the same objects, so identity
- * holds. A CommonJS package (React) arrives as a namespace whose `default` is
- * its `module.exports`, with named exports beside it or not depending on the
- * bundler's interop, so its exports are spread from there first: every one is
- * then a property, whichever bundler built the desktop. React is already in
- * the eager bundle whole, so its namespaces cost nothing here.
- */
 function frozenModule(ns: object): SharedModule {
   const cjs = (ns as { default?: unknown }).default;
   const exports = cjs !== null && (typeof cjs === "object" || typeof cjs === "function") ? cjs : {};

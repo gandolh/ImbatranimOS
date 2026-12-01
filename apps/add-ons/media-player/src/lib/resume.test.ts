@@ -10,7 +10,6 @@ import {
 
 describe("shouldRemember", () => {
   it("ignores anything shorter than a minute in", () => {
-    // A folder of 30-second clips would otherwise accumulate an entry each.
     expect(shouldRemember(12, 300)).toBe(false);
     expect(shouldRemember(90, 300)).toBe(true);
   });
@@ -60,8 +59,6 @@ describe("rememberPosition", () => {
   });
 
   it("re-writing an old key protects it from the trim", () => {
-    // Insertion order is the LRU signal, so a key that was just written must move to the
-    // end — otherwise the file you are watching gets evicted.
     let map: Record<string, number> = {};
     for (let i = 0; i < 3; i++) map = rememberPosition(map, `k${i}`, 100, 3);
     map = rememberPosition(map, "k0", 200, 3);

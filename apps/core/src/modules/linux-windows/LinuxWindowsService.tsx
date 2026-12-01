@@ -3,7 +3,6 @@ import type { LinuxWindowsConnection } from "./connection";
 import { LinuxPopupLayer } from "./LinuxPopupLayer";
 import { reloadLinuxLaunchers } from "./launchers";
 
-/** How long to wait before asking again for the socket's chunk when it did not arrive. */
 const CHUNK_RETRY_MS = 5_000;
 
 /**
@@ -28,7 +27,6 @@ export function LinuxWindowsService() {
           connection.start();
         },
         () => {
-          // The chunk did not arrive (the network, or a deploy in between): try again.
           if (!stopped) retry = setTimeout(connect, CHUNK_RETRY_MS);
         },
       );

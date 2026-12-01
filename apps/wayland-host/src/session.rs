@@ -1,9 +1,3 @@
-//! One desktop session (one browser tab): its own Wayland display, globals,
-//! output, seat and clients, the X display its X11 apps get (`x11`), and its
-//! text fields' state for the tab's hidden input (`text_input`).
-//! Nothing here is shared with another session, so a client on tab A's
-//! socket can never reach tab B.
-
 mod text_input;
 mod x11;
 
@@ -84,16 +78,10 @@ use crate::pixels::{
 use crate::protocol::{encode_frame_body, Decorations, Geometry, Outbound, PopupInfo, Rect, ToplevelInfo};
 use crate::xwayland::XwaylandConfig;
 
-/// The keyboard layouts the tab may choose (Settings → Linux apps): the id it
-/// sends, and the xkb layout and variant that build the keymap. Keys stay
-/// physical (the tab sends evdev codes); the layout only decides the
-/// characters. Romanian is the standard layout (ș and ț with a comma below).
 pub const KEYBOARD_LAYOUTS: &[(&str, &str, &str)] = &[("us", "us", ""), ("ro", "ro", "std")];
 
-/// The layout a session starts with.
 pub const DEFAULT_LAYOUT: &str = "us";
 
-/// The xkb names for a layout id, or None for one the host doesn't offer.
 pub fn xkb_config(id: &str) -> Option<XkbConfig<'static>> {
     KEYBOARD_LAYOUTS
         .iter()
@@ -101,13 +89,9 @@ pub fn xkb_config(id: &str) -> Option<XkbConfig<'static>> {
         .map(|(_, layout, variant)| XkbConfig { layout, variant, ..XkbConfig::default() })
 }
 
-/// Key repeat the host announces (`wl_keyboard.repeat_info`). Apps repeat
-/// keys themselves; the browser's own repeats are dropped before they get
-/// here.
 const REPEAT_DELAY_MS: i32 = 500;
 const REPEAT_RATE_HZ: i32 = 25;
 
-/// Per-client data smithay needs, and whether the client has gone.
 #[derive(Default)]
 pub struct ClientState {
     pub compositor: CompositorClientState,
@@ -121,22 +105,16 @@ impl ClientData for ClientState {
     }
 }
 
-/// Who a toplevel is: a Wayland app's xdg toplevel, or an X11 app's window
-/// through Xwayland. Both become OS windows the same way.
 enum ToplevelShell {
     Xdg(ToplevelSurface),
     X11(X11Surface),
 }
 
-/// Who a popup is: an xdg popup, or an X11 override-redirect window (a menu
-/// or a tooltip that places itself).
 enum PopupShell {
     Xdg(PopupSurface),
     X11(X11Surface),
 }
 
-/// What a window is to the app: a toplevel (an OS window) or a popup (a
-/// menu, a dropdown, a tooltip) drawn above its parent.
 enum Role {
     Toplevel {
         shell: ToplevelShell,
@@ -145,61 +123,39 @@ enum Role {
         decorations: Decorations,
         min: (u32, u32),
         max: (u32, u32),
-        /// Where the tab shows the window geometry's top-left on the output,
-        /// as it last said. Popups are kept on screen from it.
         origin: (i32, i32),
     },
     Popup {
         shell: PopupShell,
-        /// The window (toplevel or popup) it opened from.
         parent: u32,
-        /// Its window geometry's top-left, relative to the parent's.
         position: (i32, i32),
-        /// It holds an explicit grab, so it has the keyboard.
         grab: bool,
     },
 }
 
-/// A toplevel or a popup: one root surface, its subsurfaces, and the image
-/// the host sends for them.
 struct Window {
     id: u32,
     root: WlSurface,
     role: Role,
-    /// Its image's size in surface coordinates: the root surface's.
     size: (u32, u32),
-    /// Image pixels per surface coordinate: the root surface's own scale (2
-    /// when an app draws for a scale-2 output, 1 for one that doesn't). The
-    /// canvas is `size × scale` pixels.
     scale: u32,
     canvas: Canvas,
-    /// Announced to the backend: it has a buffer and the tab shows it.
     mapped: bool,
-    /// A frame was sent and the backend hasn't acked it yet.
     in_flight: bool,
-    /// When the frame in flight went out: its ack's delay tells the canvas
-    /// how the tab's link is doing.
     sent_at: Option<Instant>,
-    /// `xdg_surface.set_window_geometry`, if the app set one.
     geometry: Option<Geometry>,
-    /// The surfaces last composed, bottom to top, with their offsets and
-    /// sizes. When this changes, the whole window is redrawn.
     layout: Vec<Placed>,
-    /// Its OS window is showing (not minimized). A popup follows its toplevel.
     shown: bool,
-    /// An X11 window's urgency hint, as last read: only its turning on asks for attention.
     urgent: bool,
 }
 
 #[derive(Clone, PartialEq)]
 struct Placed {
     id: ObjectId,
-    /// Its offset in the window and its size, in surface coordinates.
     x: i32,
     y: i32,
     width: u32,
     height: u32,
-    /// Its buffer's size, in pixels.
     pixels: (u32, u32),
 }
 
@@ -288,7 +244,6 @@ impl Window {
         self.root.client().map(|c| c.id())
     }
 
-    /// The X11 window behind it, for one that came through Xwayland.
     fn x11(&self) -> Option<&X11Surface> {
         match &self.role {
             Role::Toplevel { shell: ToplevelShell::X11(x), .. } | Role::Popup { shell: PopupShell::X11(x), .. } => Some(x),
@@ -296,8 +251,6 @@ impl Window {
         }
     }
 
-    /// What gets the keyboard when this window has it. An X11 window is
-    /// focused in X as well, so Xwayland sends its keys to that window.
     fn keyboard_target(&self) -> KeyboardFocus {
         match self.x11() {
             Some(x) => KeyboardFocus::X11(x.clone()),
@@ -306,8 +259,6 @@ impl Window {
     }
 }
 
-/// The keyboard's focus: a Wayland surface, or an X11 window (whose surface
-/// is Xwayland's, and which X focuses as well).
 #[derive(Debug, Clone, PartialEq)]
 pub enum KeyboardFocus {
     Wayland(WlSurface),
@@ -370,7 +321,6 @@ impl KeyboardTarget<SessionState> for KeyboardFocus {
     }
 }
 
-/// The surface tree's root: a toplevel's or a popup's surface.
 fn root_of(surface: &WlSurface) -> WlSurface {
     let mut s = surface.clone();
     while let Some(p) = get_parent(&s) {
@@ -379,26 +329,17 @@ fn root_of(surface: &WlSurface) -> WlSurface {
     s
 }
 
-/// Tell a surface the output's scale, the ways apps listen for it: it is on
-/// the output (`wl_surface.enter`, which GTK takes its scale from), the
-/// preferred buffer scale (`wl_surface` 6), and the fractional scale (which
-/// an app that binds it prefers to the others). Each goes once per value.
 fn tell_scale(output: &Output, scale: u32, surface: &WlSurface, states: &SurfaceData) {
     output.enter(surface);
     send_surface_state(surface, states, scale as i32, Transform::Normal);
     with_fractional_scale(states, |fs| fs.set_preferred_scale(scale as f64));
 }
 
-/// A surface's viewport size, as last committed, if it set one.
 fn viewport_size(states: &SurfaceData) -> Option<(i32, i32)> {
     let viewport = states.cached_state.get::<ViewportCachedState>().current().size();
     viewport.map(|v| (v.w, v.h))
 }
 
-/// Copy what a client's shm buffer changed into a surface's image, and set
-/// its size in surface coordinates from its buffer scale and viewport.
-/// Returns the changed rectangles in buffer pixels, or None when it can't be
-/// read.
 fn copy_buffer(
     buffer: &WlBuffer,
     damage: &[Damage],
@@ -416,7 +357,6 @@ fn copy_buffer(
         let rects: Vec<Rect> = damage
             .iter()
             .filter_map(|d| match d {
-                // In surface coordinates: the buffer pixels under them.
                 Damage::Surface(r) => clip_signed(r.loc.x, r.loc.y, r.size.w, r.size.h, sw, sh)
                     .map(|r| map_rect(r, (sw, sh), (w, h))),
                 Damage::Buffer(r) => clip_signed(r.loc.x, r.loc.y, r.size.w, r.size.h, w, h),
@@ -442,8 +382,6 @@ fn copy_buffer(
     .flatten()
 }
 
-/// A surface's offset in its window: its parent's plus its own subsurface
-/// position (zero for the root).
 fn own_offset(parent: (i32, i32), states: &smithay::wayland::compositor::SurfaceData) -> (i32, i32) {
     let loc = states.cached_state.get::<SubsurfaceCachedState>().current().location;
     (parent.0 + loc.x, parent.1 + loc.y)
@@ -460,77 +398,40 @@ pub struct SessionState {
     _cursor_shape: CursorShapeManagerState,
     stubs: crate::stubs::Stubs,
     xwayland_shell: XWaylandShellState,
-    /// The X display for X11 apps, and Xwayland once one connects.
     x11: x11::X11,
     seat_state: SeatState<SessionState>,
     seat: Seat<SessionState>,
     dh: DisplayHandle,
-    /// An app just set the clipboard and offered text in this type: read it
-    /// for the tab once the selection is stored (smithay tells us before it
-    /// stores it). Only the clipboard; `PRIMARY` never goes to the tab.
     clipboard_to_read: Option<String>,
-    /// For each selection, the text type the Wayland app holding it offered,
-    /// for X11 apps that paste it; None when it offered none or isn't
-    /// holding it.
     wayland_mime: PerSelection<Option<String>>,
     keyboard: KeyboardHandle<SessionState>,
-    /// The layout the keyboard's keymap was built from (`KEYBOARD_LAYOUTS`).
     layout_id: String,
     pointer: PointerHandle<SessionState>,
     output: Output,
-    /// The output's size in surface coordinates: the tab's viewport in CSS
-    /// pixels. Its mode is this times `output_scale`.
     output_size: (i32, i32),
-    /// The output's scale: the ceiling of the tab's `devicePixelRatio`.
-    /// Apps that follow it draw buffers this many times the window's size.
     output_scale: u32,
-    /// Toplevels and popups, in the order they were made. Ids are shared, so
-    /// a frame, an ack or an input event names either.
     windows: Vec<Window>,
     next_window: u32,
-    /// Every surface's last buffer, by surface. A window's canvas is composed
-    /// from its surfaces' images.
     images: HashMap<ObjectId, SurfaceImage>,
-    /// The toplevel with keyboard focus, if a Linux window has it.
     focused: Option<u32>,
-    /// Popups holding an explicit grab, oldest first. The newest has the
-    /// keyboard.
     grabs: Vec<u32>,
-    /// A press outside every Linux window took the keyboard from them.
     keyboard_away: bool,
-    /// text-input-v3: the apps' text inputs and the field with focus.
     text_inputs: text_input::TextInputs,
-    /// The processes connected to the socket: pid (0 when unknown) and
-    /// whether each has gone.
     clients: Vec<(u32, Arc<ClientState>)>,
-    /// The pids last sent in `clients`: the socket's clients and the X11
-    /// apps with windows.
     announced_pids: Option<Vec<u32>>,
-    /// The backend froze the session's apps under the cover screen.
     frozen: bool,
-    /// The tab is showing; a hidden one gets no frames.
     visible: bool,
-    /// The tab decodes VP8: video regions go as a stream, not JPEG.
     vp8: bool,
-    /// The tab draws `ENC_COPY`: a scroll goes as a move of its own pixels.
     copy: bool,
-    /// What the session's apps last asked the cursor to be, and whether it
-    /// (or the cursor surface's image) changed since the tab heard.
     cursor_status: CursorImageStatus,
     cursor_changed: bool,
-    /// The cursor the tab has.
     cursor: Shown,
-    /// Surfaces with frame callbacks waiting to be answered.
     pending_callbacks: Vec<WlSurface>,
-    /// JSON messages for the backend, drained by the host.
     pub outbox: Vec<Outbound>,
     started: Instant,
 }
 
 impl SessionState {
-    /// A session's state. With `x11`, it reserves an X display for X11 apps,
-    /// handled on the session's own event loop (`x11_loop`); without, X11
-    /// apps get none.
     pub fn new(
         id: String,
         dh: &DisplayHandle,
@@ -543,23 +444,16 @@ impl SessionState {
         let compositor = CompositorState::new::<SessionState>(dh);
         let xdg = XdgShellState::new::<SessionState>(dh);
         let shm = ShmState::new::<SessionState>(dh, vec![]);
-        // The clipboard: between the session's apps, and as plain text with
-        // the tab's real clipboard (crate::clipboard). Some apps (foot)
-        // refuse to start without this global.
         let data_device = DataDeviceState::new::<SessionState>(dh);
-        // The primary selection (a highlight, pasted with a middle click),
-        // shared by the session's apps and never sent to the tab.
         let primary_selection = PrimarySelectionState::new::<SessionState>(dh);
         let decoration = XdgDecorationState::new::<SessionState>(dh);
         let cursor_shape = CursorShapeManagerState::new::<SessionState>(dh);
         let stubs = crate::stubs::Stubs::new(dh);
-        // Text fields: what the tab's hidden input needs, and its text back.
         SessionState::create_text_input_global(dh);
         // Only Xwayland's own client may bind it.
         let xwayland_shell = XWaylandShellState::new::<SessionState>(dh);
         let mut seat_state = SeatState::new();
         let mut seat = seat_state.new_wl_seat(dh, "seat0");
-        // US until the tab says which layout its owner chose.
         let keyboard = seat
             .add_keyboard(xkb_config(DEFAULT_LAYOUT).expect("US is a layout"), REPEAT_DELAY_MS, REPEAT_RATE_HZ)
             .expect("the US keymap compiles");
@@ -630,14 +524,10 @@ impl SessionState {
         &mut self.stubs
     }
 
-    /// The output's scale.
     pub fn scale(&self) -> u32 {
         self.output_scale
     }
 
-    /// The session's one output is the tab's viewport, at the ceiling of the
-    /// tab's `devicePixelRatio`. Its mode is in device pixels (the viewport
-    /// times the scale), so apps see the viewport as its logical size.
     pub fn set_output(&mut self, width: u32, height: u32, ratio: f64) {
         let size = (width.clamp(1, 16384) as i32, height.clamp(1, 16384) as i32);
         let scale = output_scale(ratio);
@@ -659,11 +549,6 @@ impl SessionState {
         }
     }
 
-    /// The output's scale changed (the tab moved to another screen, or the
-    /// page zoomed): every window's surfaces hear it. They leave the output
-    /// and enter it again, so apps that only read the scale of the outputs
-    /// they are on look again; they then draw at the new scale, and their
-    /// windows are announced again with it.
     fn rescale_surfaces(&mut self) {
         for w in &self.windows {
             with_surface_tree_downward(
@@ -679,11 +564,7 @@ impl SessionState {
         }
     }
 
-    // ── Frames ──────────────────────────────────────────────────────────
 
-    /// The surfaces of a window, bottom to top, with their offsets: the
-    /// layers its canvas is composed from. Surfaces with no buffer are left
-    /// out.
     fn placements(&self, root: &WlSurface) -> Vec<Placed> {
         let mut out = Vec::new();
         with_surface_tree_upward(
@@ -710,21 +591,16 @@ impl SessionState {
         out
     }
 
-    /// Encode every window that has damage and no frame in flight. Each one
-    /// sent is in flight until the backend acks it.
     pub fn take_frames(&mut self, encoding: Encoding) -> Vec<Vec<u8>> {
         let mut out = Vec::new();
         let quiet: Vec<bool> = (0..self.windows.len()).map(|i| !self.is_live(i)).collect();
         let lossy = if self.vp8 { Lossy::Vp8 } else { Lossy::Jpeg };
         let images = &self.images;
         for (i, w) in self.windows.iter_mut().enumerate() {
-            // A region sent lossy that has gone still gets its lossless frame.
             w.canvas.tick();
             if !w.mapped || w.in_flight || quiet[i] || !w.canvas.has_damage() {
                 continue;
             }
-            // Each surface where it sits at the window's scale; one drawn at
-            // another scale is resampled to it.
             let s = w.scale;
             let layers: Vec<Layer> = w
                 .layout
@@ -748,9 +624,6 @@ impl SessionState {
         out
     }
 
-    /// The backend passed a frame on and has room for the next one. The
-    /// window's waiting frame callbacks go now, so the app draws its next
-    /// frame in time for the next tick.
     pub fn ack(&mut self, id: u32) {
         let Some(w) = self.windows.iter_mut().find(|w| w.id == id) else {
             return;
@@ -763,9 +636,6 @@ impl SessionState {
         self.fire_callbacks(|s| root_of(s) == root);
     }
 
-    /// The optional encodings the tab draws, from its connect: `vp8` and
-    /// `copy`. A change of VP8 starts every window's stream again (the tab
-    /// that just connected has new decoders, or none).
     pub fn set_codecs(&mut self, codecs: &[String]) {
         self.copy = codecs.iter().any(|c| c == "copy");
         let vp8 = codecs.iter().any(|c| c == "vp8");
@@ -777,18 +647,12 @@ impl SessionState {
         }
     }
 
-    /// The tab lost a window's video decoder: its stream starts again.
     pub fn keyframe(&mut self, id: u32) {
         if let Some(w) = self.windows.iter_mut().find(|w| w.id == id) {
             w.canvas.restart_video();
         }
     }
 
-    /// Whether the host's frame clock has anything to do here: a client gone
-    /// to drop, a frame callback it could answer now, a window with a frame
-    /// to send, or a region sent lossy still counting its quiet ticks. While
-    /// none has, the clock stops (`ensure_frame_clock` in main.rs); a
-    /// request from an app or a message from the tab starts it again.
     pub fn wants_tick(&self) -> bool {
         if self.clients.iter().any(|(_, c)| c.gone.load(Ordering::Relaxed)) {
             return true;
@@ -806,19 +670,11 @@ impl SessionState {
         sends || self.pending_callbacks.iter().any(|s| s.is_alive() && !self.held(s))
     }
 
-    /// A surface whose window is waiting on an ack or isn't showing: its
-    /// frame callbacks wait.
     fn held(&self, surface: &WlSurface) -> bool {
         let root = root_of(surface);
         (0..self.windows.len()).any(|i| self.windows[i].root == root && (self.windows[i].in_flight || !self.is_live(i)))
     }
 
-    /// Answer frame callbacks for every surface whose window isn't waiting
-    /// on an ack. Holding them while a frame is in flight is what slows an
-    /// app down when the tab's connection can't keep up.
-    ///
-    /// A frozen or hidden session, and a minimized window, get none: a
-    /// well-behaved app then stops drawing until it is shown again.
     pub fn fire_idle_callbacks(&mut self) {
         if self.frozen || !self.visible {
             return;
@@ -830,8 +686,6 @@ impl SessionState {
         self.fire_callbacks(|s| !held.contains(&root_of(s)));
     }
 
-    /// The window's frames and frame callbacks flow: the session is neither
-    /// frozen nor hidden, and its toplevel's OS window isn't minimized.
     fn is_live(&self, index: usize) -> bool {
         if self.frozen || !self.visible {
             return false;
@@ -853,14 +707,12 @@ impl SessionState {
         true
     }
 
-    // ── Lifecycle ───────────────────────────────────────────────────
 
     pub fn add_client(&mut self, pid: u32, data: Arc<ClientState>) {
         self.clients.push((pid, data));
         self.announce_clients();
     }
 
-    /// Forget clients that have gone, and say so if any had.
     pub fn prune_clients(&mut self) {
         let before = self.clients.len();
         self.clients.retain(|(_, c)| !c.gone.load(Ordering::Relaxed));
@@ -869,9 +721,6 @@ impl SessionState {
         }
     }
 
-    /// The session's app processes: those connected to the socket, and the
-    /// X11 apps with a window (by their `_NET_WM_PID`), whose connection is to
-    /// Xwayland. The backend freezes and stops them with the session.
     fn client_pids(&self) -> Vec<u32> {
         let wayland = self.clients.iter().map(|(p, _)| *p);
         let x11 = self.windows.iter().filter_map(|w| w.x11().and_then(|x| x.pid()));
@@ -887,16 +736,12 @@ impl SessionState {
         self.outbox.push(Outbound::Clients { session: self.id.clone(), pids });
     }
 
-    /// Announce the pids again if an X11 window's coming or going changed them.
     fn refresh_clients(&mut self) {
         if self.announced_pids.as_ref() != Some(&self.client_pids()) {
             self.announce_clients();
         }
     }
 
-    /// A tab took the session back (after a reload): every window is
-    /// announced again, toplevels before popups, and sent whole, and the
-    /// focused text field's state after them.
     pub fn resync(&mut self) {
         for popups in [false, true] {
             for i in 0..self.windows.len() {
@@ -909,7 +754,6 @@ impl SessionState {
             w.in_flight = false;
             w.sent_at = None;
             w.shown = true;
-            // The reloaded tab has new decoders: streams start from keyframes.
             w.canvas.restart_video();
             w.canvas.send_whole();
         }
@@ -920,7 +764,6 @@ impl SessionState {
         self.text_input_resync();
     }
 
-    /// Everything is drawn again when the session comes back to life.
     fn redraw_all(&mut self) {
         for w in self.windows.iter_mut() {
             w.canvas.send_whole();
@@ -937,10 +780,6 @@ impl SessionState {
         }
     }
 
-    /// Switch the session's keyboard to the layout `id`. smithay builds the
-    /// keymap and sends it to every client (`wl_keyboard.keymap`), so running
-    /// apps type the new characters without a restart. An id the host doesn't
-    /// offer, or a keymap that doesn't build, leaves the keyboard as it was.
     pub fn set_keyboard_layout(&mut self, id: &str) {
         if self.layout_id == id {
             return;
@@ -966,7 +805,6 @@ impl SessionState {
         }
     }
 
-    /// A minimized OS window (or one shown again): it and its popups.
     pub fn set_toplevel_visible(&mut self, toplevel: u32, visible: bool) {
         let Some(i) = self.index_of(toplevel) else { return };
         if self.windows[i].shown == visible {
@@ -1004,7 +842,6 @@ impl SessionState {
         self.pending_callbacks = keep;
     }
 
-    // ── Windows ─────────────────────────────────────────────────────────
 
     fn index_of_root(&self, root: &WlSurface) -> Option<usize> {
         self.windows.iter().position(|w| &w.root == root)
@@ -1073,7 +910,6 @@ impl SessionState {
             self.grabs.retain(|g| *g != id);
             self.keyboard_to_grab_or_focus();
         }
-        // The keyboard may still name the window's surface, now gone.
         self.text_input_follow_keyboard();
     }
 
@@ -1084,10 +920,6 @@ impl SessionState {
         self.request_at(i, action, edges);
     }
 
-    /// An app asked for a window to be raised (xdg-activation, or an X11
-    /// window's urgency hint turning on). Only the owner raises windows, so the
-    /// tab is told the window wants attention and nothing is raised or focused.
-    /// A surface that belongs to no mapped toplevel asks for nothing.
     pub fn ask_for_attention(&mut self, surface: &WlSurface) {
         let Some(i) = self.index_of_root(&root_of(surface)) else {
             return;
@@ -1102,8 +934,6 @@ impl SessionState {
         }
     }
 
-    /// Pass a toplevel's request (move, resize, maximize...) to the window
-    /// manager in the tab.
     fn request_at(&mut self, i: usize, action: &str, edges: Option<String>) {
         let toplevel = self.windows[i].id;
         self.outbox.push(Outbound::Request {
@@ -1114,8 +944,6 @@ impl SessionState {
         });
     }
 
-    /// After a commit in a window's surface tree: lay its surfaces out again,
-    /// damage what changed, and map, resize or unmap it.
     fn refresh_window(&mut self, index: usize, changed: &[(ObjectId, Vec<Rect>)]) {
         let root = self.windows[index].root.clone();
         let layout = self.placements(&root);
@@ -1125,7 +953,6 @@ impl SessionState {
             .filter(|i| !i.is_empty())
             .map(|i| ((i.surface_width, i.surface_height), window_scale(i.width, i.surface_width)));
         let Some((size, scale)) = root_size else {
-            // No buffer on the root: the app hid the window.
             self.windows[index].layout = layout;
             self.unmap(index);
             return;
@@ -1140,7 +967,6 @@ impl SessionState {
         } else {
             for (id, rects) in changed {
                 if let Some(p) = layout.iter().find(|p| &p.id == id) {
-                    // From the surface's buffer pixels to where the window draws them.
                     let drawn = (p.width * scale, p.height * scale);
                     for r in rects {
                         let r = map_rect(*r, p.pixels, drawn);
@@ -1159,8 +985,6 @@ impl SessionState {
         }
     }
 
-    /// The window geometry and size limits the app set with its last commit.
-    /// An X11 window's come from X instead (`x11.rs`).
     fn read_cached(&mut self, index: usize) {
         if self.windows[index].x11().is_some() {
             return;
@@ -1212,14 +1036,10 @@ impl SessionState {
         }
     }
 
-    // ── Popups ──────────────────────────────────────────────────────────
 
-    /// Where a window's geometry starts on the output: a toplevel's from
-    /// the tab, a popup's from its parent's plus its own position.
     fn screen_origin(&self, id: u32) -> (i32, i32) {
         let mut at = (0, 0);
         let mut next = Some(id);
-        // A chain is short; the bound guards against a cycle.
         for _ in 0..64 {
             let Some(i) = next.and_then(|id| self.index_of(id)) else {
                 break;
@@ -1237,8 +1057,6 @@ impl SessionState {
         at
     }
 
-    /// The positioner's rectangle, flipped, slid or resized to stay on the
-    /// output, relative to the parent's window geometry.
     fn place_popup(&self, parent: u32, positioner: PositionerState) -> Rectangle<i32, Logical> {
         let (ox, oy) = self.screen_origin(parent);
         let (w, h) = self.output_size;
@@ -1246,9 +1064,6 @@ impl SessionState {
         positioner.get_unconstrained_geometry(target)
     }
 
-    /// Close the popups that hold an explicit grab, and every popup opened
-    /// from one, newest first: the app gets `popup_done` and destroys them.
-    /// With `keep`, that client's stay.
     fn dismiss_grabbed(&mut self, keep: Option<ClientId>) {
         let grabbed = |w: &Window| matches!(w.role, Role::Popup { grab: true, .. });
         let mut doomed: Vec<usize> = Vec::new();
@@ -1256,7 +1071,6 @@ impl SessionState {
             if !self.windows[i].is_popup() || (keep.is_some() && self.windows[i].client() == keep) {
                 continue;
             }
-            // A grabbing popup, or one with a grabbing popup above it in its chain.
             let mut cur = Some(i);
             for _ in 0..64 {
                 let Some(j) = cur else { break };
@@ -1296,8 +1110,6 @@ impl SessionState {
         self.keyboard_to_grab_or_focus();
     }
 
-    /// The keyboard goes to the newest grabbing popup, else to the focused
-    /// toplevel.
     fn keyboard_to_grab_or_focus(&mut self) {
         let target = if self.keyboard_away {
             None
@@ -1316,16 +1128,11 @@ impl SessionState {
         self.text_input_follow_keyboard();
     }
 
-    // ── Input from the tab ──────────────────────────────────────────────
 
-    /// The tab moved a toplevel's OS window: its geometry now starts here on
-    /// the output.
     pub fn position(&mut self, toplevel: u32, x: i32, y: i32) {
         if let Some(i) = self.index_of(toplevel) {
             if let Role::Toplevel { origin, shell, .. } = &mut self.windows[i].role {
                 *origin = (x, y);
-                // X11 apps place their menus in screen coordinates, so X
-                // learns where the window is.
                 if let ToplevelShell::X11(window) = shell {
                     x11::move_to(window, (x, y));
                 }
@@ -1333,18 +1140,12 @@ impl SessionState {
         }
     }
 
-    /// Keyboard focus follows the OS window the owner raised. Only one Linux
-    /// window in the session has it; the rest lose `activated`. Focus moving
-    /// to another app's window, or off Linux windows, ends the grabs of the
-    /// apps that lost it.
     pub fn focus(&mut self, toplevel: Option<u32>) {
         let target = toplevel
             .and_then(|id| self.index_of(id))
             .filter(|i| !self.windows[*i].is_popup())
             .map(|i| (self.windows[i].id, self.windows[i].client()));
         if target.as_ref().map(|t| t.0) != self.focused {
-            // Another window took the keyboard: the grabs of the apps that
-            // lost it end.
             self.dismiss_grabbed(target.as_ref().and_then(|t| t.1.clone()));
         }
         self.keyboard_away = false;
@@ -1377,9 +1178,6 @@ impl SessionState {
         self.x11_raise_focused();
     }
 
-    /// The surface of window `id` under a point in the window's root surface
-    /// coordinates, with that surface's offset: the topmost one whose bounds
-    /// and input region hold the point.
     fn surface_under(&self, id: u32, x: f64, y: f64) -> Option<(WlSurface, (f64, f64))> {
         let w = &self.windows[self.index_of(id)?];
         let mut hit = None;
@@ -1401,7 +1199,6 @@ impl SessionState {
                 let mut attrs = states.cached_state.get::<SurfaceAttributes>();
                 let accepts = attrs.current().input_region.as_ref().is_none_or(|r| r.contains(local));
                 if accepts {
-                    // Later surfaces are nearer: the last hit wins.
                     hit = Some((surf.clone(), (ox as f64, oy as f64)));
                 }
             },
@@ -1426,8 +1223,6 @@ impl SessionState {
 
     pub fn pointer_button(&mut self, id: u32, button: u32, pressed: bool) {
         let Some(i) = self.index_of(id) else { return };
-        // A press in one app's window ends the other apps' grabs, and gives
-        // the keyboard back if a press outside took it.
         if pressed {
             let client = self.windows[i].client();
             self.dismiss_grabbed(client);
@@ -1487,9 +1282,6 @@ impl SessionState {
         pointer.frame(self);
     }
 
-    /// A key, to the newest grabbing popup or the focused toplevel.
-    /// `keycode` is the Linux (evdev) code; xkb's are 8 higher. The host's
-    /// xkb state tracks the modifiers.
     pub fn key(&mut self, keycode: u32, pressed: bool) {
         if (self.focused.is_none() && self.grabs.is_empty()) || keycode == 0 || keycode > 767 {
             return;
@@ -1507,8 +1299,6 @@ impl SessionState {
         );
     }
 
-    /// The OS window's size and state, as `xdg_toplevel.configure`, within
-    /// the app's own limits. The app answers with an ack and a new buffer.
     pub fn configure(&mut self, toplevel: u32, width: u32, height: u32, maximized: bool) {
         let Some(i) = self.index_of(toplevel) else {
             return;
@@ -1546,12 +1336,9 @@ impl SessionState {
         }
     }
 
-    /// The OS close button. The app decides: it may close, ask to save, or
-    /// refuse. The OS window closes when the toplevel goes, not here.
     pub fn close(&mut self, toplevel: u32) {
         match self.index_of(toplevel).map(|i| &self.windows[i].role) {
             Some(Role::Toplevel { shell: ToplevelShell::Xdg(surface), .. }) => surface.send_close(),
-            // WM_DELETE_WINDOW, or the window is destroyed when it doesn't take it.
             Some(Role::Toplevel { shell: ToplevelShell::X11(window), .. }) => {
                 let _ = window.close();
             }
@@ -1577,9 +1364,6 @@ impl CompositorHandler for SessionState {
     }
 
     fn commit(&mut self, surface: &WlSurface) {
-        // xdg-shell: the first commit of a new toplevel or popup waits for a
-        // configure. No size for a toplevel: the app picks its own until the
-        // window manager resizes it.
         if let Some(i) = self.index_of_root(surface) {
             match &self.windows[i].role {
                 Role::Toplevel { shell: ToplevelShell::Xdg(t), .. } if !t.is_initial_configure_sent() => {
@@ -1591,8 +1375,6 @@ impl CompositorHandler for SessionState {
                 _ => {}
             }
         }
-        // A synchronized subsurface's state applies with its parent's commit,
-        // which walks it below.
         if is_sync_subsurface(surface) {
             return;
         }
@@ -1621,17 +1403,12 @@ impl CompositorHandler for SessionState {
                         if let Some(rects) = copy_buffer(&buffer, &damage, (buffer_scale, viewport), image) {
                             changed.push((surf.id(), rects));
                         }
-                        // Copied (or unreadable); either way the client may
-                        // reuse it.
                         buffer.release();
                     }
                     Some(BufferAssignment::Removed) => {
                         images.remove(&surf.id());
                     }
                     None => {
-                        // A new buffer scale or viewport on the same buffer:
-                        // the same pixels at another size, which relays the
-                        // window out.
                         if let Some(image) = images.get_mut(&surf.id()).filter(|i| !i.is_empty()) {
                             let size = surface_size((image.width, image.height), buffer_scale, viewport);
                             (image.surface_width, image.surface_height) = size;
@@ -1641,16 +1418,10 @@ impl CompositorHandler for SessionState {
             },
             |_, _, _| true,
         );
-        // A cursor surface's new image goes to the tab after this round.
         if matches!(&self.cursor_status, CursorImageStatus::Surface(c) if c == surface) {
             self.cursor_changed = true;
         }
-        // Surfaces that belong to no window (cursors, a popup's parent gone)
-        // keep only their frame callbacks.
         if let Some(i) = self.index_of_root(&root_of(surface)) {
-            // The geometry first: a window is announced with the geometry
-            // committed with its first buffer, so its OS window opens at the
-            // app's size, not the size of its image with the shadows.
             self.read_cached(i);
             self.refresh_window(i, &changed);
         }
@@ -1661,8 +1432,6 @@ impl CompositorHandler for SessionState {
         }
     }
 
-    /// A surface went away. If it was part of a window's picture, the window
-    /// is drawn again without it.
     fn destroyed(&mut self, surface: &WlSurface) {
         let id = surface.id();
         self.images.remove(&id);
@@ -1695,8 +1464,6 @@ impl XdgShellHandler for SessionState {
 
     fn new_toplevel(&mut self, surface: ToplevelSurface) {
         let id = self.new_id();
-        // The window manager can maximize and minimize; it has no
-        // fullscreen of its own, so a fullscreen request maximizes.
         surface.with_pending_state(|s| {
             s.capabilities.set(xdg_toplevel::WmCapabilities::Maximize);
             s.capabilities.set(xdg_toplevel::WmCapabilities::Minimize);
@@ -1707,7 +1474,6 @@ impl XdgShellHandler for SessionState {
             shell: ToplevelShell::Xdg(surface),
             title: String::new(),
             app_id: String::new(),
-            // Until the app asks for the OS title bar, it draws its own.
             decorations: Decorations::Client,
             min: (0, 0),
             max: (0, 0),
@@ -1716,16 +1482,12 @@ impl XdgShellHandler for SessionState {
         self.windows.push(Window::new(id, root, role));
     }
 
-    /// A menu, dropdown or tooltip. It is placed from its positioner, kept
-    /// on the output, and configured on its first commit.
     fn new_popup(&mut self, surface: PopupSurface, positioner: PositionerState) {
         let parent = surface
             .get_parent_surface()
             .and_then(|p| self.index_of_root(&p))
             .map(|i| self.windows[i].id);
         let Some(parent) = parent else {
-            // Its parent isn't a window here: configure it anyway, so the
-            // app doesn't wait forever, but never show it.
             let _ = surface.send_configure();
             return;
         };
@@ -1745,8 +1507,6 @@ impl XdgShellHandler for SessionState {
         self.windows.push(Window::new(id, root, role));
     }
 
-    /// A menu takes the keyboard and closes when the owner clicks outside
-    /// the app.
     fn grab(&mut self, surface: PopupSurface, _seat: WlSeat, _serial: Serial) {
         let Some(i) = self.index_of_root(surface.wl_surface()) else {
             return;
@@ -1832,7 +1592,6 @@ impl XdgShellHandler for SessionState {
         self.request(&surface, "unfullscreen", None);
     }
 
-    // `show_window_menu` is left to its default: ignored.
 
     fn toplevel_destroyed(&mut self, surface: ToplevelSurface) {
         if let Some(i) = self.index_of_root(surface.wl_surface()) {
@@ -1878,9 +1637,6 @@ impl SessionState {
     }
 }
 
-/// The clipboard bridge with the tab and with X11 apps, for both of the
-/// session's selections: `CLIPBOARD` (an explicit copy) and `PRIMARY` (the
-/// last highlight). Plain text only (crate::clipboard).
 impl SessionState {
     /// The app that just set the clipboard offered text: ask it to write the
     /// text into a pipe, and return the end the host reads. Called after a
@@ -1896,16 +1652,11 @@ impl SessionState {
                     return None;
                 }
             }
-            // The tab's own text took its place this round.
             Some(HostSelection::Tab(_)) => return None,
         }
         Some(reader)
     }
 
-    /// The tab read its clipboard for a paste: offer the text as the
-    /// session's clipboard and primary selection (`FILLED_BY_TAB`), to the
-    /// app with the keyboard, to whichever app takes it next, and to X11
-    /// apps. Larger than the limit, nothing changes.
     pub fn set_clipboard(&mut self, text: String) {
         if text.is_empty() || text.len() > MAX_CLIPBOARD_BYTES {
             return;
@@ -1917,8 +1668,6 @@ impl SessionState {
         self.x11_offer(&FILLED_BY_TAB, Some(&X11_OFFERED_MIME_TYPES));
     }
 
-    /// The session's selection `target`, when the host set it rather than a
-    /// Wayland app.
     fn host_selection(&self, target: SelectionTarget) -> Option<HostSelection> {
         match target {
             SelectionTarget::Clipboard => current_data_device_selection_userdata(&self.seat).map(|held| held.clone()),
@@ -1943,8 +1692,6 @@ impl SessionState {
         }
     }
 
-    /// Whether X11 apps should see text in `target` when Xwayland starts:
-    /// the tab's, or a Wayland app's that offered some.
     fn has_text_for_x11(&self, target: SelectionTarget) -> bool {
         match self.host_selection(target) {
             Some(HostSelection::Tab(_)) => true,
@@ -1972,11 +1719,6 @@ impl SessionState {
         self.x11_offer(&[target], offer);
     }
 
-    /// An X11 app took `target`. Offering text (`mime`), it becomes the
-    /// session's selection of that name, which Wayland apps paste through
-    /// the window manager; a copy's text also goes to the tab after this
-    /// round, a highlight's never does. Offering none (an image), the
-    /// session's selection empties: only text crosses.
     fn x11_took_selection(&mut self, target: SelectionTarget, mime: Option<String>) {
         if goes_to_tab(target) {
             self.clipboard_to_read = mime.clone();
@@ -1987,18 +1729,12 @@ impl SessionState {
         }
     }
 
-    /// The X11 app that had `target` let it go, or Xwayland went: a session
-    /// selection that was its copy empties.
     fn x11_selection_gone(&mut self, target: SelectionTarget) {
         if matches!(self.host_selection(target), Some(HostSelection::X11 { .. })) {
             self.clear_selection(target);
         }
     }
 
-    /// Write selection `target`'s text into an app's pipe, from wherever it
-    /// is. A write of the host's own text runs on a thread of its own, so an
-    /// app that reads slowly (or never) can't stall the session. An owner
-    /// that is gone, or a read that can't start, closes the pipe empty.
     fn paste(&mut self, target: SelectionTarget, from: PasteFrom, fd: OwnedFd) {
         match from {
             PasteFrom::Text(text) => {
@@ -2015,13 +1751,10 @@ impl SessionState {
             PasteFrom::X11App(mime) => {
                 self.x11_read_selection(target, mime, fd);
             }
-            // Dropping the fd closes the app's pipe: an empty paste.
             PasteFrom::Nothing => {}
         }
     }
 
-    /// An X11 app pastes `target` while the session's selection of that
-    /// name isn't an X11 app's. `x11_target` is the X11 target it asked for.
     fn x11_paste(&mut self, target: SelectionTarget, fd: OwnedFd, x11_target: &str) {
         let held = self.host_selection(target);
         let from = paste_from(held.as_ref(), self.wayland_mime.get(target).as_deref(), true);
@@ -2035,10 +1768,7 @@ impl SessionState {
     }
 }
 
-/// The cursor the tab shows (crate::cursor).
 impl SessionState {
-    /// Tell the tab the cursor, if it changed this round: a name, or the
-    /// cursor surface's image and hotspot.
     pub fn flush_cursor(&mut self) {
         if !std::mem::take(&mut self.cursor_changed) {
             return;
@@ -2056,7 +1786,6 @@ impl SessionState {
                 .unwrap_or_default();
                 Cursor::drawn(self.images.get(&surface.id()), (hotspot.x, hotspot.y))
             }
-            // Its surface is gone: the app will set another.
             CursorImageStatus::Surface(_) => Cursor::named("default"),
         };
         if let Some(changed) = self.cursor.change(next) {
@@ -2070,9 +1799,6 @@ impl SessionState {
     }
 }
 
-/// xdg-decoration: an app that asks gets the OS title bar; one that asks to
-/// draw its own, or never asks, gets a frame. With no preference stated, the
-/// host picks the OS title bar.
 impl XdgDecorationHandler for SessionState {
     fn new_decoration(&mut self, toplevel: ToplevelSurface) {
         self.set_decorations(&toplevel, DecorationMode::ServerSide);
@@ -2096,8 +1822,6 @@ impl SeatHandler for SessionState {
         &mut self.seat_state
     }
 
-    /// Both selections follow the keyboard: the app with focus is offered
-    /// the current ones, and only it may set new ones.
     fn focus_changed(&mut self, seat: &Seat<Self>, focused: Option<&KeyboardFocus>) {
         let client = focused
             .and_then(WaylandFocus::wl_surface)
@@ -2121,19 +1845,14 @@ impl TabletSeatHandler for SessionState {}
 impl OutputHandler for SessionState {}
 
 impl SelectionHandler for SessionState {
-    /// A selection the host set: the tab's text, or an X11 app's.
     type SelectionUserData = HostSelection;
 
-    /// A Wayland app set the clipboard (a copy) or the primary selection (a
-    /// highlight), or cleared one.
     fn new_selection(&mut self, ty: SelectionTarget, source: Option<SelectionSource>, _seat: Seat<Self>) {
         let set = source.is_some();
         let mime = source.and_then(|s| text_mime(&s.mime_types()));
         self.wayland_app_took(ty, set, mime);
     }
 
-    /// A Wayland app pastes a selection the host set: the tab's text, or an
-    /// X11 app's, read from it as it goes.
     fn send_selection(
         &mut self,
         ty: SelectionTarget,
@@ -2175,14 +1894,8 @@ delegate_output!(SessionState);
 delegate_data_device!(SessionState);
 delegate_primary_selection!(SessionState);
 
-/// How long a paste may wait on an app that stopped reading its pipe.
 const PASTE_WRITE_TIMEOUT: Duration = Duration::from_secs(5);
 
-/// Write `data` into an app's pipe without blocking: when the pipe is full,
-/// wait for room until `timeout` has passed since the start, then give up and
-/// close it. An app that closes its end early (EPIPE) or any other error also
-/// ends the write. (The pipe stays non-blocking, as the window manager's
-/// pipe for an X11 app is.)
 fn write_within(fd: OwnedFd, data: &[u8], timeout: Duration) {
     use rustix::event::{poll, PollFd, PollFlags};
     use rustix::io::Errno;
@@ -2210,12 +1923,10 @@ fn write_within(fd: OwnedFd, data: &[u8], timeout: Duration) {
     }
 }
 
-/// X11's `STRING` target is Latin-1; the other text targets are UTF-8.
 fn is_latin1_target(target: &str) -> bool {
     target == "STRING"
 }
 
-/// Text as Latin-1: U+0000 to U+00FF as single bytes, anything else as `?`.
 fn latin1_bytes(text: &str) -> Vec<u8> {
     text.chars().map(|c| u8::try_from(u32::from(c)).unwrap_or(b'?')).collect()
 }
@@ -2251,7 +1962,6 @@ mod tests {
     fn a_stalled_reader_is_abandoned_at_the_deadline() {
         let (reader, writer) = nonblocking_pipe();
         let start = Instant::now();
-        // Far more than a pipe holds; the reader never reads but stays open.
         write_within(writer.into(), &vec![b'x'; 4 * 1024 * 1024], Duration::from_millis(200));
         let took = start.elapsed();
         assert!(took >= Duration::from_millis(150) && took < Duration::from_secs(3), "{took:?}");
@@ -2271,8 +1981,6 @@ mod tests {
 
     const UTF8: &str = "text/plain;charset=utf-8";
 
-    /// A session with no socket and no X11, enough for the clipboard
-    /// bridge's bookkeeping. The display outlives the state.
     fn session() -> (Display<SessionState>, SessionState) {
         let display = Display::<SessionState>::new().expect("a Wayland display");
         let state = SessionState::new("abcdefghijklmnop".into(), &display.handle(), 800, 600, 1.0, Instant::now(), None);
@@ -2287,12 +1995,10 @@ mod tests {
         Some(HostSelection::X11 { mime: UTF8.into() })
     }
 
-    /// What the host holds in the clipboard and in the primary selection.
     fn held(state: &SessionState) -> (Option<HostSelection>, Option<HostSelection>) {
         (state.host_selection(SelectionTarget::Clipboard), state.host_selection(SelectionTarget::Primary))
     }
 
-    /// The bytes an X11 app pasting `target` in `x11_target` reads.
     fn x11_pastes(state: &mut SessionState, target: SelectionTarget, x11_target: &str) -> Vec<u8> {
         let (mut reader, writer) = std::io::pipe().unwrap();
         state.x11_paste(target, writer.into(), x11_target);
@@ -2306,7 +2012,6 @@ mod tests {
         let (_display, mut state) = session();
         state.set_clipboard("from the desktop".into());
         assert_eq!(held(&state), (tab("from the desktop"), tab("from the desktop")));
-        // Empty or over the limit, both stay as they were.
         state.set_clipboard(String::new());
         state.set_clipboard("x".repeat(MAX_CLIPBOARD_BYTES + 1));
         assert_eq!(held(&state), (tab("from the desktop"), tab("from the desktop")));
@@ -2314,12 +2019,10 @@ mod tests {
 
     #[test]
     fn a_highlight_replaces_only_the_primary_selection() {
-        // An X11 app's highlight.
         let (_display, mut state) = session();
         state.set_clipboard("copied".into());
         state.x11_took_selection(SelectionTarget::Primary, Some(UTF8.into()));
         assert_eq!(held(&state), (tab("copied"), x11_app()));
-        // One that isn't text empties PRIMARY, and only PRIMARY.
         state.x11_took_selection(SelectionTarget::Primary, None);
         assert_eq!(held(&state), (tab("copied"), None));
 
@@ -2340,7 +2043,6 @@ mod tests {
         state.wayland_app_took(SelectionTarget::Primary, true, Some(UTF8.into()));
         assert_eq!(state.clipboard_to_read, None);
         assert!(state.start_clipboard_read().is_none());
-        // A copy is, from either kind of app.
         state.wayland_app_took(SelectionTarget::Clipboard, true, Some(UTF8.into()));
         assert_eq!(state.clipboard_to_read.as_deref(), Some(UTF8));
         state.clipboard_to_read = None;
@@ -2351,13 +2053,9 @@ mod tests {
     #[test]
     fn a_paste_from_the_primary_selection_reads_whoever_holds_it() {
         let (_display, mut state) = session();
-        // The tab's text in both, then an X11 app copies.
         state.set_clipboard("from the desktop é".into());
         state.x11_took_selection(SelectionTarget::Clipboard, Some(UTF8.into()));
         assert_eq!(held(&state), (x11_app(), tab("from the desktop é")));
-        // An X11 app pasting PRIMARY gets the tab's text (STRING in
-        // Latin-1); pasting CLIPBOARD it reads the X11 app from X, so the
-        // host's pipe closes empty.
         assert_eq!(x11_pastes(&mut state, SelectionTarget::Primary, "UTF8_STRING"), "from the desktop é".as_bytes());
         assert_eq!(x11_pastes(&mut state, SelectionTarget::Primary, "STRING"), b"from the desktop \xe9");
         assert_eq!(x11_pastes(&mut state, SelectionTarget::Clipboard, "UTF8_STRING"), b"");
@@ -2373,14 +2071,12 @@ mod tests {
         let (_display, mut state) = session();
         state.set_clipboard("copied".into());
         state.x11_took_selection(SelectionTarget::Primary, Some(UTF8.into()));
-        // CLIPBOARD isn't the X11 app's: it stays.
         state.x11_selection_gone(SelectionTarget::Clipboard);
         assert_eq!(held(&state), (tab("copied"), x11_app()));
         state.x11_selection_gone(SelectionTarget::Primary);
         assert_eq!(held(&state), (tab("copied"), None));
     }
 
-    /// What a key types in a layout's keymap: the evdev code, plus Shift.
     fn types(layout: &str, evdev: u32, shift: bool) -> String {
         let config = xkb_config(layout).expect("a layout the host offers");
         let context = xkb::Context::new(xkb::CONTEXT_NO_FLAGS);
@@ -2395,7 +2091,6 @@ mod tests {
         )
         .expect("the keymap builds");
         let mut state = xkb::State::new(&keymap);
-        // xkb's key codes are the evdev ones plus 8.
         const KEY_LEFTSHIFT: u32 = 42;
         if shift {
             state.update_key((KEY_LEFTSHIFT + 8).into(), xkb::KeyDirection::Down);
@@ -2413,13 +2108,11 @@ mod tests {
 
     #[test]
     fn romanian_types_its_letters_on_the_same_physical_keys() {
-        // KEY_SEMICOLON, KEY_APOSTROPHE, KEY_LEFTBRACE, KEY_RIGHTBRACE, KEY_BACKSLASH.
         let keys = [39, 40, 26, 27, 43];
         let lower: Vec<String> = keys.iter().map(|&k| types("ro", k, false)).collect();
         let upper: Vec<String> = keys.iter().map(|&k| types("ro", k, true)).collect();
         assert_eq!(lower, ["ș", "ț", "ă", "î", "â"]);
         assert_eq!(upper, ["Ș", "Ț", "Ă", "Î", "Â"]);
-        // US on the same keys, unchanged.
         let us: Vec<String> = keys.iter().map(|&k| types("us", k, false)).collect();
         assert_eq!(us, [";", "'", "[", "]", "\\"]);
     }

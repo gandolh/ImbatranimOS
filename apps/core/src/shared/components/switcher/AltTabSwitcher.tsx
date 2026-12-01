@@ -3,7 +3,7 @@ import { useWindowStore } from "../../store/windowStore";
 import { isShellSuspended } from "../../../modules/auth/store/authStore";
 import { APP_REGISTRY } from "../../registry/registry";
 import { useDocumentedShortcuts } from "../../hooks/useRegisteredHotkeys";
-import { cn } from "../../../lib/cn";
+import { cn } from "@imbatranim/ui";
 import { focusIntoWindowSoon } from "../window/focusIntoWindow";
 import { openOrAdvance, switcherOrder, commitTarget, type SwitcherState } from "./switcherModel";
 
@@ -34,8 +34,6 @@ export function AltTabSwitcher() {
   useEffect(() => {
     stateRef.current = state;
   });
-  // Subscribed (not getState-in-render) so titles and minimized badges stay
-  // live while the overlay is up; when closed this renders null instantly.
   const windows = useWindowStore((s) => s.windows);
 
   useDocumentedShortcuts([
@@ -63,24 +61,17 @@ export function AltTabSwitcher() {
       const store = useWindowStore.getState();
       const win = store.windows.find((w) => w.id === id);
       if (!win) return;
-      // The taskbar's own click path: restore first when minimized, then
-      // focus — never around the store, so the workspace-follow invariant in
-      // focusWindow keeps holding.
       if (!win.isVisible) store.showWindow(id);
       store.focusWindow(id);
-      // And the keyboard goes with it, as a click inside would.
       focusIntoWindowSoon(id);
     };
 
-    // The switcher took this key: the focused app must not also act on it
-    // (a Terminal would complete a command on the Tab).
     const take = (e: KeyboardEvent) => {
       e.preventDefault();
       e.stopPropagation();
     };
 
     const onKeyDown = (e: KeyboardEvent) => {
-      // A covered screen eats no keys.
       if (isShellSuspended()) return;
       if (e.key === "Tab" && e.altKey) {
         take(e);
@@ -94,7 +85,6 @@ export function AltTabSwitcher() {
         return;
       }
       if (!stateRef.current) return;
-      // While open: arrows also move, Enter commits, Esc cancels.
       if (e.key === "ArrowRight" || e.key === "ArrowDown") {
         take(e);
         setState((prev) => (prev ? openOrAdvance(prev, prev.ids, 1) : prev));
@@ -118,13 +108,10 @@ export function AltTabSwitcher() {
       }
     };
 
-    // The host OS stole focus mid-switch: the Alt keyup will never arrive.
     const onBlur = () => {
       if (stateRef.current) commit();
     };
 
-    // Capture phase: window is first on every key's path, so a
-    // target that stops propagation (xterm on Tab) can't hide it from us.
     window.addEventListener("keydown", onKeyDown, { capture: true });
     window.addEventListener("keyup", onKeyUp, { capture: true });
     window.addEventListener("blur", onBlur);
@@ -144,7 +131,6 @@ export function AltTabSwitcher() {
   return (
     <div
       data-testid="alt-tab-switcher"
-      // Above every window AND the taskbar (z-9000) / its menu (10000).
       className="z-switcher fixed inset-0 flex items-center justify-center"
       aria-hidden
     >

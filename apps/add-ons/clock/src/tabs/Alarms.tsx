@@ -11,20 +11,12 @@ import {
 } from "../queries/clockQueries";
 import type { Alarm } from "../types";
 
-/** The three masks worth a shortcut; anything else is built from the letters. */
 const PRESETS: { label: string; mask: string }[] = [
   { label: "Once", mask: NO_REPEAT },
   { label: "Every day", mask: EVERY_DAY },
   { label: "Weekdays", mask: WEEKDAYS },
 ];
 
-/**
- * The weekday chip row.
- *
- * Monday-first and labelled with letters, so it reads as a week rather than as a
- * bitmask. Selecting nothing is a legitimate state — that is "Once", and it is
- * spelled out below the row rather than left as an empty selection.
- */
 function DayPicker({
   mask,
   onChange,
@@ -32,7 +24,6 @@ function DayPicker({
 }: {
   mask: string;
   onChange: (mask: string) => void;
-  /** Only the New-alarm form has room for these; a row shows the letters alone. */
   showPresets?: boolean;
 }) {
   return (
@@ -44,8 +35,6 @@ function DayPicker({
             <Toggle
               key={index}
               pressed={on}
-              // The letters repeat (T/T, S/S), so the accessible name must say
-              // which day it is rather than leaving a screen reader with "T".
               aria-label={`Repeat on ${["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"][index]}`}
               onPressedChange={() => onChange(toggleDay(mask, index))}
               className={cn(
@@ -101,20 +90,10 @@ function AddAlarmRow() {
 
   return (
     <div className="flex flex-col gap-2">
-      {/* Wraps at narrow widths so the time field never has to give up room: a
-          12-hour locale renders it as "07:00 AM", and the old w-28 clipped that.
-          The width lives on these wrappers, not on the Inputs — core's `Input`
-          forwards className to the <input> and leaves its own wrapper div
-          intrinsically sized, so sizing the component itself does nothing. */}
       <div className="flex flex-wrap items-end gap-2">
-        {/* w-40 is 130px here, not 160 — the spacing scale is rem and the root
-            font is 13px. Measured: the native time control needs ~120px to show
-            "07:00 AM" in a 12-hour locale. */}
         <div className="w-40 shrink-0">
           <Input label="Time" type="time" value={time} onChange={(e) => setTime(e.target.value)} />
         </div>
-        {/* basis-0 so the wrap decision ignores the field's natural width and the
-            Add button keeps its place on the first row. */}
         <div className="min-w-24 flex-1 basis-0">
           <Input
             label="Label"
@@ -137,8 +116,6 @@ function AlarmRow({ alarm }: { alarm: Alarm }) {
   const patch = usePatchAlarmMutation();
   const remove = useDeleteAlarmMutation();
 
-  // The time it will ring, not "in N minutes": an absolute time needs no ticking
-  // clock to stay true, so this row does not have to re-render every minute.
   const snoozedUntilHHmm = alarm.snoozedUntil !== null ? currentHHmm(new Date(alarm.snoozedUntil)) : null;
 
   return (
@@ -150,8 +127,6 @@ function AlarmRow({ alarm }: { alarm: Alarm }) {
           onCheckedChange={(next) =>
             patch.mutate({
               id: alarm.id,
-              // Re-enabling clears a stale snooze; leaving one behind would make
-              // the alarm ring at a time the user never set.
               patch: { enabled: next === true, snoozedUntil: null },
             })
           }

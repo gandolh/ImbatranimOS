@@ -1,42 +1,22 @@
 import { UploadTooLargeError } from "./files";
 
-/**
- * The pure half of the file-failure convention: turn an unknown
- * error into the sentence a human should read. The notifying half
- * (`reportFileFailure` / `reportFileRefusal`) needs `system.notify`, so it lives
- * with the capability consumers — this half ships with any bundle and is what
- * the tests pin.
- */
-
 export type FileFailureOptions = {
-  /** Raising app's id, so the notification carries its icon and opens it. */
   appId: string;
-  /** What the user calls the thing: `document`, `spreadsheet`, `presentation`. */
   noun: string;
-  /** Filename, when known. A background failure has to say which file. */
   name?: string;
 };
 
-/** True when an error carries an axios-style HTTP status matching `status`. */
 function statusOf(err: unknown): number | undefined {
   if (typeof err !== "object" || err === null || !("response" in err)) return undefined;
   return (err as { response?: { status?: number } }).response?.status;
 }
 
-/** The `code` of an error's body, if it carries one. */
 function codeOf(err: unknown): unknown {
   if (typeof err !== "object" || err === null || !("response" in err)) return undefined;
   const data = (err as { response?: { data?: unknown } }).response?.data;
   return typeof data === "object" && data !== null ? (data as { code?: unknown }).code : undefined;
 }
 
-/**
- * A message the backend wrote for a human, if there is one.
- *
- * The files service translates `ENOSPC`/`EDQUOT` into a 503 whose message says
- * the volume is full. Passing that through beats replacing it with a
- * generic failure, which is what discards the one useful sentence.
- */
 function serverMessage(err: unknown): string | undefined {
   if (typeof err !== "object" || err === null || !("response" in err)) return undefined;
   const data = (err as { response?: { data?: unknown } }).response?.data;
@@ -50,12 +30,6 @@ function serverMessage(err: unknown): string | undefined {
   return undefined;
 }
 
-/**
- * Human sentence for a failed read or write, without notifying.
- *
- * Exported for tests and for callers that already have their own message; most
- * callers want `reportFileFailure`, which also raises the notification.
- */
 export function describeFileFailure(action: "open" | "save", err: unknown, noun: string): string {
   if (err instanceof UploadTooLargeError) return err.message;
 
@@ -64,8 +38,6 @@ export function describeFileFailure(action: "open" | "save", err: unknown, noun:
 
   switch (status) {
     case 403:
-      // A path the app wasn't given: the backend's sentence names it and
-      // says how to give it, which beats a bare "no permission".
       if (codeOf(err) === "FILE_NOT_GRANTED" && fromServer) return fromServer;
       return `You do not have permission to ${action} this ${noun}.`;
     case 404:
@@ -75,7 +47,6 @@ export function describeFileFailure(action: "open" | "save", err: unknown, noun:
     case 413:
       return `This ${noun} is too large to save.`;
     case 503:
-      // Disk-full arrives here with a message worth reading verbatim.
       return fromServer ?? `The OS could not ${action} this ${noun} right now.`;
     default:
       break;
@@ -83,7 +54,6 @@ export function describeFileFailure(action: "open" | "save", err: unknown, noun:
 
   if (fromServer) return fromServer;
   if (status === undefined) {
-    // No response at all: the backend is down, restarting, or unreachable.
     return `Could not reach the OS to ${action} this ${noun}.`;
   }
   return `Could not ${action} this ${noun}.`;

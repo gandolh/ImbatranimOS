@@ -3,8 +3,6 @@ import { openApp } from "../intents/openApp";
 import type { CommandSource, CommandItem } from "./CommandSourcesRegistry";
 
 const GROUP = "Files";
-// v1 searches a single root (the brief scopes cross-root search out). The home
-// root is the user's whole filesystem jail — the useful default.
 const SEARCH_ROOT = "home";
 
 type SearchHit = {
@@ -18,7 +16,6 @@ type SearchResponse = {
   truncated: boolean;
 };
 
-/** `file:<root>:<type>:<path>` — root/type never contain ':', path is the tail. */
 function encodeId(hit: SearchHit): string {
   return `file:${SEARCH_ROOT}:${hit.type}:${hit.path}`;
 }
@@ -56,15 +53,12 @@ export const filesSource: CommandSource = {
         group: GROUP,
       }));
     } catch {
-      // A failing source is skipped — matches searchAllSources' contract.
       return [];
     }
   },
 
   activate(item: CommandItem): void {
     const { root, type, path } = decodeId(item.id);
-    // Reveal the containing folder: a directory navigates to itself, a file to
-    // its parent directory (root when the file sits at the top level).
     const dir = type === "directory" ? path : path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : "";
     openApp("file-manager", { navigatePath: dir, root });
   },

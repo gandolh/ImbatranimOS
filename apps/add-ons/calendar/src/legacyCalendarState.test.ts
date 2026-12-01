@@ -2,7 +2,6 @@ import dayjs from "dayjs";
 import { describe, expect, it } from "vitest";
 import { describeMigration, readLegacyCalendarState } from "./legacyCalendarState";
 
-/** What zustand's persist middleware actually wrote. */
 function persisted(state: unknown): string {
   return JSON.stringify({ state, version: 0 });
 }
@@ -12,8 +11,6 @@ const END = dayjs("2026-07-06T10:00").valueOf();
 
 describe("readLegacyCalendarState", () => {
   it("reads a realistic payload from the old app", () => {
-    // Exactly the shape calendarStore.ts produced: uuid ids, a reminderFired
-    // flag, optional notes.
     const raw = persisted({
       events: [
         {
@@ -61,8 +58,6 @@ describe("readLegacyCalendarState", () => {
   });
 
   it("drops the persisted reminderFired flag", () => {
-    // It is deliberately not carried over: the guard is now per occurrence and
-    // session-scoped, and a persisted flag would silence a series after one ring.
     const raw = persisted({
       events: [{ id: "a", title: "x", start: START, end: END, reminderFired: true }],
     });

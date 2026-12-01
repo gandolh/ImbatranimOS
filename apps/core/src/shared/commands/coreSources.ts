@@ -9,17 +9,10 @@ import {
   type CommandSource,
 } from "./CommandSourcesRegistry";
 
-// The core-owned sources, registered once (guarded against HMR double
-// registration). The command palette and Start's search both import this file,
-// so the two read the same sources and never disagree. Built-in add-ons'
-// sources come from their manifests and are registered by src/manifest.ts;
-// an installed kit app's (Bookmarks') arrive with its module, through
-// registerAppSources below.
 for (const source of [appsSource, filesSource, recentFilesSource]) {
   if (!COMMAND_SOURCES.find((s) => s.group === source.group)) registerCommandSource(source);
 }
 
-/** The sources each installed app brought, by app id, as registered. */
 const appSources = new Map<string, CommandSource[]>();
 
 /**
@@ -64,7 +57,6 @@ export function unregisterAppSources(appId: string): void {
 
 const APP_LIMIT = 5;
 
-/** Lower is better: 0 name prefix, 1 name word prefix, 2 name substring, 3 keyword, 4 description, 5 subsequence only. */
 function appTier(q: string, name: string, description: string, meta: string[]): number {
   const n = name.toLowerCase();
   if (n.startsWith(q)) return 0;

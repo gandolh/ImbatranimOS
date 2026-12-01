@@ -2,13 +2,6 @@ import type { LogEntry } from "@imbatranim/ui";
 
 export type { LogEntry, LogLevel, LogSource } from "@imbatranim/ui";
 
-/**
- * Turn a dotted event name into something a person reads without a decoder ring.
- *
- * The log is for the owner of a single-user machine, not for an SRE grepping a
- * fleet, so `files.trash.emptied` is shown as "Trash emptied". The raw event is
- * still in the expanded JSON — this replaces the *label*, never the record.
- */
 const EVENT_LABELS: Record<string, string> = {
   "process.killed": "Process killed",
   "files.deleted": "File deleted for good",
@@ -23,18 +16,10 @@ export function eventLabel(event: string): string {
   return EVENT_LABELS[event] ?? event;
 }
 
-/** Every event the log can currently produce, for the filter chips. */
 export function knownEvents(): string[] {
   return Object.keys(EVENT_LABELS);
 }
 
-/**
- * A short, absolute-then-relative timestamp.
- *
- * Both, because the two questions are different: "when exactly" needs the clock
- * time, and "was this just now or last Tuesday" needs the distance. Showing only
- * one always leaves someone doing arithmetic.
- */
 export function formatWhen(iso: string, now = Date.now()): { clock: string; relative: string } {
   const ms = Date.parse(iso);
   if (Number.isNaN(ms)) return { clock: iso, relative: "" };
@@ -62,13 +47,6 @@ export function relativeTime(then: number, now = Date.now()): string {
   return `${Math.round(days / 30)}mo ago`;
 }
 
-/**
- * The one-line summary a row shows.
- *
- * The server already writes a readable `msg`; this adds the piece of metadata
- * that makes the row answer its own question — which address, which process,
- * which file — instead of forcing an expand for the fact everyone wants.
- */
 export function summarise(entry: LogEntry): string {
   const meta = (entry.meta ?? {}) as Record<string, unknown>;
   const detail =

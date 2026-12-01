@@ -3,19 +3,17 @@ import { useQuery } from "@tanstack/react-query";
 import { Bell } from "lucide-react";
 import dayjs from "dayjs";
 import { Popover } from "@imbatranim/ui";
-import { cn } from "../../../lib/cn";
+import { cn } from "@imbatranim/ui";
 import { api } from "../../../lib/axios";
 import { notify, useNotificationStore } from "../../store/notificationStore";
 import { lazyPart } from "../lazyPart";
 import { readTrayStats } from "./trayStats";
 import { TrayVolume } from "./TrayVolume";
 
-/** The notification list is a chunk of its own, fetched once the pointer or focus reaches the bell. */
 const NotificationPanel = lazyPart("Notifications", () =>
   import("../notifications/NotificationPanel").then((m) => m.NotificationPanel),
 );
 
-/** Warn once the volume passes this. */
 const DISK_WARN_PERCENT = 90;
 
 const toGb = (bytes: number) => (bytes / 1024 ** 3).toFixed(1);
@@ -120,7 +118,6 @@ export function Tray() {
     return () => clearInterval(id);
   }, []);
 
-  // A failed request leaves `data` undefined, which reads as nothing too.
   const { data } = useQuery<unknown>({
     queryKey: ["system-stats"],
     queryFn: () => api.get("/system/stats").then((r) => r.data),
@@ -129,10 +126,6 @@ export function Tray() {
   });
   const { load, diskPercent } = readTrayStats(data);
 
-  // Warn once per session when the volume is nearly full. Driven off the poll
-  // the Tray already runs — the percentage was being fetched every minute and
-  // thrown away, while a full volume showed up to the user only as saves
-  // mysteriously failing. A second poller would be waste.
   const warnedRef = useRef(false);
   useEffect(() => {
     if (diskPercent === null || diskPercent < DISK_WARN_PERCENT) return;

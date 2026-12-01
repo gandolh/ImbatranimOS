@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { m } from "framer-motion";
-import { cn } from "../../../lib/cn";
+import { cn } from "@imbatranim/ui";
 import type { AppConfig } from "../../registry/registry";
 import { ICON_HEIGHT, ICON_WIDTH, clampToDesktop } from "./layoutIcons";
 
@@ -40,9 +40,6 @@ export function DesktopIcon({
   onContextMenu,
 }: DesktopIconProps) {
   const Icon = app.icon;
-  // In the x/y motion values' own space: the icon is placed by transform from
-  // the desktop's top-left corner. Memoised so a re-render does not hand
-  // framer-motion a new object.
   const dragConstraints = useMemo(
     () => ({
       left: 0,
@@ -60,10 +57,6 @@ export function DesktopIcon({
       dragMomentum={false}
       dragElastic={0}
       onDragEnd={(_, info) => {
-        // Persist the CLAMPED point, not the raw pointer delta. `dragConstraints`
-        // only limits what is drawn during the drag; `info.offset` is the full
-        // pointer movement, so a flick past the edge would otherwise be stored
-        // (and pinned) out of bounds and redraw off-screen, unrecoverable.
         onPositionChange(clampToDesktop({ x: position.x + info.offset.x, y: position.y + info.offset.y }, bounds));
       }}
       initial={false}
@@ -77,9 +70,6 @@ export function DesktopIcon({
       aria-label={app.name}
       aria-pressed={selected}
       tabIndex={0}
-      // Stop the bubble in both directions: a press on an icon must never
-      // start the desktop's marquee, and a right-click here opens the ICON
-      // menu, not the background one.
       onPointerDown={(e) => e.stopPropagation()}
       onClick={(e) => {
         e.stopPropagation();
@@ -98,26 +88,17 @@ export function DesktopIcon({
         }
       }}
     >
-      {/* The tile: raised, resting on the wallpaper (2026-11-13). Apricot draws
-          the glyph in the strong accent on the brightest surface. */}
       <div
         className={cn(
           "rounded-tile flex h-[40px] w-[40px] shrink-0 items-center justify-center border",
           selected
             ? "border-primary bg-primary-container text-on-primary-container"
-            : // Apricot's look is the base and Classic's the scoped one: a kit
-              // app's stylesheet, loaded after the desktop's, defines the same
-              // utilities and would otherwise undo an `apricot:` override.
-              "bg-surface-bright text-primary [[data-os-theme=classic]_&]:border-outline-variant [[data-os-theme=classic]_&]:bg-surface-container-low [[data-os-theme=classic]_&]:text-on-surface border-transparent shadow-(--k-shadow-tile) [[data-os-theme=classic]_&]:shadow-none",
+            : "bg-surface-bright text-primary [[data-os-theme=classic]_&]:border-outline-variant [[data-os-theme=classic]_&]:bg-surface-container-low [[data-os-theme=classic]_&]:text-on-surface border-transparent shadow-(--k-shadow-tile) [[data-os-theme=classic]_&]:shadow-none",
         )}
       >
         <Icon size={20} strokeWidth={1.75} className="text-current" />
       </div>
 
-      {/* The label: one line where it fits, two at most. Under a night sky
-          (the dusk wallpaper's stars) it sits on a soft chip, so a pale label
-          never lands on the pale moon; the chip follows the stars' opacity,
-          which is 0 by day. */}
       <span className="relative max-w-[76px]">
         {!selected && (
           <span

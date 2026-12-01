@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { verticalTarget, type Cell } from "./gridNav";
 
-// Two rows of three, then a row of one under a heading.
 const cells: Cell[] = [
   { top: 20, left: 0 },
   { top: 20, left: 100 },

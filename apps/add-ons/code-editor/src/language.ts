@@ -1,11 +1,3 @@
-/**
- * Map a file's lowercase extension to a Monaco language id.
- *
- * Kept in its own module (not the component) so the manifest / setup can reuse
- * it without tripping react-refresh's only-export-components rule. Only the
- * languages Monaco's bundled grammars support are worth mapping; anything
- * unknown falls back to `plaintext`, which still renders and edits fine.
- */
 const EXTENSION_LANGUAGE_MAP: Record<string, string> = {
   ts: "typescript",
   tsx: "typescript",
@@ -53,22 +45,16 @@ const EXTENSION_LANGUAGE_MAP: Record<string, string> = {
   dockerfile: "dockerfile",
 };
 
-/** Last `.`-delimited segment of a filename, lowercased (empty when none). */
 function extensionOf(name: string): string {
   const dot = name.lastIndexOf(".");
   if (dot <= 0) return "";
   return name.slice(dot + 1).toLowerCase();
 }
 
-/**
- * Best-effort Monaco language id for a path, by extension. Unknown / extensionless
- * files (e.g. `Dockerfile`, `LICENSE`) fall back to `plaintext`.
- */
 export function languageForPath(path: string): string {
   const base = path.split("/").pop() ?? path;
   const ext = extensionOf(base);
   if (ext && EXTENSION_LANGUAGE_MAP[ext]) return EXTENSION_LANGUAGE_MAP[ext];
-  // A few extensionless files map by their whole name.
   if (base.toLowerCase() === "dockerfile") return "dockerfile";
   return "plaintext";
 }

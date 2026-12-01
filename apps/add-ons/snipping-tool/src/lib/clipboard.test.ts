@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { canCopyImages, copyPng } from "./clipboard";
 
-// The tests run in node, but the package's types are the browser's.
 const nodeProcess = (
   globalThis as unknown as {
     process: {

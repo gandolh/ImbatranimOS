@@ -3,12 +3,6 @@ import { readdirSync, readFileSync } from "fs";
 import { join, relative } from "path";
 import { describe, expect, it } from "vitest";
 
-/**
- * The desktop and its add-ons hold still under reduced motion: every
- * `animate-*` class is behind `motion-safe:` (2026-11-19). The kit has its own
- * scan, including transitions, in `packages/ui/src/motion.test.ts`.
- */
-
 const APPS = join(__dirname, "..", "..");
 
 function sources(dir: string): string[] {

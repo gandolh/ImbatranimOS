@@ -25,14 +25,10 @@ describe("findMatches", () => {
   });
 
   it("returns nothing for an empty query", () => {
-    // A naive indexOf('') loop reports a match at every position, so the find bar
-    // would claim `length + 1` matches the moment it opened.
     expect(findMatches("anything", "", false)).toEqual([]);
   });
 
   it("does not overlap matches", () => {
-    // "aa" in "aaaa" is 2 matches, not 3. Advancing by 1 would also make a
-    // single-character query quadratic.
     expect(findMatches("aaaa", "aa", true)).toEqual([
       { start: 0, end: 2 },
       { start: 2, end: 4 },
@@ -40,7 +36,6 @@ describe("findMatches", () => {
   });
 
   it("treats the query as literal text, not a regex", () => {
-    // Typing `(` into a find box must not throw, and `.` must not match everything.
     expect(findMatches("a.b(c)", ".", true)).toEqual([{ start: 1, end: 2 }]);
     expect(findMatches("a.b(c)", "(c)", true)).toEqual([{ start: 3, end: 6 }]);
   });
@@ -64,7 +59,6 @@ describe("matchIndexFrom", () => {
   });
 
   it("wraps forward past the last match", () => {
-    // A find bar that stops at the end and does nothing more looks broken.
     expect(matchIndexFrom(matches, 25, 1)).toBe(0);
   });
 
@@ -87,9 +81,6 @@ describe("replaceRange", () => {
   it("replaces the span and puts the caret after the insertion", () => {
     const out = replaceRange("hello world", { start: 6, end: 11 }, "there");
     expect(out.text).toBe("hello there");
-    // After the insertion, so a following "find next" moves forward instead of
-    // matching the replacement again — which, when the replacement contains the
-    // query, is an infinite loop.
     expect(out.caret).toBe(11);
   });
 
@@ -105,8 +96,6 @@ describe("replaceRange", () => {
 });
 
 describe("minimalEdit", () => {
-  // The exact span a Replace changes, so it can be applied through insertText and
-  // keep the textarea's native undo stack (L8) instead of a whole-value reset.
   it("is empty when nothing changed", () => {
     expect(minimalEdit("abc", "abc")).toEqual({ start: 0, end: 0, insert: "" });
   });
@@ -120,7 +109,6 @@ describe("minimalEdit", () => {
   });
 
   it("spans from the first to the last change for a replace-all", () => {
-    // "a b a" → "X b X": the minimal contiguous edit covers the whole middle.
     expect(minimalEdit("a b a", "X b X")).toEqual({ start: 0, end: 5, insert: "X b X" });
   });
 
@@ -136,9 +124,6 @@ describe("replaceAll", () => {
   });
 
   it("TERMINATES when the replacement contains the query", () => {
-    // The reason this scans the original and assembles a new string rather than
-    // replacing in place: in-place replacement re-searches text that already holds
-    // the replacement, so `a` → `aa` never finishes.
     expect(replaceAll("aaa", "a", "aa", true)).toEqual({ text: "aaaaaa", count: 3 });
   });
 
@@ -168,13 +153,11 @@ describe("caretPosition", () => {
   it("counts lines across newlines", () => {
     const text = "one\ntwo\nthree";
     expect(caretPosition(text, 0)).toEqual({ line: 1, column: 1 });
-    // Offset 4 is the 't' of "two" — start of line 2.
     expect(caretPosition(text, 4)).toEqual({ line: 2, column: 1 });
     expect(caretPosition(text, 8)).toEqual({ line: 3, column: 1 });
   });
 
   it("puts the caret at the end of a line correctly", () => {
-    // Offset 3 is the newline after "one": still line 1, column 4.
     expect(caretPosition("one\ntwo", 3)).toEqual({ line: 1, column: 4 });
   });
 
@@ -205,7 +188,6 @@ describe("textStats", () => {
   });
 
   it("counts an emoji as one character, not two", () => {
-    // UTF-16 length would say 2. Same reasoning as Docs' word count.
     expect(textStats("a🙂").chars).toBe(2);
   });
 
@@ -214,16 +196,12 @@ describe("textStats", () => {
   });
 
   it("reports one line for an empty document, not zero", () => {
-    // The caret is on line 1 even in an empty file, so "0 lines" would contradict
-    // the position indicator beside it.
     expect(textStats("").lines).toBe(1);
   });
 });
 
 describe("defaultRoot", () => {
   it("opens into notes while legacy notes exist there", () => {
-    // Silently switching to `home` would show a returning user an empty directory
-    // and read as "my notes are gone".
     expect(defaultRoot(true)).toBe("notes");
   });
 
@@ -232,8 +210,6 @@ describe("defaultRoot", () => {
   });
 
   it("returns null while the answer is unknown", () => {
-    // Must not be conflated with "empty", or the first render for a returning user
-    // points at home and then jumps.
     expect(defaultRoot(null)).toBeNull();
   });
 });
@@ -246,7 +222,6 @@ describe("size guard", () => {
   });
 
   it("treats an unknown size as openable rather than blocking on it", () => {
-    // A missing size must not lock the user out of their own file.
     expect(isTooLarge(NaN)).toBe(false);
   });
 

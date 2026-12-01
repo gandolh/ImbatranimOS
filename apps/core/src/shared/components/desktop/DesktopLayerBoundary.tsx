@@ -48,8 +48,6 @@ export class DesktopLayerBoundary extends Component<Props, State> {
         level: "error",
         appId,
       });
-      // Into the system log too, as a window's crash is. Fire-and-forget:
-      // failing to record a crash must not become an error of its own.
       void api
         .post("/logs/client-error", {
           appId,

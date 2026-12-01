@@ -2,7 +2,6 @@ import { describe, it, expect } from "vitest";
 import { baseName, linkTarget } from "./linkTarget";
 import type { SystemIntents } from "@imbatranim/ui";
 
-/** A stand-in registry: whatever the map says, and '' for anything else. */
 const assoc = (map: Record<string, string>) =>
   ({
     resolveOpener: (name: string) => {
@@ -22,8 +21,6 @@ describe("linkTarget", () => {
   const registry = assoc({ png: "image-viewer", csv: "office-sheets", pdf: "office-pdf" });
 
   it("keeps markdown in the markdown editor, whatever the registry says", () => {
-    // Even if the user associated .md with Notepad: following a link inside a
-    // document set is reading, not launching.
     const hostile = assoc({ md: "notepad", markdown: "notepad" });
     expect(linkTarget(hostile, "notes/other.md")).toEqual({ kind: "markdown" });
     expect(linkTarget(hostile, "OTHER.MARKDOWN")).toEqual({ kind: "markdown" });
@@ -40,7 +37,6 @@ describe("linkTarget", () => {
   });
 
   it("matches on the basename, not the whole path", () => {
-    // A directory called "notes.csv" in the path must not decide the answer.
     expect(linkTarget(registry, "notes.csv/readme.pdf")).toEqual({
       kind: "app",
       appId: "office-pdf",

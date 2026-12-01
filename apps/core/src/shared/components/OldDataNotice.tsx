@@ -22,8 +22,6 @@ export function OldDataNoticeHost() {
   const status = useOldDataStore((s) => s.status);
   const savedTo = useOldDataStore((s) => s.savedTo);
   const { confirm, confirmDialog } = useConfirm();
-  // While the Save dialog or the confirmation is up, this one steps aside:
-  // two modal dialogs would fight over the focus.
   const [away, setAway] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);

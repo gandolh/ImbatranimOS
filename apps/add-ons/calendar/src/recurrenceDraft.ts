@@ -1,13 +1,5 @@
 import type { Frequency, RecurrenceRule } from "./types";
 
-/**
- * The repeat editor's own state, and its translation to and from a stored rule.
- *
- * Separate from the component so the form can hold half-typed input ("every " with
- * an empty interval box) without that ever reaching the rule type — and because a
- * component file may only export components.
- */
-
 export type RecurrenceDraft = {
   freq: Frequency | "none";
   interval: string;
@@ -38,14 +30,6 @@ export function draftFromRule(rule: RecurrenceRule | null): RecurrenceDraft {
   };
 }
 
-/**
- * Build the rule the draft describes, or null for "does not repeat".
- *
- * Invalid input collapses to a sane rule rather than blocking the save: an empty
- * interval box means 1, and an end mode whose field is blank means no end. The
- * alternative is refusing to save an event because a number field is momentarily
- * empty, which is a worse trade for a form this size.
- */
 export function ruleFromDraft(draft: RecurrenceDraft): RecurrenceRule | null {
   if (draft.freq === "none") return null;
   const interval = Number(draft.interval);

@@ -1,9 +1,5 @@
 import { useNow } from "./useNow";
 
-/**
- * The desktop clock widget: time at a glance, hosted by core's
- * widget layer. Content only — the frame, drag and removal are the host's.
- */
 export function ClockWidget() {
   const now = useNow(1000);
   const d = new Date(now);

@@ -5,7 +5,6 @@ import { useLinuxWindowsStore } from "./linuxWindowsStore";
 import { useWindowStore } from "../../shared/store/windowStore";
 import { streamStats, useStreamStatsSwitch } from "./streamStats";
 
-/** The tab's side of `/api/wayland`; the test speaks the backend's. */
 class FakeSocket {
   static all: FakeSocket[] = [];
   static OPEN = 1;
@@ -32,7 +31,6 @@ class FakeSocket {
   }
 }
 
-/** A decoder that says it decodes VP8, then fails every frame. */
 class BrokenDecoder {
   static isConfigSupported = vi.fn(async () => ({ supported: true }));
   state = "unconfigured";
@@ -70,7 +68,6 @@ const created = (toplevel: number) => ({
   max_height: 0,
 });
 
-/** One frame of `toplevel`: a 640×360 VP8 keyframe, as the socket carries it. */
 function vp8Keyframe(toplevel: number): ArrayBuffer {
   const data = [0x10, 0, 0];
   const buf = new ArrayBuffer(15 + 21 + data.length);
@@ -105,7 +102,6 @@ beforeEach(() => {
     },
   );
   vi.stubGlobal("requestAnimationFrame", () => 0);
-  // jsdom has no 2D canvas; the frames are decoded all the same.
   vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
   sessionStorage.clear();
   useWindowStore.setState({ windows: [], nextZIndex: 1, activeWorkspace: 1 });
@@ -156,14 +152,12 @@ describe("a tab whose VP8 decoder keeps failing", () => {
     connection.start();
     await vi.waitFor(() => expect(FakeSocket.all).toHaveLength(1));
     const first = FakeSocket.all[0]!;
-    // VP8, and moves of the canvas's own pixels, which every tab draws.
     expect(new URL(first.url).searchParams.get("codecs")).toBe("vp8,copy");
     first.onopen?.();
     first.say({ type: "session", resumed: false });
     first.say(created(5));
     useWindowStore.getState().updatePosition(linuxWindows()[0]!.id, { x: 330, y: 140 });
 
-    // Three keyframes, three failures: two keyframes asked for, then a new socket.
     for (let i = 0; i < 3; i++) first.onmessage?.({ data: vp8Keyframe(5) });
     await vi.waitFor(() => expect(FakeSocket.all).toHaveLength(2));
     expect(first.sent.filter((m) => m.type === "keyframe")).toEqual([
@@ -174,13 +168,11 @@ describe("a tab whose VP8 decoder keeps failing", () => {
     const second = FakeSocket.all[1]!;
     expect(new URL(second.url).searchParams.get("codecs")).toBe("copy");
 
-    // The backend takes the session back, and the window goes where it was.
     second.onopen?.();
     second.say({ type: "session", resumed: true });
     second.say(created(5));
     expect(linuxWindows()[0]?.position).toEqual({ x: 330, y: 140 });
 
-    // A later reconnect stays without VP8.
     vi.useFakeTimers();
     second.onclose?.({ code: 1006 });
     vi.advanceTimersByTime(1000);

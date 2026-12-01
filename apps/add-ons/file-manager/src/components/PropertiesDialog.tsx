@@ -38,15 +38,6 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
   );
 }
 
-/**
- * File / folder properties.
- *
- * Folder size comes from the bounded `/files/size` walk and is
- * fetched on open rather than with the listing — a recursive walk is slow
- * enough that doing it eagerly would make every right-click hesitate. When the
- * walk hits its bound the number is a floor, and that is shown rather than
- * quietly reported as exact.
- */
 export function PropertiesDialog({
   entry,
   root,
@@ -62,9 +53,6 @@ export function PropertiesDialog({
   const isDir = entry?.type === "directory";
   const path = entry?.path;
 
-  // Tagged with the path it describes, so `loading` is derived rather than set
-  // synchronously in the effect, and a slow walk for a folder the user has
-  // already closed cannot land on the next one they open.
   const [measured, setMeasured] = useState<{
     path: string;
     size: DirSize | null;

@@ -10,22 +10,6 @@ import { AuthenticationError, type Caller } from "./identity.types";
 
 const MUTATING_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 
-/**
- * The global guard (registered via `APP_GUARD`): every route needs a session
- * by default, and a route opts out with `@Public()`. A route added later is
- * guarded by whoever remembers nothing.
- *
- * ## The CSRF check runs before the public check
- *
- * The `imb_session` cookie is `SameSite=Lax`, which already blocks it on a
- * cross-site subresource or form POST; this Origin check on state-changing
- * requests is the backstop. It runs before `@Public()` is consulted on
- * purpose: the setup and sign-in routes are public and they mutate.
- *
- * It does not stop a script on another app of the same origin (the estate
- * shares `gandolh.ro`). That is an accepted risk, recorded in
- * `decisions-estate-era.md` (2026-10-06).
- */
 @Injectable()
 export class SessionGuard implements CanActivate {
   constructor(
@@ -53,11 +37,6 @@ export class SessionGuard implements CanActivate {
     return true;
   }
 
-  /**
-   * A present `Origin` must be the configured frontend or the request's own
-   * host. An absent one (a same-origin GET, a non-browser client) is allowed,
-   * because `SameSite=Lax` covers the case that matters.
-   */
   private checkOrigin(req: Request): void {
     if (!MUTATING_METHODS.has(req.method)) return;
     const origin = req.headers.origin;

@@ -1,11 +1,8 @@
 import type { SystemHttp } from "@imbatranim/ui";
 
-// Mirrors apps/backend/src/modules/system/system.service.ts response shapes.
-
 export type CpuStats = {
   percent: number;
   cores: number;
-  /** Busy percent per core; empty on the first poll, which has no baseline. */
   perCore: number[];
 };
 
@@ -54,7 +51,6 @@ export type ProcessInfo = {
   pid: number;
   uid: number;
   name: string;
-  /** null until a baseline exists — render an em dash, not `0.0`. */
   cpuPercent: number | null;
   memPercent: number;
   memBytes: number;
@@ -67,7 +63,6 @@ export type AboutInfo = {
   arch: string;
   uptimeSeconds: number;
   imageVersion: string;
-  /** This backend's own pid, so killing it can be warned about rather than forbidden. */
   serverPid: number;
 };
 
@@ -75,9 +70,6 @@ export type KillResult = {
   pid: number;
   signaled: boolean;
 };
-
-// Plain functions, so they take the system handle's http client as their first
-// argument — only hooks may call `useSystem()`, and these are not hooks.
 
 export async function fetchStats(http: SystemHttp): Promise<SystemStats> {
   const res = await http.get<SystemStats>("/system/stats");

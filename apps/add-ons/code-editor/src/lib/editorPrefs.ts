@@ -14,23 +14,6 @@ type EditorPrefsStore = EditorPrefs & {
   set: <K extends keyof EditorPrefs>(key: K, value: EditorPrefs[K]) => void;
 };
 
-/**
- * Editor preferences, shared by every Code Editor window and remembered
- * across sessions.
- *
- * Two defaults are deliberate rather than inherited from VS Code:
- *
- * - **minimap off.** The OS's windows are frequently 520-900px wide; a minimap
- *   eats ~10% of that to show a thumbnail nobody reads at that size.
- * - **format-on-save off.** A formatter that rewrites a file the user only
- *   meant to save is a worse failure than no formatter at all — especially
- *   here, where the file may be a real config the container is running from.
- *   Opt in and it is a feature; default on and it is a surprise.
- *
- * These live in localStorage rather than the container because they are a
- * per-browser display preference, the same class as the theme. When the ephemeral-session work
- * lands durable dotfiles this moves there rather than growing a second store.
- */
 export const useEditorPrefs = create<EditorPrefsStore>()(
   persist(
     (set) => ({

@@ -5,12 +5,6 @@ import { marketplaceGap, marketplaceIntent, marketplaceTarget } from "./marketpl
 import { newFileOpener } from "./newFileTemplates";
 import type { Associations } from "./openWith";
 
-/**
- * New → Document and New → Spreadsheet name no app. They open in
- * whatever the OS resolves for the new file's name, and the menu leaves a kind
- * out while nothing installed opens it.
- */
-
 function assocWith(table: Record<string, OpenerResolution>): Associations {
   return {
     resolveOpener: (name) => {
@@ -100,8 +94,6 @@ describe("marketplaceGap", () => {
 
   it("names Office for a .pptx, and not for a .ppt it refuses", () => {
     expect(marketplaceGap("pptx")).toBe("No installed app opens .pptx files. Office in Settings → Marketplace does.");
-    // Office's Slides refuses PowerPoint 97-2003 by name: no Marketplace
-    // sentence, and no nudge towards the text editor either.
     expect(marketplaceGap("ppt")).toBe(
       "No app here opens .ppt files (PowerPoint 97-2003). Office's Slides opens .pptx.",
     );

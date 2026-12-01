@@ -25,24 +25,12 @@ import {
   type LocalStatus,
 } from "./local-identity.service";
 
-/**
- * Whether the browser reached us over HTTPS, so the session cookie gets
- * `Secure`. `X-Forwarded-Proto` counts even when TRUST_PROXY is off (it must
- * stay off behind Caddy, which appends to `X-Forwarded-For`): read only to
- * ADD `Secure`, a forged value can at worst make the cookie stricter.
- */
 function overHttps(req: Request): boolean {
   const proto = req.headers["x-forwarded-proto"];
   const first = (Array.isArray(proto) ? proto[0] : proto)?.split(",")[0]?.trim();
   return req.secure || first === "https";
 }
 
-/**
- * The sign-in's routes.
- *
- * `GET /api/identity` is public: before anybody is signed in, the desktop has
- * to know whether to show the first-run setup or the sign-in form.
- */
 @Controller("identity")
 export class LocalIdentityController {
   constructor(private readonly local: LocalIdentityService) {}
@@ -109,7 +97,6 @@ export class LocalIdentityController {
     });
   }
 
-  /** Guarded like every route: only a signed-in owner may change the password. */
   @Post("local/password")
   @HttpCode(HttpStatus.NO_CONTENT)
   async password(@Body() dto: LocalPasswordDto, @Req() req: Request): Promise<void> {

@@ -1,8 +1,3 @@
-/**
- * `m:ss` (or `h:mm:ss` past an hour) for a duration in seconds. Returns
- * `--:--` for a value that isn't finite yet — duration/currentTime are
- * unknown before the element's `loadedmetadata` fires.
- */
 export function formatTime(totalSeconds: number): string {
   if (!Number.isFinite(totalSeconds) || totalSeconds < 0) return "--:--";
   const total = Math.floor(totalSeconds);

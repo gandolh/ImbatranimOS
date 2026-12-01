@@ -8,54 +8,18 @@ import { hasFencedCode } from "../lib/fences";
 import type { RehypePlugins } from "../lib/highlight";
 import type { Heading } from "../lib/outline";
 
-/**
- * The rendered half of the editor.
- *
- * Three things happen here that a bare `<Markdown>` does not do, and all three were
- * discovered by rendering a real README rather than a sample document:
- *
- * 1. **Every block carries its source line** (`data-src-line`). That is what makes
- *    scroll sync possible at all — see `lib/scrollSync.ts` for why a proportional
- *    ratio is not good enough.
- * 2. **Relative image links resolve against the filesystem.** Before this, `![](
- *    docs/shot.png)` asked the *web origin* for `docs/shot.png` and drew a broken
- *    image — in an OS whose whole point is that the files are real.
- * 3. **Links do not navigate the desktop away.** An `<a href>` inside the preview is
- *    a live link in the single-page app that hosts the entire OS; clicking one used to
- *    replace the desktop, unsaved buffer and all.
- *
- * Still deliberately absent: `rehype-raw`. A markdown file is untrusted input — it can
- * arrive by upload, git clone, or `curl` in the terminal — so raw HTML stays inert
- * text. `MarkdownPreview.test.tsx` asserts it, because "we just don't pass the plugin"
- * is exactly the kind of property a later refactor removes by accident.
- */
-
-/** What react-markdown hands a replacement component, in the shape used here. */
 type StampProps = ExtraProps & { children?: ReactNode };
 
-/** The mdast/hast source line of a rendered node, when it has one. */
 function lineOf(props: ExtraProps): number | undefined {
   return props.node?.position?.start.line;
 }
 
-/**
- * A pass-through renderer for `tag` that records the source line it came from.
- *
- * `node` is stripped rather than spread: it is react-markdown's own metadata, and React
- * would warn about an unknown DOM attribute.
- *
- * `tag` is a plain string and the result is a component over the props this factory
- * actually reads. Typing it as `Components[T]` instead makes TypeScript build the union of
- * every intrinsic element's props and give up ("union type too complex"), for no gain: the
- * body touches nothing tag-specific, and assignment into `Components` is still checked.
- */
 function stamped(tag: string): ComponentType<StampProps> {
   const Stamped = ({ node, children, ...rest }: StampProps) =>
     createElement(tag, { ...rest, "data-src-line": lineOf({ node }) }, children);
   return Stamped;
 }
 
-/** Anchor-linkable heading, so a document's own table of contents works. */
 function heading(tag: string, slugs: Map<number, string>): ComponentType<StampProps> {
   const Heading = ({ node, children, ...rest }: StampProps) => {
     const line = lineOf({ node });
@@ -95,31 +59,16 @@ export function MarkdownPreview({
   className,
 }: {
   text: string;
-  /** Filesystem root of the open document, for resolving relative links. */
   root: string;
-  /** Directory of the open document, for resolving relative links. */
   docDir: string;
   headings: Heading[];
-  /** Clicking a task checkbox edits the source line it came from. */
   onToggleTaskLine: (line: number) => void;
-  /** A relative link the preview cannot render itself was clicked. */
   onOpenRelative: (path: string) => void;
   className?: string;
 }) {
-  // Only for `downloadUrl`: relative images and links resolve to real files,
-  // and the handle is what knows how to address them.
   const { fs } = useSystem();
   const slugs = new Map(headings.map((h) => [h.line, h.slug]));
 
-  /**
-   * Syntax highlighting arrives only once the document turns out to contain code, and
-   * never again after that.
-   *
-   * A dynamic import is what keeps it honest: a document with no fence never downloads a
-   * single grammar. Loaded as an inline async IIFE inside the effect, which is the shape
-   * `react-hooks/set-state-in-effect` accepts for genuinely asynchronous work (the same
-   * pattern `StorageSettings` and `AboutMachine` use).
-   */
   const [highlightPlugins, setHighlightPlugins] = useState<RehypePlugins | null>(null);
   const wantsHighlight = hasFencedCode(text);
   useEffect(() => {
@@ -130,8 +79,6 @@ export function MarkdownPreview({
         const mod = await import("../lib/highlight");
         if (alive) setHighlightPlugins(mod.HIGHLIGHT_PLUGINS);
       } catch (err) {
-        // Unhighlighted monospace is what this app shipped for its whole life; a failed
-        // chunk load should not take the preview with it.
         // eslint-disable-next-line no-console -- no client logger yet (2026-11-11)
         console.error("[notepad] failed to load the highlighter", err);
       }
@@ -156,8 +103,6 @@ export function MarkdownPreview({
     table: stamped("table"),
     hr: stamped("hr"),
 
-    // A list item is where a task checkbox lives, and — unlike the checkbox itself —
-    // it carries a source position, so it is the element that knows which line to edit.
     li: ({ node, children, ...rest }) => {
       const line = lineOf({ node });
       return (
@@ -175,12 +120,6 @@ export function MarkdownPreview({
       );
     },
 
-    /**
-     * remark-gfm renders task checkboxes `disabled`, which is honest for a static
-     * preview and useless in an editor: ticking a box is the single most common edit
-     * anyone makes to a markdown checklist. Read-only (not disabled) keeps the state
-     * owned by the source text while still delivering the click to the `li` above.
-     */
     input: ({ node: _node, type, checked, disabled, ...rest }) =>
       type === "checkbox" ? (
         <input
@@ -205,9 +144,6 @@ export function MarkdownPreview({
       if (raw.startsWith("data:")) {
         return <img {...rest} src={raw} alt={alt ?? ""} data-src-line={line} />;
       }
-      // Remote images are refused by the desktop's `img-src 'self' data: blob:` policy,
-      // so the browser would draw a broken-image icon with no explanation. Saying why
-      // — and keeping the URL reachable — beats a mystery.
       return (
         <span
           data-src-line={line}
@@ -229,8 +165,6 @@ export function MarkdownPreview({
       const line = lineOf({ node });
       const target = typeof href === "string" ? href : "";
 
-      // In-document anchors: handled here because the preview scrolls inside its own
-      // container, which the browser's default hash jump does not scroll.
       if (target.startsWith("#")) {
         return (
           <a
@@ -265,8 +199,6 @@ export function MarkdownPreview({
         );
       }
 
-      // Everything else leaves the desktop, so it leaves in a new tab. `noopener` is
-      // not optional: this page holds an authenticated session.
       return (
         <a {...rest} href={target} data-src-line={line} target="_blank" rel="noopener noreferrer">
           {children}

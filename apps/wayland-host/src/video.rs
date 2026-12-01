@@ -1,14 +1,3 @@
-//! A video region's stream: the part of a window that goes lossy (see
-//! `pixels.rs`), sent as VP8 instead of a JPEG per frame when the tab can
-//! decode it. Each frame then carries mostly what changed since the last
-//! one. Measured on one CPU, VP8 at its fastest real-time speed costs about
-//! what JPEG does per frame for under half the bytes at the same look
-//! (corpus/wiki/research-video-in-linux-windows.md).
-//!
-//! The encoder is libvpx through a small C shim (`csrc/vp8.c`). A stream
-//! covers one rectangle; a new rectangle (the video moved or was resized)
-//! starts a new stream, whose first frame is a keyframe.
-
 use std::ffi::c_void;
 use std::ptr::NonNull;
 use std::time::{Duration, Instant};
@@ -44,27 +33,18 @@ extern "C" fn collect(user: *mut c_void, data: *const u8, len: usize) {
     out.extend_from_slice(unsafe { std::slice::from_raw_parts(data, len) });
 }
 
-/// Bits per pixel of the region for each frame: what VP8 needed to look as
-/// good as JPEG at quality 80 on the measured clip (0.18 there), with a
-/// little room for camera noise, which a synthetic clip lacks.
 const BITS_PER_PIXEL: f64 = 0.2;
-/// The frame interval assumed until two frames have gone: the host's tick.
 const FIRST_INTERVAL_MS: f64 = 33.0;
-/// The bitrate's bounds, in kbit/s.
 const MIN_KBPS: u32 = 100;
 const MAX_KBPS: u32 = 20_000;
-/// A bitrate change smaller than this share of the current one waits.
 const RETUNE: f64 = 0.1;
 
-/// The window's video stream: one encoder for one rectangle.
 pub struct Vp8Stream {
     encoder: NonNull<Vp8Encoder>,
     rect: Rect,
     i420: Vec<u8>,
     started: Instant,
     last: Option<Instant>,
-    /// The time between frames, smoothed: the bitrate follows the frame
-    /// rate, so a frame carries the same number of bits at any rate.
     interval_ms: f64,
     kbps: u32,
 }
@@ -74,8 +54,6 @@ pub struct Vp8Stream {
 unsafe impl Send for Vp8Stream {}
 
 impl Vp8Stream {
-    /// A stream for `rect`, whose width and height are even. None when
-    /// libvpx refuses it.
     pub fn new(rect: Rect, link: f64) -> Option<Vp8Stream> {
         if rect.w == 0 || rect.h == 0 || rect.w % 2 == 1 || rect.h % 2 == 1 {
             return None;
@@ -98,10 +76,6 @@ impl Vp8Stream {
         self.rect
     }
 
-    /// Encode the stream's rectangle of `rgba` (opaque premultiplied RGBA
-    /// rows of `stride` pixels), a keyframe if this is the stream's first
-    /// frame. `link` scales the bitrate down while the tab's link is slow
-    /// ([`Link`]). None when libvpx fails or gives nothing.
     pub fn encode(&mut self, rgba: &[u8], stride: usize, link: f64) -> Option<Vec<u8>> {
         let now = Instant::now();
         let first = self.last.is_none();
@@ -148,27 +122,18 @@ impl Drop for Vp8Stream {
     }
 }
 
-/// The bitrate for `rect` at a frame every `interval_ms`, scaled by `link`.
 fn target_kbps(rect: Rect, interval_ms: f64, link: f64) -> u32 {
     let bits_per_frame = BITS_PER_PIXEL * rect.w as f64 * rect.h as f64;
-    // Bits per millisecond are kbit/s.
     let kbps = bits_per_frame / interval_ms.max(1.0) * link;
     (kbps.round() as u32).clamp(MIN_KBPS, MAX_KBPS)
 }
 
-/// A window's link to the tab, as its acks tell it: how long the backend
-/// took to pass a frame on and have room for the next. A slow ack means the
-/// tab's socket is backed up, and the video's bitrate drops; fast acks let
-/// it climb back. One frame in flight stays the rule either way.
 #[derive(Debug, Clone, Copy)]
 pub struct Link {
     factor: f64,
 }
 
-/// Slower than this, the socket was over the backend's low-water mark (the
-/// backend checks every 50 ms).
 const ACK_SLOW: Duration = Duration::from_millis(50);
-/// Faster than this, the frame went straight through.
 const ACK_FAST: Duration = Duration::from_millis(20);
 const LINK_DOWN: f64 = 0.8;
 const LINK_UP: f64 = 1.05;
@@ -194,11 +159,6 @@ impl Link {
     }
 }
 
-/// `rect` of opaque RGBA rows (`stride` pixels each) as I420 in `out`: the
-/// BT.601 matrix, limited range, each chroma sample the average of its 2×2
-/// pixels. The rectangle's width and height are even. VP8 frames can't say
-/// which matrix they use, and Chrome guesses BT.709 for them, so the tab's
-/// decoder config names this one (`frames.ts`): keep the two in step.
 pub fn rgba_to_i420(rgba: &[u8], stride: usize, rect: Rect, out: &mut [u8]) {
     let (w, h) = (rect.w as usize, rect.h as usize);
     let (y_plane, chroma) = out.split_at_mut(w * h);
@@ -228,7 +188,6 @@ pub fn rgba_to_i420(rgba: &[u8], stride: usize, rect: Rect, out: &mut [u8]) {
     }
 }
 
-/// Whether a VP8 frame is a keyframe: bit 0 of its frame tag is clear.
 #[cfg(test)]
 pub fn is_keyframe(frame: &[u8]) -> bool {
     frame.first().is_some_and(|b| b & 1 == 0)
@@ -263,7 +222,6 @@ mod tests {
         let mut out = vec![0u8; 4 * 2 * 3 / 2];
         rgba_to_i420(&px, 4, Rect { x: 0, y: 0, w: 4, h: 2 }, &mut out);
         assert_eq!(&out[..8], &[16, 235, 16, 235, 16, 235, 16, 235]);
-        // The average of black and white is grey: no colour.
         assert_eq!(&out[8..], &[128, 128, 128, 128]);
     }
 
@@ -290,7 +248,6 @@ mod tests {
             let next = s.encode(&gradient(64, 48, shift), 64, 1.0).expect("a frame");
             assert!(!is_keyframe(&next), "frame {shift} is a delta");
         }
-        // A new stream (a moved or resized region) starts with a keyframe.
         let mut again = Vp8Stream::new(R, 1.0).unwrap();
         assert!(is_keyframe(&again.encode(&gradient(64, 48, 9), 64, 1.0).unwrap()));
     }
@@ -304,9 +261,7 @@ mod tests {
     #[test]
     fn the_bitrate_follows_the_area_the_frame_rate_and_the_link() {
         let hd = Rect { x: 0, y: 0, w: 1280, h: 720 };
-        // 0.2 bits a pixel, 30 frames a second: about 5.5 Mbit/s.
         assert_eq!(target_kbps(hd, 1000.0 / 30.0, 1.0), 5530);
-        // Half the frame rate, half the bits a second: each frame the same.
         assert_eq!(target_kbps(hd, 2000.0 / 30.0, 1.0), 2765);
         assert_eq!(target_kbps(hd, 1000.0 / 30.0, 0.5), 2765);
         assert_eq!(target_kbps(Rect { x: 0, y: 0, w: 16, h: 16 }, 33.0, 1.0), MIN_KBPS);
@@ -320,7 +275,6 @@ mod tests {
         link.on_ack(Duration::from_millis(120));
         link.on_ack(Duration::from_millis(120));
         assert!((link.factor() - 0.64).abs() < 1e-9);
-        // In between: held.
         link.on_ack(Duration::from_millis(30));
         assert!((link.factor() - 0.64).abs() < 1e-9);
         for _ in 0..100 {

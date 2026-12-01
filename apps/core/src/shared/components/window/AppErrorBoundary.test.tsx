@@ -7,19 +7,8 @@ import { resetCrashToastHistory, shouldReportCrash } from "./crashToastGuard";
 import { AppErrorFallback } from "./AppErrorFallback";
 import { useNotificationStore } from "../../store/notificationStore";
 
-/**
- * Per-window error boundaries — a faulty app must not take down the OS.
- *
- * Driven with `react-dom/client` + React 19's `act` rather than Testing Library:
- * jsdom is already a devDependency, the whole surface under test is "does the
- * boundary catch and does Reload remount", and the repo has held a zero-new-
- * dependency line. If component tests ever get numerous enough that this helper
- * starts growing features, that is the moment to pull RTL in — not before.
- */
-
 let container: HTMLDivElement;
 let root: Root;
-/** React logs a caught error to console.error; silence it for these cases. */
 let consoleError: MockInstance<typeof console.error>;
 
 const render = (node: ReactNode): void => {
@@ -39,10 +28,6 @@ const click = (text: string): void => {
 beforeEach(() => {
   container = document.createElement("div");
   document.body.appendChild(container);
-  // React 19 re-reports a *caught* error to `window.onerror` on top of logging
-  // it, which vitest counts as an unhandled failure. `onCaughtError` is the
-  // supported way to say "the boundary handled this" — it does not weaken the
-  // test, which asserts on what the boundary actually rendered.
   root = createRoot(container, { onCaughtError: () => {} });
   resetCrashToastHistory();
   useNotificationStore.setState({ notifications: [], toasts: [] });
@@ -57,14 +42,6 @@ afterEach(() => {
   consoleError.mockRestore();
 });
 
-/**
- * An app that throws while `ctl.broken`, and behaves once the test clears it.
- *
- * Deliberately NOT a self-decrementing counter: React 19 in development
- * re-invokes a component after it throws, to build a better stack. A "throw
- * once" app therefore succeeds on that retry and the boundary never latches —
- * the state is the test's to control, not the component's.
- */
 function FlakyApp({ ctl }: { ctl: { broken: boolean } }) {
   if (ctl.broken) throw new Error("kaboom from the app");
   return <div data-testid="app">the app is fine</div>;
@@ -88,8 +65,6 @@ describe("AppErrorBoundary", () => {
 
   it("catches a throw and renders the fallback INSTEAD OF unmounting", () => {
     render(boundary(<FlakyApp ctl={{ broken: true }} />));
-    // The crucial part: the subtree still exists. Without the boundary React
-    // unmounts the whole tree, which in the real app is the entire desktop.
     expect(container.textContent).toContain("Flaky App stopped working");
     expect(container.querySelector('[data-testid="app"]')).toBeNull();
   });
@@ -135,7 +110,6 @@ describe("AppErrorBoundary", () => {
     render(<Host />);
     expect(container.textContent).toContain("Flaky App stopped working");
 
-    // Whatever was wrong is fixed; Reload should now get a working app back.
     ctl.broken = false;
     click("Reload");
     expect(container.querySelector('[data-testid="app"]')?.textContent).toBe("the app is fine");
@@ -161,7 +135,6 @@ describe("AppErrorBoundary", () => {
   });
 
   it("DEDUPES a render loop instead of flooding the notification centre", () => {
-    // Five separate crashes in quick succession — a throw-on-every-render app.
     for (let i = 0; i < 5; i++) {
       act(() => {
         root.render(boundary(<FlakyApp ctl={{ broken: true }} />));
@@ -174,10 +147,6 @@ describe("AppErrorBoundary", () => {
   });
 
   it("the dedupe is per app, so a second app’s crash is still reported", () => {
-    // Both mounted at once, as two windows would be. Rendering them one after
-    // the other into the same root would NOT test this: same element type in
-    // the same position means React reuses the instance, which is already
-    // latched in its error state and never catches again.
     render(
       <>
         {boundary(<FlakyApp ctl={{ broken: true }} />)}

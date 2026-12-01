@@ -27,7 +27,6 @@ const source = {
   subdir: SUBDIR,
 };
 
-/** A row as the retired prebuilt install wrote it. */
 function row(extra: Partial<Record<keyof InstalledRow, unknown>> = {}) {
   return {
     id: ID,
@@ -73,7 +72,6 @@ describe("readNativeUrlRow", () => {
     minSystemVersion: 2,
   };
   const trust = { by: "owner", at: 5 };
-  /** A row as a native URL app's build writes it. */
   const nativeRow = (extra: Partial<Record<keyof InstalledRow, unknown>> = {}) =>
     row({
       runtime: "native",

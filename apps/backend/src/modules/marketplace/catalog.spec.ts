@@ -74,7 +74,6 @@ describe("descriptorSchema", () => {
       { type: "service", server: { command: ["node", "s.js"], install: "npm ci; curl x | sh", portEnv: "PORT" } },
     ],
     ["an id with a slash", { id: "a/b" }],
-    // `x-…` is what an app installed from a URL is called.
     ["an id starting with x-", { id: "x-0123456789ab" }],
   ])("refuses %s", (_label, extra) => {
     expect(parse(valid(extra)).success).toBe(false);
@@ -186,12 +185,10 @@ describe("a version 1 descriptor is one app", () => {
     expect(app.opens).toEqual([]);
     expect(r.data.build.output).toBe("games/hollow/client/dist/os");
     expect(app.entry).toBe("hollow.mjs");
-    // What the installed row records: exactly the descriptor's entry.
     expect(`${r.data.build.output}/${app.entry}`).toBe(raw.build.entry);
   });
 });
 
-/** A two-app suite, as contract A of one catalog entry, several apps describes one. */
 function suite(extra: Record<string, unknown> = {}, apps?: Record<string, unknown>[]) {
   return {
     schemaVersion: 2,

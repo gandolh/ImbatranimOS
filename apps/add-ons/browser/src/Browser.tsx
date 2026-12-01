@@ -4,23 +4,8 @@ import { Button, Tooltip, useConfirm, useSystem } from "@imbatranim/ui";
 import { isWebUrl, toAddress } from "./address";
 import { parseFromHost, type ToHost } from "./hostProtocol";
 
-/**
- * The Browser: real websites, clickable, through the machine.
- *
- * Pages are fetched by the machine, not by the viewing browser: Scramjet
- * rewrites them and a Wisp relay on the backend carries the traffic. They run
- * in a frame on the **proxy origin**, never this desktop's origin, so a page
- * that escapes the rewriter still holds neither the session nor the terminal.
- * This window is only the chrome around that frame; the frame's host page does
- * the proxying (`apps/backend/src/modules/browser/static/host.js`).
- *
- * Nothing proxy-related exists until this window opens: no service worker, no
- * WebAssembly, no relay. The desktop's own origin never gets any of them.
- */
-
 type Config = { origin: string | null };
 
-/** Wait this long after the last cookie change before saving the jar. */
 const SAVE_DELAY_MS = 2000;
 
 export function Browser() {
@@ -59,7 +44,6 @@ function BrowserFrame({ origin }: { origin: string }) {
   const [error, setError] = useState<string | null>(null);
   const { confirm, confirmDialog } = useConfirm();
 
-  /** A URL asked for before the host page was ready (an intent at launch). */
   const pendingUrl = useRef<string | null>(null);
   const readyRef = useRef(false);
   const started = useRef(false);
@@ -90,7 +74,6 @@ function BrowserFrame({ origin }: { origin: string }) {
     [system],
   );
 
-  // The profile is fetched as soon as the window opens, while the frame loads.
   useEffect(() => {
     jarPromise.current ??= fetchJar();
   }, [fetchJar]);
@@ -102,12 +85,10 @@ function BrowserFrame({ origin }: { origin: string }) {
     if (jar === null) return;
     unsavedJar.current = null;
     void system.http.put("/browser/profile", { jar }).catch(() => {
-      // Kept for the next change; a failed save loses nothing yet.
       unsavedJar.current ??= jar;
     });
   }, [system]);
 
-  // Bookmarks and other apps open a page with openApp('browser', { url }).
   useEffect(
     () =>
       system.intents.onIntent((payload) => {
@@ -119,7 +100,6 @@ function BrowserFrame({ origin }: { origin: string }) {
 
   useEffect(() => {
     function onMessage(event: MessageEvent) {
-      // Origin AND source: proxied pages share the host page's origin.
       if (event.origin !== origin || event.source !== frameRef.current?.contentWindow) return;
       const message = parseFromHost(event.data);
       if (!message) return;
@@ -149,7 +129,6 @@ function BrowserFrame({ origin }: { origin: string }) {
     return () => window.removeEventListener("message", onMessage);
   }, [origin, saveJar, system]);
 
-  // Whatever changed in the last two seconds is saved on close.
   useEffect(() => saveJar, [saveJar]);
 
   async function onFrameLoad() {
@@ -260,8 +239,6 @@ function BrowserFrame({ origin }: { origin: string }) {
         src={`${origin}/host.html`}
         onLoad={() => void onFrameLoad()}
         className="min-h-0 w-full flex-1 border-0 bg-white"
-        // Cross-origin already; the sandbox adds what that does not: the page
-        // can never navigate the desktop itself away.
         sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-modals allow-downloads"
         allow="autoplay; fullscreen"
         referrerPolicy="no-referrer"

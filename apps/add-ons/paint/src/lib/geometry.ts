@@ -1,11 +1,7 @@
-/** Rectangle + clamp math for the canvas and the crop selection. */
-
 export type Rect = { x: number; y: number; width: number; height: number };
 
-/** Editing re-encodes and the whole bitmap lives in memory; refuse beyond this. */
 export const MAX_DIMENSION = 4096;
 
-/** Two drag corners → a normalised rect, clamped to the canvas. */
 export function dragRect(
   ax: number,
   ay: number,
@@ -26,12 +22,10 @@ export function dragRect(
   };
 }
 
-/** A crop must have area; a stray click yields a zero rect that crops nothing. */
 export function isCroppable(rect: Rect | null): rect is Rect {
   return rect !== null && rect.width >= 1 && rect.height >= 1;
 }
 
-/** Pointer position in *bitmap* coordinates, whatever the CSS zoom. */
 export function canvasPoint(
   clientX: number,
   clientY: number,
@@ -47,7 +41,6 @@ export function canvasPoint(
   };
 }
 
-/** Valid canvas size, or null with no partial acceptance. */
 export function parseCanvasSize(widthText: string, heightText: string): { width: number; height: number } | null {
   const width = Number(widthText);
   const height = Number(heightText);

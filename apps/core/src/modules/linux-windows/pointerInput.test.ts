@@ -43,7 +43,6 @@ describe("where the pointer lands in a Linux window", () => {
     const sent: object[] = [];
     setLinuxSender((m) => sent.push(m));
     const el = document.createElement("div");
-    // A scale-2 window: 1280×960 pixels laid out at 640×480 CSS pixels.
     const canvas = document.createElement("canvas");
     canvas.width = 1280;
     canvas.height = 960;

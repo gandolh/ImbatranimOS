@@ -4,8 +4,6 @@ import { buildMenuItems, type BuildMenuItemsCtx } from "./buildMenuItems";
 import type { Associations } from "./openWith";
 import type { FsEntry } from "../types";
 
-/** Open in Terminal: on a folder's menu and the background's, never on a file's or inside an archive. */
-
 const assoc: Associations = {
   resolveOpener: () => ({ appId: "", reason: "none" }),
   candidatesFor: () => [],

@@ -6,51 +6,32 @@ import { clampNote } from "./noteGeometry";
 import { usePointerDrag } from "./usePointerDrag";
 import type { NoteColor, StickyNote, StickyNotePatch } from "./types";
 
-/** Debounce before persisting typing, and how long "Saved" lingers. */
 const SAVE_DEBOUNCE_MS = 800;
 
 type DesktopNoteProps = {
   note: StickyNote;
-  /** The desktop layer's size, for clamping. */
   bounds: { width: number; height: number };
   onPatch: (id: number, patch: StickyNotePatch) => void;
   onDelete: (note: StickyNote) => void;
 };
 
-/**
- * One note on the desktop.
- *
- * `pointer-events-auto` here is what the layer's `pointer-events-none` wrapper is
- * waiting for: the note takes clicks where it actually is, and everywhere else the
- * wallpaper and the icons still get theirs.
- *
- * Position and size are previewed locally during a gesture and persisted **once on
- * release** — a PATCH per pointer move would be dozens of writes for one drag.
- */
 export function DesktopNote({ note, bounds, onPatch, onDelete }: DesktopNoteProps) {
   const [preview, setPreview] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
   const [content, setContent] = useState(note.content);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const debounce = useRef<ReturnType<typeof setTimeout> | null>(null);
-  // The typed-but-not-yet-persisted value, so the debounce can be FLUSHED (not
-  // just cancelled) when the note unmounts. Latest `onPatch`/`note.id` are kept in
-  // a ref because the unmount cleanup runs with the mount-time closure (M7).
   const pending = useRef<string | null>(null);
   const latest = useRef({ id: note.id, onPatch });
   useEffect(() => {
     latest.current = { id: note.id, onPatch };
   });
 
-  // Resync when the note changes underneath us (another window edited it) —
-  // state adjustment during render rather than an effect, the house idiom.
   const [prevContent, setPrevContent] = useState(note.content);
   if (note.content !== prevContent) {
     setPrevContent(note.content);
     setContent(note.content);
   }
 
-  // Kept inside the desktop: a note dragged past the edge would otherwise be
-  // unreachable after a reload, with no way to get it back. See `noteGeometry.ts`.
   const clamp = useCallback(
     (x: number, y: number, w: number, h: number) => clampNote({ x, y, w, h }, bounds),
     [bounds],
@@ -93,9 +74,6 @@ export function DesktopNote({ note, bounds, onPatch, onDelete }: DesktopNoteProp
   useEffect(
     () => () => {
       if (debounce.current) clearTimeout(debounce.current);
-      // Flush the last ≤800ms of typing instead of dropping it: taking the note off
-      // the desktop or pressing Back unmounts this component, and merely clearing
-      // the timer lost whatever had not yet been persisted (M7).
       if (pending.current !== null) {
         latest.current.onPatch(latest.current.id, { content: pending.current });
         pending.current = null;
@@ -116,7 +94,6 @@ export function DesktopNote({ note, bounds, onPatch, onDelete }: DesktopNoteProp
       )}
       style={{ left: box.x, top: box.y, width: box.w, height: box.h }}
     >
-      {/* Header: the drag handle, and the note's own controls. */}
       <div
         {...move.handlers}
         className={cn(
@@ -127,8 +104,6 @@ export function DesktopNote({ note, bounds, onPatch, onDelete }: DesktopNoteProp
         <GripHorizontal size={12} className="text-on-surface-variant shrink-0" />
         <span className="min-w-0 flex-1" />
         <Toggle
-          // The controls sit inside the drag handle, so each one stops the pointer
-          // from starting a drag — otherwise clicking Delete would drag the note.
           onPointerDown={(e) => e.stopPropagation()}
           pressed={paletteOpen}
           onPressedChange={setPaletteOpen}
@@ -202,8 +177,6 @@ export function DesktopNote({ note, bounds, onPatch, onDelete }: DesktopNoteProp
         className="font-content text-on-surface placeholder:text-on-surface-variant focus-visible:ring-primary text-control min-h-0 flex-1 resize-none bg-transparent p-1.5 outline-none focus-visible:ring-2 focus-visible:ring-inset"
       />
 
-      {/* Resize handle. A corner grip rather than CSS resize, so the new size can
-          be clamped and persisted on release. */}
       <div
         {...resize.handlers}
         aria-hidden="true"

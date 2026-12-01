@@ -21,10 +21,6 @@ import { FORMAT_HINTS, type FormatKind } from "../lib/formatActions";
 
 type IconType = ComponentType<{ size?: number; strokeWidth?: number; className?: string }>;
 
-/**
- * Icons live here as data rather than JSX so the row is one `map`, and each icon is
- * referenced in JSX rather than invoked as a value — the same rule `viewMode.ts` follows.
- */
 const GROUPS: { kind: FormatKind; icon: IconType; label: string }[][] = [
   [
     { kind: "bold", icon: Bold, label: "Bold" },
@@ -50,18 +46,6 @@ const GROUPS: { kind: FormatKind; icon: IconType; label: string }[][] = [
   ],
 ];
 
-/**
- * The formatting row.
- *
- * Rendered only when the editor pane is visible: in preview-only mode every button here
- * would act on a textarea the user cannot see, which is a worse outcome than the button
- * being absent.
- *
- * `onMouseDown` with `preventDefault`, not `onClick`: clicking a button blurs the
- * textarea and destroys the selection before the handler runs, so bolding the selected
- * word would bold nothing at all. Preventing the default keeps focus — and the
- * selection — exactly where it was.
- */
 export function FormatToolbar({
   onApply,
   onInsertImage,

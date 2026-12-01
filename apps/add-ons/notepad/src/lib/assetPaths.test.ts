@@ -28,9 +28,6 @@ describe("resolveRelative", () => {
   });
 
   it("refuses to build a path that climbs out of the root", () => {
-    // The backend's resolveSafe would refuse it anyway; not building the request keeps
-    // a document full of `../..` links from firing a burst of rejected calls just by
-    // being previewed.
     expect(resolveRelative("docs", "../../etc/passwd")).toBeNull();
     expect(resolveRelative("", "../secret")).toBeNull();
   });
@@ -93,8 +90,6 @@ describe("uniqueName", () => {
   });
 
   it("suffixes rather than overwriting an existing file", () => {
-    // Every pasted screenshot blob is called `image.png`. Overwriting would destroy a
-    // file the user never mentioned.
     expect(uniqueName(["image.png"], "image", "png")).toBe("image-2.png");
     expect(uniqueName(["image.png", "image-2.png"], "image", "png")).toBe("image-3.png");
   });

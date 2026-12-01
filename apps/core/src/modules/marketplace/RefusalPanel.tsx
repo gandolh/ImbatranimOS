@@ -24,14 +24,7 @@ export function RefusalPanel({ appName, reason }: { appName: string; reason: str
         <p className="text-body font-semibold">{`Can't open ${appName}`}</p>
         <p className="text-on-surface-variant text-control mt-1 max-w-[312px]">{reason}</p>
       </div>
-      <Button
-        variant="primary"
-        size="sm"
-        className="gap-1"
-        // The click still bubbles to the window root, which leaves Settings in
-        // front because the click raised it.
-        onClick={() => openApp("settings")}
-      >
+      <Button variant="primary" size="sm" className="gap-1" onClick={() => openApp("settings")}>
         <Settings size={12} strokeWidth={2} />
         Open Settings
       </Button>

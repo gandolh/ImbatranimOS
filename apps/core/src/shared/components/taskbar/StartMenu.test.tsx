@@ -48,12 +48,6 @@ import { DEFAULT_START_PINS, useStartPinsStore } from "../../store/startPinsStor
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 Element.prototype.getAnimations ??= () => [];
 
-/**
- * A Linux entry in Start offers its desktop actions on right-click (Firefox's
- * New Window), and choosing one starts it the way the entry starts. Other
- * entries keep the browser's own menu.
- */
-
 let container: HTMLDivElement;
 let root: Root;
 const onClose = vi.fn();
@@ -152,7 +146,6 @@ const listIds = () =>
 
 describe("Start's grid and A-Z list", () => {
   it("pins the default apps that exist and skips the ones that do not", () => {
-    // Files, Browser and Code Editor are not in this fixture's roster.
     expect(pinnedIds()).toEqual(["terminal", "notepad", "settings"]);
   });
 
@@ -165,7 +158,7 @@ describe("Start's grid and A-Z list", () => {
   });
 
   it("shows an app that is switched off nowhere", async () => {
-    const off = enabled.splice(1, 1)[0]; // Notepad
+    const off = enabled.splice(1, 1)[0];
     try {
       await act(async () => {
         root.render(<StartMenu onClose={onClose} onOpenApp={onOpenApp} anchorRef={{ current: null }} />);

@@ -2,8 +2,6 @@ import * as fs from "fs/promises";
 import * as os from "os";
 import { join } from "path";
 
-// Same stand-in as git.service.spec.ts: REAL git runs via execFile; only the ESM
-// module Jest cannot parse is swapped out. Nothing under test is simulated.
 jest.mock("execa", () => {
   const { execFile } =
     // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -40,7 +38,6 @@ jest.mock("execa", () => {
             });
           },
         );
-        // execa's `input` option, reproduced: the patch reaches git on stdin.
         if (opts.input !== undefined) child.stdin?.end(opts.input);
       }),
   };
@@ -49,15 +46,6 @@ jest.mock("execa", () => {
 import { GitService } from "./git.service";
 import { FilesService } from "../files/files.service";
 
-/**
- * The git GUI work's new commands against REAL git in a REAL jailed repo.
- *
- * The mocked spec (`git.brief76.spec.ts`) proves the argument arrays; this one
- * proves the behaviour those arrays actually produce — that a branch is really
- * created, that discard really restores, and above all that `git apply --cached`
- * stages **one hunk of a two-hunk file** and leaves the working tree alone. That
- * last one cannot be established by asserting flags.
- */
 describe("git against a real repository", () => {
   let service: GitService;
   let jail: string;
@@ -126,7 +114,6 @@ describe("git against a real repository", () => {
       await commitFile("a.txt", "original\n", "init");
       await commitFile("b.txt", "b-original\n", "add b");
 
-      // b.txt is deliberately staged; a.txt is merely wrecked.
       await fs.writeFile(join(repoAbs(), "b.txt"), "b-staged\n");
       await service.stage("home", ["b.txt"], repoRel);
       await fs.writeFile(join(repoAbs(), "a.txt"), "WRECKED\n");
@@ -134,7 +121,6 @@ describe("git against a real repository", () => {
       await service.discard("home", ["a.txt"], repoRel);
 
       expect(await read("a.txt")).toBe("original\n");
-      // --worktree, so the staged b.txt survives untouched.
       expect(await read("b.txt")).toBe("b-staged\n");
       const { entries } = await service.status("home", repoRel);
       expect(entries.find((e) => e.path === "b.txt")?.staged).toBe(true);
@@ -144,7 +130,6 @@ describe("git against a real repository", () => {
       await commitFile("a.txt", "one\n", "init");
       await fs.writeFile(join(repoAbs(), "new.txt"), "hi\n");
       await expect(service.discard("home", ["new.txt"], repoRel)).rejects.toThrow(/Not tracked by git/);
-      // And the file is still there — a refusal, not a silent delete.
       expect(await read("new.txt")).toBe("hi\n");
     });
   });
@@ -185,13 +170,11 @@ describe("git against a real repository", () => {
       const after = await service.log("home", repoRel);
       expect(after.commits).toHaveLength(2);
       expect(after.commits[0].subject).toBe("typo fixed");
-      // A real amend rewrites the commit, so the hash changes.
       expect(after.commits[0].hash).not.toBe(before.commits[0].hash);
     });
   });
 
   describe("per-hunk staging — the thing flags cannot prove", () => {
-    /** A file with two well-separated hunks. */
     const ORIGINAL = Array.from({ length: 20 }, (_, i) => `line ${i + 1}`).join("\n") + "\n";
     const EDITED = ORIGINAL.replace("line 2", "CHANGED TOP").replace("line 19", "CHANGED BOTTOM");
 
@@ -208,23 +191,19 @@ describe("git against a real repository", () => {
       const hunkStarts = lines.map((l, i) => (l.startsWith("@@") ? i : -1)).filter((i) => i >= 0);
       expect(hunkStarts.length).toBe(2);
 
-      // Take only the FIRST hunk, exactly as the UI's per-hunk control does.
       const firstHunk = lines.slice(hunkStarts[0], hunkStarts[1]);
       const patch = [...header, ...firstHunk, ""].join("\n");
 
       await service.applyPatch("home", patch, false, repoRel);
 
-      // The index has the top change and NOT the bottom one.
       const staged = await service.diff("home", repoRel, true, "f.txt");
       expect(staged.diff).toContain("CHANGED TOP");
       expect(staged.diff).not.toContain("CHANGED BOTTOM");
 
-      // The remaining unstaged diff has the bottom change and not the top.
       const unstaged = await service.diff("home", repoRel, false, "f.txt");
       expect(unstaged.diff).toContain("CHANGED BOTTOM");
       expect(unstaged.diff).not.toContain("CHANGED TOP");
 
-      // --cached: the working tree still holds BOTH edits, untouched.
       expect(await read("f.txt")).toBe(EDITED);
     });
 
@@ -240,7 +219,6 @@ describe("git against a real repository", () => {
       expect((await service.diff("home", repoRel, true, "f.txt")).diff).toContain("CHANGED TOP");
 
       await service.applyPatch("home", patch, true, repoRel);
-      // Nothing staged any more, and the file is still fully edited.
       expect((await service.diff("home", repoRel, true, "f.txt")).diff).toBe("");
       expect(await read("f.txt")).toBe(EDITED);
     });
@@ -256,7 +234,6 @@ describe("git against a real repository", () => {
 
       await service.commit("home", "only the top change", repoRel);
 
-      // HEAD has the top change; the bottom one is still a pending edit.
       const head = await service.exec(repoAbs(), ["show", "HEAD:f.txt"]);
       expect(head.stdout).toContain("CHANGED TOP");
       expect(head.stdout).not.toContain("CHANGED BOTTOM");
@@ -264,10 +241,6 @@ describe("git against a real repository", () => {
     });
 
     it("CANNOT write outside the work tree, however the patch is crafted", async () => {
-      // The security property the brief's review demands. Measured, not asserted
-      // from documentation: a patch that tries to reach a sibling of the repo, and
-      // one that tries an absolute-ish escape, must both fail AND leave the target
-      // untouched.
       await commitFile("a.txt", "one\n", "init");
       const victim = join(jail, "outside.txt");
       await fs.writeFile(victim, "SECRET\n");
@@ -293,13 +266,11 @@ describe("git against a real repository", () => {
       ].join("\n");
       await expect(service.applyPatch("home", creation, false, repoRel)).rejects.toThrow();
 
-      // The decisive check: the file outside the repo is exactly as it was.
       expect(await fs.readFile(victim, "utf8")).toBe("SECRET\n");
       await expect(fs.stat("/tmp/imb-pwned-76")).rejects.toThrow();
     });
   });
 
-  // One file's contents at HEAD, for Git GUI's Compare with HEAD.
   describe("showAtHead against real git", () => {
     it("returns the COMMITTED text, not the working copy", async () => {
       await commitFile("a.txt", "committed\n", "init");
@@ -307,7 +278,6 @@ describe("git against a real repository", () => {
 
       const res = await service.showAtHead("home", repoRel, "a.txt");
       expect(res).toEqual({ content: "committed\n", exists: true });
-      // And the working tree is untouched by having asked.
       expect(await read("a.txt")).toBe("working\n");
     });
 
@@ -321,7 +291,6 @@ describe("git against a real repository", () => {
     it("reports a file that is not in HEAD as new rather than failing", async () => {
       await commitFile("a.txt", "one\n", "init");
       await fs.writeFile(join(repoAbs(), "brand-new.txt"), "fresh\n");
-      // Staged but never committed — the exact state a "new file" row is in.
       await service.stage("home", ["brand-new.txt"], repoRel);
 
       expect(await service.showAtHead("home", repoRel, "brand-new.txt")).toEqual({
@@ -339,7 +308,6 @@ describe("git against a real repository", () => {
     it("refuses an absolute path and a leading dash", async () => {
       await commitFile("a.txt", "one\n", "init");
       await expect(service.showAtHead("home", repoRel, "/etc/passwd")).rejects.toThrow(/relative to the repository/i);
-      // A leading '-' could otherwise be read as a flag by some git version.
       await expect(service.showAtHead("home", repoRel, "--help")).rejects.toThrow(/invalid path/i);
     });
 

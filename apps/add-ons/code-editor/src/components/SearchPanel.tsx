@@ -5,42 +5,20 @@ import { EMPTY_RESULT, runFindInFiles, type FindResult } from "../lib/findInFile
 
 type SearchPanelProps = {
   root: string;
-  /** Open a file at a line — the editor's one loader. */
   onOpenAt: (path: string, line: number) => void;
-  /** Esc, or the close button: hide the panel and return focus to Monaco. */
   onClose: () => void;
-  /** Choose a folder to search under; resolves to a root-relative path or null. */
   onPickScope: () => Promise<string | null>;
   inputRef: React.RefObject<HTMLInputElement | null>;
 };
 
-/**
- * Find in files — a bottom panel, not a dialog.
- *
- * A dialog would end the search-edit-search loop every time you clicked a
- * result; the left rail belongs to the folder tree; and Monaco owns
- * the centre. The bottom is what is left, and it is where every editor puts
- * this anyway.
- *
- * Search runs on Enter, never per keystroke: this is the *content* grep, a
- * real filesystem walk reading up to 256 KB per file under a 3s budget. The
- * file manager's box makes the same split for the same reason.
- */
 export function SearchPanel({ root, onOpenAt, onClose, onPickScope, inputRef }: SearchPanelProps) {
   const system = useSystem();
   const [query, setQuery] = useState("");
-  /**
-   * The folder searched, picked in the OS's folder chooser: the pick is what
-   * gives the editor the folder. Null until one is picked; a search asks for
-   * one first, since the editor holds only the files it was given.
-   */
   const [scope, setScope] = useState<string | null>(null);
   const [result, setResult] = useState<FindResult>(EMPTY_RESULT);
   const [running, setRunning] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  /** The query the rows on screen actually answer. */
   const [answered, setAnswered] = useState<string | null>(null);
-  // Monotonic run id: a slow "need" must never land on top of "needle".
   const runRef = useRef(0);
 
   const run = useCallback(
@@ -79,14 +57,11 @@ export function SearchPanel({ root, onOpenAt, onClose, onPickScope, inputRef }: 
 
   const scopeLabel = scope === null ? "a folder…" : `/${scope}`;
 
-  /** Pick the folder to search, then search it. */
   const pickAndRun = useCallback(
     (q: string) => {
       void onPickScope().then((picked) => {
         if (picked === null) return;
         setScope(picked);
-        // Re-run against the new scope so the chip and the rows agree —
-        // a scope that does not change the results it labels is a lie.
         if (q.trim()) void run(q, picked);
       });
     },
@@ -95,7 +70,6 @@ export function SearchPanel({ root, onOpenAt, onClose, onPickScope, inputRef }: 
 
   return (
     <div className="border-outline-variant bg-surface-container-low flex h-56 shrink-0 flex-col border-t">
-      {/* Query row */}
       <div className="border-outline-variant flex items-center gap-2 border-b px-2 py-1">
         <div className="rounded-control border-outline-variant bg-surface-container-lowest flex flex-1 items-center gap-1 border px-1.5">
           {running ? (
@@ -152,7 +126,6 @@ export function SearchPanel({ root, onOpenAt, onClose, onPickScope, inputRef }: 
         </button>
       </div>
 
-      {/* Summary + truncation honesty */}
       <div className="border-outline-variant flex items-center gap-2 border-b px-2 py-0.5">
         <span className="font-ui text-on-surface-variant text-label">
           {running
@@ -169,7 +142,6 @@ export function SearchPanel({ root, onOpenAt, onClose, onPickScope, inputRef }: 
         )}
       </div>
 
-      {/* Results */}
       <div className="min-h-0 flex-1 overflow-auto">
         {error && <div className="font-ui text-error text-control px-2 py-2">{error}</div>}
         {!error && !running && answered !== null && result.groups.length === 0 && (

@@ -14,15 +14,6 @@ import {
   rememberWindowFocus,
 } from "./focusIntoWindow";
 
-/**
- * A window raised from the taskbar or Alt+Tab gets the keyboard.
- * The order is the brief's: where focus last was in the window, then the first
- * focusable element, then the content area itself. Plain DOM fixtures shaped
- * like Window.tsx's (root with `data-window-id`, title bar, content area); no
- * window is rendered.
- */
-
-/** A window as Window.tsx lays it out; `body` is the content area's HTML. */
 function mountWindow(id: string, body: string): { root: HTMLElement; content: HTMLElement } {
   const root = document.createElement("div");
   root.setAttribute("data-window-id", id);
@@ -102,8 +93,6 @@ describe("focusIntoWindow: the three-step order", () => {
 
   it("never restores to the title bar", () => {
     const { root, content } = mountWindow("a", '<input id="cmd" />');
-    // Window.tsx records only the content area's focus; the title bar's
-    // Minimize is outside it and is never remembered.
     rememberWindowFocus("a", content);
     root.querySelector<HTMLButtonElement>('[title="Minimize"]')!.focus();
     taskbarButton();
@@ -187,7 +176,6 @@ describe("focusIntoWindowSoon", () => {
   });
 });
 
-/** The keyboard-focus fix: a new window takes the keyboard from its own mount. */
 describe("focusIntoNewWindowSoon", () => {
   let frames: FrameRequestCallback[];
 
@@ -195,7 +183,6 @@ describe("focusIntoNewWindowSoon", () => {
     frames = [];
     vi.stubGlobal("requestAnimationFrame", (cb: FrameRequestCallback) => frames.push(cb));
     vi.stubGlobal("cancelAnimationFrame", (handle: number) => {
-      // Handles are 1-based push results; a cancelled slot never runs.
       frames[handle - 1] = () => {};
     });
   });
@@ -213,7 +200,6 @@ describe("focusIntoNewWindowSoon", () => {
 
     focusIntoNewWindowSoon("a");
     flushFrame();
-    // The launcher's own focus return gets the first frame.
     expect(document.activeElement).toBe(start);
     flushFrame();
     expect(document.activeElement).toBe(content.querySelector("#cmd"));

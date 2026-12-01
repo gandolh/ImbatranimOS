@@ -34,7 +34,6 @@ describe("RecentController, recording a folder", () => {
     await fs.rm(home, { recursive: true, force: true });
   });
 
-  /** A files service whose app may do `allowed` to anything. */
   function controller(allowed: ModeOp[]): RecentController {
     const files = {
       resolveSafe: (_root: string, path: string) =>

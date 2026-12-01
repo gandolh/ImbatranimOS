@@ -7,14 +7,6 @@ import { useNotificationStore } from "../shared/store/notificationStore";
 import { useShortcutStore } from "../shared/hooks/shortcutRegistry";
 import { useSoundStore } from "../shared/store/soundStore";
 
-/**
- * The system-handle seam — the in-process transport of the protocol.
- *
- * The assertions that matter are the SCOPING ones: a handle is minted for one
- * app in one window, and nothing on it may reach further. That is the security
- * model of the seam, so it gets pinned harder than the plumbing.
- */
-
 function openTestWindow(appId: string): string {
   return useWindowStore.getState().openWindow(appId, appId, { width: 400, height: 300 }, { width: 200, height: 150 });
 }
@@ -68,8 +60,6 @@ describe("window scoping", () => {
     expect(useWindowStore.getState().windows).toHaveLength(0);
   });
 
-  // An app raising its own window brings the keyboard with it, as
-  // the taskbar does. Window.tsx is stood in for by its two data attributes.
   describe("window.focus", () => {
     let frames: FrameRequestCallback[];
 
@@ -139,7 +129,6 @@ describe("window scoping", () => {
     expect(system.window.savedState?.()).toBe("shell-token-1");
     expect(createSystemHandle("notepad", theirs).window.savedState?.()).toBeNull();
 
-    // A reload: the layout is written, the windows go, and they come back with new ids.
     useWindowStore.getState().persistLayout();
     useWindowStore.setState({ windows: [] });
     useWindowStore.getState().restoreLayout();
@@ -198,7 +187,6 @@ describe("intents", () => {
     const off = system.intents.onIntent((p) => seen.push(p));
     expect(seen).toEqual([{ openPath: "a.zip", root: "home" }]);
 
-    // Re-delivery to the already-open window (single-instance focus path).
     useIntentStore.getState().setIntent(id, { openPath: "b.zip", root: "home" });
     expect(seen).toHaveLength(2);
 
@@ -216,7 +204,6 @@ describe("intents", () => {
     const system = createSystemHandle("notepad", mine);
     expect(system.intents.consume()).toEqual({ openPath: "x.txt", root: "home" });
     expect(system.intents.consume()).toBeUndefined();
-    // The other window's intent is untouched.
     expect(useIntentStore.getState().intents.get(theirs)).toEqual({
       openPath: "y.png",
       root: "home",

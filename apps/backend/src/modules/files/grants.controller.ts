@@ -21,16 +21,13 @@ import type { ModeOp } from "../app-identity/mode-store.service";
 import { FilesService } from "./files.service";
 import { RecentService } from "./recent.service";
 
-/** The virtual roots the files API serves. */
 const ROOTS = ["home", "notes"] as const;
 
 export class GrantFileDto {
-  /** The running copy given the file: its window's id. */
   @IsString()
   @Matches(INSTANCE_ID)
   instanceId!: string;
 
-  /** The app that copy runs; the grant holds only for that app. */
   @IsString()
   @Matches(APP_ID)
   appId!: string;
@@ -38,66 +35,23 @@ export class GrantFileDto {
   @IsIn(ROOTS)
   root!: string;
 
-  /** Root-relative; `''` is the root itself (a folder picked at the top). */
   @IsString()
   @MaxLength(1024)
   path!: string;
 
-  /**
-   * What the caller expects to give: the Open and Save dialogs give a file,
-   * the folder chooser a folder. Absent, what is there decides.
-   */
   @IsOptional()
   @IsIn(["file", "folder"])
   expect?: "file" | "folder";
 
-  /**
-   * Also give the file's folder to read (list it, read the files directly in
-   * it): an open the OS makes for an app that declares it reads the opened
-   * file's folder. The user's alone; skipped when the folder isn't there yet.
-   */
   @IsOptional()
   @IsBoolean()
   withFolder?: boolean;
 
-  /**
-   * Also let the copy add to an `assets/` folder beside the file: make it,
-   * list it, read and make new files in it, never write over or remove
-   * one. An open the OS makes for an app that declares it attaches files
-   * under `assets/`. The user's alone; skipped when the file's folder isn't
-   * there yet, when `assets` there is anything but a folder, or when either
-   * is another app's.
-   */
   @IsOptional()
   @IsBoolean()
   withAssets?: boolean;
 }
 
-/**
- * `/api/files/grants`: how a running copy of an app is given a file.
- *
- * - `POST` gives `instanceId` the path. Made as the user, it is the OS giving
- *   it: core calls it as it opens a file with an app (Files, Start's recent
- *   files, Open With) and once a pick in its Open, Save or folder dialog
- *   settles. Made with an app's token, it is that app handing on what it
- *   holds (opening a file it has in another app, or in another window of its
- *   own), and the app must hold it itself: read and write on a file, listing
- *   and writing on a folder, or making a file not there yet; a file it may
- *   only read goes on to read only. One more: an
- *   app may give a window of its own a file or a folder among its own
- *   recents (Git GUI's repositories are folders), so it reopens one in a new
- *   window as Start's recents would. Core makes an
- *   app's `openApp` this way, with the app's token, so an app can't open
- *   itself with a path to be given it.
- * - `DELETE :instanceId` ends what a copy was given: its window closed. The
- *   user's alone.
- *
- * What is there decides the grant: a folder is given with everything under
- * it, a file (or a path with nothing there yet, a Save as) by itself. With
- * `withFolder`, a file's folder is given to read as well (a `listing`), which
- * only the OS gives: an app's own open never gets the folder. `withAssets`
- * likewise gives the `assets/` folder beside the file to add to.
- */
 @Controller("files/grants")
 export class GrantsController {
   constructor(
@@ -142,10 +96,8 @@ export class GrantsController {
     if (dirname(key) === key || !there?.isDirectory()) return;
     if (dto.withFolder) this.grants.grant(target, dirname(key), "listing");
     if (dto.withAssets) {
-      // Not followed: a link named `assets` would lead the adding elsewhere.
       const assets = await fs.lstat(join(dirname(abs), "assets")).catch(() => null);
       const assetsKey = join(dirname(key), "assets");
-      // Nor into another app's folder: its data isn't the note's to add to.
       if (
         (assets === null || assets.isDirectory()) &&
         !this.grants.ownedByAnother(dto.appId, [dirname(key), assetsKey])
@@ -155,15 +107,6 @@ export class GrantsController {
     }
   }
 
-  /**
-   * What an app may hand on of `key`: what it holds, never more. A file it
-   * may read and write goes on whole; one it may only read (one beside a
-   * file it was opened with) goes on read only. Beyond what it holds, a
-   * window of its own may be given one of its own recent files, no more
-   * than it could do to it when it recorded it, or a folder among its own
-   * recents (one the OS opened with it, or one it recorded while it held
-   * the folder whole). Anything else is refused, naming the path.
-   */
   private handOn(who: AppIdentity, dto: GrantFileDto, key: string, kind: GrantKind, exists: boolean): GrantKind {
     const mine = who.appId === dto.appId;
     if (kind === "file" && exists) {

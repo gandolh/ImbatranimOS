@@ -5,11 +5,6 @@ import { Button } from "./Button";
 
 export type ConfirmOptions = {
   title: string;
-  /**
-   * `ReactNode`, not `string`: the File Manager's delete confirmation names the
-   * target in bold, and forcing it to a plain string to reuse this dialog would
-   * have made the shared component *worse* than the bespoke one it replaced.
-   */
   message: ReactNode;
   confirmLabel?: string;
   cancelLabel?: string;
@@ -18,25 +13,11 @@ export type ConfirmOptions = {
 
 type ConfirmDialogProps = ConfirmOptions & {
   open: boolean;
-  /**
-   * Return a promise and the dialog stays open, ignoring Esc, the X and the
-   * Cancel button, until it settles: the action is running.
-   */
   onConfirm: () => void | Promise<unknown>;
   onCancel: () => void;
-  /** The confirm button's label while the action runs. */
   pendingLabel?: string;
 };
 
-/**
- * A themed confirm dialog on Base UI's AlertDialog. Controlled: the parent owns
- * `open` and is notified via `onConfirm` / `onCancel`. Dismissing (Escape, the
- * close button) counts as a cancel; an outside press does nothing, as an alert
- * should not vanish by accident. Cancel has the focus. While an async
- * `onConfirm` runs it cannot be dismissed and the button shows `pendingLabel`.
- * Prefer the {@link useConfirm} hook for the common imperative
- * `await confirm(...)` flow.
- */
 export function ConfirmDialog({
   open,
   title,
@@ -112,21 +93,6 @@ export function ConfirmDialog({
 
 type ConfirmState = ConfirmOptions & { open: boolean };
 
-/**
- * Imperative confirm dialog. Call `confirm(opts)` to open the themed dialog and
- * `await` the user's choice: it resolves `true` on confirm, `false` on
- * cancel/dismiss. Render `confirmDialog` somewhere in your tree.
- *
- * ```tsx
- * const { confirm, confirmDialog } = useConfirm()
- * const ok = await confirm({ title: 'Delete', message: 'Sure?', destructive: true })
- * // ...somewhere in JSX: {confirmDialog}
- * ```
- *
- * Self-contained — no global provider required.
- */
-// Co-located with its component by design; the hook is not a Fast Refresh
-// boundary, so exporting it alongside <ConfirmDialog> is safe.
 // eslint-disable-next-line react-refresh/only-export-components
 export function useConfirm(): {
   confirm: (opts: ConfirmOptions) => Promise<boolean>;
@@ -141,8 +107,6 @@ export function useConfirm(): {
 
   const confirm = useCallback((opts: ConfirmOptions) => {
     return new Promise<boolean>((resolve) => {
-      // A re-entrant call while a dialog is still pending settles the prior
-      // promise as false so its awaiter never hangs.
       resolverRef.current?.(false);
       resolverRef.current = resolve;
       setState({ ...opts, open: true });
@@ -155,8 +119,6 @@ export function useConfirm(): {
     setState((prev) => ({ ...prev, open: false }));
   }, []);
 
-  // If the host unmounts with a confirm still pending, settle it false rather
-  // than leaving the awaiter hung forever.
   useEffect(() => {
     return () => {
       resolverRef.current?.(false);

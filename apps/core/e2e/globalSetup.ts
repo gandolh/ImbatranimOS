@@ -4,10 +4,6 @@ import { request, type FullConfig } from "@playwright/test";
 import { E2E_DIR, STATE_FILE } from "../playwright.config";
 import { APPEARANCE_KEY } from "./desktop";
 
-/**
- * Signs the dev account in once and keeps the session for every spec, and
- * keeps the appearance as it was so the teardown can put it back.
- */
 export default async function globalSetup(config: FullConfig) {
   const password = process.env.OS_E2E_PASSWORD;
   if (!password) throw new Error("Set OS_E2E_PASSWORD to the dev container's password (infrastructure/README.md).");

@@ -1,9 +1,8 @@
 import { useState } from "react";
 import { ContextMenu } from "@imbatranim/ui";
 import { WORKSPACE_IDS, useWindowStore, workspaceOccupancy, type WorkspaceId } from "../../store/windowStore";
-import { cn } from "../../../lib/cn";
+import { cn } from "@imbatranim/ui";
 
-/** A workspace's name, with what it holds. */
 function workspaceLabel(id: WorkspaceId, count: number): string {
   return count === 0 ? `Workspace ${id}, empty` : `Workspace ${id}, ${count} window${count === 1 ? "" : "s"}`;
 }

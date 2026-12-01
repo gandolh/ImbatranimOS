@@ -20,23 +20,11 @@ vi.mock("../../lib/axios", () => ({
   },
 }));
 
-// The browser imports the module by URL; the test runner imports the same
-// file by path.
 vi.mock("./loadModule", () => ({
   loadModule: (url: string) => import(/* @vite-ignore */ fileURLToPath(url)),
 }));
 
 const { NativeAppHost } = await import("./NativeAppHost");
-
-/**
- * The marketplace install — the window side of a marketplace app: its module is imported,
- * mounted into the window's node with a scoped handle and the host context,
- * and unmounted on close; a service app's server is leased for exactly as long
- * as the window is open; and a module that cannot run fails inside its window.
- *
- * The module is a real ES module file, imported by URL the way the browser
- * imports it from the backend; the API base is pointed at its directory.
- */
 
 let dir: string;
 let container: HTMLDivElement;
@@ -44,7 +32,6 @@ let root: Root;
 let caught: unknown[];
 
 function app(overrides: Partial<MarketplaceApp> = {}): MarketplaceApp {
-  // A one-app descriptor unless the test says otherwise: its id is the app's.
   const id = overrides.id ?? "orbits";
   return {
     id,
@@ -75,7 +62,6 @@ function app(overrides: Partial<MarketplaceApp> = {}): MarketplaceApp {
   };
 }
 
-/** Write the module and point the API base at it. Returns where the module records what it saw. */
 function writeModule(source: string, name = "app.mjs") {
   writeFileSync(join(dir, name), source);
   vi.stubEnv("VITE_API_URL", pathToFileURL(dir).href);
@@ -98,7 +84,6 @@ function mount(a: MarketplaceApp) {
   });
 }
 
-/** Let the host's async load (lease, import, mount) run to the end. */
 async function settle() {
   for (let i = 0; i < 20; i++) {
     await act(async () => {
@@ -134,7 +119,6 @@ export function unmount(container) {
 `;
 
 beforeEach(() => {
-  // Inside the project: the test runner imports nothing from outside its root.
   const cache = join(process.cwd(), "node_modules", ".cache");
   mkdirSync(cache, { recursive: true });
   dir = mkdtempSync(join(cache, "native-host-"));
@@ -228,7 +212,6 @@ describe("NativeAppHost", () => {
     writeModule(RECORDING_MODULE);
     mount(app({ minSystemVersion: 99 }));
     await settle();
-    // A refusal is not a crash. No fallback, no client-error log.
     const panel = container.querySelector("[data-refusal]");
     expect(panel?.textContent).toContain(`Can't open ${app().name}`);
     expect(panel?.textContent).toContain(`${app().name} needs system protocol 99; this desktop speaks 2`);

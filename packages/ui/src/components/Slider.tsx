@@ -5,26 +5,17 @@ type SliderProps = {
   value?: number;
   defaultValue?: number;
   onValueChange?: (value: number) => void;
-  /** Fires on release (or a key press), with the final value: for a write that should not follow every step. */
   onValueCommitted?: (value: number) => void;
   min?: number;
   max?: number;
   step?: number;
   disabled?: boolean;
-  /** The thumb's accessible name. */
   "aria-label": string;
-  /** Says the value aloud, such as "40%, muted"; the default is the number. */
   getAriaValueText?: (formattedValue: string, value: number) => string;
-  /** The thumb's ref target for `initialFocus`: the hidden range input inside it. */
   inputRef?: React.Ref<HTMLInputElement>;
   className?: string;
 };
 
-/**
- * A single-value slider: a square thumb on a thin track, in the accent, for a
- * volume or a seek position. Keys move it by `step`, Home and End jump, and
- * Page Up and Down move by ten steps.
- */
 export function Slider({
   value,
   defaultValue,

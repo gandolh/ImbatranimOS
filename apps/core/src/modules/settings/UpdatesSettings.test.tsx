@@ -12,7 +12,6 @@ vi.mock("../linux-windows/launchers", () => ({ reloadLinuxLaunchers: vi.fn() }))
 import { UpdatesSettings } from "./UpdatesSettings";
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-/** The Settings window's handle: always visible here (the hidden case is in hiddenPolls.test.tsx). */
 const system = {
   windowId: "settings",
   window: { isVisible: () => true },

@@ -22,7 +22,6 @@ beforeAll(() => {
   writeFileSync(join(root, "assets", "only-gz.css"), "body{}".repeat(300));
   writeFileSync(join(root, "assets", "only-gz.css.gz"), gzipSync("body{}".repeat(300)));
   writeFileSync(join(root, "assets", "plain.svg"), "<svg/>");
-  // A compressed copy whose file is missing is never sent.
   writeFileSync(join(root, "assets", "orphan.js.br"), brotliCompressSync("x"));
 
   app = express();
@@ -32,7 +31,6 @@ beforeAll(() => {
 
 afterAll(() => rmSync(root, { recursive: true, force: true }));
 
-/** The body as text: supertest has already undone the encoding, so `Content-Length` shows which copy was sent. */
 function text(res: request.Response, done: (err: Error | null, body: string) => void) {
   const chunks: Buffer[] = [];
   res.on("data", (c: Buffer) => chunks.push(c));

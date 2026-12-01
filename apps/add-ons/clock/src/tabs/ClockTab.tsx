@@ -71,7 +71,6 @@ export function ClockTab() {
 
   return (
     <div className="flex h-full flex-col">
-      {/* Big local clock — the same instant the tray clock shows. */}
       <div className="border-outline-variant flex flex-col items-center justify-center gap-1 border-b px-4 py-6">
         <span className="text-on-surface text-display-xl font-mono leading-none font-semibold tabular-nums">
           {formatTimeInZone(localDate, LOCAL_TIME_ZONE)}
@@ -82,7 +81,6 @@ export function ClockTab() {
         <span className="font-ui text-on-surface-variant text-tiny tracking-wide uppercase">{LOCAL_TIME_ZONE}</span>
       </div>
 
-      {/* World clocks */}
       <div className="flex flex-col gap-2 p-3">
         <p className="font-ui text-on-surface-variant text-label font-semibold tracking-wider uppercase">
           World clocks

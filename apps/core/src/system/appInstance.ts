@@ -7,7 +7,6 @@ import { grantsSettled } from "./fileGrants";
 /** The header a `system` call carries its app's token in. */
 export const APP_TOKEN_HEADER = "X-Imbatranim-App-Token";
 
-/** The `code` of the backend's 403 when the token itself is refused. */
 const APP_TOKEN_REFUSED = "APP_TOKEN_REFUSED";
 
 /**
@@ -53,7 +52,6 @@ function apiBase(): string {
   return (import.meta.env.VITE_API_URL as string | undefined) ?? "";
 }
 
-/** True for a URL of the backend's own API: only those calls carry a token. */
 function isBackendUrl(url: string): boolean {
   const here = window.location.href;
   let target: URL;
@@ -68,11 +66,6 @@ function isBackendUrl(url: string): boolean {
 
 const RESPONSE_TYPES = new Set(["arraybuffer", "blob", "json", "text"]);
 
-/**
- * The request an app asked for, built from the fields the protocol allows,
- * so a JS app can't slip axios options (an adapter, another `env`) or a
- * token header of its own past the type.
- */
 function configFrom(
   method: "get" | "delete" | "post" | "put" | "patch",
   url: string,
@@ -98,12 +91,10 @@ function configFrom(
   };
 }
 
-/** The response as the protocol has it: no request or config, which hold the token. */
 function bare<T>(res: AxiosResponse<T>): SystemHttpResponse<T> {
   return { data: res.data, status: res.status, headers: res.headers as Record<string, unknown> };
 }
 
-/** The error without its config and request, which hold the token. */
 function sanitized(err: unknown): unknown {
   if (axios.isCancel(err)) return new CanceledError((err as Error).message);
   if (!axios.isAxiosError(err)) return err;
@@ -124,7 +115,6 @@ function sanitized(err: unknown): unknown {
   );
 }
 
-/** The `code` of an error body, whatever form the response type left it in. */
 async function bodyCode(data: unknown): Promise<unknown> {
   let value = data;
   try {
@@ -142,12 +132,6 @@ async function isTokenRefusal(err: unknown): Promise<boolean> {
   return (await bodyCode(err.response.data)) === APP_TOKEN_REFUSED;
 }
 
-/**
- * A call through the captured `fetch`, with an init and headers of no
- * prototype: a getter an app put on `Object.prototype` for a member the init
- * doesn't set (say `integrity`) would otherwise run against it, and read the
- * token beside it.
- */
 function send(
   method: "POST" | "DELETE",
   path: string,
@@ -187,11 +171,6 @@ export function createAppInstance(appId: string, windowId: string | null): AppIn
   const usable = () => state === "live" || (state === "closing" && Date.now() - closedAt <= CLOSE_GRACE_MS);
   const closedError = () => new Error(`${appId} has closed; its calls no longer go out`);
 
-  /**
-   * Mint a token and register it, as the user (the call carries no token).
-   * The body is put together with `+` so no serializer an app could patch
-   * sees the token; the response carries nothing back.
-   */
   async function register(): Promise<void> {
     const fresh = randomHex(32);
     const body =
@@ -211,7 +190,6 @@ export function createAppInstance(appId: string, windowId: string | null): AppIn
       body,
     );
     if (!res.ok) {
-      // As the shared client does: a lost session covers the desktop.
       if (res.status === 401) window.dispatchEvent(new CustomEvent("auth:unauthorized"));
       throw new Error(`${appId} could not get its identity: the desktop answered ${res.status}`);
     }
@@ -230,7 +208,6 @@ export function createAppInstance(appId: string, windowId: string | null): AppIn
     return registering;
   }
 
-  /** A refused token: mint another, unless another call already has. */
   async function renew(stale: string): Promise<void> {
     if (token === stale) token = null;
     await ensureToken();
@@ -240,7 +217,6 @@ export function createAppInstance(appId: string, windowId: string | null): AppIn
     return {
       ...config,
       adapter: "fetch",
-      // The DOM's `Response` takes a slightly wider body than axios's type says.
       env: NETWORK_ENV as AxiosRequestConfig["env"],
       headers: { ...(config.headers as Record<string, string>), [APP_TOKEN_HEADER]: t },
     };
@@ -250,18 +226,13 @@ export function createAppInstance(appId: string, windowId: string | null): AppIn
     if (!usable()) throw closedError();
     pending++;
     try {
-      // Not the OS's API: no token, and the shared client as before.
       if (!isBackendUrl(api.getUri(config))) return bare(await api.request<T>(config));
-      // A file the OS is giving this copy (the one it was opened with, or a
-      // pick) is in the backend's grants before the copy's call reaches it.
       await grantsSettled(instanceId);
       await ensureToken();
       let used = token as string;
       try {
         return bare(await api.request<T>(withToken(config, used)));
       } catch (err) {
-        // The backend restarted, or the session changed: a new token, once.
-        // The guard refused before the route ran, so trying again is safe.
         if (!usable() || !(await isTokenRefusal(err))) throw err;
         await renew(used);
         used = token as string;

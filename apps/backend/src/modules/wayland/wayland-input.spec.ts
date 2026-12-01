@@ -141,7 +141,6 @@ describe("checking the tab's Linux window input", () => {
       session: S,
       text: atLimit,
     });
-    // Counted in UTF-8 bytes: ș is two.
     expect(toHostMessage(S, { type: "text_edit", toplevel: 1, commit: "😀" })).toMatchObject({ commit: "😀" });
     const overInBytes = "ș".repeat(MAX_CLIPBOARD_BYTES / 2 + 1);
     for (const text of ["", overInBytes, 1, null, undefined, ["x"]]) {
@@ -167,7 +166,6 @@ describe("checking the tab's Linux window input", () => {
       commit: "bună ",
       preedit: { text: "ziu", cursor_begin: 3, cursor_end: 3 },
     });
-    // A bare edit clears the preedit; a preedit's cursor may be left out.
     expect(toHostMessage(S, { type: "text_edit", toplevel: 3 })).toEqual({
       type: "text_edit",
       session: S,
@@ -185,7 +183,6 @@ describe("checking the tab's Linux window input", () => {
       toplevel: 3,
       preedit: { text: "ș" },
     });
-    // The cursor counts UTF-8 bytes (ș is two), and -1 hides it.
     expect(
       toHostMessage(S, {
         type: "text_edit",

@@ -6,28 +6,17 @@ import { scopeLabel } from "../lib/searchPresentation";
 type SearchBoxProps = {
   value: string;
   onChange: (value: string) => void;
-  /** Root label + folder — formatted here into "where this searches". */
   rootLabel: string;
   path: string;
   contentMode: boolean;
   onToggleContentMode: () => void;
-  /** Enter in content mode: run the (expensive) grep for what is typed now. */
   onRun: () => void;
   onClear: () => void;
-  /** Move focus into the results list without losing the query (ArrowDown). */
   onStepIntoResults: () => void;
   searching: boolean;
   inputRef: React.RefObject<HTMLInputElement | null>;
 };
 
-/**
- * The search box, right-aligned in the breadcrumb bar.
- *
- * It sits in the breadcrumb rather than the toolbar on purpose: the breadcrumb
- * is the row that says *where you are*, and this box searches exactly there.
- * The placeholder repeats that scope because a search box with no stated scope
- * is the one control users reliably assume is global.
- */
 export function SearchBox({
   value,
   onChange,
@@ -51,8 +40,6 @@ export function SearchBox({
         )}
       >
         {searching ? (
-          // Spins only where motion is welcome; still, it is the busy glyph in
-          // the accent, named for a screen reader.
           <Loader2
             size={12}
             role="img"
@@ -71,9 +58,6 @@ export function SearchBox({
           onChange={(e) => onChange(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === "Escape") {
-              // Stop here: the desktop and the window manager both listen for
-              // Escape, and clearing the box is the only thing it should do
-              // while the user is typing in it.
               e.preventDefault();
               e.stopPropagation();
               onClear();
@@ -92,8 +76,6 @@ export function SearchBox({
           className={cn(
             "focus-visible:ring-primary font-content text-on-surface text-control w-44 bg-transparent py-0.5 outline-none focus-visible:ring-2 focus-visible:ring-inset",
             "placeholder:text-on-surface-variant",
-            // Chrome draws its own clear affordance for type=search; we ship one
-            // that matches the rest of the OS instead of showing both.
             "[&::-webkit-search-cancel-button]:hidden",
           )}
         />

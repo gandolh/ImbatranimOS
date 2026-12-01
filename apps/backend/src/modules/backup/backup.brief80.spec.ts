@@ -19,16 +19,6 @@ const tar = async (args: string[]): Promise<void> => {
   await execFileAsync("tar", args);
 };
 
-/**
- * Backup and restore — backup and restore, against the real filesystem, the real `tar`
- * and a real SQLite database.
- *
- * The interesting cases are all the ones where a backup is *not* what it claims
- * to be: an unrelated tarball, a crafted archive with `../` entries, a symlink
- * pointing at `/etc`, an archive with no manifest. Restore overwrites the user's
- * entire home directory, so every one of those has to be refused before a single
- * byte moves.
- */
 describe("BackupService", () => {
   let home: string;
   let outside: string;
@@ -38,7 +28,6 @@ describe("BackupService", () => {
   let service: BackupService;
   const prevRoot = process.env.FILES_ROOT;
 
-  /** A DbService backed by a real on-disk database inside the home. */
   const makeDb = (dbPath: string): DbService => {
     const config = {
       get: (key: string) => (key === "DB_PATH" ? dbPath : 24),
@@ -60,12 +49,8 @@ describe("BackupService", () => {
     files = new FilesService();
     archive = new ArchiveService(files);
     db = makeDb(join(home, ".imbatranim", "db.sqlite"));
-    // A real LogService, initialised against the test home: the system log wired an
-    // audit line into restore, and a stub would hide it breaking.
     const logs = new LogService();
     await logs.onModuleInit();
-    // A restore revokes every local session: on a local-sign-in
-    // install the swapped database brings the backup's owner and password.
     service = new BackupService(files, archive, db, logs, makeLocalIdentity(db), {
       run: () => Promise.resolve(),
     } as unknown as DataMovesService);
@@ -82,7 +67,6 @@ describe("BackupService", () => {
     await fs.rm(outside, { recursive: true, force: true });
   });
 
-  /** Run a backup to a file on disk (outside the home) and return its path. */
   const takeBackup = async (name = "backup.tar.gz"): Promise<string> => {
     const dest = join(outside, name);
     const stream = await service.openBackupStream();
@@ -112,8 +96,6 @@ describe("BackupService", () => {
       return false;
     }
   };
-
-  // ── pure helpers ─────────────────────────────────────────────────────────
 
   describe("member-name normalisation", () => {
     it("strips the ./ prefix both tars write", () => {
@@ -180,8 +162,6 @@ describe("BackupService", () => {
     });
   });
 
-  // ── backup ───────────────────────────────────────────────────────────────
-
   describe("taking a backup", () => {
     it("streams an archive carrying the user files", async () => {
       const list = await members(await takeBackup());
@@ -237,8 +217,6 @@ describe("BackupService", () => {
     });
 
     it("the exclusions are ANCHORED — a user’s own .imbatranim/db.sqlite survives", async () => {
-      // The bare pattern `.imbatranim/db.sqlite` matches at any path boundary in
-      // both tars, so an unanchored exclusion would silently eat this file.
       await fs.mkdir(join(home, "Documents", ".imbatranim"), {
         recursive: true,
       });
@@ -274,7 +252,6 @@ describe("BackupService", () => {
       first.stream.resume();
       await first.done;
       await first.dispose();
-      // …and the lock is released, so the next one works.
       const second = await service.openBackupStream();
       second.stream.resume();
       await second.done;
@@ -289,8 +266,6 @@ describe("BackupService", () => {
       expect(info.excluded).toContain("./.imbatranim/db.sqlite");
     });
   });
-
-  // ── restore: refusals ────────────────────────────────────────────────────
 
   describe("refusing what is not a backup", () => {
     it("refuses an unrelated tarball", async () => {
@@ -344,7 +319,6 @@ describe("BackupService", () => {
   });
 
   describe("refusing a hostile archive", () => {
-    /** Build a tarball that has a valid manifest AND something nasty. */
     const craft = async (
       name: string,
       build: (dir: string) => Promise<void>,
@@ -365,7 +339,6 @@ describe("BackupService", () => {
           excluded: [],
         }),
       );
-      // A real (empty) SQLite file, so the refusal under test is the one we mean.
       const snap = new Database(join(staging, "db.sqlite"));
       snap.exec("CREATE TABLE t(a)");
       snap.close();
@@ -376,8 +349,6 @@ describe("BackupService", () => {
     };
 
     it("refuses a ../ traversal entry, and nothing escapes", async () => {
-      // `-P` is what makes tar keep the `../` in the stored member name instead
-      // of sanitising it away — i.e. it builds the archive an attacker would.
       const src = join(outside, "craft-traversal");
       await craft("traversal-base", async () => {});
       await fs.writeFile(join(outside, "ESCAPED.txt"), "escaped");
@@ -393,8 +364,6 @@ describe("BackupService", () => {
       expect(declared).toContain("../ESCAPED.txt");
 
       const preview = await service.inspect(evil);
-      // The archive is a valid backup by its manifest — the refusal has to come
-      // from the entry check, and it has to come before anything is written.
       await expect(service.apply(preview.id)).rejects.toThrow(/escapes|Refusing/i);
       expect(await exists(join(home, "..", "ESCAPED.txt"))).toBe(false);
       expect(await exists(join(home, "ESCAPED.txt"))).toBe(false);
@@ -406,7 +375,6 @@ describe("BackupService", () => {
       });
       const preview = await service.inspect(evil);
       await expect(service.apply(preview.id)).rejects.toThrow(/symlink|escapes/i);
-      // The home directory is untouched — the refusal happened in staging.
       expect(await exists(join(home, "etc-link"))).toBe(false);
       expect(await fs.readFile(join(home, "top-level.txt"), "utf8")).toBe("hello");
     });
@@ -424,7 +392,6 @@ describe("BackupService", () => {
         }),
       );
       const out = join(outside, "absolute.tar.gz");
-      // -P keeps the leading slash, which is exactly the case being tested.
       await tar(["-czPf", out, "-C", src, ".", "/etc/hostname"]);
       const preview = await service.inspect(out).catch((e: Error) => e);
       if (preview instanceof Error) {
@@ -434,8 +401,6 @@ describe("BackupService", () => {
       }
     });
   });
-
-  // ── restore: the happy path ──────────────────────────────────────────────
 
   describe("a real round trip", () => {
     it("reports what would be replaced, before replacing anything", async () => {
@@ -451,7 +416,6 @@ describe("BackupService", () => {
       expect(preview.entries.find((e) => e.name === "Documents")?.replacesExisting).toBe(true);
       expect(preview.totalBytes).toBeGreaterThan(0);
       expect(preview.fits).toBe(true);
-      // Nothing has happened yet.
       expect(await fs.readFile(join(home, "Documents", "letter.txt"), "utf8")).toBe("dear world");
     });
 
@@ -502,12 +466,6 @@ describe("BackupService", () => {
       expect(tables.map((t) => t.name)).not.toContain("users");
     });
 
-    /**
-     * The sign-in: the restored database carries the
-     * backup's owner and password, and its own copy of the session table. So
-     * every local session ends, and the password that works afterwards is the
-     * one the backup was taken with.
-     */
     it("ends every local session, and the restored password is the one that works", async () => {
       const local = makeLocalIdentity(db);
       await local.setUp({
@@ -603,15 +561,12 @@ describe("BackupService", () => {
       await fs.copyFile(tarball, upload);
       const preview = await service.inspect(upload);
 
-      // Pretend the volume is down to a few bytes. `fs.statfs` itself is not
-      // configurable enough to spy on, so the seam is the service's own reader.
       const free = jest
         .spyOn(service as unknown as { freeBytes: () => Promise<number> }, "freeBytes")
         .mockResolvedValue(1024);
       await expect(service.apply(preview.id)).rejects.toThrow(/only \d+ are free/);
       free.mockRestore();
 
-      // Untouched.
       expect(await fs.readFile(join(home, "Documents", "letter.txt"), "utf8")).toBe("dear world");
     });
 

@@ -1,29 +1,9 @@
-/**
- * Unit conversion tables and arithmetic.
- *
- * Pure data plus two functions, deliberately: a converter is a table, and a
- * table is the one thing in a calculator that can be wrong in a way nobody
- * notices. Every factor here is exact by definition (the international yard
- * and pound agreement of 1959 for length and mass, SI prefixes and IEC binary
- * prefixes for data) except where noted, and the tests state the definitions
- * they are checking rather than the numbers they happen to produce.
- *
- * Every category except temperature converts through a **base unit** by a
- * single multiplication, which is why the whole thing is a factor table.
- * Temperature does not — its scales have different zero points — so it is the
- * one category with real functions, and it is modelled as such rather than
- * being forced into a factor it does not have.
- */
-
 export type UnitId = string;
 
 export type Unit = {
   id: UnitId;
-  /** Shown in the picker. */
   label: string;
-  /** Short suffix shown beside the value. */
   symbol: string;
-  /** How many BASE units one of these is. Absent for temperature. */
   factor?: number;
 };
 
@@ -31,7 +11,6 @@ export type Category = {
   id: string;
   label: string;
   units: Unit[];
-  /** Which unit each side starts on. */
   defaults: [UnitId, UnitId];
 };
 
@@ -39,8 +18,6 @@ export const CATEGORIES: Category[] = [
   {
     id: "length",
     label: "Length",
-    // Base: metre. The inch is exactly 0.0254 m (1959 agreement); everything
-    // imperial here is derived from it, so the chain cannot drift.
     units: [
       { id: "mm", label: "Millimetre", symbol: "mm", factor: 0.001 },
       { id: "cm", label: "Centimetre", symbol: "cm", factor: 0.01 },
@@ -57,7 +34,6 @@ export const CATEGORIES: Category[] = [
   {
     id: "mass",
     label: "Mass",
-    // Base: kilogram. The pound is exactly 0.45359237 kg (same 1959 agreement).
     units: [
       { id: "mg", label: "Milligram", symbol: "mg", factor: 0.000001 },
       { id: "g", label: "Gram", symbol: "g", factor: 0.001 },
@@ -72,8 +48,6 @@ export const CATEGORIES: Category[] = [
   {
     id: "temperature",
     label: "Temperature",
-    // No factors: these scales have different zero points, so they convert
-    // through functions below rather than through a base multiplication.
     units: [
       { id: "c", label: "Celsius", symbol: "°C" },
       { id: "f", label: "Fahrenheit", symbol: "°F" },
@@ -84,10 +58,6 @@ export const CATEGORIES: Category[] = [
   {
     id: "data",
     label: "Data",
-    // Base: byte. Decimal (kB = 1000) and binary (KiB = 1024) both listed,
-    // because conflating them is the mistake this category exists to prevent —
-    // a "500 GB" disk really is 465.7 GiB, and a converter that pretends
-    // otherwise is worse than no converter.
     units: [
       { id: "b", label: "Bit", symbol: "bit", factor: 0.125 },
       { id: "B", label: "Byte", symbol: "B", factor: 1 },
@@ -112,7 +82,6 @@ export function unitById(category: Category, id: UnitId): Unit | undefined {
   return category.units.find((u) => u.id === id);
 }
 
-/** Celsius is the pivot: every temperature pair goes through it. */
 function toCelsius(value: number, from: UnitId): number {
   if (from === "f") return (value - 32) / 1.8;
   if (from === "k") return value - 273.15;
@@ -125,12 +94,6 @@ function fromCelsius(celsius: number, to: UnitId): number {
   return celsius;
 }
 
-/**
- * Convert, or `null` when the request does not make sense (an unknown unit).
- *
- * Null rather than 0 or NaN: a converter that silently answers zero for a unit
- * it does not know is the failure mode worth designing out.
- */
 export function convert(categoryId: string, value: number, from: UnitId, to: UnitId): number | null {
   if (!Number.isFinite(value)) return null;
   const category = categoryById(categoryId);
@@ -145,14 +108,6 @@ export function convert(categoryId: string, value: number, from: UnitId, to: Uni
   return (value * a.factor) / b.factor;
 }
 
-/**
- * Show a converted number without lying about its precision.
- *
- * Floating point turns exact conversions into 1.0000000000000002; rounding to
- * 12 significant figures and trimming trailing zeros gives back the number the
- * definition actually says, while still showing a real 0.0000001 rather than
- * flattening it to zero.
- */
 export function formatResult(value: number): string {
   if (!Number.isFinite(value)) return "—";
   if (value === 0) return "0";

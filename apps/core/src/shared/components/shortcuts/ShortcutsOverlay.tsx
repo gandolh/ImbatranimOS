@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Dialog } from "../ui/Dialog";
+import { Dialog } from "@imbatranim/ui";
 import { formatKeys, groupShortcuts, isTextEntry, useShortcutStore } from "../../hooks/shortcutRegistry";
 
 const isMac = () => typeof navigator !== "undefined" && /mac/i.test(navigator.platform);

@@ -9,21 +9,12 @@ import { bytesPerSecond, parseNetDev, toSwapStats, type NetTotals, type SwapStat
 export type CpuStats = {
   percent: number;
   cores: number;
-  /**
-   * Busy percent per core, same order as `os.cpus()`.
-   *
-   * `sampleCpus()` already computed per-core samples and then threw the detail
-   * away by summing them — this exposes what was already being measured. Empty on
-   * the very first poll, which has no baseline to diff against.
-   */
   perCore: number[];
 };
 
-/** 1 / 5 / 15-minute load average, straight from `os.loadavg()`. */
 export type LoadAverage = { one: number; five: number; fifteen: number };
 
 export type NetStats = NetTotals & {
-  /** Bytes/sec since the previous poll; 0 on the first one. */
   rxPerSec: number;
   txPerSec: number;
 };
@@ -43,13 +34,6 @@ export type DiskStats = {
   percent: number;
 };
 
-/**
- * Everything the Overview shows.
- *
- * Fields were ADDED here, never renamed — the tray polls the same endpoint and a
- * rename would break it silently (`/api/system/stats` stays backward-compatible,
- * per the system monitor work's regression surface).
- */
 export type SystemStats = {
   cpu: CpuStats;
   memory: MemoryStats;
@@ -64,14 +48,6 @@ export type ProcessInfo = {
   pid: number;
   uid: number;
   name: string;
-  /**
-   * Busy percent since the previous poll, or **null when there is no baseline yet**.
-   *
-   * Nullable rather than 0 because the two are different facts and the UI must not
-   * conflate them: on the very first poll nothing is known about any process's CPU
-   * use, and printing a confident `0.0` for a busy process is a lie that
-   * self-corrects 1.5s later — long enough for the user to read it.
-   */
   cpuPercent: number | null;
   memPercent: number;
   memBytes: number;
@@ -84,55 +60,19 @@ export type AboutInfo = {
   arch: string;
   uptimeSeconds: number;
   imageVersion: string;
-  /**
-   * The pid of this backend process.
-   *
-   * Exposed so System Monitor can warn before you kill the process serving the
-   * desktop. The kill is uid-scoped, but the backend runs as that same uid — so
-   * "you are allowed to" and "you meant to" are different questions, and only the
-   * client can ask the second one. Not a secret: any process listing inside the
-   * container shows it, and the caller is already authenticated.
-   */
   serverPid: number;
 };
 
 type CpuSample = { idle: number; total: number };
 
-/** Per-pid CPU jiffies from the previous poll, for the busy-time delta. */
 type ProcSample = { at: number; jiffies: Map<number, number> };
 
-/**
- * The kernel reports per-process CPU time in clock ticks (USER_HZ). It is 100
- * on every Linux/architecture combination Node runs on in practice, and glibc
- * only exposes it via sysconf(3), which we cannot call from Node.
- */
 const CLOCK_TICKS_PER_SEC = 100;
 
-/** `rss` in /proc/<pid>/stat is a page count; pages are 4 KiB on x86_64/arm64. */
 const PAGE_SIZE_BYTES = 4096;
 
-/**
- * Minimum age of the CPU baseline before it is replaced.
- *
- * The baseline is shared by every caller, so without this a second poll
- * arriving milliseconds after the first (two open System Monitor windows, or
- * the tray stats poll racing the app) would diff over a near-zero window and
- * report 0 % for everything. Below this age we still diff against the existing
- * baseline but leave it in place, so the window stays meaningful.
- */
 const MIN_CPU_WINDOW_MS = 400;
 
-/**
- * Parses one /proc/<pid>/stat line.
- *
- * The comm field is the raw executable name: it is arbitrary, may contain
- * spaces, and may contain parentheses (`(sd-pam)`), so the only safe split is
- * on the LAST ')' — tokenising the whole line shifts every later field for
- * any process with a space in its name.
- *
- * Exported for unit tests; the /proc walk itself is environment-dependent but
- * this parser is pure.
- */
 export function parseProcStat(raw: string): { pid: number; comm: string; jiffies: number; rssPages: number } | null {
   const open = raw.indexOf("(");
   const close = raw.lastIndexOf(")");
@@ -145,8 +85,6 @@ export function parseProcStat(raw: string): { pid: number; comm: string; jiffies
     .trim()
     .split(/\s+/);
 
-  // rest[0] is field 3 (state), so documented field N lives at rest[N - 3]:
-  // utime = 14, stime = 15, rss = 24.
   const utime = Number(rest[11]);
   const stime = Number(rest[12]);
   const rssPages = Number(rest[21]);
@@ -159,36 +97,22 @@ export function parseProcStat(raw: string): { pid: number; comm: string; jiffies
 
 const ALLOWED_KILL_SIGNALS: NodeJS.Signals[] = ["SIGTERM", "SIGKILL", "SIGINT", "SIGHUP"];
 
-// Cap the process list returned per poll: the UI only renders a sorted table,
-// so returning the whole `ps` output just bloats every payload. Top-N by CPU
-// keeps the most relevant rows.
 const MAX_PROCESSES = 200;
 
-/** How many processes a poll reads between yields to the event loop. */
 const PROCESSES_PER_TURN = 256;
 
 @Injectable()
 export class SystemService {
   private readonly logger = new Logger(SystemService.name);
 
-  /**
-   * Optional so the existing specs, which construct this directly, keep working
-   * without a logger — reporting system stats must not depend on auditing.
-   */
   constructor(@Optional() private readonly logs?: LogService) {}
 
-  // Small CPU-delta cache: each stats() call samples os.cpus() once and
-  // diffs against the previous call's sample, instead of blocking the
-  // request with an internal setTimeout. Cheap and stateless per-request.
   private lastCpuSample: CpuSample[] | null = null;
   private lastCpuPercent = 0;
   private lastPerCore: number[] = [];
 
-  // Previous per-pid CPU jiffies, so getProcesses() can report busy time
-  // between polls rather than a since-boot average.
   private lastProcSample: ProcSample | null = null;
 
-  /** Previous cumulative network counters, for the per-second rate. */
   private lastNetSample: { at: number; totals: NetTotals } | null = null;
   private lastNetRate = { rxPerSec: 0, txPerSec: 0 };
 
@@ -212,28 +136,15 @@ export class SystemService {
 
   private getLoadAverage(): LoadAverage {
     const [one, five, fifteen] = os.loadavg();
-    // Rounded to two decimals to match what `uptime` prints; the raw floats carry
-    // more precision than the number means.
     const round = (n: number) => (Number.isFinite(n) ? Math.round(n * 100) / 100 : 0);
     return { one: round(one), five: round(five), fifteen: round(fifteen) };
   }
 
-  /**
-   * Cumulative network counters plus a per-second rate.
-   *
-   * The baseline-age guard mirrors the CPU delta's: the sample is shared by every
-   * caller, so a second poll arriving milliseconds after the first (two System
-   * Monitor windows, or the tray racing the app) would divide a tiny byte delta by a
-   * near-zero window and report an absurd rate. Below the threshold the last
-   * computed rate is reused and the baseline is left in place.
-   */
   private async getNetStats(): Promise<NetStats> {
     let totals: NetTotals = { rxBytes: 0, txBytes: 0 };
     try {
       totals = parseNetDev(await fsp.readFile("/proc/net/dev", "utf8"));
     } catch (err) {
-      // No /proc/net/dev (non-Linux dev machine): report zeros rather than failing
-      // the whole stats call, which would blank the entire Overview.
       this.logger.warn(`/proc/net/dev unavailable: ${(err as Error).message}`);
       return { ...totals, ...this.lastNetRate };
     }
@@ -270,8 +181,6 @@ export class SystemService {
         const tickDelta = samples[i].total - this.lastCpuSample[i].total;
         totalIdle += idleDelta;
         totalTick += tickDelta;
-        // Per-core comes free from the sample that was already being taken; the
-        // old code summed it and discarded the detail.
         next.push(tickDelta <= 0 ? 0 : Math.round(((tickDelta - idleDelta) / tickDelta) * 1000) / 10);
       }
       percent = totalTick <= 0 ? this.lastCpuPercent : Math.round(((totalTick - totalIdle) / totalTick) * 1000) / 10;
@@ -291,12 +200,6 @@ export class SystemService {
     });
   }
 
-  /**
-   * Memory AND swap from one read.
-   *
-   * Both come out of `/proc/meminfo`, so reading it twice would be two syscalls and
-   * two chances for the halves to disagree about the same instant.
-   */
   private async getMemoryStats(): Promise<{
     memory: MemoryStats;
     swap: SwapStats;
@@ -309,12 +212,9 @@ export class SystemService {
         if (m) kv[m[1]] = Number(m[2]) * 1024;
       }
       const totalBytes = kv.MemTotal ?? os.totalmem();
-      // MemAvailable accounts for reclaimable cache/buffers, unlike freemem().
       const availableBytes = kv.MemAvailable ?? os.freemem();
       return {
         memory: this.toMemoryStats(totalBytes, availableBytes),
-        // Absent on a container with no swap — `toSwapStats` reports zeros rather
-        // than dividing by a zero total.
         swap: toSwapStats(kv.SwapTotal ?? 0, kv.SwapFree ?? 0),
       };
     } catch (err) {
@@ -337,8 +237,6 @@ export class SystemService {
     try {
       const stats = await fsp.statfs(target);
       const totalBytes = stats.blocks * stats.bsize;
-      // bavail (not bfree) is what's actually usable by an unprivileged
-      // user, matching what `df` reports for a non-root caller.
       const freeBytes = stats.bavail * stats.bsize;
       const usedBytes = Math.max(totalBytes - freeBytes, 0);
       const percent = totalBytes === 0 ? 0 : Math.round((usedBytes / totalBytes) * 1000) / 10;
@@ -355,21 +253,6 @@ export class SystemService {
     }
   }
 
-  /**
-   * Reads the process table straight from /proc.
-   *
-   * This used to shell out to `ps -eo pid,ruid,pcpu,pmem,rss,comm
-   * --no-headers`, which is procps syntax. The shipped image is Alpine, whose
-   * `ps` is busybox: it takes short options only (no `--no-headers`), has no
-   * `ruid` or `pmem` column, and has `pcpu` compiled out entirely. So the call
-   * always threw in production, the catch below swallowed it, and System
-   * Monitor showed an empty table while looking merely idle. It worked in
-   * development only because a glibc host has GNU procps.
-   *
-   * Reading /proc has no such split: it is the same interface `ps` itself
-   * reads, it needs no binary in the image, and it is what the rest of this
-   * service already does (see getProcessUid).
-   */
   async getProcesses(): Promise<ProcessInfo[]> {
     try {
       const entries = readdirSync("/proc");
@@ -384,16 +267,12 @@ export class SystemService {
       const totalMem = os.totalmem();
       const jiffiesNow = new Map<number, number>();
 
-      // Read synchronously, a batch at a time: /proc is in memory, and two awaited calls per process were two trips
-      // through the thread pool each, 14.8 ms of CPU a poll for 82 processes (2026-11-24).
       const rows: ProcessInfo[] = [];
       for (const [i, pid] of pids.entries()) {
         if (i > 0 && i % PROCESSES_PER_TURN === 0) await new Promise<void>((done) => setImmediate(done));
         let raw: string;
         let uid: number;
         try {
-          // A process can exit between readdir and these reads; that is
-          // normal, not an error — skip it.
           raw = readFileSync(`/proc/${pid}/stat`, "utf8");
           uid = statSync(`/proc/${pid}`).uid;
         } catch {
@@ -404,9 +283,6 @@ export class SystemService {
         if (!stat) continue;
         jiffiesNow.set(pid, stat.jiffies);
 
-        // Busy time since the previous poll. With no baseline — the first poll,
-        // or a process that appeared since the last one — this is genuinely
-        // UNKNOWN, so it is null and the UI renders an em dash.
         const before = previous?.jiffies.get(pid);
         const cpuPercent =
           before !== undefined && elapsedSec > 0
@@ -424,21 +300,13 @@ export class SystemService {
         });
       }
 
-      // Only advance the baseline once it is old enough to give the next
-      // caller a usable window (see MIN_CPU_WINDOW_MS).
       if (!previous || now - previous.at >= MIN_CPU_WINDOW_MS) {
         this.lastProcSample = { at: now, jiffies: jiffiesNow };
       }
 
-      return (
-        rows
-          // Memory is the tie-break so the very first poll, where every cpuPercent
-          // is still unknown, is ordered by something meaningful. `?? -1` keeps a
-          // null out of the subtraction — NaN there would make the sort order
-          // depend on the input order and on the engine's sort implementation.
-          .sort((a, b) => (b.cpuPercent ?? -1) - (a.cpuPercent ?? -1) || b.memBytes - a.memBytes)
-          .slice(0, MAX_PROCESSES)
-      );
+      return rows
+        .sort((a, b) => (b.cpuPercent ?? -1) - (a.cpuPercent ?? -1) || b.memBytes - a.memBytes)
+        .slice(0, MAX_PROCESSES);
     } catch (err) {
       this.logger.error(`reading /proc failed: ${(err as Error).message}`);
       return [];
@@ -466,8 +334,6 @@ export class SystemService {
       throw new ForbiddenException(`Refusing to signal pid ${pid}: owned by a different user`);
     }
 
-    // The name is read BEFORE the signal: afterwards /proc/<pid> may be gone,
-    // and "killed pid 4127" is a worse record than "killed node".
     const name = await this.processName(pid);
 
     try {
@@ -486,9 +352,6 @@ export class SystemService {
     return { pid, signaled: true };
   }
 
-  // Reads the real UID of `pid` from /proc/<pid>/status. Exposed (not
-  // private) so unit tests can stub it directly when exercising the
-  // ownership-scoping logic in killProcess().
   async getProcessUid(pid: number): Promise<number> {
     let raw: string;
     try {
@@ -496,7 +359,6 @@ export class SystemService {
     } catch {
       throw new NotFoundException(`No such process: ${pid}`);
     }
-    // Uid line: "Uid:\t<real>\t<effective>\t<saved>\t<fs>"
     const match = raw.match(/^Uid:\s+(\d+)/m);
     if (!match) {
       throw new NotFoundException(`Could not determine owner for pid ${pid}`);
@@ -504,7 +366,6 @@ export class SystemService {
     return Number(match[1]);
   }
 
-  /** `Name:` from /proc/<pid>/status, for a log line a human can read. */
   private async processName(pid: number): Promise<string> {
     try {
       const raw = await fsp.readFile(`/proc/${pid}/status`, "utf8");

@@ -140,7 +140,6 @@ export function UpdatesSettings() {
     queryKey: ["linux-apps", "updates"],
     queryFn: async () => (await api.get<Updates>("/linux-apps/updates")).data,
   });
-  // The job poll feeds only this window, so it stops while the window is hidden.
   const visible = useWindowVisible();
   const job = useQuery({
     queryKey: ["linux-apps", "job"],
@@ -152,8 +151,6 @@ export function UpdatesSettings() {
   useRefetchOnShow(visible, running, job.refetch);
   const ours = !!job.data && UPDATE_ACTIONS.has(job.data.action);
 
-  // When one of ours ends: the offers change, and after a move so do the
-  // installed list, the package list, Start's entries and the disk.
   const lastJob = useRef<{ id: number; state: string } | null>(null);
   useEffect(() => {
     const j = job.data;
@@ -230,7 +227,6 @@ export function UpdatesSettings() {
         itself updates with a new image.
       </p>
 
-      {/* The machine's state, Windows Update style. */}
       <div className="rounded-control border-outline-variant bg-surface-container-low flex items-center gap-4 border p-4">
         {running && ours ? (
           <RefreshCw size={28} strokeWidth={1.5} className="text-primary shrink-0 motion-safe:animate-spin" />

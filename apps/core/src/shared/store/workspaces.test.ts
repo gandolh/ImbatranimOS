@@ -9,16 +9,6 @@ import {
   type WorkspaceId,
 } from "./windowStore";
 
-/**
- * Workspaces — virtual desktops.
- *
- * The invariant these exist to hold is the brief's hardest one: **no window can
- * become unreachable.** Everything else — filtering, pips, shortcuts — is a view
- * over state, and a view can be wrong without losing anything. A window with no
- * reachable workspace is data loss with a UI.
- */
-
-// The store touches `window.innerWidth` and sessionStorage; jsdom provides both.
 const open = (appId: string): string =>
   useWindowStore.getState().openWindow(appId, appId, { width: 400, height: 300 }, { width: 200, height: 150 });
 
@@ -99,8 +89,6 @@ describe("switching", () => {
         .getWorkspaceWindows(1)
         .map((w) => w.appId),
     ).toEqual(["a"]);
-    // getOrderedWindows still means EVERY window — the palette and the add-on
-    // manager depend on that meaning.
     expect(state().getOrderedWindows()).toHaveLength(3);
   });
 
@@ -175,7 +163,6 @@ describe("focus never points at something invisible", () => {
     open("b");
     expect(state().activeWorkspace).toBe(2);
 
-    // This is the path a notification click and `openApp` both take.
     state().focusWindow(other);
     expect(state().activeWorkspace).toBe(1);
   });
@@ -207,8 +194,6 @@ describe("persistence", () => {
     const restored = state().windows;
     expect(restored.find((w) => w.appId === "a")?.workspaceId).toBe(1);
     expect(restored.find((w) => w.appId === "b")?.workspaceId).toBe(3);
-    // …and lands you back where you were, rather than on an empty desktop that
-    // reads as "everything is gone".
     expect(state().activeWorkspace).toBe(3);
   });
 
@@ -253,7 +238,6 @@ describe("persistence", () => {
 
     const w = state().windows[0];
     expect(w.workspaceId).toBeLessThanOrEqual(WORKSPACE_COUNT);
-    // Reachable: the workspace it landed on is the one now on screen.
     expect(state().getWorkspaceWindows()).toHaveLength(1);
   });
 });

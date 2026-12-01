@@ -28,7 +28,6 @@ const paint = (p: Pixels, r: Rect, v: number) => {
 const same = (a: Pixels, b: Pixels) =>
   a.width === b.width && a.height === b.height && a.data.every((v, i) => v === b.data[i]);
 
-/** A canvas and its undo stack, run the way Paint runs them. */
 function canvasWithUndo(start: Pixels) {
   let canvas = start;
   let stack: UndoStack<Patch> = createUndoStack(30);
@@ -93,7 +92,6 @@ describe("undo by patches", () => {
     record();
     c.edit((p) => (paint(p, { x: 1, y: 1, width: 3, height: 3 }, 7), p));
     record();
-    // An edit that changes nothing is no step.
     c.edit((p) => p);
     expect(c.stack.past).toHaveLength(5);
 

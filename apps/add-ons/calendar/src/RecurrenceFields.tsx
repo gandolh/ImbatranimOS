@@ -17,13 +17,6 @@ const END_OPTIONS = [
   { value: "count", label: "After a number of times" },
 ];
 
-/**
- * The repeat section of the event dialog.
- *
- * A separate component because the dialog was already long, and because the
- * weekday row only exists for weekly rules — that conditional reads far better
- * next to the fields it belongs to than inline in a 250-line form.
- */
 export function RecurrenceFields({
   draft,
   onChange,
@@ -130,8 +123,6 @@ export function RecurrenceFields({
             </div>
           )}
 
-          {/* Says in words what the fields add up to — the one place a rule can be
-              checked before saving it. */}
           <p className="text-on-surface-variant text-tiny">{describeRule(rule)}</p>
         </>
       )}

@@ -9,14 +9,10 @@ const { focusIntoWindowSoon, openApp } = vi.hoisted(() => ({
 }));
 vi.mock("../window/focusIntoWindow", () => ({ focusIntoWindowSoon }));
 vi.mock("../../intents/openApp", () => ({ openApp }));
-// The registry is the composition root (every add-on); the taskbar needs it
-// only for icons.
 vi.mock("../../registry/registry", () => ({ APP_REGISTRY: [] }));
 vi.mock("./Tray", () => ({ Tray: () => null }));
 vi.mock("./WorkspacePips", () => ({ WorkspacePips: () => null }));
 vi.mock("../brand/Logo", () => ({ Logo: () => null }));
-// Start renders one item that launches 'notepad', which is enough to drive
-// the taskbar's launch path.
 vi.mock("./StartMenu", () => ({
   StartMenu: ({ onOpenApp }: { onOpenApp: (appId: string) => void }) => (
     <button onClick={() => onOpenApp("notepad")}>Start: Notepad</button>
@@ -26,11 +22,6 @@ vi.mock("./StartMenu", () => ({
 import { useWindowStore, type WindowInstance } from "../../store/windowStore";
 import { Taskbar } from "./Taskbar";
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-
-/**
- * Raising a window from its task button moves the keyboard into it;
- * minimising the focused one leaves the keyboard on the button.
- */
 
 function win(id: string, z: number, over: Partial<WindowInstance> = {}): WindowInstance {
   return {
@@ -107,11 +98,8 @@ describe("Taskbar activation", () => {
   });
 
   it("launches from Start through openApp, which moves the keyboard itself", async () => {
-    // openApp gives a window it raises the keyboard (openAppKeyboard.test.tsx);
-    // the taskbar adds no second move of its own.
     openApp.mockReturnValue("a");
     click("Start");
-    // Start's menu is its own chunk: it renders once that has loaded.
     await act(async () => {
       for (let i = 0; i < 5; i++) await new Promise((r) => setTimeout(r, 0));
     });

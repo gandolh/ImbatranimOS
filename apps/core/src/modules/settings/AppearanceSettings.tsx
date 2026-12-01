@@ -1,7 +1,7 @@
 import { useId, type CSSProperties, type ReactNode } from "react";
 import { Check, Image, Monitor, Moon, Sun } from "lucide-react";
 import { Radio, RadioGroup } from "@imbatranim/ui";
-import { cn } from "../../lib/cn";
+import { cn } from "@imbatranim/ui";
 import {
   ACCENT_PRESETS,
   THEME_IDS,
@@ -24,13 +24,8 @@ const MODES: { id: ModePreference; name: string; icon: typeof Moon }[] = [
 const FOCUS_RING =
   "focus-visible:ring-primary focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-surface-container-low outline-none";
 
-/** An unchosen Mode or Accent option: on surface-container, bordered at 3:1 (2026-11-13). */
 const OPTION = "border-outline bg-surface-container text-on-surface hover:bg-surface-container-high";
 
-/**
- * A card's edge, drawn in an overlay above its preview so the preview never
- * hides it; the chosen card's is a 2 px ring in the strong accent.
- */
 function cardEdge(chosen: boolean): string {
   return cn(
     "after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] after:ring-inset",
@@ -151,13 +146,6 @@ export function AppearanceSettings() {
   );
 }
 
-/**
- * A theme's preview: a small desktop drawn with that theme's own values in the
- * current mode. The drawing sits under its own `data-os-theme`/`data-theme`,
- * which the token blocks in index.css match on any element, and carries the
- * theme's saved accent; the frame, ring and badge around it are the current
- * theme's.
- */
 function ThemeCard({ id, chosen }: { id: ThemeId; chosen: boolean }) {
   const mode = useAppearanceStore((s) => s.mode);
   const accentId = useAppearanceStore((s) => s.accents[id]);
@@ -248,7 +236,6 @@ function ChosenBadge() {
   );
 }
 
-/** A labelled radio group: Tab reaches the chosen option, and the arrow keys move and choose. */
 function Group<Value extends string>({
   label,
   className,
@@ -278,10 +265,6 @@ function Group<Value extends string>({
   );
 }
 
-/**
- * One option of a Group. The caller draws the chosen look; the group owns which
- * one is chosen.
- */
 function Option({
   value,
   className,

@@ -17,17 +17,10 @@ function normalize(d: NonNullable<DragState>): Selection {
   };
 }
 
-/**
- * Full-viewport capture overlay (flameshot-style): dims the whole desktop,
- * including the taskbar, and lets the user drag a region or press Enter for the
- * full screen. Tagged `data-snip-overlay` so the rasterizer filters it — and
- * the dim it paints — out of the actual shot.
- */
 export function CaptureOverlay({ onSelect, onCancel }: Props) {
   const [drag, setDrag] = useState<DragState>(null);
   const [cursor, setCursor] = useState<{ x: number; y: number }>({ x: -1, y: -1 });
   const draggingRef = useRef(false);
-  // Mirrors `drag` so pointerup can read it in the handler body, not inside a state updater.
   const dragRef = useRef<DragState>(null);
 
   useEffect(() => {
@@ -65,13 +58,11 @@ export function CaptureOverlay({ onSelect, onCancel }: Props) {
     const d = dragRef.current;
     if (!d) return;
     const picked = normalize(d);
-    // Ignore stray clicks / tiny drags — keep the overlay up for a real drag.
     if (picked.width < 6 || picked.height < 6) {
       dragRef.current = null;
       setDrag(null);
       return;
     }
-    // Called here, in the pointerup task, so the clipboard write rides the user's click.
     onSelect(picked);
   }
 
@@ -93,7 +84,6 @@ export function CaptureOverlay({ onSelect, onCancel }: Props) {
         fontFamily: "var(--font-ui)",
       }}
     >
-      {/* Dim: a full sheet when idle; a box-shadow "hole" once a region exists. */}
       {sel ? (
         <div
           style={{
@@ -110,7 +100,6 @@ export function CaptureOverlay({ onSelect, onCancel }: Props) {
         <div style={{ position: "absolute", inset: 0, background: "rgba(0,0,0,0.5)" }} />
       )}
 
-      {/* Crosshair guide lines while idle (before a drag starts). */}
       {!sel && cursor.x >= 0 && (
         <>
           <div
@@ -136,7 +125,6 @@ export function CaptureOverlay({ onSelect, onCancel }: Props) {
         </>
       )}
 
-      {/* Dimensions badge */}
       {sel && (sel.width > 0 || sel.height > 0) && (
         <div
           style={{
@@ -146,8 +134,6 @@ export function CaptureOverlay({ onSelect, onCancel }: Props) {
             padding: "2px 6px",
             fontSize: 11,
             fontWeight: 600,
-            // The accent's own ink: white in light, a dark ink on dark's
-            // lighter accents, where white is about 3.4:1 (2026-11-19).
             color: "var(--accent-on, #fff)",
             background: "var(--accent, #c0263a)",
             fontVariantNumeric: "tabular-nums",
@@ -157,7 +143,6 @@ export function CaptureOverlay({ onSelect, onCancel }: Props) {
         </div>
       )}
 
-      {/* Instructions */}
       <div
         style={{
           position: "absolute",

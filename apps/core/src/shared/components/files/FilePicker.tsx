@@ -2,11 +2,11 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowUp, File as FileIcon, Folder, HardDrive, History } from "lucide-react";
 import { api } from "../../../lib/axios";
 import { useRecentFilesQuery } from "../../../lib/recentFiles";
-import { Button } from "../ui/Button";
-import { Checkbox } from "../ui/Checkbox";
-import { ScrollArea } from "../ui/ScrollArea";
-import { useConfirm } from "../ui/ConfirmDialog";
-import { cn } from "../../../lib/cn";
+import { Button } from "@imbatranim/ui";
+import { Checkbox } from "@imbatranim/ui";
+import { ScrollArea } from "@imbatranim/ui";
+import { useConfirm } from "@imbatranim/ui";
+import { cn } from "@imbatranim/ui";
 
 export type PickerEntry = {
   name: string;
@@ -23,7 +23,6 @@ const ROOTS = [
 
 type Start = { root: string; dir: string; entries: PickerEntry[] };
 
-/** A folder's listing from the authed `/files` endpoint, or null when it refuses. */
 async function listFolder(root: string, path: string): Promise<PickerEntry[] | null> {
   try {
     const res = await api.get<PickerEntry[]>("/files", { params: { root, path } });
@@ -33,13 +32,6 @@ async function listFolder(root: string, path: string): Promise<PickerEntry[] | n
   }
 }
 
-/**
- * Where a `startIn` opens: the folder it names, or the folder holding the file
- * it names. Null when it names nothing the dialog could reach by walking (a
- * root it doesn't offer, `..`, a path the backend's jail refuses, a folder
- * that is gone); the dialog then opens at the home root. The check is the
- * same listing the dialog browses with, so the jail stays the backend's.
- */
 async function resolveStart(start: { root: string; path: string }): Promise<Start | null> {
   if (!ROOTS.some((r) => r.id === start.root)) return null;
   const parts = start.path.split("/").filter((p) => p !== "" && p !== ".");
@@ -88,31 +80,19 @@ export function FilePicker({
 }) {
   const [root, setRoot] = useState("home");
   const [dir, setDir] = useState("");
-  // A start is resolved once, before the first listing, so the dialog doesn't
-  // flash the home root on its way to the folder.
   const [starting, setStarting] = useState(Boolean(startIn));
-  // The start's listing, already fetched: the listing effect skips that one fetch.
   const preloaded = useRef<string | null>(null);
   const [showAll, setShowAll] = useState(false);
   const [name, setName] = useState(suggestedName ?? "");
-  // Recent tab — open mode only: picking a recent in save mode
-  // would be a disguised overwrite, and in directory mode it is meaningless.
   const [showRecent, setShowRecent] = useState(false);
   const { data: recentFiles } = useRecentFilesQuery();
   const recent = useMemo(() => {
-    // A folder (a repository Git GUI worked in) is no file to pick.
     const all = (recentFiles ?? []).filter((f) => f.kind !== "folder");
     if (!extensions || extensions.length === 0 || showAll) return all;
     return all.filter((f) => extensions.includes(f.path.split(".").pop()?.toLowerCase() ?? ""));
   }, [recentFiles, extensions, showAll]);
-  // Save-mode overwrite confirmation (T1-3).
   const { confirm, confirmDialog } = useConfirm();
 
-  // One piece of state tagged with the location it belongs to, rather than
-  // separate entries/loading/error flags. `loading` is then derived, so the
-  // effect never calls setState synchronously, and a slow response for a
-  // folder the user has already navigated away from cannot overwrite the
-  // current listing.
   const location = `${root}::${dir}`;
   const [loaded, setLoaded] = useState<{
     location: string;
@@ -176,8 +156,6 @@ export function FilePicker({
 
   const goUp = () => setDir((d) => d.split("/").slice(0, -1).join("/"));
 
-  // Save mode: guard an overwrite. Without this, saving over an existing file
-  // (and the click-to-fill that pre-populates an existing name) silently clobbered it.
   async function handleSave() {
     const trimmed = name.trim();
     if (!trimmed) return;
@@ -287,9 +265,6 @@ export function FilePicker({
               <button
                 key={e.path}
                 type="button"
-                // In directory mode a file is context, not a target: showing it
-                // greyed out is more honest than hiding it, since "is my file
-                // already in here?" is exactly what the user is checking.
                 disabled={mode === "directory" && e.type === "file"}
                 className={cn(
                   "border-outline-variant flex w-full items-center gap-2 border-b px-2 py-1 text-left",

@@ -17,7 +17,6 @@ describe("AuditExceptionFilter — what reaches the log", () => {
   beforeEach(() => {
     record = jest.fn();
     filter = new AuditExceptionFilter({ record } as unknown as LogService);
-    // Only what is logged is under test, not Nest's reply.
     jest.spyOn(BaseExceptionFilter.prototype, "catch").mockImplementation(() => undefined);
   });
 

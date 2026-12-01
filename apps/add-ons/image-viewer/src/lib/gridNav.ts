@@ -1,11 +1,5 @@
-/** A tile's top-left corner on screen, as `offsetTop` / `offsetLeft` give it. */
 export type Cell = { top: number; left: number };
 
-/**
- * The tile above (`-1`) or below (`1`) tile `i`: in the nearest other row, the
- * one whose left edge is closest. Rows are told apart by `top`, so the move
- * crosses a day heading as well. No row that way leaves `i` where it is.
- */
 export function verticalTarget(cells: readonly Cell[], i: number, dir: 1 | -1): number {
   const from = cells[i];
   if (!from) return i;

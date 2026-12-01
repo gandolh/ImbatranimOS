@@ -1,10 +1,9 @@
 import { useRef } from "react";
 import { Popover, Slider, Toggle } from "@imbatranim/ui";
 import { Volume, Volume1, Volume2, VolumeX } from "lucide-react";
-import { cn } from "../../../lib/cn";
+import { cn } from "@imbatranim/ui";
 import { useSoundStore } from "../../store/soundStore";
 
-/** A speaker that says muted, silent, or roughly how loud. */
 function SpeakerIcon({ volume, muted, size }: { volume: number; muted: boolean; size: number }) {
   const props = { size, strokeWidth: 1.75, "aria-hidden": true };
   if (muted) return <VolumeX {...props} data-speaker="muted" />;

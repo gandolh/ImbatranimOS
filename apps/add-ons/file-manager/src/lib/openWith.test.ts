@@ -1,15 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { openAppLabel, resolveOpenApp, type Associations } from "./openWith";
 
-/**
- * Since the system-handle seam this adapter resolves against the HANDLE's association slice,
- * not core's registry — an app test cannot reach the OS, which is the seam
- * working as designed. The registry's real table (the text fallback, the
- * office formats Office's apps took over) is pinned in core's associations.test.ts; what
- * this file owns is the ADAPTER's contract: null for a refused resolution, the
- * label shapes the menu shows. The fake below implements the protocol slice
- * with the registry's real shape.
- */
 const NAMES: Record<string, string> = {
   "office-pdf": "PDF",
   "office-docs": "Docs",
@@ -54,29 +45,15 @@ const assoc: Associations = {
   setDefault: () => undefined,
 };
 
-/**
- * The routing table had no tests, which is how `.pdf` came to point at the
- * 340-line viewer while the 3886-line suite sat unreachable. These
- * pin the decisions that are easy to flip by accident and hard to notice.
- *
- * Since default apps and Open with the table itself lives in core, derived from each app's own
- * `opens`; this file is a thin adapter over it. These stay because they assert
- * the *file manager's* contract — the labels its menu shows and the behaviour its
- * double-click depends on — from the outside.
- */
 describe("resolveOpenApp", () => {
   it("sends .pdf to Office's PDF", () => {
-    // norPDF and PDF Viewer became one app in imbatranim-office.
     expect(resolveOpenApp(assoc, "home", "report.pdf")).toBe("office-pdf");
   });
 
   it("routes the office formats to their editors", () => {
-    // Docs is Office's since the built-in retirement.
     expect(resolveOpenApp(assoc, "home", "a.docx")).toBe("office-docs");
-    // Sheets is Office's since the retire built in sheets work.
     expect(resolveOpenApp(assoc, "home", "a.xlsx")).toBe("office-sheets");
     expect(resolveOpenApp(assoc, "home", "a.csv")).toBe("office-sheets");
-    // Slides is Office's since the retire built in slides work.
     expect(resolveOpenApp(assoc, "home", "a.pptx")).toBe("office-slides");
   });
 
@@ -86,10 +63,6 @@ describe("resolveOpenApp", () => {
   });
 
   it("opens .txt and .log in Notepad from ANY root", () => {
-    // FLIPPED by the one-filesystem notepad. This test previously asserted that `home/notes.txt`
-    // resolved to null — double-clicking a text file in your own home directory
-    // opened nothing at all, because Notepad could only read the `notes` root.
-    // Notepad is root-aware now, so the `onlyRoots` gate is gone.
     expect(resolveOpenApp(assoc, "notes", "notes.txt")).toBe("notepad");
     expect(resolveOpenApp(assoc, "home", "notes.txt")).toBe("notepad");
     expect(resolveOpenApp(assoc, "home", "server.log")).toBe("notepad");
@@ -101,18 +74,12 @@ describe("resolveOpenApp", () => {
   });
 
   it("FLIPPED by Open with: a text-ish unmapped file no longer dead-ends", () => {
-    // This test used to assert `null` for both of these, and the caller then did
-    // nothing at all — double-clicking a `Makefile` was a dead click, which is
-    // the single most "broken OS" thing the file manager did. Text-ish files now
-    // fall back to the code editor.
     expect(resolveOpenApp(assoc, "home", "Makefile")).toBe("code-editor");
     expect(resolveOpenApp(assoc, "home", "nginx.conf")).toBe("code-editor");
     expect(resolveOpenApp(assoc, "home", ".env")).toBe("code-editor");
   });
 
   it("still returns null for an unknown BINARY, which is the honest answer", () => {
-    // …and the caller now opens the "Open with" chooser rather than swallowing
-    // the click. Guessing an app that cannot read the bytes is worse than asking.
     expect(resolveOpenApp(assoc, "home", "archive.dmg")).toBeNull();
     expect(resolveOpenApp(assoc, "home", "firmware.bin")).toBeNull();
   });
@@ -124,10 +91,6 @@ describe("openAppLabel", () => {
   });
 
   it("has a label for every app the map can resolve to", () => {
-    // A resolved app with no label is a context-menu item reading "Open in
-    // undefined" — cheap to prevent, invisible until a user hits it.
-    // Every extension in the map, from a root where its rule applies — so a
-    // root-scoped entry is exercised rather than skipped.
     const samples: [string, string][] = [
       ["home", "a.pdf"],
       ["home", "a.docx"],

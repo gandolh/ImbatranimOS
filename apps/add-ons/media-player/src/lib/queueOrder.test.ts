@@ -24,14 +24,11 @@ describe("advance", () => {
   });
 
   it("still moves when repeat-one and the user presses Next", () => {
-    // A repeat mode that disables the Next button is a bug, not a feature.
     expect(advance(queue, "b.mp3", 1, "one", "manual")).toBe("c.mp3");
     expect(advance(queue, "b.mp3", -1, "one", "manual")).toBe("a.mp3");
   });
 
   it("starts from an end when the current track is not in the queue", () => {
-    // Happens for real: the folder was re-listed and the file is gone, or nothing has been
-    // selected yet. Returning null here would make the buttons dead.
     expect(advance(queue, "gone.mp3", 1, "off")).toBe("a.mp3");
     expect(advance(queue, null, -1, "off")).toBe("c.mp3");
   });
@@ -64,8 +61,6 @@ describe("shuffledOrder", () => {
   });
 
   it("depends only on the paths and the seed", () => {
-    // Not on the playing track: an earlier version pinned it to the front, which re-derived
-    // the order on every track change and made Next revisit tracks (measured: b, c, b).
     const many = Array.from({ length: 12 }, (_, i) => `t${i}.mp3`);
     const order = shuffledOrder(many, 4);
     expect(shuffledOrder(many, 4)).toEqual(order);

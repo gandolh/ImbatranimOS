@@ -69,7 +69,6 @@ describe("FileGrants", () => {
     expect(grants.covers(docs, "read", `${DATA}/notes/secret.txt`)).toBe(false);
     expect(grants.covers(docs, "delete", `${DATA}/notes`)).toBe(false);
 
-    // Its own folder is not another app's.
     modes.create(docs, `${DATA}/office-docs`, "directory");
     expect(grants.covers(docs, "list", `${DATA}/office-docs`)).toBe(true);
 
@@ -135,7 +134,6 @@ describe("FileGrants", () => {
     expect(grants.covers(docs, "delete", assets)).toBe(false);
     expect(grants.covers(docs, "write", assets)).toBe(false);
     expect(grants.covers(docs, "read", assets)).toBe(false);
-    // Nothing deeper, and nothing beside it.
     expect(grants.covers(docs, "create", `${assets}/a/b.png`)).toBe(false);
     expect(grants.covers(docs, "read", `${assets}/a/b.png`)).toBe(false);
     expect(grants.covers(docs, "list", `${assets}/a`)).toBe(false);

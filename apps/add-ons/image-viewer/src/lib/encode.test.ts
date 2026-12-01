@@ -24,8 +24,6 @@ describe("canSaveInPlace", () => {
   });
 
   it("refuses formats where a re-encode would change what the file is", () => {
-    // Losing a GIF's animation without saying so is the same class of defect as
-    // losing a chart on a spreadsheet save.
     for (const p of ["a.svg", "a.gif", "a.ico", "a.bmp", "a.avif"]) {
       expect(canSaveInPlace(p), p).toBe(false);
     }
@@ -79,8 +77,6 @@ describe("rotatedCanvasSize", () => {
 
 describe("extension handling", () => {
   it("does not treat a dotless name as its own extension", () => {
-    // `'png'.split('.').pop()` is `'png'`, so a file literally called `png`
-    // would have been saved over as a PNG.
     expect(canSaveInPlace("png")).toBe(false);
     expect(canSaveInPlace("Pictures/jpeg")).toBe(false);
     expect(encodeMime("png")).toBe("image/png");
@@ -91,7 +87,6 @@ describe("extension handling", () => {
   });
 
   it("reads the extension from the basename, not the directory", () => {
-    // A folder with a dot in it must not decide the format.
     expect(canSaveInPlace("my.photos/holiday.png")).toBe(true);
     expect(canSaveInPlace("my.png/notes")).toBe(false);
   });

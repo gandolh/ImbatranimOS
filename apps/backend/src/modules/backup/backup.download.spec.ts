@@ -16,9 +16,7 @@ import type { DataMovesService } from "../app-data/data-moves.service";
 import { BackupService } from "./backup.service";
 import { BackupController } from "./backup.controller";
 
-/** Every child the service spawns, so the test can see tar's fate. */
 const children: ChildProcess[] = [];
-// Builtin exports cannot be spied on in Node 24; wrap `spawn` instead.
 jest.mock("child_process", () => {
   const actual = jest.requireActual<typeof import("child_process")>("child_process");
   return {
@@ -31,13 +29,6 @@ jest.mock("child_process", () => {
   };
 });
 
-/**
- * The backup download abort frees the slot work — a download the client abandons must free the backup slot.
- *
- * Real HTTP, real `tar`, real SQLite. The home holds 8 MB of incompressible
- * bytes so tar is still writing when the client leaves: with `.pipe()` it then
- * blocked on a full pipe forever and every later backup answered 409.
- */
 describe("BackupController.download — an interrupted download", () => {
   let home: string;
   let db: DbService;
@@ -97,7 +88,6 @@ describe("BackupController.download — an interrupted download", () => {
     await fs.rm(home, { recursive: true, force: true });
   });
 
-  /** GET the backup and return its status and full body length. */
   const download = () =>
     new Promise<{ status: number; bytes: number }>((resolve, reject) => {
       http
@@ -114,7 +104,6 @@ describe("BackupController.download — an interrupted download", () => {
     await new Promise<void>((resolve, reject) => {
       const req = http.get(`http://127.0.0.1:${port}/`, (res) => {
         res.once("data", () => {
-          // The first chunk is in: the client goes away mid-download.
           req.destroy();
           resolve();
         });

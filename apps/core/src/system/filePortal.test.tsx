@@ -4,16 +4,6 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { FileChoice, PickSaveOptions } from "@imbatranim/ui";
 
-/**
- * `startIn` on the file dialogs: Open and Save as open in the folder an app
- * names (or the folder holding a file it names), and anything the user
- * couldn't reach by walking the dialog opens at the home root, as before.
- *
- * The real handle, portal and picker; only the `/files` listing is fake. It
- * answers for the folders below and refuses everything else, the way the
- * backend's jail refuses a path outside a root or one that doesn't exist.
- */
-
 type Entry = {
   name: string;
   path: string;
@@ -60,8 +50,6 @@ Element.prototype.getAnimations ??= () => [];
 let container: HTMLDivElement;
 let root: Root;
 
-// The picker is a chunk the first dialog loads; loaded here once, the dialog
-// draws it a tick after it opens, as it does in the browser after the first.
 beforeAll(async () => {
   await import("../shared/components/files/FilePicker");
 });
@@ -75,7 +63,6 @@ beforeEach(() => {
 });
 
 afterEach(async () => {
-  // The portal's queue outlives a test: cancel what is still open, as Escape does.
   for (let i = 0; i < 10 && document.querySelector('[role="dialog"]'); i++) {
     act(() => {
       document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
@@ -91,7 +78,6 @@ const settle = () =>
     for (let i = 0; i < 5; i++) await new Promise((r) => setTimeout(r, 0));
   });
 
-/** Opens Save as through the handle and waits for the dialog to settle. */
 async function openSave(opts: PickSaveOptions = {}, appId = "cad"): Promise<{ pending: Promise<FileChoice | null> }> {
   const system = createSystemHandle(appId, null);
   let pending!: Promise<FileChoice | null>;
@@ -99,11 +85,9 @@ async function openSave(opts: PickSaveOptions = {}, appId = "cad"): Promise<{ pe
     pending = system.fs.pickSave({ title: "Save as", ...opts });
   });
   await settle();
-  // Wrapped: an async function returning the promise itself would wait for it.
   return { pending };
 }
 
-/** The folder the dialog shows, as its breadcrumb reads, and the names listed. */
 function shown(): { at: string; names: string[] } {
   const crumb = [...document.querySelectorAll("span")].find((s) => s.textContent?.startsWith("/"));
   const names = [...document.querySelectorAll<HTMLButtonElement>('button[type="button"]')]
@@ -118,7 +102,6 @@ describe("startIn on the file dialogs", () => {
   it("opens in the folder it names", async () => {
     await openSave({ startIn: { root: "home", path: "Drawings" } });
     expect(shown()).toEqual({ at: "/Drawings", names: ["Old", "plan.dwg"] });
-    // No detour through the home root on the way.
     expect(askedFor()).toEqual(["home::Drawings"]);
   });
 
@@ -160,7 +143,6 @@ describe("startIn on the file dialogs", () => {
     expect(up.disabled).toBe(false);
     act(() => [...document.querySelectorAll("button")].find((b) => b.textContent === "Save")!.click());
     await expect(pending).resolves.toEqual({ root: "home", path: "Drawings/plan.dxf" });
-    // The pick is given to the copy that asked, by the OS (the shared client, as the user).
     expect(post).toHaveBeenCalledWith(
       "/files/grants",
       expect.objectContaining({

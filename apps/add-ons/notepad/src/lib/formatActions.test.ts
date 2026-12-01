@@ -30,13 +30,10 @@ describe("applyFormat", () => {
   });
 
   it("uses asterisks for italic, not underscores", () => {
-    // `snake_case_words` is emphasis in CommonMark and not in GFM; asterisks mean the
-    // same thing in both, so they are the portable choice.
     expect(applyFormat("italic", "word", { start: 0, end: 4 }).text).toBe("*word*");
   });
 
   it("round-trips every toggle back to the original text", () => {
-    // A toolbar where the button only adds markers reaches `****word****` in four clicks.
     for (const kind of ["bold", "italic", "strike", "code", "bullet", "ordered", "task", "quote", "fence"] as const) {
       const once = applyFormat(kind, "word", { start: 0, end: 4 });
       const twice = applyFormat(kind, once.text, { start: once.start, end: once.end });
@@ -60,8 +57,6 @@ describe("keyToFormat", () => {
   });
 
   it("matches shifted digits on the physical key, not the character", () => {
-    // Ctrl+Shift+8 arrives as `key: '*'` on a US layout and as other characters
-    // elsewhere; the physical `code` is the only stable signal.
     expect(press("*", "Digit8", true)).toBe("bullet");
     expect(press("&", "Digit7", true)).toBe("ordered");
     expect(press("!", "Digit1", true)).toBe("h1");
@@ -74,7 +69,6 @@ describe("keyToFormat", () => {
   });
 
   it("returns null for anything unbound, so the keystroke keeps its normal meaning", () => {
-    // Ctrl+A, Ctrl+C, Ctrl+V and friends must reach the textarea untouched.
     expect(press("a", "KeyA")).toBeNull();
     expect(press("v", "KeyV")).toBeNull();
     expect(press("s", "KeyS")).toBeNull();

@@ -3,26 +3,12 @@ import { Socket } from "net";
 
 import { resolvePublicTarget } from "./egress";
 
-/** A destination that has not answered by now is given up on. */
 const CONNECT_TIMEOUT_MS = 10_000;
 
-/** Chunks held for the page before the remote side is paused. */
 const HIGH_WATER = 128;
 
 const logger = new Logger("BrowserRelay");
 
-/**
- * The TCP socket the Wisp relay opens for each stream, with the egress rule
- * built in.
- *
- * wisp-js accepts a socket class of its own shape, and this is the one place a
- * connection is made, so the rule cannot be skipped by any path through the
- * library: `connect()` resolves the destination through
- * {@link resolvePublicTarget} and dials the address that was checked, never
- * the hostname. wisp-js's own filter also runs first, but it checks only the
- * first DNS answer, lets `::ffff:127.0.0.1` through and re-resolves before
- * connecting, so it is not relied on.
- */
 export class GuardedTcpSocket {
   private socket: Socket | null = null;
   private readonly queue: Buffer[] = [];
@@ -56,13 +42,10 @@ export class GuardedTcpSocket {
         resolve();
       });
       socket.on("data", (chunk: Buffer) => this.push(chunk));
-      // 'close' always follows 'error'; the handler only keeps an unhandled
-      // error from taking the process down.
       socket.on("error", () => undefined);
       socket.on("close", () => {
         clearTimeout(timer);
         this.finish();
-        // A no-op once connected.
         reject(new Error("closed before connecting"));
       });
       socket.connect({
@@ -81,9 +64,6 @@ export class GuardedTcpSocket {
       return;
     }
     this.queue.push(chunk);
-    // Pause here too, not only when wisp-js calls pause(): it calls that after
-    // each recv, so a page that stops reading would otherwise grow the queue
-    // without bound.
     if (this.queue.length >= HIGH_WATER && this.socket && !this.paused) {
       this.socket.pause();
       this.paused = true;
@@ -100,7 +80,6 @@ export class GuardedTcpSocket {
     }
   }
 
-  /** The next chunk from the destination, or null once it has closed. */
   recv(): Promise<Buffer | null> {
     const next = this.queue.shift();
     if (next) {
@@ -127,7 +106,6 @@ export class GuardedTcpSocket {
     return Promise.resolve();
   }
 
-  /** Called by wisp-js after each chunk; stops reading while the page is behind. */
   pause(): void {
     if (this.socket && this.queue.length >= HIGH_WATER) {
       this.socket.pause();
@@ -143,7 +121,6 @@ export class GuardedTcpSocket {
   }
 }
 
-/** UDP is off for the relay; this refuses even if wisp-js asks anyway. */
 export class RefusedUdpSocket {
   constructor(
     readonly hostname: string,

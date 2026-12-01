@@ -5,7 +5,6 @@ import { dirname, join } from "path";
 
 import { DbService } from "../../db/db.service";
 
-/** The cookie jar is refused past this size. Real jars are tens of KB. */
 export const MAX_JAR_BYTES = 1_000_000;
 
 const KEY_BYTES = 32;
@@ -14,30 +13,10 @@ const TAG_BYTES = 16;
 const FORMAT = 1;
 const AAD = Buffer.from("imbatranimos/browser-profile/v1");
 
-/**
- * Where the profile key lives: beside the database, as its own file. The
- * backup leaves it out (see BackupService), so a backup carries only
- * ciphertext, and a leaked backup leaks no site's sign-in.
- */
 export function browserProfileKeyPath(dbPath: string): string {
   return join(dirname(dbPath), "browser-profile.key");
 }
 
-/**
- * The Browser's profile: the proxied sites' cookie jar, kept by the
- * machine rather than the laptop viewing it, so a site stays signed in across
- * container restarts and from whichever browser opens the desktop.
- *
- * Scramjet keeps cookies itself, in the viewing browser, because the real
- * browser never sees the proxied sites' origins. The Browser app reads that jar
- * out and writes it here; here it is stored AES-256-GCM encrypted. The key is a
- * random per-machine file, not derived from a password: in the estate there is
- * no password to derive from, and the local sign-in's can change.
- *
- * A jar that cannot be decrypted (the key file was lost, or a backup from
- * another machine was restored) reads as empty. Losing it signs you out of
- * websites, nothing more.
- */
 @Injectable()
 export class BrowserProfileService {
   private readonly logger = new Logger(BrowserProfileService.name);
@@ -49,7 +28,6 @@ export class BrowserProfileService {
     return browserProfileKeyPath(this.dbs.path());
   }
 
-  /** The key, created on first use. Null for an in-memory database (tests): then one per process. */
   private loadKey(create: boolean): Buffer | null {
     if (this.key) return this.key;
     if (this.dbs.path() === ":memory:") {
@@ -70,7 +48,6 @@ export class BrowserProfileService {
     }
     const key = randomBytes(KEY_BYTES);
     mkdirSync(dirname(path), { recursive: true });
-    // `wx`: never overwrite a key another request just wrote.
     try {
       writeFileSync(path, key, { mode: 0o600, flag: "wx" });
       this.key = key;
@@ -80,7 +57,6 @@ export class BrowserProfileService {
     }
   }
 
-  /** The stored jar, decrypted, or null when there is none or it cannot be read. */
   read(): { jar: string | null; updatedAt: number | null } {
     const row = this.dbs.db.prepare("SELECT blob, updated_at FROM browser_profile WHERE id = 1").get() as
       { blob: Buffer; updated_at: number } | undefined;

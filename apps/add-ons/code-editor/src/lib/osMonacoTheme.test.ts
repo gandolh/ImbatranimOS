@@ -1,11 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildMonacoTheme, type VarResolver } from "./osMonacoTheme";
 
-/**
- * The editor's chrome comes from the desktop's tokens in both themes; syntax
- * colours stay Monaco's own, by mode.
- */
-
 const APRICOT_LIGHT: Record<string, string> = {
   "--k-surface-container-lowest": "#fffdf9",
   "--k-surface-container-low": "#fdf7f0",

@@ -1,13 +1,6 @@
 import { ArrowDown, ArrowUp, CaseSensitive, Replace, X } from "lucide-react";
 import { Button, Toggle, cn } from "@imbatranim/ui";
 
-/**
- * Find (and optionally replace) over the textarea.
- *
- * Controlled entirely by the parent, which owns the text: this component renders the
- * bar and reports intent. Keeping the matching in `lib/findReplace.ts` and the text
- * in the editor means the bar itself has no state to get out of sync.
- */
 export function FindBar({
   query,
   onQueryChange,
@@ -35,7 +28,6 @@ export function FindBar({
   showReplace: boolean;
   onToggleReplace: () => void;
   matchCount: number;
-  /** 1-based index of the highlighted match, or 0 when none. */
   currentMatch: number;
   onNext: () => void;
   onPrevious: () => void;
@@ -68,8 +60,6 @@ export function FindBar({
           aria-label="Find"
           className={cn(
             "focus-visible:ring-primary rounded-control border-outline-variant bg-surface-container-lowest font-ui text-on-surface text-label w-40 border px-1 py-0 outline-none focus-visible:ring-2 focus-visible:ring-inset",
-            // The only signal that a search failed. Colour alone would not do it, so
-            // the count beside it says "No results" in words too.
             noMatches && "border-error",
           )}
         />

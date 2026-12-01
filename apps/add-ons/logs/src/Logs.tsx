@@ -5,9 +5,7 @@ import { eventLabel, formatWhen, summarise, type LogEntry, type LogLevel } from 
 import { errorMessage, fetchLogs } from "./lib/logsApi";
 import { APP_NAME } from "./appName";
 
-/** How often Follow re-reads the tail. Slow enough to be free, fast enough to feel live. */
 const FOLLOW_MS = 3000;
-/** Row height estimate; rows re-measure once mounted. */
 const ROW_HEIGHT = 30;
 
 const LEVELS: { id: LogLevel; label: string }[] = [
@@ -16,18 +14,6 @@ const LEVELS: { id: LogLevel; label: string }[] = [
   { id: "error", label: "Errors" },
 ];
 
-/**
- * The system log.
- *
- * Until now the machine had no memory of itself: nothing runs in `/var/log`, and
- * Nest's output goes to stdout where only `docker logs` sees it — which is to say
- * nowhere at all on the kiosk ISO. "Was anyone trying to log in as me last week?"
- * is the question this app exists to answer.
- *
- * Filtering happens **on the server**, against the raw line, before the JSON is
- * parsed. Pulling the whole log down and filtering here would undo the point of a
- * size-capped tail, and would be slower on exactly the log that needs it most.
- */
 export function Logs() {
   const system = useSystem();
   const [level, setLevel] = useState<LogLevel | null>(null);
@@ -53,8 +39,6 @@ export function Logs() {
       } catch (err) {
         const message = errorMessage(err);
         setError(message);
-        // Notified once, not on every poll: Follow would otherwise turn one
-        // outage into a toast every three seconds.
         if (!notifiedRef.current) {
           notifiedRef.current = true;
           system.notify({ title: "Cannot read the log", body: message, level: "error" });
@@ -66,15 +50,11 @@ export function Logs() {
     [level, query, system],
   );
 
-  // Debounced so typing in the filter is one request, not one per keystroke.
   useEffect(() => {
     const id = window.setTimeout(() => void load(false), 250);
     return () => window.clearTimeout(id);
   }, [load]);
 
-  // Follow feeds only this window, so it stops while the window is hidden (minimized or on another
-  // workspace, where it stays mounted and the browser keeps timers running), and reads once at once when
-  // the window shows again.
   const visible = useWindowVisible();
   const hiddenWhileFollowing = useRef(false);
   useEffect(() => {
@@ -128,8 +108,6 @@ export function Logs() {
           )}
         </div>
 
-        {/* A level filter that can also be cleared (no level = everything), so a
-            ToggleGroup: a RadioGroup always has one chosen. */}
         <ToggleGroup
           aria-label="Level"
           value={level ? [level] : []}

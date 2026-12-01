@@ -4,7 +4,7 @@ import { X } from "lucide-react";
 import { useWidgetStore, type PlacedWidget } from "../../store/widgetStore";
 import { clampWidget } from "./widgetGeometry";
 import { useAvailableWidgets, type ResolvedWidget } from "./useAvailableWidgets";
-import { cn } from "../../../lib/cn";
+import { cn } from "@imbatranim/ui";
 
 function WidgetFrame({
   placed,
@@ -22,11 +22,8 @@ function WidgetFrame({
 
   const clamped = clampWidget(placed, widget.config.defaultSize, bounds);
 
-  // The sticky-notes drag discipline: pointer capture, live preview via
-  // style writes, ONE store commit on release.
   const onPointerDown = (e: React.PointerEvent) => {
     if (e.button !== 0) return;
-    // A control inside the widget (a button, a link) owns its own clicks.
     if ((e.target as HTMLElement).closest("button, a, input, select")) return;
     e.preventDefault();
     origin.current = { x: clamped.x, y: clamped.y, px: e.clientX, py: e.clientY };
@@ -88,7 +85,6 @@ function WidgetFrame({
       </button>
       <Suspense fallback={null}>
         <div className="h-full w-full overflow-hidden">
-          {/* Windowless handle: a widget belongs to its app, not a window. */}
           <WindowlessSystemProvider appId={widget.appId}>
             <Component />
           </WindowlessSystemProvider>
@@ -117,7 +113,6 @@ export function WidgetLayer({ bounds }: { bounds: { width: number; height: numbe
     <>
       {placed.map((p) => {
         const widget = byKey.get(p.key);
-        // A disabled add-on's widgets keep their row but do not render.
         if (!widget) return null;
         return <WidgetFrame key={p.key} placed={p} widget={widget} bounds={bounds} />;
       })}

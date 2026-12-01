@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { RotateCcw, Search, X } from "lucide-react";
 import { Button, Select } from "../../shared/components/ui";
-import { cn } from "../../lib/cn";
+import { cn } from "@imbatranim/ui";
 import { candidatesFor, knownExtensions, resolveOpener, useAssociationStore } from "../../shared/registry/associations";
 
 /**
@@ -30,8 +30,6 @@ export function DefaultAppsSettings() {
     return knownExtensions()
       .filter((ext) => needle === "" || ext.includes(needle))
       .map((ext) => {
-        // A representative filename, so resolution is asked the same question
-        // the file manager asks it.
         const sample = ext.startsWith(".") ? ext : `sample.${ext}`;
         return {
           ext,
@@ -40,9 +38,6 @@ export function DefaultAppsSettings() {
         };
       })
       .filter((row) => row.candidates.length > 0);
-    // `overrides` is not referenced in the body but IS the input: `resolveOpener`
-    // reads it from the store, so dropping it here would leave every row's
-    // "current" value stale the moment a default changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [query, overrides]);
 

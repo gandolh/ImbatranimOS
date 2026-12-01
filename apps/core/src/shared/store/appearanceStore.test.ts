@@ -1,13 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * The two themes' stores and the one-time move. A machine saved before themes
- * existed moves to Apricot light once, keeping its old accent and wallpaper as
- * Classic's (decisions-themes.md, 2026-11-02), whichever way the saved blob
- * arrives: the localStorage mirror at import, or the server's copy on sign-in.
- */
-
 const get = vi.fn();
 const put = vi.fn();
 
@@ -24,7 +17,6 @@ const WALLPAPER = "wallpaper-storage";
 
 const loaded: { resetPrefsForTest: () => void }[] = [];
 
-/** Fresh prefs + stores, as a new page load would have them, with writes counted. */
 async function load() {
   vi.resetModules();
   const prefs = await import("../../lib/prefs");
@@ -35,7 +27,6 @@ async function load() {
   return { prefs, setItem, ...appearance, ...wallpaper };
 }
 
-/** The values written under `key`, parsed. */
 function written(setItem: { mock: { calls: [string, string][] } }, key: string): unknown[] {
   return setItem.mock.calls.filter(([k]) => k === key).map(([, v]) => JSON.parse(v) as unknown);
 }
@@ -89,7 +80,6 @@ describe("the appearance store", () => {
       },
     ]);
 
-    // The next read finds version 1 and leaves it alone.
     await useAppearanceStore.persist.rehydrate();
     expect(written(setItem, APPEARANCE)).toHaveLength(1);
   });
@@ -129,7 +119,6 @@ describe("the appearance store", () => {
     useAppearanceStore.getState().setAccent("rose");
     useAppearanceStore.getState().setTheme("classic");
     useAppearanceStore.getState().setAccent("emerald");
-    // An id from the other theme is not this theme's accent.
     useAppearanceStore.getState().setAccent("sky");
     expect(useAppearanceStore.getState().accents).toEqual({ apricot: "rose", classic: "emerald" });
   });
@@ -145,7 +134,6 @@ describe("the appearance store", () => {
     });
     expect(root.getAttribute("data-os-theme")).toBe("classic");
     expect(root.getAttribute("data-theme")).toBe("dark");
-    // Classic dark's cobalt is lifted to read on the dark surfaces (2026-11-19).
     expect(root.style.getPropertyValue("--accent")).toBe("#588ae7");
 
     applyAppearance({
@@ -159,7 +147,6 @@ describe("the appearance store", () => {
   });
 });
 
-/** A matchMedia whose dark answer can be flipped, with the listeners it was given. */
 function mockDevice(dark: boolean) {
   const listeners = new Set<() => void>();
   let isDark = dark;
@@ -211,11 +198,9 @@ describe("the System mode", () => {
     device.set(false);
     expect(useAppearanceStore.getState().mode).toBe("light");
     applyAppearance(useAppearanceStore.getState());
-    // data-theme is the painted mode, never "system".
     expect(document.documentElement.getAttribute("data-theme")).toBe("light");
     expect(useAppearanceStore.getState().modePreference).toBe("system");
 
-    // An explicit choice stops following the device.
     useAppearanceStore.getState().setModePreference("dark");
     device.set(false);
     expect(useAppearanceStore.getState().mode).toBe("dark");

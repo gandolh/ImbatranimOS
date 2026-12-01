@@ -3,11 +3,6 @@ import * as fs from "fs/promises";
 import * as os from "os";
 import { join } from "path";
 
-// execa is pure ESM and Jest (CommonJS transform) can't load it via the dynamic
-// import. Swap it for a faithful stand-in backed by child_process.execFile:
-// REAL git still runs — same array args, cwd, env, and output bounds execa
-// would apply — we only avoid loading the ESM module Jest can't parse. Nothing
-// about the git behaviour under test is simulated.
 jest.mock("execa", () => {
   const { execFile } =
     // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -50,14 +45,6 @@ jest.mock("execa", () => {
 import { GitService, isBinaryMissing } from "./git.service";
 import { FilesService } from "../files/files.service";
 
-/**
- * These run REAL git in a REAL temp repo that IS the `home` jail for the test
- * (FILES_ROOT), mirroring FilesService's "real filesystem, not simulated"
- * style. They prove behaviour end-to-end: the FS jail, the work-tree gate,
- * status/log/diff parsing, the `--` pathspec guard, and — critically — that a
- * commit message full of shell metacharacters is stored literally and never
- * executed.
- */
 describe("GitService (real git in a jailed temp repo)", () => {
   let service: GitService;
   let jail: string;
@@ -84,7 +71,6 @@ describe("GitService (real git in a jailed temp repo)", () => {
     await fs.rm(jail, { recursive: true, force: true });
   });
 
-  /** Stage a file through the real index and commit it. */
   async function commitFile(name: string, content: string, message: string) {
     await fs.writeFile(join(repoAbs(), name), content);
     await service.exec(repoAbs(), ["add", "--", name]);
@@ -119,12 +105,9 @@ describe("GitService (real git in a jailed temp repo)", () => {
   describe("status", () => {
     it("reports staged, unstaged, and untracked entries", async () => {
       await commitFile("a.txt", "v1\n", "init");
-      // Unstaged modification of a tracked file.
       await fs.writeFile(join(repoAbs(), "a.txt"), "v2\n");
-      // A staged new file.
       await fs.writeFile(join(repoAbs(), "b.txt"), "new\n");
       await service.exec(repoAbs(), ["add", "--", "b.txt"]);
-      // A brand-new untracked file.
       await fs.writeFile(join(repoAbs(), "c.txt"), "untracked\n");
 
       const { entries } = await service.status("home", repoRel);
@@ -150,13 +133,10 @@ describe("GitService (real git in a jailed temp repo)", () => {
 
       const afterUnstage = await service.unstage("home", ["f.txt"], repoRel);
       const entry = afterUnstage.entries.find((e) => e.path === "f.txt");
-      // Back to untracked after unstaging a never-committed file.
       expect(entry?.index).toBe("?");
     });
 
     it('treats a pathspec beginning with "-" as a path, not a flag (`--` guard)', async () => {
-      // Without the `--` guard, `git add -n` would be a dry-run flag; with it,
-      // "-n" is the literal filename that was actually created on disk.
       await fs.writeFile(join(repoAbs(), "-n"), "dash-leading name\n");
 
       const { entries } = await service.stage("home", ["-n"], repoRel);
@@ -199,11 +179,9 @@ describe("GitService (real git in a jailed temp repo)", () => {
       await fs.writeFile(join(repoAbs(), "z.txt"), "z\n");
       await service.stage("home", ["z.txt"], repoRel);
 
-      // If the message were ever handed to a shell, `touch pwned` would run.
       const evil = "subj\"; touch pwned; echo '$(whoami)' `id` #";
       await service.commit("home", evil, repoRel);
 
-      // The sentinel file must NOT exist — nothing was executed.
       await expect(fs.stat(join(repoAbs(), "pwned"))).rejects.toBeTruthy();
 
       const { commits } = await service.log("home", repoRel);
@@ -219,7 +197,6 @@ describe("GitService (real git in a jailed temp repo)", () => {
       const unstaged = await service.diff("home", repoRel, false);
       expect(unstaged.diff).toContain("+line2");
 
-      // Nothing staged yet → staged diff empty.
       const stagedEmpty = await service.diff("home", repoRel, true);
       expect(stagedEmpty.diff).toBe("");
 
@@ -236,12 +213,10 @@ describe("GitService (real git in a jailed temp repo)", () => {
 
       await service.stage("home", ["g.txt"], repoRel);
 
-      // No call ever passes a string command — the 2nd arg is always string[].
       for (const call of spy.mock.calls) {
         expect(typeof call[0]).toBe("string");
         expect(Array.isArray(call[1])).toBe(true);
       }
-      // The `add` invocation puts `--` immediately before the pathspec.
       const addCall = spy.mock.calls.find((c) => c[1].includes("add"));
       expect(addCall).toBeDefined();
       const args = addCall![1];
@@ -256,7 +231,6 @@ describe("GitService parsers (pure)", () => {
   const service = new GitService(new FilesService());
 
   it("parseStatus handles staged/unstaged/untracked and NUL-separated names", () => {
-    // porcelain=v1 -z: `XY path\0` records; names may contain spaces.
     const z = 'M  src/a.ts\0 M "weird name.ts"\0?? new file.ts\0';
     const entries = service.parseStatus(z);
     expect(entries).toEqual([
@@ -313,7 +287,6 @@ describe("GitService parsers (pure)", () => {
 });
 
 describe("isBinaryMissing — the git-not-in-image guard", () => {
-  // Shape observed from execa v9 under plain Node ESM, i.e. production.
   it("detects the top-level ENOENT code", () => {
     expect(
       isBinaryMissing({
@@ -335,7 +308,6 @@ describe("isBinaryMissing — the git-not-in-image guard", () => {
   });
 
   it("does NOT fire on git’s ordinary non-zero exits", () => {
-    // "nothing to commit" and friends must keep flowing through as results.
     expect(
       isBinaryMissing({
         exitCode: 1,
@@ -350,8 +322,6 @@ describe("isBinaryMissing — the git-not-in-image guard", () => {
   });
 
   it("does not mistake a file-not-found inside git output for a missing git", () => {
-    // stderr is deliberately not searched: a git error mentioning ENOENT for a
-    // path must not be reported as "git is not installed".
     expect(
       isBinaryMissing({
         exitCode: 128,

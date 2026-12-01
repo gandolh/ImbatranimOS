@@ -7,15 +7,6 @@ import { DbService, LEDGER_VERSION } from "./db.service";
 import { StorageHealthGuard } from "./storage-health.guard";
 import type { Env } from "../config/env.schema";
 
-/**
- * The migration ledger.
- *
- * The pins that matter: a fully-migrated database and a restored 2026-01
- * backup are BOTH `user_version = 0`, so the conversion has to run every step
- * with narrow expected-skips rather than blind-stamping; and a real failure
- * (disk full, read-only) must stop looking like "column already exists".
- */
-
 function configFor(path: string): ConfigService<Env, true> {
   return {
     get: (key: string) => (key === "DB_PATH" ? path : undefined),
@@ -28,7 +19,6 @@ function openService(path: string): DbService {
   return svc;
 }
 
-/** The comparable shape of a database: tables, and each table's columns. */
 function schemaDump(db: Database.Database): string {
   const tables = (
     db
@@ -70,7 +60,6 @@ describe("DbService migration ledger", () => {
   });
 
   it("an OLD-shape database migrates to exactly the fresh schema", () => {
-    // Build a pre-brief-73/75/94 database by hand at version 0.
     const oldPath = join(dir, "old.sqlite");
     const raw = new Database(oldPath);
     raw.exec(`
@@ -108,11 +97,8 @@ describe("DbService migration ledger", () => {
 
     expect(migrated.migrationFailure).toBeNull();
     expect(Number(migrated.db.pragma("user_version", { simple: true }))).toBe(LEDGER_VERSION);
-    // The whole point: a migrated database is indistinguishable from a fresh one.
     expect(schemaDump(migrated.db)).toBe(schemaDump(fresh.db));
-    // …and the user's data came with it.
     expect(migrated.db.prepare(`SELECT text FROM todos`).all()).toEqual([{ text: "carried over" }]);
-    // The old-shape recent_files was dropped and rebuilt.
     const recentCols = (
       migrated.db.prepare(`PRAGMA table_info(recent_files)`).all() as {
         name: string;
@@ -126,19 +112,15 @@ describe("DbService migration ledger", () => {
 
   it("an already-migrated PRE-LEDGER database converts, then runs nothing", () => {
     const path = join(dir, "current.sqlite");
-    // Migrate once, then pretend it predates the ledger.
     const first = openService(path);
     first.db.pragma("user_version = 0");
     const before = schemaDump(first.db);
 
-    // The conversion re-attempts every historical step; the narrow
-    // expected-skips are what make that safe.
     first.migrate();
     expect(first.migrationFailure).toBeNull();
     expect(Number(first.db.pragma("user_version", { simple: true }))).toBe(LEDGER_VERSION);
     expect(schemaDump(first.db)).toBe(before);
 
-    // A second run is a single PRAGMA read: nothing left above the stamp.
     first.migrate();
     expect(Number(first.db.pragma("user_version", { simple: true }))).toBe(LEDGER_VERSION);
     first.onModuleDestroy();
@@ -146,31 +128,18 @@ describe("DbService migration ledger", () => {
 
   it("a REAL failure is recorded, does not stamp past the step, and 503s", () => {
     const path = join(dir, "broken.sqlite");
-    // A genuinely unexpected error, not an expected skip: an object of the
-    // same name already exists, so the baseline CREATE cannot proceed. (File
-    // permissions cannot simulate this — the container runs as root, which
-    // ignores them.) The old bare `catch {}` would have swallowed exactly this
-    // class of error and left the schema half-built.
     const raw = new Database(path);
     raw.exec(`CREATE TABLE t (a INTEGER); CREATE VIEW sticky_notes AS SELECT * FROM t`);
     raw.close();
 
     const svc = openService(path);
-    // `CREATE TABLE IF NOT EXISTS` treats the view as already-existing, so
-    // step 1 passes and step 2's ALTER hits it — "Cannot add a column to a
-    // view", a plain SQLITE_ERROR that is NOT a duplicate column. The old
-    // bare `catch {}` swallowed exactly this and carried on half-migrated.
     expect(svc.migrationFailure).toMatch(/migration 2 \(sticky-note-columns\)/);
     expect(svc.migrationFailure).toMatch(/Cannot add a column to a view/);
-    // Stamped at 1, not 2: the next boot resumes at the failed step.
     expect(Number(svc.db.pragma("user_version", { simple: true }))).toBe(1);
 
-    // …and every API request answers honestly instead of 500ing later.
     const guard = new StorageHealthGuard(svc);
     expect(() => guard.canActivate()).toThrow(/System storage needs attention/);
 
-    // Clear the obstruction and let it run from the beginning (step 1 owns the
-    // real table, and the ledger already counted it done).
     svc.db.exec("DROP VIEW sticky_notes");
     svc.db.pragma("user_version = 0");
     svc.migrate();
@@ -210,8 +179,6 @@ describe("DbService — the old credential tables are dropped", () => {
 
   it("a pre-ledger database holding a password hash migrates to 7 without either table", () => {
     const path = join(dir, "upgraded.sqlite");
-    // What every install from before 2026-09-06 has: the owner's password hash,
-    // TOTP secret and sessions, at user_version 0.
     const old = new Database(path);
     old.exec(`
       CREATE TABLE auth_user (
@@ -238,11 +205,9 @@ describe("DbService — the old credential tables are dropped", () => {
     expect(Number(svc.db.pragma("user_version", { simple: true }))).toBe(LEDGER_VERSION);
     expect(tables(svc.db)).not.toContain("auth_user");
     expect(tables(svc.db)).not.toContain("auth_sessions");
-    // Step 8: the local sign-in's own tables, empty until claimed.
     expect(tables(svc.db)).toContain("local_owner");
     expect(tables(svc.db)).toContain("local_session");
 
-    // And a backup taken now carries neither.
     const snap = join(dir, "snap.sqlite");
     svc.snapshotTo(snap);
     const copy = new Database(snap, { readonly: true });
@@ -310,7 +275,6 @@ describe("DbService — a database that will not open", () => {
   });
 });
 
-/** The step that makes `file_modes`. */
 const FILE_MODES_STEP = 13;
 
 describe("DbService — the file modes table", () => {
@@ -334,7 +298,6 @@ describe("DbService — the file modes table", () => {
          VALUES ('imbatranim-office', 'abc', 'b1', '/x', 'dist/a.js', 1)`,
       )
       .run();
-    // As the VPS has it before this step.
     first.db.exec("DROP TABLE file_modes");
     first.db.pragma(`user_version = ${FILE_MODES_STEP - 1}`);
     first.onModuleDestroy();
@@ -450,8 +413,6 @@ describe("DbService — the file grants table", () => {
     svc.migrate();
     expect(svc.migrationFailure).toBeNull();
     expect(svc.db.prepare("SELECT path, writable FROM recent_files").all()).toEqual([{ path: "a.txt", writable: 0 }]);
-    // A database that ran the step when it backfilled them writable: set
-    // back to 16, running it again makes them read only.
     svc.db.exec("UPDATE recent_files SET writable = 1");
     svc.db.pragma("user_version = 16");
     svc.migrate();
@@ -479,7 +440,6 @@ describe("DbService — the file grants table", () => {
     expect(svc.db.prepare("SELECT root, path, app_id FROM git_recent_repos").all()).toEqual([
       { root: "home", path: "repo", app_id: "git-gui" },
     ]);
-    // Again: the column is there, and nothing changes.
     svc.db.pragma("user_version = 15");
     svc.migrate();
     expect(svc.migrationFailure).toBeNull();
@@ -488,7 +448,6 @@ describe("DbService — the file grants table", () => {
 
   it("a database at step 14 keeps its grants and takes a listing grant", () => {
     const svc = openService(join(dir, "listing.sqlite"));
-    // The table as step 14 made it: two kinds.
     svc.db.exec(`
       DROP TABLE file_grants;
       CREATE TABLE file_grants (
@@ -515,7 +474,6 @@ describe("DbService — the file grants table", () => {
       { path: "/home/imbatranim/Pictures", kind: "folder" },
       { path: "/home/imbatranim/a.txt", kind: "file" },
     ]);
-    // insert was prepared against the old table; prepare again.
     svc.db
       .prepare(
         `INSERT INTO file_grants (instance_id, app_id, path, kind, created_at)
@@ -528,7 +486,6 @@ describe("DbService — the file grants table", () => {
 
   it("a database at step 18 keeps its grants and takes an assets grant", () => {
     const svc = openService(join(dir, "assets.sqlite"));
-    // The table as step 15 made it: four kinds.
     svc.db.exec(`
       DROP TABLE file_grants;
       CREATE TABLE file_grants (

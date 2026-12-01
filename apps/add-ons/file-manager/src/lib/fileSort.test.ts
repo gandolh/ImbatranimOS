@@ -21,8 +21,6 @@ describe("sortEntries", () => {
   ];
 
   it("does not mutate its input", () => {
-    // The input is TanStack Query's cached array; sorting in place would reorder
-    // the cache under every other reader.
     const before = names(listing);
     sortEntries(listing, "size", "desc");
     expect(names(listing)).toEqual(before);
@@ -39,8 +37,6 @@ describe("sortEntries", () => {
   });
 
   it("keeps directories first when the direction is reversed", () => {
-    // The whole point of pinning: descending must not bury every folder beneath a
-    // long file list.
     const out = sortEntries(listing, "name", "desc");
     expect(names(out)).toEqual(["beta", "alpha", "zebra.txt", "mango.txt", "apple.txt"]);
     expect(out.slice(0, 2).every((e) => e.type === "directory")).toBe(true);
@@ -54,8 +50,6 @@ describe("sortEntries", () => {
       "mango.txt",
       "apple.txt",
     ]);
-    // Descending reverses the folder names too — the direction applies to the
-    // whole list, as it does in Explorer.
     expect(names(sortEntries(listing, "size", "desc"))).toEqual([
       "beta",
       "alpha",
@@ -66,10 +60,6 @@ describe("sortEntries", () => {
   });
 
   it("orders directories among themselves by name under the size key", () => {
-    // A directory's reported size is the inode size, which the user cannot see, so
-    // comparing it against a file's — or against another directory's — would look
-    // like an arbitrary shuffle. Alphabetical is the honest fallback, and the
-    // direction still applies to it.
     const dirs = [dir("gamma"), dir("alpha"), dir("beta")];
     expect(names(sortEntries(dirs, "size", "asc"))).toEqual(["alpha", "beta", "gamma"]);
     expect(names(sortEntries(dirs, "size", "desc"))).toEqual(["gamma", "beta", "alpha"]);
@@ -81,8 +71,6 @@ describe("sortEntries", () => {
   });
 
   it("sorts an unparseable timestamp last instead of returning NaN", () => {
-    // NaN from a comparator makes the result depend on the input order and on the
-    // engine's sort implementation — a bug that reproduces on one machine only.
     const broken = [
       file("good.txt", 1, "2026-01-01T00:00:00.000Z"),
       file("bad.txt", 1, "not a date"),
@@ -98,8 +86,6 @@ describe("sortEntries", () => {
       file("b.txt", 5, "2026-01-01T00:00:00.000Z"),
     ];
     expect(names(sortEntries(sameSize, "size", "asc"))).toEqual(["a.txt", "b.txt", "c.txt"]);
-    // Descending flips the size comparison, not the name tiebreak — the tiebreak
-    // must stay stable or the list reshuffles when nothing changed.
     expect(names(sortEntries(sameSize, "size", "desc"))).toEqual(["a.txt", "b.txt", "c.txt"]);
   });
 
@@ -125,8 +111,6 @@ describe("filterHidden", () => {
   });
 
   it("returns the same array reference when showing hidden", () => {
-    // Cheap identity check: a needless copy would make every render a new array
-    // and defeat memoisation downstream.
     expect(filterHidden(listing, true)).toBe(listing);
   });
 
@@ -143,9 +127,6 @@ describe("nextSort", () => {
   });
 
   it("starts a new column at its natural direction, not the previous one", () => {
-    // "Sort by size" means biggest first; "sort by name" means A→Z. Inheriting the
-    // previous column's direction gives the user the opposite of what they meant
-    // half the time.
     expect(nextSort({ key: "name", dir: "desc" }, "size")).toEqual({ key: "size", dir: "desc" });
     expect(nextSort({ key: "name", dir: "asc" }, "modified")).toEqual({
       key: "modified",
@@ -173,8 +154,6 @@ describe("grid geometry", () => {
   });
 
   it("never returns zero columns for a degenerate pane", () => {
-    // Zero columns divides into Infinity rows and NaN indices, and a pane really
-    // does measure 0 before first layout or when a window is dragged to nothing.
     expect(gridColumns(0)).toBe(1);
     expect(gridColumns(-10)).toBe(1);
     expect(gridColumns(NaN)).toBe(1);

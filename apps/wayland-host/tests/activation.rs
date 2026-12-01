@@ -1,7 +1,3 @@
-//! An app's activation request (xdg-activation-v1) end to end: the built binary, a fake backend on its control
-//! socket, and a Wayland client that speaks the wire format by hand. A request on a mapped toplevel reaches the
-//! backend as `request` with `attention`; one on a surface that is no toplevel's sends nothing. Nothing is raised.
-
 use std::io::{ErrorKind, IoSlice, Read, Write};
 use std::mem::MaybeUninit;
 use std::os::fd::AsFd;
@@ -17,8 +13,6 @@ use serde_json::{json, Value};
 const SID: &str = "abcdefghijklmnop";
 const WAIT: Duration = Duration::from_secs(5);
 
-/// The client's objects, by the ids it gives them, in the order it makes them; 3 is the first round trip's
-/// callback.
 const REGISTRY: u32 = 2;
 const COMPOSITOR: u32 = 4;
 const WM_BASE: u32 = 5;
@@ -41,7 +35,6 @@ impl Drop for Host {
     }
 }
 
-/// The backend's end of the control socket.
 struct Control {
     stream: UnixStream,
     buf: Vec<u8>,
@@ -56,7 +49,6 @@ impl Control {
         self.stream.write_all(&m).unwrap();
     }
 
-    /// The next JSON message of type `ty` within `wait`; others are skipped.
     fn next(&mut self, ty: &str, wait: Duration) -> Option<Value> {
         let end = Instant::now() + wait;
         loop {
@@ -97,11 +89,9 @@ fn fill(stream: &mut UnixStream, buf: &mut Vec<u8>) {
 
 type Event = (u32, u16, Vec<u8>);
 
-/// A Wayland client on the session's socket.
 struct Client {
     stream: UnixStream,
     buf: Vec<u8>,
-    /// New ids must come in order: the next free one.
     next_id: u32,
 }
 
@@ -117,7 +107,6 @@ impl Client {
         self.stream.write_all(&Client::message(obj, op, args)).unwrap();
     }
 
-    /// A request that passes a file descriptor alongside its arguments.
     fn req_with_fd(&mut self, obj: u32, op: u16, args: &[u8], fd: impl AsFd) {
         let msg = Client::message(obj, op, args);
         let mut space = [MaybeUninit::<u8>::uninit(); rustix::cmsg_space!(ScmRights(1))];
@@ -133,7 +122,6 @@ impl Client {
         id
     }
 
-    /// Events until one matches `stop`, which is the last returned.
     fn until(&mut self, stop: impl Fn(&Event) -> bool) -> Vec<Event> {
         let end = Instant::now() + WAIT;
         let mut out = Vec::new();
@@ -161,14 +149,12 @@ impl Client {
         }
     }
 
-    /// A round trip: every event the host had for us before it.
     fn roundtrip(&mut self) -> Vec<Event> {
         let cb = self.new_id();
         self.req(1, 0, &cb.to_le_bytes());
         self.until(|e| e.0 == cb && e.1 == 0)
     }
 
-    /// An activation token, made with no serial or surface (a launcher's).
     fn token(&mut self) -> String {
         let token = self.new_id();
         self.req(ACTIVATION, 1, &token.to_le_bytes());
@@ -233,7 +219,6 @@ fn start() -> (Host, Control, Client) {
     (host, control, client)
 }
 
-/// Binds what the test needs and maps a 4 by 4 toplevel from a shared-memory buffer.
 fn mapped_toplevel(client: &mut Client) {
     client.req(1, 1, &REGISTRY.to_le_bytes());
     let mut globals = std::collections::HashMap::new();
@@ -263,7 +248,6 @@ fn mapped_toplevel(client: &mut Client) {
     client.req(XDG_SURFACE, 1, &toplevel.to_le_bytes());
     assert_eq!((surface, xdg_surface, toplevel), (SURFACE, XDG_SURFACE, TOPLEVEL));
     client.req(SURFACE, 6, &[]);
-    // The first configure, acked before a buffer goes on.
     let configure = client.until(|e| e.0 == XDG_SURFACE && e.1 == 0);
     let serial = &configure.last().unwrap().2;
     client.req(XDG_SURFACE, 4, serial);
@@ -292,7 +276,6 @@ fn an_activation_request_asks_for_attention_and_raises_nothing() {
         control.recv("request"),
         json!({"type": "request", "session": SID, "toplevel": toplevel, "action": "attention"})
     );
-    // No keyboard came with it: the host focuses nothing on its own.
     let none: Vec<_> = client.roundtrip().into_iter().filter(|e| e.1 == 1 && e.0 != REGISTRY).collect();
     assert!(none.iter().all(|e| e.0 != TOPLEVEL), "{none:?}");
 }
@@ -303,7 +286,6 @@ fn an_activation_request_for_no_toplevel_sends_nothing() {
     mapped_toplevel(&mut client);
     control.recv("toplevel_created");
 
-    // A surface with no role: no window of the session's.
     let stray = client.new_id();
     client.req(COMPOSITOR, 0, &stray.to_le_bytes());
     client.activate(stray);

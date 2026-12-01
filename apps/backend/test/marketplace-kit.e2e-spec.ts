@@ -18,16 +18,6 @@ import { hooksDescriptor, makeHooksRepo } from "./fixtures/hooks-repo";
 import { kitDescriptor, makeKitRepo, type KitRepo } from "./fixtures/kit-repo";
 import { makeSuiteRepo, suiteDescriptor } from "./fixtures/suite-repo";
 
-/**
- * Kit apps, end to end against a real git repository on disk: a
- * version 2 descriptor with `sharedKit` installs its apps with their
- * stylesheets; the listing says the shared kit version the live build was
- * made against and where each app's stylesheets are served; the row records
- * both; a build that leaves a listed stylesheet out fails and keeps the live
- * build; a descriptor without `sharedKit` lists and records exactly as
- * one catalog entry, several apps left it; and the hooks a kit app declares
- * are listed, and recorded with the build that declared them.
- */
 const DESKTOP = "http://localhost:5173";
 const PASSWORD = "correct horse battery";
 
@@ -67,7 +57,6 @@ describe("kit apps (e2e)", () => {
 
   beforeAll(async () => {
     work = mkdtempSync(join(tmpdir(), "imb-marketplace-kit-"));
-    // Uninstalling removes apps' cache folders from the home: this one.
     prevFilesRoot = process.env.FILES_ROOT;
     process.env.FILES_ROOT = join(work, "home");
     const repo = join(work, "repo");
@@ -77,16 +66,13 @@ describe("kit apps (e2e)", () => {
     mkdirSync(catalog);
 
     write(kitDescriptor(repoUrl, commits.whole));
-    // A mount suite beside it, from one catalog entry, several apps's repository.
     const suiteRepo = join(work, "suite-repo");
     const suite = makeSuiteRepo(suiteRepo);
     write(suiteDescriptor(`file://${suiteRepo}`, suite.whole));
-    // Hooks: a kit app declaring both, and one declaring an export it lacks.
     const hooksRepo = join(work, "hooks-repo");
     hooksCommit = makeHooksRepo(hooksRepo);
     hooksRepoUrl = `file://${hooksRepo}`;
     write(hooksDescriptor(hooksRepoUrl, hooksCommit));
-    // Refused: a hook on a descriptor that is not a kit's.
     write(
       suiteDescriptor(`file://${suiteRepo}`, suite.whole, {
         id: "hooked",
@@ -101,7 +87,6 @@ describe("kit apps (e2e)", () => {
         ],
       }),
     );
-    // Refused: styles on a descriptor that is not a kit's.
     write(
       suiteDescriptor(`file://${suiteRepo}`, suite.whole, {
         id: "styled",
@@ -205,7 +190,6 @@ describe("kit apps (e2e)", () => {
         problem: "apps.0.styles: only a kit app (with sharedKit) may list styles",
       },
     ]);
-    // An app that declares no hook lists none.
     expect(notes).toMatchObject({ background: false, commandSources: false });
   });
 
@@ -229,7 +213,6 @@ describe("kit apps (e2e)", () => {
     expect(mod.text).toContain("globalThis.__imbatranimShared");
     expect(mod.text).toContain("export function App");
 
-    // Each app's module, stylesheets and shared kit version, as built.
     expect(row("kit").entry).toBe("dist/os");
     expect(JSON.parse(row("kit").entries)).toEqual({
       "kit-notes": {
@@ -266,8 +249,6 @@ describe("kit apps (e2e)", () => {
       sharedKit: 1,
       catalogSharedKit: 1,
     });
-    // The catalog moves to another kit at the same ref: the build still says
-    // what it was made against, and the catalog what a rebuild would make.
     write(kitDescriptor(repoUrl, commits.whole, { sharedKit: 99 }));
     try {
       const bumped = await listed("kit-notes");
@@ -325,7 +306,6 @@ describe("kit apps (e2e)", () => {
       background: true,
       commandSources: false,
     });
-    // Only the hooks each app declared.
     expect(JSON.parse(row("kit-hooks").entries)).toEqual({
       "kit-ticker": {
         entry: "ticker/app.mjs",
@@ -345,8 +325,6 @@ describe("kit apps (e2e)", () => {
     expect(mod.text).toContain("export function Background");
     expect(mod.text).toContain("export const commandSources");
 
-    // The descriptor drops a hook without a new build: the live build's
-    // declaration stands until the next install.
     write(
       hooksDescriptor(hooksRepoUrl, hooksCommit, {
         apps: [

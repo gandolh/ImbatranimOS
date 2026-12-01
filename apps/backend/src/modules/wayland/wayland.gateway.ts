@@ -35,10 +35,6 @@ import {
   type TabCodec,
 } from "./wayland.protocol";
 
-/**
- * The tab's viewport in CSS pixels, its devicePixelRatio and the optional encodings
- * it draws, from the upgrade's query.
- */
 interface TabOutput {
   width: number;
   height: number;
@@ -48,50 +44,20 @@ interface TabOutput {
 
 interface LiveSession {
   id: string;
-  /** The tab's socket; null while the session waits out its grace period. */
   ws: WebSocket | null;
-  /** The upgrade's cookie header, rechecked by the revocation sweep. */
   cookie: string | undefined;
-  /** Toplevels whose frame went out and whose ack waits for the socket to drain. */
   awaitingAck: Set<number>;
   ackTimer: NodeJS.Timeout | null;
-  /** Runs out {@link WAYLAND_GRACE_MS} after the socket closed, and ends the session. */
   grace: NodeJS.Timeout | null;
-  /** The cover screen is up: the session's apps are frozen. */
   covered: boolean;
-  /** The processes connected to the session's socket, as the host last said. */
   clientPids: number[];
 }
 
-/**
- * Another module's part in each session's life: the Linux apps' session bus
- * starts with a session and hears its tab's messages about it.
- */
 export type SessionHooks = {
-  /** A new session is live (not a resumed one). */
   started?(session: string): void;
-  /** A message from the tab the host doesn't take; true when handled. */
   tabMessage?(session: string, message: Record<string, unknown>): boolean;
 };
 
-/**
- * `/api/wayland`: one desktop session's Linux windows, relayed between its
- * tab and the Wayland host.
- *
- * The tab opens it once signed in, naming its desktop session id; the backend
- * asks the host for that session's display (`wayland-<id>`), forwards the
- * session's toplevel events as JSON and its frames as binary messages, and
- * tells the host when the socket has room for a window's next frame. The
- * same checks as the Terminal: the session cookie and Origin on upgrade, and
- * the sweep that closes a socket whose sign-in ended.
- *
- * A session outlives its socket by {@link WAYLAND_GRACE_MS}: a reload (the
- * same session id from sessionStorage) takes it back, and the host announces
- * its windows again. After that, or at once when the sign-in ended, the
- * session ends: its apps' process groups get SIGTERM, then SIGKILL, and the
- * host removes its socket. Under the cover screen the groups are frozen
- * (SIGSTOP) until it lifts.
- */
 @Injectable()
 export class WaylandGateway implements OnApplicationBootstrap, OnModuleDestroy {
   private readonly logger = new Logger(WaylandGateway.name);
@@ -100,9 +66,7 @@ export class WaylandGateway implements OnApplicationBootstrap, OnModuleDestroy {
     maxPayload: MAX_CLIENT_MESSAGE,
   });
   private readonly live = new Map<string, LiveSession>();
-  /** Sessions whose apps are being stopped; their id can't be taken meanwhile. */
   private readonly ending = new Set<string>();
-  /** How long a session outlives its socket, and how long SIGTERM gets; a test shortens them. */
   graceMs = WAYLAND_GRACE_MS;
   killAfterMs = WAYLAND_KILL_AFTER_MS;
   private unregister: (() => void) | null = null;
@@ -130,7 +94,6 @@ export class WaylandGateway implements OnApplicationBootstrap, OnModuleDestroy {
     this.hooks.push(hooks);
   }
 
-  /** Send a JSON message to a live session's tab, when it has one open. */
   sendToTab(session: string, message: object): void {
     const s = this.live.get(session);
     if (s) this.safeSend(s, JSON.stringify(message));
@@ -140,30 +103,19 @@ export class WaylandGateway implements OnApplicationBootstrap, OnModuleDestroy {
     this.unregister?.();
     if (this.sweepTimer) clearInterval(this.sweepTimer);
     for (const s of [...this.live.values()]) this.end(s, 1001, "shutdown");
-    // The backend is going: no waiting for SIGKILL's turn.
     for (const id of [...this.ending]) this.ending.delete(id);
     this.wss.close();
   }
 
-  /**
-   * The X display (`DISPLAY=:<n>`) of a desktop session's X11 apps, or null
-   * when the session has none (yet).
-   */
   x11Display(session: string): number | null {
     return this.host.x11Display(session);
   }
 
-  /**
-   * True while a tab holds this desktop session's socket: it is signed in,
-   * open, and its Linux apps have a display.
-   */
   hasSession(id: string): boolean {
     return !!this.live.get(id)?.ws;
   }
 
   private onUpgrade(req: IncomingMessage, socket: Duplex, head: Buffer): void {
-    // See PtyGateway: an unhandled socket error while the session is checked
-    // would take the process down.
     const onSocketError = () => socket.destroy();
     socket.on("error", onSocketError);
     const refuse = (status: string) => {
@@ -194,9 +146,6 @@ export class WaylandGateway implements OnApplicationBootstrap, OnModuleDestroy {
 
   private onConnection(ws: WebSocket, id: string, output: TabOutput, cookie: string | undefined): void {
     const existing = this.live.get(id);
-    // One socket per desktop session. A second one for the same id is
-    // either a reload whose old socket hasn't closed yet, or a duplicated
-    // tab (it copies sessionStorage), which picks a new id and comes back.
     if (existing?.ws) {
       const started = Date.now();
       const wait = setInterval(() => {
@@ -215,14 +164,10 @@ export class WaylandGateway implements OnApplicationBootstrap, OnModuleDestroy {
       return;
     }
     if (existing) {
-      // A reload inside the grace period: the session and its apps are
-      // still there. The host announces its windows again, whole.
       if (existing.grace) clearTimeout(existing.grace);
       existing.grace = null;
       existing.cookie = cookie;
       this.attach(existing, ws);
-      // Told first, so the tab knows the windows that follow are the ones it
-      // had (it puts them back where they were) and not new ones.
       this.safeSend(existing, JSON.stringify({ type: "session", resumed: true }));
       const { width, height, ratio, codecs } = output;
       this.host.send({ type: "output", session: id, width, height, ratio });
@@ -265,7 +210,6 @@ export class WaylandGateway implements OnApplicationBootstrap, OnModuleDestroy {
       this.end(s, CLOSE_UNAVAILABLE, "unavailable");
       return;
     }
-    // A new session: none of its windows is one the tab had before.
     this.safeSend(s, JSON.stringify({ type: "session", resumed: false }));
     for (const h of this.hooks) h.started?.(id);
   }
@@ -277,7 +221,6 @@ export class WaylandGateway implements OnApplicationBootstrap, OnModuleDestroy {
     ws.on("message", (data: RawData, isBinary: boolean) => this.onClientMessage(s, data, isBinary));
   }
 
-  /** The tab's socket closed: the session waits for a reload, then ends. */
   private detach(s: LiveSession, ws: WebSocket): void {
     if (this.live.get(s.id) !== s || s.ws !== ws) return;
     s.ws = null;
@@ -299,12 +242,10 @@ export class WaylandGateway implements OnApplicationBootstrap, OnModuleDestroy {
       s.clientPids = m.pids.filter((p) => Number.isInteger(p) && p > 1);
       return;
     }
-    // Toplevel events go to the tab as they are, minus the routing field.
     this.safeSend(s, JSON.stringify({ ...m, session: undefined }));
   }
 
   private onFrame(s: LiveSession, body: Buffer): void {
-    // No tab: no ack either, so the host holds the window until a resync.
     if (!s.ws || s.ws.readyState !== s.ws.OPEN) return;
     const toplevel = frameToplevel(body);
     s.ws.send(Buffer.concat([Buffer.from([WS_KIND_FRAME]), body]), {
@@ -314,11 +255,6 @@ export class WaylandGateway implements OnApplicationBootstrap, OnModuleDestroy {
     this.ackWhenDrained(s);
   }
 
-  /**
-   * A packet of the session's sound goes to the tab as it is, unless the
-   * socket is far behind: then it would play late, so it is dropped. Never
-   * held back, and never part of a window's frame acks.
-   */
   private onAudio(s: LiveSession, body: Buffer): void {
     if (!s.ws || s.ws.readyState !== s.ws.OPEN) return;
     if (s.ws.bufferedAmount > AUDIO_DROP_ABOVE) return;
@@ -327,12 +263,6 @@ export class WaylandGateway implements OnApplicationBootstrap, OnModuleDestroy {
     });
   }
 
-  /**
-   * Tell the host each waiting window may send again once the socket has
-   * room. While it doesn't, the host holds the window's frame callbacks and
-   * folds new damage into one later frame: intermediate frames are dropped
-   * at the source, never queued here.
-   */
   private ackWhenDrained(s: LiveSession): void {
     if (s.ackTimer) return;
     const tryAck = () => {
@@ -373,16 +303,10 @@ export class WaylandGateway implements OnApplicationBootstrap, OnModuleDestroy {
     if (s.ws?.readyState === s.ws?.OPEN) s.ws?.send(text);
   }
 
-  /** The session's apps: started from Start, and connected from a Terminal. */
   private groupsOf(s: LiveSession): number[] {
     return [...new Set([...this.apps.groups(s.id), ...clientGroups(s.clientPids)])];
   }
 
-  /**
-   * The cover screen came up (or lifted): freeze the session's apps, or
-   * wake them, and tell the host so it neither waits on them nor sends
-   * their windows meanwhile, and redraws them after.
-   */
   private cover(s: LiveSession, covered: boolean): void {
     if (s.covered === covered) return;
     s.covered = covered;
@@ -390,12 +314,6 @@ export class WaylandGateway implements OnApplicationBootstrap, OnModuleDestroy {
     this.host.send({ type: "freeze", session: s.id, frozen: covered });
   }
 
-  /**
-   * End a session: its socket, its apps, its display in the host.
-   * Idempotent. The apps' groups get SIGTERM (woken first, if frozen), then
-   * SIGKILL {@link WAYLAND_KILL_AFTER_MS} later; then the host removes the
-   * session's socket, which disconnects whatever is left.
-   */
   private end(s: LiveSession, code?: number, reason?: string): void {
     if (this.live.get(s.id) !== s) return;
     this.live.delete(s.id);

@@ -4,16 +4,6 @@ import { LinuxWindowsConnection } from "./connection";
 import { useLinuxWindowsStore } from "./linuxWindowsStore";
 import { useWindowStore, type WindowInstance } from "../../shared/store/windowStore";
 
-/**
- * Linux windows keep their places after a reload: a window the session still
- * runs comes back where it was (position, size, maximized, workspace); one
- * whose app stopped opens nothing, and an app started after the reload opens
- * where a new window does.
- *
- * The real connection, window store and session storage; the socket is a
- * fake that the test speaks the backend's side of.
- */
-
 class FakeSocket {
   static last: FakeSocket | null = null;
   static OPEN = 1;
@@ -57,7 +47,6 @@ const created = (toplevel: number, app = "foot") => ({
 
 let connection: LinuxWindowsConnection;
 
-/** A tab: the desktop restores its layout, then the socket connects. */
 function openTab(): FakeSocket {
   useWindowStore.getState().restoreLayout();
   connection = new LinuxWindowsConnection();
@@ -67,7 +56,6 @@ function openTab(): FakeSocket {
   return ws;
 }
 
-/** A reload: the layout is saved as the page goes, and this tab's state is gone. */
 function reload(): FakeSocket {
   useWindowStore.getState().persistLayout();
   connection.stop();
@@ -106,7 +94,6 @@ describe("Linux windows after a reload", () => {
     store.moveWindowToWorkspace(win.id, 3);
 
     const again = reload();
-    // Nothing opens from the layout itself: the session announces its windows.
     expect(linuxWindows()).toEqual([]);
     again.say({ type: "session", resumed: true });
     again.say(created(5));
@@ -137,7 +124,6 @@ describe("Linux windows after a reload", () => {
     ws.say({ type: "session", resumed: false });
     ws.say(created(5));
     useWindowStore.getState().updatePosition(linuxWindows()[0].id, { x: 300, y: 200 });
-    // Reloaded twice before the session answered the first time.
     reload();
     const third = reload();
     third.say({ type: "session", resumed: true });
@@ -151,13 +137,11 @@ describe("Linux windows after a reload", () => {
     ws.say(created(5));
     useWindowStore.getState().updatePosition(linuxWindows()[0].id, { x: 410, y: 120 });
 
-    // The app exited while the page reloaded: the resync announces nothing.
     const again = reload();
     again.say({ type: "session", resumed: true });
     again.say({ type: "cursor", name: "default" });
     expect(linuxWindows()).toEqual([]);
 
-    // An app started after the reload opens where a new window opens.
     again.say(created(6));
     expect(linuxWindows()[0].position).not.toEqual({ x: 410, y: 120 });
     useWindowStore.getState().persistLayout();
@@ -173,8 +157,6 @@ describe("Linux windows after a reload", () => {
     ws.say(created(1));
     useWindowStore.getState().updatePosition(linuxWindows()[0].id, { x: 410, y: 120 });
 
-    // Past the grace period the backend starts a new session; its first
-    // window is toplevel 1 again, but it isn't the old one.
     const again = reload();
     again.say({ type: "session", resumed: false });
     again.say(created(1));

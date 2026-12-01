@@ -1,14 +1,3 @@
-/**
- * The delay-capture countdown.
- *
- * `pointerEvents: 'none'` is the entire point of this component. Delay capture exists to
- * photograph things that vanish when you click — an open menu, a hover state — so during
- * the countdown the desktop must be fully usable. An overlay that swallowed clicks would
- * make the feature impossible to use for its only purpose.
- *
- * It is tagged `data-snip-overlay` so the rasterizer filters it out; without that, every
- * delayed capture would have a countdown badge printed on it.
- */
 export function CountdownOverlay({ remaining }: { remaining: number }) {
   return (
     <div

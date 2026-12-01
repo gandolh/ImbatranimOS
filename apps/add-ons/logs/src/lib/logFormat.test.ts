@@ -22,8 +22,6 @@ describe("event labels", () => {
   });
 
   it("covers every event the backend writes today", () => {
-    // If a call site is added without a label the row still renders (above),
-    // but this is the nudge to add one.
     expect(knownEvents()).toContain("files.trash.emptied");
     expect(knownEvents()).toContain("backup.restored");
     expect(knownEvents()).toContain("app.crashed");

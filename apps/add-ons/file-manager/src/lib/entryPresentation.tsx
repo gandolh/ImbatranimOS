@@ -1,16 +1,6 @@
 import { Folder, FileText, File, FileImage, FileArchive, FileCode, FileSpreadsheet, Presentation } from "lucide-react";
 import type { FsEntry } from "../types";
 
-/**
- * How an entry looks — icon and human size.
- *
- * Extracted from `FileList` when the Icons view arrived, so a file cannot show one
- * icon in Details and a different one in Icons. Purely cosmetic: `lib/fileKind.ts`
- * classifies for the *preview pane*, which is a different question with a different
- * extension list, and `lib/openWith.ts` decides which app opens a file. Three lists,
- * three jobs; deliberately not merged.
- */
-
 export function formatSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;

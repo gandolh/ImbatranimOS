@@ -5,24 +5,14 @@ export type MenuEntry =
   | {
       type?: "item";
       label: string;
-      /** Right-aligned key hint, e.g. `Ctrl+S`. Display only — bind separately. */
       hint?: string;
       icon?: ReactNode;
       onSelect: () => void;
       disabled?: boolean;
-      /** Renders a checkmark column; use for toggles. */
       checked?: boolean;
     }
   | { type: "separator" };
 
-/**
- * A menu-bar button with a drop-down, in the classic desktop idiom.
- *
- * Kept local to this app rather than promoted to core: the file manager's
- * `ContextMenu` is cursor-anchored and this one is button-anchored, and one
- * component that does both would be worse than two that each do one. If a
- * third caller appears, that is the moment to promote it.
- */
 export function MenuButton({
   label,
   items,

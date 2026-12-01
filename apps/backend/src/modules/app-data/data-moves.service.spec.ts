@@ -19,7 +19,6 @@ describe("DataMovesService", () => {
   let data: AppDataService;
   let logged: { level: string; event: string; msg: string }[];
   let moves: DataMovesService;
-  /** Whether the stand-in catalog check calls the apps uninstalled. */
   let gone: boolean;
   const prevRoot = process.env.FILES_ROOT;
 
@@ -28,8 +27,6 @@ describe("DataMovesService", () => {
     process.env.FILES_ROOT = home;
     dbs = makeTestDb();
     modes = new ModeStore(dbs);
-    // Accessories is in the catalog and not installed: the app is "gone",
-    // which a move must not mind.
     gone = true;
     const installed = { isGone: () => gone } as unknown as InstalledApps;
     data = new AppDataService(modes, installed);
@@ -277,7 +274,6 @@ describe("DataMovesService", () => {
 
   it("keeps the rows and says so when a file cannot be written, and moves at the next start", async () => {
     seedTodos();
-    // A file where the app's folder should be: nothing can be written into it.
     await fs.mkdir(join(home, ".local", "share", "imbatranim"), {
       recursive: true,
     });
@@ -297,7 +293,6 @@ describe("DataMovesService", () => {
     seedTodos();
     await moves.run();
     const unfiled = await fs.readFile(folder("todo", "unfiled.json"), "utf8");
-    // As if the tables had not been dropped after the files were written.
     dbs.db.exec(`
       CREATE TABLE todo_lists (id INTEGER PRIMARY KEY, name TEXT, position INTEGER);
       CREATE TABLE todos (id INTEGER PRIMARY KEY, text TEXT, completed INTEGER,
@@ -312,7 +307,6 @@ describe("DataMovesService", () => {
 
   it("keeps the rows and says so when the tables cannot be dropped, never throwing", async () => {
     seedTodos();
-    // The drop is the move's only transaction.
     const spy = jest.spyOn(dbs.db, "transaction").mockImplementationOnce((() => () => {
       throw new Error("database is locked");
     }) as never);
@@ -328,8 +322,6 @@ describe("DataMovesService", () => {
   it("sets the tables aside once the app has written a planned file since, recreating nothing", async () => {
     seedTodos();
     await moves.run();
-    // The tables outlive the move (a crash before the drop, or a restored
-    // database), and the installed app then deletes its list and edits.
     dbs.db.exec(`
       CREATE TABLE todo_lists (id INTEGER PRIMARY KEY, name TEXT, position INTEGER);
       CREATE TABLE todos (id INTEGER PRIMARY KEY, text TEXT, completed INTEGER,
@@ -394,7 +386,6 @@ describe("DataMovesService", () => {
     const insert = dbs.db.prepare(
       "INSERT INTO todos (text, completed, position, created_at, updated_at) VALUES (?, 0, ?, '', '')",
     );
-    // Over 5 MB of JSON in unfiled.json.
     dbs.db.transaction(() => {
       for (let i = 0; i < 20_000; i++) insert.run(big, i + 1);
     })();

@@ -2,14 +2,6 @@
 import { describe, expect, it } from "vitest";
 import { eventMatchesBinding, parseBinding } from "./useGlobalHotkeys";
 
-/**
- * The modifier matcher, tested directly.
- *
- * Workspaces wanted `ctrl+alt+left` and it never fired. The cause was in here and
- * it was pre-existing: off a mac, `mod` IS ctrl, and the mod guard rejected an
- * explicit `ctrl+…` binding using the very key it had asked for. Nothing caught
- * it because until now every binding in the OS used `mod`.
- */
 const key = (k: string, mods: { ctrl?: boolean; alt?: boolean; shift?: boolean; meta?: boolean } = {}): KeyboardEvent =>
   new KeyboardEvent("keydown", {
     key: k,
@@ -52,8 +44,6 @@ describe("mod bindings still behave", () => {
   });
 
   it("a bare binding is not triggered by a modified press", () => {
-    // `esc`, not `escape` — the matcher normalises the event key to the short
-    // name, so the binding string has to use it too.
     expect(matches("esc", key("Escape", { ctrl: true }))).toBe(false);
     expect(matches("esc", key("Escape"))).toBe(true);
   });

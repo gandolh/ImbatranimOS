@@ -1,16 +1,4 @@
 #!/usr/bin/env node
-// Every commit bumps the minor version: 1.0.0 -> 1.1.0 -> 1.2.0. The owner's
-// rule since v1.0.0 (2026-10-07, corpus/wiki/decisions.md). Run it before each
-// commit: `npm run version:bump -- --stage` bumps and stages the files.
-//
-// The new version is computed from HEAD's package.json, not the working copy,
-// so running it twice before one commit bumps once, not twice. Don't run it
-// before `git commit --amend`: HEAD already carries the bump.
-//
-// The product version lives in four places, all rewritten here:
-//   package.json, package-lock.json (two fields), and the Dockerfile's image
-//   label and IMAGE_VERSION, which the About panel shows.
-// Workspace and add-on package.json versions are per-package and stay as they are.
 
 import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
@@ -25,7 +13,6 @@ function headVersion() {
     const pkg = execFileSync("git", ["show", "HEAD:package.json"], { cwd: root, encoding: "utf8" });
     return JSON.parse(pkg).version;
   } catch {
-    // No HEAD yet (first commit): start from the working copy.
     return JSON.parse(readFileSync(path.join(root, "package.json"), "utf8")).version;
   }
 }

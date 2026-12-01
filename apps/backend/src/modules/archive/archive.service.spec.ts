@@ -7,18 +7,11 @@ import { join } from "path";
 import { FilesService } from "../files/files.service";
 import { ArchiveService } from "./archive.service";
 
-// Build tar fixtures with the real tar binary (no shell), matching the service.
 const execFileAsync = promisify(execFile);
 const tar = async (args: string[]): Promise<void> => {
   await execFileAsync("tar", args);
 };
 
-/**
- * These are the point of the module: a malicious archive must never write
- * outside the destination jail, and a zip-bomb must trip the caps. Everything
- * runs against the REAL filesystem (a scratch dir standing in for `home`) and
- * the REAL `tar` binary, so the tests exercise the actual jail, not a mock.
- */
 describe("ArchiveService (zip-slip jail + resource caps)", () => {
   let files: FilesService;
   let service: ArchiveService;
@@ -40,7 +33,6 @@ describe("ArchiveService (zip-slip jail + resource caps)", () => {
     await fs.rm(outside, { recursive: true, force: true });
   });
 
-  /** Write a zip built from a raw name→bytes map to `home/<rel>`. */
   async function writeZip(rel: string, tree: Zippable): Promise<void> {
     const bytes = zipSync(tree);
     await fs.mkdir(join(jail, "archives"), { recursive: true });
@@ -48,8 +40,6 @@ describe("ArchiveService (zip-slip jail + resource caps)", () => {
   }
 
   const enc = (s: string) => new TextEncoder().encode(s);
-
-  // ── happy paths ────────────────────────────────────────────────────────────
 
   it("round-trips a zip: compress a tree then extract it back", async () => {
     await fs.mkdir(join(jail, "src/nested"), { recursive: true });
@@ -84,14 +74,11 @@ describe("ArchiveService (zip-slip jail + resource caps)", () => {
     expect(await fs.readFile(join(jail, "archives/pack/hello.txt"), "utf-8")).toBe("hi");
   });
 
-  // ── zip-slip: name-based traversal ───────────────────────────────────────────
-
   it("rejects a zip-slip entry (../../escape)", async () => {
     await writeZip("archives/evil.zip", {
       "../../escape.txt": enc("pwned"),
     });
     await expect(service.extract("home", "archives/evil.zip", "dest")).rejects.toThrow(/escape|traversal/i);
-    // Nothing was written outside the jail.
     await expect(fs.stat(join(jail, "../escape.txt"))).rejects.toBeTruthy();
     await expect(fs.stat(join(outside, "escape.txt"))).rejects.toBeTruthy();
   });
@@ -110,19 +97,14 @@ describe("ArchiveService (zip-slip jail + resource caps)", () => {
     await expect(service.extract("home", "archives/mid.zip", "dest")).rejects.toThrow(/escape|traversal/i);
   });
 
-  // ── zip-slip: symlink escape (tar can actually store links) ──────────────────
-
   it("rejects a tar symlink entry that escapes the destination", async () => {
-    // Build a tar that contains a symlink pointing at the secret outside.
     await fs.writeFile(join(outside, "secret.txt"), "top secret");
     const staging = await fs.mkdtemp(join(os.tmpdir(), "imb-arch-stg-"));
-    // A symlink whose target is an absolute path outside the jail.
     await fs.symlink(join(outside, "secret.txt"), join(staging, "link"));
     await tar(["-czf", join(jail, "archives-link.tar.gz"), "-C", staging, "link"]);
     await fs.rm(staging, { recursive: true, force: true });
 
     await expect(service.extract("home", "archives-link.tar.gz", "dest")).rejects.toThrow(/symlink/i);
-    // The escaping link never reached the real destination.
     await expect(fs.stat(join(jail, "dest/link"))).rejects.toBeTruthy();
   });
 
@@ -135,8 +117,6 @@ describe("ArchiveService (zip-slip jail + resource caps)", () => {
     await expect(service.extract("home", "archives-linkdir.tar.gz", "dest")).rejects.toThrow(/symlink/i);
     await expect(fs.stat(join(outside, "evil"))).rejects.toBeTruthy();
   });
-
-  // ── resource caps ────────────────────────────────────────────────────────────
 
   it("trips the entry-count cap", async () => {
     const prev = process.env.ARCHIVE_MAX_ENTRIES;
@@ -153,13 +133,11 @@ describe("ArchiveService (zip-slip jail + resource caps)", () => {
 
   it("trips the total-size cap (zip-bomb guard)", async () => {
     const prev = process.env.ARCHIVE_MAX_TOTAL_BYTES;
-    process.env.ARCHIVE_MAX_TOTAL_BYTES = "1024"; // 1 KiB
+    process.env.ARCHIVE_MAX_TOTAL_BYTES = "1024";
     try {
-      // A single highly-compressible ~1 MiB entry — inflates past the cap.
-      const big = new Uint8Array(1024 * 1024); // all zeros -> tiny compressed
+      const big = new Uint8Array(1024 * 1024);
       await writeZip("archives/bomb.zip", { "big.bin": big });
       await expect(service.extract("home", "archives/bomb.zip", "dest")).rejects.toThrow(/size cap/i);
-      // The oversized entry was NOT fully written.
       await expect(fs.stat(join(jail, "dest/big.bin"))).rejects.toBeTruthy();
     } finally {
       process.env.ARCHIVE_MAX_TOTAL_BYTES = prev;
@@ -167,14 +145,10 @@ describe("ArchiveService (zip-slip jail + resource caps)", () => {
   });
 
   it("trips the compression-ratio cap (forged/amplified declared size)", async () => {
-    // Bound declared uncompressed size to <= ratio × the actual archive bytes,
-    // so a tiny archive can't force a huge pre-allocation. With ratio 1, a
-    // highly-compressible entry (large uncompressed, tiny compressed archive)
-    // must be rejected up front by inspectZip before unzipSync allocates.
     const prev = process.env.ARCHIVE_MAX_RATIO;
     process.env.ARCHIVE_MAX_RATIO = "1";
     try {
-      const compressible = enc("A".repeat(100_000)); // ~100 KB → tiny compressed
+      const compressible = enc("A".repeat(100_000));
       await writeZip("archives/amp.zip", { "a.txt": compressible });
       await expect(service.extract("home", "archives/amp.zip", "dest")).rejects.toThrow(/size cap/i);
       await expect(fs.stat(join(jail, "dest/a.txt"))).rejects.toBeTruthy();

@@ -2,39 +2,18 @@ import { useCallback, useState } from "react";
 import type { FsEntry } from "../types";
 import type { useDeleteEntriesMutation, useDeleteEntryMutation } from "../queries/filesQueries";
 
-/**
- * A pending delete is either a single targeted entry or a batch of the current
- * selection — one discriminated union in place of the old intertwined
- * `deleteTarget` + `batchDeletePending` pair.
- */
 export type DeleteRequest = { kind: "single"; target: FsEntry } | { kind: "batch" } | null;
 
 type UseDeleteFlowArgs = {
   selected: Set<string>;
   setSelected: React.Dispatch<React.SetStateAction<Set<string>>>;
   deleteMutation: ReturnType<typeof useDeleteEntryMutation>;
-  /** A selection's deletes as one batch, the folder listed once at the end. */
   deleteManyMutation: ReturnType<typeof useDeleteEntriesMutation>;
   onError: (message: string) => void;
-  /**
-   * Whether deletions go to the Trash. Only the `home` root has one — `notes`
-   * is a separate directory tree, so a cross-root rename would fail and it
-   * keeps confirm-then-permanent.
-   */
   trashEnabled: boolean;
-  /** Reports the outcome to the notification centre. */
   onTrashed: (label: string, count: number) => void;
 };
 
-/**
- * Owns the confirm -> mutate -> report flow for deletions.
- *
- * Batch delete preserves the CS-4 partial-failure contract exactly: it fires
- * all deletes with `Promise.allSettled`, keeps ONLY the failed paths selected
- * (dropping the ones that succeeded), and surfaces an error banner when any
- * failed. Single delete removes just its target from the selection on success
- * and reports an error on failure.
- */
 export function useDeleteFlow({
   selected,
   setSelected,
@@ -45,7 +24,6 @@ export function useDeleteFlow({
   onTrashed,
 }: UseDeleteFlowArgs) {
   const [request, setRequest] = useState<DeleteRequest>(null);
-  /** Set by Shift+Delete to bypass the Trash for this one request. */
   const [permanent, setPermanent] = useState(false);
 
   const requestSingle = useCallback((entry: FsEntry, forcePermanent = false) => {
@@ -69,7 +47,6 @@ export function useDeleteFlow({
       const paths = Array.from(selected);
       const toTrash = trashEnabled && !permanent;
       const results = await deleteManyMutation.mutateAsync({ paths, toTrash });
-      // Keep only the items that failed selected; drop the ones we deleted.
       const failedPaths = paths.filter((_, i) => results[i].status === "rejected");
       setSelected(new Set(failedPaths));
       if (failedPaths.length > 0) {
@@ -105,7 +82,6 @@ export function useDeleteFlow({
         : undefined;
 
   return {
-    /** True when confirming will move to the Trash rather than delete forever. */
     willTrash: trashEnabled && !permanent,
     requestSingle,
     requestBatch,

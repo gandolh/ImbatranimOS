@@ -1,24 +1,4 @@
 #!/bin/sh
-# Builds the production image as a deploy should: the slow parts once, the code every time.
-#
-#   infrastructure/image.sh [--dry-run] [--no-prune] [-- <docker build options for the bases>]
-#
-# The Dockerfile's slow parts are stages of their own (see "Prebuilt bases" at its top): runtime-base
-# (Alpine packages and Nix), wayland-host-bin (the Rust host's binary), deps (the build's node_modules)
-# and proddeps-bin (production's). Each is built here once, as a local image tagged by a hash of what it
-# is made from: its text in the Dockerfile, the files it copies, and the same for each stage it builds on
-# or copies from (for the `manifests` stage, the normalised manifests it writes, so the version every
-# commit bumps changes nothing). An existing tag is reused; missing ones are built side by side. Then
-# `docker compose build imbatranimos` runs with those tags as build arguments, so it builds only the code.
-#
-# Tagged images are not build cache: BuildKit's garbage collection (cache mounts unused for 48 hours go)
-# and `docker builder prune` leave them. Afterwards each base keeps its newest two tags (the one in use
-# and the one before, for a rollback), and the images earlier builds of imbatranimos left untagged are
-# removed. `docker image prune -a` would remove the bases too (no container uses them): prune with
-# `--filter label!=imbatranim.base` instead.
-#
-# Needs only docker with compose, and a POSIX shell with sha256sum, find, sort and awk.
-# COMPOSE_FILE, if set, is used instead of infrastructure/docker-compose.yml.
 set -eu
 
 cd "$(dirname "$0")/.."
@@ -36,17 +16,14 @@ while [ $# -gt 0 ]; do
   esac
   shift
 done
-# What is left in "$@" goes to each base's docker build (e.g. --network host).
 
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 
-# The text of one stage: its FROM line to the line before the next FROM.
 stage_text() {
   awk -v name="$1" '/^FROM / { inside = ($NF == name) } inside { print }' "$DOCKERFILE"
 }
 
-# The stages of this file a stage builds on or copies from.
 stage_refs() {
   stages=$(awk '/^FROM / && $(NF-1) == "AS" { print $NF }' "$DOCKERFILE")
   stage_text "$1" | awk '
@@ -57,7 +34,6 @@ stage_refs() {
   done | LC_ALL=C sort -u
 }
 
-# The local sources of a stage's COPY lines (not --from): every argument but the last, flags left out.
 stage_sources() {
   stage_text "$1" | awk '
     /^COPY / && !/--from=/ {
@@ -68,7 +44,6 @@ stage_sources() {
   '
 }
 
-# A digest of files, paths included, contents only (no times or owners): the same tree hashes the same.
 hash_files() {
   LC_ALL=C sort -u | while read -r file; do
     printf '%s\n' "$file"
@@ -76,13 +51,11 @@ hash_files() {
   done | sha256sum | cut -c1-64
 }
 
-# The normalised manifests deps and proddeps install from, as the manifests stage writes them.
 manifests_hash() {
   docker build -q -f "$DOCKERFILE" --target manifests --output "type=local,dest=$tmp/manifests" "$@" . >/dev/null
   (cd "$tmp/manifests" && find . -type f | hash_files)
 }
 
-# A stage's hash: the syntax line, its text, its sources, and the hashes of the stages it uses.
 stage_hash() {
   stage=$1
   shift
@@ -145,13 +118,11 @@ if [ "$DRY_RUN" = 1 ]; then
   exit 0
 fi
 
-# The compose file reads the four arguments from the environment (unset, they name the stages).
 if [ -z "${COMPOSE_FILE:-}" ]; then set -- -f infrastructure/docker-compose.yml; else set --; fi
 # shellcheck disable=SC2086 # NAME=value words for env
 env $args docker compose "$@" build imbatranimos
 
 [ "$PRUNE" = 1 ] || exit 0
-# Each base keeps its newest $KEEP tags; older ones go (their layers stay while an image uses them).
 for stage in $BASES; do
   docker image ls "imbatranim-$stage" --format '{{.CreatedAt}}	{{.Repository}}:{{.Tag}}' | LC_ALL=C sort -r |
     tail -n "+$((KEEP + 1))" | cut -f2 | while read -r old; do
@@ -159,5 +130,4 @@ for stage in $BASES; do
       docker image rm "$old" >/dev/null || true
     done
 done
-# The images earlier builds of imbatranimos left untagged. Only dangling ones, and only ours.
 docker image prune -f --filter "label=org.opencontainers.image.title=ImbatranimOS" >/dev/null

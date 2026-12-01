@@ -28,7 +28,6 @@ export type GrantOptions = {
   withAssets?: boolean;
 };
 
-/** The grants each running copy is still waiting on, by instance id. */
 const pending = new Map<string, Set<Promise<void>>>();
 
 /**
@@ -60,9 +59,6 @@ export function grantFile(
   if (expect !== undefined) body.expect = expect;
   if (withFolder) body.withFolder = true;
   if (withAssets) body.withAssets = true;
-  // Sent before it joins the target's pending set: a copy's call waits on the
-  // grants pending for it as it starts, so an app opening its own window
-  // would otherwise have this call wait on itself.
   const call: Promise<void> = new Promise((resolve) => {
     resolve(client.post("/files/grants", body));
   }).then(

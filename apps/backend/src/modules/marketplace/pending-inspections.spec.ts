@@ -57,7 +57,6 @@ describe("PendingInspections", () => {
     pendings.take(b.pending);
     expect(pendings.get(b.pending)).toBeNull();
     expect(existsSync(b.dir)).toBe(true);
-    // Unknown is not an error.
     await pendings.cancel("nope");
   });
 
@@ -73,9 +72,8 @@ describe("PendingInspections", () => {
     const release = pendings.reserve(0);
     expect(() => pendings.reserve(0)).toThrow(/already waiting/);
     release();
-    release(); // twice is harmless
+    release();
     expect(() => pendings.reserve(0)).not.toThrow();
-    // Expired ones free their slot.
     const later = PENDING_TTL_MS + 1;
     await pendings.sweep(later);
     expect(pendings.size).toBe(0);

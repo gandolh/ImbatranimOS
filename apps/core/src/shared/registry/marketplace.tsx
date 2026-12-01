@@ -210,15 +210,8 @@ export type MarketplaceListing = {
 
 type IconComponent = AppConfig["icon"];
 
-/**
- * The icons a descriptor may name. A fixed list rather than all of lucide:
- * the whole icon map is hundreds of KB in the eager bundle for a field most
- * descriptors leave at its default. A test fails when a committed descriptor
- * names one that is not here, so none falls back silently.
- */
 const ICONS: Record<string, IconComponent> = {
   package: Package,
-  // Games.
   "gamepad-2": Gamepad2,
   joystick: Joystick,
   puzzle: Puzzle,
@@ -232,7 +225,6 @@ const ICONS: Record<string, IconComponent> = {
   map: MapIcon,
   bomb: Bomb,
   spade: Spade,
-  // Office.
   "file-text": FileText,
   "file-pen": FilePen,
   table: Table,
@@ -242,10 +234,8 @@ const ICONS: Record<string, IconComponent> = {
   "drafting-compass": DraftingCompass,
   ruler: Ruler,
   briefcase: Briefcase,
-  // Accessories.
   "list-todo": ListTodo,
   bookmark: Bookmark,
-  // Developer.
   "git-branch": GitBranch,
   send: Send,
 };
@@ -300,10 +290,6 @@ export function useBuiltInClashes(): string[] {
   return useRegistryStore((s) => s.clashes);
 }
 
-/**
- * The apps of the last sync that declare a hook, in the registry and
- * runnable: what `kitHooks.tsx` loads.
- */
 let hookApps: MarketplaceApp[] = [];
 
 /** The apps whose hooks `kitHooks.tsx` loads, as the last sync left them. */
@@ -311,11 +297,6 @@ export function kitHookApps(): readonly MarketplaceApp[] {
   return hookApps;
 }
 
-/**
- * Each kit app's loaded background service, by app id, with the entry it came
- * from. A sync makes every entry anew; one of the same build gets the same
- * service back, so installing another app does not remount it.
- */
 const services = new Map<string, { entryPath: string; Service: ComponentType }>();
 
 /** True while the build of `appId` whose entry is `entryPath` is the one the registry holds. */
@@ -343,14 +324,7 @@ export function setKitService(app: MarketplaceApp, Service: ComponentType): void
 function toAppConfig(app: MarketplaceApp): AppConfig {
   const service = services.get(app.id);
   const component = lazy(async () => {
-    // The host is its own chunk, and the game's code is fetched only when a
-    // window opens: nothing of either is in the eager bundle.
-    // A kit app is rendered in this tree, with this React and kit.
     if (isKitApp(app)) {
-      // Its entry and styles start now, beside the host's chunk, and the
-      // import (the entry's own imports with it) the moment that chunk is in,
-      // not once the host has mounted. This factory runs as the
-      // window renders, so nothing is fetched before a window opens.
       preloadKitApp(app, kitBuildKey(app));
       const [{ KitAppHost }, { startKitApp }] = await Promise.all([
         import("../../modules/marketplace/KitAppHost"),
@@ -371,27 +345,15 @@ function toAppConfig(app: MarketplaceApp): AppConfig {
     meta: [...app.meta, "marketplace"],
     icon: marketplaceIcon(app.icon),
     component,
-    // One window unless the descriptor says otherwise: for a
-    // game a second would be a second copy of its world. An office app opens
-    // one window per document.
     multiInstance: app.multiInstance === true,
-    // After the built-ins in APP_REGISTRY, so where both claim a type the
-    // built-in stays the default and this one is offered in Open With.
-    // Undefined rather than empty, or "Show all" would list every app.
     ...(app.opens?.length ? { opens: [...app.opens] } : {}),
-    // Its background service, when one of this build has loaded already.
     ...(service && service.entryPath === app.installed?.entryPath ? { background: service.Service } : {}),
     defaultSize: { width: app.window.defaultSize.w, height: app.window.defaultSize.h },
     minSize: { width: app.window.minSize.w, height: app.window.minSize.h },
-    // The catalog's kit apps (imbatranim-apps' Docs, Sheets, Slides, PDF and
-    // the rest) open filling the desktop below 1280 px (2026-11-13). The
-    // descriptor's window schema has no key for it yet, so a kit app is the
-    // request.
     ...(isKitApp(app) ? { fillsDesktop: true } : {}),
   };
 }
 
-/** Installed with its files present, and a module to import. */
 function isRunnable(app: MarketplaceApp): boolean {
   if (!app.installed || app.installed.missing) return false;
   return typeof app.installed.entryPath === "string";
@@ -418,8 +380,6 @@ export function syncMarketplaceApps(apps: MarketplaceApp[]): void {
     if (isKitApp(app)) kitBuilds.add(required(kitBuildKey(app), "the kit build key"));
     if (declaresHooks(app)) hooked.push(app);
   }
-  // A build that left (updated, uninstalled) takes its stylesheets with it,
-  // and its background service.
   pruneKitStyles(kitBuilds);
   hookApps = hooked;
   for (const [id, { entryPath }] of services) {
@@ -433,16 +393,8 @@ export function syncMarketplaceApps(apps: MarketplaceApp[]): void {
   syncKitHooks();
 }
 
-/** The chunk that loads kit apps' hooks: imported only once one declares a hook. */
 let kitHooksChunk: Promise<typeof import("../../modules/marketplace/kitHooks")> | null = null;
 
-/**
- * Load the hooks of the apps that declare them, and unload those of the apps
- * that left, once the desktop is idle: sign-in never waits on an app's module,
- * so a background service or a palette entry may start a beat after the
- * desktop does. Nothing at all, not even the chunk, while no app declares a
- * hook.
- */
 function syncKitHooks(): void {
   if (hookApps.length === 0 && !kitHooksChunk) return;
   whenIdle(() => {
@@ -450,25 +402,21 @@ function syncKitHooks(): void {
     kitHooksChunk.then(
       (m) => m.syncKitHooks(),
       () => {
-        // The desktop's own chunk did not arrive: the next sync tries again.
         kitHooksChunk = null;
       },
     );
   });
 }
 
-/** Run `task` when the page is idle, and within two seconds whatever happens. */
 function whenIdle(task: () => void): void {
   if (typeof requestIdleCallback === "function") requestIdleCallback(task, { timeout: 2000 });
   else setTimeout(task, 0);
 }
 
-/** The listed ids a built-in app already has, installed or not. */
 function clashesWith(apps: MarketplaceApp[], builtIn: ReadonlySet<string>): string[] {
   return [...new Set(apps.map((a) => a.id).filter((id) => builtIn.has(id)))];
 }
 
-/** The ids in `APP_REGISTRY` that are built-in add-ons rather than marketplace apps. */
 function builtInIds(): Set<string> {
   const ours = new Set(useRegistryStore.getState().ids);
   return new Set(APP_REGISTRY.map((a) => a.id).filter((id) => !ours.has(id)));
@@ -477,10 +425,6 @@ function builtInIds(): Set<string> {
 /** Fetch the catalog and sync the registry. Resolves the listing for the pane. */
 export async function loadMarketplace(): Promise<MarketplaceListing> {
   const { data } = await api.get<MarketplaceListing>("/marketplace");
-  // An install that only changed its job state leaves the registry alone: a
-  // fresh AppConfig would remount every open window of the app. A URL app's
-  // update is a new commit (and revokes its open windows' tokens), so that
-  // remounts them.
   const key = (list: MarketplaceApp[]) =>
     list
       .filter(isRunnable)
@@ -490,8 +434,6 @@ export async function loadMarketplace(): Promise<MarketplaceListing> {
     lastKey = key(data.apps);
     syncMarketplaceApps(data.apps);
   } else {
-    // A clash is worth reporting before anything is installed, and noting
-    // it must not remount the open windows.
     const clashes = clashesWith(data.apps, builtInIds());
     if (clashes.join() !== useRegistryStore.getState().clashes.join()) {
       useRegistryStore.setState({ clashes });

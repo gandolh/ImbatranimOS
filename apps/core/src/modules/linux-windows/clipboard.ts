@@ -60,7 +60,6 @@ export class LinuxClipboard {
       () => {
         this.agreed = text;
       },
-      // Refused (the page isn't focused): the clipboard keeps what it had.
       () => undefined,
     );
   }
@@ -113,7 +112,6 @@ export class PasteGate {
   /** The press of a paste key. */
   paste(message: object): void {
     if (this.held) {
-      // A second paste while the first reads goes after it, with its text.
       this.held.push(message);
       return;
     }

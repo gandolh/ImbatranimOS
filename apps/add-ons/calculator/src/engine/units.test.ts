@@ -1,7 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { CATEGORIES, convert, formatResult, categoryById } from "./units";
 
-/** Convert and round the way the UI does, so the tests read as the UI reads. */
 const c = (cat: string, v: number, from: string, to: string) => {
   const out = convert(cat, v, from, to);
   return out === null ? null : Number(out.toPrecision(12));
@@ -102,7 +101,6 @@ describe("data — decimal and binary are different, and both are offered", () =
   });
 
   it("the marketing-vs-real disk size the category exists for", () => {
-    // A "500 GB" disk really is 465.66 GiB, and the converter must say so.
     expect(c("data", 500, "GB", "GiB")).toBeCloseTo(465.661287308, 6);
   });
 
@@ -129,13 +127,10 @@ describe("convert refuses rather than guessing", () => {
 
 describe("formatResult", () => {
   it("does not show floating-point noise", () => {
-    // 1 in → mm is exactly 25.4; a naive toString can produce 25.400000000000002.
     expect(formatResult(25.400000000000002)).toBe("25.4");
   });
 
   it("keeps a real small number instead of flattening it to zero", () => {
-    // The notation is JavaScript's choice (1e-7); what matters is that the
-    // value survives the round trip rather than being shown as 0.
     const shown = formatResult(0.0000001);
     expect(shown).not.toBe("0");
     expect(Number(shown)).toBe(0.0000001);

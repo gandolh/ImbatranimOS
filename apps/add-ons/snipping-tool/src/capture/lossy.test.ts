@@ -15,8 +15,6 @@ describe("rectsOverlap", () => {
   });
 
   it("is false for touching edges", () => {
-    // A canvas that ends exactly where the region begins contributes no pixels to it, so
-    // warning about it would be noise.
     expect(rectsOverlap(region, at(50, 100, 50, 50))).toBe(false);
     expect(rectsOverlap(region, at(300, 100))).toBe(false);
   });
@@ -32,7 +30,6 @@ describe("summarize", () => {
     { kind: "canvas", rect: at(200, 150) },
     { kind: "video", rect: at(110, 110) },
     { kind: "canvas", rect: at(0, 0) },
-    // Zero-size elements are everywhere in a React app (measuring divs, hidden nodes).
     { kind: "video", rect: at(150, 150, 0, 0) },
   ];
 
@@ -68,8 +65,6 @@ describe("describeLossy", () => {
   });
 
   it('says "may not" rather than claiming the content was lost', () => {
-    // Whether an element survives depends on the browser and on how it draws itself — the
-    // Terminal's xterm DOM renderer serialises fine today and would not with a webgl addon.
     expect(describeLossy({ total: 1, byKind: { canvas: 1 } })).toMatch(/may not appear/);
   });
 

@@ -1,12 +1,6 @@
 import type { SystemHttp } from "@imbatranim/ui";
 import type { Alarm, AlarmPatch, WorldClock } from "../types";
 
-/**
- * The app's own backend module, reached through the injected handle.
- * Plain functions take the capability as their first argument; only hooks may
- * call `useSystem()`, and these are not hooks.
- */
-
 export async function fetchWorldClocks(http: SystemHttp): Promise<WorldClock[]> {
   const res = await http.get<WorldClock[]>("/clock/world-clocks");
   return res.data;
@@ -40,7 +34,6 @@ export async function deleteAlarm(http: SystemHttp, id: number): Promise<void> {
   await http.delete(`/clock/alarms/${id}`);
 }
 
-/** Result of the one-time localStorage hand-over. */
 export type ImportResult = { imported: boolean; worldClocks: number; alarms: number };
 
 export async function importClockState(

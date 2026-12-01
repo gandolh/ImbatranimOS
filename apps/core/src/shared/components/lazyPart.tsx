@@ -3,7 +3,6 @@ import { notify } from "../store/notificationStore";
 
 type BoundaryProps = { name: string; props: object; onFailure: () => void; children: ReactNode };
 
-/** True when the two prop objects differ in any value. */
 function changed(a: object, b: object): boolean {
   const left = a as Record<string, unknown>;
   const right = b as Record<string, unknown>;
@@ -12,12 +11,6 @@ function changed(a: object, b: object): boolean {
   return false;
 }
 
-/**
- * Containment for a part whose chunk did not arrive. The shell has no boundary
- * above it, so without this one a failed import would take the whole desktop
- * down. It draws nothing, says so once, and tries again when the part's props
- * change (the palette opened again) or the part mounts again (Start opened again).
- */
 class PartBoundary extends Component<BoundaryProps, { failed: boolean }> {
   override state = { failed: false };
 
@@ -61,8 +54,6 @@ export function lazyPart<P extends object>(
 ): ComponentType<P> & { preload: () => void } {
   const make = () => lazy(() => load().then((part) => ({ default: part })));
   let current = make();
-  // Called once the boundary has the failure, never while React retries the render that suspended,
-  // so a chunk that keeps failing is asked for once per showing, not in a loop.
   const reset = () => {
     current = make();
   };

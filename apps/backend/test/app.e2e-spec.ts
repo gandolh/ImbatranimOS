@@ -1,4 +1,3 @@
-// In-memory DB so the e2e never touches a real file.
 process.env.DB_PATH = ":memory:";
 
 import { Test, type TestingModule } from "@nestjs/testing";
@@ -25,8 +24,6 @@ describe("AppModule (e2e)", () => {
     await app.close();
   });
 
-  // Smoke test: the app boots and its global auth guard is wired — an
-  // unauthenticated API call is rejected. (The sign-in itself: local-identity.e2e-spec.)
   it("rejects an unauthenticated API request (401)", () => {
     return request(app.getHttpServer()).get("/api/sticky-notes").expect(401);
   });

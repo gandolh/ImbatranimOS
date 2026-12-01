@@ -8,14 +8,6 @@ import { DEFAULT_TIMER_MS, parseDurationInput, remainingMs, type TimerEntry } fr
 
 const PRESETS_MIN = [1, 5, 10, 20, 30, 60];
 
-/**
- * One countdown.
- *
- * `now` is passed down rather than ticked per card, so a tab with four timers
- * still has one interval — and, more importantly, every card reads the same
- * instant. The displayed value is always `remainingMs(timer, now)`; nothing here
- * counts ticks (see timerModel).
- */
 function TimerCard({ timer, now }: { timer: TimerEntry; now: number }) {
   const setDuration = useClockStore((s) => s.setTimerDuration);
   const setLabel = useClockStore((s) => s.setTimerLabel);
@@ -109,8 +101,6 @@ function TimerCard({ timer, now }: { timer: TimerEntry; now: number }) {
         ))}
       </div>
       <div className="flex items-center gap-2">
-        {/* Text, not number: `0:30` has to be typeable, and a number input would
-            reject the colon outright. */}
         <Input
           type="text"
           inputMode="numeric"
@@ -142,8 +132,6 @@ export function Timer() {
   const timers = useClockStore((s) => s.timers);
   const addTimer = useClockStore((s) => s.addTimer);
 
-  // One interval for the whole tab, and only while something is running. The
-  // value is a render trigger; every card recomputes from its own endAt.
   const anyRunning = timers.some((t) => t.running);
   const now = useNow(250, anyRunning);
 

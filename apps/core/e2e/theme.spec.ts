@@ -1,11 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { LOOKS, closeWindows, openDesktop, openFromStart, setLook } from "./desktop";
 
-/**
- * The Light / Dark / System switch in Settings → Appearance, in both themes.
- * It saves the choice for the dev account, so the steps run in order, and the
- * global teardown puts the account's appearance back.
- */
 test.describe.configure({ mode: "serial" });
 
 test.beforeEach(() => {

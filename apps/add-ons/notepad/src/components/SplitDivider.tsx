@@ -2,18 +2,6 @@ import { useCallback, useState } from "react";
 import { cn } from "@imbatranim/ui";
 import { MAX_RATIO, MIN_RATIO } from "../store/markdownViewStore";
 
-/**
- * The draggable boundary between editor and preview.
- *
- * Listeners go on `window`, not on the handle: a mouse moving faster than the handle
- * follows leaves the element, and a handle-scoped `mousemove` would drop the drag
- * mid-gesture — the classic "the divider stops following the pointer if you move
- * quickly" bug.
- *
- * It is also a real `separator` widget: focusable, with arrow keys moving it in 2%
- * steps. A divider that only responds to a precise 4-pixel drag is not usable by
- * everyone, and the keyboard path costs six lines.
- */
 export function SplitDivider({
   ratio,
   containerWidth,
@@ -21,7 +9,6 @@ export function SplitDivider({
   onCommit,
 }: {
   ratio: number;
-  /** Width of the pane container, to turn pixel deltas into a ratio. */
   containerWidth: number;
   onDrag: (ratio: number) => void;
   onCommit: () => void;

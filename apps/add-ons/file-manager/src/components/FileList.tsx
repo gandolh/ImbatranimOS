@@ -11,20 +11,12 @@ import { formatSize, getFileIcon } from "../lib/entryPresentation";
 import dayjs from "dayjs";
 
 type FileListProps = {
-  /**
-   * Already filtered and sorted by FileManager. This component must NOT reorder
-   * them: the virtualizer's indices and the keyboard navigation are built from the
-   * same array, so a second sort here is how the highlighted row and the row the
-   * arrow keys move to drift apart.
-   */
   entries: FsEntry[];
   sort: { key: SortKey; dir: SortDir };
   onSortChange: (key: SortKey) => void;
-  /** Row virtualizer created in FileManager (shared with keyboard nav). */
   virtualizer: VirtualList<HTMLElement>;
   root: string;
   selected: Set<string>;
-  /** `mode` comes from the modifiers — see lib/selectionModel. */
   onSelect: (path: string, mode: SelectMode) => void;
   onOpen: (entry: FsEntry) => void;
   onRename: (entry: FsEntry) => void;
@@ -61,8 +53,6 @@ export function FileList({
 }: FileListProps) {
   const { fs } = useSystem();
   const sorted = entries;
-  // The latest handlers, for the rows: FileManager makes new ones on every render, and a row that took them
-  // as props would re-render with each.
   const latest: RowHandlers = {
     onSelect,
     onOpen,
@@ -80,11 +70,6 @@ export function FileList({
     handlers.current = latest;
   });
 
-  // Virtual window over `sorted`. Only these rows are mounted; the gap above
-  // and below is held open by two spacer <tr>s so the scroll height and the
-  // thumb stay correct (the padding-spacer technique, table-friendly). Offsets
-  // are shifted by scrollMargin (the header that precedes the rows in the same
-  // scroll container) so they measure from the top of <tbody>.
   const virtualRows = virtualizer.getVirtualItems();
   const scrollMargin = virtualizer.options.scrollMargin;
   const paddingTop = virtualRows.length > 0 ? virtualRows[0].start - scrollMargin : 0;
@@ -101,9 +86,6 @@ export function FileList({
   }
 
   return (
-    // In Apricot the table separates its borders, so a row can be rounded: the
-    // fill moves from the row onto its cells, with the outer cells rounded, and
-    // the table is inset from the pane's edges. Classic keeps the collapsed table.
     <table className="font-ui apricot:mx-(--k-list-inset) apricot:w-[calc(100%-2*var(--k-list-inset))] apricot:border-separate apricot:border-spacing-0 text-control w-full border-collapse">
       <thead>
         <tr className="border-outline-variant bg-surface-container-low text-on-surface-variant border-b">
@@ -147,7 +129,6 @@ export function FileList({
   );
 }
 
-/** What a row calls back into, read through a ref so a row's props stay the same while it stays on screen. */
 type RowHandlers = Pick<
   FileListProps,
   | "onSelect"
@@ -162,12 +143,6 @@ type RowHandlers = Pick<
   | "onRenameCancel"
 >;
 
-/**
- * One row, memoised. The list re-renders on every scroll frame (the virtualizer moves its window), and a row
- * is five tooltip-wrapped buttons and an icon: re-rendering the 24 on screen each frame was most of a scroll's
- * cost in a large folder. A row that stays on screen keeps its props (its handlers come through `h`), so only
- * the rows coming into view render.
- */
 const FileRow = memo(function FileRow({
   entry,
   index,
@@ -182,10 +157,8 @@ const FileRow = memo(function FileRow({
   index: number;
   isSelected: boolean;
   isRenaming: boolean;
-  /** The rename field's text; empty for every row but the one being renamed. */
   renameValue: string;
   measureElement: (el: HTMLElement | null) => void;
-  /** Where the Download button points; null for a folder, which has none. */
   downloadUrl: string | null;
   handlers: RefObject<RowHandlers>;
 }) {
@@ -196,9 +169,6 @@ const FileRow = memo(function FileRow({
       data-entry-path={entry.path}
       ref={measureElement}
       onClick={(e) => {
-        // Stop the click from bubbling to the background container's
-        // "clear selection" handler — otherwise every row click
-        // selects then immediately deselects in the same tick.
         e.stopPropagation();
         h.current.onSelect(entry.path, modeFromEvent(e));
       }}
@@ -207,12 +177,6 @@ const FileRow = memo(function FileRow({
         const { onContextMenu, onSelect } = h.current;
         if (!onContextMenu) return;
         e.preventDefault();
-        // Stop the bubble, exactly as onClick above does. Without it the
-        // event reached the list wrapper's background handler, which
-        // reopened the menu with `entry: null` — so right-clicking a
-        // file showed the empty-space menu (New Folder / Upload /
-        // Paste) and its Rename / Copy / Cut / Delete items were
-        // unreachable despite being implemented.
         e.stopPropagation();
         if (!isSelected) onSelect(entry.path, "replace");
         onContextMenu(entry, e);
@@ -292,10 +256,6 @@ const FileRow = memo(function FileRow({
   );
 });
 
-/**
- * Apricot's row fill, on the cells: the row itself can't be rounded, so each
- * cell takes the fill and the outer two round the ends.
- */
 function cellFill(isSelected: boolean): string {
   return cn(
     "apricot:first:rounded-l-item apricot:last:rounded-r-item",
@@ -303,14 +263,6 @@ function cellFill(isSelected: boolean): string {
   );
 }
 
-/**
- * A clickable, sortable column header — the same affordance System Monitor's
- * process table already uses, so the two tables behave alike.
- *
- * `aria-sort` goes on the `<th>` (where the spec puts it) while the click target
- * is a real `<button>` inside it, so keyboard users get the sort without the
- * header itself having to fake a control.
- */
 function SortHeader({
   column,
   sort,
@@ -342,9 +294,6 @@ function SortHeader({
         )}
       >
         {SORT_LABELS[column]}
-        {/* The arrow is the only indicator of direction, so it is reserved space
-            rather than conditional — otherwise every header shifts a few pixels
-            when the sort moves, which reads as the layout breaking. */}
         <span className="inline-flex w-3 justify-center">{active && <Arrow size={11} aria-hidden />}</span>
       </button>
     </th>

@@ -6,21 +6,13 @@ import { readExif } from "./exifDate";
 import { groupByDay, modifiedDate, type DayGroup } from "./groupByDay";
 import { READ_CONCURRENCY, mapLimit } from "./pool";
 
-/** A photo's embedded preview, ready for an `<img>`. */
 export type Preview = { url: string; orientation: number };
 
 export type FolderDates = {
-  /** Grouped by modified time while the dates are read, by capture date once every one is in. */
   groups: DayGroup[];
-  /** Dates still being read. */
   reading: boolean;
-  /** JPEGs whose date has come in, and how many there are to read. */
   done: number;
   total: number;
-  /**
-   * Each JPEG read so far: its embedded preview (an object URL, alive while the folder is), or null when it has
-   * none and the tile shows the file itself. A JPEG not in it has not been read yet.
-   */
   previews: ReadonlyMap<string, Preview | null>;
 };
 
@@ -28,12 +20,6 @@ const NO_PREVIEWS: ReadonlyMap<string, Preview | null> = new Map();
 
 export const isJpeg = (name: string) => /\.jpe?g$/i.test(name);
 
-/**
- * Works out the day groups of a folder's photos once `enabled`. JPEGs are read for their Exif date and embedded
- * preview (the first bytes only, six at a time, in the order the grid shows them while it waits); every other
- * format, and a JPEG without a date, counts at its modified time. The groups change exactly once: from the
- * modified-time grouping to the final one. Only the progress count and the previews move in between.
- */
 export function useFolderDates(
   system: SystemHandle,
   root: string | null,
@@ -54,7 +40,6 @@ export function useFolderDates(
 
   useEffect(() => {
     if (!enabled || !root || !files) return;
-    // The provisional grid's order, so the tiles on screen first get their previews first.
     const jpegs = provisional.flatMap((g) => g.items.map((i) => i.entry)).filter((e) => isJpeg(e.name));
     const ctl = new AbortController();
     let cancelled = false;
@@ -73,7 +58,6 @@ export function useFolderDates(
           entry.path,
           thumb
             ? {
-                // A copy: the bytes are a view into the whole read, which the Blob need not keep.
                 url: URL.createObjectURL(new Blob([thumb.bytes.slice()], { type: "image/jpeg" })),
                 orientation: thumb.orientation,
               }

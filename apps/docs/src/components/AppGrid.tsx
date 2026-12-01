@@ -1,12 +1,3 @@
-/**
- * A showcase grid of desktop apps, grouped by category. Light-themed, no deps.
- * Usage in an .mdx page:
- *   import AppGrid from '@site/src/components/AppGrid'
- *   <AppGrid groups={[{ name: 'System', tag: 'real', apps: [
- *     { name: 'Terminal', note: 'a real PTY over an authed WS' }, ... ] }]} />
- *
- * Light-only: literal colours, so the grid cannot invert.
- */
 import styles from "./AppGrid.module.css";
 
 interface App {

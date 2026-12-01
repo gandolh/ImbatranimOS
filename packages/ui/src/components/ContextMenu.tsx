@@ -11,43 +11,21 @@ export type ContextMenuItem =
       onSelect: () => void;
       danger?: boolean;
       disabled?: boolean;
-      /** Present = render as a menuitemcheckbox with this state. */
       checked?: boolean;
-      /**
-       * False keeps the menu open after the row is chosen (a row that opens another list). A plain row closes by
-       * default; a row with `checked` stays open unless this is true (Base UI's checkbox row default).
-       */
       closeOnClick?: boolean;
     }
   | { type: "separator" }
-  /** Escape hatch for one-off rows (the taskbar's workspace grid). */
   | { type: "custom"; key: string; children: ReactNode };
 
 type ContextMenuProps = {
-  /** Viewport coordinates of the pointer (raw clientX/clientY). */
   x: number;
   y: number;
   items: ContextMenuItem[];
   onClose: () => void;
-  /** Accessible name for the menu. */
   label?: string;
 };
 
-/**
- * THE right-click menu — the third hand-rolled copy triggered the
- * promote-on-third-use rule, so this is now the only one. Wraps base-ui's Menu
- * primitives so every caller inherits the ARIA menu contract (focus moves in,
- * Arrow/Home/End, Enter activates, Escape closes and restores focus) and
- * floating-ui collision handling — edge clamping stops being hand-maintained
- * arithmetic. Portals to body above the taskbar; closes on outside press,
- * Escape, or a scroll outside the popup (a cursor-anchored menu whose anchor scrolled away
- * must not float detached).
- *
- * Callers keep the imperative shape: `{menu && <ContextMenu x y items onClose/>}`.
- */
 export function ContextMenu({ x, y, items, onClose, label = "Context menu" }: ContextMenuProps) {
-  // A point anchor at the stored pointer position — the positioner treats it
-  // like any element and flips/shifts to keep the popup fully on screen.
   const anchor = useMemo(
     () => ({
       getBoundingClientRect: () => ({ x, y, top: y, left: x, bottom: y, right: x, width: 0, height: 0 }) as DOMRect,
@@ -58,8 +36,6 @@ export function ContextMenu({ x, y, items, onClose, label = "Context menu" }: Co
   const popupRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
-    // The popup scrolls inside itself on a short screen; only a scroll outside
-    // it means the anchor moved away.
     const onScroll = (e: Event) => {
       if (e.target instanceof Node && popupRef.current?.contains(e.target)) return;
       onClose();
@@ -71,25 +47,16 @@ export function ContextMenu({ x, y, items, onClose, label = "Context menu" }: Co
   return (
     <Menu.Root open onOpenChange={(next) => !next && onClose()} modal={false}>
       <Menu.Portal>
-        <Menu.Positioner
-          anchor={anchor}
-          side="bottom"
-          align="start"
-          sideOffset={2}
-          // Above the taskbar (z-9000); same layer its old menu used.
-          className="z-menu outline-none"
-        >
+        <Menu.Positioner anchor={anchor} side="bottom" align="start" sideOffset={2} className="z-menu outline-none">
           <Menu.Popup
             ref={popupRef}
             aria-label={label}
-            // Right-click on the open menu is swallowed, never re-opened.
             onContextMenu={(e) => {
               e.preventDefault();
               e.stopPropagation();
             }}
             className={cn(
               "border-outline-variant bg-surface-container-low rounded-menu min-w-40 border px-(--k-list-inset) py-1",
-              // Taller than the space left: scroll inside, rows keep their size.
               "max-h-(--available-height) overflow-y-auto",
               "shadow-(--k-shadow-popup) outline-none",
             )}
@@ -102,9 +69,6 @@ export function ContextMenu({ x, y, items, onClose, label = "Context menu" }: Co
                 return <div key={item.key}>{item.children}</div>;
               }
               const isCheckbox = item.checked !== undefined;
-              // Compact on a desktop; a 44 px row under 600 px, a finger's
-              // target (2026-11-19). min-height, so no utility of a kit app's
-              // stylesheet competes with it.
               const itemClass = cn(
                 "font-ui rounded-item flex w-full cursor-default items-center gap-2 px-3 py-1 text-left text-control outline-none select-none",
                 "max-[600px]:min-h-target",

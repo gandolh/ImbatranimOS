@@ -5,28 +5,13 @@ import { formatTime } from "../lib/formatTime";
 type TimebarProps = {
   currentTime: number;
   duration: number;
-  /** Buffered ranges as [start, end] pairs, in seconds. */
   buffered: [number, number][];
   disabled: boolean;
   onSeek: (time: number) => void;
 };
 
-/**
- * A VLC-style scrub bar.
- *
- * Replaces a native `<input type="range">`, which could not show what is
- * buffered and gave no read-out of the time under the cursor. Pointer capture
- * means a drag keeps tracking after the pointer leaves the bar — the thing that
- * makes scrubbing feel right, and the thing a range input does not do when the
- * pointer exits vertically.
- *
- * Keeps `role="slider"` semantics so it stays keyboard- and screen-reader
- * usable; the arrow keys are handled by the app's media hotkeys.
- */
 export function Timebar({ currentTime, duration, buffered, disabled, onSeek }: TimebarProps) {
   const barRef = useRef<HTMLDivElement>(null);
-  // The hover TIME, not the x — computing it during render would mean reading
-  // barRef.current there, which React forbids. Pointer handlers may read refs.
   const [hoverTime, setHoverTime] = useState<number | null>(null);
   const [dragging, setDragging] = useState(false);
 
@@ -93,9 +78,7 @@ export function Timebar({ currentTime, duration, buffered, disabled, onSeek }: T
         }}
         onPointerLeave={() => setHoverTime(null)}
       >
-        {/* track */}
         <div className="bg-surface-container-high absolute top-1/2 h-1.5 w-full -translate-y-1/2">
-          {/* buffered ranges sit behind the played range */}
           {seekable &&
             buffered.map(([start, end], i) => (
               <div
@@ -109,7 +92,6 @@ export function Timebar({ currentTime, duration, buffered, disabled, onSeek }: T
             ))}
           <div className="bg-primary absolute top-0 h-full" style={{ width: `${pct}%` }} />
         </div>
-        {/* thumb */}
         <div
           className="bg-primary pointer-events-none absolute top-1/2 h-3 w-1.5 -translate-x-1/2 -translate-y-1/2"
           style={{ left: `${pct}%` }}

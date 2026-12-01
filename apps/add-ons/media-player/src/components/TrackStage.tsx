@@ -43,24 +43,12 @@ type TrackStageProps = {
   onCycleRepeat: () => void;
   shuffle: boolean;
   onToggleShuffle: () => void;
-  /** Sidecar subtitle path for this track, or null when there is none. */
   subtitlePath: string | null;
-  /** Where to resume from, in seconds, or null to start at the beginning. */
   resumeAt: number | null;
-  /** Called (throttled) with the current position, so it can be remembered. */
   onProgress: (position: number, duration: number) => void;
-  /** The user asked to start this file over. */
   onStartOver: () => void;
 };
 
-/**
- * Owns the native `<video>`/`<audio>` element + transport bar for exactly
- * ONE track. The parent mounts this with `key={path}`, so every track switch
- * is a full remount: per-track state (currentTime/duration/isPlaying/error)
- * starts fresh from its `useState` initializer — no reset effect needed —
- * and the outgoing element (with every listener it held) is torn down by
- * React, so nothing keeps decoding after the user has moved on.
- */
 export function TrackStage({
   root,
   path,
@@ -101,33 +89,18 @@ export function TrackStage({
   const mediaRef = useRef<HTMLMediaElement | null>(null);
   const stageRef = useRef<HTMLDivElement | null>(null);
   const textTrackRef = useRef<TextTrack | null>(null);
-  // Latest values for the mount-once effect below, which must not re-run per track tick.
   const liveRef = useRef({ resumeAt, onProgress, repeat });
   useEffect(() => {
     liveRef.current = { resumeAt, onProgress, repeat };
   });
 
-  // Wire this track's element exactly once: attach listeners that call
-  // setState from their own (later-firing) callback, apply the persisted rate
-  // + autoplay intent, and tear everything down on unmount/track change.
-  // `onEnded` is a stable callback from the parent (useCallback with empty
-  // deps), and `initialRate`/`autoPlay` are one-shot-by-contract for this
-  // mount, so this effect is intentionally mount-once rather than re-synced
-  // on every prop tick. Volume and mute are applied by the effect after it.
   useEffect(() => {
     const found = mediaRef.current;
     if (!found) return;
-    // A const of the narrowed type: the handlers below are function declarations, which do not keep a guard's narrowing.
     const el = found;
 
     function handleLoadedMetadata() {
       setDuration(el.duration || 0);
-      // Resume only once the duration is known, and only when the stored position is
-      // actually resumable for THIS duration. `clampSeek` alone would pin a stale
-      // position past the end (the file was replaced on disk) to `duration`, so the
-      // track would instantly fire `ended` and auto-advance (T1-13). `shouldResume`
-      // is the decision that guards against that — a candidate is passed in and
-      // checked here, where the duration is finally known.
       const target = liveRef.current.resumeAt;
       if (target !== null && shouldResume(target, el.duration)) {
         const seekTo = clampSeek(target, el.duration);
@@ -140,9 +113,6 @@ export function TrackStage({
     let lastReported = 0;
     function handleTimeUpdate() {
       setCurrentTime(el.currentTime);
-      // `timeupdate` fires ~4×/second; a write per event would mean a JSON.stringify and a
-      // localStorage round-trip 240 times a minute for a value nobody reads until the file
-      // is reopened.
       if (Math.abs(el.currentTime - lastReported) < 5) return;
       lastReported = el.currentTime;
       liveRef.current.onProgress(el.currentTime, el.duration);
@@ -155,13 +125,7 @@ export function TrackStage({
     }
     function handleEnded() {
       setIsPlaying(false);
-      // Reaching the end clears any remembered position — reopening a finished file should
-      // start it again, not offer to resume the credits.
       liveRef.current.onProgress(0, el.duration);
-      // Repeat-one is replayed HERE, on the element, rather than by the parent re-selecting
-      // the same path: that would change no state, so nothing would remount and the track
-      // would simply stop. Replaying in place also avoids re-fetching what is already
-      // buffered.
       if (liveRef.current.repeat === "one") {
         el.currentTime = 0;
         void el.play().catch(() => undefined);
@@ -174,8 +138,6 @@ export function TrackStage({
       const report = mediaErrorReport(el.error, path, fileName(path, "this file"));
       setErrorMsg(report.message);
       setErrorHint(report.hint);
-      // The window may be behind others by the time a queued track fails, so the overlay
-      // alone can go unseen — which is the "dead player, no message" state this replaces.
       system.notify({
         title: "Cannot play this file",
         body: report.hint ? `${report.message} ${report.hint}` : report.message,
@@ -211,9 +173,6 @@ export function TrackStage({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- mount-once for this track; see the comment above the effect.
   }, []);
 
-  // The element plays at the player's own volume times the OS volume from the
-  // tray. The player's state is the truth and the element only follows it:
-  // reading the element back would save the product as the player's volume.
   useEffect(() => {
     const el = mediaRef.current;
     if (!el) return;
@@ -226,16 +185,6 @@ export function TrackStage({
     mediaRef.current = el;
   }
 
-  /**
-   * Load a sidecar subtitle into a `TextTrack` built by hand.
-   *
-   * Not `<track src=…>`, for two measured reasons: `/files/download` serves
-   * `application/octet-stream` and a text track is only parsed as `text/vtt`, and the
-   * `blob:` URL that would normally paper over that is refused by the shipped CSP (no
-   * `media-src`, so it falls back to `default-src 'self'`). Fetching the text through the
-   * authed api and adding cues directly needs no new route and no policy change — and it
-   * is also what makes `.srt` work, since the cues are parsed here either way.
-   */
   useEffect(() => {
     const el = mediaRef.current;
     if (!el || !subtitlePath) return;
@@ -267,8 +216,6 @@ export function TrackStage({
     return () => {
       cancelled = true;
     };
-    // Mount-once per track: the stage is remounted with `key={path}` on every track change,
-    // so the element (and any track added to it) is always fresh.
   }, [subtitlePath, root, system]);
 
   const toggleSubtitles = useCallback(() => {
@@ -279,13 +226,6 @@ export function TrackStage({
     setSubtitlesOn(next);
   }, []);
 
-  /**
-   * Fullscreen the whole stage, not the `<video>`.
-   *
-   * Fullscreening the element hands control to the browser's own overlay; fullscreening the
-   * wrapper keeps this app's transport bar, keyboard map and subtitles — the OS's player
-   * filling the screen rather than the browser's.
-   */
   const toggleFullscreen = useCallback(() => {
     const stage = stageRef.current;
     if (!stage) return;
@@ -319,7 +259,6 @@ export function TrackStage({
     if (next !== null) el.currentTime = next;
   }
 
-  /** Relative skip, clamped — used by the buttons and the arrow keys. */
   function skip(seconds: number) {
     const el = mediaRef.current;
     if (!el) return;
@@ -327,13 +266,6 @@ export function TrackStage({
     if (next !== null) el.currentTime = next;
   }
 
-  // VLC's keyboard set. Published to the `?` overlay for discoverability, but
-  // BOUND through `useTopWindowKeydown` — not a bare `window` listener — so the
-  // keys fire only for the top-most media-player window and never while the user
-  // is typing in another app. The transport used to bind these window-globally
-  // (via `useRegisteredHotkeys` → `useGlobalHotkeys`), so `space`/`m`/`f`/arrows
-  // fired for every media-player window at once, regardless of which was on top
-  // (T2-1).
   useDocumentedShortcuts([
     { id: "media.playpause", keys: "space", description: "Play / pause", scope: "Editing" },
     {
@@ -367,9 +299,7 @@ export function TrackStage({
   ]);
 
   useTopWindowKeydown((e) => {
-    // Real shortcuts (Ctrl/⌘/Alt combos) belong to the shell and other apps.
     if (e.ctrlKey || e.metaKey || e.altKey) return;
-    // Left/Right take a coarse variant on Shift; everything else is Shift-free.
     if (e.key === "ArrowLeft") {
       e.preventDefault();
       skip(e.shiftKey ? -COARSE_SKIP_SECONDS : -ARROW_SKIP_SECONDS);
@@ -405,19 +335,15 @@ export function TrackStage({
     if (!el) return;
     el.playbackRate = rate;
     setPlaybackRate(rate);
-    // Reported up so it is remembered: the rate used to reset on every track change,
-    // because this component remounts per track.
     onRateChange(rate);
   }
 
-  /** The player's own volume and mute: shown, applied and remembered. */
   function setPlayerVolume(nextVolume: number, nextMuted: boolean) {
     setVolume(nextVolume);
     setMuted(nextMuted);
     onVolumeChange(nextVolume, nextMuted);
   }
 
-  /** Relative volume change for the arrow keys, clamped. */
   function nudgeVolume(delta: number) {
     const next = Math.min(1, Math.max(0, volume + delta));
     setPlayerVolume(next, next > 0 ? false : muted);

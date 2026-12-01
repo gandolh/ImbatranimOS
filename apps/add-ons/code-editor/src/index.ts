@@ -8,7 +8,6 @@ export const manifest: AddonManifest = {
   description: "Edit source files with syntax highlighting, tabs, and find/replace",
   meta: ["code", "editor", "monaco", "source", "syntax", "ide", "develop", "programming"],
   icon: Code2,
-  // Lazy so Monaco (heavy) lands in this chunk, never the eager desktop bundle.
   component: lazy(() => import("./CodeEditor").then((m) => ({ default: m.CodeEditor }))),
   opens: [
     "json",
@@ -36,20 +35,10 @@ export const manifest: AddonManifest = {
     "sql",
   ],
   multiInstance: true,
-  // 620 so the window fits a 720px-tall viewport with the taskbar still on
-  // screen; 680 did not, and the clamp in the window size clamp had to shrink it on open.
   defaultSize: { width: 960, height: 620 },
-  // Honest floor: below ~560 the menu bar wraps and Monaco's own find widget
-  // has nowhere to sit.
   minSize: { width: 560, height: 320 },
 };
 
-/**
- * The Diff tool — a second app from this package, so it shares the
- * self-hosted Monaco + worker setup and the same lazy chunk graph. A separate
- * add-on would carry its own monaco-editor dependency wholesale for a
- * component that has been sitting in this one since the Monaco editor.
- */
 export const diffManifest: AddonManifest = {
   id: "diff",
   name: "Diff",
@@ -59,8 +48,5 @@ export const diffManifest: AddonManifest = {
   component: lazy(() => import("./DiffTool").then((m) => ({ default: m.DiffTool }))),
   multiInstance: true,
   defaultSize: { width: 960, height: 620 },
-  // The floor where side-by-side still shows a useful column each (~300px)
-  // beside Monaco's gutters; below that inline view is the honest mode, but
-  // the window should not pretend to fit two columns it cannot.
   minSize: { width: 640, height: 320 },
 };

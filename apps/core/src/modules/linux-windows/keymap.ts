@@ -130,13 +130,12 @@ export function evdevCode(code: string): number | undefined {
   return KEYS[code];
 }
 
-/** `MouseEvent.button` to Linux button codes (BTN_LEFT and on). */
 const BUTTONS: Record<number, number> = {
-  0: 0x110, // left
-  1: 0x112, // middle
-  2: 0x111, // right
-  3: 0x113, // back (BTN_SIDE)
-  4: 0x114, // forward (BTN_EXTRA)
+  0: 0x110,
+  1: 0x112,
+  2: 0x111,
+  3: 0x113,
+  4: 0x114,
 };
 
 export function evdevButton(button: number): number | undefined {

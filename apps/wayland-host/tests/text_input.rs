@@ -1,10 +1,3 @@
-//! The host's text-input-v3 end to end: the built binary, a fake backend on
-//! its control socket, and a Wayland client that speaks the wire format by
-//! hand (no client library is a dependency). It checks what the unit tests
-//! can't: `enter` and `leave` following the keyboard, the state reaching the
-//! backend after a commit, and an edit reaching the app with the right
-//! serial.
-
 use std::io::{ErrorKind, Read, Write};
 use std::os::unix::fs::PermissionsExt;
 use std::os::unix::net::{UnixListener, UnixStream};
@@ -17,7 +10,6 @@ use serde_json::{json, Value};
 const SID: &str = "abcdefghijklmnop";
 const WAIT: Duration = Duration::from_secs(5);
 
-/// zwp_text_input_v3 events, by opcode.
 const ENTER: u16 = 0;
 const LEAVE: u16 = 1;
 const PREEDIT: u16 = 2;
@@ -25,8 +17,6 @@ const COMMIT: u16 = 3;
 const DELETE: u16 = 4;
 const DONE: u16 = 5;
 
-/// The client's objects, by the ids it gives them; 3 is the first round
-/// trip's callback.
 const REGISTRY: u32 = 2;
 const COMPOSITOR: u32 = 4;
 const WM_BASE: u32 = 5;
@@ -50,7 +40,6 @@ impl Drop for Host {
     }
 }
 
-/// The backend's end of the control socket.
 struct Control {
     stream: UnixStream,
     buf: Vec<u8>,
@@ -65,7 +54,6 @@ impl Control {
         self.stream.write_all(&m).unwrap();
     }
 
-    /// The next JSON message of type `ty`; others are skipped.
     fn recv(&mut self, ty: &str) -> Value {
         let end = Instant::now() + WAIT;
         loop {
@@ -100,11 +88,9 @@ fn fill(stream: &mut UnixStream, buf: &mut Vec<u8>) {
 
 type Event = (u32, u16, Vec<u8>);
 
-/// A Wayland client on the session's socket.
 struct Client {
     stream: UnixStream,
     buf: Vec<u8>,
-    /// New ids must come in order: the next free one.
     next_id: u32,
 }
 
@@ -116,7 +102,6 @@ impl Client {
         self.stream.write_all(&m).unwrap();
     }
 
-    /// Events until one matches `stop`, which is the last returned.
     fn until(&mut self, stop: impl Fn(&Event) -> bool) -> Vec<Event> {
         let end = Instant::now() + WAIT;
         let mut out = Vec::new();
@@ -144,7 +129,6 @@ impl Client {
         }
     }
 
-    /// A round trip: every event the host had for us before it.
     fn roundtrip(&mut self) -> Vec<Event> {
         let cb = self.next_id;
         self.next_id += 1;
@@ -152,7 +136,6 @@ impl Client {
         self.until(|e| e.0 == cb && e.1 == 0)
     }
 
-    /// The text input's events until `stop` among them.
     fn text_input_until(&mut self, stop: u16) -> Vec<(u16, Vec<u8>)> {
         let events = self.until(|e| e.0 == TEXT_INPUT && e.1 == stop);
         events.into_iter().filter(|e| e.0 == TEXT_INPUT).map(|e| (e.1, e.2)).collect()
@@ -169,7 +152,6 @@ fn string(s: &str) -> Vec<u8> {
     b
 }
 
-/// A string argument and the offset after it.
 fn read_string(a: &[u8]) -> (String, usize) {
     let n = u32::from_le_bytes(a[..4].try_into().unwrap()) as usize;
     let s = String::from_utf8(a[4..4 + n - 1].to_vec()).unwrap();
@@ -212,8 +194,6 @@ fn start() -> (Host, Control, Client) {
     (host, control, client)
 }
 
-/// Binds what the test needs and makes a toplevel (id 1 to the backend)
-/// with a text input, which hears nothing until the keyboard comes.
 fn toplevel_with_text_input(client: &mut Client) {
     client.req(1, 1, &REGISTRY.to_le_bytes());
     let mut globals = std::collections::HashMap::new();
@@ -240,7 +220,6 @@ fn toplevel_with_text_input(client: &mut Client) {
     client.req(SURFACE, 6, &[]);
     client.req(MANAGER, 1, &args(&[TEXT_INPUT as i32, SEAT as i32]));
     client.next_id = TEXT_INPUT + 1;
-    // An enable before `enter` is ignored, though its commit counts.
     client.req(TEXT_INPUT, 1, &[]);
     client.req(TEXT_INPUT, 7, &[]);
     let early: Vec<_> = client.roundtrip().into_iter().filter(|e| e.0 == TEXT_INPUT).collect();
@@ -256,7 +235,6 @@ fn a_field_with_the_keyboard_reaches_the_backend_and_its_edits_reach_the_app() {
     let enter = client.text_input_until(ENTER);
     assert_eq!(enter, vec![(ENTER, SURFACE.to_le_bytes().to_vec())]);
 
-    // An email field: enable, content type, text, cursor rectangle, commit.
     client.req(TEXT_INPUT, 1, &[]);
     client.req(TEXT_INPUT, 5, &args(&[0x1 | 0x2, 6]));
     let mut surrounding = string("ana@ș");
@@ -271,9 +249,6 @@ fn a_field_with_the_keyboard_reaches_the_backend_and_its_edits_reach_the_app() {
                "rect": {"x": 30, "y": 4, "width": 2, "height": 18}, "cause": "input_method"})
     );
 
-    // An edit: the delete cut to the six bytes before the cursor, then the
-    // commit, the preedit with its cursor at the end, and done with the two
-    // commits the app made.
     control.send(json!({"type": "text_edit", "session": SID, "toplevel": 1,
                         "delete": {"before": 99, "after": 0}, "commit": "x", "preedit": {"text": "zi"}}));
     let ev = client.text_input_until(DONE);
@@ -284,15 +259,11 @@ fn a_field_with_the_keyboard_reaches_the_backend_and_its_edits_reach_the_app() {
     assert_eq!((preedit.as_str(), ints(&ev[2].1[at..])), ("zi", vec![2, 2]));
     assert_eq!(ints(&ev[3].1), [2]);
 
-    // A NUL is refused and the host lives on; an edit for another toplevel
-    // is dropped; a bare edit is a lone done, which clears the preedit.
     control.send(json!({"type": "text_edit", "session": SID, "toplevel": 1, "commit": "a\u{0}b"}));
     control.send(json!({"type": "text_edit", "session": SID, "toplevel": 99, "commit": "c"}));
     control.send(json!({"type": "text_edit", "session": SID, "toplevel": 1}));
     assert_eq!(client.text_input_until(DONE), vec![(DONE, 2u32.to_le_bytes().to_vec())]);
 
-    // A commit that changes nothing sends nothing: the next text_input is
-    // the disable when the keyboard leaves.
     client.req(TEXT_INPUT, 7, &[]);
     client.roundtrip();
     control.send(json!({"type": "focus", "session": SID, "toplevel": null}));
@@ -300,7 +271,6 @@ fn a_field_with_the_keyboard_reaches_the_backend_and_its_edits_reach_the_app() {
     let off = control.recv("text_input");
     assert_eq!((off["toplevel"].clone(), off["enabled"].clone(), off["text"].clone()), (json!(1), json!(false), json!(null)));
 
-    // The keyboard back: enter again, and the field starts over.
     control.send(json!({"type": "focus", "session": SID, "toplevel": 1}));
     client.text_input_until(ENTER);
     client.req(TEXT_INPUT, 1, &[]);
@@ -311,7 +281,6 @@ fn a_field_with_the_keyboard_reaches_the_backend_and_its_edits_reach_the_app() {
         (json!(true), json!("normal"), json!(null), json!(null))
     );
 
-    // A resync tells the state again; destroying the text input disables it.
     control.send(json!({"type": "resync", "session": SID}));
     assert_eq!(control.recv("text_input")["enabled"], json!(true));
     client.req(TEXT_INPUT, 0, &[]);

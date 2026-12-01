@@ -16,15 +16,6 @@ import { EMBEDDER_POLICY, securityHeaders } from "../src/security-headers";
 import { UpgradeRoutesModule } from "../src/upgrade-routes";
 import { makeWasmRepo, wasmDescriptor } from "./fixtures/wasm-repo";
 
-/**
- * A kit app that runs WebAssembly with threads, end to end against a real
- * git repository on disk: it installs, its `.wasm` is served beside its
- * module as `application/wasm` and compiles to an `add` that adds, and its
- * module and worker come with the desktop's headers: a CSP that lets them
- * compile WASM, and the isolation that gives the page SharedArrayBuffer.
- * The desktop's headers are mounted as `main.ts` mounts them. The browser
- * half (the page and the worker sharing memory) is the fixture's walk.
- */
 const DESKTOP = "http://localhost:5173";
 const PASSWORD = "correct horse battery";
 

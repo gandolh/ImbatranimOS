@@ -30,13 +30,11 @@ import {
   type LinuxToplevel,
 } from "./linuxWindowsStore";
 
-/** Close codes the backend uses (wayland.constants.ts). */
 const CLOSE_REVOKED = 4401;
 const CLOSE_SESSION_IN_USE = 4409;
 const CLOSE_UNAVAILABLE = 4503;
 
 const RETRY_MAX_MS = 30_000;
-/** Linux apps can't run on this machine; look again now and then. */
 const UNAVAILABLE_RETRY_MS = 5 * 60_000;
 const VIEWPORT_DEBOUNCE_MS = 250;
 
@@ -91,11 +89,6 @@ type ServerMessage =
 
 type Viewport = { width: number; height: number; ratio: number };
 
-/**
- * Where Linux apps' windows are drawn: the desktop above the taskbar, in CSS
- * pixels, and the screen's devicePixelRatio. The host makes the ratio's
- * ceiling its output's scale, so apps draw as many pixels as the screen has.
- */
 function viewport(): Viewport {
   return {
     width: Math.max(1, window.innerWidth),
@@ -242,23 +235,16 @@ export class LinuxWindowsConnection {
     document.addEventListener("pointerdown", this.onGesture, true);
     document.addEventListener("keydown", this.onGesture, true);
     document.addEventListener("visibilitychange", this.onVisibility);
-    // Keyboard focus follows the window manager's focused window, and a
-    // minimized window goes quiet.
     this.unsubscribeWindows = useWindowStore.subscribe(() => {
       this.syncFocus();
       this.syncShown();
     });
-    // The cover screen, by idle timeout or by hand, freezes the apps.
     this.unsubscribeAuth = useAuthStore.subscribe((s, prev) => {
       if (s.locked !== prev.locked) this.send({ type: "cover", covered: s.locked });
     });
-    // A new layout reaches the running apps at once: the host sends them the
-    // keymap, no restart.
     this.unsubscribeLayout = useLinuxAppsPrefs.subscribe((s, prev) => {
       if (s.keyboardLayout !== prev.keyboardLayout) this.sendLayout();
     });
-    // The tray's volume and mute play the session's sound louder or softer
-    // in this tab; the host mixes at full volume.
     linuxSound.setVolume(soundGain(useSoundStore.getState()));
     this.unsubscribeSound = useSoundStore.subscribe((s) => linuxSound.setVolume(soundGain(s)));
     setLinuxSender((m) => this.send(m));
@@ -296,8 +282,6 @@ export class LinuxWindowsConnection {
 
   private connect(): void {
     if (this.stopped) return;
-    // Without WebCodecs, or once its decoder has failed, there is nothing to
-    // ask: connect at once, for JPEG.
     if (this.videoOff || typeof VideoDecoder === "undefined") this.open([]);
     else void decodableVideoCodecs().then((codecs) => this.open(codecs));
   }
@@ -315,7 +299,6 @@ export class LinuxWindowsConnection {
       this.retries = 0;
       this.focused = null;
       this.shown.clear();
-      // Where this tab stands now, which a resumed session may not know.
       this.send({ type: "cover", covered: useAuthStore.getState().locked });
       this.onVisibility();
       this.sendLayout();
@@ -341,7 +324,6 @@ export class LinuxWindowsConnection {
     if (this.videoOff) return;
     this.videoOff = true;
     const ws = this.ws;
-    // Not connected: the next connect goes without VP8.
     if (!ws || this.stopped) return;
     this.ws = null;
     ws.close(1000, "video-fallback");
@@ -354,7 +336,6 @@ export class LinuxWindowsConnection {
     if (this.stopped) return;
     let delay: number;
     if (code === CLOSE_SESSION_IN_USE && !this.renewedOnce) {
-      // A duplicated tab carries the original's id: take a new one.
       renewDesktopSessionId();
       this.renewedOnce = true;
       delay = 0;
@@ -386,7 +367,6 @@ export class LinuxWindowsConnection {
       if (!win) continue;
       const shown = win.isVisible && win.workspaceId === activeWorkspace;
       if (this.shown.get(t.toplevel) === shown) continue;
-      // A new window shows; say nothing until that changes.
       if (!this.shown.has(t.toplevel) && shown) {
         this.shown.set(t.toplevel, shown);
         continue;
@@ -415,12 +395,9 @@ export class LinuxWindowsConnection {
       const popup = useLinuxWindowsStore.getState().popups[frame.toplevel];
       const toplevel = popup ? undefined : windowForToplevel(frame.toplevel);
       if (!popup && !toplevel) return;
-      // The scale as of this frame: the host announces a new one before the
-      // first frame drawn at it.
       const scale = (popup ?? toplevel)?.scale ?? 1;
       const canvas = canvasFor(frame.toplevel);
       const prev = this.painting.get(frame.toplevel) ?? Promise.resolve();
-      // Stream stats are measured only while their switch is on.
       const measure = useStreamStatsSwitch.getState().on;
       const next = prev
         .then(async () => {
@@ -428,7 +405,6 @@ export class LinuxWindowsConnection {
           try {
             await paintFrame(canvas, frame, scale, this.videos);
           } finally {
-            // A frame that came counts, painted or not.
             if (measure) streamStats.record(frame, performance.now() - start, performance.now());
           }
         })
@@ -449,8 +425,6 @@ export class LinuxWindowsConnection {
     else if (m.type === "popup_destroyed") this.popupGone(m.popup);
     else if (m.type === "session") this.sessionStarted(m.resumed);
     else if (m.type === "cursor") {
-      // A resync ends with the cursor: every window still running has been
-      // announced, so a place none of them took is a window that's gone.
       if (this.resuming) {
         this.resuming = false;
         dropLinuxPlaces();
@@ -497,8 +471,6 @@ export class LinuxWindowsConnection {
     const s = shape(m);
     const chrome = linuxWindowChrome(s.decorations === "server");
     const key = { session: this.session, toplevel: m.toplevel };
-    // A window the tab had before a reload goes back where it was; a new one
-    // opens where any new window does.
     const place = this.resuming ? takeLinuxPlace(key) : null;
     const windows = useWindowStore.getState();
     const windowId = windows.openWindow(
@@ -512,8 +484,6 @@ export class LinuxWindowsConnection {
       place?.position,
     );
     windows.adoptLinuxWindow(windowId, key, place);
-    // The close button asks the app; the window closes when its toplevel
-    // goes, which may be never (the app asked to save, or refused).
     windows.registerCloseGuard(windowId, () => {
       this.send({ type: "close", toplevel: m.toplevel });
       return false;
@@ -603,8 +573,6 @@ export class LinuxWindowsConnection {
 
   private closeAllWindows(): void {
     const all = Object.values(useLinuxWindowsStore.getState().byWindow);
-    // The session may come back (a reconnect inside its grace): its windows
-    // then go back where they were.
     const ids = new Set(all.map((t) => t.windowId));
     keepLinuxPlaces(useWindowStore.getState().windows.filter((w) => ids.has(w.id)));
     useLinuxWindowsStore.getState().clear();

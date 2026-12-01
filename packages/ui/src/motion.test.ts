@@ -3,12 +3,6 @@ import { readdirSync, readFileSync } from "fs";
 import { join, relative } from "path";
 import { describe, expect, it } from "vitest";
 
-/**
- * Under reduced motion the kit holds still: every transition and animation
- * class is behind `motion-safe:` (2026-11-19). `transition-none` turns motion
- * off, so it may stand alone.
- */
-
 function sources(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
     const path = join(dir, entry.name);
@@ -17,10 +11,8 @@ function sources(dir: string): string[] {
   });
 }
 
-/** Comments may talk about a transition; only code counts. */
 const code = (text: string) => text.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
 
-/** Each `transition…` or `animate-…` class with the variants written in front of it. */
 const MOTION = /(?<![\w:-])((?:[\w[\]=-]+:)*)(transition(?:-[a-z]+)?|animate-[a-z-]+)(?![\w-])/g;
 
 function unguarded(text: string): string[] {

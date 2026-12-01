@@ -34,15 +34,6 @@ export function useWindowHotkeys(): void {
   const hideWindow = useWindowStore((s) => s.hideWindow);
   const maximizeWindow = useWindowStore((s) => s.maximizeWindow);
   const restoreWindow = useWindowStore((s) => s.restoreWindow);
-  /**
-   * The windows these hotkeys may act on: visible, and **on the workspace you
-   * are looking at**.
-   *
-   * The workspace half applies to all four bindings, not just Alt+Tab. Without
-   * it `Ctrl+W` would close, and `Ctrl+M` would minimise, whatever happens to
-   * hold the highest z-index anywhere — quite possibly a window on another
-   * desktop that the user cannot see and did not mean.
-   */
   const getCandidates = () => {
     const { windows, activeWorkspace } = useWindowStore.getState();
     return windows.filter((w) => w.isVisible && w.workspaceId === activeWorkspace);
@@ -50,10 +41,6 @@ export function useWindowHotkeys(): void {
 
   const bindings = useMemo(
     () => ({
-      // Alt+Tab moved to the AltTabSwitcher component: hold-Alt
-      // semantics need a keyup, which this keydown-only plumbing cannot
-      // express — and two owners of alt+tab would both fire.
-
       close: () => {
         const focusedId = topVisibleWindowId();
         if (focusedId) closeWindow(focusedId);
@@ -64,9 +51,6 @@ export function useWindowHotkeys(): void {
         if (focusedId) hideWindow(focusedId);
       },
 
-      // Workspace switching, wrapping at both ends — ← from 1 lands on 4, which
-      // is what makes two adjacent workspaces one keypress apart in either
-      // direction rather than three.
       prevWorkspace: () => {
         const { activeWorkspace, setActiveWorkspace } = useWindowStore.getState();
         setActiveWorkspace(nextWorkspace(activeWorkspace, -1));
@@ -89,8 +73,6 @@ export function useWindowHotkeys(): void {
         }
       },
 
-      // Keyboard snapping: the pure transition table decides, the
-      // existing store methods act — no second snap implementation.
       snapKey: (dir: SnapKeyDirection) => {
         const focusedId = topVisibleWindowId();
         if (!focusedId) return;
@@ -130,16 +112,12 @@ export function useWindowHotkeys(): void {
       carryToWorkspace: (id: WorkspaceId) => {
         const focusedId = topVisibleWindowId();
         if (!focusedId) return;
-        // moveWindowToWorkspace follows and focuses by design.
         useWindowStore.getState().moveWindowToWorkspace(focusedId, id);
       },
     }),
     [closeWindow, hideWindow, maximizeWindow, restoreWindow],
   );
 
-  // The eight digit bindings, bound individually (the matcher accepts e.code
-  // DigitN so shift+1 producing `!` still fires) but documented as two family
-  // rows below — eight literal overlay rows would bury the rest of the list.
   useGlobalHotkeys(
     useMemo(() => {
       const digits: Record<string, () => void> = {};
@@ -172,8 +150,6 @@ export function useWindowHotkeys(): void {
       keys: "mod+w",
       description: "Close the focused window",
       scope: "Window management",
-      // The browser owns Ctrl/Cmd+W for closing the tab; whether the page sees
-      // it first is not something the OS can guarantee.
       note: "The browser may intercept this before the desktop does",
       handler: bindings.close,
     },

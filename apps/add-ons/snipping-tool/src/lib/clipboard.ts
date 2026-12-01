@@ -10,7 +10,6 @@ const ENCODE_FAILED = "toBlob returned null";
 
 export type CopyResult = { ok: true } | { ok: false; reason: string };
 
-/** True when this page can write an image to the clipboard at all. */
 export function canCopyImages(): boolean {
   return (
     typeof window !== "undefined" &&
@@ -26,7 +25,6 @@ export function canvasToPng(canvas: HTMLCanvasElement): Promise<Blob> {
   });
 }
 
-/** The refusal in plain words, for the toast. */
 export function describeCopyFailure(err: unknown): string {
   if (!canCopyImages()) {
     return "The clipboard only works on a secure page (HTTPS or localhost).";
@@ -40,14 +38,7 @@ export function describeCopyFailure(err: unknown): string {
   return err instanceof Error && err.message ? `The browser refused: ${err.message}` : "The browser refused the copy.";
 }
 
-/**
- * Copy a PNG. The blob may still be a promise: the write is issued at once, so a capture can
- * start it while the user's click is still fresh and let the raster finish behind it.
- * Never throws; the result says why a write failed.
- */
 export async function copyPng(png: Blob | Promise<Blob>): Promise<CopyResult> {
-  // A browser that refuses at once never attaches a handler to the blob promise; do it here
-  // so a failed raster is not left as an unhandled rejection.
   void Promise.resolve(png).catch(() => undefined);
   if (!canCopyImages()) {
     return { ok: false, reason: describeCopyFailure(null) };

@@ -7,11 +7,8 @@
 use crate::pixels::{deflate, window_scale, SurfaceImage};
 use crate::protocol::CursorImage;
 
-/// The largest cursor image sent, in image pixels each way; a bigger one
-/// shows the default arrow. Browsers show no bigger CSS cursor.
 pub const MAX_CURSOR_SIZE: u32 = 128;
 
-/// What the tab shows: a CSS cursor name, and the image an app drew.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Cursor {
     pub name: String,
@@ -23,9 +20,6 @@ impl Cursor {
         Cursor { name: name.to_string(), image: None }
     }
 
-    /// A cursor surface's: its image (None or empty when it has no buffer,
-    /// which hides the cursor) and its hotspot in surface coordinates, as
-    /// the app set it. Over [`MAX_CURSOR_SIZE`] it is the default arrow.
     pub fn drawn(image: Option<&SurfaceImage>, hotspot: (i32, i32)) -> Cursor {
         let Some(image) = image.filter(|i| !i.is_empty()) else {
             return Cursor::named("none");
@@ -34,8 +28,6 @@ impl Cursor {
             return Cursor::named("default");
         }
         let scale = window_scale(image.width, image.surface_width);
-        // The app's hotspot may be anywhere; a browser ignores one outside
-        // the image as it shows it, its pixels over its scale.
         let inside = |at: i32, pixels: u32| (at.max(0) as u32).min(pixels.div_ceil(scale).saturating_sub(1));
         let straight = unpremultiply(image.rgba());
         Cursor {
@@ -64,7 +56,6 @@ impl Default for Shown {
 }
 
 impl Shown {
-    /// `next`, when it differs from what the tab has.
     pub fn change(&mut self, next: Cursor) -> Option<&Cursor> {
         if next == self.0 {
             return None;
@@ -73,14 +64,11 @@ impl Shown {
         Some(&self.0)
     }
 
-    /// What the tab has, for a resync.
     pub fn current(&self) -> &Cursor {
         &self.0
     }
 }
 
-/// Premultiplied RGBA (as `wl_shm` buffers hold it) to straight, as PNG
-/// wants it.
 fn unpremultiply(rgba: &[u8]) -> Vec<u8> {
     let mut out = rgba.to_vec();
     for px in out.chunks_exact_mut(4) {
@@ -96,7 +84,6 @@ fn unpremultiply(rgba: &[u8]) -> Vec<u8> {
     out
 }
 
-/// A PNG of straight RGBA pixels: 8 bits per channel, no filters.
 pub fn png(rgba: &[u8], width: u32, height: u32) -> Vec<u8> {
     let row = width as usize * 4;
     let mut raw = Vec::with_capacity((row + 1) * height as usize);
@@ -107,7 +94,6 @@ pub fn png(rgba: &[u8], width: u32, height: u32) -> Vec<u8> {
     let mut header = Vec::with_capacity(13);
     header.extend_from_slice(&width.to_be_bytes());
     header.extend_from_slice(&height.to_be_bytes());
-    // 8 bits, RGBA, deflate, adaptive filtering, no interlace.
     header.extend_from_slice(&[8, 6, 0, 0, 0]);
     let mut out = b"\x89PNG\r\n\x1a\n".to_vec();
     chunk(&mut out, b"IHDR", &header);
@@ -126,7 +112,6 @@ fn chunk(out: &mut Vec<u8>, kind: &[u8; 4], data: &[u8]) {
     out.extend_from_slice(&crc.sum().to_be_bytes());
 }
 
-/// Standard base64, padded: what a `data:` URL takes.
 pub fn base64(bytes: &[u8]) -> String {
     const ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
     let mut out = String::with_capacity(bytes.len().div_ceil(3) * 4);
@@ -148,8 +133,6 @@ mod tests {
     use crate::pixels::ShmFormat;
     use std::io::Read;
 
-    /// A surface image from BGRA words (as `wl_shm` lays out ARGB8888), at
-    /// `scale` buffer pixels per surface pixel.
     fn image(width: u32, height: u32, scale: u32, px: impl Fn(u32, u32) -> [u8; 4]) -> SurfaceImage {
         let mut pool = Vec::new();
         for y in 0..height {
@@ -182,7 +165,6 @@ mod tests {
         out
     }
 
-    /// A PNG's chunks, each checked against its CRC.
     fn chunks(png: &[u8]) -> Vec<([u8; 4], Vec<u8>)> {
         assert_eq!(&png[..8], b"\x89PNG\r\n\x1a\n");
         let mut out = Vec::new();
@@ -214,8 +196,6 @@ mod tests {
 
     #[test]
     fn a_cursor_surface_goes_as_a_png_with_its_hotspot() {
-        // Opaque red, then half-transparent green premultiplied (0x80 of 0xff
-        // at alpha 0x80), then nothing.
         let img = image(3, 2, 1, |x, _| match x {
             0 => [0, 0, 0xff, 0xff],
             1 => [0, 0x80, 0, 0x80],
@@ -234,7 +214,6 @@ mod tests {
         assert_eq!(parts[0].1, [0, 0, 0, 3, 0, 0, 0, 2, 8, 6, 0, 0, 0]);
         let mut raw = Vec::new();
         flate2::read::ZlibDecoder::new(&parts[1].1[..]).read_to_end(&mut raw).unwrap();
-        // Each row: filter 0, then straight RGBA.
         let row = [0, 0xff, 0, 0, 0xff, 0, 0xff, 0, 0x80, 0, 0, 0, 0];
         assert_eq!(raw, [row, row].concat());
     }
@@ -280,11 +259,8 @@ mod tests {
         let img = image(16, 16, 1, |x, y| [x as u8, y as u8, 0, 0xff]);
         let drawn = Cursor::drawn(Some(&img), (2, 3));
         assert!(shown.change(drawn.clone()).is_some());
-        // The same pixels and hotspot again (an app re-setting its cursor).
         assert_eq!(shown.change(Cursor::drawn(Some(&img), (2, 3))), None);
-        // The hotspot moved: sent.
         assert!(shown.change(Cursor::drawn(Some(&img), (3, 3))).is_some());
-        // The pointer left: the default arrow, then the image again on enter.
         assert!(shown.change(Cursor::named("default")).is_some());
         assert!(shown.change(drawn.clone()).is_some());
         assert_eq!(shown.current(), &drawn);

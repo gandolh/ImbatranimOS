@@ -1,11 +1,5 @@
-/** How many photo dates are read at once. */
 export const READ_CONCURRENCY = 6;
 
-/**
- * Runs `task` over `items` with at most `limit` in flight, keeping the order of
- * the results. A task that throws rejects the whole run: give tasks that can
- * fail their own catch.
- */
 export async function mapLimit<T, R>(
   items: readonly T[],
   limit: number,

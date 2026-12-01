@@ -5,11 +5,6 @@ import type { CalendarEvent, CalendarEventInput } from "../types";
 
 export const EVENTS_KEY = ["calendar", "events"] as const;
 
-/**
- * The events as the cache holds them, without subscribing — the reminder watcher
- * runs on a plain interval outside React's render cycle and must not re-subscribe
- * every minute.
- */
 export function peekEvents(): CalendarEvent[] {
   return queryClient.getQueryData<CalendarEvent[]>(EVENTS_KEY) ?? [];
 }
@@ -23,9 +18,6 @@ export function useEventsQuery(options?: { refetchIntervalMs?: number }) {
   return useQuery({
     queryKey: EVENTS_KEY,
     queryFn: () => fetchEvents(system.http),
-    // The background service keeps this cache warm for the reminder
-    // watcher even with no Calendar window open — and keeps polling while the
-    // tab is hidden, because that is exactly when a reminder must still fire.
     refetchInterval: options?.refetchIntervalMs,
     refetchIntervalInBackground: options?.refetchIntervalMs !== undefined,
   });
@@ -44,8 +36,6 @@ export function usePatchEventMutation() {
   return useMutation({
     mutationFn: ({ id, patch }: { id: number; patch: Partial<CalendarEventInput> }) =>
       patchEvent(system.http, id, patch),
-    // Optimistic: an edited event must move on the grid immediately, not after a
-    // round trip — the grid is the feedback.
     onMutate: async ({ id, patch }) => {
       await queryClient.cancelQueries({ queryKey: EVENTS_KEY });
       const previous = queryClient.getQueryData<CalendarEvent[]>(EVENTS_KEY);
@@ -86,13 +76,6 @@ export function useImportEventsMutation() {
   });
 }
 
-/**
- * Apply a patch to a cached event.
- *
- * Not a plain spread: the API omits absent optional fields, so a patch that sets
- * `notes: null` must *remove* the key rather than leave `null` sitting in a field
- * typed `string | undefined`.
- */
 function applyPatch(event: CalendarEvent, patch: Partial<CalendarEventInput>): CalendarEvent {
   const next: CalendarEvent = { ...event };
   if (patch.title !== undefined) next.title = patch.title;

@@ -2,9 +2,6 @@ import * as fs from "fs/promises";
 import * as os from "os";
 import { join } from "path";
 
-// Same mocking shape as git.exec.spec.ts: replace the real binary so we can assert
-// EXACTLY what reaches execa — file, arg array, options, stdin — without depending
-// on git being installed. `mock`-prefixed so the hoisted factory may reference it.
 const mockExeca = jest.fn();
 jest.mock("execa", () => ({
   __esModule: true,
@@ -26,12 +23,6 @@ type ExecaCall = [string, string[], ExecaOpts];
 const calls = (): ExecaCall[] => mockExeca.mock.calls as ExecaCall[];
 const callWith = (sub: string): ExecaCall | undefined => calls().find((c) => c[1].includes(sub));
 
-/**
- * The git GUI work added five subcommands to the allowlist. The brief's regression surface
- * names the single `exec` seam, array args, the `--` pathspec guard and the jail as
- * the things a reviewer will grep for — so each new command is asserted at the
- * level of the argument array it produces, not at the level of "it returned data".
- */
 describe("GitService subcommands (arg arrays, no shell, guards)", () => {
   let service: GitService;
   let jail: string;
@@ -42,7 +33,6 @@ describe("GitService subcommands (arg arrays, no shell, guards)", () => {
     process.env.FILES_ROOT = jail;
     mockExeca.mockReset();
     mockExeca.mockImplementation((_file: string, args: string[]) => {
-      // resolveRepo's two probes must succeed, and `status` must look clean.
       if (args.includes("--show-toplevel")) {
         return Promise.resolve({ stdout: jail, stderr: "", exitCode: 0 });
       }
@@ -72,7 +62,6 @@ describe("GitService subcommands (arg arrays, no shell, guards)", () => {
     await fs.rm(jail, { recursive: true, force: true });
   });
 
-  /** Applies to every command, new or old. */
   const assertNoShellAnywhere = () => {
     for (const [file, args, opts] of calls()) {
       expect(file).toBe("git");
@@ -125,8 +114,6 @@ describe("GitService subcommands (arg arrays, no shell, guards)", () => {
   });
 
   describe("branch names — the flag-injection surface `--` cannot cover", () => {
-    // A ref is not a pathspec: `git switch -- <name>` is not a thing, so a name
-    // beginning with `-` WOULD be read as an option. It never reaches git at all.
     const hostile = [
       "-D",
       "--upload-pack=/bin/sh",
@@ -161,7 +148,6 @@ describe("GitService subcommands (arg arrays, no shell, guards)", () => {
     it.each(hostile)("refuses %j before it becomes an argument", async (name) => {
       await expect(service.createBranch("home", name, "")).rejects.toThrow();
       await expect(service.switchBranch("home", name, "")).rejects.toThrow();
-      // The decisive assertion: git was never asked to switch anything.
       expect(callWith("switch")).toBeUndefined();
     });
 
@@ -171,7 +157,6 @@ describe("GitService subcommands (arg arrays, no shell, guards)", () => {
         current: name,
       });
       const args = callWith("switch")![1];
-      // The name is the LAST element and its own array entry — never concatenated.
       expect(args[args.length - 1]).toBe(name);
     });
 
@@ -183,8 +168,6 @@ describe("GitService subcommands (arg arrays, no shell, guards)", () => {
     });
 
     it("surfaces git own refusal rather than pre-empting a dirty switch", async () => {
-      // The considered departure from the brief: git allows carrying clean changes
-      // across, and blocking that server-side would be worse than the Terminal.
       mockExeca.mockImplementation((_f: string, args: string[]) => {
         if (args.includes("--show-toplevel")) return Promise.resolve({ stdout: jail, stderr: "", exitCode: 0 });
         if (args.includes("switch"))
@@ -205,9 +188,7 @@ describe("GitService subcommands (arg arrays, no shell, guards)", () => {
       const args = callWith("restore")![1];
       expect(args).toContain("--worktree");
       expect(args).toContain("--");
-      // A `-`-leading path sits after the separator, so it cannot be a flag.
       expect(args.indexOf("--")).toBeLessThan(args.indexOf("-rf"));
-      // --worktree, so a deliberately staged change is not thrown away too.
       expect(args).not.toContain("--staged");
       assertNoShellAnywhere();
     });
@@ -224,7 +205,6 @@ describe("GitService subcommands (arg arrays, no shell, guards)", () => {
         return Promise.resolve({ stdout: "true", stderr: "", exitCode: 0 });
       });
       await expect(service.discard("home", ["new.txt"], "")).rejects.toThrow(/Not tracked by git/);
-      // And it never ran restore on it.
       expect(callWith("restore")).toBeUndefined();
     });
   });
@@ -302,17 +282,11 @@ describe("GitService subcommands (arg arrays, no shell, guards)", () => {
       await service.applyPatch("home", PATCH, false, "");
       const call = callWith("apply")!;
       expect(call[2].input).toBe(PATCH);
-      // The patch text appears nowhere in the argument array.
       expect(call[1].some((a) => a.includes("goodbye"))).toBe(false);
-      // `-` tells git to read the patch from stdin.
       expect(call[1]).toContain("-");
     });
 
     it("applies to the index only and NEVER passes --unsafe-paths", async () => {
-      // Measured against git 2.43: without --unsafe-paths a patch naming
-      // `../outside.txt` is refused ("does not exist in index") and one naming
-      // `../../etc/x` is refused ("invalid path"). Git's default is the jail, so
-      // the flag's absence is the security property — assert it explicitly.
       await service.applyPatch("home", PATCH, false, "");
       const args = callWith("apply")![1];
       expect(args).toContain("--cached");
@@ -372,9 +346,6 @@ describe("GitService subcommands (arg arrays, no shell, guards)", () => {
     });
 
     it("refuses a work tree whose top-level is above the jail", async () => {
-      // The ancestor-`.git` case closed in the git gui work, re-asserted for the new
-      // commands: git discovers a repo by walking UP, so a `.git` above the root
-      // would otherwise let these operate on files outside it.
       mockExeca.mockImplementation((_f: string, args: string[]) => {
         if (args.includes("--show-toplevel")) return Promise.resolve({ stdout: "/", stderr: "", exitCode: 0 });
         return Promise.resolve({ stdout: "true", stderr: "", exitCode: 0 });

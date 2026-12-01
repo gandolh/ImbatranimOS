@@ -28,7 +28,6 @@ describe("AppTokens", () => {
     const tokens = new AppTokens();
     tokens.register(token(1), "sid-a", copy("notepad", "w1"));
     expect(tokens.resolve(token(1), "sid-b")).toBeNull();
-    // Still the original session's.
     expect(tokens.resolve(token(1), "sid-a")).not.toBeNull();
   });
 
@@ -39,7 +38,6 @@ describe("AppTokens", () => {
     expect(tokens.resolve(token(9), "sid-a", 1)).toBeNull();
     expect(tokens.resolve("not-a-token", "sid-a", 1)).toBeNull();
     expect(tokens.resolve(live.toUpperCase(), "sid-a", 1)).toBeNull();
-    // Used just inside the window, so it lives on from there.
     expect(tokens.resolve(live, "sid-a", APP_TOKEN_IDLE_MS)).not.toBeNull();
     expect(tokens.resolve(live, "sid-a", 2 * APP_TOKEN_IDLE_MS + 1)).toBeNull();
     expect(tokens.size).toBe(0);
@@ -70,7 +68,6 @@ describe("AppTokens", () => {
     for (let i = 0; i < MAX_APP_TOKENS; i++) {
       tokens.register(token(i), "sid-a", copy("notepad", `w${i}`), i);
     }
-    // Touch the oldest, so the second oldest goes instead.
     tokens.resolve(token(0), "sid-a", MAX_APP_TOKENS);
     tokens.register(token(MAX_APP_TOKENS), "sid-a", copy("notepad", "new"), MAX_APP_TOKENS);
     expect(tokens.size).toBe(MAX_APP_TOKENS);

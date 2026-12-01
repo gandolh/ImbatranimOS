@@ -12,7 +12,6 @@ describe("clampSeek", () => {
     expect(clampSeek(42.5, 100)).toBe(42.5);
   });
   it("refuses to seek before metadata loads (NaN duration)", () => {
-    // Assigning NaN to currentTime silently wedges the element.
     expect(clampSeek(10, NaN)).toBeNull();
   });
   it("refuses to seek on a live/unseekable stream (Infinity duration)", () => {

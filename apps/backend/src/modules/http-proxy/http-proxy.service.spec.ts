@@ -2,7 +2,6 @@ import { BadGatewayException, BadRequestException, GatewayTimeoutException } fro
 import { HttpProxyService } from "./http-proxy.service";
 import { HttpProxyMethod } from "./dto/http-proxy.dto";
 
-/** A minimal successful text Response. */
 function okResponse(body = "hello", init: ResponseInit = {}): Response {
   return new Response(body, {
     status: 200,
@@ -85,7 +84,6 @@ describe("HttpProxyService", () => {
           url: "https://example.com/redirect",
         }),
       ).rejects.toBeInstanceOf(BadRequestException);
-      // The first (https) hop was made; the file: hop was refused before fetch.
       expect(fetchMock).toHaveBeenCalledTimes(1);
     });
 
@@ -104,7 +102,6 @@ describe("HttpProxyService", () => {
           url: "https://example.com/start",
         }),
       ).rejects.toBeInstanceOf(BadGatewayException);
-      // Initial hop + 5 follows = 6 fetches, then the cap trips.
       expect(fetchMock).toHaveBeenCalledTimes(6);
     });
 
@@ -132,8 +129,7 @@ describe("HttpProxyService", () => {
 
   describe("response size cap", () => {
     it("truncates a body larger than the cap and flags truncated", async () => {
-      // Emit 1 MB chunks on demand until the reader stops pulling.
-      const chunk = new Uint8Array(1024 * 1024).fill(65); // 'A'
+      const chunk = new Uint8Array(1024 * 1024).fill(65);
       let emitted = 0;
       const stream = new ReadableStream<Uint8Array>({
         pull(controller) {
@@ -152,7 +148,6 @@ describe("HttpProxyService", () => {
         url: "http://example.com/huge",
       });
       expect(res.truncated).toBe(true);
-      // Exactly the 10 MB cap, no more.
       expect(Buffer.from(res.bodyBase64, "base64").byteLength).toBe(10 * 1024 * 1024);
     });
 
@@ -169,7 +164,6 @@ describe("HttpProxyService", () => {
   describe("timeout", () => {
     it("aborts and surfaces a 504 when the target hangs", async () => {
       jest.useFakeTimers();
-      // A fetch that only ever rejects when its signal is aborted.
       global.fetch = jest.fn(
         (_url: string | URL | Request, init?: RequestInit) =>
           new Promise((_resolve, reject) => {
@@ -185,7 +179,6 @@ describe("HttpProxyService", () => {
         method: HttpProxyMethod.GET,
         url: "http://example.com/hang",
       });
-      // Let the service kick off fetch + arm the timeout timer.
       await Promise.resolve();
       jest.advanceTimersByTime(30_000);
 
@@ -215,15 +208,11 @@ describe("HttpProxyService", () => {
         },
       });
 
-      // The one legitimate user header survives...
       expect(sentHeaders["X-Custom"]).toBe("keep-me");
-      // ...every hop-by-hop / proxy header is gone...
       const lowerKeys = Object.keys(sentHeaders).map((k) => k.toLowerCase());
       for (const banned of ["connection", "keep-alive", "transfer-encoding", "te", "proxy-authorization"]) {
         expect(lowerKeys).not.toContain(banned);
       }
-      // ...and the OS's own credentials are never present (we build outbound
-      // headers ONLY from user input — the request cookie is never read).
       expect(lowerKeys).not.toContain("cookie");
       expect(lowerKeys).not.toContain("authorization");
     });
@@ -242,9 +231,6 @@ describe("HttpProxyService", () => {
 
   describe("binary request body", () => {
     it("sends the decoded bytes, not the base64 text", async () => {
-      // Without this, the REST client could only send a string — no multipart, no
-      // file upload. The bytes must arrive byte-for-byte, including a NUL and a
-      // 0xFF that no UTF-8 string round trip would survive.
       const raw = new Uint8Array([0x00, 0x01, 0xff, 0xfe, 0x41, 0x42]);
       const base64 = Buffer.from(raw).toString("base64");
       const fetchMock = jest.fn().mockResolvedValue(okResponse("ok"));
@@ -262,8 +248,6 @@ describe("HttpProxyService", () => {
     });
 
     it("sends an exact-size buffer, not a window into a pooled one", async () => {
-      // Buffer.from(...).buffer can be a view into a larger pooled allocation, so
-      // handing it to fetch unsliced would send trailing bytes that are not the body.
       const raw = new Uint8Array([1, 2, 3]);
       const fetchMock = jest.fn().mockResolvedValue(okResponse("ok"));
       global.fetch = fetchMock;

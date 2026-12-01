@@ -1,10 +1,3 @@
-/**
- * A small curated list of IANA zones for the world-clock picker. Deliberately
- * NOT exhaustive (the `Intl` tz database has 400+ entries) — this is a
- * "pick a major city" list, not a full zone browser. Formatting itself uses
- * `Intl.DateTimeFormat({ timeZone })` directly (see format.ts), so any valid
- * IANA identifier would work — this list just curates the picker options.
- */
 export type TimeZoneOption = {
   value: string;
   label: string;

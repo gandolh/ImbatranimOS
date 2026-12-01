@@ -14,7 +14,7 @@ import { WidgetLayer } from "./WidgetLayer";
 import { DesktopLayerBoundary } from "./DesktopLayerBoundary";
 import { WindowlessSystemProvider } from "../../../system/WindowlessSystemProvider";
 import { DesktopContextMenu, DesktopIconContextMenu } from "./DesktopContextMenu";
-import { useElementSize } from "../../hooks/useElementSize";
+import { useElementSize } from "@imbatranim/ui";
 
 type DesktopProps = {
   wallpaper: Wallpaper;
@@ -29,24 +29,17 @@ export function Desktop({ wallpaper }: DesktopProps) {
   const setAutoPositions = useDesktopStore((s) => s.setAutoPositions);
   const clearPins = useDesktopStore((s) => s.clearPins);
   const iconLayerRef = useRef<HTMLDivElement>(null);
-  // Widgets clamp against the live desktop bounds.
   const [desktopSize, sizeRef] = useElementSize();
   const [menuAt, setMenuAt] = useState<{ x: number; y: number } | null>(null);
   const [iconMenuAt, setIconMenuAt] = useState<{ x: number; y: number } | null>(null);
-  // Selection is ephemeral component state, never persisted.
   const [selected, setSelected] = useState<Set<string>>(() => new Set());
-  // The live rubber band, in icon-layer coordinates. Null when not dragging.
   const [band, setBand] = useState<DragRect | null>(null);
   const dragRef = useRef<DragRect | null>(null);
   const additiveRef = useRef(false);
   const baseSelectionRef = useRef<Set<string>>(new Set());
 
-  // The icons actually drawn — `settings` lives in the Start menu, not on the
-  // desktop, so it must not consume a grid cell (it used to, leaving a hole).
   const desktopApps = useMemo(() => enabledApps.filter((app) => app.id !== "settings"), [enabledApps]);
 
-  // Every enabled app that contributes a desktop layer. Keyed by app id so a
-  // roster change cannot remount an unrelated layer.
   const desktopLayers = useMemo(
     () =>
       enabledApps.flatMap((app) =>
@@ -54,26 +47,12 @@ export function Desktop({ wallpaper }: DesktopProps) {
       ),
     [enabledApps],
   );
-  // A primitive, not an array: `useEnabledApps()` returns a fresh array on every
-  // render, so an array dependency here re-ran the effect, which wrote to the
-  // store, which re-rendered — an infinite loop.
   const appIdsKey = desktopApps.map((a) => a.id).join(",");
 
-  // One measured size for icons and widgets alike, falling back to
-  // the window before the first measurement lands.
   const boundsWidth = desktopSize.width || window.innerWidth;
   const boundsHeight = desktopSize.height || window.innerHeight - taskbarHeight();
   const bounds = useMemo(() => ({ width: boundsWidth, height: boundsHeight }), [boundsWidth, boundsHeight]);
 
-  // Auto-place every non-pinned icon, and re-place on desktop-size or roster
-  // changes. Reading the store imperatively keeps `iconPositions` out of the
-  // dependency list, so writing positions cannot re-trigger this effect.
-  // Hoisted out of the effect so Auto-arrange can re-run the exact
-  // same placement after clearing pins, instead of duplicating the maths.
-  //
-  // Driven by the desktop's measured size (a ResizeObserver), not a window
-  // `resize` listener debounced through `requestAnimationFrame`: the icons
-  // now follow the same box the widgets clamp against.
   const place = useCallback(() => {
     const current = useDesktopStore.getState().iconPositions;
     const pinned: Record<string, { x: number; y: number }> = {};
@@ -87,9 +66,6 @@ export function Desktop({ wallpaper }: DesktopProps) {
     place();
   }, [place]);
 
-  // Where each icon is drawn. A pinned icon is clamped into the desktop; the
-  // store keeps the owner's point for when the desktop grows back.
-  // The marquee hit-tests these, so it selects what the owner sees.
   const drawnPositions = useMemo(() => {
     const out: Record<string, { x: number; y: number }> = {};
     for (const [id, pos] of Object.entries(iconPositions)) {
@@ -98,21 +74,10 @@ export function Desktop({ wallpaper }: DesktopProps) {
     return out;
   }, [iconPositions, bounds]);
 
-  /**
-   * Launch through the shared `openApp`, not `openWindow` directly.
-   *
-   * This called `openWindow` unconditionally, which skipped the single-instance
-   * rule that `openApp` exists to enforce — double-clicking Calculator twice
-   * gave you two Calculators. Merely untidy before workspaces; with them the
-   * duplicate opens on whichever desktop you happen to be on while the original
-   * sits invisible on another, so the app looks lost. Found by workspaces's probe.
-   */
   function handleOpen(appId: string) {
-    // An app already open comes to the front with the keyboard (openApp).
     openApp(appId);
   }
 
-  /** Open every selected icon (or just this one), the single-instance path. */
   const openSelection = useCallback(
     (fallbackId?: string) => {
       const ids = selected.size > 0 ? [...selected] : fallbackId ? [fallbackId] : [];
@@ -129,18 +94,6 @@ export function Desktop({ wallpaper }: DesktopProps) {
 
   const desktopAppIds = useMemo(() => desktopApps.map((a) => a.id), [desktopApps]);
 
-  /**
-   * Escape clears the selection, Enter opens it. A window listener, not a
-   * handler on the container: after a marquee drag nothing inside the desktop
-   * holds focus, so a bubbling handler would never fire.
-   *
-   * Scoped HARD to "the desktop itself has the keyboard": only when focus is
-   * on `document.body`. Anything else — a toast's action button, a dialog, a
-   * window's controls — owns its own Enter, and a global handler that
-   * `preventDefault`s it would silently break every one of them for as long as
-   * a desktop icon happened to be selected. A focused icon is excluded too: it
-   * has its own Enter, and running both would open the app twice.
-   */
   useEffect(() => {
     if (selected.size === 0) return;
     const onKey = (e: KeyboardEvent) => {
@@ -156,16 +109,12 @@ export function Desktop({ wallpaper }: DesktopProps) {
     return () => window.removeEventListener("keydown", onKey);
   }, [selected, openSelection]);
 
-  // ── Marquee (the user-filed drag-selection todo) ────────────────────────────
-  // Only a press on TRUE background starts one: icons stop their own pointer
-  // events, and widgets/notes/windows target other elements entirely.
   const onLayerPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (e.button !== 0) return;
     if (e.target !== e.currentTarget) return;
     const rect = e.currentTarget.getBoundingClientRect();
     const start = { x: e.clientX - rect.left, y: e.clientY - rect.top };
     dragRef.current = { x1: start.x, y1: start.y, x2: start.x, y2: start.y };
-    // Ctrl-drag ADDS to the selection; a plain drag replaces it.
     additiveRef.current = e.ctrlKey || e.metaKey;
     baseSelectionRef.current = additiveRef.current ? new Set(selected) : new Set();
     e.currentTarget.setPointerCapture(e.pointerId);
@@ -179,8 +128,6 @@ export function Desktop({ wallpaper }: DesktopProps) {
     dragRef.current = next;
     if (!isDrag(next)) return;
     setBand(next);
-    // Live feedback: the hit set is recomputed every move, so icons highlight
-    // as the band crosses them.
     const hits = iconsInRect(drawnPositions, normalizeRect(next), desktopAppIds);
     setSelected(new Set([...baseSelectionRef.current, ...hits]));
   };
@@ -192,44 +139,25 @@ export function Desktop({ wallpaper }: DesktopProps) {
     if (e.currentTarget.hasPointerCapture(e.pointerId)) {
       e.currentTarget.releasePointerCapture(e.pointerId);
     }
-    // A press that never became a drag is a plain background click: clear.
     if (drag && !isDrag(drag) && !additiveRef.current) setSelected(new Set());
   };
 
   return (
     <div
       ref={sizeRef}
-      // Ends at the taskbar: 44 px, 56 on a phone.
       className="phone:bottom-[56px] absolute top-0 right-0 bottom-[44px] left-0 w-full overflow-hidden"
       style={paper.background}
       onContextMenu={(e) => {
-        // Windows are DOM children of this container, so an app that calls
-        // preventDefault without stopPropagation (the Terminal's paste,
-        // Minesweeper's flag) used to ALSO open this menu on top of its own
-        //. The old `[data-desktop-icon], [data-widget]` guard
-        // could never have caught that — nothing in the repo sets either
-        // attribute. `data-window-id` is real (Window.tsx), so window
-        // interiors keep whatever their app decided; everything else on the
-        // desktop always gets the background menu.
         if ((e.target as HTMLElement).closest("[data-window-id]")) return;
         e.preventDefault();
         setIconMenuAt(null);
-        // Raw viewport coordinates: the kit menu portals to body and positions
-        // in viewport space — the old container-relative math died
-        // with the absolutely-positioned local menu.
         setMenuAt({ x: e.clientX, y: e.clientY });
       }}
     >
-      {/* A scene wallpaper, under everything and never a click target. */}
       {Scene && <Scene />}
 
-      {/* Desktop icon container - using absolute positioning for children.
-          Also the marquee surface: a press that targets THIS div (not an icon,
-          widget, note or window) rubber-band-selects. */}
       <div
         ref={iconLayerRef}
-        // On a phone the icons that do not fit run on in rows below and this
-        // layer scrolls down to them (layoutIcons.ts).
         className="phone:overflow-y-auto absolute inset-0"
         onPointerDown={onLayerPointerDown}
         onPointerMove={onLayerPointerMove}
@@ -249,7 +177,6 @@ export function Desktop({ wallpaper }: DesktopProps) {
               bounds={bounds}
               selected={selected.has(app.id)}
               onSelect={(e) => {
-                // Ctrl/⌘+click toggles membership; a plain click selects one.
                 setSelected((prev) => {
                   if (!(e.ctrlKey || e.metaKey)) return new Set([app.id]);
                   const next = new Set(prev);
@@ -259,8 +186,6 @@ export function Desktop({ wallpaper }: DesktopProps) {
                 });
               }}
               onContextMenu={(e) => {
-                // Right-click selects the icon it opened on unless it is
-                // already part of a multi-selection — the file manager's rule.
                 setSelected((prev) => (prev.has(app.id) ? prev : new Set([app.id])));
                 setMenuAt(null);
                 setIconMenuAt({ x: e.clientX, y: e.clientY });
@@ -283,24 +208,10 @@ export function Desktop({ wallpaper }: DesktopProps) {
         )}
       </div>
 
-      {/*
-        Add-on desktop layers (the sticky notes, and anything later).
-
-        Above the icon grid on purpose: that grid is an `inset-0` div, so anything
-        below it would never receive a click. The wrapper is `pointer-events-none`
-        so the layer cannot swallow clicks meant for the wallpaper or an icon —
-        each layer opts back in on its own elements. Mounted for every enabled app
-        whether or not its window is open, which is the whole point of a desktop
-        surface. Each layer has its own error boundary, so one that throws hides
-        itself and leaves the desktop standing, and its own Suspense, because a
-        layer may be lazy and one still loading shouldn't hide the others.
-      */}
       <div className="pointer-events-none absolute inset-0">
         {desktopLayers.map(({ id, name, Layer }) => (
           <DesktopLayerBoundary key={id} appId={id} appName={name}>
             <Suspense fallback={null}>
-              {/* Windowless handle: a desktop layer belongs to its app
-                  but to no window, exactly like a background service. */}
               <WindowlessSystemProvider appId={id}>
                 <Layer />
               </WindowlessSystemProvider>
@@ -309,8 +220,6 @@ export function Desktop({ wallpaper }: DesktopProps) {
         ))}
       </div>
 
-      {/* Hosted widgets — same stacking slot as the add-on layers:
-          above the icon grid, below every window. */}
       <div className="pointer-events-none absolute inset-0">
         <WidgetLayer bounds={bounds} />
       </div>

@@ -7,11 +7,6 @@ import { SystemProvider } from "../systemContext";
 import { useUnsavedGuard } from "./systemHooks";
 import type { SystemHandle } from "../system";
 
-/**
- * The async unsaved-close guard. Exercised through a real React
- * root — the dialog is state driven, so nothing short of mounting answers
- * whether the guard's promise actually follows the buttons.
- */
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 type Guard = () => boolean | Promise<boolean>;
@@ -32,7 +27,6 @@ function makeSystem(): { system: SystemHandle; guardRef: { current: Guard | null
   return { system, guardRef };
 }
 
-/** Host with externally drivable dirty state, the way a real editor behaves. */
 type HostProps = {
   system: SystemHandle;
   initialDirty: boolean;
@@ -40,7 +34,6 @@ type HostProps = {
   expose?: (setDirty: (v: boolean) => void) => void;
 };
 
-// The hook must run inside the provider, so the provider wraps from outside.
 function HostInProvider(props: HostProps) {
   return (
     <SystemProvider system={props.system}>
@@ -96,7 +89,6 @@ describe("useUnsavedGuard", () => {
       verdict = guardRef.current!();
     });
     expect(verdict!).toBeInstanceOf(Promise);
-    // The second Ctrl+W while the dialog is up: the SAME pending promise.
     let second: boolean | Promise<boolean>;
     act(() => {
       second = guardRef.current!();
@@ -106,7 +98,6 @@ describe("useUnsavedGuard", () => {
     clickButton("Close without saving");
     await expect(verdict!).resolves.toBe(true);
 
-    // Ask again — a fresh question this time — and cancel it.
     let again: boolean | Promise<boolean>;
     act(() => {
       again = guardRef.current!();
@@ -119,7 +110,6 @@ describe("useUnsavedGuard", () => {
   it("Save-and-close proceeds only when the save actually cleared the dirty flag", async () => {
     const { system, guardRef } = makeSystem();
     let setDirty!: (v: boolean) => void;
-    // A save that works: clears dirty (the way setSavedContent does).
     const onSave = async () => {
       setDirty(false);
     };
@@ -140,7 +130,6 @@ describe("useUnsavedGuard", () => {
 
   it("a failed save (dirty persists) aborts the close instead of discarding work", async () => {
     const { system, guardRef } = makeSystem();
-    // A save that fails: rejects, dirty stays true.
     const onSave = async () => {
       throw new Error("disk full");
     };

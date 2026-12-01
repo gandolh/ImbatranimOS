@@ -156,7 +156,6 @@ describe("splitting an Exec line", () => {
     ]);
     expect(execArgv("app --file=%f %F %i", file)).toEqual(["app", `--file=${file}`, file]);
     expect(execArgv("app %u", file)).toEqual(["app", "file:///home/u/My%20Docs/a%20b.odt"]);
-    // No file: the codes go, as Start has always had it.
     expect(execArgv("soffice --writer %U")).toEqual(["soffice", "--writer"]);
   });
 

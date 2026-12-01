@@ -30,7 +30,6 @@ function Demo() {
 }
 
 const radios = () => [...container.querySelectorAll<HTMLElement>('[role="radio"]')];
-/** An arrow key moves focus, and focus on a radio chooses it a tick later. */
 const key = (el: Element, k: string) =>
   act(async () => {
     el.dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true, cancelable: true }));

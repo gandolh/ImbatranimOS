@@ -89,22 +89,12 @@ export async function decodeRect(rect: FrameRect): Promise<ImageData | ImageBitm
     );
   }
   if (rect.encoding === ENC_WEBP_LOSSLESS || rect.encoding === ENC_JPEG) {
-    // Drawn the same way: the host sends a video's region as JPEG while it
-    // plays, then lossless WebP once it is still.
     const type = rect.encoding === ENC_JPEG ? "image/jpeg" : "image/webp";
     return createImageBitmap(new Blob([rect.data as BlobPart], { type }));
   }
   return null;
 }
 
-/**
- * The colours of the host's VP8: an app's sRGB pixels, turned into YUV with
- * the BT.601 matrix in the limited range (`video.rs`). VP8 can't carry that
- * in its frames, and a browser left to guess may pick BT.709, as Chrome does,
- * which darkens greens by a sixth. WebCodecs lets a decoder's config override
- * what the frames say, so the tab names the matrix and the range, and sRGB's
- * own primaries and transfer, so the browser converts nothing else.
- */
 const VP8_COLOR_SPACE: VideoColorSpaceInit = {
   primaries: "bt709",
   transfer: "iec61966-2-1",
@@ -112,7 +102,6 @@ const VP8_COLOR_SPACE: VideoColorSpaceInit = {
   fullRange: false,
 };
 
-/** The decoder settings a tab checks before it says it decodes VP8. */
 const VP8_CONFIG: VideoDecoderConfig = { codec: "vp8", optimizeForLatency: true, colorSpace: VP8_COLOR_SPACE };
 
 /**
@@ -130,23 +119,11 @@ export async function decodableVideoCodecs(): Promise<string[]> {
   }
 }
 
-/** A frame not out of the decoder by then is lost, and the stream with it. */
 const DECODE_TIMEOUT_MS = 1000;
 
-/**
- * A tab whose decoders fail this often in this long gives VP8 up, and its
- * video regions come as JPEG (a phone that says it decodes VP8 and doesn't).
- * One failure is normal: the browser takes a decoder back from a hidden
- * tab, and the next keyframe brings the picture back. Three in ten seconds
- * means the keyframes don't decode either. A decoder that throws fails
- * again within a keyframe's round trip, so it gives up in well under a
- * second; one that stalls fails once a DECODE_TIMEOUT_MS plus that round
- * trip, so three still fit in the window on a link a few seconds slow.
- */
 const GIVE_UP_FAILURES = 3;
 const GIVE_UP_WITHIN_MS = 10_000;
 
-/** WebCodecs wants a timestamp per chunk; the frames are drawn as they come. */
 const FRAME_US = 33_333;
 
 type Waiter = (frame: VideoFrame | null) => void;
@@ -191,7 +168,6 @@ export class VideoStreams {
 
   /** Decode one VP8 rectangle of `toplevel`'s frame: its picture, or null. */
   decode(toplevel: number, rect: FrameRect): Promise<VideoFrame | null> {
-    // Given up: the region comes as JPEG once the host hears of it.
     if (this.gaveUp) return Promise.resolve(null);
     const key = isVp8Keyframe(rect.data);
     let s = this.streams.get(toplevel);
@@ -208,7 +184,6 @@ export class VideoStreams {
       }
     }
     if (!s || s.decoder.state !== "configured") {
-      // A delta with no picture to apply it to.
       if (!key) this.ask(toplevel);
       return Promise.resolve(null);
     }
@@ -317,7 +292,6 @@ export async function paintFrame(
   );
   if (canvas.width !== frame.width) canvas.width = frame.width;
   if (canvas.height !== frame.height) canvas.height = frame.height;
-  // Always set, so the CSS size changes with the pixels, never a frame apart.
   const s = scale >= 1 ? scale : 1;
   const cssWidth = `${frame.width / s}px`;
   const cssHeight = `${frame.height / s}px`;
@@ -338,7 +312,6 @@ export async function paintFrame(
     if (image instanceof ImageData) {
       ctx.putImageData(image, rect.x, rect.y);
     } else {
-      // Replace, don't blend: a transparent pixel in the app is transparent.
       ctx.clearRect(rect.x, rect.y, rect.w, rect.h);
       ctx.drawImage(image, rect.x, rect.y);
       image.close();
@@ -346,14 +319,6 @@ export async function paintFrame(
   });
 }
 
-/**
- * A copy rectangle: the canvas's own pixels at the source, drawn at the
- * rectangle. A canvas drawn onto itself is copied before it is drawn (the HTML
- * standard's `drawImage`), so the source and the rectangle may overlap, as a
- * scroll's do. Replace, don't blend, as for any rectangle: the `copy`
- * operation, clipped to the rectangle, since unclipped it would clear the rest
- * of the canvas.
- */
 function moveWithin(canvas: HTMLCanvasElement, ctx: CanvasRenderingContext2D, rect: FrameRect): void {
   if (rect.data.byteLength < 8 || rect.w === 0 || rect.h === 0) return;
   const view = new DataView(rect.data.buffer, rect.data.byteOffset, 8);

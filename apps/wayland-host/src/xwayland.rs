@@ -24,9 +24,7 @@ use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-/// The name smithay runs Xwayland by, and the launcher's link's name.
 const LAUNCHER_NAME: &str = "Xwayland";
-/// The launcher's environment: the real Xwayland, and the reserved socket.
 const REAL_XWAYLAND: &str = "IMBATRANIM_XWAYLAND";
 const LISTEN_FD: &str = "IMBATRANIM_X11_LISTENFD";
 
@@ -50,21 +48,14 @@ impl Default for XDirs {
     }
 }
 
-/// How this host starts Xwayland.
 #[derive(Debug)]
 pub struct XwaylandConfig {
-    /// The real Xwayland, from its own Nix profile. Missing until an app that
-    /// speaks X11 is installed; a client that connects before then is
-    /// refused.
     pub binary: PathBuf,
-    /// Holds the launcher's link, put first on Xwayland's `PATH`.
     pub launcher_dir: PathBuf,
     pub dirs: XDirs,
 }
 
 impl XwaylandConfig {
-    /// Make the launcher's directory and link (`<dir>/Xwayland`, to this
-    /// host's own binary).
     pub fn new(binary: PathBuf, launcher_dir: PathBuf) -> io::Result<XwaylandConfig> {
         fs::create_dir_all(&launcher_dir)?;
         fs::set_permissions(&launcher_dir, fs::Permissions::from_mode(0o700))?;
@@ -94,9 +85,6 @@ impl XwaylandConfig {
     }
 }
 
-/// When this process was started as `Xwayland` (by smithay, through the
-/// launcher's link), become the real Xwayland: its arguments, plus the
-/// reserved socket. Returns only when started under any other name.
 pub fn run_as_launcher_if_called() {
     let mut args = std::env::args_os();
     let called = args.next().map(PathBuf::from);
@@ -117,8 +105,6 @@ pub fn run_as_launcher_if_called() {
     std::process::exit(1);
 }
 
-/// smithay's arguments, plus `-listenfd <fd>` for the reserved socket when
-/// the fd is a number.
 fn launcher_args(mut args: Vec<OsString>, fd: Option<OsString>) -> Vec<OsString> {
     if let Some(fd) = fd.filter(|f| f.to_str().is_some_and(|s| s.parse::<u32>().is_ok())) {
         args.push("-listenfd".into());
@@ -127,7 +113,6 @@ fn launcher_args(mut args: Vec<OsString>, fd: Option<OsString>) -> Vec<OsString>
     args
 }
 
-/// Whether `fd` passes to a program this process runs (no `FD_CLOEXEC`).
 pub fn set_inherited(fd: impl AsFd, inherited: bool) -> io::Result<()> {
     let flags = if inherited {
         rustix::io::FdFlags::empty()
@@ -138,8 +123,6 @@ pub fn set_inherited(fd: impl AsFd, inherited: bool) -> io::Result<()> {
     Ok(())
 }
 
-/// A display claimed for a session before anything runs on it: the lock file
-/// and the listening socket. Dropped, it removes both.
 #[derive(Debug)]
 pub struct Reservation {
     display: u32,
@@ -149,7 +132,6 @@ pub struct Reservation {
 }
 
 impl Reservation {
-    /// Claim `only`, or else the first free display in [`DISPLAYS`].
     pub fn claim(dirs: &XDirs, only: Option<u32>) -> io::Result<Reservation> {
         ensure_sockets_dir(&dirs.sockets)?;
         let candidates: Vec<u32> = match only {
@@ -159,7 +141,6 @@ impl Reservation {
         for n in candidates {
             let Some(lock) = grab_lock(dirs, n)? else { continue };
             let socket = dirs.sockets.join(format!("X{n}"));
-            // A socket left by a server that is gone (its lock was stale).
             let _ = fs::remove_file(&socket);
             match UnixListener::bind(&socket) {
                 Ok(listener) => {
@@ -182,7 +163,6 @@ impl Reservation {
         &self.listener
     }
 
-    /// Refuse the clients waiting now: Xwayland can't start for them.
     pub fn refuse_waiting(&self) {
         while self.listener.accept().is_ok() {}
     }
@@ -212,8 +192,6 @@ impl Drop for Reservation {
     }
 }
 
-/// `/tmp/.X11-unix`, made world-writable and sticky like a system's own when
-/// the image has none.
 fn ensure_sockets_dir(dir: &Path) -> io::Result<()> {
     match fs::create_dir(dir) {
         Ok(()) => fs::set_permissions(dir, fs::Permissions::from_mode(0o1777)),
@@ -222,9 +200,6 @@ fn ensure_sockets_dir(dir: &Path) -> io::Result<()> {
     }
 }
 
-/// Take display `n`'s lock file, as X servers do: created exclusively, with
-/// our pid. A lock whose process is gone is taken over. None when another
-/// live process holds it.
 fn grab_lock(dirs: &XDirs, n: u32) -> io::Result<Option<PathBuf>> {
     let path = dirs.locks.join(format!(".X{n}-lock"));
     for _ in 0..2 {
@@ -240,7 +215,6 @@ fn grab_lock(dirs: &XDirs, n: u32) -> io::Result<Option<PathBuf>> {
                 if !lock_is_stale(&path) {
                     return Ok(None);
                 }
-                // Its server is gone: take it over.
                 if fs::remove_file(&path).is_err() {
                     return Ok(None);
                 }
@@ -251,7 +225,6 @@ fn grab_lock(dirs: &XDirs, n: u32) -> io::Result<Option<PathBuf>> {
     Ok(None)
 }
 
-/// A lock file names a process that no longer exists.
 fn lock_is_stale(path: &Path) -> bool {
     let mut text = String::new();
     if fs::File::open(path).and_then(|mut f| f.read_to_string(&mut text)).is_err() {
@@ -297,10 +270,8 @@ mod tests {
     #[test]
     fn a_stale_lock_is_taken_over() {
         let dirs = temp_dirs("stale");
-        // A pid far past any the system hands out.
         fs::write(dirs.locks.join(".X0-lock"), format!("{:>10}\n", 999_999_999)).unwrap();
         assert_eq!(Reservation::claim(&dirs, None).unwrap().display(), 0);
-        // A live process's lock is respected.
         fs::write(dirs.locks.join(".X2-lock"), format!("{:>10}\n", std::process::id())).unwrap();
         assert!(Reservation::claim(&dirs, Some(2)).is_err());
     }
@@ -330,7 +301,6 @@ mod tests {
         let mut client = UnixStream::connect(dirs.sockets.join("X0")).unwrap();
         r.refuse_waiting();
         let mut buf = [0u8; 1];
-        // The server end is gone: the client reads end of file.
         assert_eq!(client.read(&mut buf).unwrap(), 0);
     }
 

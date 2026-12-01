@@ -18,8 +18,6 @@ vi.mock("../registry/registry", () => ({
 import { useWindowStore, type WindowInstance } from "../store/windowStore";
 import { appsSource } from "./appsSource";
 
-/** The taskbar focus fix: the palette bringing up an open app moves the keyboard into it. */
-
 const terminal: WindowInstance = {
   id: "t1",
   appId: "terminal",

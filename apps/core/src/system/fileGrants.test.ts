@@ -11,7 +11,6 @@ import { useWindowStore } from "../shared/store/windowStore";
 import { useIntentStore } from "../shared/store/intentStore";
 import { useAddonStore } from "../shared/store/addonStore";
 
-/** A promise and the function that settles it, for holding a call open. */
 function deferred() {
   let resolve!: () => void;
   let reject!: (err: Error) => void;
@@ -152,7 +151,6 @@ describe("openApp gives the file it opens", () => {
     const id = openApp("notepad", file, { appId: "notepad" });
     await grantsSettled(id);
     expect(post).not.toHaveBeenCalled();
-    // The payload still arrives.
     expect(useIntentStore.getState().consumeIntent(id)).toEqual(file);
   });
 
@@ -163,10 +161,6 @@ describe("openApp gives the file it opens", () => {
     expect(grants()).toEqual([]);
   });
 
-  /**
-   * An app's copy's client: as appInstance does, a call first waits on the
-   * grants pending for the copy as it starts.
-   */
   function appClient(instanceId: () => string) {
     const appPost = vi.fn(async (_url: string, _body?: unknown) => {
       await grantsSettled(instanceId());
@@ -187,7 +181,6 @@ describe("openApp gives the file it opens", () => {
       root: "home",
       path: "lists/today.json",
     });
-    // Its own recent, recorded with its token; nothing goes out as the user.
     expect(appPost).toHaveBeenCalledWith("/files/recent", {
       root: "home",
       path: "lists/today.json",

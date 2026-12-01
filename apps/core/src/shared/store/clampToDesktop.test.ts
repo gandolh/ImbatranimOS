@@ -13,9 +13,6 @@ describe("clampToDesktop", () => {
   });
 
   it("clamps a height that would render under the taskbar", () => {
-    // The bug: Calendar/Code Editor declare heights that cannot fit a 577px
-    // viewport, and the overflow is unreachable because the desktop layer is
-    // overflow-hidden and windows do not scroll.
     const viewport = { width: 1280, height: 577 };
     const out = clampToDesktop({ width: 900, height: 720 }, min, viewport);
     expect(out.height).toBe(viewport.height - TASKBAR_HEIGHT);
@@ -31,8 +28,6 @@ describe("clampToDesktop", () => {
   });
 
   it("lets minSize win when the viewport cannot even hold the minimum", () => {
-    // Deliberate: a squashed, broken layout is worse than an overflowing one,
-    // and an honest minSize is the app's responsibility.
     const out = clampToDesktop(
       { width: 900, height: 700 },
       { width: 500, height: 400 },

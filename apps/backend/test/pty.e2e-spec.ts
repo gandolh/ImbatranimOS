@@ -9,11 +9,6 @@ import { LocalIdentityService } from "../src/modules/auth/ws-auth";
 import { UpgradeRoutes } from "../src/upgrade-routes";
 import { WaylandGateway } from "../src/modules/wayland/wayland.gateway";
 
-/**
- * End-to-end proof of the terminal gateway against a REAL http server and a
- * REAL pty (login shell). The sign-in is faked so no DB is needed: the token
- * "good" is valid, everything else is rejected.
- */
 describe("PtyGateway (e2e)", () => {
   let app: INestApplication<Server>;
   let url: string;
@@ -23,7 +18,6 @@ describe("PtyGateway (e2e)", () => {
     username: "owner",
     sid: "sid_good",
   };
-  /** A sign-in that recognises one cookie. */
   const identityMock = {
     authenticate: (cookieHeader: string | undefined) =>
       cookieHeader?.includes("imb_session=good")
@@ -78,10 +72,6 @@ describe("PtyGateway (e2e)", () => {
         ws.send(JSON.stringify({ type: "input", data: "echo IMBATRANIM_OK\r" }));
       });
       ws.on("message", (data) => {
-        // ws's `RawData` union includes `ArrayBuffer`, which falls back to
-        // Object's default toString(); this test server only ever sends
-        // text frames (Buffer), so the runtime value is always meaningfully
-        // stringified even though the type can't express that narrowing.
         // eslint-disable-next-line @typescript-eslint/no-base-to-string
         buf += data.toString();
         if (buf.includes("IMBATRANIM_OK")) {
@@ -103,8 +93,6 @@ describe("PtyGateway (e2e)", () => {
         const timer = setTimeout(() => reject(new Error("timeout")), 8000);
         ws.on("open", () => ws.send(JSON.stringify({ type: "input", data: "echo PID=$$\r" })));
         ws.on("message", (d) => {
-          // Same rationale as the echo test above: RawData's ArrayBuffer
-          // member has no custom toString, but this server only sends text.
           // eslint-disable-next-line @typescript-eslint/no-base-to-string
           buf += d.toString();
           const m = buf.match(/PID=(\d+)/);
@@ -118,7 +106,7 @@ describe("PtyGateway (e2e)", () => {
       });
     }
     const [a, b] = await Promise.all([shellPid("imb_session=good"), shellPid("imb_session=good")]);
-    expect(a).not.toBe(b); // two distinct shell processes
+    expect(a).not.toBe(b);
   }, 20000);
 
   it("keeps SETUP_TOKEN out of the shell's environment", async () => {
@@ -128,7 +116,6 @@ describe("PtyGateway (e2e)", () => {
       const ws = new WebSocket(url, {
         headers: { cookie: "imb_session=good" },
       });
-      // The typed line is echoed back too; `%s` keeps it from matching.
       const m = await new Promise<RegExpMatchArray>((resolve, reject) => {
         let buf = "";
         const timer = setTimeout(() => reject(new Error(`no output; got: ${buf}`)), 8000);
@@ -141,7 +128,6 @@ describe("PtyGateway (e2e)", () => {
           ),
         );
         ws.on("message", (d) => {
-          // This server only sends text frames.
           // eslint-disable-next-line @typescript-eslint/no-base-to-string
           buf += d.toString();
           const found = buf.match(/K=\[([^\]%]*)\] H=(\w+) P=(\w+)/);
@@ -156,7 +142,6 @@ describe("PtyGateway (e2e)", () => {
       expect(m[1]).toBe("");
       expect(m[2]).toBe("set");
       expect(m[3]).toBe("set");
-      // Scrubbed from the shell, not from the backend.
       expect(process.env.SETUP_TOKEN).toBe("e2e-secret-setup-token");
     } finally {
       if (before === undefined) delete process.env.SETUP_TOKEN;

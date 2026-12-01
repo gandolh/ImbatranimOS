@@ -14,10 +14,6 @@ import { AppDataService } from "../app-data/app-data.service";
 import { DataMovesService } from "../app-data/data-moves.service";
 import { BackupService } from "./backup.service";
 
-/**
- * A restore swaps the database and home in place, so it runs the data moves
- * itself: a backup holding the old tables must not wait for a restart.
- */
 describe("BackupService — a restore runs the data moves", () => {
   let home: string;
   let outside: string;
@@ -90,7 +86,6 @@ describe("BackupService — a restore runs the data moves", () => {
   it("writes the apps files from the restored tables and drops them, with no restart", async () => {
     seed();
     const tarball = await takeBackup();
-    // The live database goes on to lose its tables; the restore brings them back.
     db.db.exec("DROP TABLE todos; DROP TABLE bookmark_links; DROP TABLE bookmark_groups;");
     await expect(fs.stat(todoFile())).rejects.toBeDefined();
 
@@ -123,7 +118,6 @@ describe("BackupService — a restore runs the data moves", () => {
   });
 
   it("leaves everything as it was when the backup has no old tables", async () => {
-    // A backup made after the move: the tables are already gone from it.
     db.db.exec("DROP TABLE todos; DROP TABLE bookmark_links; DROP TABLE bookmark_groups;");
     const tarball = await takeBackup();
     await fs.writeFile(join(home, "Documents", "letter.txt"), "edited since");
@@ -141,7 +135,6 @@ describe("BackupService — a restore runs the data moves", () => {
   it("sets the restored tables aside when the app already holds a file of its own, and loses nothing", async () => {
     seed();
     const tarball = await takeBackup();
-    // The live app files differ from anything the tables hold; the backup has no `.local`.
     await fs.mkdir(join(todoFile(), ".."), { recursive: true });
     await fs.writeFile(todoFile(), '{"todos":[]}\n');
     const record = jest.spyOn(logs, "record");

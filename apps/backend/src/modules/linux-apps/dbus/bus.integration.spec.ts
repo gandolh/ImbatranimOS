@@ -9,11 +9,6 @@ import { CLOSED_BY_CALL, NOTIFICATIONS, NotificationsServer, type ShownNotificat
 import { APPEARANCE, SETTINGS, SettingsServer } from "./settings";
 import type { Message } from "./wire";
 
-/**
- * The client against the reference bus: a real `dbus-daemon`, and GLib's
- * `gdbus` calling the service, so marshalling is checked by an
- * implementation that isn't ours. Skipped where either is missing.
- */
 const has = (cmd: string) => spawnSync("sh", ["-c", `command -v ${cmd}`]).status === 0;
 const withBus = has("dbus-daemon") && has("gdbus") ? describe : describe.skip;
 const run = promisify(execFile);
@@ -124,7 +119,6 @@ withBus("the notification service on a real session bus", () => {
     }
     expect(signals.map((m) => [m.member, ...m.body])).toEqual([["NotificationClosed", 1, CLOSED_BY_CALL]]);
 
-    // A click: a notification with a default action reaches the listener.
     signals.length = 0;
     expect(await gdbus("Notify", "Firefox", "0", "", "Click", "", "['default', 'Open']", "{}", "0")).toBe(
       "(uint32 2,)",

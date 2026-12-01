@@ -40,8 +40,6 @@ describe("RecentService", () => {
     }
     const list = service.list();
     expect(list).toHaveLength(50);
-    // A same-second burst prunes by insertion order (the id tiebreak): the
-    // ten oldest inserts are the ones gone.
     expect(list.some((r) => r.path === "f09.txt")).toBe(false);
     expect(list.some((r) => r.path === "f10.txt")).toBe(true);
   });
@@ -96,10 +94,6 @@ describe("RecentService", () => {
   });
 
   it("the old-shape table is dropped and recreated by the migration", () => {
-    // Recreate the pre-94 shape, then run migrate() again: the shape wins,
-    // the rows are gone. Since the migration ledger the ledger makes each step run once,
-    // so simulating an OLD database means resetting the stamp too — otherwise
-    // migrate() correctly does nothing on an already-current database.
     db.db.exec(`DROP TABLE recent_files`);
     db.db.exec(`
       CREATE TABLE recent_files (

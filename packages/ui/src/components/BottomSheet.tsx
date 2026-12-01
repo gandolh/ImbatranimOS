@@ -5,30 +5,14 @@ import { cn } from "../cn";
 type BottomSheetProps = {
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
-  /** Names the sheet: its heading, and the dialog's accessible name. */
   title: string;
-  /** The element that opens it, such as a bar's labelled button. It is rendered through `render`, so it is the one button. */
   trigger?: ReactElement;
-  /**
-   * What the sheet rises from the bottom of: the app's own root element, which
-   * fills its window (`relative` and `overflow-hidden`). A window ends at the
-   * taskbar, so the sheet sits above it. Without one the sheet rises from the
-   * screen's bottom edge, in front of the taskbar.
-   */
   container?: HTMLElement | null | RefObject<HTMLElement | null>;
   children: ReactNode;
   className?: string;
 };
 
-/**
- * A bottom sheet (2026-11-13): a panel that rises from the bottom edge with
- * 18 px top corners on surface-container-low, the menu shadow, a title and a
- * close button. A swipe down, a tap outside, the close button or Esc closes
- * it. For the groups a phone's bottom bar opens (imbatranim-apps' Insert,
- * Slide, Text and Shape, PDF's Pages and Annotate).
- */
 export function BottomSheet({ open, onOpenChange, title, trigger, container, children, className }: BottomSheetProps) {
-  // Inside a container the layers are placed against it; on the screen, fixed.
   const place = container === undefined ? "fixed" : "absolute";
   return (
     <Drawer.Root open={open} onOpenChange={onOpenChange} swipeDirection="down">

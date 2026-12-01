@@ -4,11 +4,6 @@ import { SHARED_KIT_VERSION } from "@imbatranim/ui";
 import type { MarketplaceApp } from "../../shared/registry/marketplace";
 import { preloadKitApp, preloadModule } from "./kitPreload";
 
-/**
- * A kit app's entry and styles start loading as its window opens,
- * beside the host's chunk. The entry is preloaded, never evaluated here.
- */
-
 const ENTRY = "marketplace/apps/office/b/b1/pdf/app.mjs";
 const STYLE = "marketplace/apps/office/b/b1/pdf/app.css";
 
@@ -67,7 +62,6 @@ describe("preloadModule", () => {
     x.dispatchEvent(new Event("load"));
     y.dispatchEvent(new Event("error"));
     expect(preloads()).toEqual([]);
-    // A later window may preload again; the module map has it by then.
     preloadModule("/api/x/app.mjs");
     expect(preloads()).toEqual(["/api/x/app.mjs"]);
   });

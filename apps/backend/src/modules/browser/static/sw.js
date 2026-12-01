@@ -1,21 +1,3 @@
-/*
- * The proxy origin's service worker. It is Scramjet's, plus the
- * cookie jar's custody.
- *
- * Scramjet keeps proxied sites' cookies in a jar in this worker's memory. Left
- * to itself it also writes the jar into the viewing browser's IndexedDB, in
- * plaintext, on some paths. Here the jar lives only in memory and in the
- * machine's encrypted profile:
- *
- *  - every change is pushed to the host page, which hands it to the desktop,
- *    which stores it encrypted (PUT /api/browser/profile);
- *  - Scramjet's own cookie write path is intercepted before it can persist;
- *  - after a restart (browsers stop idle workers) the jar is asked back from
- *    the host page before any proxied request is answered.
- *
- * Only the host page (/host.html) may load the jar or receive it. Proxied
- * pages share this origin, so the check is on the client's URL.
- */
 importScripts("/scram/scramjet.all.js");
 
 const JAR_PUSH_DELAY_MS = 500;
@@ -45,7 +27,6 @@ function markJarLoaded() {
   jarWaiters = [];
 }
 
-/** Resolves once a host page has given the jar, or after a short wait. */
 function jarReady() {
   if (jarLoaded) return Promise.resolve();
   return new Promise((resolve) => {
@@ -66,8 +47,6 @@ function pushJarSoon() {
   }, JAR_PUSH_DELAY_MS);
 }
 
-// Registered BEFORE Scramjet's own listener, so it runs first and can stop a
-// message from reaching it.
 self.addEventListener("message", (event) => {
   const data = event.data;
   if (!data || typeof data !== "object") return;
@@ -85,8 +64,6 @@ self.addEventListener("message", (event) => {
     return;
   }
 
-  // A page set document.cookie. Scramjet's handler would apply it AND write
-  // the whole jar to IndexedDB; apply it here instead, without the write.
   if (data.scramjet$type === "cookie" && !("scramjet$token" in data)) {
     event.stopImmediatePropagation();
     if (typeof data.cookie === "string" && typeof data.url === "string") {
@@ -98,8 +75,6 @@ self.addEventListener("message", (event) => {
 const { ScramjetServiceWorker } = $scramjetLoadWorker();
 scramjet = new ScramjetServiceWorker();
 
-// Every change to the jar, from a response's Set-Cookie or from a page, goes
-// through setCookies.
 const setCookies = scramjet.cookieStore.setCookies.bind(scramjet.cookieStore);
 scramjet.cookieStore.setCookies = (...args) => {
   const result = setCookies(...args);
@@ -107,13 +82,6 @@ scramjet.cookieStore.setCookies = (...args) => {
   return result;
 };
 
-// The desktop is cross-origin isolated, so every document in the Browser's
-// frame must send an embedder policy of its own (browser-proxy.server.ts).
-// Scramjet strips the site's own and adds one only while this worker is
-// isolated itself; this makes sure every proxied page, frame and worker has
-// one. `require-corp` asks nothing of a proxied page, since all it loads
-// comes through this worker from this origin; a load that slips past the
-// rewriter to another origin is refused instead of fetched directly.
 const ISOLATED_DESTINATIONS = new Set(["document", "iframe", "frame", "worker", "sharedworker"]);
 
 function isolated(request, response) {
@@ -129,7 +97,6 @@ function isolated(request, response) {
       headers,
     });
   } catch {
-    // A response that can't be rebuilt (an opaque one) goes as it came.
     return response;
   }
 }

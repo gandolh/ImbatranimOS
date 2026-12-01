@@ -1,13 +1,6 @@
 import { create } from "zustand";
 import { ENC_COPY, ENC_DEFLATE_RGBA, ENC_JPEG, ENC_VP8, ENC_WEBP_LOSSLESS, type Frame } from "./frames";
 
-/**
- * "Show stream stats" (Settings → Linux apps): each Linux window shows which rectangles of its frames came and
- * how each was encoded, with frames a second, kB a second, each encoding's share of the bytes and the tab's
- * decode time over the last second. Everything here is read from the frames the tab already gets; nothing is
- * recorded while the switch is off.
- */
-
 const KEY = "imbatranimos:linux-stream-stats";
 
 function stored(): boolean {
@@ -75,7 +68,6 @@ export function summarize(samples: readonly Sample[], now: number): StreamSummar
   };
 }
 
-/** The frames of each toplevel, recorded while the switch is on. */
 class StreamStats {
   private readonly byToplevel = new Map<number, { samples: Sample[]; flashes: FlashRect[] }>();
 

@@ -21,7 +21,6 @@ describe("shortcut registry", () => {
   });
 
   it("re-registering the same id replaces rather than duplicates", () => {
-    // Matters for HMR and for a remounting component.
     useShortcutStore.getState().register([s({ id: "a", description: "first" })]);
     useShortcutStore.getState().register([s({ id: "a", description: "second" })]);
     const all = Object.values(useShortcutStore.getState().shortcuts);
@@ -38,7 +37,7 @@ describe("shortcut registry", () => {
   it("warns when two different shortcuts claim the same keys in a scope", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     useShortcutStore.getState().register([s({ id: "a" })]);
-    useShortcutStore.getState().register([s({ id: "b" })]); // same keys, same scope
+    useShortcutStore.getState().register([s({ id: "b" })]);
     expect(warn).toHaveBeenCalledOnce();
     warn.mockRestore();
   });
@@ -67,7 +66,6 @@ describe("isTextEntry", () => {
   it("is true for a contenteditable element", () => {
     const el = document.createElement("div");
     el.contentEditable = "true";
-    // jsdom does not implement isContentEditable; assert on the intent.
     Object.defineProperty(el, "isContentEditable", { value: true });
     expect(isTextEntry(el)).toBe(true);
   });

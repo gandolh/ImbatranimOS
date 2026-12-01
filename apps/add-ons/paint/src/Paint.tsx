@@ -51,21 +51,15 @@ import { patchFor, patchWithin, presentFor, withinBytes, type Patch } from "./li
 
 type Tool = "pencil" | "brush" | "line" | "rect" | "ellipse" | "fill" | "text" | "eraser" | "eyedropper" | "select";
 
-/** The six shared hue names (Calendar's and Sticky Notes') as ink, plus the monochrome core. */
 const SWATCHES = ["#000000", "#666666", "#ffffff", "#0ea5e9", "#10b981", "#f59e0b", "#f43f5e", "#8b5cf6", "#94a3b8"];
 
 const SIZES = [1, 3, 6, 12];
 const ZOOMS = [0.5, 1, 2, 4];
 const UNDO_CAP = 30;
-/**
- * What the undo steps may hold in all. A step keeps only the rectangle its edit changed, so strokes are small;
- * a fill over a whole 4000×3000 photo is still 48 MB, and the oldest steps go first past this.
- */
 const UNDO_BYTES = 256 * 1024 * 1024;
 
 type Doc = { root: string; path: string };
 
-/** `rect` of `image` as its own ImageData: an undo step's pixels. */
 function cropImage(image: ImageData, rect: Rect): ImageData {
   const out = new ImageData(rect.width, rect.height);
   const row = rect.width * 4;
@@ -81,7 +75,6 @@ function hexToRgba(hex: string): [number, number, number, number] {
   return [parseInt(v.slice(0, 2), 16), parseInt(v.slice(2, 4), 16), parseInt(v.slice(4, 6), 16), 255];
 }
 
-/** JPEG re-encodes lossily; everything else Paint writes is PNG. */
 function formatFor(path: string): { mime: string; quality?: number } {
   return /\.(jpe?g)$/i.test(path) ? { mime: "image/jpeg", quality: 0.92 } : { mime: "image/png" };
 }
@@ -99,13 +92,6 @@ const TOOLS: { id: Tool; icon: typeof Pencil; label: string }[] = [
   { id: "select", icon: SquareDashed, label: "Select (for crop)" },
 ];
 
-/**
- * Paint: a canvas-2D image editor with the classic tool set —
- * v1 is Paint, not Photoshop. The pixel decisions (flood fill, undo model,
- * zoom coordinate math, size caps) live in ./lib as pure tested modules;
- * this component owns the canvas, the pointer choreography and the save
- * spine. Zero dependencies.
- */
 export function Paint({ windowId: _windowId }: { windowId: string }) {
   const system = useSystem();
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -121,13 +107,9 @@ export function Paint({ windowId: _windowId }: { windowId: string }) {
   const [selection, setSelection] = useState<Rect | null>(null);
   const [textAt, setTextAt] = useState<{ x: number; y: number } | null>(null);
   const [textValue, setTextValue] = useState("");
-  // Undo state lives in a ref (pixels are heavy); the toolbar
-  // reads these mirrored flags — a ref must not be read during render.
   const undoRef = useRef<UndoStack<Patch<ImageData>>>(createUndoStack(UNDO_CAP));
-  // The canvas as it was when the edit in progress began; `commit` turns it into a step when the edit ends.
   const pendingRef = useRef<ImageData | null>(null);
   const [undoFlags, setUndoFlags] = useState({ undo: false, redo: false });
-  // A drag in progress; for a stroke, also the box its points span.
   const dragRef = useRef<{
     startX: number;
     startY: number;
@@ -149,11 +131,6 @@ export function Paint({ windowId: _windowId }: { windowId: string }) {
 
   const syncUndoFlags = () => setUndoFlags({ undo: canUndo(undoRef.current), redo: canRedo(undoRef.current) });
 
-  /**
-   * The edit in progress ends: what it changed becomes an undo step (nothing, when it changed nothing). `within`,
-   * when the edit is known to stay inside it (a stroke), spares reading back and comparing the whole canvas: 70 ms
-   * on a 4000×3000 photo.
-   */
   const commit = useCallback((within?: Rect) => {
     const before = pendingRef.current;
     if (!before) return;
@@ -168,7 +145,6 @@ export function Paint({ windowId: _windowId }: { windowId: string }) {
     setUndoFlags({ undo: canUndo(undoRef.current), redo: canRedo(undoRef.current) });
   }, []);
 
-  /** An edit begins: keep the canvas as it is until `commit`. */
   const snapshot = useCallback(() => {
     commit();
     const c = required(canvasRef.current, "the canvas");
@@ -190,9 +166,6 @@ export function Paint({ windowId: _windowId }: { windowId: string }) {
     setDirty(false);
   }, []);
 
-  // First mount: a white 800×600 canvas. Priming the bitmap is the
-  // sync-with-an-external-system an effect exists for; the setState mirrors
-  // it once. Same scoped disable the intent drains carry.
   useEffect(() => {
     /* eslint-disable-next-line react-hooks/set-state-in-effect */
     blank(800, 600);
@@ -223,14 +196,11 @@ export function Paint({ windowId: _windowId }: { windowId: string }) {
     [blank, system],
   );
 
-  // One-shot open intent (file manager's "Edit in Paint", snip handoff).
   const consumedRef = useRef(false);
   useEffect(() => {
     if (consumedRef.current) return;
     consumedRef.current = true;
     const intent = system.intents.consume<{ openPath?: string; root?: string; dataUrl?: string }>();
-    // Draining a one-shot intent IS the "sync from an external system" an
-    // effect is for (ref-guarded; the house pattern since the addon polish work).
     /* eslint-disable react-hooks/set-state-in-effect */
     if (intent?.openPath && intent.root) {
       void loadImage(intent.root, intent.openPath);
@@ -244,7 +214,6 @@ export function Paint({ windowId: _windowId }: { windowId: string }) {
       img.src = intent.dataUrl;
     }
     /* eslint-enable react-hooks/set-state-in-effect */
-    // Mount-once drain.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [system]);
 
@@ -366,7 +335,6 @@ export function Paint({ windowId: _windowId }: { windowId: string }) {
       d.maxY = Math.max(d.maxY, y);
       return;
     }
-    // Shape/selection preview on the overlay.
     clearOverlay();
     drawShapePreview(required(required(overlayRef.current, "the overlay").getContext("2d"), "the 2d context"), x, y);
   };
@@ -377,7 +345,6 @@ export function Paint({ windowId: _windowId }: { windowId: string }) {
     dragRef.current = null;
     const { x, y } = point(e);
     if (tool === "pencil" || tool === "brush" || tool === "eraser") {
-      // Round caps reach half the line's width past each point, and antialiasing a pixel more.
       const width = tool === "pencil" ? 1 : tool === "eraser" ? Math.max(6, size * 2) : size;
       const reach = Math.ceil(width / 2) + 2;
       commit({
@@ -399,7 +366,6 @@ export function Paint({ windowId: _windowId }: { windowId: string }) {
     if (tool === "select") {
       clearOverlay();
       const r = dragRect(d.startX, d.startY, x, y, dims.width, dims.height);
-      // Keep the marquee visible on the overlay while the selection stands.
       const g = required(required(overlayRef.current, "the overlay").getContext("2d"), "the 2d context");
       g.setLineDash([4, 3]);
       g.strokeStyle = "#000000";
@@ -446,13 +412,11 @@ export function Paint({ windowId: _windowId }: { windowId: string }) {
       const stack = undoRef.current;
       const top = direction === "undo" ? stack.past.at(-1) : stack.future.at(-1);
       if (!top) return;
-      // The other direction keeps the same rectangle as it is now (the whole canvas when a crop is undone).
       const present = presentFor(top, c, (r) => ctx().getImageData(r.x, r.y, r.width, r.height));
       const result = direction === "undo" ? undoStack(stack, present) : redoStack(stack, present);
       if (!result) return;
       undoRef.current = result.stack;
       const step = result.state;
-      // A step may be of another size (a crop was undone): resizing clears the canvas, and the step is all of it.
       if (step.canvasWidth !== c.width || step.canvasHeight !== c.height) {
         c.width = step.canvasWidth;
         c.height = step.canvasHeight;
@@ -490,7 +454,6 @@ export function Paint({ windowId: _windowId }: { windowId: string }) {
         reportFileFailure(system, "save", err, { noun: "image", name: fileName(target.path) });
       }
     },
-    // toBlob reads doc for the format; recreate when it changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [doc, system],
   );
@@ -542,12 +505,8 @@ export function Paint({ windowId: _windowId }: { windowId: string }) {
   }, [dirty, confirm, blank]);
 
   useSaveHotkey(() => void save());
-  // Save-and-close routes through `save`, which for an unsaved canvas opens
-  // Save-As — cancelling the pick leaves dirty set, so the close is aborted
-  // and no work is lost.
   const unsavedDialog = useUnsavedGuard(dirty, doc ? fileName(doc.path) : "untitled", save);
 
-  // Handlers via a ref: useRegisteredHotkeys captures per key set.
   const actionsRef = useRef({ undo: () => {}, redo: () => {} });
   useEffect(() => {
     actionsRef.current = { undo: () => applyUndo("undo"), redo: () => applyUndo("redo") };
@@ -571,7 +530,6 @@ export function Paint({ windowId: _windowId }: { windowId: string }) {
 
   return (
     <div className="bg-surface flex h-full flex-col">
-      {/* Top bar: file actions, colours, size, zoom */}
       <div className="border-outline-variant bg-surface-container-low flex flex-none flex-wrap items-center gap-1.5 border-b px-2 py-1">
         <Tooltip content="New canvas">
           <Button
@@ -667,7 +625,6 @@ export function Paint({ windowId: _windowId }: { windowId: string }) {
       </div>
 
       <div className="flex min-h-0 flex-1">
-        {/* Tool rail */}
         <RadioGroup<Tool>
           aria-label="Tool"
           value={tool}
@@ -703,7 +660,6 @@ export function Paint({ windowId: _windowId }: { windowId: string }) {
           })}
         </RadioGroup>
 
-        {/* Canvas viewport */}
         <div className="bg-surface-container relative min-h-0 flex-1 overflow-auto p-3">
           <div className="relative inline-block" style={{ width: dims.width * zoom, height: dims.height * zoom }}>
             <canvas
@@ -747,7 +703,6 @@ export function Paint({ windowId: _windowId }: { windowId: string }) {
         </div>
       </div>
 
-      {/* Status bar */}
       <div className="border-outline-variant bg-surface-container-low text-on-surface-variant text-tiny flex h-5 flex-none items-center gap-2 border-t px-2">
         <span>
           {dims.width}×{dims.height}

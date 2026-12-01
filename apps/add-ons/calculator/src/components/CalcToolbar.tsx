@@ -1,14 +1,6 @@
 import { Check, Copy, ListOrdered } from "lucide-react";
 import { Toggle, cn } from "@imbatranim/ui";
 
-/**
- * The compact row between the display and the keypad: memory keys, the tape toggle, and the
- * copy-the-real-number action.
- *
- * Small text buttons rather than another keypad row, because every row added to the keypad
- * raises the window's honest minimum height — and the keypad's height is the whole reason the
- * `=` key used to end up under the taskbar (problem 1).
- */
 export function CalcToolbar({
   memory,
   onMemoryClear,
@@ -31,7 +23,6 @@ export function CalcToolbar({
   onToggleTape: () => void;
   onCopy: () => void;
   copied: boolean;
-  /** The value a copy would put on the clipboard, shown on hover. */
   copyTitle: string;
   copyEnabled: boolean;
 }) {
@@ -53,7 +44,6 @@ export function CalcToolbar({
       <button type="button" className={key} onClick={onMemorySubtract} title="Subtract the display from memory">
         M−
       </button>
-      {/* The M indicator is the only way to know the register is not empty. */}
       <span
         className={cn(
           "font-ui text-tiny min-w-0 flex-1 truncate tabular-nums",

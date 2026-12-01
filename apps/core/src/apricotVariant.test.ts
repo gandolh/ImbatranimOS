@@ -6,7 +6,6 @@ import { describe, expect, it } from "vitest";
 
 const indexCss = readFileSync(join(__dirname, "index.css"), "utf8");
 
-/** Counts the class, attribute and :root parts of a selector; :where() adds none. */
 function classCount(selector: string): number {
   const withoutWhere = selector.replace(/:where\((?:[^()]|\([^()]*\))*\)/g, "");
   return (withoutWhere.match(/\.[\w\\:-]+|:root|\[[^\]]+\]/g) ?? []).length;

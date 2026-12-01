@@ -15,18 +15,10 @@ import {
 } from "./programmer";
 import { DivisionByZeroError } from "./errors";
 
-/**
- * Pure input-reducer for Programmer mode. Classic accumulator + pending-op
- * calculator flow (value, operator, value, `=`) rather than a typed
- * expression — the norm for programmer/scientific calculators, and it keeps
- * every intermediate value an exact clamped 64-bit bigint.
- */
-
 export type ProgOp = "+" | "−" | "×" | "÷" | "AND" | "OR" | "XOR" | "<<" | ">>";
 
 export type ProgrammerState = {
   base: Base;
-  /** Raw digits typed in `base`; '' displays as the accumulator (or 0). */
   current: string;
   acc: bigint | null;
   pendingOp: ProgOp | null;
@@ -89,7 +81,6 @@ export function inputDigit(state: ProgrammerState, digit: string): ProgrammerSta
   return { ...state, current };
 }
 
-/** Re-renders whatever value is currently on screen into the new base. */
 export function setBase(state: ProgrammerState, base: Base): ProgrammerState {
   if (state.error) return { ...INITIAL_PROGRAMMER_STATE, base };
   const value = displayValue(state);
@@ -105,7 +96,6 @@ export function pressOperator(state: ProgrammerState, op: ProgOp): ProgrammerSta
     return { ...state, acc: currentValue(state), pendingOp: op, current: "" };
   }
   if (state.current === "") {
-    // Operator pressed twice in a row — just swap which one is pending.
     return { ...state, pendingOp: op };
   }
   try {

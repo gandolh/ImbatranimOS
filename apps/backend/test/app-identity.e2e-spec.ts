@@ -1,4 +1,3 @@
-// In-memory DB so this e2e never touches real data.
 process.env.DB_PATH = ":memory:";
 
 import { Body, Controller, Get, Global, INestApplication, Module, Post, Query, ValidationPipe } from "@nestjs/common";
@@ -25,10 +24,6 @@ import { LOCAL_SESSION_COOKIE, LocalIdentityService } from "../src/modules/local
 const HOME = "/home/imbatranim";
 const SUITE = `${HOME}/.local/share/imbatranim/imbatranim-office`;
 
-/**
- * A route that takes an identity, standing in for the file routes that will
- * (an app's data folder, and files by grant): it checks the mode, then acts.
- */
 @Controller("mode-probe")
 class ModeProbeController {
   constructor(private readonly store: ModeStore) {}
@@ -51,7 +46,6 @@ class ModeProbeModule {}
 
 const mint = () => randomBytes(32).toString("hex");
 
-/** The parts of a response body these tests read. */
 const codeOf = (res: request.Response) => (res.body as { code?: string }).code;
 const appOf = (res: request.Response) => (res.body as { app: AppIdentity | null }).app;
 
@@ -70,7 +64,6 @@ describe("App identity (e2e)", () => {
     await app.init();
     http = request(app.getHttpServer());
 
-    // Office is installed: one descriptor, two apps. Hollow is a single-app one.
     const install = app.get(DbService).db.prepare(
       `INSERT INTO marketplace_apps (id, ref, build_id, root, entry, entries, installed_at)
          VALUES (?, 'abc', 'b1', '/x', ?, ?, 1)`,
@@ -90,7 +83,6 @@ describe("App identity (e2e)", () => {
     await app.close();
   });
 
-  /** Register a token for a running copy, as core does, and hand it back. */
   async function start(appId: string, instanceId = `${appId}-1`, cookie = TEST_COOKIE): Promise<string> {
     const token = mint();
     await http
@@ -159,7 +151,6 @@ describe("App identity (e2e)", () => {
     });
 
     it("a catalog app that isn’t installed gets no identity, nor one of an installed suite’s other apps", async () => {
-      // Office is installed with Docs and Sheets only; Slides is in the catalog too.
       for (const appId of ["office-slides", "minesweeper"]) {
         const res = await http
           .post("/api/system/app-tokens")
@@ -168,7 +159,6 @@ describe("App identity (e2e)", () => {
           .expect(403);
         expect(JSON.stringify(res.body)).toContain(`${appId} is not installed`);
       }
-      // An app no catalog names is a built-in, as before.
       expect(appOf(await whoami(await start("notepad")))?.groups).toEqual(["notepad", "system"]);
     });
 
@@ -182,7 +172,6 @@ describe("App identity (e2e)", () => {
         )
         .run(installed);
       expect(appOf(await whoami(await start(installed)))?.groups).toEqual([installed]);
-      // Uninstalled (or never installed), its id would read as a built-in's.
       for (const appId of ["x-ba9876543210", "x-anything"]) {
         const res = await http
           .post("/api/system/app-tokens")
@@ -223,7 +212,6 @@ describe("App identity (e2e)", () => {
       const token = await start("notepad");
       const res = await whoami(token, other).expect(403);
       expect(codeOf(res)).toBe(APP_TOKEN_REFUSED);
-      // …and once its session has signed out, nothing it held answers.
       fake.forget();
       await whoami(token).expect(401);
     });
@@ -315,7 +303,6 @@ describe("App identity (e2e)", () => {
         .set(APP_TOKEN_HEADER, hollow)
         .send({ path: `${SUITE}/mine.json`, kind: "file" })
         .expect(403);
-      // The user reads everything.
       await read(`${SUITE}/plan.json`).expect(200);
     });
 
@@ -327,17 +314,11 @@ describe("App identity (e2e)", () => {
   });
 });
 
-/**
- * The same, through the real sign-in and `IdentityModule`'s own wiring: the
- * guard that resolves app tokens must run after the one that reads the
- * session, in the module the desktop boots.
- */
 describe("App identity through the real sign-in (e2e)", () => {
   let app: INestApplication<Server>;
   let http: ReturnType<typeof request>;
 
   beforeEach(async () => {
-    // No catalog: every app here is a built-in.
     const values: Record<string, unknown> = {
       DB_PATH: ":memory:",
       MARKETPLACE_DIR: join(tmpdir(), "imb-no-catalog"),

@@ -8,7 +8,6 @@ export type Size = { width: number; height: number };
 export type Point = { x: number; y: number };
 export type Bounds = { width: number; height: number };
 
-/** Keep at least this much of a widget reachable on every axis. */
 const MIN_VISIBLE = 40;
 
 /** Clamp a widget's top-left so it can always be grabbed again. */

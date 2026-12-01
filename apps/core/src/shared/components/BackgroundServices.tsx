@@ -47,11 +47,6 @@ export function BackgroundServices() {
 const serials = new WeakMap<object, number>();
 let nextSerial = 0;
 
-/**
- * A number per service component, for its key: a rebuilt kit app brings a
- * new component, which gets a new boundary and a new windowless copy rather
- * than the old build's, crashed or not.
- */
 function serialOf(service: object): number {
   let serial = serials.get(service);
   if (serial === undefined) {
@@ -61,17 +56,6 @@ function serialOf(service: object): number {
   return serial;
 }
 
-/**
- * Containment for one app's background service, as `DesktopLayerBoundary` is
- * for a desktop layer. A service is mounted straight into the shell, outside
- * any window, so without this an uncaught throw in it would unmount the
- * whole desktop.
- *
- * Once caught, the service stays stopped until the boundary mounts again: a
- * reload, the app turned off and on, or a new build of a kit app. There is no
- * retry, because mounting the same service in the same state usually throws
- * again. The notice goes out once per crash.
- */
 class BackgroundServiceBoundary extends Component<
   { appId: string; appName: string; children: ReactNode },
   { crashed: boolean }
@@ -93,8 +77,6 @@ class BackgroundServiceBoundary extends Component<
         level: "error",
         appId,
       });
-      // Into the system log too, as a window's crash is. Fire-and-forget:
-      // failing to record a crash must not become an error of its own.
       void api
         .post("/logs/client-error", {
           appId,

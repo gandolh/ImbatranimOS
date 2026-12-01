@@ -1,7 +1,3 @@
-//! Protocols an app asks for at startup that the host answers without doing
-//! anything visible with yet. Each answers correctly, so the app starts; none
-//! changes what the tab shows.
-
 use smithay::delegate_fractional_scale;
 use smithay::delegate_viewporter;
 use smithay::delegate_xdg_activation;
@@ -25,16 +21,8 @@ pub struct Stubs {
 impl Stubs {
     pub fn new(dh: &DisplayHandle) -> Stubs {
         Stubs {
-            // Apps ask to raise a window (a link opened from another app, a
-            // bell). Tokens are handed out; a request raises nothing, since
-            // only the owner raises windows: the tab is told the window wants
-            // attention, and its taskbar button says so.
             activation: XdgActivationState::new::<SessionState>(dh),
-            // Scaling of a buffer: a viewport's destination is the surface's
-            // size (an app drawing at the fractional scale's preferred scale
-            // sets one). Cropping to its source rectangle is not applied.
             _viewporter: ViewporterState::new::<SessionState>(dh),
-            // The preferred scale is the output's, a whole number.
             _fractional_scale: FractionalScaleManagerState::new::<SessionState>(dh),
         }
     }

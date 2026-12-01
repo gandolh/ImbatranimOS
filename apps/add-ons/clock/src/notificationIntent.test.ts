@@ -1,11 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { normaliseClockIntent } from "./notificationIntent";
 
-/**
- * Clock is the first adopter of toast actions. The payload arrives
- * as plain data through `openApp`, so it has to be validated like any other
- * untrusted input — it can come from persisted history or another tab.
- */
 describe("normaliseClockIntent", () => {
   it("accepts the snooze payload the alarm toast sends", () => {
     expect(normaliseClockIntent({ action: "snooze", alarmId: 7 })).toEqual({
@@ -19,7 +14,6 @@ describe("normaliseClockIntent", () => {
     expect(normaliseClockIntent(undefined)).toBeNull();
     expect(normaliseClockIntent("snooze")).toBeNull();
     expect(normaliseClockIntent({ action: "dismiss", alarmId: 7 })).toBeNull();
-    // A plain launch (no payload) must not be mistaken for an action.
     expect(normaliseClockIntent({})).toBeNull();
   });
 

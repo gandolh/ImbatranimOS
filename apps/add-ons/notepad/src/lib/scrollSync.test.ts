@@ -1,8 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { anchorsFromLineTops, lineForTop, mapScroll, normalizeAnchors, topForLine } from "./scrollSync";
 
-// A document where line height is deliberately non-uniform between the two panes:
-// line 1 at the top, line 10 after a tall image, line 20 after a compact table.
 const preview = [
   { line: 1, top: 0 },
   { line: 10, top: 800 },
@@ -16,8 +14,6 @@ describe("topForLine", () => {
   });
 
   it("clamps rather than extrapolating past the ends", () => {
-    // Extrapolating past the last anchor produces offsets beyond scrollHeight, which
-    // the browser clamps — so the pane sticks at the bottom instead of tracking.
     expect(topForLine(preview, 0)).toBe(0);
     expect(topForLine(preview, 999)).toBe(900);
   });
@@ -41,8 +37,6 @@ describe("lineForTop", () => {
 
 describe("normalizeAnchors", () => {
   it("sorts by line and drops duplicate lines", () => {
-    // Several rendered blocks legitimately report the same source line — a list and
-    // its first item, a table and its first row.
     expect(
       normalizeAnchors([
         { line: 3, top: 40 },
@@ -73,8 +67,6 @@ describe("mapScroll", () => {
   const editor = anchorsFromLineTops([0, 20, 40, 60, 80, 100, 120, 140, 160, 180, 200]);
 
   it("maps a mid-document editor position through the preview anchors", () => {
-    // Editor line 6 sits at 100px; the preview puts line 6 five-ninths of the way
-    // through its 800px image block.
     const top = mapScroll(
       { anchors: editor, scrollTop: 100 },
       { anchors: preview, scrollHeight: 2000, clientHeight: 400 },
@@ -83,8 +75,6 @@ describe("mapScroll", () => {
   });
 
   it("reaching the bottom of one pane reaches the bottom of the other", () => {
-    // Without this clamp the passive pane parks with content still below the fold, and
-    // the feature reads as an approximation rather than as sync.
     const top = mapScroll(
       { anchors: editor, scrollTop: 200 },
       { anchors: preview, scrollHeight: 1000, clientHeight: 400 },

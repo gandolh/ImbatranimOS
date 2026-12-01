@@ -12,12 +12,6 @@ import { useAuthStore } from "../../../modules/auth/store/authStore";
 import { AltTabSwitcher } from "./AltTabSwitcher";
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-/**
- * The window Alt+Tab commits to gets the keyboard; a cancelled
- * switch moves nothing. The Alt+Tab fix: the switcher hears its keys even when the
- * focused element stops them (xterm on Tab), and takes only those.
- */
-
 function win(id: string, z: number, over: Partial<WindowInstance> = {}): WindowInstance {
   return {
     id,
@@ -93,7 +87,6 @@ describe("Alt+Tab commit", () => {
 });
 
 describe("Alt+Tab over an element that stops its keys", () => {
-  // Stands in for xterm: it handles every keydown/keyup and stops it.
   let term: HTMLTextAreaElement;
   let termKeys: string[];
 
@@ -128,9 +121,7 @@ describe("Alt+Tab over an element that stops its keys", () => {
     keyOn("keydown", { key: "Tab", altKey: true });
     keyOn("keyup", { key: "Alt" });
     expect(container.querySelector('[data-testid="alt-tab-switcher"]')).toBeNull();
-    // MRU from the top (c): one Tab opens on b, the second moves to a.
     expect(focusIntoWindowSoon).toHaveBeenCalledExactlyOnceWith("a");
-    // The switcher took every one of those keys; the "terminal" saw none.
     expect(termKeys).toEqual([]);
   });
 
@@ -140,7 +131,6 @@ describe("Alt+Tab over an element that stops its keys", () => {
     keyOn("keydown", { key: "Escape", altKey: true });
     expect(container.querySelector('[data-testid="alt-tab-switcher"]')).toBeNull();
     expect(termKeys).toEqual([]);
-    // Closed: the Alt release now belongs to the target again.
     keyOn("keyup", { key: "Alt" });
     expect(termKeys).toEqual(["keyup:Alt"]);
     expect(focusIntoWindowSoon).not.toHaveBeenCalled();

@@ -1,4 +1,3 @@
-// In-memory DB so this e2e never touches real data.
 process.env.DB_PATH = ":memory:";
 
 import { type INestApplication, ValidationPipe } from "@nestjs/common";
@@ -53,7 +52,6 @@ describe("Set-aside older data (e2e)", () => {
     rmSync(home, { recursive: true, force: true });
   });
 
-  /** Tables as the moves set them aside, with the moved tables' columns. */
   function setAside(): void {
     db.exec(`
       CREATE TABLE todos_premove_20261109 (
@@ -165,7 +163,6 @@ describe("Set-aside older data (e2e)", () => {
           },
         ],
       });
-      // The second set that day has no lists: its task is unfiled.
       expect(read("2026-11-09.1/todo/unfiled.json")).toEqual({
         todos: [
           {
@@ -200,13 +197,11 @@ describe("Set-aside older data (e2e)", () => {
           },
         ],
       });
-      // Private, as the move writes them.
       expect(statSync(join(out, "2026-11-09/todo/lists/3.json")).mode & 0o777).toBe(0o600);
     } finally {
       rmSync(out, { recursive: true, force: true });
     }
 
-    // A download is the owner's pick: the notice stops, the data stays.
     const after = await status();
     expect(after.notice).toBe(false);
     expect(after.sets).toHaveLength(3);
@@ -261,7 +256,6 @@ describe("Set-aside older data (e2e)", () => {
   it("refuses an app token on every route", async () => {
     setAside();
     const token = await appToken();
-    // Built one at a time: supertest listens when a request is made.
     const calls = [
       () => http.get("/api/system/old-data"),
       () => http.post("/api/system/old-data/download").send({ root: "home", path: "old.tar.gz" }),

@@ -6,23 +6,15 @@ import { createServer } from "net";
 
 import { LOG_TAIL_BYTES } from "./run-step";
 
-/** The ports app servers are given, on 127.0.0.1. Never published by the image. */
 export const PORT_FIRST = 41000;
 export const PORT_LAST = 41999;
-/** The most app servers running at once. */
 export const MAX_SERVERS = 4;
-/** How long a server has to answer its health path after starting. */
 const HEALTH_TIMEOUT_MS = 30_000;
-/** A window's claim on its server lapses unless renewed within this. */
 export const LEASE_MS = 2 * 60_000;
-/** How often unclaimed servers are stopped. */
 const SWEEP_MS = 15_000;
-/** SIGTERM, then this long, then SIGKILL. */
 const STOP_GRACE_MS = 5_000;
-/** This many crashes inside the window and the supervisor stops restarting. */
 const MAX_CRASHES = 5;
 const CRASH_WINDOW_MS = 2 * 60_000;
-/** The heap a server may grow to. A game's sim server, not a database. */
 const MAX_OLD_SPACE_MB = 1024;
 
 export interface ServerSpec {
@@ -37,7 +29,6 @@ export type ServerStatus =
   { state: "stopped" } | { state: "starting" | "up"; port: number } | { state: "crashed"; reason: string };
 
 interface Running {
-  /** The descriptor's id: a suite's apps share its one server. */
   id: string;
   spec: ServerSpec;
   port: number;
@@ -45,9 +36,7 @@ interface Running {
   state: "starting" | "up" | "crashed";
   reason?: string;
   ready: Promise<void>;
-  /** Lease id → expiry. One per open window of any of the descriptor's apps. */
   leases: Map<string, number>;
-  /** Proxied WebSockets open now. */
   sockets: number;
   crashes: number[];
   output: Buffer;
@@ -55,24 +44,6 @@ interface Running {
   restartTimer: NodeJS.Timeout | null;
 }
 
-/**
- * Runs the servers of service apps: Farm Valley's and Citadel's
- * simulation servers. Keyed by descriptor id, so a suite's apps run one
- * server between them, and it counts once against {@link MAX_SERVERS}
- *.
- *
- * This is the "no supervisor daemon" kill-list item, extended and fenced: it
- * supervises marketplace apps' servers and nothing else. A server runs while
- * something wants it — an open window holding a lease, or a proxied socket —
- * and is stopped when nothing has for a sweep. It restarts after a crash with
- * a growing delay, and gives up after {@link MAX_CRASHES} crashes in
- * {@link CRASH_WINDOW_MS}, so a broken build does not spin.
- *
- * It listens on 127.0.0.1 at a port from a fixed range, passed in the
- * descriptor's `portEnv`. Nothing outside the backend reaches it: the image
- * publishes no such port, and the desktop talks to it through the
- * session-checked proxy.
- */
 @Injectable()
 export class MarketplaceServers implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(MarketplaceServers.name);
@@ -98,7 +69,6 @@ export class MarketplaceServers implements OnModuleInit, OnModuleDestroy {
     return { state: r.state, port: r.port };
   }
 
-  /** The port of a server that is up, for the proxy. */
   portFor(id: string): number | null {
     const r = this.running.get(id);
     return r && r.state === "up" ? r.port : null;
@@ -108,19 +78,13 @@ export class MarketplaceServers implements OnModuleInit, OnModuleDestroy {
     return this.running.get(id)?.output.toString("utf8") ?? "";
   }
 
-  /**
-   * Claim the app's server for a window: start it if it is not running and
-   * wait until it answers. Renewing passes the lease back.
-   */
   async acquire(id: string, spec: () => ServerSpec, lease?: string): Promise<{ lease: string }> {
     let r = this.running.get(id);
     if (r?.state === "crashed") {
-      // Asked for again after giving up: one more honest try.
       this.running.delete(id);
       r = undefined;
     }
     if (!r) {
-      // One that crashed for good holds no process, so no slot.
       const live = [...this.running.values()].filter((x) => x.state !== "crashed");
       if (live.length >= MAX_SERVERS) {
         throw new ServiceUnavailableException(
@@ -162,7 +126,6 @@ export class MarketplaceServers implements OnModuleInit, OnModuleDestroy {
     await killGroup(r.child);
   }
 
-  /** Stop every server nothing wants any more. */
   sweep(now = Date.now()): void {
     for (const r of [...this.running.values()]) {
       for (const [lease, expiry] of r.leases) {
@@ -175,8 +138,6 @@ export class MarketplaceServers implements OnModuleInit, OnModuleDestroy {
       }
     }
   }
-
-  // ── processes ────────────────────────────────────────────────────────────
 
   private async start(id: string, spec: ServerSpec): Promise<Running> {
     const port = await this.freePort();
@@ -263,7 +224,6 @@ export class MarketplaceServers implements OnModuleInit, OnModuleDestroy {
     r.ready.catch(() => undefined);
 
     void exit.then((why) => {
-      // The process group goes with it: whatever the server started.
       void killGroup(child);
       if (r.stopping || this.running.get(r.id) !== r) return;
       const now = Date.now();
@@ -285,8 +245,6 @@ export class MarketplaceServers implements OnModuleInit, OnModuleDestroy {
 
   private async freePort(): Promise<number> {
     const taken = new Set([...this.running.values()].map((r) => r.port));
-    // Start somewhere other than the first port each time, so a port a
-    // just-stopped server has not quite let go of is not the next one tried.
     const span = PORT_LAST - PORT_FIRST + 1;
     const offset = Math.floor(Math.random() * span);
     for (let i = 0; i < span; i += 1) {
@@ -306,7 +264,6 @@ function isFree(port: number): Promise<boolean> {
   });
 }
 
-/** Any HTTP answer below 500 counts: the server is listening and sane. */
 function answers(port: number, path: string): Promise<boolean> {
   return new Promise((resolve) => {
     const req = request({ host: "127.0.0.1", port, path, method: "GET", timeout: 2000 }, (res) => {
@@ -319,7 +276,6 @@ function answers(port: number, path: string): Promise<boolean> {
   });
 }
 
-/** SIGTERM the process group, SIGKILL it after {@link STOP_GRACE_MS}. */
 async function killGroup(child: ChildProcess | null): Promise<void> {
   const pid = child?.pid;
   if (!pid) return;
@@ -335,7 +291,6 @@ async function killGroup(child: ChildProcess | null): Promise<void> {
   const deadline = Date.now() + STOP_GRACE_MS;
   while (Date.now() < deadline) {
     await new Promise((res) => setTimeout(res, 100));
-    // Signal 0: is anyone in the group left?
     if (!signal(0)) return;
   }
   signal("SIGKILL");

@@ -1,12 +1,6 @@
-// Plays an asciicast v2 recording's output without its pauses:
-//
-//   node scripts/bench/replay.mjs <file.cast>        writes the output to stdout
-//
-// `castOutput` gives the same bytes to a workload that feeds them somewhere else (a Terminal, a parser).
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
-/** Every output event's text, in order, joined: what the terminal received, minus the waiting. */
 export function castOutput(text) {
   const [head, ...events] = text.split("\n").filter((l) => l.trim() !== "");
   const header = JSON.parse(head ?? "{}");

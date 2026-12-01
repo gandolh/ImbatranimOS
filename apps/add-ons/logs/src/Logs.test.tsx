@@ -5,10 +5,6 @@ import { createRoot, type Root } from "react-dom/client";
 import { SystemProvider, type SystemHandle } from "@imbatranim/ui";
 import { Logs } from "./Logs";
 
-/**
- * Follow reads the log every few seconds for this window alone, so it stops while the window is hidden
- * (minimized or on another workspace, where it stays mounted) and reads once at once when it shows again.
- */
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 Element.prototype.getAnimations ??= () => [];
 globalThis.ResizeObserver ??= class {

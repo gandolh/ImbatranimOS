@@ -15,18 +15,6 @@ const MODES: { id: Mode; label: string }[] = [
   { id: "converter", label: "Conv" },
 ];
 
-/**
- * Window contract: ComponentType<{ windowId: string }>. Single-instance app.
- *
- * The memory register and the tape live here so they survive a tab switch between Basic and
- * Scientific — the two modes that share one evaluator and one number type. **Programmer mode
- * takes neither**: it works in BigInt at a fixed 64-bit width, and handing it a double from
- * the memory register would produce a number that is right in one tab and wrong in another.
- *
- * The tab labels shortened to Basic / Sci / Prog when the third arrived: three full words do
- * not fit the 300px minimum width, and a tab strip that wraps to two rows costs the keypad
- * exactly the vertical space the calculator work exists to protect.
- */
 export function Calculator({ windowId }: { windowId: string }) {
   const [mode, setMode] = useState<Mode>("basic");
   const session = useCalcSession();
@@ -65,9 +53,6 @@ export function Calculator({ windowId }: { windowId: string }) {
       <TabsPanel value="programmer" className="min-h-0 flex-1">
         <ProgrammerPad windowId={windowId} />
       </TabsPanel>
-      {/* Like Programmer, the converter takes neither the memory register nor
-          the tape: a conversion is a pair of numbers with units attached, and
-          half of it on the tape would record something never computed. */}
       <TabsPanel value="converter" className="min-h-0 flex-1">
         <ConverterPad windowId={windowId} />
       </TabsPanel>

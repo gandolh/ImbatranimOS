@@ -36,13 +36,6 @@ import { linuxAppsOpening, linuxOpenedKeys } from "../../modules/linux-windows/l
  */
 export const ASSOCIATIONS_KEY = "imbatranimos:file-associations";
 
-/**
- * Names with no extension that are still text, and common dotfiles.
- *
- * Matched on the whole lowercase filename. Without this, the most ordinary files
- * in a project — `Dockerfile`, `Makefile`, `.gitignore`, `.env` — are exactly the
- * ones that dead-end.
- */
 const TEXTISH_NAMES = new Set([
   "dockerfile",
   "containerfile",
@@ -80,13 +73,6 @@ const TEXTISH_NAMES = new Set([
   ".babelrc",
 ]);
 
-/**
- * Extensions that are text but that no app claims by name.
- *
- * Kept short on purpose: this is the "obviously text, nobody asked for it" list,
- * not a second association table. Anything an app genuinely wants belongs in that
- * app's `opens`.
- */
 const TEXTISH_EXTENSIONS = new Set([
   "env",
   "ini",
@@ -153,34 +139,8 @@ const TEXTISH_EXTENSIONS = new Set([
 /** The app text falls back to when nothing claims the file. */
 export const TEXT_FALLBACK_APP = "code-editor";
 
-/**
- * The apps that open text. Anything **they** claim is text by definition.
- *
- * Derived rather than listed, and that fixes a real hole: `.md` was not in
- * `TEXTISH_EXTENSIONS`, so disabling the app that claimed it made every `.md` dead-end —
- * precisely the "disabling the owner must fall back" case the brief calls out.
- * Enumerating every claimed text extension a second time would be the same class
- * of duplication `opens` exists to remove, so the question is asked of the
- * registry instead. Membership ignores whether the app is currently *enabled*:
- * `.md` is text whether or not you can still open it in Notepad.
- */
 const TEXT_APP_IDS = ["code-editor", "notepad"] as const;
 
-/**
- * The default when more than one app claims an extension.
- *
- * The brief proposed "first in registry order wins", and that would have
- * **silently reversed the PDF split**: `pdfViewer` is registered before `norpdf`, so
- * `.pdf` would have gone back to the 340-line viewer that the PDF split deliberately
- * demoted. Registry order is an incidental property — it drives desktop icon
- * layout — and using it to decide file associations couples two unrelated things,
- * so a contested extension gets a decision written down instead.
- *
- * This is one line per genuinely contested type, not a second association table:
- * every uncontested extension still comes straight from the app's own `opens`.
- * Empty since the PDF viewer's retirement: its one row sent `.pdf` to norPDF over PDF Viewer, and
- * both left for Office's PDF.
- */
 const PREFERRED_DEFAULT: Record<string, string> = {};
 
 /**
@@ -195,7 +155,7 @@ const PREFERRED_DEFAULT: Record<string, string> = {};
 export function extensionOf(fileName: string): string {
   const name = fileName.toLowerCase();
   const lastDot = name.lastIndexOf(".");
-  if (lastDot <= 0) return ""; // no dot, or a leading-dot name like `.env`
+  if (lastDot <= 0) return "";
   return name.slice(lastDot + 1);
 }
 
@@ -204,7 +164,7 @@ export function isTextish(fileName: string): boolean {
   const name = fileName.toLowerCase();
   if (TEXTISH_NAMES.has(name)) return true;
   const ext = extensionOf(name);
-  if (ext === "") return true; // extensionless and unknown: text is the safe guess
+  if (ext === "") return true;
   if (TEXTISH_EXTENSIONS.has(ext)) return true;
   return APP_REGISTRY.some(
     (app) =>
@@ -243,28 +203,16 @@ export const useAssociationStore = create<AssociationState>()(
     }),
     {
       name: ASSOCIATIONS_KEY,
-      /**
-       * A dotfile: "open `.md` in the code editor" is user config that
-       * should follow the account, not a per-tab session choice.
-       */
       storage: createJSONStorage(() => prefsStorage),
     },
   ),
 );
 
-/** True when this app is available to open things right now. */
 function isAvailable(appId: string): boolean {
   if (NON_DISABLEABLE.has(appId)) return true;
   return !useAddonStore.getState().isDisabled(appId);
 }
 
-/**
- * Every app that declares it can open this file, in registry order.
- *
- * A **disabled** app is excluded: offering to open a file with an app
- * the user has hidden would be an offer the OS cannot keep, and disabling the app
- * that owned an extension has to fall back rather than dead-end.
- */
 function declaredCandidates(fileName: string): OpenCandidate[] {
   const ext = extensionOf(fileName);
   const name = fileName.toLowerCase();
@@ -277,7 +225,6 @@ function declaredCandidates(fileName: string): OpenCandidate[] {
   }).map((app) => ({ appId: app.id, name: app.name }));
 }
 
-/** The installed Linux apps whose desktop entries claim this file's type. */
 function linuxCandidates(fileName: string): OpenCandidate[] {
   return linuxAppsOpening([extensionOf(fileName), fileName.toLowerCase()])
     .filter(isAvailable)
@@ -330,8 +277,6 @@ export function resolveOpener(fileName: string): Resolution {
     return { appId: override, reason: "override" };
   }
 
-  // Only apps the OS ships can be the default by themselves; a Linux app
-  // needs the user's choice (the override above).
   const declared = declaredCandidates(fileName);
   if (declared.length > 0) {
     const preferred = PREFERRED_DEFAULT[key];

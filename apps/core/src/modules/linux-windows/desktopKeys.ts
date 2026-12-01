@@ -14,10 +14,6 @@ export function isDesktopShortcut(e: KeyboardEvent): boolean {
   return false;
 }
 
-/**
- * A shortcut's bindings. A family is documented as one row with a range,
- * `ctrl+alt+1…4`; it stands for each digit in it.
- */
 function bindingsOf(keys: string): string[] {
   const range = /^(.*?)(\d)…(\d)$/.exec(keys);
   if (!range) return [keys];

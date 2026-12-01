@@ -3,12 +3,6 @@ import { act, lazy, useEffect, useRef } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * A new window gets the keyboard once its app has mounted, past
- * the app's lazy chunk, unless the app focused something of its own first.
- * The registry is a stand-in with two apps; the window chrome is the real one.
- */
-
 type Gate = { open: () => void; promise: Promise<void> };
 const gate = (): Gate => {
   let open = () => {};
@@ -28,7 +22,6 @@ import { useAuthStore } from "../../../modules/auth/store/authStore";
 import { WindowContainer } from "./WindowContainer";
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-/** A keyboard-first app behind a lazy chunk the test releases. */
 function Shell() {
   return (
     <div>
@@ -36,14 +29,12 @@ function Shell() {
     </div>
   );
 }
-// A fresh lazy per test: React caches a resolved one.
 const lazyShell = () =>
   lazy(async () => {
     await chunk.gate!.promise;
     return { default: Shell };
   });
 
-/** An app that focuses its own command line as it mounts. */
 function Cad() {
   const ref = useRef<HTMLInputElement>(null);
   useEffect(() => ref.current?.focus(), []);
@@ -68,7 +59,6 @@ let root: Root;
 let frames: FrameRequestCallback[];
 
 const flushFrames = () => {
-  // Two rounds: the helper waits two frames.
   for (let i = 0; i < 2; i++) {
     const pending = frames;
     frames = [];
@@ -115,7 +105,6 @@ describe("a new window", () => {
     start.focus();
 
     open("shell");
-    // Still loading: nothing to focus yet, and nothing is scheduled.
     flushFrames();
     expect(document.activeElement).toBe(start);
 
@@ -140,7 +129,6 @@ describe("a new window", () => {
     const cadId = open("cad");
     const cmd = byTestId("cad-cmd")!;
     flushFrames();
-    // A window brought up behind CAD: its mount must not take the keyboard.
     act(() => {
       useWindowStore.getState().openWindow("shell", "shell", { width: 400, height: 300 }, { width: 200, height: 150 });
       useWindowStore.getState().focusWindow(cadId);

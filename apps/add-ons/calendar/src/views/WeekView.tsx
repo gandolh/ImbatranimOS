@@ -15,19 +15,6 @@ type WeekViewProps = {
   onOpen: (occurrence: Occurrence) => void;
 };
 
-/**
- * The week grid.
- *
- * The calendar storage work split it in two, which is what a week view has to be:
- *
- * - An **all-day row** above the time grid, where all-day events sit and span the
- *   columns they cover. Before this they were pinned to midnight of their start day
- *   inside the timed grid, so a three-day trip was an 18px block on one day and
- *   nothing on the other two.
- * - The **time grid** holds only timed events, clipped per day. An event from 22:00
- *   to 02:00 draws 22:00–24:00 in one column and 00:00–02:00 in the next, instead
- *   of a block running off the bottom of a single day.
- */
 export function WeekView({ anchor, occurrences, onCreate, onOpen }: WeekViewProps) {
   const days = buildWeekDays(anchor);
   const today = dayjs();
@@ -35,14 +22,6 @@ export function WeekView({ anchor, occurrences, onCreate, onOpen }: WeekViewProp
   const weekStart = days[0].startOf("day");
   const weekEnd = days[6].endOf("day");
 
-  /**
-   * The banner row is for **all-day** events only, single- or multi-day.
-   *
-   * A timed event that happens to cross midnight (22:00 → 02:00) stays in the grid
-   * and is clipped per day, because a banner would throw away the only interesting
-   * thing about it — when it starts and ends. Measured: routing it to the banner
-   * turned a four-hour night shift into a two-day bar with no times on it.
-   */
   const banners = occurrences
     .filter((o) => o.event.allDay)
     .filter((o) => o.start <= weekEnd.valueOf() && o.end >= weekStart.valueOf())
@@ -87,13 +66,8 @@ export function WeekView({ anchor, occurrences, onCreate, onOpen }: WeekViewProp
           <div className="text-on-surface-variant text-micro flex items-start justify-end pt-1 pr-1 uppercase">
             All day
           </div>
-          {/* One cell spanning all seven columns, with each banner absolutely
-              positioned across the days it covers — a grid row per banner would
-              force every event onto its own line and eat the time grid. */}
           <div className="relative col-span-7" style={{ height: banners.length * 20 + 4 }}>
             {banners.map((occurrence, i) => {
-              // Clamp to the visible week so an event that started last month
-              // begins at the left edge instead of off-screen.
               const firstDay = Math.max(0, dayjs(occurrence.start).startOf("day").diff(weekStart, "day"));
               const lastDay = Math.min(6, dayjs(occurrence.end).startOf("day").diff(weekStart, "day"));
               const span = Math.max(1, lastDay - firstDay + 1);
@@ -175,7 +149,6 @@ export function WeekView({ anchor, occurrences, onCreate, onOpen }: WeekViewProp
                 ))}
 
                 {dayOccurrences.map((occurrence) => {
-                  // Clip to this day, so a block never runs past midnight.
                   const visibleStart = Math.max(occurrence.start, dayStart.valueOf());
                   const visibleEnd = Math.min(occurrence.end, day.endOf("day").valueOf());
                   const top = (minutesSinceMidnight(visibleStart) / 60) * HOUR_HEIGHT;

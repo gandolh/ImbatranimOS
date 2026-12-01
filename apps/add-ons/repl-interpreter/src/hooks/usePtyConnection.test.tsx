@@ -6,11 +6,6 @@ import type { Terminal as XTerm } from "@xterm/xterm";
 import { usePtyConnection, type ShellTokenKeep } from "./usePtyConnection";
 import { startFolderFrom, type StartFolder } from "../ptyUrl";
 
-/**
- * The hook against a fake WebSocket: which shell each socket names, what a window keeps across a reload, and
- * the close frame. The gateway's side of the same story is in the backend's pty specs.
- */
-
 class FakeSocket {
   static readonly OPEN = 1;
   static all: FakeSocket[] = [];
@@ -45,7 +40,6 @@ class FakeSocket {
 }
 
 const written: string[] = [];
-/** The callback of the last write, which xterm calls once the data is parsed. */
 let parsed: (() => void) | undefined;
 const fakeTerm = {
   cols: 80,
@@ -73,7 +67,6 @@ function Probe({
   return null;
 }
 
-/** A window's saved state, as the desktop keeps it. */
 function windowState(initial: string | null = null) {
   let value = initial;
   return {

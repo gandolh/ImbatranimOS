@@ -26,7 +26,6 @@ describe("parseSound", () => {
 describe("scheduleAt", () => {
   it("starts a new run a little ahead of the clock", () => {
     expect(scheduleAt(10, null, false)).toBe(10 + LEAD_S);
-    // A packet after a gap starts over too, however far the queue reaches.
     expect(scheduleAt(10, 10.1, false)).toBe(10 + LEAD_S);
   });
 
@@ -46,7 +45,6 @@ describe("scheduleAt", () => {
   });
 });
 
-/** Web Audio and WebCodecs, as far as LinuxSound uses them. */
 function fakes() {
   const started: number[] = [];
   const decoded: number[] = [];
@@ -154,7 +152,6 @@ describe("LinuxSound", () => {
     sound.unlock();
     await Promise.resolve();
     sound.receive(message(2, [1]));
-    // The next packet comes after its turn: the queue ran dry.
     ctx.currentTime = 6;
     sound.receive(message(3, [1]));
     expect(sound.stats().lead).toBeCloseTo(LEAD_S + LEAD_STEP_S);
@@ -183,7 +180,6 @@ describe("LinuxSound", () => {
     sound.setVolume(0);
     expect(gains[0].gain.setTargetAtTime).toHaveBeenCalledWith(0, ctx.currentTime, expect.any(Number));
     expect(sound.stats().volume).toBe(0);
-    // The same volume again changes nothing.
     sound.setVolume(0);
     expect(gains[0].gain.setTargetAtTime).toHaveBeenCalledTimes(1);
   });

@@ -28,13 +28,11 @@ use smithay::reexports::wayland_server::{Client, DataInit, Dispatch, DisplayHand
 use super::{KeyboardFocus, Role, SessionState};
 use crate::protocol::{Outbound, TextDelete, TextInputInfo, TextPreedit, TextRect, MAX_TEXT_INPUT_BYTES};
 
-/// The purposes a field may have, by their value in the protocol.
 const PURPOSES: [&str; 14] = [
     "normal", "alpha", "digits", "number", "phone", "url", "email", "name", "password", "pin", "date", "time",
     "datetime", "terminal",
 ];
 
-/// The content hints, by bit.
 const HINTS: [&str; 10] = [
     "completion",
     "spellcheck",
@@ -48,11 +46,8 @@ const HINTS: [&str; 10] = [
     "multiline",
 ];
 
-/// What changed the text last, by value.
 const CAUSES: [&str; 2] = ["input_method", "other"];
 
-/// The text around the cursor, with the cursor and the selection's anchor as
-/// byte offsets on character boundaries.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) struct Surrounding {
     text: String,
@@ -61,15 +56,12 @@ pub(super) struct Surrounding {
 }
 
 impl Surrounding {
-    /// Offsets past either end, or inside a character, are pulled back to
-    /// the nearest boundary before them.
     fn new(text: String, cursor: i32, anchor: i32) -> Surrounding {
         let cursor = boundary(&text, cursor);
         let anchor = boundary(&text, anchor);
         Surrounding { text, cursor, anchor }
     }
 
-    /// Bytes before the selection and after it: what a delete can reach.
     fn room(&self) -> (u32, u32) {
         let start = self.cursor.min(self.anchor);
         let end = self.cursor.max(self.anchor);
@@ -85,7 +77,6 @@ fn boundary(text: &str, at: i32) -> u32 {
     at as u32
 }
 
-/// A field's state as its app last committed it.
 #[derive(Debug, Default, Clone, PartialEq)]
 pub(super) struct Committed {
     pub enabled: bool,
@@ -93,8 +84,6 @@ pub(super) struct Committed {
     pub hint: u32,
     pub purpose: u32,
     pub rect: Option<TextRect>,
-    /// What changed the text in this commit: 0 the input method, 1 anything
-    /// else.
     pub cause: u32,
 }
 
@@ -107,13 +96,10 @@ struct Pending {
     cause: Option<u32>,
 }
 
-/// One text input's state, apart from its Wayland object. Every request but
-/// `commit` is double-buffered: it waits until the app commits.
 #[derive(Debug, Default)]
 pub(super) struct Field {
     pending: Pending,
     pub current: Committed,
-    /// Commit requests so far, applied or not: the serial `done` carries.
     pub commits: u32,
 }
 
@@ -138,15 +124,10 @@ impl Field {
         self.pending.cause = Some(cause);
     }
 
-    /// An enable is waiting for the next commit.
     pub fn enabling(&self) -> bool {
         self.pending.enable == Some(true)
     }
 
-    /// The app's commit. It always counts toward the serial; its state
-    /// applies only when `apply` (the field has text-input focus). An enable
-    /// or a disable starts over from the initial state, then the commit's own
-    /// values apply; the change cause holds for this commit only.
     pub fn commit(&mut self, apply: bool) {
         self.commits = self.commits.wrapping_add(1);
         let p = mem::take(&mut self.pending);
@@ -169,16 +150,12 @@ impl Field {
         self.current.cause = p.cause.unwrap_or(0);
     }
 
-    /// Focus left the field: it starts over, as after a disable. The serial
-    /// goes on counting.
     pub fn reset(&mut self) {
         self.pending = Pending::default();
         self.current = Committed::default();
     }
 }
 
-/// What the backend hears about a field in `toplevel`, its rectangle moved
-/// by `offset` from the focused surface into the toplevel's coordinates.
 pub(super) fn info(toplevel: u32, offset: (i32, i32), field: &Committed) -> TextInputInfo {
     if !field.enabled {
         return TextInputInfo::disabled(toplevel);
@@ -204,7 +181,6 @@ pub(super) fn info(toplevel: u32, offset: (i32, i32), field: &Committed) -> Text
     }
 }
 
-/// One event an edit from the tab becomes, before `done`.
 #[derive(Debug, PartialEq, Eq)]
 pub(super) enum Event {
     Delete(u32, u32),
@@ -212,7 +188,6 @@ pub(super) enum Event {
     Preedit(String, i32, i32),
 }
 
-/// Why an edit from the tab was refused.
 #[derive(Debug, PartialEq, Eq)]
 pub(super) enum Refused {
     TooLong,
@@ -220,11 +195,6 @@ pub(super) enum Refused {
     Nul,
 }
 
-/// The events an edit becomes, in the order the app applies them: the
-/// delete, then the commit, then the new preedit. Empty parts are left out
-/// (the preedit clears itself on `done`). A delete is cut to what lies
-/// around the selection, when the app said what does. A preedit cursor
-/// outside the text, or inside a character, goes to its end.
 pub(super) fn edit_events(
     commit: Option<String>,
     preedit: Option<TextPreedit>,
@@ -264,34 +234,25 @@ pub(super) fn edit_events(
     Ok(events)
 }
 
-/// A client's text input: its object, its field, and the surface it was
-/// sent `enter` for, until `leave`.
 struct Instance {
     resource: ZwpTextInputV3,
     field: Field,
     entered: Option<WlSurface>,
 }
 
-/// The session's text inputs.
 #[derive(Default)]
 pub(super) struct TextInputs {
     instances: Vec<Instance>,
-    /// The surface text-input focus is on: the keyboard's, when that is a
-    /// Wayland surface.
     focus: Option<WlSurface>,
-    /// What the backend was last told.
     sent: Option<TextInputInfo>,
-    /// Something changed since then.
     dirty: bool,
 }
 
 impl SessionState {
-    /// The text-input global, one of the session's.
     pub(super) fn create_text_input_global(dh: &DisplayHandle) {
         dh.create_global::<SessionState, ZwpTextInputManagerV3, _>(1, ());
     }
 
-    /// The enabled text input on the focused surface.
     fn active_text_input(&self) -> Option<&Instance> {
         let focus = self.text_inputs.focus.as_ref()?;
         self.text_inputs
@@ -300,13 +261,9 @@ impl SessionState {
             .find(|t| t.field.current.enabled && t.entered.as_ref() == Some(focus))
     }
 
-    /// The toplevel a window's surface belongs to, and the offset from that
-    /// surface's coordinates to the toplevel's: a popup's position plus the
-    /// parent's geometry, less its own geometry, up the chain.
     fn text_input_owner(&self, surface: &WlSurface) -> Option<(u32, (i32, i32))> {
         let mut i = self.index_of_root(surface)?;
         let mut offset = (0, 0);
-        // A chain is short; the bound guards against a cycle.
         for _ in 0..64 {
             let w = &self.windows[i];
             match &w.role {
@@ -330,7 +287,6 @@ impl SessionState {
 
     fn text_input_created(&mut self, resource: ZwpTextInputV3) {
         let mut entered = None;
-        // An app that binds after its surface has the keyboard hears at once.
         if let Some(focus) = &self.text_inputs.focus {
             if resource.id().same_client_as(&focus.id()) {
                 resource.enter(focus);
@@ -352,7 +308,6 @@ impl SessionState {
             zwp_text_input_v3::Request::SetSurroundingText { text, cursor, anchor } => {
                 field.set_surrounding(text, cursor, anchor)
             }
-            // An unknown cause is the default: the input method.
             zwp_text_input_v3::Request::SetTextChangeCause { cause: WEnum::Value(c) } => field.set_cause(u32::from(c)),
             zwp_text_input_v3::Request::SetContentType { hint, purpose } => {
                 let hint = match hint {
@@ -369,8 +324,6 @@ impl SessionState {
                 field.set_rect(TextRect { x, y, width, height })
             }
             zwp_text_input_v3::Request::Commit => {
-                // Requests are ignored after `leave` until the next `enter`,
-                // and only one text input of the seat may be enabled.
                 let focused = ti.instances[i].entered.is_some() && ti.instances[i].entered == ti.focus;
                 let taken = ti.instances.iter().enumerate().any(|(j, t)| j != i && t.field.current.enabled);
                 let field = &mut ti.instances[i].field;
@@ -387,9 +340,6 @@ impl SessionState {
         self.text_inputs.dirty = true;
     }
 
-    /// Text-input focus follows the keyboard: the instances of the app that
-    /// lost it hear `leave` and start over, and those of the app that has it
-    /// now hear `enter`. Called after every keyboard focus change.
     pub(super) fn text_input_follow_keyboard(&mut self) {
         let focus = match self.keyboard.current_focus() {
             Some(KeyboardFocus::Wayland(s)) if s.is_alive() => Some(s),
@@ -418,9 +368,6 @@ impl SessionState {
         ti.dirty = true;
     }
 
-    /// The tab's hidden input changed the text of the field in `toplevel`.
-    /// Dropped when that field no longer has text-input focus, or the edit is
-    /// malformed.
     pub fn text_edit(
         &mut self,
         toplevel: u32,
@@ -454,16 +401,11 @@ impl SessionState {
         t.resource.done(t.field.commits);
     }
 
-    /// A tab took the session back: the field's state goes again.
     pub(super) fn text_input_resync(&mut self) {
         self.text_inputs.sent = None;
         self.text_inputs.dirty = true;
     }
 
-    /// Tell the backend the field with text-input focus, when it changed
-    /// since the last time: called once per round of events, so a disable
-    /// and an enable in the same round (focus moving between two fields)
-    /// arrive as the new field alone.
     pub fn flush_text_input(&mut self) {
         if !mem::take(&mut self.text_inputs.dirty) {
             return;
@@ -509,7 +451,6 @@ impl Dispatch<ZwpTextInputManagerV3, ()> for SessionState {
         _dh: &DisplayHandle,
         data_init: &mut DataInit<'_, Self>,
     ) {
-        // A session has one seat, so the seat it names is that one.
         if let zwp_text_input_manager_v3::Request::GetTextInput { id, .. } = request {
             let resource = data_init.init(id, ());
             state.text_input_created(resource);
@@ -543,8 +484,6 @@ mod tests {
         TextRect { x, y, width: 2, height: 18 }
     }
 
-    /// An app focusing an email field, as GTK does: enable, then the field's
-    /// state, then one commit.
     fn email_field() -> Field {
         let mut f = Field::default();
         f.enable(true);
@@ -562,7 +501,6 @@ mod tests {
         assert_eq!(f.current.surrounding.as_ref().map(|s| s.cursor), Some(4));
         f.commit(true);
         assert_eq!(f.current.surrounding.as_ref().map(|s| s.cursor), Some(6));
-        // Content type and rectangle stay until the next enable or disable.
         assert_eq!((f.current.purpose, f.current.rect), (6, Some(rect(30, 4))));
     }
 
@@ -583,11 +521,9 @@ mod tests {
     fn every_commit_counts_toward_the_serial_applied_or_not() {
         let mut f = email_field();
         f.set_surrounding("ignored".into(), 1, 1);
-        // Without text-input focus: counted, not applied.
         f.commit(false);
         assert_eq!(f.commits, 2);
         assert_eq!(f.current.surrounding.as_ref().map(|s| s.text.as_str()), Some("ana@"));
-        // And the ignored state doesn't come back with the next commit.
         f.commit(true);
         assert_eq!(f.current.surrounding.as_ref().map(|s| s.text.as_str()), Some("ana@"));
         assert_eq!(f.commits, 3);
@@ -605,7 +541,6 @@ mod tests {
 
     #[test]
     fn offsets_land_on_character_boundaries_inside_the_text() {
-        // "ș" is two bytes: 2 is inside it.
         let s = Surrounding::new("aș".into(), 2, 99);
         assert_eq!((s.cursor, s.anchor), (1, 3));
         assert_eq!(Surrounding::new("x".into(), -4, 0).cursor, 0);
@@ -637,7 +572,6 @@ mod tests {
         secret.commit(true);
         let i = info(7, (0, 0), &secret.current);
         assert_eq!((i.purpose.as_str(), i.text, i.rect), ("password", None, None));
-        // Unknown bits are left out.
         assert_eq!(i.hints, ["hidden_text", "sensitive_data", "multiline"]);
         assert_eq!(info(7, (0, 0), &Committed::default()), TextInputInfo::disabled(7));
     }
@@ -646,8 +580,6 @@ mod tests {
     fn an_edit_becomes_delete_commit_and_preedit_in_that_order() {
         let preedit = |text: &str, b, e| Some(TextPreedit { text: text.into(), cursor_begin: b, cursor_end: e });
         let surrounding = Surrounding::new("helo wor".into(), 8, 8);
-        // Autocorrect: the last word goes, the right one comes, and the
-        // next word is still being composed.
         assert_eq!(
             edit_events(
                 Some("hello ".into()),
@@ -657,26 +589,21 @@ mod tests {
             ),
             Ok(vec![Event::Delete(5, 0), Event::Commit("hello ".into()), Event::Preedit("wor".into(), 3, 3)])
         );
-        // Empty parts send nothing; an empty edit is a bare `done`, which
-        // clears the preedit.
         assert_eq!(
             edit_events(Some(String::new()), preedit("", Some(0), Some(0)), Some(TextDelete { before: 0, after: 0 }), None),
             Ok(vec![])
         );
-        // The cursor: hidden, inside a character, past the end.
         assert_eq!(edit_events(None, preedit("ș", Some(-1), Some(-1)), None, None), Ok(vec![Event::Preedit("ș".into(), -1, -1)]));
         assert_eq!(edit_events(None, preedit("ș", Some(1), Some(9)), None, None), Ok(vec![Event::Preedit("ș".into(), 2, 2)]));
     }
 
     #[test]
     fn a_delete_reaches_no_further_than_the_text_around_the_selection() {
-        // "ab[cd]ef": two bytes before the selection, two after.
         let s = Surrounding::new("abcdef".into(), 4, 2);
         assert_eq!(
             edit_events(None, None, Some(TextDelete { before: 9, after: 9 }), Some(&s)),
             Ok(vec![Event::Delete(2, 2)])
         );
-        // Without the app's text, up to the limit.
         assert_eq!(
             edit_events(None, None, Some(TextDelete { before: 99_999, after: 1 }), None),
             Ok(vec![Event::Delete(4000, 1)])

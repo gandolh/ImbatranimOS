@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { describeMigration, readLegacyClockState } from "./legacyClockState";
 
-/** What zustand's persist middleware actually wrote. */
 function persisted(state: unknown): string {
   return JSON.stringify({ state, version: 0 });
 }

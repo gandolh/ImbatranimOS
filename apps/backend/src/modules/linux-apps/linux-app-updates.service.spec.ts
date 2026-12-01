@@ -21,7 +21,6 @@ import { LinuxAppUpdatesService } from "./linux-app-updates.service";
 import { LinuxAppsService } from "./linux-apps.service";
 import type { Pin } from "./pins";
 
-// Every Nix command goes through these; a small fake Nix answers them.
 const mockSpawn = jest.fn<ChildProcess, unknown[]>();
 const mockRun = jest.fn<Promise<{ stdout: string; stderr: string }>, unknown[]>();
 jest.mock("child_process", (): typeof import("child_process") => {
@@ -60,7 +59,6 @@ const U: Pin = {
   commit: "e".repeat(40),
 };
 
-/** A release list holding these packages at these versions. */
 function packageList(versions: Record<string, string>): Buffer {
   const packages = Object.fromEntries(
     Object.entries(versions).map(([attr, version]) => [
@@ -95,7 +93,6 @@ function machine() {
     join(root, "pin.env"),
     `NIXPKGS_RELEASE=${A.release}\nNIXPKGS_SNAPSHOT=${A.snapshot}\nNIXPKGS_COMMIT=${A.commit}\n`,
   );
-  // Generation 1 holds the apps installed at the image's pin.
   symlinkSync(join(root, "store-profile-1"), join(profiles, "profile-1-link"));
   symlinkSync("profile-1-link", join(profiles, "profile"));
   symlinkSync(join(profiles, "profile"), join(root, "state", "profile"));
@@ -113,7 +110,6 @@ function machine() {
   };
 }
 
-/** A command that ends with `code` on the next turn. */
 function finishing(code: number): ChildProcess {
   const child = Object.assign(new EventEmitter(), {
     pid: 5151,
@@ -128,11 +124,8 @@ describe("LinuxAppUpdatesService", () => {
   let m: ReturnType<typeof machine>;
   let apps: LinuxAppsService;
   let updates: LinuxAppUpdatesService;
-  /** Where the user registry points `nixpkgs`, as the fake Nix keeps it. */
   let registry: string | null;
-  /** The channels, as NixOS would answer them. */
   let channels: Record<string, Pin>;
-  /** A command that fails, as `cmd args…`. */
   let failing: RegExp | null;
 
   const generationOf = (name: string) => Number(/-(\d+)-link$/.exec(readlinkSync(join(m.profiles, name)))?.[1]);
@@ -144,13 +137,11 @@ describe("LinuxAppUpdatesService", () => {
       .sort();
   const setGeneration = (name: string, n: number) => {
     const link = join(m.profiles, `${name}-${n}-link`);
-    // The links point at store paths that aren't there: lstat, not exists.
     if (!lstatSync(link, { throwIfNoEntry: false })) symlinkSync(join(m.root, `store-${name}-${n}`), link);
     unlinkSync(join(m.profiles, name));
     symlinkSync(`${name}-${n}-link`, join(m.profiles, name));
   };
 
-  /** The Nix commands the jobs ran, as `cmd args…`. */
   const commands = () =>
     mockSpawn.mock.calls.map((c) => [c[0], ...(c[1] as string[])].join(" ").replaceAll(m.root, "<root>"));
 
@@ -190,7 +181,6 @@ describe("LinuxAppUpdatesService", () => {
           }),
           stderr: "",
         });
-      // `nix path-info`: no app speaks X11.
       return Promise.resolve({ stdout: "", stderr: "" });
     });
     apps = new LinuxAppsService(
@@ -218,7 +208,6 @@ describe("LinuxAppUpdatesService", () => {
       const found = Object.values(channels).find((p) => p.snapshot === rev);
       return Promise.resolve(found ? new Response(found.commit) : new Response("", { status: 404 }));
     };
-    // The list as releases.nixos.org sends it: still compressed.
     updates.download = (url: string, dest: string) => {
       const snap = /\/(nixos-[^/]+)\/packages\.json\.br$/.exec(url)?.[1];
       const found = Object.values(channels).find((p) => p.snapshot === snap);
@@ -261,7 +250,6 @@ describe("LinuxAppUpdatesService", () => {
       rebuilt: 1,
     });
     expect(status.upgrade).toBeNull();
-    // Checking changes nothing on the machine.
     expect(mockSpawn).not.toHaveBeenCalled();
   });
 
@@ -291,13 +279,11 @@ describe("LinuxAppUpdatesService", () => {
     expect(status.current).toEqual({ ...B, fromImage: false });
     expect(status.previous).toEqual(A);
     expect(status.update).toBeNull();
-    // Search now reads the new pin's list.
     expect((await apps.search("firefox"))[0].version).toBe("159.0.1");
 
     mockSpawn.mockClear();
     await updates.goBack(SESSION);
     expect((await settled()).state).toBe("done");
-    // The image's own pin needs no registry entry; its apps are generation 1.
     expect(commands()).toEqual(["nix registry remove nixpkgs", "nix profile rollback --to 1"]);
     expect(registry).toBeNull();
     expect(generationOf("profile")).toBe(1);
@@ -314,7 +300,6 @@ describe("LinuxAppUpdatesService", () => {
     await check();
     mockSpawn.mockClear();
     expect((await update(C)).state).toBe("done");
-    // Generation 1 (the image's pin) goes; 2 (B) stays for Go back.
     expect(generations("profile")).toEqual([2, 3]);
     expect((await updates.status()).previous).toEqual(B);
     expect(readdirSync(join(m.paths.cacheDir, "pins")).sort()).toEqual([B.commit, C.commit].sort());
@@ -357,7 +342,6 @@ describe("LinuxAppUpdatesService", () => {
     const status = await updates.status();
     expect(status.current).toEqual({ ...A, fromImage: true });
     expect(status.previous).toBeNull();
-    // Still on offer, to try again.
     expect(status.update?.snapshot).toBe(B.snapshot);
   });
 

@@ -1,43 +1,24 @@
 import type { HandlerResult } from "./connection";
 import type { Message } from "./wire";
 
-/**
- * `org.freedesktop.Notifications` on a session's bus: a Linux app's
- * notification becomes an ordinary OS notification in the tab, and closing
- * it there tells the app. Plain text only (no `body-markup`).
- *
- * It advertises `actions`: Firefox sends web notifications (which carry a
- * `default` action, the click) to a server only when it has `actions`, and
- * shows its own popup otherwise. Only `default` is offered to the owner, as
- * a click on the OS notification: the server sends `ActionInvoked(id,
- * 'default')`, then `NotificationClosed(id, 2)`. A notification without a
- * `default` action just closes on click. No extra action buttons.
- *
- * https://specifications.freedesktop.org/notification-spec/latest/
- */
-
 export const NOTIFICATIONS = {
   name: "org.freedesktop.Notifications",
   path: "/org/freedesktop/Notifications",
   interface: "org.freedesktop.Notifications",
 } as const;
 
-/** NotificationClosed reasons. */
 export const CLOSED_EXPIRED = 1;
 export const CLOSED_DISMISSED = 2;
 export const CLOSED_BY_CALL = 3;
 
-/** Longer text is cut: the OS shows a toast, not a document. */
 export const MAX_SUMMARY = 200;
 export const MAX_BODY = 2000;
 
-/** What the tab gets for each notification. */
 export type ShownNotification = {
   id: number;
   app: string;
   summary: string;
   body: string;
-  /** It has a `default` action: a click runs it. */
   hasDefault: boolean;
 };
 
@@ -85,7 +66,6 @@ const clip = (s: unknown, max: number) => (typeof s === "string" ? s.slice(0, ma
 
 export class NotificationsServer {
   private nextId = 1;
-  /** Each open notification, with whether it offered a `default` action. */
   private readonly open = new Map<number, boolean>();
   private readonly signal: SignalSender;
   private readonly tab: NotificationsTab;
@@ -97,7 +77,6 @@ export class NotificationsServer {
     this.version = version;
   }
 
-  /** Answer a method call on the bus, or undefined for one this isn't. */
   handle(call: Message): HandlerResult | undefined {
     if (call.path !== NOTIFICATIONS.path) return undefined;
     switch (`${call.interface ?? NOTIFICATIONS.interface}.${call.member}`) {
@@ -128,7 +107,6 @@ export class NotificationsServer {
       return badArgs("Notify", "susssasa{sv}i");
     }
     const [app, replaces, , summary, body, actions] = call.body as [string, number, string, string, string, unknown];
-    // Actions arrive as key, label pairs.
     const hasDefault = Array.isArray(actions) && actions.some((k, i) => i % 2 === 0 && k === "default");
     // A replacement keeps its id, as the spec asks; an unknown one is new.
     const id = replaces > 0 && this.open.has(replaces) ? replaces : this.allocate();
@@ -149,22 +127,16 @@ export class NotificationsServer {
     return id;
   }
 
-  /** The app closed it: take it off the desktop and say so. */
   private closeByCall(id: number): void {
     if (!this.open.delete(id)) return;
     this.tab.close(id);
     this.closed(id, CLOSED_BY_CALL);
   }
 
-  /** The owner closed it in the OS. */
   closedByUser(id: number): void {
     if (this.open.delete(id)) this.closed(id, CLOSED_DISMISSED);
   }
 
-  /**
-   * The owner clicked it in the OS: run its `default` action when it has
-   * one, then close it as dismissed. Only `default` is ever invoked.
-   */
   actionByUser(id: number, key: string): void {
     if (key !== "default" || !this.open.has(id)) return;
     if (this.open.get(id)) {

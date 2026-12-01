@@ -5,13 +5,6 @@ import type { StickyNote, StickyNoteInput, StickyNotePatch } from "../types";
 
 export const NOTES_KEY = ["sticky-notes"] as const;
 
-/**
- * Report a failed write.
- *
- * Before the sticky-notes work the only failure signal in this app was a `console.error` in the
- * create path — a note could fail to save and the user was told nothing, three
- * briefs after `notify()` shipped.
- */
 function reportFailure(system: SystemHandle, action: string): void {
   system.notify({
     title: `Could not ${action}`,
@@ -38,8 +31,6 @@ export function useUpdateStickyNoteMutation() {
   const system = useSystem();
   return useMutation({
     mutationFn: ({ id, patch }: { id: number; patch: StickyNotePatch }) => updateStickyNote(system.http, id, patch),
-    // Optimistic: a dragged note must stay where it was dropped, not snap back to
-    // its old position for the length of a round trip.
     onMutate: async ({ id, patch }) => {
       await queryClient.cancelQueries({ queryKey: NOTES_KEY });
       const previous = queryClient.getQueryData<StickyNote[]>(NOTES_KEY);
@@ -74,7 +65,6 @@ export function useDeleteStickyNoteMutation() {
   });
 }
 
-/** `color: null` is meaningful, so a plain spread would not do. */
 function applyPatch(note: StickyNote, patch: StickyNotePatch): StickyNote {
   return {
     ...note,

@@ -45,17 +45,9 @@ export function layoutIcons(
   const colStride = ICON_WIDTH;
   const usableHeight = Math.max(0, viewport.height - PADDING * 2);
   const fit = Math.max(1, Math.floor(usableHeight / stride));
-  // On a phone the columns stop at the screen's width: what does not fit goes
-  // on in rows below, and the desktop scrolls down to them, never sideways
-  // and never under the taskbar. Elsewhere a new column starts on the right.
   const columns = Math.max(1, Math.floor((viewport.width - PADDING * 2) / colStride));
   const rows = phone ? Math.max(fit, Math.ceil(appIds.length / columns)) : fit;
 
-  // Cells a user-placed icon covers, so auto placement skips them. A pinned
-  // icon sits wherever it was dropped, usually between grid cells, so it can
-  // cover up to four of them. Marking only the one cell its corner rounds to
-  // left the others free, and auto icons were laid on top of it.
-  // The pinned point is clamped first because that is where it is drawn.
   const taken = new Set<string>();
   for (const raw of Object.values(pinned)) {
     const pos = clampToDesktop(raw, viewport);

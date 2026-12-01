@@ -1,38 +1,15 @@
-/**
- * Path arithmetic for images: resolving the relative links a markdown file already
- * contains, and choosing where a pasted image should be written.
- *
- * This is the part of "it's a real OS with a real filesystem" that a markdown editor
- * can actually deliver — but only if relative links resolve. A README that says
- * `![](docs/shot.png)` is the normal case, not the exotic one, and until these
- * functions existed the preview asked the *web origin* for `docs/shot.png` and drew a
- * broken image.
- */
-
-/** The directory part of a path, or `''` at the root. */
 export function dirOf(path: string): string {
   const at = path.lastIndexOf("/");
   return at === -1 ? "" : path.slice(0, at);
 }
 
-/** True for anything that is not a path inside this filesystem. */
 export function isRemote(src: string): boolean {
-  // Any scheme (`https:`, `data:`, `mailto:`) or a protocol-relative `//host/…`.
   return /^[a-z][a-z0-9+.-]*:/i.test(src) || src.startsWith("//");
 }
 
-/**
- * Resolve a link from a document, or `null` when it does not name a file in this root.
- *
- * `null` for remote URLs, in-page anchors, and — the case that matters — anything that
- * climbs out of the root with `..`. The backend's `resolveSafe` would refuse such a
- * path anyway; refusing to *build* the request keeps a document full of `../../..`
- * links from firing a burst of 400s just by being previewed.
- */
 export function resolveRelative(docDir: string, src: string): string | null {
   if (src === "" || src.startsWith("#") || isRemote(src)) return null;
   const raw = decodeURI(src.split("#")[0].split("?")[0]);
-  // A leading slash means "root of this filesystem", not "root of the web origin".
   const base = raw.startsWith("/") ? "" : docDir;
   const parts = base === "" ? [] : base.split("/");
   for (const segment of raw.replace(/^\//, "").split("/")) {
@@ -47,7 +24,6 @@ export function resolveRelative(docDir: string, src: string): string | null {
   return parts.length === 0 ? null : parts.join("/");
 }
 
-/** Path of `target` expressed relative to `fromDir`, for writing back into the source. */
 export function relativeFrom(fromDir: string, target: string): string {
   if (fromDir === "") return target;
   if (target === fromDir) return ".";
@@ -59,16 +35,10 @@ export function relativeFrom(fromDir: string, target: string): string {
   return [...Array(from.length - shared).fill(".."), ...to.slice(shared)].join("/");
 }
 
-/**
- * Where a pasted image lands: the `assets/` folder beside the document, made by the
- * first image. Opening a note lets Notepad add files there and nowhere else, so the
- * images of every note in a folder share it.
- */
 export function assetDir(docDir: string): string {
   return docDir === "" ? "assets" : `${docDir}/assets`;
 }
 
-/** Strip a filename down to something safe to write and pleasant to read. */
 export function safeBaseName(raw: string): string {
   const withoutExt = raw.replace(/\.[^.]+$/, "");
   const cleaned = withoutExt
@@ -78,7 +48,6 @@ export function safeBaseName(raw: string): string {
   return cleaned === "" ? "image" : cleaned.slice(0, 40);
 }
 
-/** Extension for a pasted blob, from its MIME type. */
 export function extensionForMime(mime: string): string {
   const known: Record<string, string> = {
     "image/png": "png",
@@ -92,15 +61,6 @@ export function extensionForMime(mime: string): string {
   return known[mime] ?? "png";
 }
 
-/**
- * A name not already taken in the target directory: `shot.png`, then `shot-2.png`,
- * `shot-3.png`, counting the first as one.
- *
- * Silently overwriting `image.png` because that is what the clipboard blob was called
- * would destroy a file the user never mentioned — and pasted screenshots are *always*
- * called `image.png`. The backend refuses a taken name in `assets/` anyway; this picks
- * one it will take.
- */
 export function uniqueName(existing: readonly string[], base: string, ext: string): string {
   const taken = new Set(existing.map((name) => name.toLowerCase()));
   const first = `${base}.${ext}`;
@@ -112,7 +72,6 @@ export function uniqueName(existing: readonly string[], base: string, ext: strin
   return `${base}-${Date.now()}.${ext}`;
 }
 
-/** The image markdown to insert, with the spaces a link cannot carry escaped. */
 export function imageMarkdown(alt: string, relativePath: string): string {
   return `![${alt}](${relativePath.replace(/ /g, "%20")})`;
 }

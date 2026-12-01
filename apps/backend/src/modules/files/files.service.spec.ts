@@ -5,7 +5,6 @@ import * as os from "os";
 import { join } from "path";
 import type { Readable } from "stream";
 
-/** Drain a readable stream into a single Buffer. */
 async function collect(stream: Readable): Promise<Buffer> {
   const chunks: Buffer[] = [];
   for await (const chunk of stream) {
@@ -21,7 +20,6 @@ describe("FilesService (jail + real filesystem)", () => {
   const prevEnv = process.env.FILES_ROOT;
 
   beforeEach(async () => {
-    // A fresh scratch dir per test IS the `home` root for this run.
     jail = await fs.mkdtemp(join(os.tmpdir(), "imb-jail-"));
     outside = await fs.mkdtemp(join(os.tmpdir(), "imb-outside-"));
     process.env.FILES_ROOT = jail;
@@ -39,7 +37,6 @@ describe("FilesService (jail + real filesystem)", () => {
       await service.createDirectory("home", "projects");
       await service.createFile("home", "projects/readme.txt", "hi");
 
-      // Confirm on the ACTUAL disk, not just via the API.
       const onDisk = await fs.readFile(join(jail, "projects/readme.txt"), "utf-8");
       expect(onDisk).toBe("hi");
 
@@ -48,9 +45,6 @@ describe("FilesService (jail + real filesystem)", () => {
     });
 
     it("addresses a real file whose name contains a percent-escape literal", async () => {
-      // `a%2Bb.txt` and `report%20v2.txt` are LITERAL names. The old decoder
-      // unwrapped them to `a+b.txt` / `report v2.txt`, making the real files
-      // unaddressable. They must round-trip verbatim.
       await service.createFile("home", "a%2Bb.txt", "plus");
       await service.createFile("home", "report%20v2.txt", "space");
 
@@ -72,20 +66,15 @@ describe("FilesService (jail + real filesystem)", () => {
     });
 
     it("round-trips a BINARY file byte-for-byte through upload + download", async () => {
-      // Bytes, not a string: include NUL, 0xFF, and non-UTF-8 sequences.
       const bytes = Buffer.from([0x00, 0x01, 0x02, 0xff, 0xfe, 0x80, 0x7f, 0x00, 0xab, 0xcd]);
-      // uploadFile now consumes an on-disk temp file (multer diskStorage), so
-      // stage the bytes in a temp path — the service moves it into the jail.
       const tmpSrc = join(outside, "upload-src.dat");
       await fs.writeFile(tmpSrc, bytes);
       await service.uploadFile("home", "bin/blob.dat", tmpSrc);
-      // The temp file is removed after a successful move.
       await expect(fs.stat(tmpSrc)).rejects.toThrow();
 
       const stream = await service.readFileStream("home", "bin/blob.dat");
       const out = await collect(stream);
       expect(out.equals(bytes)).toBe(true);
-      // And it really exists on disk with the same bytes.
       const onDisk = await fs.readFile(join(jail, "bin/blob.dat"));
       expect(onDisk.equals(bytes)).toBe(true);
     });
@@ -112,24 +101,16 @@ describe("FilesService (jail + real filesystem)", () => {
 
     it("refuses deeper ../ escapes and absolute re-rooting", async () => {
       await expect(service.resolveSafe("home", "../../../../../../etc/passwd")).rejects.toThrow(/traversal/i);
-      // An absolute path must be treated as root-relative, never re-root.
       const { abs } = await service.resolveSafe("home", "/etc/passwd");
       expect(abs).toBe(join(jail, "etc/passwd"));
     });
 
     it("refuses percent-encoded traversal (%2e%2e)", async () => {
-      // Single-encoded traversal still unwraps all the way to `..` and is
-      // rejected by the jail — whether the separators are literal or encoded.
       await expect(service.resolveSafe("home", "%2e%2e/%2e%2e/etc/passwd")).rejects.toThrow(/traversal/i);
       await expect(service.resolveSafe("home", "%2e%2e%2f%2e%2e%2fetc%2fpasswd")).rejects.toThrow(/traversal/i);
     });
 
     it("treats double-encoded %252e as a safe in-jail literal (no over-decode)", async () => {
-      // The decoder stops unwrapping once a pass reveals no new separator/`..`,
-      // so `%252e%252e` stays a literal directory name rather than being
-      // decoded twice into `..`. That is SAFE: it resolves INSIDE the jail and
-      // never becomes traversal. Over-decoding it was the same bug that made a
-      // real file named `a%2Bb.txt` unaddressable.
       const { abs } = await service.resolveSafe("home", "%252e%252e/%252e%252e/etc");
       expect(abs.startsWith(jail + "/")).toBe(true);
       expect(abs).toBe(join(jail, "%252e%252e/%252e%252e/etc"));
@@ -140,12 +121,9 @@ describe("FilesService (jail + real filesystem)", () => {
     });
 
     it("refuses a symlink that points outside the jail", async () => {
-      // Plant a secret outside, then a symlink inside the jail pointing at it.
       await fs.writeFile(join(outside, "secret.txt"), "top secret");
       await fs.symlink(outside, join(jail, "escape"), "dir");
 
-      // Traversing the symlink must be refused even though the link itself
-      // lives inside the jail (lexical check passes; realpath does not).
       await expect(service.resolveSafe("home", "escape/secret.txt")).rejects.toThrow(/traversal/i);
       await expect(service.list("home", "escape")).rejects.toThrow(/traversal/i);
       await expect(service.readFile("home", "escape/secret.txt")).rejects.toThrow(/traversal/i);
@@ -153,7 +131,6 @@ describe("FilesService (jail + real filesystem)", () => {
 
     it("refuses writing THROUGH a symlinked directory to escape the jail", async () => {
       await fs.symlink(outside, join(jail, "link"), "dir");
-      // Target file does not exist yet — parent (the symlink) resolves out.
       await expect(service.createFile("home", "link/planted.txt", "nope")).rejects.toThrow(/traversal/i);
     });
 
@@ -167,15 +144,11 @@ describe("FilesService (jail + real filesystem)", () => {
     });
 
     it("normalises an in-jail mid-segment ../ without escaping", async () => {
-      // a/b/../c collapses to a/c — still inside the jail, so allowed.
       const { abs } = await service.resolveSafe("home", "a/b/../c.txt");
       expect(abs).toBe(join(jail, "a/c.txt"));
     });
 
     it("treats backslashes as literal filename chars on POSIX (no escape)", async () => {
-      // On Linux `\` is NOT a path separator, so "..\..\etc" is a single
-      // weird-but-contained segment, never a traversal. It must resolve inside
-      // the jail rather than climb out.
       const { abs } = await service.resolveSafe("home", "..\\..\\etc");
       expect(abs.startsWith(jail)).toBe(true);
     });
@@ -188,23 +161,17 @@ describe("FilesService (jail + real filesystem)", () => {
 
   describe("delete acts on the link itself (never the target)", () => {
     it("removes a BROKEN symlink instead of 404ing", async () => {
-      // resolveSafe followed the link → the missing target read as "not found",
-      // so the UI could never clear a dangling link.
       await fs.symlink("does-not-exist", join(jail, "broken"));
       await expect(service.delete("home", "broken")).resolves.toBeUndefined();
       await expect(fs.lstat(join(jail, "broken"))).rejects.toThrow();
     });
 
     it("removes an OUT-OF-JAIL symlink without touching its target", async () => {
-      // resolveSafe realpathed the leaf out of the jail → 400, so the UI could
-      // never remove such a link. Delete must unlink the link and leave the
-      // outside target intact.
       await fs.writeFile(join(outside, "secret.txt"), "top secret");
       await fs.symlink(join(outside, "secret.txt"), join(jail, "escape"));
 
       await expect(service.delete("home", "escape")).resolves.toBeUndefined();
       await expect(fs.lstat(join(jail, "escape"))).rejects.toThrow();
-      // The target outside the jail is untouched.
       expect(await fs.readFile(join(outside, "secret.txt"), "utf-8")).toBe("top secret");
     });
 
@@ -228,8 +195,6 @@ describe("FilesService (jail + real filesystem)", () => {
   });
 
   describe("search (jailed + bounded)", () => {
-    // Env caps are read per-call by searchBounds(); snapshot/restore so a cap
-    // test can dial one down without leaking into the next test.
     const capEnvKeys = [
       "FILES_SEARCH_MAX_RESULTS",
       "FILES_SEARCH_MAX_ENTRIES",
@@ -278,25 +243,18 @@ describe("FilesService (jail + real filesystem)", () => {
       await service.createFile("home", "a.txt", "hello WORLD inside");
       await service.createFile("home", "b.txt", "nothing here");
 
-      // Without content: no filename match for "world".
       const plain = await service.search("home", "world");
       expect(plain.items).toEqual([]);
 
-      // With content: case-insensitive body hit.
       const grep = await service.search("home", "world", { content: true });
       expect(grep.items.map((i) => i.name)).toEqual(["a.txt"]);
     });
 
     it("content grep skips binary files (NUL byte) and oversized files", async () => {
-      // Binary file whose bytes happen to spell the needle around a NUL.
-      await fs.writeFile(
-        join(jail, "blob.bin"),
-        Buffer.from([0x6e, 0x65, 0x65, 0x64, 0x00, 0x6c, 0x65]), // "need\0le"
-      );
+      await fs.writeFile(join(jail, "blob.bin"), Buffer.from([0x6e, 0x65, 0x65, 0x64, 0x00, 0x6c, 0x65]));
       const bin = await service.search("home", "need", { content: true });
       expect(bin.items).toEqual([]);
 
-      // Oversized text file is skipped by the per-file content cap.
       process.env.FILES_SEARCH_MAX_CONTENT_BYTES = "8";
       await service.createFile("home", "big.txt", "this is a long needle line");
       const big = await service.search("home", "needle", { content: true });
@@ -308,12 +266,10 @@ describe("FilesService (jail + real filesystem)", () => {
     });
 
     it("jail holds: a symlink out of the jail is never followed", async () => {
-      // A matching file lives OUTSIDE the jail; a symlink inside points at it.
       await fs.writeFile(join(outside, "target-secret.txt"), "x");
       await fs.symlink(outside, join(jail, "escape"), "dir");
 
       const { items } = await service.search("home", "secret");
-      // The symlink dir is not descended, so the outside file never surfaces.
       expect(items).toEqual([]);
     });
 
@@ -346,12 +302,9 @@ describe("FilesService (jail + real filesystem)", () => {
       await service.createFile("home", "match.txt", "x");
 
       const { items } = await service.search("home", "match");
-      // Only the top-level file; the heavy/dot dirs are never descended.
       expect(items.map((i) => i.path)).toEqual(["match.txt"]);
     });
 
-    // The optional `path` scope. Additive — omitting it keeps the
-    // whole-root walk the palette has always had.
     describe("folder scope", () => {
       beforeEach(async () => {
         await service.createDirectory("home", "docs");
@@ -372,8 +325,6 @@ describe("FilesService (jail + real filesystem)", () => {
         const { items } = await service.search("home", "report-a", {
           path: "docs",
         });
-        // `docs/report-a.md`, NOT `report-a.md` — a scoped response is shaped
-        // exactly like an unscoped one, so no consumer has to know which it is.
         expect(items.map((i) => i.path)).toEqual(["docs/report-a.md"]);
       });
 
@@ -413,7 +364,6 @@ describe("FilesService (jail + real filesystem)", () => {
       });
     });
 
-    // Per-match line data, opt-in on top of `content`.
     describe("match lines", () => {
       beforeEach(async () => {
         await service.createFile(
@@ -508,18 +458,12 @@ describe("FilesService (jail + real filesystem)", () => {
   });
 
   describe("uploadFile is atomic", () => {
-    /** A multer-style on-disk temp file. */
     async function stageTmp(content: string): Promise<string> {
       const dir = await fs.mkdtemp(join(os.tmpdir(), "imb-up-"));
       const p = join(dir, "upload.bin");
       await fs.writeFile(p, content);
       return p;
     }
-
-    // Failures are provoked with real filesystem conditions rather than by
-    // mocking `fs`: `fs/promises` exports are non-configurable in Node 24, and a
-    // test that cannot spy on the module is a better test anyway — these are
-    // failures that actually happen.
 
     it("replaces an existing file with the new bytes", async () => {
       await service.createFile("home", "doc.txt", "old contents");
@@ -528,9 +472,6 @@ describe("FilesService (jail + real filesystem)", () => {
     });
 
     it("leaves the original intact when the source vanishes mid-upload", async () => {
-      // The bug this replaces: `copyFile` onto the destination TRUNCATES it
-      // first, so any failure after that point left the user's file empty and
-      // the original bytes gone. Every save in the OS goes through this method.
       await service.createFile("home", "important.txt", "the only copy");
       const tmp = await stageTmp("replacement");
       await fs.rm(tmp);
@@ -542,21 +483,16 @@ describe("FilesService (jail + real filesystem)", () => {
     });
 
     it("leaves the original intact when the commit itself fails", async () => {
-      // A directory in the destination's place makes the RENAME fail — i.e. after
-      // the staged copy has already succeeded, which is the half-written window
-      // the old code could not survive.
       await service.createDirectory("home", "blocked");
       await service.createFile("home", "blocked/keep.txt", "still here");
 
       await expect(service.uploadFile("home", "blocked", await stageTmp("replacement"))).rejects.toThrow();
 
-      // The directory and its contents survive, and no staging file is left.
       expect(await fs.readFile(join(jail, "blocked/keep.txt"), "utf-8")).toBe("still here");
       expect(await fs.readdir(jail)).toEqual(["blocked"]);
     });
 
     it("removes the multer temp file on success", async () => {
-      // Otherwise every save slowly fills the temp directory.
       const tmp = await stageTmp("hello");
       await service.uploadFile("home", "new.bin", tmp);
       await expect(fs.access(tmp)).rejects.toThrow();
@@ -575,8 +511,6 @@ describe("FilesService (jail + real filesystem)", () => {
     });
 
     it("preserves the existing file mode across the rename", async () => {
-      // A rename carries the STAGED file's mode. Without copying the previous
-      // mode across, saving a 0600 file would quietly widen it to the temp's.
       await service.createFile("home", "secret.txt", "old");
       await fs.chmod(join(jail, "secret.txt"), 0o600);
       await service.uploadFile("home", "secret.txt", await stageTmp("new"));
@@ -592,9 +526,6 @@ describe("FilesService (jail + real filesystem)", () => {
   });
 
   describe("writeFile is atomic too", () => {
-    // The injected mid-write failure, which needs a mocked `fs/promises`, is in
-    // files.service.write.spec.ts so the mock stays out of this file.
-
     it("replaces an existing file and leaves no staging file", async () => {
       await service.createFile("home", "note.txt", "old contents");
       await service.writeFile("home", "note.txt", "new contents");
@@ -648,7 +579,6 @@ describe("FilesService (jail + real filesystem)", () => {
 
     it("refuses a stale version with 409 and the current token, writing nothing", async () => {
       const opened = await service.writeFile("home", "notes.txt", "mine");
-      // The Terminal appends a line meanwhile.
       await fs.appendFile(join(jail, "notes.txt"), "\nfrom the terminal");
       const err = (await service
         .writeFile("home", "notes.txt", "mine plus one", opened.version)

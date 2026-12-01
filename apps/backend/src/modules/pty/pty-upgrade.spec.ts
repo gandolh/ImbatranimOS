@@ -56,11 +56,6 @@ describe("authorizeUpgrade", () => {
     expect(identity.authenticate).toHaveBeenCalledWith("imb_session=tok");
   });
 
-  /**
-   * Any failure collapses into `null`, and for a WebSocket that is the right
-   * answer: there is no status code to distinguish with, and failing closed is
-   * the only safe outcome.
-   */
   it("returns null (not throw) when there is no live session", async () => {
     const identity = {
       authenticate: jest.fn(() => Promise.reject(new Error("not active"))),

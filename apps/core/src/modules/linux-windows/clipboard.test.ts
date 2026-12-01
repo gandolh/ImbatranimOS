@@ -10,7 +10,6 @@ const key = (code: string, mods: Partial<Record<"ctrlKey" | "shiftKey" | "altKey
   ...mods,
 });
 
-/** The browser's clipboard, as a page sees it. */
 function fakeClipboard(initial = "") {
   const state = { text: initial, reads: 0, refuseRead: false, refuseWrite: false };
   const access: ClipboardAccess = {
@@ -63,7 +62,6 @@ describe("the clipboard with the Linux apps", () => {
     const bridge = new LinuxClipboard(() => c.access);
     await bridge.fromLinux("copied in Firefox");
     expect(await bridge.forPaste()).toBeNull();
-    // Copied outside afterwards: that one crosses, once.
     c.state.text = "copied outside";
     expect(await bridge.forPaste()).toBe("copied outside");
     expect(await bridge.forPaste()).toBeNull();
@@ -114,8 +112,8 @@ describe("keys to the Linux apps around a paste", () => {
     const gate = new PasteGate((m) => sent.push(m), {
       forPaste: () => new Promise((resolve) => (answer = resolve)),
     });
-    gate.key({ type: "key", keycode: 29, pressed: true }); // Ctrl
-    gate.paste({ type: "key", keycode: 47, pressed: true }); // V
+    gate.key({ type: "key", keycode: 29, pressed: true });
+    gate.paste({ type: "key", keycode: 47, pressed: true });
     gate.key({ type: "key", keycode: 47, pressed: false });
     expect(sent).toEqual([{ type: "key", keycode: 29, pressed: true }]);
 
@@ -129,7 +127,6 @@ describe("keys to the Linux apps around a paste", () => {
       { type: "key", keycode: 47, pressed: false },
     ]);
 
-    // Afterwards keys go at once again.
     gate.key({ type: "key", keycode: 29, pressed: false });
     expect(sent.at(-1)).toEqual({ type: "key", keycode: 29, pressed: false });
   });

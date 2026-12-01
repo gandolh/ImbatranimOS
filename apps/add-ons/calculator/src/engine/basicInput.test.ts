@@ -12,7 +12,6 @@ import {
   type BasicInputState,
 } from "./basicInput";
 
-/** Type a sequence: digits, `.`, and the operator glyphs. */
 function type(keys: string): BasicInputState {
   let state = INITIAL_BASIC_STATE;
   for (const key of keys) {
@@ -56,7 +55,6 @@ describe("evaluation", () => {
   });
 
   it("hides float noise", () => {
-    // The whole reason `formatResult` exists.
     expect(evaluateState(type("0.1+0.2")).result).toBe("0.3");
   });
 
@@ -69,7 +67,6 @@ describe("evaluation", () => {
   it("reports an overflow instead of showing Infinity", () => {
     let state = type("9");
     for (let i = 0; i < 3; i++) state = inputDigit(state, "9");
-    // 9999^9999 overflows a double.
     state = inputOperator(state, "×");
     state = evaluateState({ ...state, tokens: [...state.tokens, { kind: "num", text: "1e400" }] });
     expect(state.error).toBeTruthy();
@@ -78,8 +75,6 @@ describe("evaluation", () => {
 
 describe("chaining keeps full precision", () => {
   it("multiplies a third back to one", () => {
-    // The bug this fixes: `=` used to store only the twelve-digit display string, so the next
-    // operation re-parsed `0.333333333333` and produced `0.999999999999`.
     const third = evaluateState(type("1÷3"));
     expect(third.result).toBe("0.333333333333");
     const back = evaluateState(inputDigit(inputOperator(third, "×"), "3"));

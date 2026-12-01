@@ -9,11 +9,6 @@ import { MAX_RANGE_BYTES } from "./api/readRange";
 import { READ_CONCURRENCY } from "./lib/pool";
 import type { FsEntry } from "./api/types";
 
-/**
- * The By date view against a fake system: the toggle, the grid, the single
- * regroup, the progress line, the keys, the empty state, the step order after a
- * grid open and after a Files open, and what the date reads cost.
- */
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 Element.prototype.getAnimations ??= () => [];
 globalThis.ResizeObserver ??= class {
@@ -22,7 +17,6 @@ globalThis.ResizeObserver ??= class {
   disconnect() {}
 };
 
-// A little-endian Exif JPEG: IFD0 -> Exif IFD -> DateTimeOriginal.
 function jpegWithDate(date: string): ArrayBuffer {
   const u16 = (n: number) => [n & 0xff, n >> 8];
   const u32 = (n: number) => [n & 0xff, (n >> 8) & 0xff, (n >> 16) & 0xff, n >>> 24];
@@ -73,8 +67,6 @@ const file = (name: string, modifiedAt: string): FsEntry => ({
   modifiedAt,
 });
 
-// Name order: a, b, c, d. Date order: b (2025 by modified time), d, a (same day in
-// 2024, d later), c (2023). a's modified time is 2020, so the Exif date is what counts.
 const FOLDER: FsEntry[] = [
   file("a.jpg", "2020-01-01T10:00:00"),
   file("b.png", "2025-06-10T12:00:00"),
@@ -256,7 +248,6 @@ describe("the grid", () => {
   it("shows the progress line while dates are read, then regroups once", async () => {
     const s = await render({ hold: true });
     await showGrid();
-    // Grouped by modified time meanwhile (a: 2020, c: 2019, d: 2020).
     const provisional = headings();
     expect(provisional).toEqual(["day-2025-06-10", "day-2020-02-02", "day-2020-01-01", "day-2019-01-01"]);
     expect(container.querySelector('[role="status"]')?.textContent).toBe("Reading dates… 0 of 3");
@@ -268,7 +259,6 @@ describe("the grid", () => {
       seen.push(headings());
       sequence.push(container.querySelector('[role="status"]')?.textContent ?? "");
     }
-    // Every step before the last kept the modified-time grouping.
     expect(seen.slice(0, -1).every((h) => h.join() === provisional.join())).toBe(true);
     expect(sequence).toEqual(["Reading dates… 1 of 3", "Reading dates… 2 of 3", ""]);
     expect(headings()).toEqual(["day-2025-06-10", "day-2024-03-09", "day-2023-01-05"]);
@@ -346,7 +336,6 @@ describe("the grid", () => {
     await render();
     await showGrid();
     const tabStops = () => [...container.querySelectorAll<HTMLElement>("[data-tile]")].filter((t) => t.tabIndex === 0);
-    // The photo the viewer was on (a.jpg) is the tab stop.
     expect(tabStops().map((t) => t.getAttribute("aria-label"))).toEqual(["a.jpg"]);
     key(tile("a.jpg"), "ArrowLeft");
     expect(tabStops().map((t) => t.getAttribute("aria-label"))).toEqual(["d.jpg"]);
@@ -354,7 +343,7 @@ describe("the grid", () => {
     key(tile("d.jpg"), "ArrowRight");
     key(tile("a.jpg"), "ArrowRight");
     expect(tabStops().map((t) => t.getAttribute("aria-label"))).toEqual(["c.jpg"]);
-    key(tile("c.jpg"), "ArrowRight"); // the last one stays
+    key(tile("c.jpg"), "ArrowRight");
     expect(tabStops().map((t) => t.getAttribute("aria-label"))).toEqual(["c.jpg"]);
     key(tile("c.jpg"), "Home");
     expect(tabStops().map((t) => t.getAttribute("aria-label"))).toEqual(["b.png"]);
@@ -389,7 +378,6 @@ describe("stepping order", () => {
   });
 
   it("keeps the order the grid showed when the dates land after the open", async () => {
-    // a's Exif date (2018) moves it below c once read; until then the grid shows modified order.
     const s = await render({ hold: true, exif: { "pics/a.jpg": "2018:01:01 10:00:00" } });
     await showGrid();
     expect(tileNames()).toEqual(["b.png", "d.jpg", "a.jpg", "c.jpg"]);

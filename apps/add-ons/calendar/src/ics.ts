@@ -1,28 +1,6 @@
 import dayjs from "dayjs";
 import type { CalendarEvent, CalendarEventInput, EventColor, Frequency, RecurrenceRule } from "./types";
 
-/**
- * iCalendar (RFC 5545) import and export.
- *
- * Why it exists: without it the data is trapped, which is the same argument that
- * put CSV in Sheets. An `.ics` file is how a calendar interoperates with anything
- * at all, and it is the only interop story this app has — CalDAV and Google sync
- * are rejected (network egress plus stored credentials, for a single-user local
- * OS).
- *
- * Two deliberate limits, both stated rather than hidden:
- *
- * - **Times are written and read as local wall-clock**, with no `TZID` and no `Z`
- *   suffix (RFC 5545 "floating" time). That is exactly what this app's model
- *   means: epoch ms interpreted in the viewer's zone, no per-event timezone. An
- *   importer that writes `Z` is honoured on the way in (converted), because other
- *   tools emit it constantly.
- * - **Import understands the subset this app can represent** and reports what it
- *   skipped rather than failing the whole file. A VEVENT with `BYSETPOS`, an
- *   RRULE frequency below DAILY, or a `RECURRENCE-ID` override lands as its own
- *   entry or is counted as skipped — never silently dropped.
- */
-
 const PRODID = "-//ImbatranimOS//Calendar//EN";
 
 /** RFC 5545 caps a content line at 75 octets and continues with a leading space. */
@@ -30,7 +8,6 @@ const FOLD_OCTETS = 75;
 
 const COLORS: EventColor[] = ["blue", "green", "amber", "red", "purple", "slate"];
 
-/** Apple/Google write CSS colour names in `COLOR:`; map the ones we have. */
 const CSS_TO_COLOR: Record<string, EventColor> = {
   blue: "blue",
   green: "green",
@@ -47,13 +24,10 @@ const CSS_TO_COLOR: Record<string, EventColor> = {
   slategray: "slate",
 };
 
-// --- writing ---------------------------------------------------------------
-
 function escapeText(value: string): string {
   return value.replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n");
 }
 
-/** UTF-8 octet length of a single code point. */
 function octetLen(codePoint: string): number {
   const c = codePoint.codePointAt(0) ?? 0;
   if (c <= 0x7f) return 1;
@@ -80,7 +54,6 @@ function fold(line: string): string {
     const len = octetLen(cp);
     if (octets + len > FOLD_OCTETS) {
       out.push(current);
-      // A continuation line spends its first octet on the leading space.
       current = " " + cp;
       octets = 1 + len;
     } else {
@@ -92,12 +65,10 @@ function fold(line: string): string {
   return out.join("\r\n");
 }
 
-/** Floating local date-time, `20260706T090000`. */
 export function toIcsDateTime(ms: number): string {
   return dayjs(ms).format("YYYYMMDDTHHmmss");
 }
 
-/** Date-only value for an all-day event, `20260706`. */
 export function toIcsDate(ms: number): string {
   return dayjs(ms).format("YYYYMMDD");
 }
@@ -109,7 +80,6 @@ const FREQ_TO_ICS: Record<Frequency, string> = {
   yearly: "YEARLY",
 };
 
-/** Sunday-first index → RFC 5545 day name. */
 const ICS_DAYS = ["SU", "MO", "TU", "WE", "TH", "FR", "SA"] as const;
 
 export function ruleToRRule(rule: RecurrenceRule): string {
@@ -123,21 +93,10 @@ export function ruleToRRule(rule: RecurrenceRule): string {
     parts.push(`BYDAY=${days}`);
   }
   if (rule.count !== undefined) parts.push(`COUNT=${rule.count}`);
-  // UNTIL is inclusive of the whole day in this app's model, so it is written as
-  // the last instant of that day rather than midnight — midnight would drop the
-  // final occurrence for any event that is not at 00:00.
   if (rule.until) parts.push(`UNTIL=${dayjs(rule.until).endOf("day").format("YYYYMMDDTHHmmss")}`);
   return parts.join(";");
 }
 
-/**
- * Serialise events to a `.ics` calendar.
- *
- * All-day events use `VALUE=DATE` with an **exclusive** DTEND, which is what RFC
- * 5545 requires and what every other tool expects: a one-day event on the 6th ends
- * on the 7th. Getting this wrong is the classic off-by-one that makes imported
- * all-day events a day short in one direction and a day long in the other.
- */
 export function eventsToIcs(events: CalendarEvent[], now: number): string {
   const lines: string[] = ["BEGIN:VCALENDAR", "VERSION:2.0", `PRODID:${PRODID}`, "CALSCALE:GREGORIAN"];
 
@@ -177,8 +136,6 @@ export function eventsToIcs(events: CalendarEvent[], now: number): string {
   return lines.map(fold).join("\r\n") + "\r\n";
 }
 
-// --- reading ---------------------------------------------------------------
-
 function unescapeText(value: string): string {
   return value.replace(/\\n/gi, "\n").replace(/\\,/g, ",").replace(/\\;/g, ";").replace(/\\\\/g, "\\");
 }
@@ -214,19 +171,9 @@ export function parseContentLine(line: string): ContentLine | null {
   return { name: name.toUpperCase(), params, value };
 }
 
-/**
- * Parse an ICS date/date-time into epoch ms plus whether it was date-only.
- *
- * A trailing `Z` means UTC and is converted; anything else — with or without a
- * `TZID` — is read as local wall-clock, because that is the only thing this app's
- * model can represent. A `TZID` is therefore **honoured as a floating time**, and
- * the caller counts it so the user can be told.
- */
 export function parseIcsDate(value: string): { ms: number; dateOnly: boolean; utc: boolean } | null {
   const trimmed = value.trim();
   if (/^\d{8}$/.test(trimmed)) {
-    // Sliced into ISO rather than handed to dayjs raw: `dayjs('20260706')` needs
-    // the customParseFormat plugin, and this package adds no dayjs plugins.
     const parsed = dayjs(`${trimmed.slice(0, 4)}-${trimmed.slice(4, 6)}-${trimmed.slice(6, 8)}`);
     if (!parsed.isValid()) return null;
     return { ms: parsed.startOf("day").valueOf(), dateOnly: true, utc: false };
@@ -257,14 +204,6 @@ const DAY_TO_INDEX: Record<string, number> = {
   SA: 6,
 };
 
-/**
- * Parse an RRULE into this app's subset, or null if it cannot be represented.
- *
- * Null rather than a lossy approximation: an event whose "last Friday of the
- * month" rule silently became "monthly on the 26th" would be wrong every month,
- * and the user would have no way to know. The importer keeps such an event as a
- * single occurrence and says so.
- */
 export function rruleToRule(value: string): RecurrenceRule | null {
   const parts = new Map<string, string>();
   for (const chunk of value.split(";")) {
@@ -275,7 +214,6 @@ export function rruleToRule(value: string): RecurrenceRule | null {
 
   const freq = ICS_TO_FREQ[(parts.get("FREQ") ?? "").toUpperCase()];
   if (!freq) return null;
-  // Anything positional or sub-daily is outside the supported subset.
   if (parts.has("BYSETPOS") || parts.has("BYMONTH") || parts.has("BYYEARDAY")) return null;
   if (parts.has("BYMONTHDAY") && freq !== "monthly" && freq !== "yearly") return null;
 
@@ -287,7 +225,6 @@ export function rruleToRule(value: string): RecurrenceRule | null {
 
   const byDay = parts.get("BYDAY");
   if (byDay) {
-    // "-1FR" (last Friday) carries an ordinal this app cannot express.
     if (/[+-]?\d/.test(byDay)) return null;
     if (freq !== "weekly") return null;
     const days = byDay
@@ -317,21 +254,11 @@ export function rruleToRule(value: string): RecurrenceRule | null {
 
 export type ImportResult = {
   events: CalendarEventInput[];
-  /** VEVENTs that could not be represented at all (no title, no start). */
   skipped: number;
-  /** Kept as one-off events because their RRULE is outside the subset. */
   recurrenceDropped: number;
-  /** Kept, but their TZID was read as local wall-clock time. */
   timezoneFlattened: number;
 };
 
-/**
- * Parse an `.ics` file into event inputs.
- *
- * Reports rather than throws: a 200-event export where three entries use
- * "last Friday of the month" should import 200 events and tell you about the
- * three, not fail. The only hard failure is a file that is not a VCALENDAR at all.
- */
 export function icsToEvents(text: string): ImportResult {
   const lines = unfold(text);
   const result: ImportResult = {
@@ -395,7 +322,6 @@ export function icsToEvents(text: string): ImportResult {
         current.title = unescapeText(value).trim();
         break;
       case "DESCRIPTION":
-        // A VALARM has its own DESCRIPTION; it is not the event's notes.
         if (!inAlarm) {
           const notes = unescapeText(value).trim();
           if (notes) current.notes = notes;
@@ -423,7 +349,6 @@ export function icsToEvents(text: string): ImportResult {
         break;
       }
       case "DURATION": {
-        // Only the forms a calendar actually emits for an event length.
         const match = /^P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?)?$/.exec(value.trim());
         if (!match || current.start === undefined || sawEnd) break;
         const [, d, h, m] = match;
@@ -453,9 +378,6 @@ export function icsToEvents(text: string): ImportResult {
       }
       case "TRIGGER": {
         if (!inAlarm) break;
-        // Negative day/hour/minute offsets only. An absolute trigger
-        // (VALUE=DATE-TIME) or one after the start has no representation here —
-        // this app's reminder is "N minutes before".
         const match = /^-P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?)?$/.exec(value.trim());
         if (!match) break;
         const [, d, h, m] = match;
@@ -469,7 +391,6 @@ export function icsToEvents(text: string): ImportResult {
   return result;
 }
 
-/** The message shown after an import — says what was lost, if anything. */
 export function describeImport(result: ImportResult): string {
   const parts = [`${result.events.length} event${result.events.length === 1 ? "" : "s"} imported`];
   if (result.recurrenceDropped > 0)

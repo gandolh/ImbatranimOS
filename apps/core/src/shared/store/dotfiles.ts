@@ -35,7 +35,6 @@ export async function rehydrateDotfileStores(): Promise<void> {
     useSoundStore.persist.rehydrate(),
     useStartPinsStore.persist.rehydrate(),
   ]);
-  // On the server's copy, now that the stores hold it.
   migrateRetiredAppIds();
   applyAppearance(useAppearanceStore.getState());
 }

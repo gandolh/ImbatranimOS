@@ -1,10 +1,3 @@
-// The synthetic inputs for the Terminal path, made from fixed seeds:
-//
-//   node scripts/bench/generate.mjs [plain|sgr|cjk ...]
-//
-// writes each file into the bench folder (lib.mjs) and prints its size and sha256. The recipe page
-// (corpus/wiki/how-we-measure.md) lists the sums to expect, so a different machine can check it has the
-// same bytes before comparing numbers.
 import { createHash } from "node:crypto";
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -13,7 +6,6 @@ import { benchDir, int, rng } from "./lib.mjs";
 
 const MB = 1024 * 1024;
 
-/** Each input: its file, its size, its seed and how a line is made. */
 export const INPUTS = {
   plain: { file: "plain-50mb.txt", bytes: 50 * MB, seed: 0x5eed0001, line: plainLine },
   sgr: { file: "sgr-20mb.txt", bytes: 20 * MB, seed: 0x5eed0002, line: sgrLine },
@@ -28,7 +20,6 @@ function word(next) {
   return w;
 }
 
-/** Printable ASCII words, 20 to 120 characters a line. */
 function plainLine(next) {
   const target = int(next, 20, 120);
   let line = "";
@@ -36,7 +27,6 @@ function plainLine(next) {
   return line.slice(0, target);
 }
 
-/** Words in 256-colour and truecolour, bold and underlined, each run reset. */
 function sgrLine(next) {
   let line = "";
   for (let i = int(next, 4, 12); i > 0; i--) {
@@ -50,7 +40,6 @@ function sgrLine(next) {
   return line;
 }
 
-/** ASCII mixed with CJK ideographs and emoji, which take two cells each. */
 function cjkLine(next) {
   let line = "";
   for (let i = int(next, 6, 30); i > 0; i--) {
@@ -62,7 +51,6 @@ function cjkLine(next) {
   return line;
 }
 
-/** The bytes of one input: whole lines until the next would pass `bytes`. */
 export function generate(spec, bytes = spec.bytes) {
   const next = rng(spec.seed);
   const chunks = [];

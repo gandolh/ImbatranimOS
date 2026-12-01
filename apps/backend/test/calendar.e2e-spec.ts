@@ -1,4 +1,3 @@
-// In-memory DB so this e2e never touches real data.
 process.env.DB_PATH = ":memory:";
 
 import { Test, type TestingModule } from "@nestjs/testing";
@@ -11,7 +10,6 @@ import { IdentityTestModule, TEST_COOKIE } from "../src/modules/identity/testing
 import { CalendarModule } from "../src/modules/calendar/calendar.module";
 import type { CalendarEvent } from "../src/modules/calendar/calendar.service";
 
-/** 2026-07-06T09:00 local, as the frontend would send it. */
 const START = new Date(2026, 6, 6, 9, 0, 0, 0).getTime();
 const END = START + 30 * 60_000;
 
@@ -21,8 +19,6 @@ describe("Calendar (e2e) — events, recurrence rules and import", () => {
   let cookie: string;
 
   beforeEach(async () => {
-    // Fresh app per test so the in-memory DB starts empty — the migration guard's
-    // whole contract is "only into an empty table".
     const moduleFixture: TestingModule = await Test.createTestingModule({
       imports: [ConfigModule, DbModule, IdentityTestModule, CalendarModule],
     }).compile();
@@ -131,8 +127,6 @@ describe("Calendar (e2e) — events, recurrence rules and import", () => {
     });
 
     it("returns a recurring event that started long ago", async () => {
-      // The reason findAll is unfiltered: a series from last year is exactly what
-      // this month needs, and a WHERE on start_ms would hide it.
       await create({
         title: "Since 2024",
         start: new Date(2024, 0, 1, 9, 0).getTime(),
@@ -246,8 +240,6 @@ describe("Calendar (e2e) — events, recurrence rules and import", () => {
     });
 
     it("replaces a rule wholesale rather than merging it", async () => {
-      // The five rrule_* columns move together; patching a subset would leave a
-      // BYDAY from the old rule attached to the new one.
       const created = await create({
         title: "Weekly",
         start: START,

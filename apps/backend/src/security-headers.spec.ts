@@ -2,7 +2,6 @@ import type { NextFunction, Request, Response } from "express";
 
 import { EMBEDDER_POLICY, FRAME_EMBEDDER_POLICY, securityHeaders, securityHeadersFor } from "./security-headers";
 
-/** Run the middleware against a recording response. */
 function headersOf(middleware: ReturnType<typeof securityHeadersFor>): Record<string, string> {
   const set: Record<string, string> = {};
   const res = {
@@ -16,7 +15,6 @@ function headersOf(middleware: ReturnType<typeof securityHeadersFor>): Record<st
   return set;
 }
 
-/** The whole policy, directive by directive: a change to any one fails here. */
 const POLICY = [
   "default-src 'self'",
   "base-uri 'self'",

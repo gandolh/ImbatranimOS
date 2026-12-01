@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { BellOff, CheckCheck, Trash2, X } from "lucide-react";
-import { cn } from "../../../lib/cn";
-import { ScrollArea } from "../ui/ScrollArea";
+import { cn } from "@imbatranim/ui";
+import { ScrollArea } from "@imbatranim/ui";
 import { Toggle } from "@imbatranim/ui";
 import { openApp } from "../../intents/openApp";
 import { useNotificationStore, type NotificationItem } from "../../store/notificationStore";
@@ -34,8 +34,6 @@ function Row({ item, onOpen }: { item: NotificationItem; onOpen: () => void }) {
       }
     >
       <span className={cn("absolute inset-y-0 left-0 w-[3px]", levelStripeClass(item.level))} />
-      {/* The raising app's icon when it resolves (§23 promised it
-          on both surfaces and neither delivered); severity stays in the stripe. */}
       <NotificationIcon appId={item.appId} level={item.level} size={15} className="mt-0.5 shrink-0" />
       <div className="min-w-0 flex-1">
         <div className="text-on-surface text-control truncate font-semibold">{item.title}</div>
@@ -67,7 +65,6 @@ export function NotificationPanel({ onClose }: { onClose: () => void }) {
   const clearAll = useNotificationStore((s) => s.clearAll);
   const setDnd = useNotificationStore((s) => s.setDnd);
 
-  // Opening the panel means the user has seen the queue.
   useEffect(() => {
     markAllRead();
   }, [markAllRead]);

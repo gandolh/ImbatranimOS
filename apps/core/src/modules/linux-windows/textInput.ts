@@ -168,12 +168,10 @@ export type TextEditMessage = {
   preedit?: { text: string; cursor_begin: number; cursor_end: number };
 };
 
-/** Linux key codes the hidden input sends as keys. */
 const KEY_ENTER = 28;
 const KEY_BACKSPACE = 14;
 const KEY_DELETE = 111;
 
-/** Keys a soft keyboard sends without a physical code that still go as keys. */
 const SOFT_KEYS: Record<string, number> = {
   Enter: KEY_ENTER,
   Tab: 15,
@@ -278,7 +276,6 @@ export class TextInputBridge {
     this.composing = false;
     this.compText = "";
     this.sync();
-    // An app state held back while the word was composed.
     this.tryMirror();
   }
 
@@ -296,9 +293,6 @@ export class TextInputBridge {
   beforeInput(inputType: string): number | "drop" | null {
     if (inputType === "insertLineBreak" || inputType === "insertParagraph") return KEY_ENTER;
     if (inputType === "historyUndo" || inputType === "historyRedo") return "drop";
-    // A delete with nothing in the input to delete (an empty field, or an
-    // app that doesn't say its text), when the keyboard sends it without a
-    // key: the app's own key does it.
     if (inputType === "deleteContentBackward") return this.softKey("Backspace") ?? null;
     if (inputType === "deleteContentForward") return this.softKey("Delete") ?? null;
     return null;
@@ -351,8 +345,6 @@ export class TextInputBridge {
       const after = utf8Length(change.after);
       if (before || after) message.delete = { before, after };
       if (change.commit) message.commit = change.commit;
-      // A selection removed with nothing in its place: a commit would need
-      // text, so the app's own Backspace removes it, before the rest.
       else if (change.selected) this.key(KEY_BACKSPACE);
     }
     if (preedit) message.preedit = preedit;
@@ -360,12 +352,9 @@ export class TextInputBridge {
     this.sentPreedit = preedit?.text ?? "";
     this.lastEditAt = performance.now();
     if (change) {
-      // Where the app's cursor goes: after what it committed.
       const at = change.at + change.commit.length;
       this.model = { text: committed, start: at, end: at };
     }
-    // An app that doesn't say its text: keep the input empty, so the next
-    // Backspace on the keyboard comes as a key the app can act on.
     if (!this.composing && this.app?.text === null && el.value !== "") {
       el.value = "";
       this.model = { text: "", start: 0, end: 0 };
@@ -373,7 +362,6 @@ export class TextInputBridge {
   }
 }
 
-/** The app's text and selection, in string indices. */
 function mirrorOf(s: LinuxTextInput): Mirror {
   if (s.text === null) return { text: "", start: 0, end: 0 };
   const a = byteToIndex(s.text, Math.min(s.cursor, s.anchor));

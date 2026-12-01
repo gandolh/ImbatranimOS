@@ -1,20 +1,12 @@
 import { connect, type Socket } from "node:net";
 import { decodeMessage, encodeMessage, messageLength, MessageType, NO_REPLY_EXPECTED, type Message } from "./wire";
 
-/**
- * A client connection to a D-Bus bus over a Unix socket: EXTERNAL auth as
- * this process's uid, `Hello`, method calls with replies, method calls in
- * (answered by a handler) and signals out. Enough to own a well-known name
- * and serve one object; not a general binding.
- */
-
 export const BUS = {
   name: "org.freedesktop.DBus",
   path: "/org/freedesktop/DBus",
   interface: "org.freedesktop.DBus",
 } as const;
 
-/** What a method call handler answers: a reply, or an error by name. */
 export type HandlerResult = { signature?: string; body?: unknown[] } | { error: string; message: string };
 
 export type MethodHandler = (call: Message) => HandlerResult | undefined;
@@ -28,7 +20,6 @@ export class DbusError extends Error {
   }
 }
 
-/** How long a call waits for its reply. */
 const CALL_TIMEOUT_MS = 10_000;
 
 export class DbusConnection {
@@ -47,13 +38,8 @@ export class DbusConnection {
   private signalListeners: ((m: Message) => void)[] = [];
   private closeListeners: (() => void)[] = [];
   private closed = false;
-  /** The bus's name for this connection, after `Hello`. */
   uniqueName = "";
 
-  /**
-   * Connect to a bus at a Unix socket path and say `Hello`. `uid` is the
-   * one EXTERNAL authenticates as: this process's own.
-   */
   static async open(path: string, uid: number): Promise<DbusConnection> {
     const c = new DbusConnection();
     await c.connectAndAuth(path, uid);
@@ -101,7 +87,6 @@ export class DbusConnection {
         socket.off("error", fail);
         socket.on("error", () => this.shutdown());
         socket.on("close", () => this.shutdown());
-        // Anything after the OK line is already binary.
         const rest = Buffer.from(text.slice(line + 2), "latin1");
         if (rest.length) this.onData(rest);
         resolve();
@@ -109,12 +94,10 @@ export class DbusConnection {
     });
   }
 
-  /** Answer method calls addressed to this connection. */
   onMethodCall(handler: MethodHandler): void {
     this.handler = handler;
   }
 
-  /** Hear signals this connection receives (after an AddMatch for them). */
   onSignal(listener: (m: Message) => void): void {
     this.signalListeners.push(listener);
   }
@@ -139,7 +122,6 @@ export class DbusConnection {
     return serial;
   }
 
-  /** Call a method and wait for its reply; rejects with {@link DbusError}. */
   call(m: {
     destination: string;
     path: string;
@@ -165,7 +147,6 @@ export class DbusConnection {
     });
   }
 
-  /** Emit a signal to whoever listens. */
   signal(m: { path: string; interface: string; member: string; signature?: string; body?: unknown[] }): void {
     this.send({
       type: MessageType.Signal,
@@ -191,7 +172,6 @@ export class DbusConnection {
         this.dispatch(message);
       }
     } catch {
-      // A malformed message: the bus never sends one, so the stream is lost.
       this.close();
     }
   }

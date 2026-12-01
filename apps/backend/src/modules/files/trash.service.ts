@@ -5,46 +5,19 @@ import * as fs from "fs/promises";
 import { FilesService } from "./files.service";
 import { LogService } from "../logs/log.service";
 
-/** How many Trash items a listing reads between yields to the event loop. */
 const ITEMS_PER_TURN = 256;
-
-/**
- * Trash, following the freedesktop spec.
- *
- * The filesystem here is real, so the real spec is used rather than an
- * invented scheme: `~/.local/share/Trash/{files,info}`, one `<name>.trashinfo`
- * per entry recording where it came from and when it went. That means the bin
- * is intelligible from the Terminal too, which is on-soul for this project.
- *
- * Trashing is `rename`, never copy: same filesystem, so it is atomic and
- * instant regardless of how large the folder is, and cannot half-fail partway
- * through a big directory.
- *
- * Scope is the `home` root only. The `notes` root is a different directory
- * tree, so a cross-root rename would fail with EXDEV; `notes` keeps
- * confirm-then-permanent deletion.
- */
 
 export const TRASH_DIR = join(".local", "share", "Trash");
 
 export interface TrashEntry {
-  /** Name inside Trash/files — the handle for restore/delete. */
   id: string;
-  /** Original display name. */
   name: string;
-  /** Original path relative to the home root, from the .trashinfo. */
   originalPath: string;
   deletedAt: string;
   isDirectory: boolean;
   sizeBytes: number;
 }
 
-/**
- * Format a date as the freedesktop trash spec requires: local wall-clock
- * `YYYY-MM-DDThh:mm:ss`, with no milliseconds and no timezone/`Z` suffix.
- * `toISOString()` (UTC + ms + `Z`) violates the spec this service claims to
- * implement.
- */
 function formatTrashDate(d: Date): string {
   const p = (n: number) => String(n).padStart(2, "0");
   return (
@@ -77,13 +50,6 @@ export class TrashService {
     return { filesDir, infoDir };
   }
 
-  /**
-   * Reject an id that is anything other than a bare filename.
-   *
-   * The id comes from the client and is used to build a path inside the trash
-   * directories, so `..`, a separator, or a NUL would otherwise be a way out.
-   * `resolveSafe` is applied on top of this; both layers are deliberate.
-   */
   private assertPlainId(id: string): void {
     if (
       !id ||
@@ -115,15 +81,12 @@ export class TrashService {
   }
 
   async trash(virtualPath: string): Promise<{ id: string }> {
-    // No-follow resolve: a broken symlink, or one pointing out of the jail,
-    // must still be trashable — we move the link itself, never its target.
     const { rootDir, abs } = await this.files.resolveSafeNoFollow("home", virtualPath);
 
     const rel = relative(rootDir, abs);
     if (!rel || rel.startsWith("..")) {
       throw new BadRequestException("Cannot trash the home root");
     }
-    // Trashing the trash (or anything inside it) would recurse into itself.
     if (rel === TRASH_DIR || rel.startsWith(TRASH_DIR + sep)) {
       throw new BadRequestException("Cannot trash the Trash");
     }
@@ -137,8 +100,6 @@ export class TrashService {
     const { filesDir, infoDir } = await this.trashDirs();
     const id = await this.uniqueName(filesDir, basename(abs));
 
-    // Write the info file BEFORE moving: an entry in files/ with no info/ is
-    // unrestorable, whereas a stale info/ with no files/ is merely ignored.
     const info =
       `[Trash Info]\n` +
       `Path=${this.encodePath(rel.split(sep).join("/"))}\n` +
@@ -159,15 +120,13 @@ export class TrashService {
     const names = await fs.readdir(filesDir).catch(() => [] as string[]);
     const out: TrashEntry[] = [];
 
-    // Read synchronously, a batch at a time, as a folder listing is: an awaited read and lstat per item, one after
-    // another, took 341 ms for 2,000 items (2026-11-24).
     for (const [i, id] of names.entries()) {
       if (i > 0 && i % ITEMS_PER_TURN === 0) await new Promise<void>((done) => setImmediate(done));
       let raw: string;
       try {
         raw = readFileSync(join(infoDir, `${id}.trashinfo`), "utf8");
       } catch {
-        continue; // no info file — not restorable, so not listed
+        continue;
       }
       const pathLine = /^Path=(.*)$/m.exec(raw)?.[1] ?? "";
       const dateLine = /^DeletionDate=(.*)$/m.exec(raw)?.[1] ?? "";
@@ -212,10 +171,6 @@ export class TrashService {
       throw new BadRequestException("Corrupt trash entry");
     }
 
-    // The recorded path is UNTRUSTED: a hand-written .trashinfo could name
-    // `../../etc/passwd` or an absolute path, which would turn restore into a
-    // write-anywhere primitive. Put it through the same jail as any client
-    // path, and refuse anything that resolves outside the home root.
     const { rootDir, abs: target } = await this.files.resolveSafe("home", original);
     const rel = relative(rootDir, target);
     if (!rel || rel.startsWith("..")) {
@@ -229,7 +184,6 @@ export class TrashService {
       throw new NotFoundException("No such trash entry");
     }
 
-    // Never clobber something that has taken the original name since.
     let dest = target;
     let n = 1;
     for (;;) {
@@ -251,13 +205,7 @@ export class TrashService {
   async remove(id: string): Promise<void> {
     this.assertPlainId(id);
     const { infoDir } = await this.trashDirs();
-    // Read the original name BEFORE the info file goes: "you deleted
-    // Documents/taxes.pdf" is the sentence the log exists to be able to say,
-    // and an opaque trash id is not it. Best-effort — a missing info file is
-    // not a reason to refuse the delete.
     const original = await this.originalPathOf(infoDir, id);
-    // assertPlainId guarantees a bare filename, so this virtual path cannot
-    // escape; resolveSafe re-checks it anyway (lexical + symlink containment).
     const { abs } = await this.files.resolveSafe("home", [TRASH_DIR.split(sep).join("/"), "files", id].join("/"));
     await fs.rm(abs, { recursive: true, force: true });
     await fs.rm(join(infoDir, `${id}.trashinfo`), { force: true });
@@ -282,7 +230,6 @@ export class TrashService {
     return { removed: names.length };
   }
 
-  /** The path an item had before it was trashed, or null if unknowable. */
   private async originalPathOf(infoDir: string, id: string): Promise<string | null> {
     try {
       const raw = await fs.readFile(join(infoDir, `${id}.trashinfo`), "utf8");

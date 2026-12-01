@@ -1,14 +1,3 @@
-//! A session's sound: the PulseAudio server its Linux apps play to, and the
-//! mix of their streams, encoded as Opus for the tab.
-//!
-//! Each session listens on its own socket (`socket_path`), which the backend
-//! hands the session's apps as `PULSE_SERVER`. Linux apps play through
-//! libpulse, which only needs the protocol, so the host speaks it itself
-//! rather than running PulseAudio or PipeWire: either costs about 250 MB in
-//! the image. While a stream plays, the mix takes its samples in real time,
-//! 48 kHz stereo, and every 20 ms becomes one Opus packet. A frame of
-//! silence is not sent, and with nothing playing the clock stops.
-
 mod pulse;
 mod stream;
 
@@ -18,25 +7,13 @@ use std::time::{Duration, Instant};
 
 use stream::RATE;
 
-/// Samples per channel in one Opus frame: 20 ms at 48 kHz.
 pub const FRAME: usize = 960;
-/// How long after the mix takes a sample the tab plays it, about: half a
-/// frame waiting for the rest of it, the trip, and the tab's jitter buffer.
-/// Apps are told it as the sink's latency, so a video player shows each
-/// picture this much later, beside its sound.
 const LATENCY: Duration = Duration::from_millis(60);
-/// After a stall (the host was busy), at most this much is mixed at once.
 const MAX_CATCH_UP: u64 = RATE as u64 / 5;
-/// Apps connected to one session's sound at once.
 const MAX_CLIENTS: usize = 64;
-/// Opus at this rate is transparent for stereo music.
 const BITRATE: i32 = 128_000;
-/// Quieter than a 16-bit sample's last bit: silence.
 const SILENCE: f32 = 1.0 / 32768.0;
 
-/// Where a session's sound server listens:
-/// `$XDG_RUNTIME_DIR/imbatranim-sound/<session id>`, in a directory only the
-/// OS user can enter. The backend names the same path.
 pub fn socket_path(runtime_dir: &std::path::Path, session: &str) -> PathBuf {
     runtime_dir.join("imbatranim-sound").join(session)
 }
@@ -45,17 +22,11 @@ pub struct Sound {
     clients: HashMap<u32, pulse::Client>,
     next_client: u32,
     ctx: pulse::Context,
-    /// When mixing started and how many frames it has taken since. None
-    /// while nothing plays.
     clock: Option<(Instant, u64)>,
-    /// Mixed samples, interleaved stereo, short of a whole frame.
     pending: Vec<f32>,
     encoder: Option<opus::Encoder>,
-    /// The frame number of the next packet. Silent frames count too, so a
-    /// gap in the numbers tells the tab the sound paused.
     sequence: u32,
     frozen: bool,
-    /// Packet bodies waiting to go: the sequence number, then the Opus data.
     packets: Vec<Vec<u8>>,
 }
 
@@ -76,7 +47,6 @@ impl Default for Sound {
 }
 
 impl Sound {
-    /// A new app connection; None when the session has too many.
     pub fn connect(&mut self) -> Option<u32> {
         if self.clients.len() >= MAX_CLIENTS {
             return None;
@@ -91,7 +61,6 @@ impl Sound {
         self.clients.remove(&id);
     }
 
-    /// Bytes from an app. False when its connection should close.
     pub fn receive(&mut self, id: u32, bytes: &[u8]) -> bool {
         let Some(client) = self.clients.get_mut(&id) else {
             return false;
@@ -108,7 +77,6 @@ impl Sound {
         }
     }
 
-    /// What is waiting to be written to an app.
     pub fn output(&mut self, id: u32) -> Option<&mut Vec<u8>> {
         self.clients.get_mut(&id).map(|c| &mut c.out)
     }
@@ -117,8 +85,6 @@ impl Sound {
         self.clients.keys().copied().collect()
     }
 
-    /// Whether the mix needs its clock: a stream is playing, or the last
-    /// round's state has to wind down.
     pub fn wants_clock(&self) -> bool {
         self.clock.is_some() || (!self.frozen && self.any_active())
     }
@@ -127,8 +93,6 @@ impl Sound {
         self.clients.values().any(|c| c.streams.values().any(|s| s.active()))
     }
 
-    /// Under the cover screen the apps are frozen: the clock stops, and the
-    /// part of a frame not yet sent is dropped.
     pub fn set_frozen(&mut self, frozen: bool) {
         self.frozen = frozen;
         if frozen {
@@ -137,7 +101,6 @@ impl Sound {
         }
     }
 
-    /// Mix what is due by `now`.
     pub fn tick(&mut self, now: Instant) {
         if self.frozen || !self.any_active() {
             if self.clock.is_some() {
@@ -168,8 +131,6 @@ impl Sound {
         }
     }
 
-    /// Nothing plays any more: send what was mixed, padded to a frame, and
-    /// mark the break in the sequence.
     fn stop_clock(&mut self) {
         self.clock = None;
         if !self.pending.is_empty() {
@@ -217,7 +178,6 @@ impl Sound {
         self.encoder.as_mut()
     }
 
-    /// The packets mixed since the last call, oldest first.
     pub fn take_packets(&mut self) -> Vec<Vec<u8>> {
         std::mem::take(&mut self.packets)
     }
@@ -237,8 +197,6 @@ mod tests {
         bytes
     }
 
-    /// An app that connected and opened one corked stream of 48 kHz stereo
-    /// 16-bit samples; the stream's channel is 0.
     fn sound_with_stream() -> (Sound, u32) {
         let mut sound = Sound::default();
         let id = sound.connect().unwrap();
@@ -284,7 +242,6 @@ mod tests {
     #[test]
     fn sound_is_mixed_in_real_time_into_numbered_opus_packets() {
         let (mut sound, id) = sound_with_stream();
-        // 100 ms of a loud square wave.
         let tone: Vec<i16> = (0..4800).flat_map(|i| if i / 24 % 2 == 0 { [8000, 8000] } else { [-8000, -8000] }).collect();
         write(&mut sound, id, &tone);
         uncork(&mut sound, id);
@@ -298,7 +255,6 @@ mod tests {
         let seqs: Vec<u32> = packets.iter().map(|p| u32::from_le_bytes(p[..4].try_into().unwrap())).collect();
         assert_eq!(seqs, vec![0, 1]);
         assert!(packets.iter().all(|p| p.len() > 4));
-        // The decoder agrees it is 20 ms of stereo.
         let mut decoder = opus::Decoder::new(RATE, opus::Channels::Stereo).unwrap();
         let mut pcm = vec![0f32; FRAME * 2];
         assert_eq!(decoder.decode_float(&packets[0][4..], &mut pcm, false).unwrap(), FRAME);
@@ -342,8 +298,6 @@ mod tests {
         let t0 = Instant::now();
         sound.tick(t0);
         sound.tick(t0 + Duration::from_millis(20));
-        // The stream ran dry after 40 ms of data: the clock stops and the
-        // part of a frame left goes out padded.
         sound.tick(t0 + Duration::from_millis(50));
         sound.tick(t0 + Duration::from_millis(60));
         write(&mut sound, id, &vec![4000i16; 2 * 960]);

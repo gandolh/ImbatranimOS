@@ -16,7 +16,7 @@ function event(over: Partial<CalendarEvent> = {}): CalendarEvent {
   return {
     id: 1,
     title: "Standup",
-    start: at("2026-07-06T09:00"), // a Monday
+    start: at("2026-07-06T09:00"),
     end: at("2026-07-06T09:30"),
     allDay: false,
     recurrence: null,
@@ -31,7 +31,6 @@ const rule = (over: Partial<RecurrenceRule> = {}): RecurrenceRule => ({
   ...over,
 });
 
-/** The dates an expansion produced, for compact assertions. */
 const dates = (event: CalendarEvent, from: string, to: string): string[] =>
   expandOccurrences(event, at(from), at(to)).map((o) => o.occurrenceDate);
 
@@ -48,8 +47,6 @@ describe("a one-off event", () => {
   });
 
   it("overlaps rather than being contained — a multi-day event that began earlier counts", () => {
-    // The bug the views had: filtering on the start day alone made a three-day
-    // event visible only on its first day.
     const e = event({ start: at("2026-06-29T00:00"), end: at("2026-07-02T23:59"), allDay: true });
     expect(dates(e, "2026-07-01T00:00", "2026-08-01T00:00")).toEqual(["2026-06-29"]);
   });
@@ -94,7 +91,6 @@ describe("daily", () => {
 
 describe("weekly by weekday", () => {
   it("crosses a month boundary correctly", () => {
-    // Mon/Wed/Fri from Mon 2026-07-06 into August.
     const e = event({ recurrence: rule({ byWeekday: [1, 3, 5] }) });
     expect(dates(e, "2026-07-27T00:00", "2026-08-08T00:00")).toEqual([
       "2026-07-27",
@@ -107,7 +103,6 @@ describe("weekly by weekday", () => {
   });
 
   it("never emits an instance before the series starts", () => {
-    // The start is a Wednesday; Monday of that same week must not appear.
     const e = event({
       start: at("2026-07-08T09:00"),
       end: at("2026-07-08T09:30"),
@@ -139,8 +134,6 @@ describe("weekly by weekday", () => {
 
 describe("monthly by date", () => {
   it("skips a month that is too short rather than sliding the date", () => {
-    // The 31st, monthly, from January: February, April, June, September and
-    // November have no 31st and produce nothing at all.
     const e = event({
       start: at("2026-01-31T10:00"),
       end: at("2026-01-31T11:00"),
@@ -150,12 +143,6 @@ describe("monthly by date", () => {
   });
 
   it("a month too short to hold the date does not consume a count", () => {
-    // Four occurrences of "the 31st" from January is Jan, Mar, May, Jul. February
-    // generates nothing at all, so there is nothing for the count to count —
-    // which is the opposite of an *exception*, where the instance exists and is
-    // then removed (see the exceptions block below). The two look similar and are
-    // not: one is "no instance was ever generated", the other is "this generated
-    // instance was struck out".
     const e = event({
       start: at("2026-01-31T10:00"),
       end: at("2026-01-31T11:00"),
@@ -208,7 +195,6 @@ describe("termination", () => {
   it("stops after `count` occurrences of the series, not of the window", () => {
     const e = event({ recurrence: rule({ freq: "daily", count: 3 }) });
     expect(dates(e, "2026-07-06T00:00", "2026-08-01T00:00")).toEqual(["2026-07-06", "2026-07-07", "2026-07-08"]);
-    // Asking only for the tail of the window still knows the series has ended.
     expect(dates(e, "2026-07-08T00:00", "2026-08-01T00:00")).toEqual(["2026-07-08"]);
   });
 
@@ -229,11 +215,7 @@ describe("termination", () => {
   });
 
   it("still expands an old no-end rule into the current window (T1-5)", () => {
-    // A daily rule that started ~800 days before the visible range would, with an
-    // index-based cap, exhaust MAX_OCCURRENCES on occurrences BEFORE the window and
-    // yield nothing at all. It must produce the full current month instead.
     const start = at("2024-05-01T09:00");
-    // 2024-05-01 is >800 days before the 2026-08 window below.
     const e = event({ start, end: start + 30 * 60_000, recurrence: rule({ freq: "daily" }) });
     const monthStart = "2026-08-01T00:00";
     const monthEnd = "2026-09-01T00:00";
@@ -256,9 +238,6 @@ describe("exceptions", () => {
   });
 
   it("does not renumber the occurrences after it", () => {
-    // Deleting the third of a series must not promote the fourth into being the
-    // third — that is why an exception is keyed by date, and why a skipped
-    // instance still consumes its index.
     const e = event({ recurrence: rule({ freq: "daily" }), exceptions: ["2026-07-08"] });
     const out = expandOccurrences(e, at("2026-07-06"), at("2026-07-11"));
     expect(out.map((o) => o.index)).toEqual([0, 1, 3, 4]);

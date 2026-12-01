@@ -1,12 +1,6 @@
 import type { SystemHttp } from "@imbatranim/ui";
 import type { CalendarEvent, CalendarEventInput } from "../types";
 
-/**
- * The app's own backend module, reached through the injected handle.
- * Plain functions take the capability as their first argument; only hooks may
- * call `useSystem()`, and these are not hooks.
- */
-
 export async function fetchEvents(http: SystemHttp): Promise<CalendarEvent[]> {
   const res = await http.get<CalendarEvent[]>("/calendar/events");
   return res.data;
@@ -32,10 +26,6 @@ export async function deleteEvent(http: SystemHttp, id: number): Promise<void> {
 
 export type ImportResponse = { imported: number; skipped: "not-empty" | null };
 
-/**
- * Bulk insert. `onlyIfEmpty` is the one-time localStorage hand-over; without it
- * this is an ICS import appending to whatever is already there.
- */
 export async function importEvents(
   http: SystemHttp,
   events: CalendarEventInput[],

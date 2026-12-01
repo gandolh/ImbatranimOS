@@ -28,19 +28,6 @@ import { PtyModule } from "../src/modules/pty/pty.module";
 import { securityHeaders } from "../src/security-headers";
 import { UpgradeRoutesModule } from "../src/upgrade-routes";
 
-/**
- * Checking an app from a URL end to end, against a real git repository on
- * disk (`file://`, allowed by the test-only flag): the URL resolves to a
- * commit, the clone is measured before its checkout, the manifest is read,
- * and the clone is held for the owner's answer. Installing, trusting and
- * building are `marketplace-url-native.e2e-spec.ts`'s.
- *
- * Also what is left of the retired prebuilt path: a version 1 manifest is
- * refused at the check, the sandbox's routes are gone, and a sandboxed row
- * still in the database lists as no longer supported, runs nothing and
- * uninstalls. The desktop's own headers and CORS are mounted as `main.ts`
- * mounts them.
- */
 const DESKTOP = "http://localhost:5173";
 const PASSWORD = "correct horse battery";
 
@@ -58,7 +45,6 @@ function git(cwd: string, ...args: string[]): string {
   }).trim();
 }
 
-/** A version 2 manifest: an app built from source. The check never builds it. */
 function manifest(extra: Record<string, unknown> = {}) {
   return JSON.stringify({
     schemaVersion: 2,
@@ -73,7 +59,6 @@ function manifest(extra: Record<string, unknown> = {}) {
   });
 }
 
-/** A prebuilt app's manifest, as the retired path read it. */
 const OLD_MANIFEST = {
   schemaVersion: 1,
   name: "Old",
@@ -84,10 +69,6 @@ const OLD_MANIFEST = {
   minSystemVersion: 2,
 };
 
-/**
- * A repository holding an app at apps/hello and a prebuilt (version 1) one
- * at apps/old, with its built module committed as that path wanted.
- */
 function makeRepo(dir: string): string {
   const hello = join(dir, "apps", "hello");
   mkdirSync(hello, { recursive: true });
@@ -103,10 +84,6 @@ function makeRepo(dir: string): string {
   return git(dir, "rev-parse", "HEAD");
 }
 
-/**
- * A repository holding one app at apps/<name>, with a valid manifest plus
- * `files` (path inside the app → content), committed on main.
- */
 function makeAppRepo(dir: string, name: string, files: Record<string, string | Buffer>): string {
   const appDir = join(dir, "apps", name);
   mkdirSync(appDir, { recursive: true });
@@ -146,7 +123,6 @@ function wsStatus(url: string, headers: Record<string, string>): Promise<number>
   });
 }
 
-/** The desktop's own policy, which every route answers with. */
 function expectDesktopHeaders(headers: IncomingHttpHeaders | Record<string, string>) {
   const csp = String(headers["content-security-policy"]);
   expect(csp).toMatch(/^default-src 'self'; /);
@@ -201,7 +177,6 @@ describe("apps from a URL: the check, and the retired prebuilt path (e2e)", () =
 
   beforeAll(async () => {
     work = mkdtempSync(join(tmpdir(), "imb-marketplace-url-"));
-    // Uninstalling removes apps' cache folders from the home: this one.
     prevFilesRoot = process.env.FILES_ROOT;
     process.env.FILES_ROOT = join(work, "home");
     repo = join(work, "repo");
@@ -210,7 +185,6 @@ describe("apps from a URL: the check, and the retired prebuilt path (e2e)", () =
     helloUrl = `file://${repo}#main/apps/hello`;
     id = deriveAppId(`file://${repo}`, "apps/hello");
 
-    // One catalog app, never installed: it lists as native.
     const catalog = join(work, "catalog");
     mkdirSync(catalog);
     writeFileSync(
@@ -255,7 +229,6 @@ describe("apps from a URL: the check, and the retired prebuilt path (e2e)", () =
     app = moduleRef.createNestApplication<INestApplication<Server>>({
       logger: false,
     });
-    // As main.ts: the desktop's headers on everything, then CORS.
     app.use(securityHeaders);
     app.setGlobalPrefix("api");
     app.enableCors({ origin: DESKTOP, credentials: true });
@@ -290,11 +263,6 @@ describe("apps from a URL: the check, and the retired prebuilt path (e2e)", () =
   const builds = (appId: string) =>
     existsSync(appsDir) ? readdirSync(appsDir).filter((n) => n.startsWith(`${appId}@`)) : [];
 
-  /**
-   * Run `work` with the clone limits set to `limits`, and say which of the
-   * fetch's steps ran (by label): a check refused before its checkout never
-   * runs "Checking out", so it never writes a working tree.
-   */
   const withLimits = async (
     limits: Partial<MarketplaceUrlApps["cloneLimits"]>,
     work: () => Promise<void>,
@@ -380,7 +348,6 @@ describe("apps from a URL: the check, and the retired prebuilt path (e2e)", () =
     });
     expect(checked.current).toBeNull();
     expect(builds(id)).toHaveLength(1);
-    // An unverified app is not installed without the owner's trust.
     await http
       .post("/api/marketplace/url/install")
       .set("Cookie", cookie)
@@ -401,8 +368,6 @@ describe("apps from a URL: the check, and the retired prebuilt path (e2e)", () =
     });
 
     it("refuses identical blobs that would expand past the limit, and writes no working tree", async () => {
-      // 24 copies of one 128 KB blob of zeros: a pack of a few hundred bytes,
-      // a 3 MB checkout.
       const dir = join(work, "zeros");
       const zeros = Buffer.alloc(128 * 1024);
       const files: Record<string, Buffer> = {};
@@ -451,8 +416,6 @@ describe("apps from a URL: the check, and the retired prebuilt path (e2e)", () =
     }, 30_000);
 
     it("checks files out byte for byte, so the repository's .gitattributes cannot grow them past what was measured", async () => {
-      // `ident` turns each 4-byte $Id$ into 47 bytes: 200 KB committed
-      // would be 1.9 MB on disk, past the 1 MB limit, had it applied.
       const dir = join(work, "ident");
       const ids = "$Id$\n".repeat(40_000);
       const url = makeAppRepo(dir, "ident", {
@@ -514,7 +477,6 @@ describe("apps from a URL: the check, and the retired prebuilt path (e2e)", () =
     };
 
     beforeAll(() => {
-      // main moves on, so the first commit is no longer its tip.
       writeFileSync(join(repo, "apps", "hello", "build.js"), "// v2\n");
       git(repo, "commit", "-qam", "v2");
     });
@@ -528,8 +490,6 @@ describe("apps from a URL: the check, and the retired prebuilt path (e2e)", () =
       const old = await inspect(`file://${repo}#${commit}/apps/hello`).expect(400);
       expect(message(old)).toBe(notATip());
 
-      // What GitHub does with a fork's commit: fetchable through the parent,
-      // named there only by refs/pull/<n>/head, on no branch or tag.
       const fork = git(repo, "commit-tree", "HEAD^{tree}", "-p", "HEAD", "-m", "a fork's commit");
       git(repo, "update-ref", "refs/pull/1/head", fork);
       const forked = await inspect(`file://${repo}#${fork}/apps/hello`).expect(400);
@@ -540,7 +500,6 @@ describe("apps from a URL: the check, and the retired prebuilt path (e2e)", () =
     it("checks an annotated tag's commit", async () => {
       git(repo, "tag", "-a", "v1", "-m", "v1", commit);
       await checkCommit(commit);
-      // The tag object's own id is not a commit to install.
       const tagObject = git(repo, "rev-parse", "v1");
       expect(tagObject).not.toBe(commit);
       const res = await inspect(`file://${repo}#${tagObject}/apps/hello`).expect(400);
@@ -576,7 +535,6 @@ describe("apps from a URL: the check, and the retired prebuilt path (e2e)", () =
       const checked = await inspect(helloUrl).expect(200);
       expectDesktopHeaders(checked.headers);
       await cancel((checked.body as Inspected).pending);
-      // A 404 the router answers has them too.
       expectDesktopHeaders((await rawGet(port, "/api/marketplace/nope")).headers);
     }, 30_000);
   });
@@ -593,7 +551,6 @@ describe("apps from a URL: the check, and the retired prebuilt path (e2e)", () =
     });
 
     beforeAll(() => {
-      // As the retired install wrote it: the row, and the clone it served.
       const dist = join(appsDir, `${oldId()}@${buildId()}`, "apps", "old", "dist");
       mkdirSync(dist, { recursive: true });
       writeFileSync(join(dist, "old.mjs"), "export function mount() {}\n");
@@ -652,8 +609,6 @@ describe("apps from a URL: the check, and the retired prebuilt path (e2e)", () =
       expect(
         await wsStatus(`ws://127.0.0.1:${port}/api/marketplace/apps/${x}/server/play`, { cookie, origin: DESKTOP }),
       ).toBe(404);
-      // Without a session the upgrade is refused before the app is looked
-      // at: what is installed is nobody's business before sign-in.
       expect(await wsStatus(`ws://127.0.0.1:${port}/api/marketplace/apps/${x}/server/play`, { origin: DESKTOP })).toBe(
         401,
       );

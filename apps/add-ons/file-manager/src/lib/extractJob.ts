@@ -2,24 +2,15 @@ import type { SystemHttp } from "@imbatranim/ui";
 import { fetchJob, startExtractJob } from "../api/archiveApi";
 import type { ExtractResult } from "../types";
 
-/** How often a running extraction is polled: live enough to feel it, cheap enough to leave on. */
 export const POLL_MS = 400;
 
 export type ExtractRequest = {
   root: string;
   path: string;
   dest?: string;
-  /** Archive entry names; absent means the whole archive. */
   entries?: string[];
 };
 
-/**
- * Run one extraction as a polled job and resolve with its result.
- *
- * A plain function, not a hook: the loop must keep going after the Files
- * window that started it is closed, so the caller can still raise the
- * notification. A failed job rejects with the backend's message.
- */
 export async function runExtractJob(
   http: SystemHttp,
   req: ExtractRequest,

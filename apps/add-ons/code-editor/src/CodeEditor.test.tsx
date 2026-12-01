@@ -4,13 +4,6 @@ import { act, useEffect } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { FileConflictError, resetOpenedFilesForTest, SystemProvider, type SystemHandle } from "@imbatranim/ui";
 
-/**
- * A save over a file that changed on disk since it was opened asks
- * Overwrite / Reload from disk / Cancel instead of destroying the change.
- *
- * Monaco cannot run in jsdom, so `@monaco-editor/react` is replaced by a fake
- * that mounts an editor and models with just the members the app calls.
- */
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 Element.prototype.getAnimations ??= () => [];
 
@@ -37,7 +30,6 @@ class FakeModel {
     this.edit(ops[0].text);
     return null;
   }
-  /** What a keystroke does: new text, a new version, a change event. */
   edit(text: string) {
     this.value = text;
     this.alt++;
@@ -53,7 +45,6 @@ class FakeModel {
 const models: FakeModel[] = [];
 
 vi.mock("./monacoSetup", () => ({}));
-// The OS theme is defined through the real Monaco, which can't load here.
 vi.mock("./lib/useOsMonacoTheme", () => ({ useOsMonacoTheme: () => "vs" }));
 vi.mock("@monaco-editor/react", () => ({
   default: function FakeEditor({ onMount }: { onMount: (e: unknown, m: unknown) => void }) {
@@ -160,7 +151,6 @@ async function click(text: string) {
   await settle();
 }
 
-/** The conflict question is up (a closing dialog lingers for its exit animation). */
 const dialogOpen = () =>
   [...document.querySelectorAll('[role="dialog"]:not([data-closed])')].some((d) =>
     d.textContent!.includes("changed on disk since you opened it"),

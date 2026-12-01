@@ -7,23 +7,12 @@ import { resumeKey } from "../lib/resume";
 type PlaylistProps = {
   tracks: Track[];
   activePath: string | null;
-  /** Probed durations by path; absent until the probe reaches that track. */
   durations: Record<string, number>;
-  /** Remembered positions, `root:path` → seconds. */
   resume: Record<string, number>;
   root: string;
   onSelect: (path: string) => void;
 };
 
-/**
- * The folder queue — sibling media files, name-sorted, click to switch.
- *
- * Two columns beyond the name, both from information the app already has: the duration
- * (probed lazily, see `useTrackDurations`) and a marker for a file with a remembered
- * position. Without the duration a queue is a list of filenames, which is what the brief
- * objected to; without the resume marker there is no way to see which of twelve episodes
- * you are part-way through.
- */
 export function Playlist({ tracks, activePath, durations, resume, root, onSelect }: PlaylistProps) {
   return (
     <div className="border-outline-variant bg-surface-container-low flex h-full w-52 shrink-0 flex-col border-l">

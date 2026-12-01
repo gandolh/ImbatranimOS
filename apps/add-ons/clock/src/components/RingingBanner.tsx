@@ -4,14 +4,6 @@ import { SNOOZE_LABEL, snoozePatch } from "../alarmSchedule";
 import { useClockStore } from "../clockStore";
 import { usePatchAlarmMutation } from "../queries/clockQueries";
 
-/**
- * The only place Snooze can live.
- *
- * `notify()` raises a toast, and a toast has no buttons — so a snooze offered
- * only from the notification centre would be a snooze the user cannot press.
- * This banner sits above the tab strip instead, visible whichever tab is open,
- * for exactly as long as an alarm is unacknowledged.
- */
 export function RingingBanner() {
   const ringing = useClockStore((s) => s.ringing);
   const clearRinging = useClockStore((s) => s.clearRinging);

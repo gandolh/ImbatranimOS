@@ -4,20 +4,8 @@ import { join } from "path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ACCENT_PRESETS, MODE_PREFERENCES, resolveMode, type Mode, type ThemeId } from "./shared/store/appearanceStore";
 
-/**
- * WCAG contrast over the theme values: the token blocks in index.css and the
- * accent presets. Apricot's pastels only pass with dark text on them, so the
- * strong accent (text, rings, borders, primary actions) and the soft one
- * (selected things) are held apart here, in both modes (decisions-themes.md).
- */
-
 const indexCss = readFileSync(join(__dirname, "index.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
 
-/**
- * The `--k-*` colours of the block whose selector list names `theme` and
- * `mode`. A token set to another one (`--k-desk: var(--k-surface-container)`)
- * resolves to that one's colour in the same block.
- */
 function tokens(theme: ThemeId, mode: Mode): Record<string, string> {
   const selector = `[data-os-theme="${theme}"][data-theme="${mode}"]`;
   const block = [...indexCss.matchAll(/([^{}]+)\{([^{}]*)\}/g)].find(([, sel]) =>
@@ -55,7 +43,6 @@ const SURFACES = [
   "surface-container-highest",
 ];
 
-/** Where the strong accent is read as text: every surface a window or menu sits on. */
 const ACCENT_TEXT_SURFACES = [
   "surface",
   "surface-container-lowest",
@@ -116,7 +103,6 @@ describe("Apricot", () => {
   }
 });
 
-/** The hue of a colour, in degrees. */
 function hue(hex: string): number {
   const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
   const max = Math.max(r, g, b);
@@ -126,14 +112,9 @@ function hue(hex: string): number {
   return (h * 60 + 360) % 360;
 }
 
-/** A ring or an edge needs 3:1 against what is around it. */
 const RING = 3;
 
 describe("Classic", () => {
-  // One fill in every slot, a value per mode. Light keeps the fills with white
-  // on them; dark lifts each hue to read as text and as a ring on every dark
-  // surface up to surface-container-high (2026-11-19: crimson was 2.67:1 on
-  // high, cobalt 2.9:1 on surface-container).
   const dark = tokens("classic", "dark");
 
   for (const preset of ACCENT_PRESETS.classic) {
@@ -163,12 +144,6 @@ describe("Classic", () => {
   }
 });
 
-/**
- * The pairs the 2026-11-13 redesign added, in all four combinations: the error
- * pairs, a control's edge where controls sit, the selected state (the soft
- * pair, edged by the strong accent) for every preset, and imbatranim-apps'
- * desk against the panels around it. Large text and edges need 3:1.
- */
 const EDGE = 3;
 const THEMES: ThemeId[] = ["apricot", "classic"];
 
@@ -187,11 +162,6 @@ describe("every theme and mode", () => {
         });
 
         it("draws a control's edge at 3:1 on the foot band, a field, a checkbox and a window", () => {
-          // Start's foot band and every band are surface-container; a field,
-          // and the kit Checkbox's empty box, are surface-container-lowest; a
-          // window or dialog body is surface-container-low. The Checkbox draws
-          // its box in outline, which in Classic dark was outline-variant at
-          // 1.3:1 (2026-11-12).
           for (const s of ["surface-container", "surface-container-lowest", "surface-container-low"]) {
             expect(contrast(k.outline, k[s]), `outline on ${s}`).toBeGreaterThanOrEqual(EDGE);
           }
@@ -201,10 +171,6 @@ describe("every theme and mode", () => {
           it(`${preset.name}: a selected thing reads, and its edge shows on the panels`, () => {
             const a = preset[mode];
             expect(contrast(a.softOn, a.soft), "softOn on soft").toBeGreaterThanOrEqual(AA);
-            // The chosen chip's edge is the strong accent: deep in light, the
-            // pastel in dark (Apricot) or the lifted fill (Classic). Start and
-            // every window are surface-container-low; an unselected Mode or
-            // Accent option is surface-container.
             for (const s of ["surface-container-low", "surface-container"]) {
               expect(contrast(a.strong, k[s]), `edge on ${s}`).toBeGreaterThanOrEqual(EDGE);
             }

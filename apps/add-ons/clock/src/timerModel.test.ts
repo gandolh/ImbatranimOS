@@ -35,8 +35,6 @@ describe("remaining time comes from timestamps, never from tick counting", () =>
     const running = start(createTimer("a", "", 300_000), T0);
     expect(running.endAt).toBe(T0 + 300_000);
     expect(remainingMs(running, T0)).toBe(300_000);
-    // The tab was throttled and no interval fired for two minutes: the value is
-    // still exact, because nothing counted the ticks.
     expect(remainingMs(running, T0 + 120_000)).toBe(180_000);
     expect(remainingMs(running, T0 + 299_000)).toBe(1_000);
   });
@@ -47,21 +45,16 @@ describe("remaining time comes from timestamps, never from tick counting", () =>
   });
 
   it("never reports more time left than the timer is long", () => {
-    // A caller whose `now` predates the start would otherwise compute a
-    // remaining time above the duration — measured as a 6-second timer flashing
-    // 00:08 for 263ms after Start.
     const running = start(createTimer("a", "", 6_000), T0);
     expect(remainingMs(running, T0 - 2_000)).toBe(6_000);
   });
 
   it("survives pause/resume with no drift", () => {
-    // 5:00 timer, run 60s, pause for an hour, resume, run 30s more.
     let t = start(createTimer("a", "", 300_000), T0);
     t = pause(t, T0 + 60_000);
     expect(t.running).toBe(false);
     expect(t.endAt).toBeNull();
     expect(remainingMs(t, T0 + 60_000)).toBe(240_000);
-    // Paused time does not count, no matter how long it lasts.
     expect(remainingMs(t, T0 + 3_660_000)).toBe(240_000);
 
     const resumedAt = T0 + 3_660_000;
@@ -69,7 +62,6 @@ describe("remaining time comes from timestamps, never from tick counting", () =>
     expect(t.endAt).toBe(resumedAt + 240_000);
     expect(remainingMs(t, resumedAt + 30_000)).toBe(210_000);
 
-    // Total elapsed running time is exactly 90s, whatever the wall clock did.
     expect(remainingMs(t, resumedAt + 30_000)).toBe(300_000 - 90_000);
   });
 
@@ -97,8 +89,6 @@ describe("due detection", () => {
   });
 
   it("shows 00:01 right up to the moment it fires", () => {
-    // The countdown/off-by-one pairing: while not yet due, the display must not
-    // read 00:00.
     const running = start(createTimer("a", "", 5_000), T0);
     expect(formatClockDuration(remainingMs(running, T0 + 4_600))).toBe("00:01");
     expect(isDue(running, T0 + 4_600)).toBe(false);

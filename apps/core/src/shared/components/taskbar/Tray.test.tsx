@@ -23,12 +23,6 @@ import { readTrayStats } from "./trayStats";
 import { useSoundStore } from "../../store/soundStore";
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-/**
- * The tray draws CPU and memory only from a real stats answer. Anything else
- * (a wrong API base's HTML, an empty object, a failed request) leaves the
- * tray drawn without them, instead of throwing and blanking the desktop.
- */
-
 const GB = 1024 ** 3;
 const STATS = {
   cpu: { percent: 12.4, cores: 4 },
@@ -54,7 +48,6 @@ async function renderTray() {
       </QueryClientProvider>,
     );
   });
-  // Let the query settle (resolve or reject) and React draw the result.
   await act(async () => {
     await new Promise((r) => setTimeout(r, 0));
   });
@@ -93,7 +86,6 @@ describe("Tray", () => {
     get.mockResolvedValue({ data: body });
     await renderTray();
     expect(loadText()).toBeNull();
-    // The rest of the tray is still there.
     expect(container.querySelector('[aria-label="Notifications"]')).not.toBeNull();
     expect(notify).not.toHaveBeenCalled();
   });

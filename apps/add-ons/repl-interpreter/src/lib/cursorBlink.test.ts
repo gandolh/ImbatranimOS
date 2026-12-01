@@ -1,10 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { BLINK_TIMEOUT_MS, blinkWhileActive } from "./cursorBlink";
 
-/** A terminal with only what the blink reads: its options, its input and its textarea. */
 function fakeTerminal() {
   const listeners: ((data: string) => void)[] = [];
-  // Only focus events are listened for, so an EventTarget stands in for the textarea (these tests run in node).
   const textarea = new EventTarget();
   const term = {
     options: { cursorBlink: true },

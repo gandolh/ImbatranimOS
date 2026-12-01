@@ -2,13 +2,6 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import * as vm from "node:vm";
 
-/*
- * The proxy origin's service worker (static/sw.js), run in a vm with a
- * stand-in Scramjet whose `fetch` answers what each test says. Only the
- * embedder policy is under test here: what a proxied document, frame or
- * worker is answered with, since the isolated desktop frames them all.
- */
-
 const SOURCE = readFileSync(join(__dirname, "static", "sw.js"), "utf8");
 
 interface FakeRequest {
@@ -53,7 +46,6 @@ function loadWorker(answer: (request: FakeRequest) => Response) {
   });
   vm.runInContext(SOURCE, context);
 
-  // A host page hands the jar over, so proxied requests don't wait for it.
   for (const listener of listeners.get("message") ?? []) {
     listener({
       data: { imb: "jar-load", jar: "{}" },

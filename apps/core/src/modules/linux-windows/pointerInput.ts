@@ -15,7 +15,6 @@ export function wheelMessage(e: WheelEvent): {
   const legacy = e as WheelEvent & { wheelDeltaX?: number; wheelDeltaY?: number };
   const notches = (d: number | undefined) => d !== undefined && d !== 0 && d % 120 === 0;
   if (e.deltaMode === WheelEvent.DOM_DELTA_PIXEL && (notches(legacy.wheelDeltaY) || notches(legacy.wheelDeltaX))) {
-    // A mouse wheel: whole notches of 120.
     const v120x = -(legacy.wheelDeltaX ?? 0) || 0;
     const v120y = -(legacy.wheelDeltaY ?? 0) || 0;
     return {
@@ -27,7 +26,6 @@ export function wheelMessage(e: WheelEvent): {
     };
   }
   if (e.deltaMode === WheelEvent.DOM_DELTA_LINE) {
-    // Lines, three to a notch.
     return {
       dx: e.deltaX * (WHEEL_NOTCH_VALUE / 3),
       dy: e.deltaY * (WHEEL_NOTCH_VALUE / 3),
@@ -36,7 +34,6 @@ export function wheelMessage(e: WheelEvent): {
       wheel: true,
     };
   }
-  // A touchpad: smooth pixels.
   return { dx: e.deltaX, dy: e.deltaY, v120x: 0, v120y: 0, wheel: false };
 }
 

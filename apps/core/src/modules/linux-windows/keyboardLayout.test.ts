@@ -4,12 +4,6 @@ import { useLinuxAppsPrefs } from "./keyboardLayout";
 import { LinuxWindowsConnection } from "./connection";
 import { prefsStorage } from "../../lib/prefs";
 
-/**
- * The keyboard layout for Linux apps: a preference that round-trips through
- * its dotfile, and reaches the host when the socket opens and whenever it
- * changes.
- */
-
 class FakeSocket {
   static last: FakeSocket | null = null;
   static OPEN = 1;
@@ -44,7 +38,6 @@ describe("the keyboard layout preference", () => {
     useLinuxAppsPrefs.getState().setKeyboardLayout("ro");
     const saved = prefsStorage.getItem(KEY) as string;
     expect(JSON.parse(saved).state.keyboardLayout).toBe("ro");
-    // A fresh read (another browser signing in) gets it back.
     useLinuxAppsPrefs.setState({ keyboardLayout: "us" });
     prefsStorage.setItem(KEY, saved);
     await useLinuxAppsPrefs.persist.rehydrate();
@@ -70,7 +63,6 @@ describe("sending it to the host", () => {
     expect(layouts()).toEqual(["ro"]);
     useLinuxAppsPrefs.getState().setKeyboardLayout("us");
     expect(layouts()).toEqual(["ro", "us"]);
-    // Setting the same layout again says nothing.
     useLinuxAppsPrefs.getState().setKeyboardLayout("us");
     expect(layouts()).toEqual(["ro", "us"]);
     connection.stop();

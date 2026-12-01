@@ -2,7 +2,7 @@ import React, { useRef, useCallback, useEffect, useLayoutEffect, useState } from
 import { m, AnimatePresence, useReducedMotion } from "framer-motion";
 import { createPortal } from "react-dom";
 import { Minus, Square, X, Copy } from "lucide-react";
-import { cn } from "../../../lib/cn";
+import { cn } from "@imbatranim/ui";
 import { APP_REGISTRY } from "../../registry/registry";
 import { useRegistryVersion } from "../../registry/marketplace";
 import {
@@ -18,7 +18,6 @@ import { forgetWindowFocus, rememberWindowFocus } from "./focusIntoWindow";
 
 type ResizeDirection = "n" | "s" | "e" | "w" | "ne" | "nw" | "se" | "sw";
 
-/** How far a press on the title bar moves before it is a drag, in CSS pixels (use-gesture's tap filter). */
 const DRAG_THRESHOLD = 3;
 
 type WindowProps = {
@@ -55,8 +54,6 @@ function ResizeHandle({ direction, instanceId, minSize }: ResizeHandleProps) {
   const updatePosition = useWindowStore((s) => s.updatePosition);
   const updateSize = useWindowStore((s) => s.updateSize);
 
-  // Plain pointer events, as the title bar's drag: a press here follows the
-  // pointer on the window until it lets go.
   const cleanup = useRef<(() => void) | null>(null);
   useEffect(() => () => cleanup.current?.(), []);
 
@@ -149,8 +146,6 @@ function ResizeHandle({ direction, instanceId, minSize }: ResizeHandleProps) {
     se: "bottom-0 right-0 w-2 h-2",
     sw: "bottom-0 left-0 w-2 h-2",
   };
-  // Apricot's rounded frame clips its corners, hit-testing included, so an 8px
-  // handle there is mostly unreachable; the corners grab 12px instead.
   const corner = direction.length === 2 ? "apricot:h-3 apricot:w-3" : "";
 
   return (
@@ -172,8 +167,6 @@ export const Window = React.memo(function Window({
 }: WindowProps) {
   const instance = useWindowStore((s) => s.windows.find((w) => w.id === windowId));
   const still = useReducedMotion() === true;
-  // The title band's glyph comes from the registry, which a Marketplace sync
-  // fills after the window may have opened.
   useRegistryVersion();
   const closeWindow = useWindowStore((s) => s.closeWindow);
   const hideWindow = useWindowStore((s) => s.hideWindow);
@@ -186,13 +179,6 @@ export const Window = React.memo(function Window({
 
   const [snapPreview, setSnapPreview] = useState<SnapRegion | null>(null);
 
-  // Dragging by the title bar. While the pointer moves, the frame is shifted
-  // with the CSS `translate` property, on the compositor: no store update, no
-  // render and no layout per move (each move was a React commit and two
-  // layouts, about 4.5 ms of main thread for a File Manager window). The
-  // position is written once, when the pointer lets go, and the shift comes
-  // off in the same frame (the layout effect below). `translate`, not
-  // `transform`: framer-motion owns the frame's `transform` for its scale.
   const frameRef = useRef<HTMLDivElement>(null);
   const dragCleanup = useRef<(() => void) | null>(null);
   const settling = useRef(false);
@@ -215,14 +201,12 @@ export const Window = React.memo(function Window({
         const mx = ev.clientX - start.x;
         const my = ev.clientY - start.y;
         if (!origin) {
-          // A press that hasn't moved past this is a click, not a drag.
           if (Math.hypot(mx, my) < DRAG_THRESHOLD) return;
           const now = useWindowStore.getState().windows.find((w) => w.id === id);
           if (!now) return;
           origin = { ...now.position };
           focusWindow(id);
           if (now.snapState) {
-            // Back to its size before the snap, where it is now, under the pointer.
             unsnap(id);
             updatePosition(id, origin);
             size = useWindowStore.getState().windows.find((w) => w.id === id)?.size ?? size;
@@ -248,7 +232,6 @@ export const Window = React.memo(function Window({
         settling.current = true;
         if (region) snapWindow(id, region);
         else updatePosition(id, at);
-        // Nothing moved in the store: no render will come to take the shift off.
         const after = useWindowStore.getState().windows.find((w) => w.id === id);
         if (!region && after && after.position.x === origin.x && after.position.y === origin.y) {
           settling.current = false;
@@ -270,8 +253,6 @@ export const Window = React.memo(function Window({
     [instance, focusWindow, unsnap, updatePosition, snapWindow],
   );
 
-  // The drag's end moved the window in the store; once React has drawn it
-  // there, before the frame is painted, the shift that showed it comes off.
   const pos = instance?.position;
   const size = instance?.size;
   useLayoutEffect(() => {
@@ -280,14 +261,6 @@ export const Window = React.memo(function Window({
     if (frameRef.current) frameRef.current.style.translate = "";
   }, [pos?.x, pos?.y, size?.width, size?.height]);
 
-  // A click anywhere in a window raises it, unless the click itself brought
-  // another window to the front: an Open button that opened or
-  // raised another app runs before its click bubbles here, and raising this
-  // window then would cover the app it just put up. The capture handler runs
-  // before any handler inside the window and notes the store's z counter;
-  // every open, raise or restore mints a z from it, closing and minimising
-  // don't. So if the counter moved and this window is not the top one now,
-  // the click raised another window and this one stays where it is.
   const zAtClickStart = useRef<number | null>(null);
   const handleWindowClickCapture = useCallback(() => {
     zAtClickStart.current = useWindowStore.getState().nextZIndex;
@@ -337,7 +310,6 @@ export const Window = React.memo(function Window({
 
   return (
     <>
-      {/* Snap preview overlay — rendered in portal so it covers the full viewport */}
       {snapPreview && createPortal(<SnapOverlay region={snapPreview} />, document.body)}
 
       <AnimatePresence>
@@ -359,16 +331,12 @@ export const Window = React.memo(function Window({
             width: instance.size.width,
             height: instance.size.height,
             zIndex: instance.zIndex,
-            // Hidden, not unmounted, for a window that is minimised OR on
-            // another workspace — same mechanism, same reason: the app keeps
-            // its sockets, its buffers and its scroll position.
             display: instance.isVisible && onActiveWorkspace ? "flex" : "none",
             flexDirection: "column",
             fontFamily: "var(--font-ui)",
           }}
           className={cn(
             "bg-surface-container-low overflow-hidden",
-            // Square against the screen's edges: maximised or snapped.
             !instance.isMaximized && !instance.snapState && "rounded-window",
             isFocused
               ? "border-primary apricot:border-outline-variant border shadow-(--k-shadow-window-focused)"
@@ -376,13 +344,9 @@ export const Window = React.memo(function Window({
           )}
           onClickCapture={handleWindowClickCapture}
           onClick={handleWindowClick}
-          // Addressable from the outside. Every UI probe so far has had to guess
-          // at a window by its text; the compositor knowing its own id costs a
-          // string and is not part of any app's API.
           data-window-id={instance.id}
           data-app-id={instance.appId}
         >
-          {/* Resize handles — only when not maximized */}
           {!instance.isMaximized && (
             <>
               {(["n", "s", "e", "w", "ne", "nw", "se", "sw"] as ResizeDirection[]).map((dir) => (
@@ -391,8 +355,6 @@ export const Window = React.memo(function Window({
             </>
           )}
 
-          {/* Title bar — double-click toggles maximize/restore,
-              the reflex every desktop user carries. */}
           <div
             onPointerDown={onTitleBarPointerDown}
             onDoubleClick={handleMaximizeToggle}
@@ -403,14 +365,12 @@ export const Window = React.memo(function Window({
             }}
             className={cn(
               "flex h-[30px] shrink-0 items-center justify-between border-b pr-1 pl-3",
-              // Apricot's title band is 40 px (2026-11-13); a phone's is 48.
               "apricot:h-[40px] phone:h-[48px]",
               isFocused
                 ? "bg-surface-container-high apricot:bg-surface-container border-outline-variant text-on-surface"
                 : "bg-surface-container apricot:bg-surface-container-low border-outline-variant text-on-surface-variant",
             )}
           >
-            {/* Left: the app's glyph in Apricot (an accent tick in Classic) + title */}
             <span className="flex min-w-0 items-center gap-2 pr-2 select-none">
               <span
                 className={cn(
@@ -431,12 +391,9 @@ export const Window = React.memo(function Window({
               <span className="text-control truncate font-semibold">{instance.title}</span>
             </span>
 
-            {/* Right: window controls */}
             <div
               className="flex shrink-0 items-center gap-[2px]"
               onClick={(e) => e.stopPropagation()}
-              // A fast double-press on Minimize must not ALSO toggle maximize
-              // via the title bar's dblclick — stop it like click above.
               onDoubleClick={(e) => e.stopPropagation()}
             >
               <TitleBarButton onClick={handleHide} title="Minimize">
@@ -445,7 +402,6 @@ export const Window = React.memo(function Window({
               <TitleBarButton
                 onClick={handleMaximizeToggle}
                 title={instance.isMaximized ? "Restore" : "Maximize"}
-                // A phone's window is always maximized above the taskbar.
                 className="phone:hidden"
               >
                 {instance.isMaximized ? <Copy size={12} strokeWidth={2} /> : <Square size={11} strokeWidth={2} />}
@@ -456,14 +412,10 @@ export const Window = React.memo(function Window({
             </div>
           </div>
 
-          {/* Window body. Focusable by script only (tabIndex -1), as the last
-              place the taskbar or Alt+Tab can put the keyboard;
-              its focus handler remembers where the keyboard was in the app. */}
           <div
             data-window-content=""
             tabIndex={-1}
             onFocus={handleContentFocus}
-            // Every floating layer's body is surface-container-low (2026-11-13).
             className="bg-surface-container-low text-on-surface min-h-0 flex-1 overflow-auto outline-none"
           >
             {children}

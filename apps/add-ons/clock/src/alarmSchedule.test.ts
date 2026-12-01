@@ -17,7 +17,6 @@ import {
   type SchedulableAlarm,
 } from "./alarmSchedule";
 
-/** 2026-07-20 is a Monday; 2026-07-18 a Saturday; 2026-07-19 a Sunday. */
 const monday0700 = new Date(2026, 6, 20, 7, 0, 0);
 const saturday0700 = new Date(2026, 6, 18, 7, 0, 0);
 const sunday0700 = new Date(2026, 6, 19, 7, 0, 0);
@@ -83,7 +82,6 @@ describe("dueOccurrence (window-based)", () => {
   const since = (d: Date, secondsBefore: number) => d.getTime() - secondsBefore * 1000;
 
   it("a throttled tick landing after the minute still catches the alarm", () => {
-    // Hidden-tab reality: previous tick 06:59:30, this one 07:00:45.
     const tick = new Date(2026, 6, 20, 7, 0, 45);
     const due = dueOccurrence(alarm(), tick, since(tick, 75));
     expect(due).toEqual({ reason: "scheduled", occurrenceMs: monday0700.getTime() });
@@ -96,7 +94,6 @@ describe("dueOccurrence (window-based)", () => {
   });
 
   it("refuses an occurrence older than the late-fire window", () => {
-    // Reopening a desktop at 07:02:00 must not ring the 07:00 alarm.
     const tick = new Date(2026, 6, 20, 7, 2, 0);
     expect(dueOccurrence(alarm(), tick, since(tick, 600))).toBeNull();
   });
@@ -109,8 +106,6 @@ describe("dueOccurrence (window-based)", () => {
   });
 
   it("weekday mask is judged on the occurrence day, not the tick day", () => {
-    // Sunday 23:59 alarm observed Monday 00:00:30 — mask says Sundays only.
-    // (since is strictly exclusive: 00:00:30 − 91s puts 23:59:00 inside it.)
     const sundayOnly = alarm({ time: "23:59", days: "0000001" });
     const tick = new Date(2026, 6, 20, 0, 0, 30);
     const due = dueOccurrence(sundayOnly, tick, since(tick, 91));
@@ -152,7 +147,6 @@ describe("dueReason", () => {
     const rang = alarm({ lastFiredAt: minuteKey(monday0700) });
     expect(dueReason(rang, monday0700)).toBeNull();
     expect(dueReason(rang, new Date(2026, 6, 20, 7, 0, 42))).toBeNull();
-    // …but the same alarm is due again tomorrow (when it repeats).
     expect(dueReason({ ...rang, days: EVERY_DAY }, new Date(2026, 6, 21, 7, 0))).toBe("scheduled");
   });
 
@@ -173,8 +167,6 @@ describe("dueReason", () => {
   });
 
   it("suppresses the scheduled time while a snooze is pending", () => {
-    // The bug this pins: snoozing at 07:00:10 must not re-ring at 07:00:11,
-    // even though the wall clock still reads 07:00.
     const snoozed = alarm({ snoozedUntil: monday0700.getTime() + SNOOZE_MS });
     expect(dueReason(snoozed, new Date(2026, 6, 20, 7, 0, 11))).toBeNull();
     expect(dueReason(snoozed, new Date(2026, 6, 20, 7, 4, 59))).toBeNull();
@@ -203,11 +195,8 @@ describe("the patches persisted around a ring", () => {
   });
 
   it("re-arms on snooze, so a snoozed one-shot still arrives", () => {
-    // firedPatch has just set enabled:false on a "Once" alarm; without the
-    // enabled:true here, dueReason would ignore it forever.
     const patch = snoozePatch(monday0700.getTime());
     expect(patch).toEqual({ enabled: true, snoozedUntil: monday0700.getTime() + SNOOZE_MS });
-    // The alarm as firedPatch left it (disabled), with the snooze patch applied.
     const after = { ...alarm({ days: NO_REPEAT, enabled: false }), ...patch };
     expect(dueReason(after, new Date(2026, 6, 20, 7, 5, 0))).toBe("snooze");
   });

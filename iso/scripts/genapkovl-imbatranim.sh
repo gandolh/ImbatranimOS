@@ -1,16 +1,4 @@
 #!/bin/sh -e
-# Generates the ImbatranimOS apkovl: the /etc overlay the diskless initramfs
-# applies to the tmpfs root at boot. It stays TINY on purpose — the app
-# payload rides in the imbatranim-os .apk (pulled from the media at boot),
-# not here. This overlay only carries system config + the OpenRC wiring:
-#
-#   /etc/apk/world      alpine-base + imbatranim-os (initramfs installs these,
-#                       and imbatranim-os drags in the whole kiosk stack)
-#   /etc/inittab        getty-free: greetd owns vt1, nothing else touches the
-#                       screen -> no console, no shell flash
-#   runlevels           udev + networking + dbus/seatd/greetd + backend
-#
-# Modeled on aports/scripts/genapkovl-dhcp.sh.
 
 HOSTNAME="$1"
 if [ -z "$HOSTNAME" ]; then
@@ -44,16 +32,12 @@ makefile root:root 0644 "$tmp"/etc/hostname <<EOF
 $HOSTNAME
 EOF
 
-# The packages the diskless initramfs installs into tmpfs at boot. imbatranim-os
-# depends on nodejs + chromium + cage + seatd + greetd + eudev + dbus + fonts,
-# so those all come along.
 mkdir -p "$tmp"/etc/apk
 makefile root:root 0644 "$tmp"/etc/apk/world <<EOF
 alpine-base
 imbatranim-os
 EOF
 
-# DHCP on the first NIC; loopback for the local backend on :8080.
 mkdir -p "$tmp"/etc/network
 makefile root:root 0644 "$tmp"/etc/network/interfaces <<EOF
 auto lo
@@ -63,8 +47,6 @@ auto eth0
 iface eth0 inet dhcp
 EOF
 
-# getty-free inittab: greetd (vt=1) is the ONLY thing on the screen. No getty
-# means no cursor flash to a shell and no tty login surface.
 makefile root:root 0644 "$tmp"/etc/inittab <<EOF
 # ImbatranimOS kiosk inittab — no getty; greetd owns the console.
 ::sysinit:/sbin/openrc sysinit
@@ -78,8 +60,6 @@ makefile root:root 0644 "$tmp"/etc/inittab <<EOF
 ::shutdown:/sbin/openrc shutdown
 EOF
 
-# --- OpenRC service wiring -------------------------------------------------
-# Device management via eudev (wlroots/cage want udev for input + GPU).
 rc_add devfs sysinit
 rc_add dmesg sysinit
 rc_add udev sysinit
@@ -95,7 +75,6 @@ rc_add bootmisc boot
 rc_add syslog boot
 rc_add networking boot
 
-# The kiosk stack.
 rc_add dbus default
 rc_add seatd default
 rc_add imbatranim-backend default

@@ -1,6 +1,3 @@
-// `npm run check:fast`: the typecheck of the workspaces that changed against HEAD (and the ones that depend on
-// them), then ESLint on the files changed against HEAD and the untracked ones. Nothing else, and never tests, so it
-// stays quick enough for the Stop hook. `npm run check` is the full gate.
 import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 
@@ -13,7 +10,6 @@ const files = [
   ]),
 ].filter((file) => /\.[cm]?[jt]sx?$/.test(file) && existsSync(file));
 
-// turbo runs each workspace's own `typecheck` script, and its cache makes an unchanged one free.
 const typecheck = spawnSync("npx", ["turbo", "typecheck", "--filter=...[HEAD]"], { stdio: "inherit", shell });
 if (typecheck.status !== 0) process.exit(typecheck.status ?? 1);
 

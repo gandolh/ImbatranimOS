@@ -1,23 +1,12 @@
-/**
- * A photo's own small preview, as its camera stored it in the Exif block (IFD1), with what drawing it needs.
- * It lies inside the Exif segment the date read already holds, so it costs no request.
- */
 export type ExifThumbnail = {
-  /** The preview's JPEG bytes: a view into the buffer that was read. */
   bytes: Uint8Array;
   width: number;
   height: number;
-  /** The photo's Exif orientation, 1 to 8 (1 when absent). The preview is stored the way the photo is. */
   orientation: number;
 };
 
-/** The shortest side a preview needs to stand in for its photo in a grid tile (88 px and up). */
 export const MIN_THUMBNAIL_SIDE = 120;
 
-/**
- * How far the preview's shape may differ from the photo's. Some cameras pad a 16:9 photo's preview into 4:3 with
- * black bands, which a square crop would show.
- */
 const MAX_ASPECT_DIFFERENCE = 0.03;
 
 const TAG_COMPRESSION = 0x0103;
@@ -31,11 +20,6 @@ const COMPRESSION_JPEG = 6;
 const TYPE_SHORT = 3;
 const TYPE_LONG = 4;
 
-/**
- * The embedded preview of the JPEG whose first bytes are `bytes`, or null: no Exif block wholly inside them, no
- * JPEG preview in it, one smaller than {@link MIN_THUMBNAIL_SIDE}, one of another shape than the photo (or the
- * photo's size not recorded), or one with Exif of its own (the browser would turn it a second time).
- */
 export function findExifThumbnail(bytes: Uint8Array): ExifThumbnail | null {
   for (const segment of exifSegments(bytes)) {
     const found = thumbnailIn(segment.subarray(6));
@@ -44,10 +28,6 @@ export function findExifThumbnail(bytes: Uint8Array): ExifThumbnail | null {
   return null;
 }
 
-/**
- * The CSS transform that stands a preview up the way the browser would stand its photo up (Exif orientation 2 to
- * 8), or undefined for 1 and anything unknown.
- */
 export function orientationTransform(orientation: number): string | undefined {
   switch (orientation) {
     case 2:
@@ -69,7 +49,6 @@ export function orientationTransform(orientation: number): string | undefined {
   }
 }
 
-/** Each Exif APP1 segment wholly inside `bytes`, from its "Exif\0\0" header on, until the image data starts. */
 function* exifSegments(bytes: Uint8Array): Generator<Uint8Array> {
   if (bytes.length < 4 || bytes[0] !== 0xff || bytes[1] !== 0xd8) return;
   let pos = 2;
@@ -162,7 +141,6 @@ function readIfd(view: DataView, offset: number, little: boolean): Ifd | null {
   return { entries, next: view.getUint32(end, little) };
 }
 
-/** A one-value SHORT or LONG entry's value (held in the entry itself), or null. */
 function numberAt(view: DataView, ifd: Ifd, tag: number, little: boolean): number | null {
   const entry = ifd.entries.get(tag);
   if (!entry || entry.count !== 1) return null;
@@ -171,7 +149,6 @@ function numberAt(view: DataView, ifd: Ifd, tag: number, little: boolean): numbe
   return null;
 }
 
-/** A JPEG's width and height from its start-of-frame header, or null. */
 function jpegSize(b: Uint8Array): { width: number; height: number } | null {
   if (b.length < 4 || b[0] !== 0xff || b[1] !== 0xd8) return null;
   let pos = 2;
@@ -185,7 +162,6 @@ function jpegSize(b: Uint8Array): { width: number; height: number } | null {
       pos += 2;
       continue;
     }
-    // SOF0 to SOF15, except DHT (C4), JPG (C8) and DAC (CC), which share the range.
     if (marker >= 0xc0 && marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc) {
       const height = ((b[pos + 5] ?? 0) << 8) | (b[pos + 6] ?? 0);
       const width = ((b[pos + 7] ?? 0) << 8) | (b[pos + 8] ?? 0);

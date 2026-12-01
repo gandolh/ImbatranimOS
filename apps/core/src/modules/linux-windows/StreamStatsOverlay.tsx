@@ -3,7 +3,6 @@ import { cn } from "@imbatranim/ui";
 import { ENC_COPY, ENC_DEFLATE_RGBA, ENC_JPEG, ENC_VP8, ENC_WEBP_LOSSLESS } from "./frames";
 import { ENCODING_NAMES, streamStats, useStreamStatsSwitch } from "./streamStats";
 
-/** One colour per encoding, from the theme's tokens. */
 const OUTLINE: Record<number, string> = {
   [ENC_DEFLATE_RGBA]: "border-tertiary",
   [ENC_WEBP_LOSSLESS]: "border-primary",
@@ -20,7 +19,6 @@ const SWATCH: Record<number, string> = {
 };
 const LEGEND = [ENC_WEBP_LOSSLESS, ENC_VP8, ENC_JPEG, ENC_DEFLATE_RGBA, ENC_COPY];
 
-/** How often the overlay redraws while it shows. */
 const REDRAW_MS = 250;
 
 /**

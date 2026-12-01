@@ -15,9 +15,6 @@ export function AuthShell({
 }) {
   return (
     <div
-      // A warm ground with the dotted grid and a lit centre, the card one step
-      // lighter than it (2026-11-13). On a phone the card sits 96 px from the
-      // top, clear of the keyboard.
       className="bg-surface-dim phone:items-start phone:pt-[96px] relative flex h-screen w-screen items-center justify-center overflow-y-auto"
       style={{
         backgroundImage:
@@ -26,7 +23,6 @@ export function AuthShell({
       }}
     >
       <div className="border-outline-variant bg-surface-container-low rounded-window relative w-[400px] max-w-[calc(100vw-32px)] overflow-hidden border shadow-(--k-shadow-card)">
-        {/* accent top edge */}
         <div className="bg-primary h-[3px] w-full" />
 
         <div className="border-outline-variant bg-surface-container gap-base flex flex-col items-center border-b p-[24px]">

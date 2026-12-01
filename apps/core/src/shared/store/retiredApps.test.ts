@@ -1,8 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-// The dotfile writes below flush to the server on a debounce; never a real
-// request from a test (the static notification-store import's flake).
 vi.mock("../../lib/axios", () => ({
   api: {
     get: () => Promise.resolve({ data: {} }),
@@ -17,11 +15,6 @@ import { useDesktopStore } from "./desktopStore";
 import { useStartPinsStore } from "./startPinsStore";
 import { useStartupStore } from "./startupStore";
 import { APP_ID_MIGRATIONS_KEY, RETIRED_APP_IDS, currentAppId, migrateRetiredAppIds } from "./retiredApps";
-
-/**
- * The owner's choices for a retired built-in move to its suite
- * app at sign-in, once per pair, and the record of it is a dotfile.
- */
 
 beforeEach(() => {
   localStorage.clear();
@@ -66,14 +59,12 @@ describe("migrateRetiredAppIds", () => {
     });
     expect(DOTFILE_KEYS as readonly string[]).toContain(APP_ID_MIGRATIONS_KEY);
 
-    // A later choice of the old id (another browser's stale copy) is left alone.
     useStartupStore.setState({ apps: ["docs"] });
     migrateRetiredAppIds();
     expect(useStartupStore.getState().apps).toEqual(["docs"]);
   });
 
   it("runs a pair added later on a desktop that already moved the earlier ones", () => {
-    // Moved Docs on the built-in retirement's sign-in; Slides retires a release later.
     writePref(APP_ID_MIGRATIONS_KEY, JSON.stringify({ done: ["docs>office-docs"] }));
     useAssociationStore.setState({ overrides: { pptx: "slides", docx: "docs" } });
     useDesktopStore.setState({ iconPositions: { slides: { x: 8, y: 300, pinned: true } } });
@@ -81,7 +72,6 @@ describe("migrateRetiredAppIds", () => {
 
     migrateRetiredAppIds();
 
-    // The Docs pair is not run again: a later choice of `docs` stays.
     expect(useAssociationStore.getState().overrides).toEqual({
       pptx: "office-slides",
       docx: "docs",
@@ -113,7 +103,6 @@ describe("migrateRetiredAppIds", () => {
   });
 
   it("disables Office's PDF only when both PDF built-ins were disabled", () => {
-    // Hiding the light viewer is not hiding PDF.
     useAddonStore.setState({ disabled: ["pdf-viewer", "games"] });
     migrateRetiredAppIds();
     expect(useAddonStore.getState().disabled).toEqual(["pdf-viewer", "games"]);
@@ -160,7 +149,6 @@ describe("migrateRetiredAppIds", () => {
     migrateRetiredAppIds();
     expect(useAddonStore.getState().disabled).toEqual(["games"]);
 
-    // A hidden Notepad stays hidden.
     writePref(APP_ID_MIGRATIONS_KEY, "{}");
     useAddonStore.setState({ disabled: ["notepad", "markdown-editor"] });
     migrateRetiredAppIds();

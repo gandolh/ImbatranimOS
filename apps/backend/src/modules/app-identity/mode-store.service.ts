@@ -5,21 +5,8 @@ import { DbService } from "../../db/db.service";
 import type { AppIdentity } from "./app-identity.types";
 import { assertMode, impliedEntry, newEntry, permits, R, S_ISVTX, W, X, type EntryKind, type ModeEntry } from "./modes";
 
-/**
- * What a caller may want to do to a path:
- * - `read` / `write`: a file's bytes (`r` / `w` on it);
- * - `list`: a folder's names (`r` and `x` on it);
- * - `traverse`: pass through a folder (`x` on it);
- * - `create` / `delete`: an entry in its parent (`w` and `x` on the parent;
- *   in a sticky parent, deleting also needs the entry or the parent to be the
- *   caller's);
- * - `chmod`: change its mode or group (its owner only).
- *
- * Every one also needs `x` on each folder above.
- */
 export type ModeOp = "read" | "write" | "list" | "traverse" | "create" | "delete" | "chmod";
 
-/** The `code` in a 403's body when a mode check refuses. */
 export const MODE_REFUSED = "MODE_REFUSED";
 
 interface Row {
@@ -29,20 +16,10 @@ interface Row {
   mode: number;
 }
 
-/**
- * The owner, group and mode of paths in the apps' data area, keyed by
- * absolute path in the `file_modes` table, and the checks on them.
- *
- * A path with no row is the user's (see `IMPLIED_DIRECTORY` and
- * `IMPLIED_FILE`), so the table holds only what apps made or what was
- * changed. The writes here don't check anything: a file route asks
- * {@link may} or {@link assert} first, then does the work, then records it.
- */
 @Injectable()
 export class ModeStore {
   constructor(private readonly dbs: DbService) {}
 
-  /** The row for a path, or null when it has none (it is the user's). */
   stat(path: string): ModeEntry | null {
     const row = this.dbs.db
       .prepare("SELECT path, owner, group_name, mode FROM file_modes WHERE path = ?")
@@ -50,7 +27,6 @@ export class ModeStore {
     return row ? toEntry(row) : null;
   }
 
-  /** The row for a path, or the implied entry for its kind. */
   effective(path: string, kind: EntryKind): ModeEntry {
     return this.stat(path) ?? impliedEntry(kind);
   }
@@ -68,11 +44,6 @@ export class ModeStore {
       .run(modeKey(path), entry.owner, entry.group, entry.mode, Date.now());
   }
 
-  /**
-   * Record something the caller just made at `path`: its owner, its group
-   * (the parent's when the parent is setgid) and `mode`, private by default.
-   * Returns the entry the path now has.
-   */
   create(identity: AppIdentity | null, path: string, kind: EntryKind, mode?: number): ModeEntry {
     const key = modeKey(path);
     const parent = this.effective(posix.dirname(key), "directory");
@@ -85,21 +56,18 @@ export class ModeStore {
     return entry;
   }
 
-  /** A new mode, owner and group kept. */
   chmod(path: string, kind: EntryKind, mode: number): ModeEntry {
     const entry = { ...this.effective(path, kind), mode };
     this.set(path, entry);
     return entry;
   }
 
-  /** A new owner and group, mode kept. */
   chown(path: string, kind: EntryKind, owner: string | null, group: string): ModeEntry {
     const entry = { ...this.effective(path, kind), owner, group };
     this.set(path, entry);
     return entry;
   }
 
-  /** Forget a path and everything under it, as deleting it does. */
   remove(path: string): void {
     const key = modeKey(path);
     const under = key === "/" ? "/" : `${key}/`;
@@ -108,10 +76,6 @@ export class ModeStore {
       .run(key, under.length, under);
   }
 
-  /**
-   * Carry a path's rows, and those under it, to a new path, as renaming it
-   * does. Whatever the destination had is replaced.
-   */
   move(from: string, to: string): void {
     const src = modeKey(from);
     const dst = modeKey(to);
@@ -131,7 +95,6 @@ export class ModeStore {
     })();
   }
 
-  /** May this caller do `op` to `path`? The user always may. */
   may(identity: AppIdentity | null, op: ModeOp, path: string): boolean {
     if (identity === null) return true;
     const key = modeKey(path);
@@ -165,7 +128,6 @@ export class ModeStore {
     }
   }
 
-  /** {@link may}, refusing with a 403 that carries {@link MODE_REFUSED}. */
   assert(identity: AppIdentity | null, op: ModeOp, path: string): void {
     if (this.may(identity, op, path)) return;
     throw new ForbiddenException({
@@ -176,7 +138,6 @@ export class ModeStore {
     });
   }
 
-  /** The rows of these paths, by key; a path with no row is left out. */
   rows(paths: readonly string[]): Map<string, ModeEntry> {
     return this.rowsFor(paths.map(modeKey));
   }
@@ -194,10 +155,6 @@ export class ModeStore {
   }
 }
 
-/**
- * The key a path is stored under: absolute, normalised, no trailing slash.
- * A relative path, or one with a NUL, is a caller's bug, so it throws.
- */
 export function modeKey(path: string): string {
   if (!posix.isAbsolute(path) || path.includes("\0")) {
     throw new Error(`A mode is kept for an absolute path, not ${path}`);
@@ -206,7 +163,6 @@ export function modeKey(path: string): string {
   return normal.length > 1 && normal.endsWith("/") ? normal.slice(0, -1) : normal;
 }
 
-/** The folders above a key, outermost first: `/a/b` → `/`, `/a`. */
 export function ancestorsOf(key: string): string[] {
   if (key === "/") return [];
   const parts = key.split("/").slice(1, -1);

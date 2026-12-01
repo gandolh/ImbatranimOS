@@ -6,8 +6,6 @@ export interface LogPage {
   truncated: boolean;
 }
 
-// Plain function, not a hook, so the capability arrives as the first argument
-//: the calling component owns the handle.
 export async function fetchLogs(
   http: SystemHttp,
   params: {

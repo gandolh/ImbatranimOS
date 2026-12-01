@@ -28,7 +28,6 @@ beforeEach(() => {
   document.body.appendChild(holder);
   sent = [];
   setLinuxSender((m) => sent.push(m));
-  // The window's geometry starts 10, 20 into its image.
   input = new HiddenTextInput(holder, 5, () => ({ x: 10, y: 20 }));
 });
 
@@ -53,7 +52,6 @@ describe("a Linux window's hidden input", () => {
     expect(input.touchDown(at(1))).toBe(false);
     input.touchUp(at(3));
     expect(document.activeElement).toBe(input.element);
-    // Pressed again while it has the keyboard: the window leaves focus alone.
     expect(input.touchDown(at(1))).toBe(true);
     input.update(field({ enabled: false }));
     expect(document.activeElement).toBe(holder);

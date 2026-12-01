@@ -1,14 +1,3 @@
-// ImbatranimOS kiosk-ISO build driver.
-//
-//   Bootstrap once:   cc -o build build.c
-//   Build the ISO:    ./build iso      (default target)
-//   Clean outputs:    ./build clean
-//
-// `iso` ensures the web app is built (turbo), builds the Alpine toolbox image,
-// then runs the whole mkimage pipeline UNPRIVILEGED (fakeroot) inside Docker.
-// The finished ISO lands in iso/out/imbatranimos-<version>-x86_64.iso.
-//
-// nob rebuilds this driver automatically when build.c changes.
 #define NOB_IMPLEMENTATION
 #include "nob.h"
 
@@ -19,7 +8,6 @@
 #define IMAGE_TAG "imbatranim-iso-build"
 #define ISO_VERSION "1.0.0"
 
-// Absolute path of the iso/ dir (this file's dir == cwd when run as ./build).
 static char cwd[4096];
 static char repo_root[4096];
 
@@ -28,10 +16,6 @@ static const char *p(const char *rel) {
 }
 
 static bool export_clean_repo(void) {
-    // Export a pristine snapshot of HEAD so the ISO is built from a coherent,
-    // committed tree — never from an in-progress working tree (other lanes may
-    // be mid-edit under apps/). This also makes `./build iso` reproducible from
-    // any checkout: the container builds the whole app from this snapshot.
     const char *clean = p(".cleanrepo");
     nob_log(NOB_INFO, "Exporting clean HEAD snapshot to %s", clean);
     Nob_Cmd cmd = {0};
@@ -75,7 +59,7 @@ static bool target_clean(void) {
     nob_cmd_append(&cmd, "rm", "-rf", p("out"), p(".cleanrepo"));
     if (!nob_cmd_run_sync_and_reset(&cmd)) return false;
     nob_cmd_append(&cmd, "docker", "rmi", "-f", IMAGE_TAG);
-    nob_cmd_run_sync_and_reset(&cmd); // best-effort
+    nob_cmd_run_sync_and_reset(&cmd);
     nob_log(NOB_INFO, "Cleaned");
     return true;
 }
@@ -87,7 +71,6 @@ int main(int argc, char **argv) {
         nob_log(NOB_ERROR, "getcwd failed");
         return 1;
     }
-    // repo_root = parent of iso/
     strncpy(repo_root, cwd, sizeof(repo_root) - 1);
     char *slash = strrchr(repo_root, '/');
     if (slash) *slash = '\0';

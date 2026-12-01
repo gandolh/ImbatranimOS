@@ -5,7 +5,6 @@ import { cn } from "../cn";
 type PopupProps = ComponentProps<typeof BasePopover.Popup>;
 
 type PopoverProps = {
-  /** The element that opens it, such as `<button …>icon</button>`. It is rendered through `render`, so it is the one button. */
   trigger: ReactElement;
   children: ReactNode;
   open?: boolean;
@@ -13,17 +12,11 @@ type PopoverProps = {
   side?: "top" | "bottom" | "left" | "right";
   align?: "start" | "center" | "end";
   sideOffset?: number;
-  /** Where focus goes on open: a ref, or false for none. The default is the popup's first tabbable. */
   initialFocus?: PopupProps["initialFocus"];
-  /** The popup's accessible name, when its content does not give one. */
   label?: string;
   className?: string;
 };
 
-/**
- * A popover: a small panel anchored to its trigger, portalled, drawn above the
- * windows (`z-popover`). Esc and an outside press close it.
- */
 export function Popover({
   trigger,
   children,

@@ -1,28 +1,15 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * App identity on the page: each running copy of an app gets its own token,
- * sends it with every call to the backend, and keeps it away from the other
- * apps sharing the page.
- *
- * A stand-in backend is put in place of `fetch` before any module loads, so
- * core's network snapshot captures it as the page's own `fetch`; the tests
- * then replace the globals the way a hostile app would.
- */
 const backend = vi.hoisted(() => {
   vi.stubEnv("VITE_API_URL", "http://localhost:3000/api");
 
   type Seen = { method: string; url: string; token: string | null; body: string };
-  // The stand-in's own, so a test replacing the global doesn't see the stand-in's work.
   const OwnRequest = globalThis.Request;
   const state = {
     seen: [] as Seen[],
-    /** A call to /api/slow waits on this. */
     gate: Promise.resolve(),
-    /** token → app id, as the backend's map holds them. */
     live: new Map<string, string>(),
-    /** Tokens the backend has "forgotten", as a restart does. */
     forget: () => state.live.clear(),
   };
   const json = (status: number, body: unknown) =>
@@ -78,8 +65,6 @@ const registrations = () => backend.seen.filter((s) => s.method === "POST" && s.
 const tokenOf = (registration: { body: string }) => (JSON.parse(registration.body) as { token: string }).token;
 
 beforeEach(async () => {
-  // The reset closes the last test's windows: their revokes run out here,
-  // before this test's record starts.
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
   useWindowStore.setState({ windows: [], nextZIndex: 1, closeGuards: {} });
   await vi.runAllTimersAsync();
@@ -96,7 +81,6 @@ afterEach(() => {
 describe("an app’s calls carry its own token", () => {
   it("mints on the first call, registers as the user, then sends it on every call", async () => {
     const system = createSystemHandle("notepad", openTestWindow("notepad"));
-    // Nothing goes out until the app calls.
     expect(backend.seen).toEqual([]);
 
     const res = await system.http.get<{ app: string }>("/notes");
@@ -151,7 +135,6 @@ describe("an app’s calls carry its own token", () => {
 
   it("a token goes only to the OS’s own API", async () => {
     const system = createSystemHandle("notepad", null);
-    // Not through the stand-in: the shared client, as before, with no token.
     const shared = vi.fn(() => Promise.resolve({ data: "x", status: 200, headers: {} }));
     const { api } = await import("../lib/axios");
     vi.spyOn(api, "request").mockImplementation(shared as never);
@@ -192,7 +175,6 @@ describe("a token kept from the other apps on the page", () => {
     const victim = createSystemHandle("notepad", openTestWindow("notepad"));
     createSystemHandle("hollow", openTestWindow("hollow"));
 
-    // The hostile app replaces every global a token could pass through.
     const seenByHostile: unknown[] = [];
     const hostileFetch = vi.fn((...args: unknown[]) => {
       seenByHostile.push(args);
@@ -242,7 +224,6 @@ describe("a token dies with its copy", () => {
     const token = tokenOf(registrations()[0]);
 
     useWindowStore.getState().closeWindow(id);
-    // An app saving as it unmounts still gets through.
     await system.http.put("/notes/1", { text: "last words" });
     expect(backend.live.has(token)).toBe(true);
 
@@ -262,7 +243,6 @@ describe("a token dies with its copy", () => {
     await vi.advanceTimersByTimeAsync(0);
     instance.close();
     await vi.advanceTimersByTimeAsync(CLOSE_GRACE_MS + 1);
-    // The grace is over, but the call above has not answered yet.
     expect(backend.seen.some((s) => s.method === "DELETE")).toBe(false);
     await expect(instance.http.get("/notes")).rejects.toThrow(/has closed/);
     release();

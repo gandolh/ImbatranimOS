@@ -15,25 +15,6 @@ import { APP_NAME } from "./appName";
 
 type Phase = "launcher" | "selecting" | "counting" | "capturing" | "annotating";
 
-/**
- * Flow: launcher → (arm a mode) → dim + crosshair, or a non-blocking countdown → rasterize
- * the live desktop (excluding this tool's own overlay + taskbar entry) → crop → annotate.
- *
- * The capture surfaces live in a portal over `document.body`, and the host window is hidden
- * only while a capture is armed, so its frame never lands in the shot. It comes back on
- * Escape: **Escape returns to the launcher, not out of the app**, so a mistaken mode choice
- * costs one keystroke rather than a relaunch.
- *
- * On `getDisplayMedia`, which the brief flagged as its one contested call: **not adopted.**
- * It captures the *host browser surface* — its chrome, its other tabs, whatever the user
- * picks in the browser's own picker — which is a different thing from this desktop, and the
- * illusion the project is built on is that the tab *is* the display. It also needs a
- * permission prompt per capture, which is the same "app seizes the screen without warning"
- * problem the launcher above exists to fix. The DOM path is lossy only for canvas, video and
- * cross-origin images, and those are now detected and named on the capture itself, which
- * beats a second capture path that undermines the model. (Screen recording stays rejected
- * for the same reason.)
- */
 export function SnippingTool({ windowId: _windowId }: { windowId: string }) {
   const system = useSystem();
 
@@ -43,13 +24,10 @@ export function SnippingTool({ windowId: _windowId }: { windowId: string }) {
   const [remaining, setRemaining] = useState(0);
   const captureStartedRef = useRef(false);
 
-  // The dialog latches its choice for `useOpenIntent`, which this app never reads —
-  // reopening a capture is a one-shot load handled right here.
   const { openFile } = useFileDialog();
 
   const close = useCallback(() => system.window.requestClose(), [system]);
 
-  /** Back to the launcher, with the app's own window visible again. */
   const backToLauncher = useCallback(() => {
     captureStartedRef.current = false;
     setImage(null);
@@ -58,8 +36,6 @@ export function SnippingTool({ windowId: _windowId }: { windowId: string }) {
     system.window.show();
   }, [system]);
 
-  // Exclude the tool's own chrome from the shot: any overlay we portal in, plus our
-  // minimized taskbar button (matched by its title === app name).
   const filterNode = useCallback((node: HTMLElement): boolean => {
     if (!(node instanceof HTMLElement)) return true;
     if (node.dataset && "snipOverlay" in node.dataset) return false;
@@ -71,7 +47,6 @@ export function SnippingTool({ windowId: _windowId }: { windowId: string }) {
     async (sel: Selection) => {
       if (captureStartedRef.current) return;
       captureStartedRef.current = true;
-      // Scanned BEFORE the raster, while the desktop is still exactly what the user chose.
       const notice = describeLossy(summarize(scanLossyElements(), sel));
       setPhase("capturing");
       try {
@@ -129,8 +104,6 @@ export function SnippingTool({ windowId: _windowId }: { windowId: string }) {
     [capture, system],
   );
 
-  // The countdown. One interval, and the capture fires from the tick that reaches zero —
-  // not from a second effect watching `remaining`, which would fire again on a re-render.
   useEffect(() => {
     if (phase !== "counting") return;
     const timer = setInterval(() => {
@@ -144,8 +117,6 @@ export function SnippingTool({ windowId: _windowId }: { windowId: string }) {
     return () => clearInterval(timer);
   }, [phase, capture]);
 
-  // Escape gets out of an armed capture from any state, including the countdown — where the
-  // overlay is deliberately click-through and so cannot offer a cancel button.
   useEffect(() => {
     if (phase !== "counting") return;
     function onKey(e: KeyboardEvent) {
@@ -166,8 +137,6 @@ export function SnippingTool({ windowId: _windowId }: { windowId: string }) {
     try {
       const canvas = await loadCaptureCanvas(system.fs, choice.root, choice.path);
       setImage(canvas);
-      // A saved file was rasterized when it was taken; whatever was lost is already lost, and
-      // repeating the warning here would be about the wrong moment.
       setLossyNotice(null);
       setPhase("annotating");
     } catch (err) {
@@ -182,7 +151,6 @@ export function SnippingTool({ windowId: _windowId }: { windowId: string }) {
   }, [openFile, system]);
 
   if (phase === "launcher") {
-    // Rendered in the window, not the portal: the desktop stays usable, which is the point.
     return <CaptureLauncher onArm={arm} onOpenSaved={() => void openSaved()} busy={false} />;
   }
 

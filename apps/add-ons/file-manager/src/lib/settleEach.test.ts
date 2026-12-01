@@ -8,7 +8,6 @@ describe("settleEach", () => {
     const results = await settleEach([1, 2, 3, 4, 5, 6, 7], 3, async (n) => {
       running++;
       most = Math.max(most, running);
-      // Later items finish first, so the order of the results is the items', not the finishing order.
       await new Promise((r) => setTimeout(r, 10 - n));
       running--;
       if (n === 4) throw new Error("four");

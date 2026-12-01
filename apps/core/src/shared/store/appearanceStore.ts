@@ -30,16 +30,8 @@ export type AccentPreset = {
   dark: AccentColours;
 };
 
-/** Classic's ink, its light mode's text: the text on a lifted dark fill. */
 const CLASSIC_DARK_ON = "#16161a";
 
-/**
- * Classic's accents are one fill in every slot, a value per mode. In light the
- * fill takes white on it. In dark it is the same hue lifted (2026-11-19), so it
- * reads at 4.5:1 as text and at 3:1 as a ring on every dark surface up to
- * `surface-container-high`; white on a lifted fill is about 3.4:1, so it takes
- * Classic's ink instead, as dark's error red does.
- */
 function classic(id: string, name: string, light: string, dark: string): AccentPreset {
   return {
     id,
@@ -51,13 +43,6 @@ function classic(id: string, name: string, light: string, dark: string): AccentP
 
 const APRICOT_ON = "#33241b";
 
-/**
- * Apricot dark's soft pair per preset (2026-11-13): a deep container of the
- * hue with a light tint of it as the text, so a selected thing in dark is a
- * deep fill edged by the strong accent, the pastel, rather than a pastel slab.
- * Soft text on soft is 7.96 to 9.32:1. Kept apart from the presets below
- * because their call shape is mirrored by the backend's appearance spec.
- */
 const APRICOT_DARK_SOFT: Record<string, Pick<AccentColours, "soft" | "softOn">> = {
   apricot: { soft: "#5e3725", softOn: "#ffdcc7" },
   rose: { soft: "#5c2a38", softOn: "#ffd9e2" },
@@ -66,13 +51,6 @@ const APRICOT_DARK_SOFT: Record<string, Pick<AccentColours, "soft" | "softOn">> 
   sky: { soft: "#23394f", softOn: "#d5e6f7" },
 };
 
-/**
- * Apricot's accents are pastels, which only pass with dark text on them. In
- * light mode `strong` is a deep shade of the same hue with white on it, so
- * every text, ring and border use of `primary` stays readable on cream, and
- * `soft` is the pastel; in dark mode the pastel itself is `strong` and reads
- * on the dark surfaces, and `soft` is the deep container above.
- */
 function apricot(id: string, name: string, pastel: string, deep: string): AccentPreset {
   return {
     id,
@@ -183,7 +161,6 @@ export function watchSystemMode(): () => void {
     const { modePreference, mode, setModePreference } = useAppearanceStore.getState();
     if (modePreference === "system" && resolveMode("system") !== mode) setModePreference("system");
   };
-  // The device may have changed since the blob was read.
   onChange();
   query.addEventListener("change", onChange);
   return () => query.removeEventListener("change", onChange);
@@ -215,7 +192,6 @@ export function readAppearance(saved: unknown): AppearanceState {
     };
   }
   const accents = (s.accents ?? {}) as Record<string, unknown>;
-  // A blob from before System existed has no preference: its mode is the choice.
   const savedMode = isMode(s.mode) ? s.mode : DEFAULT_MODE;
   const modePreference = isModePreference(s.modePreference) ? s.modePreference : savedMode;
   return {
@@ -254,18 +230,9 @@ export const useAppearanceStore = create<AppearanceStore>()(
     }),
     {
       name: "imbatranimos:appearance",
-      /**
-       * Server-backed dotfile: durable user config that belongs to the
-       * account, not to one browser. `prefsStorage` mirrors to localStorage for
-       * the pre-auth first paint and writes through to `/api/prefs`.
-       */
       storage: createJSONStorage(() => prefsStorage),
-      // Version 0 is the blob from before themes; persist writes the migrated
-      // shape back once, and a version-1 blob is not migrated again.
       version: 1,
       migrate: (saved) => readAppearance(saved),
-      // Also covers a blob with no version at all, which persist hands over
-      // without calling migrate. Nothing saved keeps what is in memory.
       merge: (saved, current) => (saved === undefined ? current : { ...current, ...readAppearance(saved) }),
       partialize: ({ theme, mode, modePreference, accents }) => ({ theme, mode, modePreference, accents }),
     },

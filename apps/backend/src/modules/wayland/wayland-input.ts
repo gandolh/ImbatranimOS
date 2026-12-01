@@ -1,18 +1,9 @@
 import { TAB_CODECS, type HostInbound, type TextEditMessage, type TabCodec } from "./wayland.protocol";
 import { MAX_CLIPBOARD_BYTES, MAX_RATIO, MAX_TEXT_INPUT_BYTES, MAX_VIEWPORT } from "./wayland.constants";
 
-/**
- * What the tab may say on `/api/wayland`, checked field by field before the
- * host hears it. Anything malformed is dropped: the tab is the signed-in
- * owner's, but the host is a native process and gets only well-formed input.
- */
-
-/** Linux pointer buttons the desktop sends: BTN_LEFT (0x110) to BTN_TASK (0x117). */
 const BUTTON_MIN = 0x110;
 const BUTTON_MAX = 0x117;
-/** Linux key codes are below KEY_MAX (0x2ff). */
 const KEYCODE_MAX = 0x2ff;
-/** Scroll per message, in pixels; more is a broken client, not a fast wheel. */
 const AXIS_MAX = 10_000;
 
 const isU32 = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v) && v >= 0 && v <= 0xffffffff;
@@ -21,41 +12,26 @@ const isFiniteIn = (v: unknown, limit: number): v is number =>
 const isIntIn = (v: unknown, min: number, max: number): v is number =>
   typeof v === "number" && Number.isInteger(v) && v >= min && v <= max;
 
-/**
- * The keyboard layouts Settings → Linux apps offers, by the id the tab sends.
- * The host builds each one's xkb keymap; anything else never reaches it.
- */
 export const KEYBOARD_LAYOUTS = ["us", "ro"] as const;
 
-/** A viewport dimension from the tab: a positive integer, clamped. */
 export function clampSize(v: unknown): number {
   const n = Math.floor(Number(v));
   if (!Number.isFinite(n) || n < 1) return 1024;
   return Math.min(n, MAX_VIEWPORT);
 }
 
-/**
- * The tab's devicePixelRatio: a positive number up to MAX_RATIO, and 1 when
- * it is missing or malformed. The host makes its ceiling the output's scale.
- */
 export function clampRatio(v: unknown): number {
   const n = v === null || v === "" ? NaN : Number(v);
   if (!Number.isFinite(n) || n <= 0) return 1;
   return Math.min(n, MAX_RATIO);
 }
 
-/**
- * The optional encodings the tab draws, from its comma-separated `codecs`
- * query: the known ones, each once. Missing or unknown, none: the host sends
- * video as JPEG and a scroll as new pixels.
- */
 export function parseCodecs(v: unknown): TabCodec[] {
   if (typeof v !== "string" || v.length > 64) return [];
   const wanted = new Set(v.split(","));
   return TAB_CODECS.filter((c) => wanted.has(c));
 }
 
-/** A high surrogate with no low one after it, or a low one with no high before. */
 const LONE_SURROGATE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
 
 /**
@@ -69,10 +45,6 @@ const isEditText = (v: unknown): v is string =>
   !LONE_SURROGATE.test(v) &&
   Buffer.byteLength(v, "utf8") <= MAX_TEXT_INPUT_BYTES;
 
-/**
- * The tab's edit of a Linux app's text field: each part optional, each one
- * present checked whole. Anything unknown in it is left behind.
- */
 function textEdit(session: string, m: Record<string, unknown>): TextEditMessage | null {
   if (!isU32(m.toplevel)) return null;
   const out: TextEditMessage = {
@@ -109,7 +81,6 @@ function textEdit(session: string, m: Record<string, unknown>): TextEditMessage 
   return out;
 }
 
-/** Turn one message from the tab into one for the host, or null. */
 export function toHostMessage(session: string, m: Record<string, unknown>): HostInbound | null {
   switch (m.type) {
     case "viewport":
@@ -225,7 +196,6 @@ export function toHostMessage(session: string, m: Record<string, unknown>): Host
         layout: m.layout as (typeof KEYBOARD_LAYOUTS)[number],
       };
     case "clipboard":
-      // The tab's clipboard text for a paste key in a Linux window.
       if (
         typeof m.text !== "string" ||
         m.text.length === 0 ||

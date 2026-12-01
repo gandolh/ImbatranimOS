@@ -5,31 +5,6 @@ import { useStartupStore } from "../store/startupStore";
 import { useWindowStore } from "../store/windowStore";
 import { openApp } from "../intents/openApp";
 
-/**
- * Startup apps — opening the set, exactly once, without fighting the
- * layout restore.
- *
- * ## The brief's premise was out of date, and it matters
- *
- * Startup apps says the ephemeral-session work "deliberately deletes" the layout restore, so every load
- * lands on a bare desktop. That is not what 49 shipped: it moved the layout to
- * **`sessionStorage`**, so a *reload of the same tab* still restores its windows
- * and only a *new tab* starts bare. Written to the brief's premise, this feature
- * would re-open the startup set on every reload **on top of** the windows that
- * just came back — doubling every multi-instance app and stealing focus from
- * whatever the user had in front. So the rule has to be sharper than "once per
- * session":
- *
- * 1. **Never when a layout was restored.** Those windows *are* the session's
- *    arrangement; the startup set already ran when it was created.
- * 2. **Never twice in one tab**, even when the desktop is empty — closing all
- *    your windows and reloading must not resurrect them. The marker lives in
- *    `sessionStorage`, so it shares its lifetime with the layout it guards, and a
- *    duplicated tab (which copies `sessionStorage`) inherits both together.
- *
- * The `sessionStorage`/dotfile split is exactly the brief's own model, applied one
- * level further in than the brief could see.
- */
 const RAN_KEY = "imbatranimos:startup-ran";
 
 function sessionFlag(): Pick<Storage, "getItem" | "setItem" | "removeItem"> | null {
@@ -82,11 +57,6 @@ export function startupCandidates(ids: string[] = useStartupStore.getState().app
   });
 }
 
-/**
- * True when the list names an app the registry does not have yet and the
- * owner has not disabled: a Marketplace app, registered only once the first
- * listing arrives. An id that never arrives is skipped then.
- */
 function waitsForRegistry(ids: string[] = useStartupStore.getState().apps): boolean {
   const disabled = useAddonStore.getState();
   return ids.some(
@@ -94,15 +64,10 @@ function waitsForRegistry(ids: string[] = useStartupStore.getState().apps): bool
   );
 }
 
-/** Open what {@link startupCandidates} says, in order; one throw skips one app. */
 function openStartupSet(): string[] {
   const opened: string[] = [];
   for (const id of startupCandidates()) {
     try {
-      // Plain `openApp`, no special-case placement: `openWindow` already scatters
-      // new windows by ±100px around centre and clamps each against the viewport
-      //, so a set of three lands visibly apart and none of them can
-      // hang off a short screen. A hand-rolled stagger here would fight that.
       const win = openApp(id);
       if (win !== "") opened.push(id);
     } catch {
@@ -131,8 +96,6 @@ function openStartupSet(): string[] {
  */
 export function runStartupApps(registryReady?: Promise<unknown>): Promise<string[]> {
   if (startupHasRun()) return Promise.resolve([]);
-  // Whatever happens below, this tab has now had its one chance. Marked *before*
-  // opening so a throw cannot leave the marker unset and re-run on every reload.
   markStartupRan();
 
   if (useWindowStore.getState().windows.length > 0) return Promise.resolve([]);

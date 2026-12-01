@@ -13,7 +13,6 @@
 export const WS_KIND_AUDIO = 3;
 const SAMPLE_RATE = 48_000;
 const CHANNELS = 2;
-/** Microseconds per packet, for the decoder's timestamps. */
 const PACKET_US = 20_000;
 /**
  * How far ahead of the audio clock a new run of sound is scheduled, at
@@ -28,9 +27,7 @@ export const MAX_LEAD_S = 0.3;
 const LEAD_SETTLE_MS = 10_000;
 /** A packet that would play this much later than the lead is dropped, to catch up. */
 export const DROP_AFTER_S = 0.2;
-/** A packet due sooner than this counts as late: the run starts over. */
 const LATE_S = 0.005;
-/** The time constant a volume change glides with. */
 const GLIDE_S = 0.015;
 
 export type SoundPacket = { sequence: number; packet: Uint8Array };
@@ -99,8 +96,6 @@ export class LinuxSound {
     if (!p) return false;
     this.received++;
     this.heard = true;
-    // Sound may start without a press once the page has had one; else the
-    // next press does it.
     if (!this.ctx && navigator.userActivation?.hasBeenActive) this.start();
     if (this.ctx?.state !== "running") return true;
     const decoder = this.ensureDecoder();
@@ -108,7 +103,6 @@ export class LinuxSound {
     try {
       decoder.decode(new EncodedAudioChunk({ type: "key", timestamp: p.sequence * PACKET_US, data: p.packet }));
     } catch {
-      // A closed decoder: a new one takes the next packet.
       this.decoder = null;
     }
     return true;

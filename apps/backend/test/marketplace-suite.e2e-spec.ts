@@ -22,14 +22,6 @@ import { UpgradeRoutesModule } from "../src/upgrade-routes";
 import { makeSuiteRepo, suiteDescriptor, type SuiteRepo } from "./fixtures/suite-repo";
 import { tarball } from "./fixtures/tarball";
 
-/**
- * One catalog entry, several apps, end to end against a real git
- * repository on disk: a version 2 descriptor installs once (one clone, one
- * build, one directory, one row, one log) and lists one app per item; the
- * whole output is served, so the apps' shared chunk loads; a build that
- * leaves an entry out fails and keeps the live build; the routes take the
- * descriptor's id, and a suite's apps share one server.
- */
 const DESKTOP = "http://localhost:5173";
 const PASSWORD = "correct horse battery";
 
@@ -60,7 +52,6 @@ function rawStatus(port: number, path: string, cookie: string): Promise<number> 
   });
 }
 
-/** The module in the published build: not what `build.mjs` writes, so a test can tell them apart. */
 const PUBLISHED_APP = "export function mount(container) {\n  container.textContent = 'published';\n}\n";
 
 describe("one catalog entry, several apps (e2e)", () => {
@@ -74,7 +65,6 @@ describe("one catalog entry, several apps (e2e)", () => {
   let http: ReturnType<typeof request>;
   let port: number;
   let cookie: string;
-  /** Serves the published build of `pre` and `tamper`, as a release asset would. */
   let published: Server;
 
   const write = (d: Record<string, unknown> & { id: string }) =>
@@ -82,7 +72,6 @@ describe("one catalog entry, several apps (e2e)", () => {
 
   beforeAll(async () => {
     work = mkdtempSync(join(tmpdir(), "imb-marketplace-suite-"));
-    // Uninstalling removes apps' cache folders from the home: this one.
     prevFilesRoot = process.env.FILES_ROOT;
     process.env.FILES_ROOT = join(work, "home");
     const repo = join(work, "repo");
@@ -92,7 +81,6 @@ describe("one catalog entry, several apps (e2e)", () => {
     mkdirSync(catalog);
 
     write(suiteDescriptor(repoUrl, commits.whole));
-    // The same repository as a service suite: two apps, one server.
     write(
       suiteDescriptor(repoUrl, commits.whole, {
         id: "sim",
@@ -119,8 +107,6 @@ describe("one catalog entry, several apps (e2e)", () => {
         ],
       }),
     );
-    // A published build of the same commit. `pre`'s own build fails, so installing it proves the archive was
-    // used; `tamper` names another digest, so it must build from source.
     const archive = tarball([
       { path: "alpha/" },
       { path: "alpha/app.mjs", body: PUBLISHED_APP },
@@ -159,7 +145,6 @@ describe("one catalog entry, several apps (e2e)", () => {
         apps: prebuiltApps("tamper"),
       }),
     );
-    // Refused: a published build of another commit than the descriptor's.
     write(
       suiteDescriptor(repoUrl, commits.whole, {
         id: "stale",
@@ -172,7 +157,6 @@ describe("one catalog entry, several apps (e2e)", () => {
         apps: prebuiltApps("stale"),
       }),
     );
-    // A version 1 descriptor beside them.
     write({
       schemaVersion: 1,
       id: "solo",
@@ -184,7 +168,6 @@ describe("one catalog entry, several apps (e2e)", () => {
       capabilities: [],
       minSystemVersion: 2,
     });
-    // Refused: an app id another descriptor already has.
     write(
       suiteDescriptor(repoUrl, commits.whole, {
         id: "twin",
@@ -289,7 +272,6 @@ describe("one catalog entry, several apps (e2e)", () => {
       multiInstance: false,
       opens: [],
     });
-    // A version 1 app is its own descriptor.
     expect(apps.find((a) => a.id === "solo")).toMatchObject({
       descriptorId: "solo",
       descriptorName: "Solo",
@@ -334,14 +316,11 @@ describe("one catalog entry, several apps (e2e)", () => {
       expect(res.headers["content-type"]).toMatch(/^text\/javascript/);
       expect(res.text).toContain("from '../shared.mjs'");
     }
-    // The chunk the two apps share sits beside their entries, in the output.
     const shared = await http.get(`/api/${base}/shared.mjs`).set("Cookie", cookie).expect(200);
     expect(shared.text).toContain("export function paint");
-    // Nothing outside the output, and not under an app's id.
     expect(await rawStatus(port, `/api/${base}/../source-only.txt`, cookie)).toBe(404);
     await http.get(`/api/marketplace/apps/suite-alpha/b/${buildId}/alpha/app.mjs`).set("Cookie", cookie).expect(404);
 
-    // One row, naming the output and each app's module.
     const row = app
       .get(DbService)
       .db.prepare("SELECT entry, entries FROM marketplace_apps WHERE id = ?")
@@ -363,7 +342,6 @@ describe("one catalog entry, several apps (e2e)", () => {
     const log = (await http.get("/api/marketplace/apps/pre/log").set("Cookie", cookie).expect(200)).text;
     expect(log).toContain("Unpacked the published build: 2 files");
     expect(log).not.toContain("process.exit(9)");
-    // Nothing of the download is left behind.
     expect(readdirSync(join(appsDir, ".cache", "tmp")).filter((n) => n.startsWith("prebuilt-"))).toEqual([]);
     await http.delete("/api/marketplace/apps/pre").set("Cookie", cookie).expect(204);
   }, 30_000);
@@ -411,7 +389,6 @@ describe("one catalog entry, several apps (e2e)", () => {
         expect(a.installed?.missing).toBe(false);
         await http.get(`/api/${a.installed!.entryPath!}`).set("Cookie", cookie).expect(200);
       }
-      // The failed build's directory is gone; the live one is still there.
       expect(builds("suite")).toEqual([`suite@${before.installed!.buildId}`]);
       expect(readFileSync(join(appsDir, "suite.log"), "utf8")).toContain(
         "✗ The build did not produce dist/os/beta/app.mjs",
@@ -469,7 +446,6 @@ describe("one catalog entry, several apps (e2e)", () => {
       (await http.post("/api/marketplace/apps/sim/lease").set("Cookie", cookie).send(body).expect(201)).body as {
         lease: string;
       };
-    // A window of each app.
     const one = await lease();
     const two = await lease();
     expect(two.lease).not.toBe(one.lease);
@@ -478,7 +454,6 @@ describe("one catalog entry, several apps (e2e)", () => {
     expect(a.server.state).toBe("up");
     expect(b.server).toEqual(a.server);
 
-    // One window closing leaves the server to the other.
     await http.delete(`/api/marketplace/apps/sim/lease/${one.lease}`).set("Cookie", cookie).expect(204);
     app.get(MarketplaceServers).sweep();
     await http.get("/api/marketplace/apps/sim/server/health").set("Cookie", cookie).expect(200);
@@ -501,11 +476,8 @@ describe("one catalog entry, several apps (e2e)", () => {
     for (const id of ["suite-alpha", "suite-beta"]) {
       for (const kind of DATA_KINDS) await data.write(as(id), kind, "f", kind);
     }
-    // A built-in's folder stands beside them (solo is in the catalog but not
-    // installed here, so it may not write).
     await data.write(as("notepad"), "data", "f", "not in the suite");
 
-    // "Also remove its data" covers each app of the group.
     await http.delete("/api/marketplace/apps/suite?removeData=1").set("Cookie", cookie).expect(204);
     for (const id of ["suite-alpha", "suite-beta"]) {
       for (const kind of DATA_KINDS) {

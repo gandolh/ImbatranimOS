@@ -7,15 +7,6 @@ import { SystemProvider, type SystemHandle } from "@imbatranim/ui";
 import { FileManager } from "./FileManager";
 import type { FsEntry } from "./types";
 
-/**
- * The listing's background menu (New Folder, New Document, Paste) and its
- * click-to-clear reach the whole pane, not only the rows' height; a
- * right-click on a row still opens that row's menu.
- *
- * jsdom has no layout, so the pane-filling height itself is checked in a real
- * browser (the brief's walk); here the listing element carries the handlers
- * and the class that sizes it to the scroll area, which is a size container.
- */
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 Element.prototype.getAnimations ??= () => [];
 globalThis.ResizeObserver ??= class {
@@ -23,8 +14,6 @@ globalThis.ResizeObserver ??= class {
   unobserve() {}
   disconnect() {}
 };
-// jsdom lays nothing out; give every element a pane-sized box so the list's
-// virtualizer has a viewport to fill and draws the rows.
 Object.defineProperty(HTMLElement.prototype, "offsetHeight", { configurable: true, get: () => 400 });
 Object.defineProperty(HTMLElement.prototype, "offsetWidth", { configurable: true, get: () => 600 });
 

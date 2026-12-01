@@ -28,12 +28,8 @@ function formatBytes(bytes: number): string {
   return `${value.toFixed(1)} ${units[i]}`;
 }
 
-// Window contract: ComponentType<{ windowId: string }>, registered in
-// shared/registry/registry.tsx by the controller agent (see handoff).
 export function SystemMonitor({ windowId: _windowId }: { windowId: string }) {
   const [tab, setTab] = useState<Tab>("overview");
-  // Pause polling while minimized (window still mounted, display:none) so a
-  // put-away monitor stops hitting the backend every 1.5s.
   const visible = useWindowVisible();
   const statsQuery = useSystemStats(visible);
   const processesQuery = useSystemProcesses(visible && tab === "processes");
@@ -42,15 +38,6 @@ export function SystemMonitor({ windowId: _windowId }: { windowId: string }) {
   const stats = statsQuery.data;
   const processes = processesQuery.data ?? [];
 
-  /**
-   * Three minutes of history, fed by the existing 1.5s poll.
-   *
-   * State, not a ref, because the sparklines have to re-render when it grows — and
-   * the append happens in an effect keyed on `dataUpdatedAt` rather than on the data
-   * object, so a refetch that returns an identical payload still records a sample
-   * (the series is about TIME, so a flat stretch is information) while a mere
-   * re-render does not double-count one.
-   */
   const [history, setHistory] = useState({ cpu: [] as number[], memory: [] as number[] });
   const lastRecordedAt = useRef(0);
   const updatedAt = statsQuery.dataUpdatedAt;
@@ -62,7 +49,6 @@ export function SystemMonitor({ windowId: _windowId }: { windowId: string }) {
       cpu: pushSample(prev.cpu, stats.cpu.percent),
       memory: pushSample(prev.memory, stats.memory.percent),
     }));
-    // Keyed on the fetch timestamp only; `stats` is read for its values.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [updatedAt]);
 
@@ -111,8 +97,6 @@ export function SystemMonitor({ windowId: _windowId }: { windowId: string }) {
                     detail={`${stats.cpu.cores} core${stats.cpu.cores !== 1 ? "s" : ""} · load ${stats.loadAvg.one} / ${stats.loadAvg.five} / ${stats.loadAvg.fifteen}`}
                   />
                   <Sparkline history={history.cpu} label="CPU usage" />
-                  {/* Per-core as a compact strip rather than N gauges — 16 gauges is
-                      not information, it is a wall. */}
                   {stats.cpu.perCore.length > 1 && (
                     <div className="flex items-end gap-0.5" aria-hidden>
                       {stats.cpu.perCore.map((pc, i) => (
@@ -140,8 +124,6 @@ export function SystemMonitor({ windowId: _windowId }: { windowId: string }) {
                   <Sparkline history={history.memory} label="Memory usage" />
                 </div>
 
-                {/* Swap is shown even at 0 %, with the total, so "no swap configured"
-                    is visible as a fact rather than as a missing row. */}
                 <Gauge
                   label="Swap"
                   percent={stats.swap.percent}
@@ -198,7 +180,6 @@ export function SystemMonitor({ windowId: _windowId }: { windowId: string }) {
   );
 }
 
-/** One label/value line for the Overview's stat grid. */
 function Stat({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex items-baseline justify-between gap-2">
@@ -208,13 +189,6 @@ function Stat({ label, value }: { label: string; value: string }) {
   );
 }
 
-/**
- * Uptime, two units at most.
- *
- * Duplicated from core's `formatUptime` rather than imported: this add-on reads its
- * own copy of the number from `/system/stats`, and core does not re-export the
- * helper. Small enough that a shared export is not worth widening core's surface for.
- */
 function formatUptime(seconds: number): string {
   if (!Number.isFinite(seconds) || seconds < 0) return "unknown";
   const total = Math.floor(seconds);

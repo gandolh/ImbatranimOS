@@ -38,7 +38,6 @@ describe("snapshots", () => {
     });
     expect(parseSnapshot("nixos-26.05.1.zz")).toBeNull();
     expect(compareSnapshots(B.snapshot, A.snapshot)).toBeGreaterThan(0);
-    // A new release is newer than any build of the old one.
     expect(compareSnapshots("nixos-26.11.10.aaaaaaaaaaaa", B.snapshot)).toBeGreaterThan(0);
     expect(compareSnapshots(A.snapshot, A.snapshot)).toBe(0);
   });
@@ -57,7 +56,6 @@ describe("the pin state file", () => {
         current: B,
         previous: { ...A, generation: 3, xwaylandGeneration: null },
         checkedAt: 5,
-        // A commit that isn't the snapshot's, and one that isn't a commit.
         update: { ...B, commit: A.commit },
         upgrade: { ...B, commit: "x; rm -rf ~" },
       }),
@@ -99,7 +97,6 @@ describe("the version diff", () => {
   it("lists what changes, what stays and what the new list lacks", () => {
     const installed = [
       { name: "firefox", attr: "firefox", version: "159.0" },
-      // The store path's name says nothing useful; the lists do.
       { name: "libreoffice", attr: "libreoffice", version: "" },
       { name: "xterm", attr: "xterm", version: "410" },
       { name: "gone", attr: "gone", version: "1" },
@@ -137,7 +134,6 @@ describe("the channel check", () => {
       [`https://releases.nixos.org/nixos/26.05/${B.snapshot}/git-revision`]: () => new Response(B.commit + "\n"),
     });
     await expect(newestSnapshot("nixos-26.05", f)).resolves.toEqual(B);
-    // No channel yet: nothing to offer.
     await expect(newestSnapshot("nixos-26.11", f)).resolves.toBeNull();
   });
 
@@ -169,7 +165,6 @@ describe("profile generations", () => {
     mkdirSync(join(root, "profiles"));
     for (const n of [1, 2, 3, 4]) symlinkSync(join(root, `store-${n}`), join(root, "profiles", `profile-${n}-link`));
     symlinkSync("profile-3-link", join(root, "profiles", "profile"));
-    // $NIX_STATE_HOME/profile, one more link in front.
     symlinkSync(join(root, "profiles", "profile"), join(root, "profile"));
   });
   afterEach(() => rmSync(root, { recursive: true, force: true }));

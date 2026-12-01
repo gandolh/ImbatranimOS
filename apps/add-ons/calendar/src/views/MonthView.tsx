@@ -9,21 +9,11 @@ const MAX_VISIBLE_EVENTS = 3;
 
 type MonthViewProps = {
   anchor: Dayjs;
-  /** Already expanded for the visible range by the parent. */
   occurrences: Occurrence[];
   onCreate: (start: number, end: number, allDay: boolean) => void;
   onOpen: (occurrence: Occurrence) => void;
 };
 
-/**
- * The month grid.
- *
- * Two things changed with the calendar storage work. It renders **occurrences**, not events, so a
- * recurring event appears on every day it falls on; and a day cell shows every
- * occurrence that *overlaps* it rather than only those that start on it — a
- * three-day trip used to be visible on its first day and invisible on the other
- * two, which made multi-day events look like data loss.
- */
 export function MonthView({ anchor, occurrences, onCreate, onOpen }: MonthViewProps) {
   const weeks = buildMonthGrid(anchor);
   const today = dayjs();
@@ -79,8 +69,6 @@ export function MonthView({ anchor, occurrences, onCreate, onOpen }: MonthViewPr
                   <div className="flex w-full min-w-0 flex-col gap-0.5 overflow-hidden">
                     {dayOccurrences.slice(0, MAX_VISIBLE_EVENTS).map((occurrence) => (
                       <span
-                        // Key on the occurrence, not the event: a recurring event
-                        // has many instances and they are not interchangeable.
                         key={`${occurrence.event.id}-${occurrence.occurrenceDate}`}
                         role="button"
                         tabIndex={0}

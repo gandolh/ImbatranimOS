@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, useCallback } from "react";
 import { PaletteDialog } from "@imbatranim/ui";
 import { Search } from "lucide-react";
-import { cn } from "../../lib/cn";
+import { cn } from "@imbatranim/ui";
 import { searchAllSources, activateItem, type CommandItem } from "../commands/CommandSourcesRegistry";
 import "../commands/coreSources";
 
@@ -18,17 +18,9 @@ export function CommandPalette({ open, onClose }: Props) {
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLUListElement>(null);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  // Monotonic id for the in-flight search. A slow earlier query must not overwrite
-  // a newer one when it finally resolves out of order.
   const reqIdRef = useRef(0);
-  // Only keyboard navigation should auto-scroll the active row into view.
-  // Mouse hover also moves the selection (onMouseEnter below), and if that
-  // scrolled too, wheel-scrolling — which drags the pointer across rows —
-  // would yank the list back to the hovered item and cancel the user's scroll.
   const keyboardNavRef = useRef(false);
 
-  // Reset query + selection when the palette opens — state adjustment during
-  // render instead of an effect (react.dev/you-might-not-need-an-effect)
   const [prevOpen, setPrevOpen] = useState(open);
   if (open !== prevOpen) {
     setPrevOpen(open);
@@ -38,15 +30,12 @@ export function CommandPalette({ open, onClose }: Props) {
     }
   }
 
-  // Focus input when palette opens
   useEffect(() => {
     if (!open) return;
-    // small delay so the Dialog portal has painted
     const t = setTimeout(() => inputRef.current?.focus(), 30);
     return () => clearTimeout(t);
   }, [open]);
 
-  // Search whenever query changes
   useEffect(() => {
     if (!open) return;
 
@@ -58,7 +47,6 @@ export function CommandPalette({ open, onClose }: Props) {
       setLoading(true);
       try {
         const results = await searchAllSources(query);
-        // Ignore a result that a newer query has already superseded.
         if (reqId !== reqIdRef.current) return;
         setItems(results);
         setSelectedIndex(0);
@@ -72,7 +60,6 @@ export function CommandPalette({ open, onClose }: Props) {
     };
   }, [query, open]);
 
-  // Keyboard navigation
   const handleKeyDown = useCallback(
     (e: React.KeyboardEvent) => {
       if (e.key === "ArrowDown") {
@@ -97,11 +84,6 @@ export function CommandPalette({ open, onClose }: Props) {
     [items, selectedIndex, onClose],
   );
 
-  // Scroll the selected row into view, but ONLY when the selection was moved
-  // by the keyboard — never on mouse-hover selection, or wheel-scrolling would
-  // fight itself. Query the actual selected option: the <ul>'s direct children
-  // are per-group <li> wrappers, not the individual rows, so indexing children
-  // by selectedIndex would scroll the wrong element.
   useEffect(() => {
     if (!keyboardNavRef.current) return;
     keyboardNavRef.current = false;
@@ -109,7 +91,6 @@ export function CommandPalette({ open, onClose }: Props) {
     el?.scrollIntoView({ block: "nearest" });
   }, [selectedIndex]);
 
-  // Group items by group label
   const grouped = items.reduce<Record<string, CommandItem[]>>((acc, item) => {
     (acc[item.group] ??= []).push(item);
     return acc;
@@ -124,7 +105,6 @@ export function CommandPalette({ open, onClose }: Props) {
       label="Command palette"
       onKeyDown={handleKeyDown}
     >
-      {/* Search input row */}
       <div className="border-outline-variant bg-surface-container-low flex items-center gap-2 border-b-2 px-3 py-2">
         <Search size={14} className="text-on-surface-variant shrink-0" />
         <input
@@ -146,7 +126,6 @@ export function CommandPalette({ open, onClose }: Props) {
         </kbd>
       </div>
 
-      {/* Results */}
       <div className="max-h-[360px] overflow-y-auto">
         {loading && items.length === 0 && (
           <div className="text-on-surface-variant font-ui text-control px-3 py-4 text-center">Searching…</div>
@@ -164,11 +143,9 @@ export function CommandPalette({ open, onClose }: Props) {
               const groupStartIndex = items.indexOf(groupItems[0]);
               return (
                 <li key={group} role="presentation">
-                  {/* Group header */}
                   <div className="border-outline-variant bg-surface-container text-on-surface-variant font-ui text-label border-b px-3 py-1 font-semibold">
                     {group}
                   </div>
-                  {/* Group items */}
                   {groupItems.map((item, localIdx) => {
                     const globalIdx = groupStartIndex + localIdx;
                     const isSelected = globalIdx === selectedIndex;

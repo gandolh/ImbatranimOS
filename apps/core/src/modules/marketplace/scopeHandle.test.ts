@@ -3,12 +3,6 @@ import { describe, expect, it } from "vitest";
 import { createSystemHandle } from "../../system/createSystemHandle";
 import { scopeHandle } from "./scopeHandle";
 
-/**
- * The marketplace install — a marketplace app's handle carries only the capabilities its
- * descriptor asked for. A fence for mistakes (the code is curated, and runs
- * in this page), so what matters is that a missing one fails loudly and names
- * itself.
- */
 describe("scopeHandle", () => {
   const base = createSystemHandle("hollow", null);
 

@@ -98,8 +98,6 @@ describe("resolvePublicTarget", () => {
   });
 
   it("resolves numeric host spellings through DNS and judges the answer", async () => {
-    // "2130706433" and "0x7f.1" are not IP literals to `net.isIP`, but the
-    // system resolver turns them into 127.0.0.1. The answer is what is judged.
     await expect(resolvePublicTarget("2130706433", 80)).rejects.toBeInstanceOf(EgressRefusedError);
     await expect(resolvePublicTarget("127.1", 80)).rejects.toBeInstanceOf(EgressRefusedError);
   });

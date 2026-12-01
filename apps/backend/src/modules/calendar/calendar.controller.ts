@@ -2,10 +2,6 @@ import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, ParseIntPip
 import { CalendarService } from "./calendar.service";
 import { CreateEventDto, ImportEventsDto, UpdateEventDto } from "./dto/calendar.dto";
 
-/**
- * Calendar events. Session-guarded like every other route — the global
- * `SessionGuard` covers this controller, and nothing here is `@Public()`.
- */
 @Controller("calendar")
 export class CalendarController {
   constructor(private readonly calendar: CalendarService) {}
@@ -32,11 +28,6 @@ export class CalendarController {
     this.calendar.remove(id);
   }
 
-  /**
-   * Bulk insert: the one-time `localStorage` hand-over (with `onlyIfEmpty`) and
-   * ICS import (without it). One endpoint because the behaviour is the same apart
-   * from that guard.
-   */
   @Post("import")
   importEvents(@Body() dto: ImportEventsDto) {
     return this.calendar.importEvents(dto);

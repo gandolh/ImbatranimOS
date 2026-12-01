@@ -1,9 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { codecHint, describeMediaError, mediaErrorReport } from "./mediaError";
 
-// `MediaError` is a DOM interface, absent in the node test environment. These tests only
-// need its four codes and an object carrying one, so the constants are declared here
-// rather than pulling in jsdom for them.
 const CODES = { ABORTED: 1, NETWORK: 2, DECODE: 3, SRC_NOT_SUPPORTED: 4 };
 const err = (code: number) => ({ code, message: "" }) as MediaError;
 
@@ -25,8 +22,6 @@ describe("describeMediaError", () => {
   });
 
   it("never returns an empty string, even with no error object or an unknown code", () => {
-    // The element fires `error` with a null `error` in some paths; a blank overlay would
-    // be indistinguishable from a broken app, which is the whole problem this fixes.
     expect(describeMediaError(null).length).toBeGreaterThan(0);
     expect(describeMediaError(err(99)).length).toBeGreaterThan(0);
   });
@@ -53,8 +48,6 @@ describe("mediaErrorReport", () => {
   });
 
   it("drops the codec hint for a network failure", () => {
-    // The hint would be a red herring exactly when the user needs to know it is not the
-    // file's fault.
     expect(mediaErrorReport(err(CODES.NETWORK), "films/ep1.mkv", "ep1.mkv").hint).toBe("");
   });
 

@@ -32,7 +32,6 @@ describe("rangeBetween", () => {
   });
 
   it("degrades to the target when the anchor has vanished", () => {
-    // The anchored row was deleted / renamed / filtered away since it was set.
     expect(rangeBetween(ORDER, "gone.txt", "c.txt")).toEqual(["c.txt"]);
   });
 

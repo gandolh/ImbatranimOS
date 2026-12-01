@@ -28,7 +28,6 @@ const stranger = app("hollow", "hollow");
 const notepad = app("notepad", "system");
 
 describe("modes: one class of bits applies", () => {
-  // rw- r-- --- : owner reads and writes, group reads, others nothing.
   const entry: ModeEntry = {
     owner: "office-docs",
     group: "imbatranim-office",
@@ -107,7 +106,6 @@ describe("modes: new entries", () => {
       group: "imbatranim-office",
       mode: 0o700 | S_ISGID,
     });
-    // …and on again, one level further down.
     expect(newEntry(sheets, sub!, "file")?.group).toBe("imbatranim-office");
   });
 

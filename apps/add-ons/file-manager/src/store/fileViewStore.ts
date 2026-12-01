@@ -1,10 +1,6 @@
 import { useCallback, useState } from "react";
 import type { SortDir, SortKey } from "../lib/fileSort";
 
-// Same shape as previewPaneStore: hand-rolled localStorage persistence rather
-// than zustand, because this add-on has no zustand dependency and stays at zero
-// new deps.
-
 export type ViewMode = "details" | "icons";
 
 export type FileViewSettings = {
@@ -16,13 +12,6 @@ export type FileViewSettings = {
 
 const STORAGE_KEY = "imbatranim:file-manager:view";
 
-/**
- * Name-ascending, dotfiles hidden, Details view.
- *
- * Hidden-by-default is the change the brief asks for: the backend lists dotfiles
- * unconditionally, so `.imbatranim`, `.local` and friends were permanently in the
- * user's face in their own home directory with no way to hide them.
- */
 const DEFAULTS: FileViewSettings = {
   sortKey: "name",
   sortDir: "asc",
@@ -39,9 +28,6 @@ function loadSettings(): FileViewSettings {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return DEFAULTS;
     const parsed = JSON.parse(raw) as Partial<FileViewSettings>;
-    // Each field is validated against its allowed set rather than trusted. This
-    // value survives upgrades, so a key removed in a later version must not come
-    // back out of storage and index into an undefined comparator.
     return {
       sortKey: SORT_KEYS.has(parsed.sortKey as string) ? (parsed.sortKey as SortKey) : DEFAULTS.sortKey,
       sortDir: SORT_DIRS.has(parsed.sortDir as string) ? (parsed.sortDir as SortDir) : DEFAULTS.sortDir,

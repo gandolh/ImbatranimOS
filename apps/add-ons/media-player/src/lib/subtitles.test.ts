@@ -5,7 +5,6 @@ describe("findSubtitle", () => {
   const paths = ["clip.webm", "clip.srt", "clip.vtt", "other.vtt", "clip.en.srt"];
 
   it("prefers .vtt over .srt for the same basename", () => {
-    // Both exist: the one that needs no conversion round-trips exactly.
     expect(findSubtitle(paths, "clip.webm")).toBe("clip.vtt");
   });
 
@@ -14,8 +13,6 @@ describe("findSubtitle", () => {
   });
 
   it("does not claim a language-tagged sibling", () => {
-    // `clip.en.srt` is a different file; picking it by accident would show the wrong
-    // language with no way to tell.
     expect(findSubtitle(["clip.webm", "clip.en.srt"], "clip.webm")).toBeNull();
   });
 
@@ -107,7 +104,6 @@ describe("parseSubtitles", () => {
   });
 
   it("skips a malformed cue instead of throwing away the file", () => {
-    // One bad timestamp three hours in must not cost the other 900 lines.
     const mixed = [
       "00:00:01,000 --> 00:00:02,000",
       "good",

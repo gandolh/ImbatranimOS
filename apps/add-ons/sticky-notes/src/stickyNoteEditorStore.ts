@@ -1,7 +1,6 @@
 import { create } from "zustand";
 
 type StickyNoteEditorStore = {
-  // windowId -> noteId
   editorMap: Record<string, number>;
   setEditor: (windowId: string, noteId: number) => void;
   clearEditor: (windowId: string) => void;

@@ -54,10 +54,6 @@ export const useDesktopStore = create<DesktopStore>()(
             next[appId] = { ...pos, pinned: false };
             changed = true;
           }
-          // Returning the identical state keeps the store from notifying
-          // subscribers when the layout has not moved. Without this, a
-          // re-render that recomputes the same positions would publish a new
-          // object every time.
           return changed ? { iconPositions: next } : state;
         }),
 
@@ -74,19 +70,8 @@ export const useDesktopStore = create<DesktopStore>()(
     }),
     {
       name: "desktop-storage",
-      /**
-       * Server-backed dotfile: durable user config that belongs to the
-       * account, not to one browser. `prefsStorage` mirrors to localStorage for
-       * the pre-auth first paint and writes through to `/api/prefs`.
-       */
       storage: createJSONStorage(() => prefsStorage),
       version: 1,
-      /**
-       * v0 stored bare `{x, y}` with no notion of pinning. Those coordinates
-       * were produced by the old fixed 8-row layout, not by the user, so they
-       * are treated as auto-placed and allowed to reflow — which is what
-       * clears the pre-existing overlaps.
-       */
       migrate: (persisted, version) => {
         const state = persisted as DesktopStore | undefined;
         if (!state || version >= 1) return state as DesktopStore;

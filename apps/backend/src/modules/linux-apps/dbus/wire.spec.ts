@@ -30,11 +30,8 @@ describe("D-Bus marshalling", () => {
   it("pads each value to its alignment, as the spec lays out", () => {
     expect(bytes(marshal("yu", [1, 2]))).toEqual([1, 0, 0, 0, 2, 0, 0, 0]);
     expect(bytes(marshal("ys", [1, "ab"]))).toEqual([1, 0, 0, 0, 2, 0, 0, 0, 0x61, 0x62, 0]);
-    // An empty array of structs still pads to the struct's 8 after its length.
     expect(bytes(marshal("ya(yy)", [7, []]))).toEqual([7, 0, 0, 0, 0, 0, 0, 0]);
-    // A signature is a byte length, the text and a nul.
     expect(bytes(marshal("g", ["as"]))).toEqual([2, 0x61, 0x73, 0]);
-    // A boolean is four bytes.
     expect(bytes(marshal("b", [true]))).toEqual([1, 0, 0, 0]);
   });
 

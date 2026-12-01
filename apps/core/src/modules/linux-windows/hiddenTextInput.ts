@@ -33,7 +33,6 @@ export function touchFocus(): TouchFocus {
 /** How long after a tap the app's enable still raises the keyboard, or the tap's own focus waits for one. */
 export const TAP_WAIT_MS = 1000;
 
-/** A press that moves farther or lasts longer is a drag or a long press, not a tap. */
 const TAP_SLOP_PX = 12;
 const TAP_MAX_MS = 600;
 
@@ -105,7 +104,6 @@ export class HiddenTextInput {
       background: "transparent",
       color: "transparent",
       caretColor: "transparent",
-      // Under 16px, some phones zoom the page to the field on focus.
       fontSize: "16px",
       whiteSpace: "pre",
     });
@@ -204,7 +202,6 @@ export class HiddenTextInput {
     this.reshape(fieldShape(mine.purpose, mine.hints));
     this.place();
     this.bridge.setApp(mine);
-    // The app enabled a field after a tap in this window.
     if (!this.focused() && !this.down && performance.now() - this.tapAt < TAP_WAIT_MS) this.raise();
   }
 
@@ -250,7 +247,6 @@ export class HiddenTextInput {
   private raise(): void {
     if (this.focused()) this.el.blur();
     this.el.focus({ preventScroll: true });
-    // For the walk: how long from the tap to the focus that raises the keyboard.
     this.el.dataset.tapToFocusMs = String(Math.round(performance.now() - this.tapAt));
   }
 

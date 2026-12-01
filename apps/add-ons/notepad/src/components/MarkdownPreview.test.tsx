@@ -4,13 +4,6 @@ import { SystemProvider, type SystemHandle } from "@imbatranim/ui";
 import { MarkdownPreview } from "./MarkdownPreview";
 import { parseHeadings } from "../lib/outline";
 
-// `react-dom/server` renders without a DOM, so these run in the same node environment
-// as the pure tests — no jsdom, no testing-library, no new dev dependency for the one
-// property in this app that is a security property rather than a feature.
-//
-// The preview reaches the OS only through the injected handle, and only
-// for `fs.downloadUrl` — so the fake implements that one protocol member, shaped like
-// the real route, and nothing else. Touching any other capability should throw.
 const system = {
   fs: {
     downloadUrl: (root: string, path: string) => `/api/files/download?root=${root}&path=${encodeURIComponent(path)}`,
@@ -40,12 +33,7 @@ describe("raw HTML stays inert", () => {
   });
 
   it("does not emit an event-handler attribute from raw HTML", () => {
-    // A markdown file is untrusted input: it can arrive by upload, git clone, or curl
-    // in the terminal. This is why `rehype-raw` is not installed, and this test is what
-    // stops a later refactor from adding it "to fix the HTML in my notes".
     const html = render('<img src=x onerror="alert(1)">');
-    // The whole tag is text, so `onerror` appears only inside escaped markup — there is
-    // no element for the browser to attach a handler to.
     expect(html).not.toContain("<img");
     expect(html).toContain("&lt;img src=x onerror=");
   });
@@ -80,8 +68,6 @@ describe("images", () => {
   });
 
   it("explains a remote image instead of drawing a broken one", () => {
-    // `img-src 'self' data: blob:` refuses it, so the browser would show a broken-image
-    // icon with no reason given.
     const html = render("![badge](https://img.shields.io/badge.svg)");
     expect(html).not.toContain("<img");
     expect(html).toContain("external image blocked by policy");
@@ -89,8 +75,6 @@ describe("images", () => {
   });
 
   it("still renders an inline data: image", () => {
-    // react-markdown's own sanitizer strips `data:` by default, so an inline base64
-    // image used to render as nothing at all — not even the blocked placeholder.
     expect(render("![dot](data:image/gif;base64,R0lGOD)")).toContain('src="data:image/gif;base64,R0lGOD"');
   });
 
@@ -106,8 +90,6 @@ describe("images", () => {
 
 describe("links", () => {
   it("sends an external link to a new tab with noopener", () => {
-    // The preview lives inside the single-page app that hosts the whole desktop; a
-    // same-tab navigation would take the session and the unsaved buffer with it.
     const html = render("[spec](https://example.test/spec)");
     expect(html).toContain('target="_blank"');
     expect(html).toContain('rel="noopener noreferrer"');

@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import { iconsInRect, isDrag, normalizeRect } from "./marquee";
 import { ICON_HEIGHT, ICON_WIDTH } from "./layoutIcons";
 
-/** Icons at a known grid: a at (16,16), b at (96,16), c at (16,112). */
 const POSITIONS = {
   a: { x: 16, y: 16 },
   b: { x: 96, y: 16 },
@@ -66,7 +65,6 @@ describe("iconsInRect", () => {
   });
 
   it("touching an edge counts as a hit — the band visibly covers it", () => {
-    // Exactly the right edge of icon a's footprint.
     const edge = { x1: 16 + ICON_WIDTH, y1: 16, x2: 300, y2: 16 + ICON_HEIGHT };
     expect(iconsInRect(POSITIONS, normalizeRect(edge))).toContain("a");
   });

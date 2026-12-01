@@ -14,20 +14,12 @@ import { MarketplaceSettings } from "./MarketplaceSettings";
 import type { Inspection } from "./urlApps";
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-/** The Settings window's handle: always visible here (the hidden case is in hiddenPolls.test.tsx). */
 const system = {
   windowId: "settings",
   window: { isVisible: () => true },
   on: () => () => undefined,
   notify: vi.fn(),
 } as unknown as SystemHandle;
-
-/**
- * "Check for update" on an app installed from a URL and trusted by the owner. The stored
- * URL is inspected again; what comes back may be a new commit of the same app,
- * the same commit, or (when the URL now resolves to another folder or repo) a
- * different app altogether, which must not be offered as this row's update.
- */
 
 const OLD = "a".repeat(40);
 const NEW = "b".repeat(40);
@@ -175,7 +167,6 @@ describe("MarketplaceSettings: Check for update on a URL app", () => {
     expect(container.textContent).not.toContain("Something Else");
     expect(button("More info")).toBeUndefined();
 
-    // A later check that finds the app again clears the message.
     post.mockResolvedValueOnce({ data: inspection({ pending: "p3", source: urlApp().source! }) });
     await checkForUpdate();
     expect(container.textContent).not.toContain(MOVED);
@@ -248,7 +239,6 @@ describe("MarketplaceSettings: problems", () => {
     expect(container.textContent).toContain("broken.json");
 
     const uninstalls = () => [...container.querySelectorAll("button")].filter((b) => b.textContent === "Uninstall");
-    // One for the URL app's row, one for the damaged record.
     expect(uninstalls()).toHaveLength(2);
     await act(async () => uninstalls()[1].click());
     const confirmButton = [...document.querySelectorAll("button")]
@@ -279,7 +269,6 @@ describe("MarketplaceSettings: a prebuilt app from a URL left from before", () =
     expect(row.textContent).toContain("No longer supported");
     expect(row.textContent).toContain("github.com/o/r · main · aaaaaaa · in sub");
     expect([...row.querySelectorAll("button")].map((b) => b.textContent)).toEqual(["Uninstall"]);
-    // Not among the records that could not be read.
     expect(container.textContent).not.toContain("Installed apps that could not be read");
   });
 
@@ -317,7 +306,6 @@ describe("MarketplaceSettings: a prebuilt app from a URL left from before", () =
   });
 });
 
-/** An app of the two-app suite `office`. */
 function officeApp(id: string, name: string, installed: boolean, extra: Partial<MarketplaceApp> = {}): MarketplaceApp {
   return {
     ...urlApp(),
@@ -462,7 +450,6 @@ describe("MarketplaceSettings: a descriptor with several apps", () => {
     await settle();
     expect(del).toHaveBeenLastCalledWith("/marketplace/apps/office?removeData=1");
 
-    // A new prompt starts unticked.
     await act(async () => buttons("Uninstall")[0].click());
     expect(
       document
@@ -508,7 +495,6 @@ describe("MarketplaceSettings: a descriptor with several apps", () => {
 
   it("keeps the mismatch text and offers nothing when the catalog names another kit too", async () => {
     for (const catalogSharedKit of [99, undefined]) {
-      // undefined: a backend from before the same-ref rebuild, which cannot say.
       await renderSuite([
         officeApp("office-docs", "Docs", true, { sharedKit: 99, catalogSharedKit }),
         officeApp("office-sheets", "Sheets", true, { sharedKit: 99, catalogSharedKit }),

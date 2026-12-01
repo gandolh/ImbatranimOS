@@ -1,4 +1,3 @@
-// In-memory DB so this e2e never touches real data.
 process.env.DB_PATH = ":memory:";
 
 import { type INestApplication, ValidationPipe } from "@nestjs/common";
@@ -39,7 +38,6 @@ describe("App data folders (e2e)", () => {
     app.useGlobalPipes(new ValidationPipe({ whitelist: true, transform: true }));
     await app.init();
     http = request(app.getHttpServer());
-    // Hollow is in the catalog, so it acts only while installed.
     app
       .get(DbService)
       .db.prepare(
@@ -55,7 +53,6 @@ describe("App data folders (e2e)", () => {
     rmSync(home, { recursive: true, force: true });
   });
 
-  /** Register a token for a running copy of `appId`, as core does. */
   async function start(appId: string, instanceId = `${appId}-1`): Promise<string> {
     const token = mint();
     await http

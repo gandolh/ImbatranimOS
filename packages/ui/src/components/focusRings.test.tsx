@@ -6,11 +6,6 @@ import { Button } from "./Button";
 import { Input } from "./Input";
 import { ScrollArea } from "./ScrollArea";
 
-/**
- * jsdom has no stylesheet, so these hold the classes a keyboard focus draws:
- * the token ring, 2 px, in the accent. The walk in the desktop checks the
- * painted ring.
- */
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 let container: HTMLDivElement;
@@ -63,7 +58,6 @@ describe("focus rings (kit)", () => {
     const scrollRoot = container.firstElementChild;
     const viewport = scrollRoot?.firstElementChild;
     expect(classes(viewport)).toContain("peer");
-    // The ring layer comes after the viewport, so it paints above the rows.
     const ring = scrollRoot?.lastElementChild;
     expect(ring).not.toBe(viewport);
     expect(ring?.getAttribute("aria-hidden")).toBe("true");

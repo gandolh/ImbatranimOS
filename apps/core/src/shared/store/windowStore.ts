@@ -7,8 +7,6 @@ import { isLinuxWindow } from "../../modules/linux-windows/kind";
 
 export type SnapRegion = "left" | "right" | "top" | "tl" | "tr" | "bl" | "br";
 
-// ── Workspaces ─────────────────────────────────────────────────────
-
 /**
  * How many virtual desktops there are.
  *
@@ -91,12 +89,8 @@ type PreMaximizeState = {
   size: { width: number; height: number };
 };
 
-// Windows-7-classic layout: chrome lives in a BOTTOM taskbar, so the usable
-// desktop starts at y=0 and is bounded below by the taskbar. TOPBAR_HEIGHT is
-// kept (=0) for the handful of call sites that still import it.
 export const TOPBAR_HEIGHT = 0;
 export const TASKBAR_HEIGHT = 44;
-/** The taskbar on a phone (under 600 px): 48 px targets in a 56 px bar (2026-11-13). */
 const PHONE_TASKBAR_HEIGHT = 56;
 
 /** The taskbar's height at a viewport width: 56 on a phone, 44 elsewhere. */
@@ -104,25 +98,14 @@ export function taskbarHeight(width: number = window.innerWidth): number {
   return isPhoneWidth(width) ? PHONE_TASKBAR_HEIGHT : TASKBAR_HEIGHT;
 }
 
-// The minimum sliver of a window that must stay on screen so its title bar can
-// be grabbed — the same constant the drag clamp uses (windows deliberately have
-// no window-level scroll, so a title bar past this line is unrecoverable).
 export const TITLEBAR_MIN_VISIBLE = 28;
 
-/**
- * How the compositor learns an app's honest `minSize` without the store
- * importing the manifest graph (that coupling risks an import cycle for one
- * lookup). App.tsx registers the APP_REGISTRY-backed resolver at boot; the
- * default is the same fallback WindowContainer uses for unknown apps.
- */
 type MinSizeResolver = (appId: string) => { width: number; height: number };
 let minSizeResolver: MinSizeResolver = () => ({ width: 240, height: 180 });
 export function setMinSizeResolver(resolver: MinSizeResolver): void {
   minSizeResolver = resolver;
 }
 
-// New windows cascade around the desktop center by a random ± offset so stacked
-// opens don't perfectly overlap. Jitter spans [-CASCADE_JITTER_PX, +CASCADE_JITTER_PX].
 export const CASCADE_JITTER_PX = 100;
 
 /**
@@ -155,8 +138,6 @@ export function clampToDesktop(
   };
 }
 
-// ── Layout persistence ────────────────────────────────────────────────────────
-
 export type PersistedWindow = {
   appId: string;
   title: string;
@@ -184,24 +165,6 @@ export type PersistedWindow = {
   savedState?: string;
 };
 
-/**
- * Where a tab's window layout lives.
- *
- * **`sessionStorage`, not `localStorage`** — and that one word is the whole
- * brief-49 session fix. `localStorage` is shared by every tab of an origin, so
- * two desktops fought over one key and whichever wrote last decided what both
- * saw on reload. `sessionStorage` is per tab: each gets its own layout, a new
- * tab opens to a fresh desktop, and closing a tab takes its arrangement with it.
- *
- * The brief said to delete the persistence outright and hold the session purely
- * in memory. That ends the stomp, but it also throws away reload survival for
- * the overwhelmingly common single-tab case — you would lose your whole
- * arrangement every refresh to fix a two-tab problem. Under the brief's own SSH
- * analogy that is the wrong cut: **closing the tab is logging out; reloading is
- * the terminal redrawing.** `sessionStorage` models exactly that, meets every
- * acceptance criterion the brief lists, and needs no server state, no reattach
- * and no GC — the browser drops it with the tab.
- */
 const LAYOUT_STORAGE_KEY = "imbatranimos:window-layout";
 const ACTIVE_WORKSPACE_KEY = "imbatranimos:active-workspace";
 
@@ -262,14 +225,6 @@ function persisted(w: WindowInstance): PersistedWindow {
 
 const sameLinuxWindow = (a: LinuxWindowKey, b: LinuxWindowKey) => a.session === b.session && a.toplevel === b.toplevel;
 
-/**
- * Linux windows' places waiting for their windows: read from the layout at a
- * reload, or kept as the socket dropped. A Linux app's window shows a running
- * program, not something to reopen: the backend's session reopens its windows
- * itself when the tab takes it back, and each takes its place from here
- * (`takeLinuxPlace`). Whatever its session doesn't announce again is dropped
- * (`dropLinuxPlaces`), never reopened.
- */
 let linuxPlaces: PersistedWindow[] = [];
 
 /** The kept place of the Linux window `key`, taken: it is used once. */
@@ -296,8 +251,6 @@ export function keepLinuxPlaces(windows: WindowInstance[]): void {
 }
 
 export function saveLayout(windows: WindowInstance[]): void {
-  // A Linux window is saved for its place only, and only once it knows which
-  // running window it shows; the places still waiting for theirs ride along.
   const data: PersistedWindow[] = [
     ...windows.filter((w) => !isLinuxWindow(w.appId) || w.linux).map(persisted),
     ...linuxPlaces,
@@ -322,8 +275,6 @@ export function loadLayout(): PersistedWindow[] {
 export function clearLayout(): void {
   sessionStore()?.removeItem(LAYOUT_STORAGE_KEY);
 }
-
-// ── Snap geometry helpers ─────────────────────────────────────────────────────
 
 export function computeSnapGeometry(region: SnapRegion): {
   position: { x: number; y: number };
@@ -356,8 +307,6 @@ export function computeSnapGeometry(region: SnapRegion): {
   }
 }
 
-// ── Keyboard snapping ─────────────────────────────────────────────
-
 export type SnapKeyDirection = "left" | "right" | "up" | "down";
 
 export type SnapKeyAction =
@@ -388,13 +337,13 @@ export function nextSnapState(
         case "top":
           return { type: "snap", region: "left" };
         case "right":
-          return { type: "unsnap" }; // back toward where it came from
+          return { type: "unsnap" };
         case "tr":
           return { type: "snap", region: "tl" };
         case "br":
           return { type: "snap", region: "bl" };
         default:
-          return { type: "none" }; // already at the left edge
+          return { type: "none" };
       }
     case "right":
       switch (s) {
@@ -417,17 +366,17 @@ export function nextSnapState(
         case "top":
         case "tl":
         case "tr":
-          return { type: "maximize" }; // rising past the top row maximizes
+          return { type: "maximize" };
         case "left":
           return { type: "snap", region: "tl" };
         case "right":
           return { type: "snap", region: "tr" };
         case "bl":
-          return { type: "snap", region: "left" }; // bottom quarter + up → half
+          return { type: "snap", region: "left" };
         case "br":
           return { type: "snap", region: "right" };
         default:
-          return { type: "none" }; // already maximized
+          return { type: "none" };
       }
     case "down":
       switch (s) {
@@ -436,22 +385,20 @@ export function nextSnapState(
         case "top":
           return { type: "unsnap" };
         case "tl":
-          return { type: "snap", region: "left" }; // top quarter + down → half
+          return { type: "snap", region: "left" };
         case "tr":
           return { type: "snap", region: "right" };
         case "left":
-          return { type: "snap", region: "bl" }; // half + down → bottom quarter
+          return { type: "snap", region: "bl" };
         case "right":
           return { type: "snap", region: "br" };
         default:
-          return { type: "minimize" }; // floating or bottom quarter sinks away
+          return { type: "minimize" };
       }
   }
 }
 
-// ── Detect snap region from pointer position ──────────────────────────────────
-
-const EDGE_THRESHOLD = 32; // px from edge to trigger snap
+const EDGE_THRESHOLD = 32;
 
 export function detectSnapRegion(pointerX: number, pointerY: number): SnapRegion | null {
   const W = window.innerWidth;
@@ -471,21 +418,13 @@ export function detectSnapRegion(pointerX: number, pointerY: number): SnapRegion
   return null;
 }
 
-// ── Store ─────────────────────────────────────────────────────────────────────
-
 type WindowStore = {
   windows: WindowInstance[];
   /** The workspace currently on screen. */
   activeWorkspace: WorkspaceId;
   preMaximizeStates: Record<string, PreMaximizeState>;
   preSnapStates: Record<string, PreMaximizeState>;
-  // A window may veto its own close (e.g. an editor with unsaved changes). The
-  // guard returns true to allow the close, false to abort it — or a promise of
-  // either, for guards that ask with a themed dialog. Kept generic —
-  // the store never knows *why* a close is vetoed; the window supplies the policy.
   closeGuards: Record<string, () => boolean | Promise<boolean>>;
-  // Windows whose async guard is still deciding. Consulted at closeWindow entry
-  // so a second close request neither stacks a dialog nor double-closes.
   pendingCloses: Set<string>;
   nextZIndex: number;
 
@@ -561,9 +500,7 @@ export type OpenWindowOptions = {
   fill?: boolean;
 };
 
-/** The viewport width under which a window that asks to fill does so (2026-11-13). */
 const FILL_BELOW_WIDTH = 1280;
-/** The desktop left showing around a filling window. */
 const FILL_MARGIN = 8;
 
 /**
@@ -603,17 +540,10 @@ export function openingPlace(
  * the focused window was minimized).
  */
 export function topVisibleWindowId(): string | null {
-  // Behind the lock overlay no window is focused: this is the one
-  // gate that silences every app-side useSaveHotkey/useTopWindowKeydown, since
-  // they all check system.window.isFocused() at keydown time.
   if (isShellSuspended()) return null;
   const { windows, activeWorkspace } = useWindowStore.getState();
   let top: WindowInstance | null = null;
   for (const w of windows) {
-    // Scoped to the active workspace: a window on another virtual
-    // desktop is `display:none`, so it must not be treated as focused — else
-    // the taskbar highlight, window chrome and Ctrl+S/Mod+W would target a
-    // window the user cannot see.
     if (!w.isVisible || w.workspaceId !== activeWorkspace) continue;
     if (!top || w.zIndex > top.zIndex) top = w;
   }
@@ -636,11 +566,6 @@ export function useWindowVisible(windowId: string): boolean {
   return useWindowStore((s) => s.windows.find((w) => w.id === windowId)?.isVisible ?? false);
 }
 
-/**
- * A sane floating geometry to restore a maximized window to when its pre-max
- * state is gone (a layout restored while maximized keeps no pre-max entry).
- * Three-quarters of the usable desktop, centered, never below a usable floor.
- */
 function fallbackFloatingGeometry(currentSize: { width: number; height: number }): {
   position: { x: number; y: number };
   size: { width: number; height: number };
@@ -654,19 +579,10 @@ function fallbackFloatingGeometry(currentSize: { width: number; height: number }
   return { position: { x, y }, size: { width, height } };
 }
 
-/**
- * Clamp a floating window's position so at least the title-bar row stays on
- * the usable desktop. Size is untouched here — an honest minSize may overflow
- * a small viewport (that is the minSize-wins rule); position is what keeps it
- * recoverable.
- */
 function clampPosition(
   position: { x: number; y: number },
   size: { width: number; height: number },
 ): { x: number; y: number } {
-  // The same bounds as the title-bar drag clamp (Window.tsx): fully on screen
-  // horizontally when it fits (x pins to 0 when the window is wider than the
-  // viewport), and vertically at least the title-bar row above the taskbar.
   const maxX = Math.max(0, window.innerWidth - size.width);
   const maxY = Math.max(0, window.innerHeight - taskbarHeight() - TITLEBAR_MIN_VISIBLE);
   return {
@@ -692,9 +608,6 @@ export const useWindowStore = create<WindowStore>((set, get) => ({
     let x: number;
     let y: number;
 
-    // Size first, then place against the size we are actually going to render.
-    // Clamping the position against `minSize` while rendering at `defaultSize`
-    // is what let windows hang below the taskbar.
     const size = clampToDesktop(defaultSize, minSize, {
       width: window.innerWidth,
       height: window.innerHeight,
@@ -716,15 +629,12 @@ export const useWindowStore = create<WindowStore>((set, get) => ({
       y = Math.max(0, Math.min(centerY + offsetY, maxY));
     }
 
-    // A phone, or a window that fills the desktop below 1280 px. The
-    // floating place computed above is kept as the one Restore goes back to.
     const place = openingPlace({ width: window.innerWidth, height: window.innerHeight }, minSize, options);
 
     const instance: WindowInstance = {
       id,
       appId,
       title,
-      // A new window belongs to the desktop you are looking at.
       workspaceId: get().activeWorkspace,
       isVisible: true,
       isMaximized: place?.maximized ?? false,
@@ -745,15 +655,6 @@ export const useWindowStore = create<WindowStore>((set, get) => ({
   },
 
   closeWindow: (id) => {
-    // The cleanup below runs only when a close actually proceeds, exactly once.
-    // A window id keys entries in two side stores as well. Nothing removes them
-    // when the window goes away, so a long session leaks one entry per opened
-    // window (and a stale intent could be mis-delivered to a recycled id). Clear
-    // both here, the single choke point every close funnels through.
-    // The opened-file latch moved into the SDK with the system-handle seam and is private to
-    // it — the OS cannot (and should not) reach in to clear it. Entries are
-    // keyed by uuid window ids that never recur, so a closed window's record
-    // is a few dozen orphaned bytes per tab session, not a leak that grows.
     const proceed = () => {
       useIntentStore.getState().clearIntent(id);
       set((state) => {
@@ -769,16 +670,8 @@ export const useWindowStore = create<WindowStore>((set, get) => ({
       });
     };
 
-    // An async guard is still deciding this id — the dialog is up. A second
-    // close request neither stacks nor closes; the pending answer settles both.
     if (get().pendingCloses.has(id)) return;
 
-    // Consult the window's close guard first (unsaved-changes prompt, etc.).
-    // A guard verdict of false — sync or settled — aborts the close for every
-    // caller: the title bar X and the Ctrl+W hotkey both funnel through here,
-    // so neither can bypass it. A plain boolean keeps today's same-tick close;
-    // a promise (a themed dialog asking) holds the close open until
-    // it settles.
     const guard = get().closeGuards[id];
     const verdict = guard ? guard() : true;
     if (verdict === true) {
@@ -804,8 +697,6 @@ export const useWindowStore = create<WindowStore>((set, get) => ({
         if (ok) proceed();
       },
       () => {
-        // A guard that rejects answered nothing — keeping the window open (and
-        // its unsaved work) is the only safe reading.
         unpend();
       },
     );
@@ -917,13 +808,7 @@ export const useWindowStore = create<WindowStore>((set, get) => ({
       const saved = state.preMaximizeStates[id];
       const { [id]: _removed, ...remainingPreMax } = state.preMaximizeStates;
 
-      // A window maximized *before* a layout save has no pre-max geometry after
-      // restore (restoreLayout drops those), so the old early-return here left it
-      // permanently un-restorable. Fall back to a centered, desktop-clamped
-      // floating size so the restore button always does something sane.
       const geometry = saved ?? fallbackFloatingGeometry(win.size);
-      // The saved geometry may predate a viewport resize: re-clamp
-      // so a restore never lands off-screen or oversized for the new desktop.
       const size = clampToDesktop(geometry.size, minSizeResolver(win.appId), {
         width: window.innerWidth,
         height: window.innerHeight,
@@ -948,25 +833,14 @@ export const useWindowStore = create<WindowStore>((set, get) => ({
   },
 
   focusWindow: (id) => {
-    // Every in-window click funnels through here. Without this guard a click on
-    // the already-top window still minted a new zIndex + windows array + a
-    // debounced localStorage write — pure churn. Bail when nothing would change.
     if (topVisibleWindowId() === id) return;
     const { nextZIndex } = get();
     set((state) => {
       const target = state.windows.find((w) => w.id === id);
-      // Focusing a window on another workspace SWITCHES to it.
-      //
-      // This is the invariant "no window can become unreachable", enforced at
-      // the one place every caller funnels through: the taskbar, Alt+Tab,
-      // `openApp` re-focusing a single-instance app, and a notification click.
-      // Without it, clicking a toast raised by an app on workspace 3 would
-      // raise the z-index of a window you cannot see and appear to do nothing.
       const activeWorkspace =
         target && target.workspaceId !== state.activeWorkspace ? target.workspaceId : state.activeWorkspace;
       if (activeWorkspace !== state.activeWorkspace) saveActiveWorkspace(activeWorkspace);
       return {
-        // Focusing a window answers its request for attention.
         windows: state.windows.map((w) => (w.id === id ? { ...w, zIndex: nextZIndex, attention: false } : w)),
         nextZIndex: state.nextZIndex + 1,
         activeWorkspace,
@@ -990,13 +864,6 @@ export const useWindowStore = create<WindowStore>((set, get) => ({
     return [...get().windows].sort((a, b) => a.zIndex - b.zIndex);
   },
 
-  /**
-   * A workspace-aware variant rather than a change to `getOrderedWindows`.
-   *
-   * Existing callers mean "every window" and must keep meaning it — the add-on
-   * manager and the palette act on apps, and a store method that quietly starts
-   * returning a subset is the kind of change that breaks them silently.
-   */
   getWorkspaceWindows: (workspaceId) => {
     const target = workspaceId ?? get().activeWorkspace;
     return [...get().windows].filter((w) => w.workspaceId === target).sort((a, b) => a.zIndex - b.zIndex);
@@ -1008,13 +875,6 @@ export const useWindowStore = create<WindowStore>((set, get) => ({
     set({ activeWorkspace: next });
   },
 
-  /**
-   * Move a window, and follow it.
-   *
-   * Following is deliberate: silently relocating the window the user is looking
-   * at, leaving them staring at the space where it used to be, is disorienting
-   * and reads as a bug. Focus follows too, so the window is usable on arrival.
-   */
   moveWindowToWorkspace: (id, workspaceId) => {
     const next = clampWorkspace(workspaceId);
     const { nextZIndex } = get();
@@ -1033,7 +893,6 @@ export const useWindowStore = create<WindowStore>((set, get) => ({
       const win = state.windows.find((w) => w.id === id);
       if (!win) return state;
 
-      // Save pre-snap state only if not already snapped
       const preSnapStates = win.snapState
         ? state.preSnapStates
         : {
@@ -1065,7 +924,6 @@ export const useWindowStore = create<WindowStore>((set, get) => ({
       const saved = state.preSnapStates[id];
       const win = state.windows.find((w) => w.id === id);
       if (!win || !saved) {
-        // Just clear snapState
         return {
           windows: state.windows.map((w) => (w.id === id ? { ...w, snapState: undefined } : w)),
         };
@@ -1073,8 +931,6 @@ export const useWindowStore = create<WindowStore>((set, get) => ({
 
       const { [id]: _removed, ...remainingPreSnap } = state.preSnapStates;
 
-      // Same re-clamp as restoreWindow: the pre-snap geometry may have been
-      // saved at a different viewport size.
       const size = clampToDesktop(saved.size, minSizeResolver(win.appId), {
         width: window.innerWidth,
         height: window.innerHeight,
@@ -1123,8 +979,6 @@ export const useWindowStore = create<WindowStore>((set, get) => ({
           changed = true;
           return { ...w, position: geo.position, size: geo.size };
         }
-        // Floater: shrink only what now overflows (minSize still wins — an
-        // honest minimum may overflow), move only enough to stay reachable.
         const minSize = minSizeResolver(w.appId);
         const size = clampToDesktop(w.size, minSize, {
           width: window.innerWidth,
@@ -1142,8 +996,6 @@ export const useWindowStore = create<WindowStore>((set, get) => ({
         changed = true;
         return { ...w, position, size };
       });
-      // No new array when nothing moved: the persist debounce keys on the
-      // `windows` identity, and a no-op resize must not write sessionStorage.
       return changed ? { windows } : state;
     });
   },
@@ -1156,7 +1008,6 @@ export const useWindowStore = create<WindowStore>((set, get) => ({
         .sort((a, b) => a.zIndex - b.zIndex);
 
       if (visible.length > 0) {
-        // Stash ids in ascending z-order and hide them all.
         const ids = visible.map((w) => w.id);
         return {
           windows: state.windows.map((w) => (ids.includes(w.id) ? { ...w, isVisible: false } : w)),
@@ -1166,8 +1017,6 @@ export const useWindowStore = create<WindowStore>((set, get) => ({
 
       const stash = state.showDesktopStash[ws] ?? [];
       if (stash.length === 0) return state;
-      // Restore in ascending stashed z-order with fresh z-indices so the
-      // stacking survives the round trip; ids closed in between just skip.
       let z = state.nextZIndex;
       const zFor = new Map<string, number>();
       for (const id of stash) {
@@ -1210,8 +1059,6 @@ export const useWindowStore = create<WindowStore>((set, get) => ({
 
   restoreLayout: () => {
     const layout = loadLayout();
-    // Linux windows are never reopened from here; their places wait for the
-    // windows their session announces again.
     linuxPlaces = layout.filter((p) => isLinuxWindow(p.appId) && p.linux);
     const persisted = layout.filter((p) => !isLinuxWindow(p.appId));
     if (persisted.length === 0) return;
@@ -1219,7 +1066,7 @@ export const useWindowStore = create<WindowStore>((set, get) => ({
     const maxZ = persisted.reduce((acc, w) => Math.max(acc, w.zIndex), 0);
 
     const windows: WindowInstance[] = persisted.map((p) => ({
-      id: uuidv4(), // regenerate — do NOT persist uuid
+      id: uuidv4(),
       appId: p.appId,
       title: p.title,
       position: p.position,
@@ -1228,8 +1075,6 @@ export const useWindowStore = create<WindowStore>((set, get) => ({
       isVisible: p.isVisible,
       zIndex: p.zIndex,
       snapState: p.snapState,
-      // A layout written before workspaces has no workspace; clamp defaults it to
-      // 1 rather than leaving `undefined`, which would filter to nowhere.
       workspaceId: clampWorkspace(p.workspaceId),
       ...(typeof p.savedState === "string" && p.savedState.length <= WINDOW_STATE_MAX
         ? { savedState: p.savedState }
@@ -1246,10 +1091,6 @@ export const useWindowStore = create<WindowStore>((set, get) => ({
   },
 }));
 
-/**
- * A window that became the focused one by any path (another window closed, a restore) has had the owner's
- * attention: its request is answered. Cheap on every change: one lookup, a write only when a flag is set.
- */
 useWindowStore.subscribe((state) => {
   const top = topVisibleWindowId();
   if (top === null) return;

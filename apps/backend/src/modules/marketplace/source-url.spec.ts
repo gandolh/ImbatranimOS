@@ -20,7 +20,6 @@ const B = "b".repeat(40);
 const C = "c".repeat(40);
 const D = "d".repeat(40);
 
-/** What `git ls-remote` prints, tab-separated. */
 const lsRemote = (...lines: [string, string][]) => lines.map(([a, b]) => `${a}\t${b}`).join("\n") + "\n";
 
 function refusal(fn: () => unknown): string {
@@ -163,7 +162,6 @@ describe("resolveRef", () => {
       commit: D,
       subdir: "app",
     });
-    // A lightweight tag is its commit already.
     expect(resolveRef(lsRemote([A, "refs/tags/v1"]), ["v1"], REPO)).toEqual({
       ref: "v1",
       commit: A,
@@ -183,7 +181,6 @@ describe("resolveRef", () => {
       const sha = "ABCDEF0123456789abcdef0123456789ABCDEF01";
       const tip = sha.toLowerCase();
       expect(isCommitRefPath([sha, "app"])).toBe(true);
-      // Every branch and tag is listed instead (ls-remote --heads --tags).
       expect(lsRemotePatterns([sha, "app"])).toEqual([]);
       const out = lsRemote([A, "refs/heads/main"], [tip, "refs/heads/next"]);
       expect(resolveRef(out, [sha, "app"], REPO)).toEqual({
@@ -204,8 +201,6 @@ describe("resolveRef", () => {
     });
 
     it("is refused when no branch or tag ends at it: a fork can be fetched through the parent", () => {
-      // An older commit of main, or one pushed to a fork: GitHub serves both
-      // under the parent's URL, but neither is a tip of the parent's refs.
       const out = lsRemote([A, "refs/heads/main"], [B, "refs/tags/v1"]);
       expect(refusal(() => resolveRef(out, [C], REPO))).toBe(NOT_A_TIP);
       expect(refusal(() => resolveRef("", [C, "app"], REPO))).toBe(NOT_A_TIP);
@@ -248,12 +243,10 @@ describe("resolveRef", () => {
         `${D}\trefs/tags/v2^{}`,
         `${C}\trefs/tags/v3^{}`,
       ]);
-      // What is kept still says the right thing.
       const kept = lines.filter(commitTipLines(C)).join("\n");
       expect(resolveRef(kept, [C], REPO).commit).toBe(C);
       const tagOnly = lines.filter((l) => !l.includes("refs/heads/"));
       expect(resolveRef(tagOnly.filter(commitTipLines(C)).join("\n"), [C], REPO).commit).toBe(C);
-      // A peeled line naming the commit is kept on its own.
       expect(resolveRef(lines.filter(commitTipLines(D)).join("\n"), [D], REPO).commit).toBe(D);
     });
   });
@@ -262,7 +255,6 @@ describe("resolveRef", () => {
     const out = lsRemote([A, "refs/heads/main"]);
     expect(refusal(() => resolveRef(out, ["nope"], REPO))).toBe(`There is no branch or tag "nope" in ${REPO}.`);
     expect(refusal(() => resolveRef(out, ["nope", "sub"], REPO))).toMatch(/"nope\/sub"/);
-    // A short commit id is not looked up; the message says what to do.
     expect(refusal(() => resolveRef(out, ["abc1234"], REPO))).toMatch(/full 40-character id/);
   });
 

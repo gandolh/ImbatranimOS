@@ -42,18 +42,12 @@ type MapWithGetOrInsert<K, V> = Map<K, V> & {
   getOrInsertComputed(key: K, callback: (key: K) => V): V;
 };
 
-/**
- * Install the methods if they are missing. Idempotent and safe to call from
- * every entry point that is about to load pdf.js.
- */
 export function installMapGetOrInsert(): void {
   const proto = Map.prototype as unknown as Partial<MapWithGetOrInsert<unknown, unknown>>;
 
   if (typeof proto.getOrInsert !== "function") {
     Object.defineProperty(Map.prototype, "getOrInsert", {
       value: function getOrInsert<K, V>(this: Map<K, V>, key: K, value: V): V {
-        // `has` then `get`, not `get() ?? insert`: a stored `undefined` is a
-        // present entry and must not be overwritten.
         if (this.has(key)) return this.get(key) as V;
         this.set(key, value);
         return value;

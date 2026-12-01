@@ -36,17 +36,12 @@ function TabIcon({ tab, active }: { tab: Tab; active: boolean }) {
   }
 }
 
-// Window contract: ComponentType<{ windowId: string }>. Single-instance app —
-// windowId is unused (no per-window state to key on).
 export function Clock({ windowId: _windowId }: { windowId: string }) {
   const system = useSystem();
   const [tab, setTab] = useState<Tab>("clock");
   const ringingCount = useClockStore((s) => s.ringing.length);
   const runningTimers = useClockStore((s) => s.timers.filter((t) => t.running).length);
 
-  // One-time hand-over of any pre-brief-71 localStorage state. Guarded twice: a
-  // module-level flag here, and the server refusing to import into a non-empty
-  // table.
   useEffect(() => {
     void migrateLegacyClockState(system).then((imported) => {
       if (!imported) return;
@@ -55,15 +50,6 @@ export function Clock({ windowId: _windowId }: { windowId: string }) {
     });
   }, [system]);
 
-  /**
-   * Apply the Snooze pressed on an alarm TOAST.
-   *
-   * The toast's button is data, so pressing it opens/focuses this window and
-   * delivers `{ action: 'snooze', alarmId }` here. Subscribing rather than
-   * consuming once (the brief-108 pattern) is what makes a second alarm's
-   * Snooze work while the window is already open. Same effect as the in-window
-   * banner: patch the alarm, clear its ringing entry.
-   */
   const patchAlarmMutation = usePatchAlarmMutation();
   const patchRef = useRef(patchAlarmMutation);
   useEffect(() => {
@@ -83,7 +69,6 @@ export function Clock({ windowId: _windowId }: { windowId: string }) {
 
   const tabs: Tab[] = ["clock", "stopwatch", "timer", "alarms"];
 
-  /** Small count on a tab: how many timers are counting, how many alarms ring. */
   const badge = (t: Tab): number => {
     if (t === "timer") return runningTimers;
     if (t === "alarms") return ringingCount;
@@ -96,12 +81,8 @@ export function Clock({ windowId: _windowId }: { windowId: string }) {
       onValueChange={(next) => setTab(next as Tab)}
       className="bg-surface-container-lowest flex h-full flex-col select-none"
     >
-      {/* Above the tabs: an unacknowledged alarm is visible from every tab. */}
       <RingingBanner />
 
-      {/* Wraps rather than clips: with a badge on two of the four tabs the strip
-          no longer fits the 300px minSize on one line, and a half-cut tab label
-          is worse than a second row. */}
       <TabsList className="border-outline-variant bg-surface-container-low flex flex-wrap items-center gap-0.5 border-b px-1 py-1">
         {tabs.map((t) => {
           const active = tab === t;

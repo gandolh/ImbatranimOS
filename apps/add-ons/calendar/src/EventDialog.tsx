@@ -54,13 +54,6 @@ function toTime(ms: number): string {
   return dayjs(ms).format("HH:mm");
 }
 
-/**
- * The form for an edit.
- *
- * The dates come from the **occurrence** the user clicked, not from the series —
- * opening the third Monday of a weekly standup must show that Monday's date. The
- * recurrence rule comes from the series, because that is where it lives.
- */
 function formFromEvent(event: CalendarEvent, occurrenceStart: number, occurrenceEnd: number): FormState {
   return {
     title: event.title,
@@ -91,9 +84,6 @@ function formFromSlot(start: number, end: number, allDay: boolean): FormState {
   };
 }
 
-/** Stable identity for a dialog state — used to resync the form when the
- * caller swaps in a different event/slot (state adjustment during render,
- * not an effect — mirrors the resync idiom used by Bookmarks/StickyNotes). */
 function stateKey(state: EventDialogState | null): string {
   if (!state) return "closed";
   return state.mode === "edit"
@@ -101,19 +91,9 @@ function stateKey(state: EventDialogState | null): string {
     : `create-${state.start}-${state.end}`;
 }
 
-/** The hour a timed event defaults to when it was not created from a time slot. */
 const DEFAULT_HOUR = "09:00";
 const DEFAULT_END_HOUR = "10:00";
 
-/**
- * Toggle all-day, fixing up the times.
- *
- * Clicking a day in the month grid creates an **all-day** slot spanning
- * 00:00–23:59, so unticking "All day" left a midnight-to-midnight event — a
- * 24-hour block, which is nobody's meeting. Unticking now snaps to a normal hour
- * instead. Only when the whole thing sits on one day: a three-day all-day event
- * being given times should keep its span, not collapse to an hour.
- */
 function withAllDay(form: FormState, allDay: boolean): FormState {
   if (allDay || form.startDate !== form.endDate) return { ...form, allDay };
   const wholeDay = form.startTime === "00:00" && (form.endTime === "23:59" || form.endTime === "00:00");
@@ -134,8 +114,6 @@ export function EventDialog({ state, onClose, onCreate, onUpdate, onDelete }: Ev
   const [form, setForm] = useState<FormState>(() => initialForm(state));
   const [key, setKey] = useState(() => stateKey(state));
   const [error, setError] = useState<string | null>(null);
-  // Which part of a series an edit applies to. "This event" is the safe default:
-  // it changes the least, and the other two are one click away.
   const [scope, setScope] = useState<EditScope>("single");
 
   const nextKey = stateKey(state);
@@ -169,8 +147,6 @@ export function EventDialog({ state, onClose, onCreate, onUpdate, onDelete }: Ev
 
     const rule = ruleFromDraft(form.recurrence);
     if (rule?.until && dayjs(rule.until).endOf("day").isBefore(start)) {
-      // Otherwise the event silently has no occurrences at all — it exists in
-      // storage and appears nowhere, which reads as a bug rather than a choice.
       setError("The repeat ends before the first occurrence.");
       return null;
     }

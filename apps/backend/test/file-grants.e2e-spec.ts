@@ -1,4 +1,3 @@
-// In-memory DB and a scratch home so this e2e never touches real data.
 process.env.DB_PATH = ":memory:";
 
 import { type INestApplication, ValidationPipe } from "@nestjs/common";
@@ -49,7 +48,6 @@ describe("Files by grant (e2e)", () => {
     await app.init();
     http = request(app.getHttpServer());
 
-    // Hollow and Quill are installed apps; anything else is a built-in.
     const insert = app.get(DbService).db.prepare(
       `INSERT INTO marketplace_apps (id, ref, build_id, root, entry, installed_at)
          VALUES (?, 'abc', 'b1', '/x', ?, 1)`,
@@ -66,7 +64,6 @@ describe("Files by grant (e2e)", () => {
 
   type Copy = { appId: string; instanceId: string; token: string };
 
-  /** Register a token for a window of `appId`, as core does on its first call. */
   async function open(appId: string, instanceId: string = randomUUID()): Promise<Copy> {
     const token = mint();
     await http
@@ -77,7 +74,6 @@ describe("Files by grant (e2e)", () => {
     return { appId, instanceId, token };
   }
 
-  /** The OS gives a window a path (an open, or a pick), as core does: as the user. */
   const give = (to: Copy, path: string, expect?: "file" | "folder", via?: Copy) => {
     const req = http
       .post("/api/files/grants")
@@ -132,7 +128,6 @@ describe("Files by grant (e2e)", () => {
       await as(who).write("Documents/plan.txt", "x").expect(403);
       await as(who).upload("Documents/new.txt", "x").expect(403);
     }
-    // The user, and Files acting as the user, reach everything.
     await as(null).read("Documents/plan.txt").expect(200);
     await as(null).list("Documents").expect(200);
   });
@@ -155,7 +150,6 @@ describe("Files by grant (e2e)", () => {
     await as(notepad).list("Documents").expect(200);
     await as(notepad).read("Documents/sub/deep.txt").expect(403);
     await as(notepad).upload("Documents/new.txt", "x").expect(403);
-    // A folder it may only list is no recent of its own.
     await http
       .post("/api/files/recent")
       .set("Cookie", TEST_COOKIE)
@@ -163,7 +157,6 @@ describe("Files by grant (e2e)", () => {
       .send({ root: "home", path: "Documents", appId: "notepad" })
       .expect(403);
 
-    // The Code Editor with a picked folder: the folder and what is under it.
     const editor = await open("code-editor");
     await as(editor).list("Documents").expect(403);
     await give(editor, "Documents/sub", "folder").expect(204);
@@ -171,24 +164,19 @@ describe("Files by grant (e2e)", () => {
     await as(editor).upload("Documents/sub/new.txt", "x").expect(201);
     await as(editor).read("Documents/plan.txt").expect(403);
 
-    // A second window of the same built-in holds nothing.
     const again = await open("notepad");
     await as(again).read("Documents/plan.txt").expect(403);
 
-    // A link followed to a file beside the document: handed on to read only.
     await give(again, "Documents/other.txt", undefined, notepad).expect(204);
     await as(again).read("Documents/other.txt").expect(200);
     await as(again).write("Documents/other.txt", "no").expect(403);
-    // The document itself, which it may save, goes on whole.
     await give(again, "Documents/plan.txt", undefined, notepad).expect(204);
     await as(again).write("Documents/plan.txt", "saved again").expect(200);
-    // Nothing below the folder, and nothing new.
     await give(again, "Documents/sub/deep.txt", undefined, notepad).expect(403);
     await give(again, "Documents/fresh.txt", undefined, notepad).expect(403);
   });
 
   it("an app opening itself with a file it may only read gives the new window read only, recent or not", async () => {
-    // Notepad opened plan.txt from Files: the file, and its folder to read.
     const first = await open("notepad");
     await http
       .post("/api/files/grants")
@@ -201,8 +189,6 @@ describe("Files by grant (e2e)", () => {
         withFolder: true,
       })
       .expect(204);
-    // A link in it to other.txt: core records the open as Notepad's recent
-    // (with its token), then hands the file to the new window.
     await http
       .post("/api/files/recent")
       .set("Cookie", TEST_COOKIE)
@@ -219,14 +205,12 @@ describe("Files by grant (e2e)", () => {
     await as(second).read("Documents/other.txt").expect(200);
     await as(second).write("Documents/other.txt", "laundered").expect(403);
 
-    // A later window that holds nothing reopens that recent read only too.
     const third = await open("notepad");
     await give(third, "Documents/other.txt", undefined, third).expect(204);
     await as(third).write("Documents/other.txt", "laundered").expect(403);
     await as(third).read("Documents/other.txt").expect(200);
     expect(readFileSync(join(home, "Documents/other.txt"), "utf8")).toBe("not given");
 
-    // Opened through the OS, it is the user's to give whole: the recent says so.
     await http
       .post("/api/files/recent")
       .set("Cookie", TEST_COOKIE)
@@ -313,11 +297,9 @@ describe("Files by grant (e2e)", () => {
     const before = await open("hollow", instanceId);
     await give(before, "Documents/plan.txt").expect(204);
 
-    // A backend restart ends every token; core mints the window a new one.
     const after = await open("hollow", instanceId);
     await as(after).read("Documents/plan.txt").expect(200);
 
-    // Closing the window ends its token, and what it was given.
     await http
       .delete("/api/system/app-tokens/self")
       .set("Cookie", TEST_COOKIE)
@@ -326,7 +308,6 @@ describe("Files by grant (e2e)", () => {
     const reopened = await open("hollow", instanceId);
     await as(reopened).read("Documents/plan.txt").expect(403);
 
-    // Core drops them as the user too, for a window that never called.
     await give(reopened, "Documents/plan.txt").expect(204);
     await http.delete(`/api/files/grants/${instanceId}`).set("Cookie", TEST_COOKIE).expect(204);
     await as(reopened).read("Documents/plan.txt").expect(403);
@@ -336,11 +317,9 @@ describe("Files by grant (e2e)", () => {
     const client = await open("hollow");
     const quill = await open("quill");
 
-    // It holds nothing: handing on is refused, and gives nothing.
     await give(quill, "Documents/plan.txt", undefined, client).expect(403);
     await as(quill).read("Documents/plan.txt").expect(403);
 
-    // Its own data file, by its modes.
     const own = join(home, ".local/share/imbatranim/hollow");
     mkdirSync(own, { recursive: true });
     writeFileSync(join(own, "collections.json"), "{}");
@@ -358,13 +337,11 @@ describe("Files by grant (e2e)", () => {
     await give(quill, doc, undefined, client).expect(204);
     await as(quill).read(doc).expect(200);
 
-    // A file given to it hands on as a file, never as its folder.
     await give(client, "Documents/plan.txt").expect(204);
     await give(quill, "Documents", "folder", client).expect(403);
     await give(quill, "Documents/plan.txt", undefined, client).expect(204);
     await as(quill).read("Documents/plan.txt").expect(200);
 
-    // An app ends no window's grants.
     const ended = await http
       .delete(`/api/files/grants/${quill.instanceId}`)
       .set("Cookie", TEST_COOKIE)
@@ -389,18 +366,15 @@ describe("Files by grant (e2e)", () => {
     await as(viewer).list("Documents").expect(200);
     await as(viewer).read("Documents/other.txt").expect(200);
     await as(viewer).write("Documents/plan.txt", "saved").expect(200);
-    // Read only, and not below.
     await as(viewer).write("Documents/other.txt", "no").expect(403);
     await as(viewer).upload("Documents/new.txt", "no").expect(403);
     await as(viewer).list("Documents/sub").expect(403);
     await as(viewer).read("Documents/sub/deep.txt").expect(403);
     await as(viewer).list("").expect(403);
 
-    // Only the OS gives a folder: an app's own open never does.
     const other = await open("hollow");
     await withFolder(other, "Documents/plan.txt", viewer).expect(403);
     await as(other).list("Documents").expect(403);
-    // A folder has no folder to come with; a Save as into a new folder gives none.
     await withFolder(viewer, "Documents/sub").expect(400);
     const saver = await open("quill");
     await withFolder(saver, "Fresh/new.txt").expect(204);
@@ -431,7 +405,6 @@ describe("Files by grant (e2e)", () => {
       expect((listed.body as { name: string }[]).map((e) => e.name)).toEqual(["shot.png"]);
       await as(notepad).download("Documents/assets/shot.png").expect(200);
       await as(notepad).write("Documents/assets/notes.md", "text").expect(200);
-      // An assets folder made by itself is fine too, once.
       const other = await open("notepad");
       await withAssets(other, "Documents/sub/deep.txt").expect(204);
       await as(other).mkdir("Documents/sub/assets").expect(201);
@@ -457,7 +430,6 @@ describe("Files by grant (e2e)", () => {
       ).expect(403);
       await as(notepad).remove("Documents/assets").expect(403);
       expect(readFileSync(join(home, "Documents/assets/shot.png"), "utf8")).toBe("theirs");
-      // The next name is free.
       await as(notepad).upload("Documents/assets/shot-2.png", "mine").expect(201);
     });
 
@@ -481,8 +453,6 @@ describe("Files by grant (e2e)", () => {
       await as(notepad).list("Documents/assets").expect(403);
       expect(existsSync(join(home, "Elsewhere/x.png"))).toBe(false);
 
-      // A real folder holding a dangling link: adding under the link's name
-      // is refused rather than written through it.
       rmSync(join(home, "Documents/assets"));
       mkdirSync(join(home, "Documents/sub/assets"));
       symlinkSync(join(home, "Elsewhere/target.png"), join(home, "Documents/sub/assets/dangling.png"));
@@ -492,7 +462,6 @@ describe("Files by grant (e2e)", () => {
       expect(existsSync(join(home, "Elsewhere/target.png"))).toBe(false);
     });
 
-    /** Notepad's own data folder, made by Notepad, holding a folder and a file. */
     function notepadData(notepad: Copy): void {
       const own = join(home, ".local/share/imbatranim/notepad");
       mkdirSync(join(own, "x"), { recursive: true });
@@ -520,11 +489,9 @@ describe("Files by grant (e2e)", () => {
       notepadData(notepad);
       await withAssets(notepad, "Documents/plan.txt").expect(204);
       const data = ".local/share/imbatranim/notepad";
-      // A folder of its own, as the assets folder or inside it.
       await moveAs(notepad, `${data}/x`, "Documents/assets").expect(403);
       mkdirSync(join(home, "Documents/assets"));
       await moveAs(notepad, `${data}/x`, "Documents/assets/x").expect(403);
-      // A single file of its own, too.
       await moveAs(notepad, `${data}/one.png`, "Documents/assets/one.png").expect(403);
       expect(existsSync(join(home, "Documents/assets/x"))).toBe(false);
       expect(existsSync(join(home, "Documents/assets/one.png"))).toBe(false);
@@ -542,7 +509,6 @@ describe("Files by grant (e2e)", () => {
       await copyAs(notepad, `${data}/one.png`, "Documents/assets/one.png").expect(201);
       expect(readFileSync(join(home, "Documents/assets/one.png"), "utf8")).toBe("png");
       expect(app.get(ModeStore).stat(join(home, "Documents/assets/one.png"))?.owner ?? null).toBeNull();
-      // Copied in, it is still only added to: never written over or removed.
       await as(notepad).write("Documents/assets/one.png", "x").expect(409);
       await as(notepad).remove("Documents/assets/one.png").expect(403);
       await copyAs(notepad, `${data}/one.png`, "Documents/assets/one.png").expect(400);
@@ -591,13 +557,11 @@ describe("Files by grant (e2e)", () => {
     it("only the OS gives it", async () => {
       const notepad = await open("notepad");
       await withAssets(notepad, "Documents/plan.txt").expect(204);
-      // Notepad handing a file on to another window gives no assets folder.
       const second = await open("notepad");
       const handed = await withAssets(second, "Documents/plan.txt", notepad).expect(403);
       expect(messageOf(handed)).toContain("only the OS");
       await give(second, "Documents/plan.txt", undefined, notepad).expect(204);
       await as(second).upload("Documents/assets/x.png", "x").expect(403);
-      // Without the flag the open gives the folder to read, nothing to add.
       const viewer = await open("hollow");
       await http
         .post("/api/files/grants")
@@ -612,7 +576,6 @@ describe("Files by grant (e2e)", () => {
         .expect(204);
       await as(viewer).upload("Documents/assets/x.png", "x").expect(403);
       await as(viewer).list("Documents/assets").expect(403);
-      // A folder has no assets folder beside it.
       await withAssets(notepad, "Documents/sub").expect(400);
     });
   });
@@ -620,7 +583,6 @@ describe("Files by grant (e2e)", () => {
   it("an app can’t open itself with a file it doesn’t hold", async () => {
     const first = await open("hollow");
     const second = await open("hollow");
-    // Opening its own window, or a new one, with a path: no grant either way.
     await give(first, "Documents/plan.txt", undefined, first).expect(403);
     await give(second, "Documents/plan.txt", undefined, first).expect(403);
     await as(first).read("Documents/plan.txt").expect(403);
@@ -632,7 +594,6 @@ describe("Files by grant (e2e)", () => {
       const req = http.post("/api/files/recent").set("Cookie", TEST_COOKIE).send({ root: "home", path, appId });
       return who ? req.set(APP_TOKEN_HEADER, who.token) : req;
     };
-    // Files opened plan.txt with Hollow, which recorded it as the user.
     await recordAs(null, "Documents/plan.txt", "hollow").expect(204);
 
     const first = await open("hollow");
@@ -640,18 +601,14 @@ describe("Files by grant (e2e)", () => {
     await give(second, "Documents/plan.txt", undefined, first).expect(204);
     await as(second).read("Documents/plan.txt").expect(200);
     await as(first).read("Documents/plan.txt").expect(403);
-    // It records the reopen (moving it up) without holding the file itself.
     await recordAs(first, "Documents/plan.txt", "hollow").expect(204);
-    // A folder it records only while it holds it whole, as a pick gives it.
     await recordAs(first, "Documents/sub", "hollow").expect(403);
     await give(second, "Documents/sub", "folder", first).expect(403);
     const picked = await open("hollow");
     await give(picked, "Documents/sub", "folder").expect(204);
     await recordAs(picked, "Documents/sub", "hollow").expect(204);
-    // Then it is one of its recents, and reopens in a window of its own.
     await give(second, "Documents/sub", "folder", first).expect(204);
     await as(second).list("Documents/sub").expect(200);
-    // The folder the OS opened with it is one of its recents too.
     await recordAs(null, "Documents", "hollow").expect(204);
     await give(second, "Documents", "folder", first).expect(204);
     await http
@@ -663,9 +620,6 @@ describe("Files by grant (e2e)", () => {
         expect(body.find((r) => r.path === "Documents/plan.txt")?.kind).toBe("file");
       });
 
-    // What is there now must be what was recorded: a file recent where a
-    // folder is now gives no folder, a folder recent where a file is now
-    // gives no file.
     const db = app.get(DbService).db;
     db.prepare(`UPDATE recent_files SET kind = 'file' WHERE path = 'Documents/sub'`).run();
     db.prepare(
@@ -676,7 +630,6 @@ describe("Files by grant (e2e)", () => {
     await give(fresh, "Documents/sub", "folder", first).expect(403);
     await give(fresh, "Documents/other.txt", undefined, first).expect(403);
 
-    // Another app can't use Hollow's recents, for itself or for Hollow.
     const quill = await open("quill");
     await give(quill, "Documents/sub", "folder", quill).expect(403);
     await give(quill, "Documents/plan.txt", undefined, quill).expect(403);
@@ -688,7 +641,6 @@ describe("Files by grant (e2e)", () => {
   it("an uninstall that removes the data takes the app's recents, so nothing is handed back", async () => {
     const first = await open("hollow");
     const second = await open("hollow");
-    // Hollow worked in a folder and opened a file: both its recents.
     await http
       .post("/api/files/recent")
       .set("Cookie", TEST_COOKIE)
@@ -701,7 +653,6 @@ describe("Files by grant (e2e)", () => {
       .expect(204);
     await give(second, "Documents/sub", "folder", first).expect(204);
 
-    // What the marketplace's uninstall does with "Also remove its data".
     app.get(RecentService).removeApps(["hollow"]);
     const third = await open("hollow");
     await give(third, "Documents/sub", "folder", first).expect(403);
@@ -765,7 +716,6 @@ describe("Files by grant (e2e)", () => {
     expect(codeOf(res)).toBe(USER_ONLY);
     await http.get("/api/files/trash").set("Cookie", TEST_COOKIE).expect(200);
 
-    // Trashing is deleting: a picked folder's child may go, the rest may not.
     await give(docs, "Documents/sub", "folder").expect(204);
     await http
       .delete("/api/files")

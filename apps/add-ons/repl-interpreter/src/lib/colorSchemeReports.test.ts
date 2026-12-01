@@ -3,7 +3,6 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { Terminal } from "@xterm/xterm";
 import { colorSchemeReports, type ColorMode } from "./colorSchemeReports";
 
-/** A real xterm, never opened: its parser runs all the same. */
 let term: Terminal;
 let mode: ColorMode;
 let sent: string[];

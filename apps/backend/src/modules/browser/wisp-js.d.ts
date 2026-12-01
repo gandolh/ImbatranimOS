@@ -1,7 +1,3 @@
-/**
- * The slice of `@mercuryworkshop/wisp-js/server` the Browser relay uses. The
- * package ships no types.
- */
 declare module "@mercuryworkshop/wisp-js/server" {
   import type { WebSocket } from "ws";
 
@@ -49,7 +45,6 @@ declare module "@mercuryworkshop/wisp-js/server" {
   };
 }
 
-/** epoxy-transport's Node entry: where its browser build lives. */
 declare module "@mercuryworkshop/epoxy-transport" {
   export const epoxyPath: string;
 }

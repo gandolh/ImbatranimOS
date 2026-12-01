@@ -2,33 +2,6 @@ import { Injectable, NotFoundException } from "@nestjs/common";
 import { DbService } from "../../db/db.service";
 import { CreateEventDto, ImportEventsDto, RecurrenceDto, UpdateEventDto } from "./dto/calendar.dto";
 
-/**
- * Calendar's events.
- *
- * Why this exists: the add-on persisted through zustand to
- * `localStorage`, so the user's calendar lived in whichever *browser* opened the
- * OS — empty from a second machine, outside the documented home-volume backup, and
- * stomped by a second tab on the same origin. This is the fifth app to persist
- * here, and it deliberately copies the shape the clock fixes landed for Clock rather than
- * inventing a second mechanism: a typed table per domain, camelCase mapped at the
- * service boundary, class-validator DTOs at the door, and the global
- * `SessionGuard` covering the controller.
- *
- * **Recurrence is stored as a rule, never as materialised instances.** A weekly
- * standup is one row. Expanding it into 520 rows is the mistake that makes editing
- * a series intractable — "this and following" stops having any meaning — so the
- * expansion happens in the client for the range it is painting (see
- * `recurrence.ts` in the add-on). That is also why this module has no
- * "occurrences" endpoint: the window being painted is a client concern, and a
- * server that expanded them would have to agree with the client about the
- * viewer's local time, which it cannot.
- *
- * Times are epoch ms with **local-time semantics** — the same wall-clock reading
- * the viewer sees, with no timezone conversion anywhere. A per-event timezone is
- * out of scope for the brief, and adding one later means adding a column, not
- * reinterpreting these.
- */
-
 export interface Recurrence {
   freq: "daily" | "weekly" | "monthly" | "yearly";
   interval: number;
@@ -67,7 +40,6 @@ interface EventRow {
   exceptions: string;
 }
 
-/** Comma-joined because neither an ISO date nor a weekday index can contain a comma. */
 function splitList(value: string | null): string[] {
   if (!value) return [];
   return value.split(",").filter((part) => part !== "");
@@ -98,7 +70,6 @@ function toEvent(row: EventRow): CalendarEvent {
   };
 }
 
-/** The recurrence half of an INSERT/UPDATE, flattened to columns. */
 function recurrenceValues(recurrence: RecurrenceDto | null | undefined) {
   if (!recurrence) {
     return {
@@ -126,14 +97,6 @@ const SELECT_COLUMNS = `id, title, start_ms, end_ms, all_day, notes, color,
 export class CalendarService {
   constructor(private readonly db: DbService) {}
 
-  /**
-   * Every event, ordered by start.
-   *
-   * Deliberately unfiltered: a recurring event that started years ago is still
-   * relevant to this month, so a naive `WHERE start_ms BETWEEN …` would hide
-   * exactly the events the user most expects to see. The row count for a personal
-   * calendar is small, and the client expands only the visible window.
-   */
   findAll(): CalendarEvent[] {
     const rows = this.db.db
       .prepare(`SELECT ${SELECT_COLUMNS} FROM calendar_events ORDER BY start_ms ASC, id ASC`)
@@ -189,16 +152,12 @@ export class CalendarService {
     if (dto.start !== undefined) set("start_ms", "start_ms", dto.start);
     if (dto.end !== undefined) set("end_ms", "end_ms", dto.end);
     if (dto.allDay !== undefined) set("all_day", "all_day", dto.allDay ? 1 : 0);
-    // `null` clears these, so they check `undefined` rather than falsiness — an
-    // empty note and "no note" must both be expressible.
     if (dto.notes !== undefined) set("notes", "notes", dto.notes ?? null);
     if (dto.color !== undefined) set("color", "color", dto.color ?? null);
     if (dto.reminderMinutes !== undefined) set("reminder_minutes", "reminder_minutes", dto.reminderMinutes ?? null);
     if (dto.exceptions !== undefined) set("exceptions", "exceptions", dto.exceptions.join(","));
 
     if (dto.recurrence !== undefined) {
-      // All five columns move together: a rule is one value spread over columns,
-      // and patching a subset would leave, say, a BYDAY from the old rule.
       const recurrence = recurrenceValues(dto.recurrence);
       for (const [column, value] of Object.entries(recurrence)) {
         set(column, column, value);
@@ -224,15 +183,6 @@ export class CalendarService {
     return toEvent(row);
   }
 
-  /**
-   * Bulk insert, in one transaction.
-   *
-   * Serves two callers with one endpoint because they want identical behaviour
-   * apart from the guard: the one-time `localStorage` migration passes
-   * `onlyIfEmpty` so two tabs opening together cannot produce two copies of every
-   * event, and an ICS import does not (importing a file into a calendar that
-   * already has events is the normal case, not a mistake).
-   */
   importEvents(dto: ImportEventsDto): {
     imported: number;
     skipped: "not-empty" | null;

@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import { isSafePaste, previewPaste, safePaste, stripPaste, type PasteTarget } from "./paste";
 
 describe("isSafePaste", () => {
-  // Ghostty's `isSafe` cases (src/input/paste.zig), with and without bracketed paste.
   it("passes plain text either way", () => {
     expect(isSafePaste("hello", false)).toBe(true);
     expect(isSafePaste("hello", true)).toBe(true);

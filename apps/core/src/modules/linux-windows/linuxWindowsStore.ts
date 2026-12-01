@@ -127,12 +127,6 @@ export function windowForToplevel(toplevel: number): LinuxToplevel | undefined {
   return Object.values(useLinuxWindowsStore.getState().byWindow).find((t) => t.toplevel === toplevel);
 }
 
-/**
- * Each toplevel's canvas lives outside React: the pixels it holds are the
- * window's picture, and the host only resends what changed. The window body
- * mounts this element rather than rendering its own, so a remount (an error
- * boundary's reload, say) keeps the picture.
- */
 const canvases = new Map<number, HTMLCanvasElement>();
 
 export function canvasFor(toplevel: number): HTMLCanvasElement {
@@ -155,11 +149,6 @@ export function dropAllCanvases(): void {
   canvases.clear();
 }
 
-/**
- * When a Linux window last drew something big enough to be watched: a
- * frame of at least {@link DRAWING_AREA} pixels. A blinking caret or a small
- * spinner doesn't count; a video does.
- */
 const DRAWING_AREA = 64 * 64;
 let lastDrawnAt = -Infinity;
 
@@ -172,10 +161,6 @@ export function linuxWindowsDrawing(ms = 3000): boolean {
   return performance.now() - lastDrawnAt < ms;
 }
 
-/**
- * The one way the window bodies talk to the host: the live connection sets
- * it, and it drops messages while there is none.
- */
 let sender: ((message: object) => void) | null = null;
 
 export function setLinuxSender(send: ((message: object) => void) | null): void {

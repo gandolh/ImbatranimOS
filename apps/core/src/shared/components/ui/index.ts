@@ -1,8 +1,8 @@
-export { Button } from "./Button";
-export { Checkbox } from "./Checkbox";
-export { Dialog } from "./Dialog";
-export { Input } from "./Input";
-export { ScrollArea } from "./ScrollArea";
-export { Select } from "./Select";
-export { Separator } from "./Separator";
-export { Tooltip } from "./Tooltip";
+export { Button } from "@imbatranim/ui";
+export { Checkbox } from "@imbatranim/ui";
+export { Dialog } from "@imbatranim/ui";
+export { Input } from "@imbatranim/ui";
+export { ScrollArea } from "@imbatranim/ui";
+export { Select } from "@imbatranim/ui";
+export { Separator } from "@imbatranim/ui";
+export { Tooltip } from "@imbatranim/ui";

@@ -67,8 +67,6 @@ describe("createIdleLock", () => {
     mediaPlaying = true;
     vi.advanceTimersByTime(60_000);
     expect(onLock).not.toHaveBeenCalled();
-    // Media stops mid-period; the lock fires one full period after the fire
-    // that found media playing (playback stamped activity at that moment).
     mediaPlaying = false;
     vi.advanceTimersByTime(59_999);
     expect(onLock).not.toHaveBeenCalled();
@@ -79,7 +77,6 @@ describe("createIdleLock", () => {
   it("setTimeoutMs mid-countdown re-arms from now", () => {
     make(30 * 60_000);
     vi.advanceTimersByTime(20 * 60_000);
-    // Shrinking the period must not lock instantly off the stale stamp.
     ctl!.setTimeoutMs(5 * 60_000);
     vi.advanceTimersByTime(4 * 60_000 + 59_999);
     expect(onLock).not.toHaveBeenCalled();
@@ -95,8 +92,6 @@ describe("createIdleLock", () => {
   });
 
   it("checkNow locks immediately once the deadline has passed (throttled tab)", () => {
-    // Simulate a background tab whose timer never fired: dispose the real timer
-    // by advancing nothing, then jump the clock via a manual stamp offset.
     const start = Date.now();
     let fakeNow = start;
     ctl = createIdleLock({

@@ -4,18 +4,13 @@ import { Button, cn } from "@imbatranim/ui";
 import type { DayGroup } from "./lib/groupByDay";
 import { verticalTarget } from "./lib/gridNav";
 
-/** A tile's image: the photo's embedded preview, turned the way the photo is, or the file itself. */
 export type TileSource = { src: string; transform?: string | undefined };
 
 type Props = {
-  /** Null while the folder is still being listed. */
   groups: DayGroup[] | null;
-  /** The folder couldn't be listed: say so, with Retry, instead of "No images". */
   failed: boolean;
   onRetry: () => void;
-  /** The photo the viewer is on: the grid starts with it as the tab stop. */
   currentPath: string | null;
-  /** What a tile shows, or null while it waits (its photo's embedded preview may be on the way). */
   sourceFor: (path: string) => TileSource | null;
   reading: boolean;
   done: number;
@@ -23,7 +18,6 @@ type Props = {
   onOpen: (path: string) => void;
 };
 
-/** The day's heading: the year only when it isn't this one. */
 function headingFor(day: Date, now: Date): string {
   return new Intl.DateTimeFormat(undefined, {
     weekday: "short",
@@ -33,12 +27,6 @@ function headingFor(day: Date, now: Date): string {
   }).format(day);
 }
 
-/**
- * A folder's photos by day, newest first. One tab stop (the active tile); the
- * arrow keys move it, Enter opens the photo. A tile shows the photo's embedded
- * Exif preview when it has a usable one, else the file itself, loaded lazily and
- * sized by CSS.
- */
 export const DateGrid = memo(function DateGrid({
   groups,
   failed,
@@ -130,7 +118,6 @@ export const DateGrid = memo(function DateGrid({
       default:
         return;
     }
-    // The viewer's own arrow keys step photos; in the grid they move the tile.
     e.preventDefault();
     e.stopPropagation();
     moveTo(next);

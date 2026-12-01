@@ -2,24 +2,12 @@ import { ListTree } from "lucide-react";
 import { ScrollArea, cn } from "@imbatranim/ui";
 import type { Heading } from "../lib/outline";
 
-/**
- * Heading navigation for the document being edited.
- *
- * Indented by level rather than numbered, and truncated rather than wrapped: the rail is
- * 168px wide, and a heading that wraps to three lines costs more vertical space than the
- * two headings it pushes out of view.
- *
- * The active entry is the last heading at or above the caret — the same rule an outline
- * in any editor follows, and the reason it stays useful while typing rather than only
- * after a click.
- */
 export function Outline({
   headings,
   activeLine,
   onSelect,
 }: {
   headings: Heading[];
-  /** Caret line, 1-based. */
   activeLine: number;
   onSelect: (heading: Heading) => void;
 }) {

@@ -1,6 +1,6 @@
 import { ContextMenu, type ContextMenuItem } from "@imbatranim/ui";
 import { WORKSPACE_IDS, type WorkspaceId } from "../../store/windowStore";
-import { cn } from "../../../lib/cn";
+import { cn } from "@imbatranim/ui";
 
 /**
  * Right-click menu on a taskbar button (kit-backed since the context-menu kit —

@@ -42,10 +42,6 @@ export function useRegisteredHotkeys(list: RegisteredHotkey[]): void {
   const register = useShortcutStore((s) => s.register);
   const unregister = useShortcutStore((s) => s.unregister);
 
-  // Build fresh bindings every render and hand them straight to useGlobalHotkeys,
-  // which keeps the latest set in a ref. Memoizing on the key SET (as before)
-  // froze the handlers at their first-render closures, so a handler over changing
-  // state ran stale.
   const bindings = Object.fromEntries(list.map((s) => [s.keys, s.handler]));
   useGlobalHotkeys(bindings);
 

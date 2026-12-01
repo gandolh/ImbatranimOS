@@ -23,12 +23,7 @@ export function Input({ label, className, id, ...props }: InputProps) {
             "font-content text-on-surface text-body",
             "outline-none motion-safe:transition-colors",
             "placeholder:text-on-surface-variant",
-            // Its own focus, with or without a Field around it: `data-focused`
-            // comes only from a Field, so a bare Input drew no ring (2026-11-19).
             "focus-visible:border-primary focus-visible:ring-primary focus-visible:ring-2 focus-visible:ring-inset",
-            // Two signals say invalid: `aria-invalid` from the caller, and
-            // `data-invalid` from a Base UI Field. Border, room for the mark
-            // and the mark itself follow both.
             "peer data-[invalid]:border-error aria-invalid:border-error",
             "aria-invalid:pe-8 data-[invalid]:pe-8",
             "disabled:cursor-not-allowed disabled:opacity-50",

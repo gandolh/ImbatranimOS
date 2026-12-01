@@ -13,26 +13,14 @@ type GroupProps<Value extends string> = Omit<
   className?: string;
 };
 
-/**
- * One choice from a few, for a filter, a mode, or a setting kept on the
- * device. Tab enters the group at the chosen option; the arrow keys move AND
- * choose, which is right because nothing is saved to the server. Name it with
- * `aria-label` or `aria-labelledby`.
- */
 export function RadioGroup<Value extends string = string>({ className, onValueChange, ...props }: GroupProps<Value>) {
   return <BaseRadioGroup<Value> {...props} onValueChange={(next) => onValueChange?.(next)} className={cn(className)} />;
 }
 
 type RadioProps = Omit<ComponentProps<typeof BaseRadio.Root>, "className"> & {
-  /** A string, or a function of the radio's state (`checked`) for a look that switches with it. */
   className?: string | ((state: { checked: boolean }) => string);
 };
 
-/**
- * One option of a {@link RadioGroup}. It draws as a `span`, laid out like a
- * button (inline, content centred); the caller's classes make it a chip, a
- * card or a swatch. `data-checked` is on the chosen one, and `aria-checked`.
- */
 export function Radio({ className, ...props }: RadioProps) {
   return (
     <BaseRadio.Root

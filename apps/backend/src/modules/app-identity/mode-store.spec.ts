@@ -71,7 +71,6 @@ describe("ModeStore", () => {
     expect(store.may(hollow, "write", `${DATA}/hollow/save.json`)).toBe(true);
     expect(store.may(hollow, "list", `${DATA}/hollow`)).toBe(true);
     expect(store.may(hollow, "create", `${DATA}/hollow/new.json`)).toBe(true);
-    // The user's folders on the way: through, but not into.
     expect(store.may(hollow, "traverse", HOME)).toBe(true);
     expect(store.may(hollow, "list", HOME)).toBe(false);
     expect(store.may(hollow, "read", `${HOME}/diary.txt`)).toBe(false);

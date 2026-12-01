@@ -24,8 +24,6 @@ import type { CalendarEvent, EditScope, EventDialogState } from "./types";
 
 type ViewMode = "month" | "week" | "agenda";
 
-/** How far ahead the agenda looks. Long enough to be useful, bounded so a daily
- *  series does not expand thousands of occurrences for a list nobody scrolls. */
 const AGENDA_DAYS = 120;
 
 function rangeTitle(anchor: Dayjs, view: ViewMode): string {
@@ -43,13 +41,6 @@ function rangeTitle(anchor: Dayjs, view: ViewMode): string {
   return `${start.format("MMM D, YYYY")} – ${end.format("MMM D, YYYY")}`;
 }
 
-/**
- * The range each view needs expanded.
- *
- * This is the whole point of expanding rather than materialising: the visible
- * window is small and known, so a decade-long weekly series costs a few dozen
- * objects per render instead of 520 rows in the database.
- */
 function visibleRange(anchor: Dayjs, view: ViewMode): [number, number] {
   if (view === "month") {
     const weeks = buildMonthGrid(anchor);
@@ -62,8 +53,6 @@ function visibleRange(anchor: Dayjs, view: ViewMode): [number, number] {
   return [days[0].startOf("day").valueOf(), days[6].endOf("day").valueOf()];
 }
 
-// Window contract: ComponentType<{ windowId: string }>. Single-instance app,
-// so there is no per-window state to key on.
 export function Calendar({ windowId: _windowId }: { windowId: string }) {
   const system = useSystem();
   const { data: events, isPending, isError } = useEventsQuery();
@@ -79,8 +68,6 @@ export function Calendar({ windowId: _windowId }: { windowId: string }) {
   const [query, setQuery] = useState("");
   const [searchOpen, setSearchOpen] = useState(false);
 
-  // One-time hand-over of any pre-brief-72 localStorage calendar. Guarded twice: a
-  // module-level flag, and the server refusing to import into a non-empty table.
   useEffect(() => {
     void migrateLegacyCalendar(system).then((imported) => {
       if (imported) void queryClient.invalidateQueries({ queryKey: EVENTS_KEY });
@@ -120,12 +107,6 @@ export function Calendar({ windowId: _windowId }: { windowId: string }) {
     });
   }
 
-  /**
-   * Run a series plan. The plan itself is pure (`seriesEdit`); this is the part
-   * that talks to the API, in an order that cannot lose data: create the new row
-   * before truncating or excepting the old one, so a failure between the two
-   * leaves the original series intact rather than a hole where an event was.
-   */
   function applyPlan(event: CalendarEvent, plan: ReturnType<typeof planEdit>) {
     if (plan.deleteOriginal) {
       removeEvent.mutate(event.id);
@@ -142,7 +123,6 @@ export function Calendar({ windowId: _windowId }: { windowId: string }) {
     if (plan.patch) patchEvent.mutate({ id: event.id, patch: plan.patch });
   }
 
-  /** The occurrence the dialog is editing, as `seriesEdit` wants it. */
   function editedOccurrence(event: CalendarEvent) {
     const open = dialogState?.mode === "edit" ? dialogState : null;
     return occurrenceOf(event, open?.occurrenceStart ?? event.start, open?.occurrenceIndex ?? 0);
@@ -156,7 +136,6 @@ export function Calendar({ windowId: _windowId }: { windowId: string }) {
     applyPlan(event, planDelete(event, editedOccurrence(event), scope));
   }
 
-  /** Export every event — not just the visible range, which would be a surprise. */
   async function handleExport() {
     const all = events ?? [];
     if (all.length === 0) {
@@ -211,8 +190,6 @@ export function Calendar({ windowId: _windowId }: { windowId: string }) {
       }
       importMutation.mutate(result.events, {
         onSuccess: () => {
-          // Says what was lost as well as what arrived — an import that silently
-          // flattens a repeat rule is worse than one that admits it.
           system.notify({
             title: "Calendar imported",
             body: describeImport(result),

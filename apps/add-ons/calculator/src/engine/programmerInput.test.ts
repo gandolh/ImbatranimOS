@@ -12,12 +12,6 @@ import {
   type ProgrammerState,
 } from "./programmerInput";
 
-/**
- * Programmer mode is on the calculator work's "must preserve" list and had no tests, so these pin the
- * behaviour rather than change it. Written after a probe misread the app: the initial base is
- * **HEX**, not DEC, so typing `255` and pressing HEX looks like a broken conversion when it is
- * simply the base that was already selected.
- */
 const typeIn = (digits: string, state: ProgrammerState = INITIAL_PROGRAMMER_STATE) =>
   [...digits].reduce((acc, digit) => inputDigit(acc, digit), state);
 
@@ -62,7 +56,6 @@ describe("bitwise and shifts, on 64-bit words", () => {
   });
 
   it("NOT wraps within the 64-bit word rather than going negative", () => {
-    // The whole point of the BigInt + clamp: ~0 is 2^64 - 1, not -1.
     expect(displayString(pressNot(dec("0")))).toBe("18446744073709551615");
   });
 

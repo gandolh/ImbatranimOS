@@ -2,7 +2,6 @@ import { TreeTally } from "./tree-tally";
 
 const OID = "a".repeat(40);
 
-/** One `git ls-tree -r -l -z` record. */
 const record = (mode: string, type: string, size: string, path: string) =>
   `${mode} ${type} ${OID} ${size.padStart(7)}\t${path}\0`;
 
@@ -18,13 +17,10 @@ function tally(output: string, chunkSize = output.length || 1): TreeTally {
 describe("TreeTally", () => {
   const output = [
     record("100644", "blob", "1048576", "dist/zeros-1.bin"),
-    // The same blob under another name: checkout writes it again.
     record("100644", "blob", "1048576", "dist/zeros-2.bin"),
     record("100755", "blob", "12", "tools/run"),
     record("120000", "blob", "8", "dist/link"),
-    // A submodule link: no size, nothing written but an empty directory.
     record("160000", "commit", "-", "vendor/lib"),
-    // A path holding a tab, a space and a newline: -z keeps it unquoted.
     record("100644", "blob", "3", "odd\tname with\nnewline"),
   ].join("");
 

@@ -13,13 +13,6 @@ import {
   type EditResult,
 } from "./markdownMarkers";
 
-/**
- * Render a result as text with `[` `]` around the resulting selection.
- *
- * Every one of these functions has two halves — the text and where the selection ends
- * up — and a bold button that produces the right text with the caret outside the
- * markers is still broken. Asserting on this string tests both at once.
- */
 function show(result: EditResult): string {
   const { text, start, end } = result;
   return text.slice(0, start) + "[" + text.slice(start, end) + "]" + text.slice(end);
@@ -52,16 +45,11 @@ describe("toggleInline", () => {
   });
 
   it("keeps trailing whitespace out of the emphasis", () => {
-    // Double-clicking a word selects the trailing space in some browsers; `**word **`
-    // is not emphasis at all in CommonMark, so the space has to stay outside.
     const { text, start, end } = sel("[word ]next");
     expect(show(toggleInline(text, { start, end }, "**"))).toBe("**[word]** next");
   });
 
   it("does not mistake italic markers for bold ones", () => {
-    // `slice(start - 2, start)` with `start = 1` slices from the END of the string in
-    // JS. If that accidental match were treated as "already bold", bolding an italic
-    // word would delete the italics instead.
     const { text, start, end } = sel("*[word]*");
     expect(show(toggleInline(text, { start, end }, "**"))).toBe("***[word]***");
   });
@@ -116,8 +104,6 @@ describe("lists", () => {
   });
 
   it("does not strip a checkbox when the bullet button is pressed", () => {
-    // A task item matches the bullet pattern too. Treating it as "already bulleted"
-    // would make the bullet button silently delete the checkbox.
     expect(toggleBullet("- [ ] task", { start: 0, end: 10 }).text).toBe("- task");
   });
 
@@ -146,8 +132,6 @@ describe("toggleTaskAtLine", () => {
   });
 
   it("does nothing when the line is not a task item", () => {
-    // Better than guessing: the click may have landed on a list item whose checkbox
-    // belongs to a nested child.
     expect(toggleTaskAtLine(doc, 5)).toBe(doc);
     expect(toggleTaskAtLine(doc, 1)).toBe(doc);
     expect(toggleTaskAtLine(doc, 99)).toBe(doc);
@@ -188,8 +172,6 @@ describe("applyLink", () => {
 
 describe("insertTable", () => {
   it("separates the table from the paragraph above it", () => {
-    // Without the blank line the pipes become part of the paragraph and render
-    // literally — the classic "insert table produced garbage" bug.
     const result = insertTable("a paragraph", { start: 11, end: 11 });
     expect(result.text.startsWith("a paragraph\n\n| Column")).toBe(true);
     expect(result.text.slice(result.start, result.end)).toBe("Column");
@@ -208,8 +190,6 @@ describe("toggleFence", () => {
   });
 
   it("unfences when the fence lines sit outside the selection", () => {
-    // The state this function itself leaves behind: fencing selects the code, not the
-    // fences. Missing this case makes the button add-only.
     const { text, start, end } = sel("```\n[code]\n```");
     expect(toggleFence(text, { start, end }).text).toBe("code");
   });

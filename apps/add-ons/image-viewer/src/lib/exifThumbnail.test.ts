@@ -10,7 +10,6 @@ function u32(n: number, little: boolean): number[] {
     : [n >>> 24, (n >> 16) & 0xff, (n >> 8) & 0xff, n & 0xff];
 }
 const ascii = (s: string) => [...s].map((c) => c.charCodeAt(0));
-/** One IFD entry whose value fits in the entry: SHORT (3) or LONG (4). */
 function entry(tag: number, type: 3 | 4, value: number, little: boolean): number[] {
   const v = type === 3 ? [...u16(value, little), 0, 0] : u32(value, little);
   return [...u16(tag, little), ...u16(type, little), ...u32(1, little), ...v];
@@ -19,7 +18,6 @@ function ifd(entries: number[][], next: number, little: boolean): number[] {
   return [...u16(entries.length, little), ...entries.flat(), ...u32(next, little)];
 }
 
-/** A tiny JPEG preview: SOI, a DQT-like segment, SOF0 with its size, SOS, EOI. */
 function preview(width: number, height: number, extra: number[] = []): number[] {
   return [
     0xff,
@@ -59,7 +57,6 @@ type Opts = {
   compression?: number;
 };
 
-/** "Exif\0\0" and a TIFF block: IFD0 (orientation, Exif pointer) -> Exif IFD (pixel size), IFD1 -> the preview. */
 function exifPayload(opts: Opts = {}): number[] {
   const little = opts.little ?? true;
   const head = [...(little ? [0x49, 0x49] : [0x4d, 0x4d]), ...u16(42, little), ...u32(8, little)];

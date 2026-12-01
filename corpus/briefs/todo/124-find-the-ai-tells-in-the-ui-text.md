@@ -36,8 +36,8 @@ All settled. None of them is open.
   the screen too), `aria-label`, `alt` and `title` text, the page title and meta description, and the web manifest's
   names. Not UI text: code comments, log lines, test titles, docs, the corpus, seed and demo data, and anything a person
   types in.
-- **Where to look.** `apps/core/src/`, `apps/core/index.html`, `apps/core/vite.config.ts`, `packages/ui/src/`,
-  `apps/add-ons/*/`, and `apps/backend/src/` for errors that reach the screen.
+- **Where to look.** `apps/core/src/`, `apps/core/index.html`, `packages/ui/src/`, `apps/add-ons/*/`, and
+  `apps/backend/src/` for errors that reach the screen.
 - **Which patterns apply where.** Every pattern applies to sentences: intros, help text, empty states, errors,
   confirmations, about pages. Labels and buttons are too short for most of them, so for those check only title case
   (17), decorative emoji (18), curly quotes (19), AI vocabulary and fancy verbs (7, 8, 31), chatbot phrases (20) and

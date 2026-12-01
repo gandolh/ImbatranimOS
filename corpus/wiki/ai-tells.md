@@ -5,7 +5,7 @@ updated: 2026-12-01
 
 # AI tells in imbatranimOS's text and look
 
-Research for [brief 124](../briefs/todo/124-find-the-ai-tells-in-the-ui-text.md). Nothing outside `corpus/` changed. The
+Research for [brief 124](../briefs/done/124-find-the-ai-tells-in-the-ui-text.md). Nothing outside `corpus/` changed. The
 Change rows (106 for the words, 14 for the look) are in [the todo](../todos/unslop-the-ui.md), which waits for the owner's
 go. Quoted strings are copied from the source as of 2026-12-01.
 

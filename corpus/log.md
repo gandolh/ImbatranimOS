@@ -6622,8 +6622,12 @@ in two days). The core package's build warns about two chunks over 500 kB: the s
 
 ## [2026-12-01] todo | Brief 124: Find the AI tells in imbatranimOS's UI text
 
-Filed from the owner's ask of 2026-12-01 to unslop the UIs, one research brief per project with an interface. It reads the UI text against the unslop skill's patterns, presents the findings in `wiki/ui-text.md`, and puts the proposed changes in a todo for the owner's go. No code changes. See [briefs/todo/124-find-the-ai-tells-in-the-ui-text.md](briefs/todo/124-find-the-ai-tells-in-the-ui-text.md).
+Filed from the owner's ask of 2026-12-01 to unslop the UIs, one research brief per project with an interface. It reads the UI text against the unslop skill's patterns, presents the findings in `wiki/ui-text.md`, and puts the proposed changes in a todo for the owner's go. No code changes. See [briefs/done/124-find-the-ai-tells-in-the-ui-text.md](briefs/done/124-find-the-ai-tells-in-the-ui-text.md).
 
 ## [2026-12-01] todo | Brief 124 widened to the look
 
-The owner asked for the look as well as the words. The brief now also runs impeccable's detector over the UI source and reads the main screens against its product slop test; a change to an approved look is an Owner call. Its output moves to `wiki/ai-tells.md` and `todos/unslop-the-ui.md`. See [briefs/todo/124-find-the-ai-tells-in-the-ui-text.md](briefs/todo/124-find-the-ai-tells-in-the-ui-text.md).
+The owner asked for the look as well as the words. The brief now also runs impeccable's detector over the UI source and reads the main screens against its product slop test; a change to an approved look is an Owner call. Its output moves to `wiki/ai-tells.md` and `todos/unslop-the-ui.md`. See [briefs/done/124-find-the-ai-tells-in-the-ui-text.md](briefs/done/124-find-the-ai-tells-in-the-ui-text.md).
+
+## [2026-12-01] research | AI tells in the UI text and look (brief 124)
+
+Read every UI string and ran impeccable's detector over the source. The words are plain: dashes, one thing named two ways and five "The request failed" fallbacks are the tells. The look is clean in the shell and the kit; the add-ons keep tracked-capital labels the board removed from the shell. Result in [ai-tells.md](wiki/ai-tells.md); Change rows wait in [the todo](todos/unslop-the-ui.md). See [brief 124](briefs/done/124-find-the-ai-tells-in-the-ui-text.md).

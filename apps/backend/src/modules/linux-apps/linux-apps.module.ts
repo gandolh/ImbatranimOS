@@ -6,6 +6,11 @@ import { LinuxAppUpdatesService } from "./linux-app-updates.service";
 import { LinuxAppsService } from "./linux-apps.service";
 import { SessionBusService } from "./session-bus.service";
 
+/**
+ * Installing Linux apps from Nix, and their Start entries. The Wayland
+ * module says which desktop sessions are live: launches go into one, and
+ * changes come only from one.
+ */
 @Module({
   imports: [WaylandModule, PrefsModule],
   controllers: [LinuxAppsController],

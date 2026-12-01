@@ -3,13 +3,20 @@ const TAB = 0x09;
 const NUL = 0x00;
 
 export class TreeTally {
+  /** Paths in the tree: files, symlinks and submodule links. */
   entries = 0;
+  /**
+   * The blobs' sizes, a duplicate counted each time it appears: checkout
+   * writes every path, however many share a blob.
+   */
   bytes = 0;
+  /** The output was not ls-tree's: the totals cannot be trusted. */
   malformed = false;
 
   private head = "";
   private inPath = false;
 
+  /** Count one chunk of output. */
   push(chunk: Buffer): void {
     let i = 0;
     while (i < chunk.length && !this.malformed) {
@@ -34,10 +41,12 @@ export class TreeTally {
     }
   }
 
+  /** True when the output stopped mid-record: it was cut short. */
   get partial(): boolean {
     return this.inPath || this.head !== "";
   }
 
+  /** True while both totals are within the limits. */
   within(limits: { bytes: number; entries: number }): boolean {
     return !this.malformed && this.entries <= limits.entries && this.bytes <= limits.bytes;
   }

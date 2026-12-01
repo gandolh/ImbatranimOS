@@ -2,6 +2,25 @@ import { descriptorSchema, type Descriptor } from "./catalog";
 import { MANIFEST_FILE } from "./manifest-file";
 import { deriveAppId } from "./source-url";
 
+/**
+ * `imbatranim.json` version 2: an app from a URL that builds from source
+ * and runs natively, like a catalog app, once it is verified or the owner
+ * trusts its commit.
+ *
+ * It is the catalog's descriptor without the fields the OS settles itself:
+ * `id` (derived from the source, see `deriveAppId`), `source` (the URL the
+ * owner pasted, resolved to a commit) and `runtime` (always native). The rest
+ * is validated by the catalog's own schema, so a URL app asks for the same
+ * capabilities, builds with the same argv rules and declares the same windows,
+ * file types, server and hooks a catalog app does.
+ *
+ * Its shape follows its `build`, as the catalog's two versions do: `build.entry`
+ * is one app (the catalog's version 1 fields); `build.output` with `apps` is
+ * several apps from one build (version 2). Version 1 was a prebuilt app run
+ * in a sandboxed frame; that path is gone, and a version 1 file is refused at
+ * the check.
+ */
+
 export const NATIVE_MANIFEST_VERSION = 2;
 
 const DERIVED_KEYS = ["id", "source", "runtime"] as const;
@@ -10,6 +29,7 @@ const PLACEHOLDER_ID = "url-app";
 
 const MAX_APP_ID = 40;
 
+/** The source a manifest is read for: the repository, the commit and the app's folder. */
 export interface NativeSource {
   repo: string;
   commit: string;
@@ -18,10 +38,21 @@ export interface NativeSource {
 
 export type NativeManifestResult = { ok: true; descriptor: Descriptor } | { ok: false; problem: string };
 
+/**
+ * The ids of a URL app's apps. One app (`build.entry`) takes the derived id.
+ * Each app of several takes the derived id, a dash and its own id from the
+ * manifest, so it can't clash with a catalog app (whose ids never start with
+ * `x-`) or with another URL app's.
+ */
 export function urlAppIds(derived: string, local: string[], suite: boolean) {
   return suite ? local.map((id) => `${derived}-${id}`) : [derived];
 }
 
+/**
+ * Validate a version 2 manifest for `source`, and read it as the descriptor
+ * the marketplace installs: its id derived, its source the resolved commit.
+ * Fails with one sentence the Marketplace pane shows.
+ */
 export function parseNativeManifest(
   raw: unknown,
   source: NativeSource,

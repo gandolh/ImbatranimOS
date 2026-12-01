@@ -39,6 +39,12 @@ import {
 
 const MAX_UPLOAD_BYTES = Number(process.env.FILES_MAX_UPLOAD_BYTES) || 100 * 1024 * 1024;
 
+/**
+ * The files API. Every route takes the calling app: none is the user (the
+ * desktop, Files, the Terminal), who may do anything in the jail; an app may
+ * do what its own modes allow and what its window was given (a file opened
+ * with it, or one picked in the OS's dialog). See `FileAccess`.
+ */
 @Controller("files")
 export class FilesController {
   constructor(
@@ -46,16 +52,33 @@ export class FilesController {
     private readonly trashService: TrashService,
   ) {}
 
+  /** GET /api/files?root=&path=  → Entry[] */
   @Get()
   list(@CallingApp() who: AppIdentity | null, @Query() q: ListQueryDto) {
     return this.filesService.list(q.root, q.path ?? "", who);
   }
 
+  /**
+   * GET /api/files/stat?root=&path= → Entry: one entry, for a file the caller
+   * may read or a folder it may list.
+   */
   @Get("stat")
   stat(@CallingApp() who: AppIdentity | null, @Query() q: RootPathQueryDto) {
     return this.filesService.stat(q.root, q.path, who);
   }
 
+  /**
+   * GET /api/files/search?root=&query=&content= → { items, truncated }
+   *
+   * Authed by the global SessionGuard (no `@Public()`). Jailed + bounded in
+   * the service — see {@link FilesService.search}.
+   */
+  /**
+   * Recursive size of a directory. Bounded like search — a huge tree returns a
+   * floor with `truncated: true` rather than hanging. Consumed by Settings →
+   * Storage and (per the file manager explorer parity work) file-manager Properties: one implementation,
+   * two consumers.
+   */
   @Get("size")
   dirSize(@CallingApp() who: AppIdentity | null, @Query() q: RootPathQueryDto) {
     return this.filesService.dirSize(q.root, q.path, who);
@@ -75,11 +98,20 @@ export class FilesController {
     );
   }
 
+  /** GET /api/files/content?root=&path= → { path, content } (text) */
   @Get("content")
   content(@CallingApp() who: AppIdentity | null, @Query() q: RootPathQueryDto) {
     return this.filesService.readFile(q.root, q.path, who);
   }
 
+  /**
+   * GET /api/files/download?root=&path= → raw binary stream.
+   *
+   * Honors HTTP Range requests (206 Partial Content + Content-Range) so the
+   * media player can seek: without this the browser only ever receives the
+   * whole file from byte 0 and can't jump to an unbuffered position. The Files
+   * "Download" button issues a plain (range-less) GET and still gets a 200.
+   */
   @Get("download")
   async download(
     @CallingApp() who: AppIdentity | null,
@@ -115,6 +147,7 @@ export class FilesController {
     pipeline(this.filesService.openFile(abs), res, noop);
   }
 
+  /** POST /api/files/upload  multipart: root, path, file → Entry */
   @Post("upload")
   @UseFilters(MulterExceptionFilter)
   @UseInterceptors(
@@ -138,26 +171,36 @@ export class FilesController {
     return this.filesService.uploadFile(root, virtualPath, file.path, expected || undefined, who);
   }
 
+  /** PUT /api/files/content  body: { root, path, content } → Entry */
   @Put("content")
   writeContent(@CallingApp() who: AppIdentity | null, @Body() dto: WriteContentDto) {
     return this.filesService.writeFile(dto.root, dto.path, dto.content, dto.expected, who);
   }
 
+  /** POST /api/files/directory  body: { root, path } → Entry */
   @Post("directory")
   createDirectory(@CallingApp() who: AppIdentity | null, @Body() dto: CreateDirectoryDto) {
     return this.filesService.createDirectory(dto.root, dto.path, who);
   }
 
+  /** POST /api/files/move  body: { root, from, to } → Entry */
   @Post("move")
   move(@CallingApp() who: AppIdentity | null, @Body() dto: MoveDto) {
     return this.filesService.move(dto.root, dto.from, dto.to, who);
   }
 
+  /** POST /api/files/copy  body: { root, from, to } → Entry */
   @Post("copy")
   copy(@CallingApp() who: AppIdentity | null, @Body() dto: CopyDto) {
     return this.filesService.copy(dto.root, dto.from, dto.to, who);
   }
 
+  /** DELETE /api/files?root=&path= → 204 */
+  /**
+   * `?trash=1` moves the entry to the Trash instead of unlinking it; without
+   * it the old permanent behaviour is unchanged, which is what Shift+Delete
+   * and the `notes` root still use.
+   */
   @Delete()
   @HttpCode(HttpStatus.NO_CONTENT)
   async deleteItem(

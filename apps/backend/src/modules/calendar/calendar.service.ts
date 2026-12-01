@@ -2,6 +2,33 @@ import { Injectable, NotFoundException } from "@nestjs/common";
 import { DbService } from "../../db/db.service";
 import { CreateEventDto, ImportEventsDto, RecurrenceDto, UpdateEventDto } from "./dto/calendar.dto";
 
+/**
+ * Calendar's events.
+ *
+ * Why this exists: the add-on persisted through zustand to
+ * `localStorage`, so the user's calendar lived in whichever *browser* opened the
+ * OS — empty from a second machine, outside the documented home-volume backup, and
+ * stomped by a second tab on the same origin. This is the fifth app to persist
+ * here, and it deliberately copies the shape the clock fixes landed for Clock rather than
+ * inventing a second mechanism: a typed table per domain, camelCase mapped at the
+ * service boundary, class-validator DTOs at the door, and the global
+ * `SessionGuard` covering the controller.
+ *
+ * **Recurrence is stored as a rule, never as materialised instances.** A weekly
+ * standup is one row. Expanding it into 520 rows is the mistake that makes editing
+ * a series intractable — "this and following" stops having any meaning — so the
+ * expansion happens in the client for the range it is painting (see
+ * `recurrence.ts` in the add-on). That is also why this module has no
+ * "occurrences" endpoint: the window being painted is a client concern, and a
+ * server that expanded them would have to agree with the client about the
+ * viewer's local time, which it cannot.
+ *
+ * Times are epoch ms with **local-time semantics** — the same wall-clock reading
+ * the viewer sees, with no timezone conversion anywhere. A per-event timezone is
+ * out of scope for the brief, and adding one later means adding a column, not
+ * reinterpreting these.
+ */
+
 export interface Recurrence {
   freq: "daily" | "weekly" | "monthly" | "yearly";
   interval: number;
@@ -97,6 +124,14 @@ const SELECT_COLUMNS = `id, title, start_ms, end_ms, all_day, notes, color,
 export class CalendarService {
   constructor(private readonly db: DbService) {}
 
+  /**
+   * Every event, ordered by start.
+   *
+   * Deliberately unfiltered: a recurring event that started years ago is still
+   * relevant to this month, so a naive `WHERE start_ms BETWEEN …` would hide
+   * exactly the events the user most expects to see. The row count for a personal
+   * calendar is small, and the client expands only the visible window.
+   */
   findAll(): CalendarEvent[] {
     const rows = this.db.db
       .prepare(`SELECT ${SELECT_COLUMNS} FROM calendar_events ORDER BY start_ms ASC, id ASC`)
@@ -183,6 +218,15 @@ export class CalendarService {
     return toEvent(row);
   }
 
+  /**
+   * Bulk insert, in one transaction.
+   *
+   * Serves two callers with one endpoint because they want identical behaviour
+   * apart from the guard: the one-time `localStorage` migration passes
+   * `onlyIfEmpty` so two tabs opening together cannot produce two copies of every
+   * event, and an ICS import does not (importing a file into a calendar that
+   * already has events is the normal case, not a mistake).
+   */
   importEvents(dto: ImportEventsDto): {
     imported: number;
     skipped: "not-empty" | null;

@@ -20,6 +20,7 @@ export async function hashPassword(password: string): Promise<string> {
   return ["scrypt", LOG_N, R, P, salt.toString("base64url"), key.toString("base64url")].join("$");
 }
 
+/** True only for the password the hash was made from. Constant-time compare. */
 export async function verifyPassword(password: string, stored: string): Promise<boolean> {
   const parts = stored.split("$");
   if (parts.length !== 6 || parts[0] !== "scrypt") return false;

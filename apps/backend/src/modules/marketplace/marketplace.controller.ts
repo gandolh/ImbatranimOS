@@ -86,6 +86,16 @@ const DROPPED_RESPONSE_HEADERS = new Set([
   "strict-transport-security",
 ]);
 
+/**
+ * The marketplace. Every route sits behind the global guard:
+ * installing runs a build, and the served files and the app servers are the
+ * owner's.
+ *
+ * The native routes' `:id` (install, uninstall, log, built files, lease,
+ * server) is a descriptor's id, not an app's: a suite's apps
+ * share one build, one served directory and one server. For a version 1
+ * descriptor and a URL app the two ids are the same.
+ */
 @Controller("marketplace")
 export class MarketplaceController {
   constructor(
@@ -94,23 +104,31 @@ export class MarketplaceController {
     private readonly urlApps: MarketplaceUrlApps,
   ) {}
 
+  /** GET /api/marketplace → the catalog, with what is installed and building. */
   @Get()
   list() {
     return this.marketplace.list();
   }
 
+  /** POST /api/marketplace/apps/:id/install → 202; the build runs in the background. */
   @Post("apps/:id/install")
   @HttpCode(HttpStatus.ACCEPTED)
   install(@Param("id") id: string) {
     return this.marketplace.install(id);
   }
 
+  /**
+   * DELETE /api/marketplace/apps/:id → stop its server, delete its builds and
+   * its apps' caches. `?removeData=1` also deletes their settings, data and
+   * state, which otherwise stay for a reinstall.
+   */
   @Delete("apps/:id")
   @HttpCode(HttpStatus.NO_CONTENT)
   async uninstall(@Param("id") id: string, @Query("removeData") removeData?: string): Promise<void> {
     await this.marketplace.uninstall(id, { removeData: removeData === "1" });
   }
 
+  /** GET /api/marketplace/apps/:id/log → the last build's log, and the server's output. */
   @Get("apps/:id/log")
   async log(@Param("id") id: string, @Res() res: Response): Promise<void> {
     const text = await this.marketplace.log(id);
@@ -119,24 +137,40 @@ export class MarketplaceController {
     res.send(text);
   }
 
+  /**
+   * POST /api/marketplace/url/inspect { url } → the consent card's facts and a
+   * `pending` id. Clones the repository and holds the clone for 15 minutes.
+   */
   @Post("url/inspect")
   @HttpCode(HttpStatus.OK)
   inspect(@Body() dto: InspectUrlDto) {
     return this.urlApps.inspect(dto.url);
   }
 
+  /**
+   * POST /api/marketplace/url/install { pending, trust? } → the app's listing
+   * entry, its build queued. 403 for an app that is not verified at the
+   * checked commit, unless `trust`.
+   */
   @Post("url/install")
   @HttpCode(HttpStatus.OK)
   installFromUrl(@Body() dto: InstallUrlDto) {
     return this.urlApps.install(dto.pending, dto.trust === true);
   }
 
+  /** DELETE /api/marketplace/url/pending/:pending — the owner said Cancel. */
   @Delete("url/pending/:pending")
   @HttpCode(HttpStatus.NO_CONTENT)
   async cancelPending(@Param("pending") pending: string): Promise<void> {
     await this.urlApps.cancel(pending);
   }
 
+  /**
+   * GET /api/marketplace/apps/:id/b/:buildId/<file> → a file of the live
+   * build's output directory, shared by every app of the descriptor. The
+   * build id is in the path, so a file never changes under its URL and may be
+   * cached for good.
+   */
   @Get("apps/:id/b/:buildId/*path")
   async file(
     @Param("id") id: string,
@@ -151,6 +185,14 @@ export class MarketplaceController {
     pipeline(createReadStream(abs), res, () => undefined);
   }
 
+  /**
+   * POST /api/marketplace/apps/:id/lease { lease? } → { lease, renewMs }:
+   * start the descriptor's server if needed, wait until it answers, and hold
+   * it while the window is open. Each window of any of its apps holds its
+   * own lease on the one server. The window renews before `renewMs` and
+   * releases on close; a lease not renewed lapses, so a closed tab does not
+   * keep a server up.
+   */
   @Post("apps/:id/lease")
   async lease(@Param("id") id: string, @Body() dto: LeaseDto) {
     this.marketplace.refuseUnlessNative(id);
@@ -158,6 +200,7 @@ export class MarketplaceController {
     return { lease, renewMs: Math.floor(LEASE_MS / 2) };
   }
 
+  /** DELETE /api/marketplace/apps/:id/lease/:lease — the window closed. */
   @Delete("apps/:id/lease/:lease")
   @HttpCode(HttpStatus.NO_CONTENT)
   release(@Param("id") id: string, @Param("lease") lease: string): void {
@@ -165,6 +208,11 @@ export class MarketplaceController {
     this.servers.release(id, lease);
   }
 
+  /**
+   * GET|HEAD /api/marketplace/apps/:id/server/<path> → the app's server. Reads
+   * only: a game's client talks to its sim over the WebSocket (see
+   * MarketplaceWsProxy), and its HTTP side is for health and static data.
+   */
   @Get("apps/:id/server/*path")
   @Head("apps/:id/server/*path")
   proxy(@Param("id") id: string, @Req() req: Request, @Res() res: Response): void {

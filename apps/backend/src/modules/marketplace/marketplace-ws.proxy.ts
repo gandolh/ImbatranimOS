@@ -12,6 +12,7 @@ import { MarketplaceServers } from "./marketplace-servers.service";
 import { MarketplaceService } from "./marketplace.service";
 
 const SERVER_PATH = /^\/api\/marketplace\/apps\/([a-z][a-z0-9-]{1,39})\/server(\/[^?#]*)?$/;
+/** The most proxied sockets one app may hold. */
 export const MAX_SOCKETS_PER_APP = 32;
 const MAX_BUFFERED_BYTES = 8 * 1024 * 1024;
 const CONNECT_TIMEOUT_MS = 10_000;
@@ -23,6 +24,16 @@ interface Live {
   cookie: string | undefined;
 }
 
+/**
+ * A service app's WebSocket, reached through the desktop's own port (brief
+ * 120). The app's server listens on 127.0.0.1 only; this is the one way in,
+ * and it asks exactly what the terminal asks: a live session, from the
+ * desktop's origin. Sessions are re-checked every
+ * {@link REVOKE_SWEEP_MS}, as the terminal's are.
+ *
+ * The upstream connection carries no cookie and no Authorization: the
+ * desktop's session is the backend's, never the app server's.
+ */
 @Injectable()
 export class MarketplaceWsProxy implements OnApplicationBootstrap, OnModuleDestroy {
   private readonly logger = new Logger(MarketplaceWsProxy.name);
@@ -168,6 +179,7 @@ export class MarketplaceWsProxy implements OnApplicationBootstrap, OnModuleDestr
     upstream.resume();
   }
 
+  /** Close every socket whose session ended. See PtyGateway. */
   private async sweepRevoked(): Promise<void> {
     for (const entry of [...this.live]) {
       const still = await authorizeUpgrade(

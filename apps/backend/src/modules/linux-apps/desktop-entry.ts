@@ -1,7 +1,9 @@
 import { pathToFileURL } from "url";
 
+/** A key's localized values, by locale as the file writes it (`ro`, `pt_BR`, `sr@latin`). */
 export type Localized = Record<string, string>;
 
+/** A desktop action: another way to start the app, such as Firefox's New Window. */
 export interface DesktopAction {
   id: string;
   name: string;
@@ -16,9 +18,13 @@ export interface DesktopEntry {
   genericNames: Localized;
   comment: string;
   comments: Localized;
+  /** An icon name, or an absolute path. */
   icon: string;
+  /** The `Exec` line, unescaped as a string value; {@link execArgv} splits it. */
   exec: string;
+  /** The `MimeType` key's types, lowercased, as the entry lists them. */
   mimeTypes: string[];
+  /** The actions `Actions` lists that have a group with a `Name` and an `Exec`, in its order. */
   actions: DesktopAction[];
 }
 
@@ -73,6 +79,10 @@ function groups(text: string): Map<string, Group> {
   return out;
 }
 
+/**
+ * The entry, if it is one to show: `Type=Application` with a `Name` and an
+ * `Exec`, and neither `NoDisplay=true` nor `Hidden=true`.
+ */
 export function parseDesktopEntry(text: string): DesktopEntry | null {
   const all = groups(text);
   const entry = all.get("Desktop Entry");
@@ -138,6 +148,13 @@ function posixParts(tag: string): { lang: string; country?: string; modifier?: s
   return { lang, country, modifier };
 }
 
+/**
+ * The value for the first of `languages` (the browser's, in its order) that
+ * the file has, matched the way the Desktop Entry spec matches one locale:
+ * `lang_COUNTRY@MODIFIER`, then `lang_COUNTRY`, then `lang@MODIFIER`, then
+ * `lang`. The plain value when none matches. The OS has no language setting
+ * of its own; the browser's is the user's.
+ */
 export function pickLocalized(plain: string, values: Localized, languages: readonly string[]): string {
   for (const tag of languages) {
     const p = posixParts(tag);
@@ -155,6 +172,7 @@ export function pickLocalized(plain: string, values: Localized, languages: reado
   return plain;
 }
 
+/** Whether an `Exec` value has a field code that takes a file: `%f`, `%F`, `%u` or `%U`. */
 export function execTakesFile(exec: string): boolean {
   return /%[fFuU]/.test(exec.replace(/%%/g, ""));
 }

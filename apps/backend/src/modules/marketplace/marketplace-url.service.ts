@@ -48,16 +48,28 @@ import { TreeTally } from "./tree-tally";
 
 const LS_REMOTE_TIMEOUT_MS = 60_000;
 const LS_TREE_TIMEOUT_MS = 60_000;
+/** The most a URL app's clone may hold, history and all. */
 export const MAX_CLONE_BYTES = 512 * 1024 * 1024;
+/** The most paths a URL app's commit may hold. Far more than a built app needs. */
 export const MAX_CLONE_ENTRIES = 20_000;
 const OLD_MANIFEST_VERSION = 1;
+/** What the check answers for one. */
 export const OLD_FORMAT_REFUSAL = "This app uses the old format, which this OS no longer installs.";
 
+/**
+ * What the pane's consent card shows for a checked app.
+ *
+ * It is built from source and runs natively (`runtime` is always `native`).
+ * It is `verified` when the OS's verified list names it at this commit;
+ * otherwise installing it needs the owner's trust. `manifest` sums up its
+ * apps (the capabilities any of them asks for), and `apps` lists them.
+ */
 export interface Inspection {
   pending: string;
   id: string;
   runtime: "native";
   verified: boolean;
+  /** Its build type: `service` runs a server of its own. */
   type: Descriptor["type"];
   apps: { id: string; name: string; icon: string; capabilities: string[] }[];
   manifest: {
@@ -73,9 +85,34 @@ export interface Inspection {
   current: { commit: string } | null;
 }
 
+/**
+ * Apps installed from a URL.
+ *
+ * A check (`inspect`) resolves the URL to a commit, clones it (measured
+ * before its checkout, since nobody has agreed to anything yet), reads and
+ * validates `imbatranim.json`, and holds the clone for the owner's answer.
+ * The check takes its turn on the builds' queue.
+ *
+ * The manifest (version 2) is an app built from source that runs natively,
+ * like a catalog app (`native-manifest.ts`). It installs at once when the
+ * verified list (`verified.ts`) names its repository at this commit;
+ * otherwise only when the owner trusts this commit, since a native app acts
+ * as the owner. `install` builds the checked clone in place with the
+ * catalog's installer.
+ *
+ * Version 1, a prebuilt app that ran in a sandboxed frame, is refused at the
+ * check ({@link OLD_FORMAT_REFUSAL}). One still installed lists as no longer
+ * supported, for its uninstall (`MarketplaceService.list`).
+ */
 @Injectable()
 export class MarketplaceUrlApps {
   private readonly logger = new Logger(MarketplaceUrlApps.name);
+  /**
+   * The most a check's clone may hold ({@link MAX_CLONE_BYTES}, for the
+   * history and for the files a checkout would write, each), and the most
+   * paths its commit may list ({@link MAX_CLONE_ENTRIES}). Settable so a test
+   * can make a repository too big without writing 512 MB.
+   */
   cloneLimits = { bytes: MAX_CLONE_BYTES, entries: MAX_CLONE_ENTRIES };
 
   constructor(
@@ -84,6 +121,11 @@ export class MarketplaceUrlApps {
     private readonly pendings: PendingInspections,
   ) {}
 
+  /**
+   * Resolve a pasted URL, clone it and validate its manifest: 400 for a bad
+   * URL, ref or manifest, 502 when the repository cannot be read, 504 when
+   * that takes too long, 429 when `MAX_PENDING` checks are waiting.
+   */
   async inspect(url: string): Promise<Inspection> {
     let parsed: ParsedSourceUrl;
     try {
@@ -129,6 +171,10 @@ export class MarketplaceUrlApps {
     }
   }
 
+  /**
+   * A checked app: its descriptor, and whether the verified list names it at
+   * this commit. Held until the owner's answer.
+   */
   private checkedNative(
     id: string,
     buildId: string,
@@ -179,6 +225,7 @@ export class MarketplaceUrlApps {
     };
   }
 
+  /** The commit and subdirectory a parsed URL names, from `git ls-remote`. */
   private async resolve(parsed: ParsedSourceUrl): Promise<ResolvedRef> {
     try {
       const commit = isCommitRefPath(parsed.refPath);
@@ -215,6 +262,11 @@ export class MarketplaceUrlApps {
     }
   }
 
+  /**
+   * Fetch the commit into `dir` (no install or build step yet) and check what
+   * came: the clone's size and the subdirectory. Answers the app's folder in
+   * the clone and its `imbatranim.json`, parsed as JSON but not validated.
+   */
   private async cloneAndRead(dir: string, source: AppSource): Promise<{ root: string; raw: unknown }> {
     await fs.mkdir(dir, { recursive: true });
     const step: StepRunner = async (label, argv, cwd, env, timeoutMs) => {
@@ -248,6 +300,14 @@ export class MarketplaceUrlApps {
     return { root: rootRel === "." ? "" : rootRel, raw };
   }
 
+  /**
+   * Between the fetch and the checkout: refuse a commit whose checkout would
+   * write more than the clone may hold. A pack of a few KB can expand to
+   * hundreds of MB of files (one blob of zeros under many names), and the
+   * check runs before the owner has agreed to anything, so this is measured
+   * before a single file is written: the fetched history's size first, then
+   * the tree's, from `git ls-tree`, every path's blob counted.
+   */
   private async measureBeforeCheckout(dir: string, source: AppSource, gitEnv: NodeJS.ProcessEnv): Promise<boolean> {
     const limits = this.cloneLimits;
     const gitDir = join(dir, ".git");
@@ -285,6 +345,15 @@ export class MarketplaceUrlApps {
     return true;
   }
 
+  /**
+   * Install a checked app. 404 when the check is unknown or expired, 409 while
+   * the app is being installed.
+   *
+   * It is queued to build from the checked clone, and answers with its
+   * listing (its job queued). Unless the verified list names it at this
+   * commit, it needs `trust`: the owner's word for this commit, kept as its
+   * trust record. Without it the answer is a 403.
+   */
   async install(pending: string, trust = false): Promise<MarketplaceApp> {
     const gone = () => new NotFoundException("That check has expired. Check the URL again.");
     const checked = this.pendings.get(pending);
@@ -320,6 +389,7 @@ export class MarketplaceUrlApps {
     return listed;
   }
 
+  /** Drop a check and its clone. Unknown is not an error: it may have expired. */
   cancel(pending: string): Promise<void> {
     return this.pendings.cancel(pending);
   }

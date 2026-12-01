@@ -46,6 +46,11 @@ export const envSchema = z
     }
   });
 
+/**
+ * The origin proxied pages run on, or null when the Browser is off: the
+ * explicit BROWSER_PROXY_ORIGIN, else FRONTEND_URL's scheme and host on
+ * BROWSER_PROXY_PORT.
+ */
 export function browserProxyOriginOf(env: {
   FRONTEND_URL: string;
   BROWSER_PROXY_PORT?: number;
@@ -57,8 +62,17 @@ export function browserProxyOriginOf(env: {
   return `${frontend.protocol}//${frontend.hostname}:${env.BROWSER_PROXY_PORT}`;
 }
 
+/**
+ * Variables a deploy from before the move off Ward still sets, which nothing reads.
+ *
+ * The estate's identity service once signed people in here through three
+ * `WARD_*` variables. An old `.env` that still holds them must not fail
+ * silently, so the boot names them once (`main.ts`). `child-env.ts` still keeps
+ * them out of child processes, since one of them was a key.
+ */
 export const IGNORED_ENV_PREFIX = "WARD_";
 
+/** The boot's one line about ignored variables, or null when there are none. */
 export function ignoredEnvNotice(env: NodeJS.ProcessEnv): string | null {
   const names = Object.keys(env)
     .filter((name) => name.startsWith(IGNORED_ENV_PREFIX))

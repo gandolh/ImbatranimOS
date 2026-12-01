@@ -2,14 +2,43 @@ import { readdirSync, readFileSync } from "fs";
 import { isAbsolute, join, normalize, posix } from "path";
 import { z } from "zod";
 
+/**
+ * The marketplace catalog: `marketplace/<id>.json` in THIS repo.
+ *
+ * A descriptor is the trust anchor. Only an app described here, at the commit
+ * it pins, can be installed, and because the descriptor set is curated in the
+ * OS repo, an installed app is first-party ("buggy, not malicious"), which is
+ * what lets it run natively in the desktop's own realm. An app from an
+ * arbitrary URL (`native-manifest.ts`) runs natively only once it is verified
+ * or the owner trusts its commit, and its id starts with `x-`, which a
+ * catalog id may not.
+ *
+ * Since one catalog entry, several apps one descriptor may describe several apps built together
+ * (`schemaVersion: 2`, an `apps` array): one clone, one build, one served
+ * directory, one server, and every app in it shown on the desktop. A
+ * version 1 descriptor is one app, and is read into the same shape.
+ *
+ * Since the shared kit a version 2 descriptor's apps may be kit apps (top-level
+ * `sharedKit`): components the desktop renders with its own React and UI kit
+ * rather than modules that `mount` themselves, each with the stylesheets it
+ * lists in `styles`. A kit app may also declare hooks (`background`,
+ * `commandSources`): exports the desktop runs with no window open.
+ *
+ * A descriptor and each of its apps are strict: a field this backend does
+ * not understand is refused with its name, never dropped.
+ */
+
+/** The `system` capabilities a descriptor may ask for. */
 export const CAPABILITIES = ["fs", "http", "intents", "notify", "shortcuts", "schedule"] as const;
 
 const argv = z.array(z.string().min(1).max(200)).min(1).max(32);
 
+/** {@link innerPath}'s rule, without its length: relative, no `\` or NUL, never climbing out. */
 export function isInnerPath(p: string): boolean {
   return !isAbsolute(p) && !p.includes("\\") && !p.includes("\0") && !normalize(p).split("/").includes("..");
 }
 
+/** A path inside the clone: relative, normalised, never climbing out. */
 export const innerPath = z
   .string()
   .min(1)
@@ -21,11 +50,13 @@ const size = z.object({
   h: z.number().int().min(150).max(4000),
 });
 
+/** A window's sizes. A URL app's manifest uses the same shape. */
 export const windowSchema = z.object({ defaultSize: size, minSize: size }).default({
   defaultSize: { w: 960, h: 640 },
   minSize: { w: 480, h: 320 },
 });
 
+/** A Lucide icon name. */
 export const iconSchema = z
   .string()
   .regex(/^[a-z0-9-]{1,40}$/)
@@ -33,6 +64,11 @@ export const iconSchema = z
 
 const isModule = (p: string) => p.endsWith(".mjs") || p.endsWith(".js");
 
+/**
+ * The module the desktop imports. Inside an output directory (`dist/app.mjs`):
+ * that directory is what gets served, and the app's top level holds its source
+ * and node_modules.
+ */
 export const entrySchema = innerPath.refine(isModule, "must be a .mjs or .js module").refine((p) => {
   const dir = normalize(p).split("/").slice(0, -1);
   return dir.length > 0 && !dir.includes("node_modules");
@@ -44,23 +80,39 @@ const idSchema = z
   .regex(ID_PATTERN, "lowercase letters, digits and -")
   .refine((id) => !id.startsWith("x-"), "must not start with x-");
 
+/**
+ * A version 2 build's `output`: the one directory of the clone that is
+ * served, holding every app's entry and the chunks they share. Never the
+ * clone's top (that holds the source) and never inside `node_modules`.
+ */
 export const outputSchema = innerPath.refine((p) => {
   const segments = posix.normalize(p).split("/").filter(Boolean);
   return segments.length > 0 && !segments.every((s) => s === ".") && !segments.includes("node_modules");
 }, "must be a build output directory inside the repository, like dist");
 
+/** A version 2 app's `entry`: a module inside the build's `output`, like `docs/app.mjs`. */
 export const appEntrySchema = innerPath
   .refine(isModule, "must be a .mjs or .js module")
   .refine((p) => !posix.normalize(p).split("/").includes("node_modules"), "must not be inside node_modules");
 
+/** The most stylesheets one kit app may list. */
 export const MAX_APP_STYLES = 8;
 
+/**
+ * A kit app's stylesheet: a `.css` file inside the build's
+ * `output`, like `docs/app.css`. Never inside `node_modules`.
+ */
 export const styleSchema = innerPath
   .refine((p) => p.endsWith(".css"), "must be a .css file")
   .refine((p) => !posix.normalize(p).split("/").includes("node_modules"), "must not be inside node_modules");
 
+/**
+ * The version of the desktop's shared kit (`SHARED_KIT_VERSION` in
+ * `@imbatranim/ui`) a kit app's build was made against.
+ */
 export const sharedKitSchema = z.number().int().min(1);
 
+/** File types an app opens: extensions, or whole names for extensionless files. */
 export const opensSchema = z
   .array(z.string().regex(/^[a-z0-9][a-z0-9._+-]{0,30}$/, "a lowercase extension, like docx"))
   .max(40)
@@ -143,6 +195,11 @@ function descriptorV1Schema(options: { allowLocalRepos: boolean }) {
   });
 }
 
+/**
+ * One app of a version 2 descriptor: what the desktop shows and opens.
+ * Strict, like the descriptor around it: a field the desktop does not
+ * understand (a misspelt hook) is refused, not ignored.
+ */
 export const suiteAppSchema = z.strictObject({
   id: idSchema,
   name: z.string().min(1).max(60),
@@ -188,8 +245,14 @@ function descriptorV2Schema(options: { allowLocalRepos: boolean }) {
 type DescriptorV1 = z.infer<ReturnType<typeof descriptorV1Schema>>;
 type DescriptorV2 = z.infer<ReturnType<typeof descriptorV2Schema>>;
 
+/** One app a descriptor puts on the desktop. Its `entry` is inside the build's `output`. */
 export type CatalogApp = z.infer<typeof suiteAppSchema>;
 
+/**
+ * A descriptor as the rest of the backend reads it, whatever its version:
+ * the build's shared fields at the top, the apps in `apps`. `schemaVersion`
+ * is kept because the installed row differs by it (see `InstalledRow`).
+ */
 export interface Descriptor {
   schemaVersion: 1 | 2;
   id: string;
@@ -201,12 +264,18 @@ export interface Descriptor {
   build: {
     install?: string[];
     command: string[];
+    /** The served directory, inside the app's directory, normalised, no trailing `/`. */
     output: string;
+    /** The output as a published archive (version 2 only). */
     prebuilt?: { url: string; sha256: string; commit: string };
   };
   server?: DescriptorV2["server"];
   apps: CatalogApp[];
   minSystemVersion: number;
+  /**
+   * The shared kit version every app of the descriptor was built against
+   *, or null when its apps export `mount`. Version 2 only.
+   */
   sharedKit: number | null;
 }
 
@@ -328,13 +397,30 @@ export function descriptorSchema(options: { allowLocalRepos: boolean }) {
     });
 }
 
+/**
+ * The list of verified apps from a URL (`verified.ts`), which sits beside the
+ * descriptors and is not one.
+ */
 export const VERIFIED_FILE = "verified.json";
 
 export interface Catalog {
+  /** By descriptor id. */
   descriptors: ReadonlyMap<string, Descriptor>;
+  /** Files that were refused, and why. Shown in the Marketplace pane. */
   problems: { file: string; problem: string }[];
 }
 
+/**
+ * Read every `*.json` in the catalog directory but {@link VERIFIED_FILE}. A broken descriptor is
+ * skipped and reported, never half-loaded; so is one whose file name is not
+ * its id, or one that reuses an id an earlier file took.
+ *
+ * Descriptor ids and app ids are one namespace: the desktop
+ * knows apps by their ids and the routes know descriptors by theirs, so an
+ * app id that is another descriptor's id, or another descriptor's app's,
+ * would make one of them mean two things. An app may carry its own
+ * descriptor's id; that is what a version 1 descriptor reads as.
+ */
 export function loadCatalog(dir: string, options: { allowLocalRepos: boolean }): Catalog {
   const schema = descriptorSchema(options);
   const descriptors = new Map<string, Descriptor>();

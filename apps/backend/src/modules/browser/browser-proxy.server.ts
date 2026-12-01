@@ -14,8 +14,10 @@ import { authorizeUpgrade } from "../pty/pty-upgrade";
 import { GuardedTcpSocket, RefusedUdpSocket } from "./guarded-socket";
 import { proxyAssets, type ProxyAsset } from "./proxy-assets";
 
+/** The Wisp relay's path on the proxy origin. */
 export const WISP_PATH = "/wisp/";
 
+/** Open relays at once. One Browser window holds one; a few tabs of the desktop hold a few. */
 export const MAX_RELAYS = 8;
 
 const MAX_STREAMS_PER_RELAY = 96;
@@ -27,6 +29,24 @@ interface LiveRelay {
   cookie: string | undefined;
 }
 
+/**
+ * The Browser's proxy origin: a second HTTP listener in the same
+ * process, on BROWSER_PROXY_PORT.
+ *
+ * Proxied pages are served to the viewing browser from here, never from the
+ * desktop's origin. Scramjet rewrites a page so it believes it is on its real
+ * site, but the browser runs it on whatever origin served it; on the desktop's,
+ * a single rewriter escape would hold the session and could open the terminal.
+ * On this origin it can reach neither: the desktop's API refuses its mutating
+ * requests (the guard's Origin check), CORS hides the rest, and the terminal's
+ * upgrade checks Origin too.
+ *
+ * It serves a fixed list of static files ({@link proxyAssets}) and one
+ * WebSocket, the Wisp relay at {@link WISP_PATH}. The relay is authenticated
+ * exactly like the terminal (a session, through `LocalIdentityService`), must
+ * come from this origin, and connects only where {@link GuardedTcpSocket}
+ * allows: public addresses on web ports.
+ */
 @Injectable()
 export class BrowserProxyServer implements OnApplicationBootstrap, OnModuleDestroy {
   private readonly logger = new Logger(BrowserProxyServer.name);
@@ -35,6 +55,7 @@ export class BrowserProxyServer implements OnApplicationBootstrap, OnModuleDestr
   private readonly live = new Set<LiveRelay>();
   private sweepTimer: NodeJS.Timeout | null = null;
   private assets: ReadonlyMap<string, ProxyAsset> = new Map();
+  /** The proxy origin, or null when the Browser is off. */
   readonly origin: string | null;
   private readonly frontendOrigin: string;
 
@@ -126,6 +147,16 @@ export class BrowserProxyServer implements OnApplicationBootstrap, OnModuleDestr
       .pipe(res);
   }
 
+  /**
+   * The host page's policy. What it is for is `frame-ancestors`: only the
+   * desktop may frame it, so no other site can wrap a signed-in proxy in its
+   * own UI. Proxied pages are served by the service worker and carry their own
+   * headers, not this.
+   *
+   * `'unsafe-eval'` because Scramjet's controller compiles code from strings.
+   * It costs little here: every proxied site's own scripts run on this origin
+   * by design, which is why it is not the desktop's.
+   */
   private hostPolicy(): string {
     return [
       "default-src 'self'",
@@ -193,6 +224,7 @@ export class BrowserProxyServer implements OnApplicationBootstrap, OnModuleDestr
     }
   }
 
+  /** Close every relay whose session ended. See PtyGateway. */
   private async sweepRevoked(): Promise<void> {
     if (!this.origin) return;
     for (const entry of [...this.live]) {
@@ -216,6 +248,7 @@ export class BrowserProxyServer implements OnApplicationBootstrap, OnModuleDestr
     }
   }
 
+  /** The port actually bound. For tests that listen on port 0. */
   boundPort(): number | null {
     const address = this.server?.address();
     return address && typeof address === "object" ? address.port : null;

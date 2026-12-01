@@ -2,9 +2,21 @@ import { createReadStream, readdirSync, statSync } from "fs";
 import { extname, join, sep } from "path";
 import type { NextFunction, Request, Response } from "express";
 
+/**
+ * How the built desktop is sent. Vite names every file under `/assets/` after
+ * a hash of its content, so a name never changes meaning and the browser may
+ * keep it for a year without asking again; `index.html`, which names the
+ * current hashes, is asked about on every load. The default (`max-age=0`)
+ * made every reload revalidate each of the 20-odd modules of the first page
+ * load, one request each.
+ */
 export const IMMUTABLE = "public, max-age=31536000, immutable";
 const ASSETS = "/assets/";
 
+/**
+ * `setHeaders` for the static server over `root`: a year for a hashed asset,
+ * a check on every load for the rest (`index.html`, the favicon).
+ */
 export function staticHeadersFor(root: string): (res: Response, path: string) => void {
   const assets = join(root, "assets") + sep;
   return (res, path) => {
@@ -38,6 +50,16 @@ export function acceptedEncodings(header: string | undefined): Set<Encoding> {
   return accepted;
 }
 
+/**
+ * Sends a hashed asset in the encoding the build already made for it: the
+ * desktop's build writes a `.br` and a `.gz` beside each script, stylesheet
+ * and font it can shrink, so nothing is compressed per request, here or in a
+ * proxy in front (a response that carries `Content-Encoding` is passed on as
+ * it is). Brotli first, since it is the smaller; a request that takes
+ * neither, or asks for a range, gets the file itself from the static server
+ * after this. The directory is read once, at start: only a name in that
+ * listing is ever opened, so a path in the URL never reaches the file system.
+ */
 export function precompressedAssets(root: string): (req: Request, res: Response, next: NextFunction) => void {
   const dir = join(root, ASSETS);
   const variants = new Map<string, Variants>();

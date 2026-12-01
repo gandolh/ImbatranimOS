@@ -12,20 +12,34 @@ const isFiniteIn = (v: unknown, limit: number): v is number =>
 const isIntIn = (v: unknown, min: number, max: number): v is number =>
   typeof v === "number" && Number.isInteger(v) && v >= min && v <= max;
 
+/**
+ * The keyboard layouts Settings → Linux apps offers, by the id the tab sends.
+ * The host builds each one's xkb keymap; anything else never reaches it.
+ */
 export const KEYBOARD_LAYOUTS = ["us", "ro"] as const;
 
+/** A viewport dimension from the tab: a positive integer, clamped. */
 export function clampSize(v: unknown): number {
   const n = Math.floor(Number(v));
   if (!Number.isFinite(n) || n < 1) return 1024;
   return Math.min(n, MAX_VIEWPORT);
 }
 
+/**
+ * The tab's devicePixelRatio: a positive number up to MAX_RATIO, and 1 when
+ * it is missing or malformed. The host makes its ceiling the output's scale.
+ */
 export function clampRatio(v: unknown): number {
   const n = v === null || v === "" ? NaN : Number(v);
   if (!Number.isFinite(n) || n <= 0) return 1;
   return Math.min(n, MAX_RATIO);
 }
 
+/**
+ * The optional encodings the tab draws, from its comma-separated `codecs`
+ * query: the known ones, each once. Missing or unknown, none: the host sends
+ * video as JPEG and a scroll as new pixels.
+ */
 export function parseCodecs(v: unknown): TabCodec[] {
   if (typeof v !== "string" || v.length > 64) return [];
   const wanted = new Set(v.split(","));
@@ -81,6 +95,7 @@ function textEdit(session: string, m: Record<string, unknown>): TextEditMessage 
   return out;
 }
 
+/** Turn one message from the tab into one for the host, or null. */
 export function toHostMessage(session: string, m: Record<string, unknown>): HostInbound | null {
   switch (m.type) {
     case "viewport":

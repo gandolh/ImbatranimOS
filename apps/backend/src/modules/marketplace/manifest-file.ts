@@ -2,10 +2,17 @@ import { BadRequestException } from "@nestjs/common";
 import { promises as fs } from "fs";
 import { isAbsolute, join, relative } from "path";
 
+/** An app from a URL's manifest, at the top of its folder in the repository. */
 export const MANIFEST_FILE = "imbatranim.json";
 
+/** Bigger than any honest manifest: read no further than this. */
 export const MAX_MANIFEST_BYTES = 64 * 1024;
 
+/**
+ * The JSON of `imbatranim.json` at the top of an app's folder in a clone: a
+ * real, small file inside the folder (a symlink out of it is refused). 400
+ * when it is missing or not JSON; `where` names the folder for the owner.
+ */
 export async function readManifestJson(root: string, where: string): Promise<unknown> {
   let text: string;
   try {
@@ -32,6 +39,7 @@ export async function readManifestJson(root: string, where: string): Promise<unk
   }
 }
 
+/** The manifest's version, or null when it names none. */
 export function manifestVersion(raw: unknown): unknown {
   return raw && typeof raw === "object" && !Array.isArray(raw) ? (raw as Record<string, unknown>).schemaVersion : null;
 }

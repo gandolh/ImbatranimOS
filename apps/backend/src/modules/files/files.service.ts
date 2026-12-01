@@ -22,6 +22,12 @@ import { addOnlyRefusal, FileAccess, type Access } from "./file-access";
 
 const MAX_TEXT_FILE_BYTES = Number(process.env.FILES_MAX_TEXT_BYTES) || 5 * 1024 * 1024;
 
+/**
+ * A cheap "has this file changed" token: the modification time in
+ * whole milliseconds and the size. Content hashes would mean reading large
+ * files on every listing; two writes inside one millisecond with the same size
+ * are the accepted blind spot.
+ */
 export function versionOf(stat: Pick<Stats, "mtimeMs" | "size">): string {
   return `${Math.trunc(stat.mtimeMs)}-${stat.size}`;
 }
@@ -64,28 +70,44 @@ export interface FileEntry {
   type: "file" | "directory";
   size: number;
   modifiedAt: string;
+  /** ctime — POSIX has no true birth time on every filesystem. */
   createdAt: string;
+  /** POSIX permission bits as octal, e.g. "644". Display only. */
   mode: string;
+  /** True when the entry itself is a symlink (type reflects its target). */
   isSymlink: boolean;
+  /** {@link versionOf} the file (its target, for a symlink). Send it back as `expected`. */
   version: string;
 }
 
+/** One line inside a file that matched a `content=1` search. */
 export interface SearchMatch {
+  /** 1-based line number, so it can be handed straight to an editor. */
   line: number;
+  /** The line itself, trimmed and length-capped — a preview, not the file. */
   text: string;
 }
 
+/** One hit from {@link FilesService.search}. `path` is root-relative. */
 export interface SearchHit {
   name: string;
   path: string;
   type: "file" | "directory";
+  /**
+   * Which lines matched, for a `content=1` search that asked for them
+   *. Absent on name-only matches and on every request that did
+   * not opt in, so the response stays byte-identical for the command palette
+   * and the file manager's search box.
+   */
   matches?: SearchMatch[];
 }
 
+/** Recursive size of a directory, with the caps that stopped the walk. */
 export interface DirSize {
   bytes: number;
   files: number;
   directories: number;
+  /** True when an entry/depth/time cap stopped the walk — the number is a floor. */
   truncated: boolean;
 }
 
@@ -103,6 +125,7 @@ async function withDiskSpaceCheck<T>(op: () => Promise<T>): Promise<T> {
 
 export interface SearchResult {
   items: SearchHit[];
+  /** True when any bound (results/entries/depth/time) stopped the walk early. */
   truncated: boolean;
 }
 
@@ -110,6 +133,13 @@ const SEARCH_SKIP_DIRS = new Set(["node_modules", ".git"]);
 
 const SEARCH_READS_PER_YIELD = 64;
 
+/**
+ * For an ASCII needle, a test that rules a file out without decoding it: a case-insensitive search of its bytes
+ * read as latin1, ten times cheaper than decoding UTF-8 and lowercasing (5,641 source files: 22 ms against 212,
+ * 2026-11-24). True means no match; a file it doesn't rule out gets the exact UTF-8 test. The two can differ only
+ * for text that spells a letter with a sign whose lowercase is ASCII (the Kelvin sign), which the exact test
+ * matches and this does not. Null for a needle with any other character.
+ */
 export function quickMiss(needle: string): ((buf: Buffer) => boolean) | null {
   if (!/^[\x20-\x7e]+$/.test(needle)) return null;
   const re = new RegExp(needle.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i");
@@ -120,26 +150,68 @@ function notesRoot(): string {
   return resolve(process.env.NOTES_DIR || resolve(process.cwd(), "data/notes"));
 }
 
+/** A path resolved inside a root: where it is, and the key its modes and grants are kept under. */
 export interface Located {
   rootDir: string;
+  /** The jailed path, as named (a link in it is not followed). */
   abs: string;
+  /**
+   * The absolute path the modes and grants check: the real path of the
+   * target (its parent's, for a call that acts on a link itself), under the
+   * root as configured, so a link inside the home can't lead past a check.
+   */
   key: string;
 }
 
+/**
+ * The jailed file API, with the caller checked.
+ *
+ * Every method a route calls takes the calling app last: null (the default)
+ * is the user, who may do anything in the jail; an app may do what its modes
+ * allow (its own folders) and what its running copy was given (see
+ * {@link FileAccess}). The OS's own callers (archives, backups, git) leave it
+ * out and act as the user.
+ */
 @Injectable()
 export class FilesService {
+  /**
+   * The checks are optional only so the OS's own users can build the service
+   * by hand (`new FilesService()` in their specs): without them, any call that
+   * names an app is refused rather than let through.
+   */
   constructor(@Optional() private readonly access?: FileAccess) {}
 
+  /**
+   * The real home root: FILES_ROOT env override, else the process user's home
+   * dir. In the container this IS /home/imbatranim. Resolved per-call so an
+   * env change (tests) takes effect without a module reload.
+   */
   private homeRoot(): string {
     return resolve(process.env.FILES_ROOT || os.homedir());
   }
 
+  /** Resolve a root name to an absolute directory. Throws if unknown. */
   private getRootDir(root: string): string {
     if (root === "home") return this.homeRoot();
     if (root === "notes") return notesRoot();
     throw new BadRequestException(`Unknown root: ${root}`);
   }
 
+  /**
+   * Percent-decode a path defensively, unwrapping nested encoding of traversal
+   * (e.g. `%252e%252e` → `%2e%2e` → `..`) WITHOUT over-decoding benign literals.
+   *
+   * Express already decodes query params once, so most input arrives decoded.
+   * The old version decoded up to 6× unconditionally, which meant a real file
+   * named `a%2Bb.txt` became `a+b.txt` (unaddressable) and `report%20v2.txt`
+   * silently became `report v2.txt`. The fix keeps unwrapping only while a pass
+   * actually REVEALS a new traversal-significant character (a path separator, a
+   * `..` segment, or a NUL); the moment a pass introduces none of those, it is
+   * decoding a legitimate literal, so we stop and keep the pre-decode form.
+   *
+   * Traversal safety is unchanged: encoded `..`/separators still unwrap all the
+   * way to their dangerous form, where {@link resolveSafe}'s jail rejects them.
+   */
   private fullyDecode(input: string): string {
     let prev = input;
     for (let i = 0; i < 6; i++) {
@@ -156,6 +228,11 @@ export class FilesService {
     return prev;
   }
 
+  /**
+   * True when `after` contains a traversal-significant character (a path
+   * separator, a `..` path segment, or a NUL) that `before` did not — i.e. this
+   * decode pass unwrapped something that matters to the jail.
+   */
   private revealsTraversalChar(before: string, after: string): boolean {
     const dotdot = /(?:^|[/\\])\.\.(?:[/\\]|$)/;
     const sep = /[/\\]/;
@@ -166,6 +243,12 @@ export class FilesService {
     );
   }
 
+  /**
+   * realpath that tolerates a not-yet-existing leaf: walks up to the nearest
+   * existing ancestor, canonicalises THAT (following symlinks), then re-appends
+   * the missing (symlink-free, because non-existent) tail. This is what makes
+   * the jail symlink-proof for create/upload/mkdir targets.
+   */
   private async realpathAllowingMissing(p: string): Promise<string> {
     const missing: string[] = [];
     let current = p;
@@ -183,6 +266,21 @@ export class FilesService {
     }
   }
 
+  /**
+   * Resolve a root-relative virtual path to an absolute, jailed host path.
+   *
+   * Defence in depth:
+   *  1. Full percent-decode, so encoded traversal (%2e%2e, %252e) can't slip
+   *     past — Express already decodes query strings once; this catches nested
+   *     encoding and direct service calls.
+   *  2. Reject NUL bytes.
+   *  3. Strip leading slashes/backslashes so the path is always root-relative
+   *     (an absolute input can never re-root the resolve).
+   *  4. Lexical jail: the resolved path must equal the root or sit under
+   *     `root + sep` — kills `../` escapes.
+   *  5. Symlink jail: realpath both the root and the target (or its nearest
+   *     existing ancestor) and re-verify containment — kills symlink escapes.
+   */
   async resolveSafe(root: string, virtualPath = ""): Promise<Located> {
     const rootDir = this.getRootDir(root);
     let vp = this.fullyDecode(virtualPath ?? "");
@@ -203,6 +301,18 @@ export class FilesService {
     return { rootDir, abs, key: join(rootDir, relative(realRoot, realTarget)) };
   }
 
+  /**
+   * Like {@link resolveSafe}, but validates realpath containment on the PARENT
+   * directory only and never follows a symlink AT the leaf.
+   *
+   * `resolveSafe` realpaths the leaf, which follows a symlink there — so a
+   * broken link (its target ENOENTs) reads as "not found" (404) and a link
+   * pointing out of the jail reads as an escape (400). Both mean the UI can
+   * never remove such a link. Operations that act on the link ITSELF
+   * (delete/trash) resolve through this instead: the parent chain must still sit
+   * inside the jail (symlink-proof), but the leaf is taken lexically so it can
+   * be `lstat`/`unlink`ed as the link it is, never its target.
+   */
   async resolveSafeNoFollow(root: string, virtualPath = ""): Promise<Located> {
     const rootDir = this.getRootDir(root);
     let vp = this.fullyDecode(virtualPath ?? "");
@@ -227,15 +337,22 @@ export class FilesService {
     };
   }
 
+  /** Why `who` may do `op` to `key`, or null. The user always may. */
   can(who: AppIdentity | null, op: ModeOp, key: string): Access | null {
     if (who === null) return "user";
     return this.access?.how(who, op, key) ?? null;
   }
 
+  /**
+   * When `who` may make something at `key` only because it was given an
+   * `assets/` folder to add to: what it may make there (see
+   * `FileAccess.addOnly`). Null for everyone else.
+   */
   private addOnly(who: AppIdentity | null, key: string): "folder" | "file" | null {
     return this.access?.addOnly(who, key) ?? null;
   }
 
+  /** {@link can}, refusing with a 403 that names the path as `who` gave it. */
   assertCan(who: AppIdentity | null, op: ModeOp, key: string, root: string, path: string): Access {
     if (who === null) return "user";
     if (!this.access) {
@@ -244,6 +361,7 @@ export class FilesService {
     return this.access.assert(who, op, key, { root, path });
   }
 
+  /** Resolve a path and check `who` may do `op` to it; the key it was checked under. */
   async check(
     who: AppIdentity | null,
     op: ModeOp,
@@ -258,14 +376,22 @@ export class FilesService {
     return { ...located, access };
   }
 
+  /** Record what `who` just made at `key` (see `FileAccess.made`). */
   private recordMade(who: AppIdentity | null, access: Access, key: string, kind: "file" | "directory"): void {
     this.access?.made(who, access, key, kind);
   }
 
+  /** Forget the modes kept for a path that went away (deleted, trashed). */
   forget(key: string): void {
     this.access?.removed(key);
   }
 
+  /**
+   * The folders between `dir`'s nearest existing ancestor and `dir`, which a
+   * write is about to make, outermost first. Each is checked as a `create`
+   * when the write is allowed by the app's own modes; one it was given
+   * carries the folders the owner typed with the file.
+   */
   private async missingFolders(dir: string): Promise<string[]> {
     const missing: string[] = [];
     let at = dir;
@@ -278,6 +404,18 @@ export class FilesService {
     return missing;
   }
 
+  /**
+   * Check, then record, the write of a file at `abs`: `write` over one that
+   * is there, `create` (and each missing folder above it) for a new one.
+   * Returns the record to make once the bytes are in place, and whether the
+   * file must be placed only if nothing is there by then: a caller that may
+   * make it but not write over it (an app adding to an `assets/` folder) is
+   * never let replace a file that appeared since this check.
+   *
+   * An app that was given a place to add files to but may not write over
+   * one there, asking for a name that is taken, is answered 409 with the
+   * file's version: the name is the app's to change.
+   */
   private async checkWrite(
     who: AppIdentity | null,
     located: Located,
@@ -335,6 +473,10 @@ export class FilesService {
     return entryOf(basename(absPath), relative(rootDir, absPath), stat, target);
   }
 
+  /**
+   * {@link toEntry} for one entry of a listing, synchronously (see {@link STAT_BATCH}),
+   * with its path in the root given. Null when the entry vanished since `readdir`.
+   */
   private toEntrySync(absDir: string, relDir: string, name: string): FileEntry | null {
     const absPath = join(absDir, name);
     const stat = lstatSync(absPath, { throwIfNoEntry: false });
@@ -369,6 +511,12 @@ export class FilesService {
     return out;
   }
 
+  /**
+   * Bounds for the search walk. Read per-call (not module-level consts) so tests
+   * can dial them down via env without a module reload — the same idiom as
+   * {@link FilesService.homeRoot}. Defaults keep a single search from walking the
+   * whole disk or stalling the event loop.
+   */
   private searchBounds() {
     return {
       maxResults: Number(process.env.FILES_SEARCH_MAX_RESULTS) || 100,
@@ -381,6 +529,25 @@ export class FilesService {
     };
   }
 
+  /**
+   * Jailed, bounded, live filename/content search under a root.
+   *
+   * Jail: the root is resolved through {@link resolveSafe} (lexical + symlink
+   * containment). The walk starts at that real root and only ever `join`s
+   * dirent names onto the current dir — no `..`, and symlinks are never
+   * followed — so every emitted `path` (relative to the root) provably stays
+   * inside the jail without a per-hit re-check.
+   *
+   * Bounds: results/entries/depth/time caps (see {@link searchBounds}); hitting
+   * any returns the partial list with `truncated: true`. `node_modules`, `.git`
+   * and dot-directories are always skipped.
+   *
+   * Scope: `opts.path` starts the walk at a subfolder — jailed by
+   * the same `resolveSafe`, and every bound still applies. Emitted paths stay
+   * **root**-relative whatever the scope, so a scoped response is shaped
+   * exactly like an unscoped one and no consumer has to know which it asked
+   * for.
+   */
   async search(
     root: string,
     query: string,
@@ -476,6 +643,21 @@ export class FilesService {
     return { items, truncated };
   }
 
+  /**
+   * Cheap text-content grep for the search walk, now reporting *which* lines
+   * matched.
+   *
+   * Returns `null` when the file was not searchable at all — unreadable,
+   * oversized, or binary (a NUL in the sniff window) — and an array otherwise,
+   * empty when nothing matched. That three-way answer is why it is not a
+   * boolean: "no match" and "never looked" are different facts, and the caller
+   * used to conflate them.
+   *
+   * Line extraction is a scan over the buffer that was read anyway, capped at
+   * `maxMatchesPerFile` lines each trimmed to `maxMatchChars`, so the cost of
+   * the extra data is bounded by two constants rather than by file size. Reads
+   * at most one file into the heap at a time. Never throws upward.
+   */
   private contentLines(
     abs: string,
     needle: string,
@@ -531,6 +713,11 @@ export class FilesService {
     return { path: virtualPath, content, version: versionOf(stat) };
   }
 
+  /**
+   * Resolve a file inside the jail and return its absolute path + size,
+   * validated (exists, not a directory). Used by the download route to build
+   * Range responses without a second resolve/stat when it opens the stream.
+   */
   async statFile(
     root: string,
     virtualPath: string,
@@ -548,10 +735,18 @@ export class FilesService {
     return createReadStream(abs);
   }
 
+  /**
+   * Open a byte range of an already-jailed absolute path (from `statFile`).
+   * `start`/`end` are inclusive, as HTTP Range semantics require.
+   */
   openRange(abs: string, start: number, end: number): Readable {
     return createReadStream(abs, { start, end });
   }
 
+  /**
+   * Open the whole of an already-jailed absolute path (from `statFile`), so the
+   * download route need not re-resolve + re-stat a path it already validated.
+   */
   openFile(abs: string): Readable {
     return createReadStream(abs);
   }
@@ -585,6 +780,12 @@ export class FilesService {
     return this.toEntry(rootDir, abs);
   }
 
+  /**
+   * Move an already-on-disk upload (multer diskStorage temp file) into the
+   * jail. Copying from the temp path avoids ever holding the whole upload in the
+   * JS heap. The temp file is always removed, even if the destination path is
+   * rejected by the jail.
+   */
   async uploadFile(
     root: string,
     virtualPath: string,
@@ -609,6 +810,13 @@ export class FilesService {
     }
   }
 
+  /**
+   * The save precondition. With no `expected` token this is
+   * today's blind overwrite, so every existing caller is unchanged. With one,
+   * the file must still be the version the editor read: a `git checkout` in
+   * the Terminal or a second window that wrote it meanwhile answers 409 with
+   * the current token (`null` when the file is gone), and nothing is written.
+   */
   private async assertVersion(abs: string, expected?: string): Promise<void> {
     if (expected === undefined) return;
     const stat = await fs.stat(abs).catch(() => null);
@@ -622,6 +830,27 @@ export class FilesService {
     });
   }
 
+  /**
+   * Write `abs` by staging beside it and renaming over it.
+   *
+   * Writing straight onto `abs` (`fs.writeFile`, `copyFile`) TRUNCATES it before
+   * writing, so a failure part-way through — a full disk, an OOM kill, a
+   * container restart — left the user's file truncated and the original bytes
+   * gone. Both save paths come through here: `writeFile` (`PUT /files/content`:
+   * Notepad, the file manager's text writes, the REST client's collections) and
+   * `uploadFile` (Code Editor, Markdown Editor, Paint, images, and Office's
+   * apps from the Marketplace).
+   *
+   * `rename` within the same directory is atomic on POSIX: either the new bytes
+   * are fully in place or the old file is untouched. Staging in the
+   * destination's own directory rather than the OS temp dir is what makes that
+   * guarantee hold — a rename across filesystems is not atomic and would fall
+   * back to a copy. The cost: a save needs write permission on the directory,
+   * not just the file.
+   *
+   * `exclusive` (the located path it was checked as) places the staged file
+   * only if nothing is at `abs` by then: see {@link placeNew}.
+   */
   private async writeAtomically(
     abs: string,
     write: (stagedPath: string) => Promise<void>,
@@ -645,6 +874,18 @@ export class FilesService {
     }
   }
 
+  /**
+   * Make a new file at `located` and never replace anything: what an app that
+   * may only add files to a folder writes. The bytes are staged beside it
+   * and placed with a hard link, which fails with EEXIST over anything there
+   * (a dangling symlink included) where a rename would replace it; a file
+   * system without hard links gets an exclusive copy instead. A taken name
+   * answers 409.
+   *
+   * The folder it lands in must be a real folder, and still the one the
+   * path was checked as once the file is in: a link swapped in for it
+   * meanwhile is found, the new file taken back out, and the write refused.
+   */
   private async placeNew(
     located: Located,
     write: (stagedPath: string) => Promise<void>,
@@ -677,6 +918,10 @@ export class FilesService {
     }
   }
 
+  /**
+   * The real path of the folder `located` is in, refused unless it is the
+   * folder the path was checked as (its key's parent).
+   */
   private async parentAsChecked(located: Located): Promise<string> {
     const { rootDir, abs, key } = located;
     const real = await fs.realpath(dirname(abs));
@@ -798,6 +1043,11 @@ export class FilesService {
     this.forget(key);
   }
 
+  /**
+   * One entry, as a listing has it: a file the caller may read, or a folder
+   * it may list. Lets an app given one file learn its size without listing
+   * the folder it is in.
+   */
   async stat(root: string, virtualPath: string, who: AppIdentity | null = null): Promise<FileEntry> {
     const { rootDir, abs, key } = await this.resolveSafe(root, virtualPath);
     if (this.can(who, "read", key) === null) {
@@ -807,6 +1057,18 @@ export class FilesService {
     return this.toEntry(rootDir, abs);
   }
 
+  /**
+   * Recursive size of a directory, bounded exactly like {@link search}.
+   *
+   * Computed in Node rather than by shelling out to `du`: the same lesson the
+   * `ps` fix taught — the shipped image is busybox, and depending on whichever
+   * userland happens to be present is how a feature ends up silently dead in
+   * production.
+   *
+   * The caps mean a query pointed at a huge tree returns an honest floor with
+   * `truncated: true` rather than hanging. Symlinks are never followed, so the
+   * walk cannot leave the jail or loop.
+   */
   async dirSize(root: string, virtualPath = "", who: AppIdentity | null = null): Promise<DirSize> {
     const { abs } = await this.check(who, "list", root, virtualPath);
     const bounds = this.searchBounds();

@@ -3,6 +3,23 @@ import { BaseExceptionFilter } from "@nestjs/core";
 import type { Request } from "express";
 import { LogService } from "./log.service";
 
+/**
+ * Record backend errors, then let Nest respond exactly as it always did
+ *.
+ *
+ * Two things this is careful about:
+ *
+ * - **Only 5xx.** A 404 or a 400 is the system working — refusing bad input is
+ *   what the DTOs are for — and logging them would bury real incidents under
+ *   routine noise within minutes. A 5xx is the machine failing at something it
+ *   agreed to do, which is the definition of an incident.
+ * - **It changes no response.** It extends `BaseExceptionFilter` and delegates,
+ *   so the status codes, bodies and existing filters are untouched. An audit
+ *   trail that alters behaviour is a liability, not a record.
+ *
+ * The 401s that matter are logged at the auth call sites instead, where the
+ * outcome is known — here they are indistinguishable from an expired tab.
+ */
 @Catch()
 export class AuditExceptionFilter extends BaseExceptionFilter {
   constructor(private readonly logs: LogService) {
@@ -26,6 +43,10 @@ export class AuditExceptionFilter extends BaseExceptionFilter {
   }
 }
 
+/**
+ * A request URL as the log may keep it: no query string, which can carry
+ * what was typed or a secret.
+ */
 export function loggablePath(url: string): string {
   return url.split("?")[0];
 }

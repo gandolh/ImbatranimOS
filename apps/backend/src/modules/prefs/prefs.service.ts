@@ -2,14 +2,36 @@ import { Injectable } from "@nestjs/common";
 import { DbService } from "../../db/db.service";
 import type { PrefEntryDto, PrefsMap } from "./dto/prefs.dto";
 
+/** Told after a dotfile is written (value) or reset (null). */
 export type PrefListener = (key: string, value: string | null) => void;
 
+/**
+ * Durable user config — the dotfiles half of the ephemeral-session work's split.
+ *
+ * The layering grill settled the model as SSH: a **session** is per-tab and dies
+ * with the tab, while **user config** belongs to the account and follows you to
+ * any browser, the way `.bashrc` follows you to any login. Wallpaper, accent,
+ * icon positions and the disabled-app set were in `localStorage`, which is
+ * neither — tied to one browser, lost on a different device or cleared storage,
+ * and shared between tabs that should not share anything.
+ *
+ * **The value is opaque here on purpose.** The server stores whatever JSON a
+ * store hands it and never parses or validates the shape. Giving the backend a
+ * schema for every client store would mean a backend change every time a store
+ * gains a field, and a version skew bug the first time the two disagreed. The
+ * client owns the meaning; this owns durability and access control.
+ */
 @Injectable()
 export class PrefsService {
   private readonly listeners = new Set<PrefListener>();
 
   constructor(private readonly db: DbService) {}
 
+  /**
+   * Hear every write and reset, as the key and the new value (null once
+   * reset). Returns the way to stop listening. A listener that throws
+   * never fails the write.
+   */
   onChange(listener: PrefListener): () => void {
     this.listeners.add(listener);
     return () => this.listeners.delete(listener);
@@ -25,6 +47,7 @@ export class PrefsService {
     }
   }
 
+  /** Every dotfile, key → serialised JSON. */
   all(): PrefsMap {
     const rows = this.db.db.prepare("SELECT key, value FROM prefs").all() as {
       key: string;
@@ -40,6 +63,19 @@ export class PrefsService {
     return row?.value ?? null;
   }
 
+  /**
+   * Upsert a batch, in one transaction.
+   *
+   * One transaction rather than a loop of writes because a desktop change often
+   * touches two stores at once (switching theme rewrites appearance; dragging an
+   * icon rewrites the desktop layout) and a half-applied batch would leave the
+   * next boot hydrating an inconsistent pair.
+   *
+   * The response echoes each key's `updated_at`. The column already
+   * existed and the client ignored it; returning it gives a two-browser
+   * conflict a timestamp to reason with. Whole-key last-writer-wins stays the
+   * merge rule — this is durability information, not a version check.
+   */
   put(entries: PrefEntryDto[]): {
     written: number;
     updatedAt: Record<string, string>;

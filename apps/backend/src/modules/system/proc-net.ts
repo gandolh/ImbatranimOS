@@ -1,3 +1,11 @@
+/**
+ * `/proc/net/dev` parsing, and the rate maths over two samples.
+ *
+ * Its own module with its own tests because the file's format has two traps that
+ * are invisible until they bite, and because "how much network is this machine
+ * doing" is a number a user will believe.
+ */
+
 export type NetTotals = { rxBytes: number; txBytes: number };
 
 const EXCLUDED_PREFIXES = ["lo", "ifb", "docker", "br-", "veth", "virbr", "tun", "tap"];
@@ -6,6 +14,19 @@ function isCounted(name: string): boolean {
   return !EXCLUDED_PREFIXES.some((p) => name === p || name.startsWith(p));
 }
 
+/**
+ * Sum received and transmitted bytes across the real interfaces.
+ *
+ * The format is `name: <8 receive fields> <8 transmit fields>`, with `bytes` first
+ * in each group. Two traps:
+ *
+ * 1. **The name is right-padded with spaces** (`    lo:`), so it has to be trimmed.
+ * 2. **There may be no space after the colon.** Once a counter grows past the
+ *    column width the kernel prints `eth0:1234567890` with the digits flush against
+ *    it — so tokenising the whole line on whitespace silently reads the byte count
+ *    as the interface name on exactly the busy machines you care about. Splitting on
+ *    the first colon avoids it.
+ */
 export function parseNetDev(raw: string): NetTotals {
   let rxBytes = 0;
   let txBytes = 0;
@@ -29,6 +50,19 @@ export function parseNetDev(raw: string): NetTotals {
   return { rxBytes, txBytes };
 }
 
+/**
+ * Bytes per second between two cumulative samples.
+ *
+ * Guards the three ways this goes wrong in practice:
+ *
+ * - **A zero or negative window** would divide by zero. Returns 0.
+ * - **A counter that went backwards** means the interface was reset or removed
+ *   (or a 32-bit counter wrapped). Reporting a huge negative rate — or a huge
+ *   positive one from an unsigned wrap — is worse than reporting 0 for one tick.
+ * - **A too-short window** exaggerates: at a 20 ms gap a single packet reads as a
+ *   large rate. The caller holds the baseline until it is old enough, the same way
+ *   the CPU delta does.
+ */
 export function bytesPerSecond(previousBytes: number, currentBytes: number, elapsedMs: number): number {
   if (!Number.isFinite(elapsedMs) || elapsedMs <= 0) return 0;
   const delta = currentBytes - previousBytes;
@@ -36,6 +70,7 @@ export function bytesPerSecond(previousBytes: number, currentBytes: number, elap
   return Math.round((delta / elapsedMs) * 1000);
 }
 
+/** Swap figures, tolerating a host with no swap configured at all. */
 export type SwapStats = {
   totalBytes: number;
   usedBytes: number;
@@ -43,6 +78,13 @@ export type SwapStats = {
   percent: number;
 };
 
+/**
+ * Swap from parsed `/proc/meminfo` values.
+ *
+ * A container commonly has `SwapTotal: 0`, which must report zeros rather than
+ * dividing by it — `0/0` is `NaN`, and a gauge fed NaN renders an empty bar that
+ * looks like a broken component instead of "there is no swap".
+ */
 export function toSwapStats(totalBytes: number, freeBytes: number): SwapStats {
   const total = Number.isFinite(totalBytes) && totalBytes > 0 ? totalBytes : 0;
   const free = Number.isFinite(freeBytes) && freeBytes > 0 ? Math.min(freeBytes, total) : 0;

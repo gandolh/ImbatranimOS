@@ -44,18 +44,35 @@ const DB_SNAPSHOT_MEMBER = `${STAGING_REL}/db.sqlite`;
 const RESTORE_STAGING_PREFIX = ".imbatranim-restore-";
 const RESTORE_ROLLBACK_PREFIX = ".imbatranim-rollback-";
 
+/**
+ * Strip the leading `./` tar puts on member names.
+ *
+ * Both tars that matter here store `./notes/a.txt` rather than `notes/a.txt` —
+ * busybox's `strip_unsafe_prefix` removes a leading `/` and any `../`, but
+ * deliberately not `./` — so this is normalisation for robustness against a
+ * hand-rolled tarball, not a workaround for a divergence.
+ */
 export function normaliseMember(name: string): string {
   let out = name.replace(/^\.\//, "");
   while (out.startsWith("./")) out = out.slice(2);
   return out;
 }
 
+/** The first path segment of a member name, or '' for the archive root itself. */
 export function topLevelOf(member: string): string {
   const normalised = normaliseMember(member).replace(/\/+$/, "");
   if (normalised === "" || normalised === ".") return "";
   return normalised.split("/")[0];
 }
 
+/**
+ * Decide whether a parsed manifest is an ImbatranimOS backup we can apply.
+ *
+ * Pure and exported so the refusal is testable without a filesystem. Restoring
+ * an unrelated tarball over `$HOME` would be a spectacular footgun, so the check
+ * is positive identification — a marker we wrote — rather than "it looks
+ * plausible".
+ */
 export function validateManifest(value: unknown): BackupManifest {
   if (typeof value !== "object" || value === null) {
     throw new BadRequestException("That backup has an unreadable manifest");
@@ -94,9 +111,23 @@ interface PendingUpload {
   at: number;
 }
 
+/**
+ * Back up and restore the home volume from inside the OS.
+ *
+ * The only backup path the product used to offer was a host `docker run` in the
+ * README — impossible for anyone on the kiosk ISO, who has no host shell, and for
+ * anyone handed a running instance without docker access. This makes it a
+ * feature of the OS instead.
+ *
+ * **Nothing about the download touches disk.** The tarball is streamed straight
+ * out of `tar` to the HTTP response: writing it into the tree being archived is
+ * both a recursion trap and a disk-space trap on a volume that may already be
+ * near full.
+ */
 @Injectable()
 export class BackupService {
   private readonly logger = new Logger(BackupService.name);
+  /** One backup at a time: they share a fixed staging path inside the home. */
   private backupInFlight = false;
   private readonly pending = new Map<string, PendingUpload>();
 
@@ -114,6 +145,18 @@ export class BackupService {
     return rootDir;
   }
 
+  /**
+   * The `--exclude` patterns for a backup, every one anchored with `./`.
+   *
+   * The anchoring is load-bearing and was verified rather than assumed. Both
+   * tars match an exclude pattern against the member name at any `/` boundary,
+   * so a bare `.imbatranim/db.sqlite` would also drop a user's own
+   * `Documents/.imbatranim/db.sqlite` — silently. Because member names keep
+   * their `./` prefix, only the archive root starts with `./`, so a `./`-prefixed
+   * pattern can match nothing but the intended path. Measured on GNU tar 1.35 and
+   * read out of busybox's `archival/tar.c` (`exclude_file`) plus
+   * `libbb`'s `strip_unsafe_prefix` for the Alpine side.
+   */
   private async excludePatterns(): Promise<string[]> {
     const home = await this.homeRoot();
     const patterns = [
@@ -144,6 +187,7 @@ export class BackupService {
     return stats.bavail * stats.bsize;
   }
 
+  /** What the UI shows before the user commits to a download. */
   async info(): Promise<BackupInfo> {
     const [size, free, excluded] = await Promise.all([
       this.files.dirSize("home", ""),
@@ -171,6 +215,15 @@ export class BackupService {
     return `imbatranim-home-${stamp}.tar.gz`;
   }
 
+  /**
+   * Start a backup and hand back its bytes as a stream.
+   *
+   * The caller pipes `stream` at the response and awaits `done`. If `done`
+   * rejects **after** bytes have gone out there is no way to change the status
+   * code, so the caller destroys the socket: the client then sees a truncated
+   * gzip stream, which fails its own CRC. A half-written backup can therefore
+   * never masquerade as a complete one.
+   */
   async openBackupStream(): Promise<{
     filename: string;
     stream: Readable;
@@ -264,6 +317,14 @@ export class BackupService {
     }
   }
 
+  /**
+   * Read an uploaded archive and report what restoring it would do, applying
+   * nothing.
+   *
+   * Refusal happens here, before a single byte is extracted: an archive without
+   * our manifest is not a backup, and this is the last point at which the user
+   * can be told so cheaply.
+   */
   async inspect(tarballPath: string): Promise<RestorePreview> {
     this.sweepUploads();
     try {
@@ -309,6 +370,15 @@ export class BackupService {
     }
   }
 
+  /**
+   * Apply a previously inspected backup.
+   *
+   * The sequence is stage → verify → swap, and the swap is per top-level entry so
+   * that each individual step is an atomic same-filesystem rename with a recorded
+   * inverse. A failure part-way therefore rolls back to the tree the user started
+   * with, rather than leaving a home directory that is half one backup and half
+   * another.
+   */
   async apply(id: string): Promise<{
     restored: string[];
     createdAt: string;
@@ -398,6 +468,15 @@ export class BackupService {
     }
   }
 
+  /**
+   * Move each staged top-level entry into place, remembering the inverse.
+   *
+   * Only the names the backup declares are touched. A file the user created
+   * *after* the backup and that the backup knows nothing about is left alone —
+   * making the home directory exactly match the archive would mean deleting it,
+   * which is a bigger blast radius than the word "restore" implies and is not
+   * what the confirmation asked about.
+   */
   private async swapIn(
     home: string,
     stagingAbs: string,
@@ -426,6 +505,11 @@ export class BackupService {
     }
   }
 
+  /**
+   * Undo a swap in reverse. Each step is the exact inverse of a rename that
+   * already succeeded, on the same filesystem, so the recovery cannot itself
+   * run out of space or cross a device boundary.
+   */
   private async runUndo(undo: (() => Promise<void>)[]): Promise<void> {
     for (const step of [...undo].reverse()) {
       try {
@@ -436,6 +520,11 @@ export class BackupService {
     }
   }
 
+  /**
+   * Refuse a snapshot that is not a usable database, before anything moves
+   *: it must open, pass `quick_check`, and not come from a build
+   * newer than this one, whose migrations this build does not know.
+   */
   private validateSnapshot(snapshotAbs: string): void {
     let snapshot: Database.Database | undefined;
     try {
@@ -461,6 +550,18 @@ export class BackupService {
     }
   }
 
+  /**
+   * Install the snapshot the archive carries as the live database.
+   *
+   * By this point the restored `.imbatranim/` is in place and — because a backup
+   * excludes the live database — has no `db.sqlite` of its own, only the
+   * snapshot.
+   *
+   * **Every session is revoked.** The restored database carries the
+   * *backup's* owner and password, and its session table carries
+   * the backup's sessions: so every session ends, and the next sign-in is with
+   * the restored password.
+   */
   private async installDatabase(home: string, manifest: BackupManifest): Promise<void> {
     const snapshotAbs = join(home, normaliseMember(manifest.database));
     if (!(await this.exists(snapshotAbs))) {
@@ -471,6 +572,10 @@ export class BackupService {
     await fs.rm(join(home, STAGING_REL), { recursive: true, force: true });
   }
 
+  /**
+   * List an uploaded tarball with sizes, so the free-space check is an exact
+   * figure rather than a guess about how well gzip did.
+   */
   private async listTarball(tarballPath: string): Promise<{
     members: { name: string; size: number; directory: boolean }[];
     totalBytes: number;
@@ -498,6 +603,7 @@ export class BackupService {
     return { members, totalBytes };
   }
 
+  /** Extract only the manifest, and refuse anything that is not one of ours. */
   private async readManifest(tarballPath: string, members: { name: string }[]): Promise<BackupManifest> {
     const match = members.find((m) => normaliseMember(m.name) === MANIFEST_MEMBER);
     if (!match) {
@@ -530,6 +636,11 @@ export class BackupService {
     }
   }
 
+  /**
+   * Turn a full volume into the sentence the storage and disk-full work settled on, rather than a 500.
+   * Restore is the operation most likely to hit it: it writes a second copy of
+   * the home directory before it moves anything.
+   */
   private translateDiskFull(err: unknown): Error {
     const code = (err as { code?: string } | null)?.code;
     const message = err instanceof Error ? err.message : "";
@@ -560,6 +671,7 @@ export class BackupService {
   }
 }
 
+/** The members the archive reserves for its own metadata. */
 export const BACKUP_METADATA = {
   manifest: MANIFEST_MEMBER,
   database: DB_SNAPSHOT_MEMBER,

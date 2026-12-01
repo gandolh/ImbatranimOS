@@ -31,6 +31,12 @@ function overHttps(req: Request): boolean {
   return req.secure || first === "https";
 }
 
+/**
+ * The sign-in's routes.
+ *
+ * `GET /api/identity` is public: before anybody is signed in, the desktop has
+ * to know whether to show the first-run setup or the sign-in form.
+ */
 @Controller("identity")
 export class LocalIdentityController {
   constructor(private readonly local: LocalIdentityService) {}
@@ -97,6 +103,7 @@ export class LocalIdentityController {
     });
   }
 
+  /** Guarded like every route: only a signed-in owner may change the password. */
   @Post("local/password")
   @HttpCode(HttpStatus.NO_CONTENT)
   async password(@Body() dto: LocalPasswordDto, @Req() req: Request): Promise<void> {

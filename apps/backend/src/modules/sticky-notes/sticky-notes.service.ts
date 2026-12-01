@@ -3,14 +3,35 @@ import { DbService } from "../../db/db.service";
 import { CreateStickyNoteDto } from "./dto/create-sticky-note.dto";
 import { UpdateStickyNoteDto } from "./dto/update-sticky-note.dto";
 
+/**
+ * Sticky notes, and where on the desktop they sit.
+ *
+ * The sticky-notes work turned these from "a list inside a window" into notes that live on the
+ * desktop, so a note now carries a size, a colour and an `onDesktop` flag beside
+ * its position.
+ *
+ * **`pos_x`/`pos_y` are reused as the desktop position.** They already existed and
+ * already held a position — the spawn point of a per-note OS window, a mode the
+ * desktop layer replaces — so adding an `x`/`y` pair beside them would have left
+ * two sources of truth for the same thing. They are exposed as `x`/`y`.
+ *
+ * Like `clock`, `calendar` and `todos`, rows are mapped to **camelCase at the
+ * service boundary**. This is the module the clock fixes named as leaking `snake_case`
+ * into React props (`pos_x`, `created_at`); it is rewritten on both sides in this
+ * commit, so the break is bounded and paid for.
+ */
+
 export interface StickyNote {
   id: number;
   content: string;
+  /** Desktop position, px from the desktop layer's top-left. */
   x: number;
   y: number;
   width: number;
   height: number;
+  /** One of the shared palette names, or null for the default surface. */
   color: string | null;
+  /** False means it exists only in the manager window. */
   onDesktop: boolean;
   createdAt: string;
   updatedAt: string;

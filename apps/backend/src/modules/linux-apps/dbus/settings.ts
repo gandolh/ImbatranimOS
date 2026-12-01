@@ -2,6 +2,15 @@ import type { HandlerResult } from "./connection";
 import { Variant, type Message } from "./wire";
 import type { SignalSender } from "./notifications";
 
+/**
+ * `org.freedesktop.portal.Settings` on a session's bus: the desktop's light
+ * or dark mode and accent colour, for Linux apps whose toolkit reads them
+ * (libadwaita does, and restyles live on `SettingChanged`). Only the
+ * `org.freedesktop.appearance` namespace exists; any other answers empty.
+ *
+ * https://flatpak.github.io/xdg-desktop-portal/docs/doc-org.freedesktop.portal.Settings.html
+ */
+
 export const SETTINGS = {
   name: "org.freedesktop.portal.Desktop",
   path: "/org/freedesktop/portal/desktop",
@@ -10,11 +19,16 @@ export const SETTINGS = {
 
 export const APPEARANCE = "org.freedesktop.appearance";
 
+/** The prefs key of the desktop's appearance dotfile. */
 export const APPEARANCE_PREF = "imbatranimos:appearance";
 
 type Mode = "light" | "dark";
 type ThemeId = "apricot" | "classic";
 
+/**
+ * The accent presets' `strong` colours, mirrored from the desktop's
+ * appearance store (`[light, dark]`). A spec pins the table.
+ */
 export const STRONG: Record<ThemeId, Record<string, [string, string]>> = {
   apricot: {
     apricot: ["#a04b23", "#f2a97e"],
@@ -36,6 +50,7 @@ const DEFAULT_ACCENTS: Record<ThemeId, string> = {
   classic: "crimson",
 };
 
+/** The portal's values, by key. */
 export type Appearance = {
   "color-scheme": number;
   "accent-color": [number, number, number];
@@ -52,6 +67,11 @@ const hexToRgb = (hex: string): [number, number, number] => [
   parseInt(hex.slice(5, 7), 16) / 255,
 ];
 
+/**
+ * The portal's values for a stored appearance dotfile (the persisted JSON
+ * as the desktop writes it), or Apricot's light defaults for nothing saved
+ * or something unreadable. A blob from before themes has the mode in `theme`.
+ */
 export function appearanceFrom(raw: string | null | undefined): Appearance {
   let state: Record<string, unknown> = {};
   try {
@@ -121,6 +141,7 @@ export class SettingsServer {
     this.current = appearanceFrom(stored);
   }
 
+  /** The appearance dotfile changed (or was reset: null): tell the apps. */
   update(stored: string | null): void {
     const next = appearanceFrom(stored);
     const before = this.current;

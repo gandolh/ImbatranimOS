@@ -6,6 +6,19 @@ import type { InstalledRow } from "./marketplace.service";
 import { parseNativeManifest } from "./native-manifest";
 import { deriveAppId, type AppSource } from "./source-url";
 
+/**
+ * Reading back the database row of an app installed from a URL.
+ *
+ * The row holds the app's manifest and source as JSON, and the paths its
+ * files are served from. Everything in it was checked at install, but a row
+ * is read on every listing, file and lease, and a row that no longer holds
+ * what install wrote (a hand edit, a bad restore, a bug) must not break the
+ * whole listing nor point the file routes anywhere else. So it is checked
+ * again, by the install's rules, every time it is read; a row that fails is
+ * listed as a problem, to be uninstalled, and serves nothing.
+ */
+
+/** A build's id: the commit's first 12 hex, a dash, 8 random hex (see `check` and `build`). */
 export const BUILD_ID = /^[0-9a-f]{12}-[0-9a-f]{8}$/;
 const URL_APP_ID = /^x-[0-9a-f]{12}$/;
 const COMMIT = /^[0-9a-f]{40}$/;
@@ -27,6 +40,10 @@ const sourceSchema = z
   })
   .strict();
 
+/**
+ * How an app from a URL that runs natively came to be trusted at its commit:
+ * the OS's verified list vouched for it, or the owner said so. `at` is when.
+ */
 export interface UrlTrust {
   by: "verified" | "owner";
   at: number;
@@ -54,6 +71,12 @@ function json(text: unknown): unknown {
   }
 }
 
+/**
+ * A leftover prebuilt (version 1) app from a URL, as far as its row still
+ * reads: the name its manifest gave, or its id, and its source when that
+ * still has its shape and derives the row's id. Only for the listing, which
+ * names it so the owner can uninstall it; nothing of it runs or is served.
+ */
 export function retiredUrlApp(row: InstalledRow): {
   name: string;
   source: AppSource | null;
@@ -74,10 +97,18 @@ export type NativeUrlRecord =
       descriptor: Descriptor;
       source: AppSource;
       trust: UrlTrust;
+      /** The `imbatranim.json` the row was built from, as read. */
       manifest: unknown;
     }
   | { ok: false; damaged: string };
 
+/**
+ * The descriptor, source and trust record of a URL app that runs natively,
+ * or which part of its row is damaged, by install's rules: the source has its shape and derives the row's id, `ref`
+ * is its commit, the build id has that commit's prefix, `root` is the
+ * source's folder, and the stored manifest still reads as a descriptor. What
+ * the build recorded (`entry`, `entries`) is `recordedBuild`'s to read.
+ */
 export function readNativeUrlRow(row: InstalledRow, options: { allowLocalRepos: boolean }): NativeUrlRecord {
   const damaged = (what: string): NativeUrlRecord => ({
     ok: false,

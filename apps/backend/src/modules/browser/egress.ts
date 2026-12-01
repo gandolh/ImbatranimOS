@@ -2,12 +2,39 @@ import { lookup as dnsLookup } from "dns/promises";
 import { isIP } from "net";
 import ipaddr from "ipaddr.js";
 
+/**
+ * Where the Browser's relay may connect — the OPPOSITE stance from
+ * the REST client's, on purpose.
+ *
+ * The REST client fires only URLs the owner typed, so it may reach the LAN.
+ * The relay carries traffic for arbitrary third-party pages whose own scripts
+ * drive it: one hostile page would otherwise turn it into a scanner of the
+ * machine's own network, the Docker bridge and the cloud metadata service. So
+ * here only public unicast addresses on web ports are reachable.
+ *
+ * The check runs on the ADDRESS, after resolution, and the socket then
+ * connects to exactly the address that was checked. There is no second
+ * lookup, so a DNS answer cannot change between the check and the connect
+ * (rebinding), and a hostname that resolves to a private address is refused
+ * like the address itself.
+ */
+
+/** The ports a page may reach. Web traffic only: no SMTP, no SSH, no databases. */
 export const ALLOWED_PORTS: ReadonlySet<number> = new Set([80, 443, 8080, 8443]);
 
 export class EgressRefusedError extends Error {
   override readonly name = "EgressRefusedError";
 }
 
+/**
+ * True only for a public unicast address.
+ *
+ * An allow-list, not a block-list: ipaddr.js names every special range
+ * (loopback, private, linkLocal, carrierGradeNat, uniqueLocal, multicast,
+ * reserved, the IPv6 transition ranges that embed an IPv4 address, …) and only
+ * `unicast` is left. IPv4-mapped IPv6 (`::ffff:127.0.0.1`) is unwrapped first,
+ * so it is judged as the IPv4 address it is.
+ */
 export function isPublicAddress(address: string): boolean {
   let parsed: ipaddr.IPv4 | ipaddr.IPv6;
   try {
@@ -32,6 +59,13 @@ type Lookup = (host: string) => Promise<{ address: string; family: number }[]>;
 
 const systemLookup: Lookup = (host) => dnsLookup(host, { all: true, verbatim: true });
 
+/**
+ * Resolve a stream's destination and decide on it.
+ *
+ * Every answer must be public, not just the first: a name answering with one
+ * public and one private address is refused outright, so which one the
+ * resolver happens to put first cannot matter.
+ */
 export async function resolvePublicTarget(
   hostname: string,
   port: number,

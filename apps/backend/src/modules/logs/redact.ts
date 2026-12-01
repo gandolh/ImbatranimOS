@@ -1,13 +1,22 @@
 const SECRET_KEY =
   /pass|secret|token|otp|totp|code|cookie|authorization|hash|credential|salt|session|(?:api|auth|private|signing|access)[-_]?key/i;
 
+/** Longest a single logged string may be. Beyond this it is truncated, not dropped. */
 export const MAX_VALUE_LENGTH = 512;
+/** Longest the whole serialised entry may be, so one line cannot eat a rotation. */
 export const MAX_ENTRY_BYTES = 8 * 1024;
 const MAX_DEPTH = 4;
 const MAX_KEYS = 32;
 
 export const REDACTED = "[redacted]";
 
+/**
+ * Return a copy of `meta` safe to write to disk.
+ *
+ * Values that are not JSON-ish (functions, symbols, class instances) are
+ * described rather than serialised — a log line should never be the thing that
+ * throws.
+ */
 export function redact(meta: unknown, depth = 0): unknown {
   if (meta === null || meta === undefined) return meta;
   if (typeof meta === "string") {
@@ -39,10 +48,17 @@ export function redact(meta: unknown, depth = 0): unknown {
   return `[${typeof meta}]`;
 }
 
+/** True when this key would be redacted. Exported so call sites can be audited. */
 export function isSecretKey(key: string): boolean {
   return SECRET_KEY.test(key);
 }
 
+/**
+ * Serialise one entry to a single JSONL line, bounded.
+ *
+ * A newline inside a value would split one entry into two unparseable ones, so
+ * `JSON.stringify` doing the escaping is load-bearing rather than incidental.
+ */
 export function serialiseEntry(entry: Record<string, unknown>): string {
   let line: string;
   try {

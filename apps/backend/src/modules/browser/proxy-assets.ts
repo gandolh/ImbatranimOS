@@ -2,6 +2,15 @@ import { epoxyPath } from "@mercuryworkshop/epoxy-transport";
 import { scramjetPath } from "@mercuryworkshop/scramjet/path";
 import { dirname, join } from "path";
 
+/**
+ * Every file the proxy origin serves, by exact path. Anything not
+ * listed is a 404: the origin has no directory to wander, and no route reaches
+ * the desktop's files or API.
+ *
+ * Scramjet, bare-mux and the epoxy transport are served from their npm
+ * packages' prebuilt `dist/` (no Rust or WASM toolchain anywhere); the three
+ * small files that wire them together are ours, in `static/`.
+ */
 export interface ProxyAsset {
   file: string;
   type: string;

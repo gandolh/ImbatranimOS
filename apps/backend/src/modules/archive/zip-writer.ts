@@ -3,6 +3,14 @@ import { Transform, Writable } from "stream";
 import { pipeline } from "stream/promises";
 import { createDeflateRaw, crc32 } from "zlib";
 
+/**
+ * A zip archive written as it is built: each file is read as a stream, deflated by Node's zlib (in its thread
+ * pool, off the event loop) and written straight to the archive, its CRC and sizes in a data descriptor after
+ * it, and the central directory at the end. Building the whole archive in memory (fflate's `zip`, every file read
+ * first) took a 231 MB folder to a 1.9 GB backend and stalled it for 6 s (2026-11-24).
+ *
+ * Plain zip, no zip64: the callers cap an archive at 10,000 entries and 512 MB, under its 65,535 and 4 GB.
+ */
 export class ZipWriter {
   private readonly out: WriteStream;
   private readonly central: Buffer[] = [];
@@ -13,6 +21,7 @@ export class ZipWriter {
     this.out = createWriteStream(path, { mode: 0o644 });
   }
 
+  /** Adds the file at `abs` as `name` (a posix path inside the archive), stamped with `mtime`, streamed through. */
   async addFile(name: string, abs: string, mtime: Date): Promise<void> {
     const start = await this.begin(name, mtime);
     let crc = 0;
@@ -37,12 +46,14 @@ export class ZipWriter {
     await this.end(start, crc, compressed, size);
   }
 
+  /** Adds an entry already deflated (raw deflate of `size` bytes whose CRC-32 is `crc`). */
   async addDeflated(name: string, mtime: Date, crc: number, size: number, deflated: Buffer): Promise<void> {
     const start = await this.begin(name, mtime);
     await this.write(deflated);
     await this.end(start, crc, deflated.length, size);
   }
 
+  /** The local header; CRC and sizes follow the data, in the descriptor (flag bit 3). */
   private async begin(name: string, mtime: Date): Promise<{ at: number; name: Buffer; time: number; date: number }> {
     const nameBytes = Buffer.from(name, "utf8");
     const { time, date } = dosDateTime(mtime);
@@ -59,6 +70,7 @@ export class ZipWriter {
     return { at, name: nameBytes, time, date };
   }
 
+  /** The data descriptor, and the entry's record for the central directory. */
   private async end(
     start: { at: number; name: Buffer; time: number; date: number },
     crc: number,
@@ -90,6 +102,7 @@ export class ZipWriter {
     this.entries++;
   }
 
+  /** Writes the central directory and closes the file. */
   async finish(): Promise<void> {
     const at = this.offset;
     const directory = Buffer.concat(this.central);
@@ -107,6 +120,7 @@ export class ZipWriter {
     });
   }
 
+  /** Stops writing; the caller removes the file. */
   abort(): void {
     this.out.destroy();
   }
@@ -119,6 +133,7 @@ export class ZipWriter {
   }
 }
 
+/** zlib's default, what fflate's `zip` used. */
 export const DEFLATE_LEVEL = 6;
 
 const FLAGS = 0x0808;

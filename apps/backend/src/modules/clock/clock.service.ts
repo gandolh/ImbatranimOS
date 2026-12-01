@@ -2,6 +2,30 @@ import { Injectable, NotFoundException } from "@nestjs/common";
 import { DbService } from "../../db/db.service";
 import { CreateAlarmDto, CreateWorldClockDto, ImportClockStateDto, UpdateAlarmDto } from "./dto/clock.dto";
 
+/**
+ * Clock's persisted state: world clocks and alarms.
+ *
+ * Why this exists (shared with Calendar/the calendar storage work): the add-on used to
+ * persist through zustand to `localStorage`, which put the user's alarms in
+ * whichever *browser* opened the OS. That contradicts "the computer is the
+ * container" — the data was outside the home volume the documented backup
+ * covers, and two tabs on one origin stomped each other. Todo, Sticky Notes and
+ * Bookmarks already persist here; this is the fourth app to follow, not a new
+ * mechanism, which is exactly why no generic key-value blob store was invented
+ * for it: a typed table per domain is what the codebase already does, and it is
+ * what lets the DTOs reject a malformed alarm time at the door.
+ *
+ * The stopwatch and the countdown timers deliberately do NOT live here. They are
+ * session state — a running countdown must not resurrect after a reload, and
+ * nobody expects to find yesterday's stopwatch.
+ *
+ * Unlike the older modules (`sticky_notes`, `todos`) this one maps rows to
+ * camelCase at the service boundary instead of leaking `snake_case` column names
+ * into the API and then into React props. New surface, so it starts clean; the
+ * older modules keep their shape because changing them is a client-visible break
+ * with no user-facing gain.
+ */
+
 export interface WorldClock {
   id: number;
   label: string;
@@ -11,10 +35,13 @@ export interface WorldClock {
 export interface Alarm {
   id: number;
   label: string;
+  /** 24h "HH:mm", in the *viewer's* local wall-clock time. */
   time: string;
   enabled: boolean;
+  /** 7-char '0'/'1' weekday mask, Monday-first. All zeros = fires once. */
   days: string;
   lastFiredAt: string | null;
+  /** Epoch ms, or null. */
   snoozedUntil: number | null;
 }
 
@@ -84,6 +111,7 @@ export class ClockService {
     return toWorldClock(row);
   }
 
+  /** Sorted by time of day, which is the order the Alarms tab reads best in. */
   findAlarms(): Alarm[] {
     const rows = this.db.db
       .prepare(
@@ -163,6 +191,15 @@ export class ClockService {
     return toAlarm(row);
   }
 
+  /**
+   * Adopt a browser's old `localStorage` clock state, once.
+   *
+   * Per-table and guarded on emptiness, inside one transaction: whoever gets
+   * there first wins, so two tabs loading at the same moment cannot produce two
+   * copies of every alarm. Imported alarms are given the `Every day` mask
+   * because that is what they actually did before repeat existed — an alarm that
+   * used to ring daily must not quietly become a one-shot.
+   */
   importState(dto: ImportClockStateDto): {
     imported: boolean;
     worldClocks: number;

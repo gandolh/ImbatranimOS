@@ -11,6 +11,7 @@ export class RecordRecentDto {
   @MaxLength(1024)
   path: string;
 
+  /** Which app recorded the open — reopening routes back to it. */
   @IsString()
   @IsNotEmpty()
   @MaxLength(64)

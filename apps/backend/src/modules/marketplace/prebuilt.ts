@@ -5,7 +5,16 @@ import { Readable, Transform } from "stream";
 import { pipeline } from "stream/promises";
 import { createGunzip } from "zlib";
 
+/**
+ * A descriptor's published build output (`build.prebuilt`): downloaded, checked against the descriptor's SHA-256,
+ * and unpacked into the build's output directory. The archive is a gzipped ustar holding only folders and regular
+ * files, which imbatranim-apps' `npm run prebuilt` writes byte for byte the same from the same build, so anyone can
+ * build the commit and get the digest the descriptor names.
+ */
+
+/** The most an archive may weigh as downloaded. imbatranim-office's whole output is 33 MB (2026-11-24). */
 export const MAX_ARCHIVE_BYTES = 256 * 1024 * 1024;
+/** The most it may hold unpacked, and in how many entries. */
 export const MAX_UNPACKED_BYTES = 1024 * 1024 * 1024;
 export const MAX_ENTRIES = 50_000;
 
@@ -13,6 +22,10 @@ const BLOCK = 512;
 
 export type Fetched = { ok: true; bytes: number } | { ok: false; reason: string };
 
+/**
+ * Download `url` into `dest`, hashing as it goes. `ok` only when the SHA-256 is `sha256`; otherwise nothing is
+ * left at `dest`.
+ */
 export async function fetchArchive(url: string, sha256: string, dest: string, timeoutMs: number): Promise<Fetched> {
   let res: Response;
   try {
@@ -48,6 +61,11 @@ export async function fetchArchive(url: string, sha256: string, dest: string, ti
   return { ok: true, bytes };
 }
 
+/**
+ * Unpack the gzipped ustar `file` into `dir`, which must not exist yet. Only folders and regular files, at relative
+ * paths with no `..`, within {@link MAX_ENTRIES} and {@link MAX_UNPACKED_BYTES}; anything else (a link, a device, a
+ * pax or GNU header, a broken header) throws, and the caller removes what was written. Files are written 0644.
+ */
 export async function unpackArchive(file: string, dir: string): Promise<{ files: number; bytes: number }> {
   await fs.mkdir(dir, { recursive: false, mode: 0o755 });
   const reader = new BlockReader(createReadStream(file).pipe(createGunzip()));
@@ -133,6 +151,7 @@ class BlockReader {
     this.chunks = (stream as AsyncIterable<Buffer>)[Symbol.asyncIterator]();
   }
 
+  /** `n` bytes, or null at the end of the stream before any of them. Fewer only at the very end. */
   async read(n: number): Promise<Buffer | null> {
     while (this.held.length < n) {
       const next = await this.chunks.next();

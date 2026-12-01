@@ -7,6 +7,20 @@ import type { ModeOp } from "../app-identity/mode-store.service";
 import { RecentService, type RecentFile, type RecentKind } from "./recent.service";
 import { RecordRecentDto, RemoveRecentQueryDto } from "./dto/recent.dto";
 
+/**
+ * OS-wide recent files. Session-authed by the global guard.
+ * `DELETE /files/recent/all` is a separate route rather than "DELETE with no
+ * params" so clearing everything can never be an accidental validation hole.
+ *
+ * Start reopens a recent file through the OS, which gives it to the app
+ * again, so what an app may record is held to what it may read: an app can't
+ * plant a file it was never given in the list for the owner to hand it later.
+ * (Nor for itself: an app's own recent files are what it may reopen in a new
+ * window, see `GrantsController`.) A folder is a recent too, recorded only
+ * by an app that holds it whole: Git GUI's repositories.
+ * An app sees and removes only its own entries; the whole list, and clearing
+ * it, are the user's.
+ */
 @Controller("files/recent")
 export class RecentController {
   constructor(
@@ -48,6 +62,7 @@ export class RecentController {
     this.recent.record(dto.root, dto.path, dto.appId, writable, kind);
   }
 
+  /** A folder when one is there now; anything else, a missing path included, is a file. */
   private async kindAt(root: string, path: string): Promise<RecentKind> {
     const stat = await this.files
       .resolveSafe(root, path)

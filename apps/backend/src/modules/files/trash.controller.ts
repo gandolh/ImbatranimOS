@@ -2,6 +2,14 @@ import { Controller, Delete, Get, HttpCode, HttpStatus, Param, Post, UseGuards }
 import { UserOnlyGuard } from "../app-identity/calling-app";
 import { TrashService, type TrashEntry } from "./trash.service";
 
+/**
+ * Trash routes.
+ *
+ * No `@Public()` anywhere: these read and move the user's files, so they sit
+ * behind the same global session guard as the rest of the files surface. The
+ * Trash holds whatever was deleted, so only the user (Files) may look in it,
+ * bring things back or empty it; an app's call is refused.
+ */
 @Controller("files/trash")
 @UseGuards(UserOnlyGuard)
 export class TrashController {

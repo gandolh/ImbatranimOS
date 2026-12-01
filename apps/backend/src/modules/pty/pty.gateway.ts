@@ -38,21 +38,48 @@ const REVOKE_SWEEP_MS = 30_000;
 
 interface LiveSession {
   session: PtySession;
+  /**
+   * The upgrade's cookie header. The whole header rather than a parsed token:
+   * which cookie names the session is `LocalIdentityService`'s business, and a
+   * second copy of that knowledge here is how the terminal ends up honouring
+   * a session the REST guard refuses.
+   */
   cookie: string | undefined;
+  /**
+   * The sign-in, the desktop session (tab) and the window's shell token, when the tab named its shell: the
+   * key a reload or a reconnect finds it by. Null for a socket that named none: its shell ends with it.
+   */
   key: string | null;
 }
 
 const PREVIOUS_ENDED = "\x1b[2m[the previous shell had ended; this is a new one]\x1b[0m\r\n";
 
+/**
+ * Terminal WebSocket gateway. Attaches a raw `ws` server to Nest's underlying
+ * HTTP server via the `upgrade` event (`noServer: true`) — no change to
+ * main.ts required. Every upgrade is authenticated through the shared
+ * `LocalIdentityService`, the same check the REST guard uses, before a pty is
+ * spawned as the current process user.
+ *
+ * A Terminal window names its shell with a token it keeps across a reload:
+ * `shell=<token>` for a new window, `resume=<token>` coming back. A socket that
+ * ends without the tab's `close` frame leaves its shell detached for
+ * {@link DETACH_MS}, and a `resume` from the same sign-in and tab within that
+ * gets it back. A shell another live socket holds refuses with
+ * {@link CLOSE_SHELL_ATTACHED}: a duplicated tab starts its own.
+ */
 @Injectable()
 export class PtyGateway implements OnApplicationBootstrap, OnModuleDestroy {
   private readonly logger = new Logger(PtyGateway.name);
   private wss: WebSocketServer | null = null;
   private httpServer: HttpServer | null = null;
+  /** Every shell, attached or detached: what the cap counts and the revocation sweep checks. */
   private readonly live = new Set<LiveSession>();
+  /** The shells a tab named, by {@link LiveSession.key}. */
   private readonly byKey = new Map<string, LiveSession>();
   private revokeTimer: NodeJS.Timeout | null = null;
   private upgradeHandler: ((req: IncomingMessage, socket: Duplex, head: Buffer) => void) | null = null;
+  /** The OS's version, for the shell's `TERM_PROGRAM_VERSION`; read once. */
   private readonly version = osVersion();
 
   constructor(
@@ -123,6 +150,11 @@ export class PtyGateway implements OnApplicationBootstrap, OnModuleDestroy {
     this.logger.log(`Terminal WS listening on ${PTY_PATH}`);
   }
 
+  /**
+   * Where a new shell starts: `cwd=<absolute path>` (a Terminal opening another where it is), or
+   * `root=<a Files root>&path=<a path in it>` (Files' Open in Terminal), resolved through the same jail the
+   * Files API uses. Anything that doesn't name an enterable folder starts in the home folder.
+   */
   private async startDir(url: string | undefined): Promise<string> {
     const home = resolveHome();
     const root = queryParam(url, "root");
@@ -192,6 +224,11 @@ export class PtyGateway implements OnApplicationBootstrap, OnModuleDestroy {
     this.logger.log(`Terminal opened (${this.live.size} live)`);
   }
 
+  /**
+   * A tab comes back for its shell. Detached: it attaches. Held by a socket that still answers: that is another
+   * tab, refused with {@link CLOSE_SHELL_ATTACHED}. Held by one that doesn't: a half-open connection the tab left
+   * behind, dropped, and the shell attaches.
+   */
   private resume(entry: LiveSession, ws: WebSocket, cols: number, rows: number): void {
     const attach = (): void => {
       if (ws.readyState !== ws.OPEN) return;
@@ -223,6 +260,14 @@ export class PtyGateway implements OnApplicationBootstrap, OnModuleDestroy {
     }
   }
 
+  /**
+   * Close any shell whose session has stopped being valid.
+   *
+   * This is what makes a sign-out reach a terminal that is already open: an
+   * HTTP guard only runs on requests, and a shell makes none. The local
+   * session's cookie does not rotate, so the upgrade's cookie is the one to
+   * check. The sweep only reads; nothing here extends a session's life.
+   */
   private async sweepRevoked(): Promise<void> {
     for (const entry of [...this.live]) {
       const still = await authorizeUpgrade(

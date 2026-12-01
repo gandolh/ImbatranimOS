@@ -7,11 +7,31 @@ import { LogService } from "../logs/log.service";
 
 const ITEMS_PER_TURN = 256;
 
+/**
+ * Trash, following the freedesktop spec.
+ *
+ * The filesystem here is real, so the real spec is used rather than an
+ * invented scheme: `~/.local/share/Trash/{files,info}`, one `<name>.trashinfo`
+ * per entry recording where it came from and when it went. That means the bin
+ * is intelligible from the Terminal too, which is on-soul for this project.
+ *
+ * Trashing is `rename`, never copy: same filesystem, so it is atomic and
+ * instant regardless of how large the folder is, and cannot half-fail partway
+ * through a big directory.
+ *
+ * Scope is the `home` root only. The `notes` root is a different directory
+ * tree, so a cross-root rename would fail with EXDEV; `notes` keeps
+ * confirm-then-permanent deletion.
+ */
+
 export const TRASH_DIR = join(".local", "share", "Trash");
 
 export interface TrashEntry {
+  /** Name inside Trash/files — the handle for restore/delete. */
   id: string;
+  /** Original display name. */
   name: string;
+  /** Original path relative to the home root, from the .trashinfo. */
   originalPath: string;
   deletedAt: string;
   isDirectory: boolean;
@@ -50,6 +70,13 @@ export class TrashService {
     return { filesDir, infoDir };
   }
 
+  /**
+   * Reject an id that is anything other than a bare filename.
+   *
+   * The id comes from the client and is used to build a path inside the trash
+   * directories, so `..`, a separator, or a NUL would otherwise be a way out.
+   * `resolveSafe` is applied on top of this; both layers are deliberate.
+   */
   private assertPlainId(id: string): void {
     if (
       !id ||
@@ -230,6 +257,7 @@ export class TrashService {
     return { removed: names.length };
   }
 
+  /** The path an item had before it was trashed, or null if unknowable. */
   private async originalPathOf(infoDir: string, id: string): Promise<string | null> {
     try {
       const raw = await fs.readFile(join(infoDir, `${id}.trashinfo`), "utf8");

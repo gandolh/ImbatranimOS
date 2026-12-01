@@ -30,14 +30,19 @@ export interface PinView {
   commit: string;
 }
 
+/** A newer pin a check found, and what moving to it does to the installed apps. */
 export interface Offer extends PinView, VersionDiff {}
 
 export interface UpdatesStatus {
+  /** Linux apps are here and the image's pin names its snapshot. */
   available: boolean;
   current: (PinView & { fromImage: boolean }) | null;
+  /** The pin Go back returns to, while its apps are still on disk. */
   previous: PinView | null;
   checkedAt: number | null;
+  /** A newer snapshot of the current release: fixes. */
   update: Offer | null;
+  /** A newer release, which the owner takes when they choose. */
   upgrade: Offer | null;
 }
 
@@ -49,11 +54,26 @@ function flakeRef(commit: string): string {
   return `github:NixOS/nixpkgs/${commit}`;
 }
 
+/**
+ * Settings → Updates for Linux apps: Check asks the release's channel (and
+ * the next release's) for a newer snapshot; Update or Upgrade moves the pin
+ * and rebuilds every installed app on it; Go back returns to the pin before.
+ *
+ * The pin moves in the user flake registry ($NIX_CONFIG_HOME/registry.json,
+ * on the /nix volume), which Nix reads before the image's system registry,
+ * so `nixpkgs#…` follows it everywhere, the Terminal included. A move keeps
+ * the profile generation that holds the old pin's apps, and deletes every
+ * older one, so the machine keeps two pins and never three. Everything here
+ * runs as a job, one at a time with installs and removals, and only from a
+ * button: boot never downloads.
+ */
 @Injectable()
 export class LinuxAppUpdatesService implements OnModuleInit {
   private readonly logger = new Logger(LinuxAppUpdatesService.name);
+  /** A test swaps these. */
   fetch: Fetch = (input, init) => fetch(input, init);
   download: Download = downloadRaw;
+  /** The last diffs worked out, by what they depend on. */
   private readonly diffs = new Map<string, VersionDiff>();
 
   constructor(private readonly apps: LinuxAppsService) {}
@@ -66,6 +86,12 @@ export class LinuxAppUpdatesService implements OnModuleInit {
     return this.apps.paths;
   }
 
+  /**
+   * An image whose pin is at least as new as the moved one wins: the move
+   * and its Go back are forgotten, and `nixpkgs` means the image's pin
+   * again. Its apps stay as they are until the next Update, as they always
+   * did after a new image.
+   */
   async reconcile(): Promise<void> {
     const p = this.paths;
     const pins = await this.apps.pins();
@@ -88,6 +114,7 @@ export class LinuxAppUpdatesService implements OnModuleInit {
     await this.apps.pruneIndexes();
   }
 
+  /** Whether Go back can return to `prev`: its apps are on disk, and the image's pin isn't newer. */
   private async restorable(pins: PinsNow, prev: KeptPin): Promise<boolean> {
     const p = required(this.paths, "the Linux apps paths");
     const image = pins.image;
@@ -121,6 +148,7 @@ export class LinuxAppUpdatesService implements OnModuleInit {
     };
   }
 
+  /** The installed apps' versions on `from` and on `to`; null when `to`'s list is gone. */
   private async offer(from: Pin, to: Pin): Promise<Offer | null> {
     const installed = (await this.apps.installed()).filter((a) => a.nixpkgs);
     const key = [from.commit, to.commit, ...installed.map((a) => `${a.name}=${a.attr}@${a.version}`)].join("|");
@@ -143,6 +171,7 @@ export class LinuxAppUpdatesService implements OnModuleInit {
     return { ...view(to), ...diff };
   }
 
+  /** Check for updates: the newest snapshot of this release, and any newer release. */
   check(): Job {
     this.apps.requireNoJob();
     const p = this.paths;
@@ -186,6 +215,7 @@ export class LinuxAppUpdatesService implements OnModuleInit {
     });
   }
 
+  /** A pin's package list, unless the machine has it already. */
   private async fetchList(steps: JobSteps, pin: Pin): Promise<void> {
     const dir = pinIndexDir(required(this.paths, "the Linux apps paths"), pin.commit);
     if (!existsSync(join(dir, "packages.json.br"))) {
@@ -195,6 +225,7 @@ export class LinuxAppUpdatesService implements OnModuleInit {
     await this.apps.rowsFor(pin.commit);
   }
 
+  /** The pin being left, with the generations that hold its apps. */
   private async keep(pin: Pin): Promise<KeptPin> {
     const p = required(this.paths, "the Linux apps paths");
     return {
@@ -204,12 +235,14 @@ export class LinuxAppUpdatesService implements OnModuleInit {
     };
   }
 
+  /** `nixpkgs` → `pin`: the image's own pin needs no entry of its own. */
   private pointAt(steps: JobSteps, pin: Pin, image: Pin | null): Promise<void> {
     return pin.commit === image?.commit
       ? steps.run("nix", ["registry", "remove", "nixpkgs"])
       : steps.run("nix", ["registry", "add", "nixpkgs", flakeRef(pin.commit)]);
   }
 
+  /** After a failed move: the registry and the profiles as they were. */
   private async undo(steps: JobSteps, leaving: KeptPin, image: Pin | null): Promise<void> {
     const p = required(this.paths, "the Linux apps paths");
     steps.phase("Putting things back as they were");
@@ -228,6 +261,11 @@ export class LinuxAppUpdatesService implements OnModuleInit {
     }
   }
 
+  /**
+   * Update (a newer snapshot of this release) or Upgrade (a newer release):
+   * the pin moves and every installed app is rebuilt on it, Xwayland too.
+   * The old pin's apps stay on disk for Go back; anything older goes.
+   */
   async move(kind: "update" | "upgrade", commit: string, session: unknown): Promise<Job> {
     this.apps.requireSession(session);
     this.apps.requireNoJob();
@@ -298,6 +336,7 @@ export class LinuxAppUpdatesService implements OnModuleInit {
     });
   }
 
+  /** Go back: the previous pin and the apps it had, the current pin kept in its place. */
   async goBack(session: unknown): Promise<Job> {
     this.apps.requireSession(session);
     this.apps.requireNoJob();

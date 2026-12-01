@@ -37,8 +37,15 @@ import { isVerified, loadVerified, verifiedEntry, type VerifiedList } from "./ve
 const FETCH_TIMEOUT_MS = 5 * 60_000;
 const BUILD_TIMEOUT_MS = 15 * 60_000;
 const NPM_CACHE_CAP_BYTES = 256 * 1024 * 1024;
+/** The most a build may leave in the directory it serves from. */
 export const MAX_SERVED_BYTES = 256 * 1024 * 1024;
 
+/**
+ * Where installed apps live: beside the database, so on the home volume
+ * (`~/.imbatranim/apps`) in the image. Each build is its own directory,
+ * `<id>@<buildId>`; the database row names the live one. The backup leaves the
+ * whole directory out: it is rebuilt from the catalog.
+ */
 export function marketplaceAppsDir(dbPath: string): string {
   if (dbPath === ":memory:") {
     return join(tmpdir(), `imbatranim-apps-${process.pid}`);
@@ -57,15 +64,49 @@ export interface InstalledRow {
   id: string;
   ref: string;
   build_id: string;
+  /** The app's directory inside the clone (`source.subdir`), POSIX, '' for the top. */
   root: string;
+  /**
+   * Relative to `root`. For a row with no {@link entries} (a version 1
+   * descriptor's, or a URL app's): the module, whose directory is served.
+   * For a version 2 descriptor's row: the build's `output`, the
+   * served directory itself.
+   */
   entry: string;
+  /**
+   * A version 2 descriptor's build: JSON, app id → that app's
+   * module inside `entry`, as the build that is live produced them. Null for
+   * every other row. A kit app's is an object instead of the
+   * module's path: `{ entry, styles, sharedKit }`, its stylesheets and the
+   * shared kit version its build was made against, with `background: true`
+   * and `commandSources: true` beside them for the hooks it declared. See
+   * {@link recordedBuild}.
+   */
   entries: string | null;
   installed_at: number;
+  /**
+   * `native` for every row the OS writes now. `sandboxed` is a leftover
+   * prebuilt (version 1) app from a URL, installed before that path was
+   * retired: it lists as no longer supported, runs nothing and can only be
+   * uninstalled.
+   */
   runtime: "native" | "sandboxed";
+  /**
+   * A URL app's {@link AppSource}, as JSON; a native one's also carries its
+   * trust record ({@link UrlTrust}) as `trust`. Null for a catalog app.
+   */
   source: string | null;
+  /** A URL app's `imbatranim.json`, as JSON. Null for a catalog app. */
   manifest: string | null;
 }
 
+/**
+ * Something the listing could not show as an app: a catalog file that did not
+ * parse, or an installed app that cannot run. `appId` is set for the latter:
+ * it is still installed, and `DELETE marketplace/apps/:appId` removes it.
+ * `retired` marks a leftover prebuilt app from a URL, which this OS no longer
+ * runs, with its name and source as far as its row still reads.
+ */
 export interface ListingProblem {
   file: string;
   problem: string;
@@ -73,9 +114,20 @@ export interface ListingProblem {
   retired?: { name: string; source: AppSource | null };
 }
 
+/**
+ * What the Marketplace pane and the desktop's registry read: one app. A
+ * version 2 descriptor lists one per item of its `apps`, each
+ * carrying the descriptor's ref, type, install, job and server.
+ */
 export interface MarketplaceApp {
   id: string;
+  /**
+   * The descriptor that installs it, and what the routes keyed by `:id`
+   * (install, uninstall, log, lease, server, built files) take. Equal to
+   * `id` for a version 1 descriptor's app and for a URL app.
+   */
   descriptorId: string;
+  /** The descriptor's name: the pane's heading for a suite. `name` otherwise. */
   descriptorName: string;
   name: string;
   description: string;
@@ -84,29 +136,73 @@ export interface MarketplaceApp {
   icon: string;
   window: CatalogApp["window"];
   capabilities: CatalogApp["capabilities"];
+  /** Whether a second launch opens a second window. False unless the descriptor says so. */
   multiInstance: boolean;
+  /** The file types it offers to open (Open With). Empty when none. */
   opens: string[];
+  /**
+   * A kit app whose module exports `Background`, which the desktop mounts
+   * with no window. Installed: what the live build declared, like
+   * `sharedKit`. False for a mount app and a URL app; older desktops ignore it.
+   */
   background: boolean;
+  /** A kit app whose module exports `commandSources`, read like `background`. */
   commandSources: boolean;
   minSystemVersion: number;
+  /**
+   * The shared kit version a kit app was built against, or null
+   * for an app that exports `mount`. Installed: what the live build was made
+   * against, so the desktop runs it the way it was built until a reinstall.
+   * Not installed: what the descriptor says now.
+   */
   sharedKit: number | null;
+  /**
+   * What the catalog's descriptor says now, whatever was built.
+   * Beside an installed `sharedKit` it tells the desktop whether a rebuild
+   * at the same ref would fix a kit mismatch. Null for an app that exports
+   * `mount` and for a URL app. Older desktops ignore it.
+   */
   catalogSharedKit: number | null;
+  /** The commit the catalog pins now; for a URL app, the installed one. */
   ref: string;
+  /** It runs in the desktop's page: a catalog app, or an app from a URL built from source. */
   runtime: "native";
+  /** Where a URL app came from. Absent for a catalog app. */
   source?: AppSource;
+  /**
+   * A URL app that runs natively: how it came to be trusted at its installed
+   * commit when it was installed (`by`, `at`, the stored record), and whether
+   * the verified list this OS carries names that commit now (`verified`).
+   * The badge reads `verified` first, so an entry a later release drops stops
+   * showing as Verified. Absent for a catalog app.
+   */
   trust?: UrlTrust & { verified: boolean };
   installed: {
     ref: string;
     buildId: string;
     installedAt: number;
+    /**
+     * What the desktop imports, relative to the API's base (`/api`). Absent
+     * when the live build recorded no module for the app.
+     */
     entryPath?: string;
+    /**
+     * A kit app's stylesheets, served paths like {@link entryPath} (brief
+     * 163). Empty for a mount app; absent with `entryPath`.
+     */
     stylePaths?: string[];
+    /** The build's directory is gone (a restored backup leaves it out): reinstall. */
     missing: boolean;
   } | null;
   job: Job | null;
   server: ReturnType<MarketplaceServers["status"]>;
 }
 
+/**
+ * Runs one command of a fetch or a build and says whether it worked. The
+ * caller decides what a failure means: the catalog's install logs it and
+ * fails the job, a URL check throws the HTTP error the pane shows.
+ */
 export type StepRunner = (
   label: string,
   argv: readonly string[],
@@ -124,20 +220,48 @@ type BuildTarget =
   | { kind: "catalog"; d: Descriptor }
   | {
       kind: "url";
+      /** The descriptor at the commit being built, once known. */
       d: Descriptor | null;
+      /** Its `imbatranim.json` as read, when `d` is known. */
       manifest: unknown;
       source: AppSource;
       trust: UrlTrust;
+      /** A clone a URL check already fetched at the commit: built in place. */
       fetched: { dir: string; buildId: string } | null;
     };
 
 const PASSED_THROUGH = ["PATH", "LANG", "LC_ALL", "TZ"] as const;
 
+/**
+ * The marketplace: installs the apps the in-repo catalog
+ * describes, by cloning each at its pinned commit and building it in the live
+ * container.
+ *
+ * What keeps this from being "run anything from the internet" is the catalog:
+ * an id that is not described there cannot be installed or served, and the
+ * descriptor fixes the repository, the commit and the commands. An app from a
+ * URL built from source goes through the same installer once the verified
+ * list names its commit or the owner trusts it (`MarketplaceUrlApps`); its
+ * descriptor is its `imbatranim.json` at that commit, kept with its row. A build still
+ * runs that repository's code (its npm scripts) as this user, which is the
+ * weight the brief accepted; it does so with a minimal environment, its own
+ * HOME and npm cache (so no secret of the backend's and no `~/.npmrc` token
+ * reaches it), a deadline, and its own process group.
+ */
 @Injectable()
 export class MarketplaceService implements OnModuleInit {
   private readonly logger = new Logger(MarketplaceService.name);
   private readonly jobs = new Map<string, Job>();
+  /**
+   * A URL app's install queued or failed before it has a row: what the
+   * listing shows for its job, and what Clear forgets.
+   */
   private readonly urlJobs = new Map<string, Known>();
+  /**
+   * Builds run one at a time: two at once is twice the memory and CPU. A URL
+   * check's clone takes its turn here too, so git work never
+   * overlaps.
+   */
   private queue: Promise<void> = Promise.resolve();
 
   constructor(
@@ -171,18 +295,30 @@ export class MarketplaceService implements OnModuleInit {
     return marketplaceAppsDir(this.dbs.path());
   }
 
+  /**
+   * Read on every call rather than once: it is a handful of small files, and
+   * in development a descriptor being edited takes effect without a restart.
+   */
   catalog(): Catalog {
     return loadCatalog(resolve(this.config.get("MARKETPLACE_DIR")), {
       allowLocalRepos: this.config.get("MARKETPLACE_ALLOW_LOCAL_REPOS"),
     });
   }
 
+  /**
+   * The verified apps from a URL (`verified.ts`). Read on every call, like the
+   * catalog.
+   */
   verified(): VerifiedList {
     return loadVerified(resolve(this.config.get("MARKETPLACE_DIR")), {
       allowLocalRepos: this.config.get("MARKETPLACE_ALLOW_LOCAL_REPOS"),
     });
   }
 
+  /**
+   * The descriptor `id` names: the catalog's, or an installed URL app's that
+   * runs natively and whose row reads back. Null for anything else.
+   */
   private known(id: string): Known | null {
     const d = this.catalog().descriptors.get(id);
     if (d) return { d, url: null };
@@ -204,6 +340,7 @@ export class MarketplaceService implements OnModuleInit {
     });
   }
 
+  /** True while an install of `id` is queued or running. */
   isInstalling(id: string): boolean {
     const job = this.jobs.get(id);
     return !!job && job.state !== "failed";
@@ -283,6 +420,12 @@ export class MarketplaceService implements OnModuleInit {
     return { apps: out, problems };
   }
 
+  /**
+   * One descriptor's apps as the listing shows them. For a URL app, `ref` is
+   * the commit the verified list names for it when it names one (so a
+   * verified app's update shows as the catalog's does), else its installed
+   * commit.
+   */
   private async entriesOf(
     d: Descriptor,
     row: InstalledRow | undefined,
@@ -362,6 +505,15 @@ export class MarketplaceService implements OnModuleInit {
     return server ? `${build}\n── server ──\n${server}` : build;
   }
 
+  /**
+   * The file a request for an installed descriptor's build names, as a real
+   * path inside its served directory. `id` is the descriptor's:
+   * the apps of a suite share the directory, and the chunks in it. Anything
+   * else is a 404: an id outside the catalog and no native URL app's, a build
+   * that is not the live one, a path that climbs out or reaches through a
+   * symlink, a dotfile. A leftover sandboxed URL app's files are never
+   * served.
+   */
   async servedFile(id: string, buildId: string, segments: string[]): Promise<string> {
     const row = this.known(id) ? this.row(id) : undefined;
     if (!row || row.runtime !== "native" || row.build_id !== buildId) {
@@ -370,6 +522,10 @@ export class MarketplaceService implements OnModuleInit {
     return resolveServed(this.servedRoot(row), segments);
   }
 
+  /**
+   * The directory an installed row's files are served from: a version 2
+   * build's `output`, otherwise its entry's directory (see `InstalledRow`).
+   */
   servedRoot(row: InstalledRow): string {
     return join(
       this.buildDir(row.id, row.build_id),
@@ -378,6 +534,13 @@ export class MarketplaceService implements OnModuleInit {
     );
   }
 
+  /**
+   * A 404 for an id only a URL app could have, unless its row runs natively,
+   * on a route of the native runtime: install, the build's files, the lease
+   * and the server proxy. A leftover sandboxed app from a URL has no build
+   * and no server, and runs nothing. A URL app that runs natively uses these
+   * routes as a catalog app does.
+   */
   refuseUnlessNative(id: string): void {
     const runtime = this.row(id)?.runtime;
     if (runtime === "sandboxed" || (isUrlAppId(id) && runtime !== "native")) {
@@ -385,6 +548,12 @@ export class MarketplaceService implements OnModuleInit {
     }
   }
 
+  /**
+   * What the supervisor needs to start an installed service descriptor's
+   * server, or a 404 when there is no such descriptor, a 409 when it is not a
+   * service or not built. One server per descriptor: every
+   * window of a suite's apps leases this one, by the descriptor's id.
+   */
   serverSpec(id: string): ServerSpec {
     const d = this.known(id)?.d;
     const row = d ? this.row(id) : undefined;
@@ -403,6 +572,17 @@ export class MarketplaceService implements OnModuleInit {
     };
   }
 
+  /**
+   * Queue an install (or an update, or a reinstall: the same thing, a fresh
+   * build at the catalog's ref) of a descriptor, and so of every app in it.
+   * Answers at once; the pane polls `list`.
+   *
+   * An installed URL app that runs natively builds again too: at the commit
+   * the verified list names for it, if it names one (a verified app updates
+   * as the list moves), otherwise at its installed commit, which it was
+   * trusted at (a reinstall). Any other commit goes through a URL check and,
+   * unless verified, the owner's trust (`MarketplaceUrlApps`).
+   */
   install(id: string): Job {
     this.refuseUnlessNative(id);
     const known = this.known(id);
@@ -425,6 +605,11 @@ export class MarketplaceService implements OnModuleInit {
     });
   }
 
+  /**
+   * Queue a URL app's native install from a check's clone, which is built in
+   * place. The caller has made sure it is verified at that commit or the owner
+   * trusts it, and that `id` is not being installed already.
+   */
   installFromUrl(id: string, target: Extract<BuildTarget, { kind: "url" }> & { d: Descriptor }): Job {
     if (this.isInstalling(id)) {
       throw new ConflictException(`${target.d.name} is already being installed`);
@@ -436,10 +621,15 @@ export class MarketplaceService implements OnModuleInit {
     return this.enqueue(id, target);
   }
 
+  /**
+   * True when the verified list vouches for an app from a URL at exactly its
+   * commit.
+   */
   isVerified(source: AppSource): boolean {
     return isVerified(this.verified(), source);
   }
 
+  /** The listing's entries for one descriptor, for a URL install's answer. */
   async listed(id: string): Promise<MarketplaceApp[]> {
     return (await this.list()).apps.filter((a) => a.descriptorId === id);
   }
@@ -460,10 +650,16 @@ export class MarketplaceService implements OnModuleInit {
     return job;
   }
 
+  /** Wait for every queued install to settle. For tests. */
   settled(): Promise<void> {
     return this.queue;
   }
 
+  /**
+   * Run `work` when the builds queued before it are done, and answer with its
+   * result. A URL check uses it: its HTTP call waits for the clone, which
+   * still never runs beside a build.
+   */
   runQueued<T>(work: () => Promise<T>): Promise<T> {
     const result = this.queue.then(work);
     this.queue = result.then(
@@ -473,6 +669,13 @@ export class MarketplaceService implements OnModuleInit {
     return result;
   }
 
+  /**
+   * Remove an installed descriptor: its server, row, builds and log, and the
+   * caches of its apps. Their settings, data and state stay for a reinstall,
+   * and so do their recents, unless `removeData`, which takes those folders
+   * first (if they can't be removed, the app stays installed and the error
+   * says so), then their recents.
+   */
   async uninstall(id: string, { removeData = false }: { removeData?: boolean } = {}): Promise<void> {
     if (!isAppId(id)) throw new NotFoundException();
     const job = this.jobs.get(id);
@@ -690,6 +893,10 @@ export class MarketplaceService implements OnModuleInit {
     this.logger.log(`Installed ${id} at ${commit}`);
   }
 
+  /**
+   * A URL app's `imbatranim.json` in a fetched clone, read as the descriptor
+   * it installs as. It must be a version 2 manifest.
+   */
   private async readNativeManifest(
     root: string,
     source: AppSource,
@@ -712,6 +919,17 @@ export class MarketplaceService implements OnModuleInit {
     return parsed.ok ? { ok: true, d: parsed.descriptor, manifest: raw } : { ok: false, problem: parsed.problem };
   }
 
+  /**
+   * Fetch exactly `commit` of `repo` into the empty directory `dir`: hooks
+   * off, one commit deep, no tags, and `HEAD` checked against the commit
+   * afterwards. Shared by the catalog's builds and the URL apps' clones
+   *, which run no step after it. `fail` is told when the fetched
+   * commit is another; a failed command is `step`'s to report.
+   *
+   * `beforeCheckout` runs once the commit is fetched and before anything is
+   * written outside `.git`; false stops there. The URL check measures what
+   * the checkout would write with it. The catalog's builds pass none.
+   */
   async fetchCommit(
     dir: string,
     repo: string,
@@ -747,6 +965,12 @@ export class MarketplaceService implements OnModuleInit {
     return true;
   }
 
+  /**
+   * Put a descriptor's published build where its own build would have written it: download the archive, check its
+   * SHA-256 against the descriptor's, unpack it into `output` under `root`. False, with the reason in the log, when
+   * anything fails; the caller then builds from source, so a missing or changed archive costs the install its speed
+   * and nothing else.
+   */
   private async unpackPrebuilt(
     prebuilt: NonNullable<Descriptor["build"]["prebuilt"]>,
     root: string,
@@ -779,6 +1003,12 @@ export class MarketplaceService implements OnModuleInit {
     }
   }
 
+  /**
+   * The environment of a build step or an app's server: an allowlist, not the
+   * backend's own minus a few names. None of the backend's configuration is a
+   * build's business, and its HOME is not the user's, so neither `~/.npmrc`
+   * nor `~/.gitconfig` (with whatever tokens they hold) is read.
+   */
   childEnv(extra: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
     const cache = join(this.appsDir(), ".cache");
     const env: NodeJS.ProcessEnv = {};
@@ -799,6 +1029,7 @@ export class MarketplaceService implements OnModuleInit {
     };
   }
 
+  /** {@link childEnv}, plus git told to use the descriptor's protocol and nothing else. */
   gitEnv(repo: string): NodeJS.ProcessEnv {
     return this.childEnv({
       GIT_TERMINAL_PROMPT: "0",
@@ -815,6 +1046,10 @@ export class MarketplaceService implements OnModuleInit {
     }
   }
 
+  /**
+   * Remove `<id>@*` build directories except `keep`, and except a URL check's
+   * clone still cloning or waiting for consent (it is not a build yet).
+   */
   async removeBuilds(id: string, keep: string | null): Promise<void> {
     const names = await fs.readdir(this.appsDir()).catch(() => [] as string[]);
     for (const name of names) {
@@ -827,6 +1062,12 @@ export class MarketplaceService implements OnModuleInit {
     }
   }
 
+  /**
+   * At boot: a build directory no row names is what an install interrupted
+   * by a restart left behind. Nothing is in flight yet, so it can go. That
+   * includes a URL check's clone: pending checks live in memory, so none
+   * survives the restart, and this runs only here, before any request.
+   */
   private async sweepStaleBuilds(): Promise<void> {
     const live = new Set(this.rows().map((r) => `${r.id}@${r.build_id}`));
     const names = await fs.readdir(this.appsDir()).catch(() => [] as string[]);
@@ -861,6 +1102,7 @@ async function isFileWithin(realDir: string, rel: string): Promise<boolean> {
   }
 }
 
+/** git with nothing from the repository allowed to run during the fetch. */
 export function gitArgv(...args: string[]): string[] {
   return ["git", "-c", "core.hooksPath=/dev/null", ...args];
 }
@@ -870,6 +1112,7 @@ export function isInside(root: string, path: string): boolean {
   return rel !== "" && !rel.startsWith("..") && !rel.startsWith(sep);
 }
 
+/** True when `path` is a directory that really (through symlinks) is `dir` or inside it. */
 export async function isDirectoryWithin(dir: string, path: string): Promise<boolean> {
   try {
     const realDir = await fs.realpath(dir);
@@ -881,6 +1124,12 @@ export async function isDirectoryWithin(dir: string, path: string): Promise<bool
   }
 }
 
+/**
+ * The real path of the file `segments` name inside `servedRoot`, or a 404:
+ * for an empty or dot segment (dotfiles are never served, and `..` is one),
+ * one holding a separator, a path that climbs out or reaches through a
+ * symlink, or anything that is not a file.
+ */
 export async function resolveServed(servedRoot: string, segments: string[]): Promise<string> {
   if (
     segments.length === 0 ||
@@ -908,6 +1157,10 @@ export async function exists(path: string): Promise<boolean> {
   }
 }
 
+/**
+ * Bytes under `dir`, without following symlinks (a link out of the build is
+ * not served: `servedFile` refuses it). Stops counting once past `cap`.
+ */
 export async function directorySize(dir: string, within: string, cap = MAX_SERVED_BYTES): Promise<number> {
   if (!isInside(within, dir) && dir !== within) return Infinity;
   let total = 0;
@@ -937,6 +1190,12 @@ async function plainFolders(root: string, rel: string): Promise<boolean> {
   return true;
 }
 
+/**
+ * Empties npm's cache `cache` when it holds more than `cap` bytes, and returns the bytes counted (0 when it was kept).
+ * npm never removes a package it fetched, and `npm cache verify` keeps whatever its index names, which is every
+ * version ever fetched, so each update of an app adds the versions it changed for good. The next install fetches what
+ * it needs again. Builds run one at a time, and nothing else uses this cache.
+ */
 export async function trimNpmCache(cache: string, cap = NPM_CACHE_CAP_BYTES): Promise<number> {
   const size = await directorySize(cache, cache, cap).catch(() => 0);
   if (size <= cap) return 0;
@@ -945,6 +1204,11 @@ export async function trimNpmCache(cache: string, cap = NPM_CACHE_CAP_BYTES): Pr
   return size;
 }
 
+/**
+ * Removes every `node_modules` folder in a finished build's directory `dir`, and returns how many. `output` (a real
+ * path) is never touched: the walk does not enter it, and keeps any folder on the way to it. Symlinks are not
+ * followed, `.git` is not entered, and a folder that cannot be removed is left.
+ */
 export async function removeDependencies(dir: string, output: string): Promise<number> {
   let removed = 0;
   const stack = [await fs.realpath(dir)];

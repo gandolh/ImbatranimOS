@@ -12,12 +12,17 @@ function isAlreadyApplied(err: unknown, pattern: RegExp): boolean {
   return pattern.test(err instanceof Error ? err.message : String(err));
 }
 
+/** The newest schema this build knows; a restore refuses anything newer. */
 export const LEDGER_VERSION = 19;
 
 @Injectable()
 export class DbService implements OnModuleInit, OnModuleDestroy {
   db: Database.Database;
 
+  /**
+   * Set when a migration step failed; null while the schema is sound. Read by
+   * the storage guard (every API request 503s) and by `/health`.
+   */
   migrationFailure: string | null = null;
 
   constructor(
@@ -34,25 +39,60 @@ export class DbService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
+  /** Open `DB_PATH` in WAL mode and bring it to the newest schema. */
   private open(): void {
     this.db = new Database(this.config.get("DB_PATH"));
     this.db.pragma("journal_mode = WAL");
     this.migrate();
   }
 
+  /**
+   * Close and reopen `DB_PATH`. A restore that put the previous tree back
+   * calls this: the old connection may point at a file that has
+   * since moved.
+   */
   reopen(): void {
     if (this.db?.open) this.db.close();
     this.open();
   }
 
+  /** Where the database file lives. Backup and restore both need this. */
   path(): string {
     return this.config.get("DB_PATH");
   }
 
+  /**
+   * Write a **consistent** copy of the database to `destPath`.
+   *
+   * The database sits inside the home volume that a backup tars up, and it is in
+   * WAL mode. Copying `db.sqlite` with `tar` while the process is writing gives a
+   * torn file *and* silently omits the `-wal` — the archive would look fine and
+   * restore to a database missing the most recent writes, or refusing to open.
+   *
+   * `VACUUM INTO` is SQLite's own answer: it builds a fresh, checkpointed,
+   * single-file database from a read transaction, so the snapshot is a valid
+   * point-in-time copy with no sidecar files to keep together. The destination
+   * is **bound as a parameter**, not interpolated into the SQL text.
+   */
   snapshotTo(destPath: string): void {
     this.db.prepare("VACUUM INTO ?").run(destPath);
   }
 
+  /**
+   * Swap the live database file for `sourcePath` and reopen (backup and restore's restore).
+   *
+   * Renaming a file out from under an open SQLite connection does **not** switch
+   * the connection to the new file: the descriptor follows the inode, so every
+   * later query would read and write a ghost that no longer has a name. The
+   * connection therefore has to be closed, the file replaced, and a new
+   * connection opened — which is safe for callers because every service reaches
+   * the handle through `this.db.db` at call time rather than capturing it.
+   *
+   * The `-wal`/`-shm` sidecars of the *old* database are removed: they belong to
+   * the file being replaced, and leaving them next to a different database is how
+   * you get a "file is not a database" on the next boot. `migrate()` runs after
+   * reopening so a backup taken by an older image is brought forward.
+   */
   replaceWith(sourcePath: string): void {
     const target = this.path();
     const previous = `${target}.previous`;
@@ -80,12 +120,28 @@ export class DbService implements OnModuleInit, OnModuleDestroy {
     if (hadPrevious) rmSync(previous, { force: true });
   }
 
+  /**
+   * Close the better-sqlite3 handle on shutdown so WAL is checkpointed and the
+   * file descriptor is released. Guarded against a double-close (shutdown hooks
+   * can fire more than once) — better-sqlite3 throws if `close()` is called on
+   * an already-closed handle.
+   */
   onModuleDestroy() {
     if (this.db?.open) {
       this.db.close();
     }
   }
 
+  /**
+   * Create anything missing and repair anything stale.
+   *
+   * Public and **idempotent**: `CREATE TABLE IF NOT EXISTS`, each `ALTER TABLE`
+   * guarded by try/catch, and the position backfill only touching a table that
+   * needs it. Called on boot, and callable again — which is how the migration is
+   * tested without reopening the connection (a `:memory:` database is per
+   * connection, so re-running `onModuleInit` would silently hand back an empty
+   * one).
+   */
   migrate() {
     const steps: { toVersion: number; name: string; run: () => void }[] = [
       { toVersion: 1, name: "baseline", run: () => this.stepBaseline() },
@@ -177,6 +233,14 @@ export class DbService implements OnModuleInit, OnModuleDestroy {
     this.migrationFailure = null;
   }
 
+  /**
+   * A failed migration is STATE, not a crash.
+   *
+   * Throwing out of `onModuleInit` gives a restart-looping container with no
+   * UI — and on the kiosk ISO no host shell to read why, which is the system log's
+   * founding rationale. So boot continues, the flag makes every API request
+   * answer an honest 503, and the reason is recorded where it can be read.
+   */
   private reportMigrationFailure(toVersion: number, name: string, err: unknown): void {
     const code = (err as { code?: string } | undefined)?.code ?? "unknown";
     const message = err instanceof Error ? err.message : String(err);
@@ -195,6 +259,7 @@ export class DbService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
+  /** Step 1 — the baseline schema, plus the recent-files service's recent_files reshape. */
   private stepBaseline() {
     const recentCols = this.db.prepare(`PRAGMA table_info(recent_files)`).all() as { name: string }[];
     if (recentCols.length > 0 && !recentCols.some((c) => c.name === "root")) {
@@ -374,6 +439,7 @@ export class DbService implements OnModuleInit, OnModuleDestroy {
     `);
   }
 
+  /** Step 2 — the sticky-notes work's sticky-note desktop columns. */
   private stepStickyNoteColumns() {
     for (const column of [
       "width INTEGER NOT NULL DEFAULT 200",
@@ -389,6 +455,7 @@ export class DbService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
+  /** Step 3 — the todo dates work's todo columns. */
   private stepTodoColumns() {
     for (const column of [
       "position INTEGER NOT NULL DEFAULT 0",
@@ -404,6 +471,7 @@ export class DbService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
+  /** Step 4 — the bookmarks model's bookmark rename, columns and index. */
   private stepBookmarkShape() {
     try {
       this.db.exec("ALTER TABLE bookmark_links RENAME COLUMN href TO url");
@@ -427,6 +495,7 @@ export class DbService implements OnModuleInit, OnModuleDestroy {
     this.db.exec("CREATE INDEX IF NOT EXISTS idx_bookmark_groups_parent ON bookmark_groups(parent_id)");
   }
 
+  /** Step 5 — TOTP replay protection column. */
   private stepTotpLastStep() {
     // TOTP replay protection (RFC 6238 §5.2): the highest time-step already
     // accepted. A verify is rejected when its step <= this, so a code cannot be
@@ -438,6 +507,29 @@ export class DbService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
+  /**
+   * Step 7 — drop the credential tables from before 2026-09-06.
+   *
+   * Nothing has read `auth_user` or `auth_sessions` since identity moved out
+   * of this app on 2026-09-06, but every install from before it still held the owner's
+   * password hash and TOTP secret there, and every backup (a `VACUUM INTO` of
+   * this file) carried them off the machine. A restored old backup is migrated
+   * by `replaceWith`, so it is scrubbed too. Steps 1 and 5 still create and
+   * alter the tables: the ledger replays history, and rewriting old steps
+   * would make fresh and migrated databases diverge. No catch:
+   * `IF EXISTS` is the whole expected-skip.
+   */
+  /**
+   * Step 8 — the local sign-in's tables (option C).
+   *
+   * New names, not the dropped `auth_user`/`auth_sessions`: those were a
+   * different design (TOTP, argon2) and step 7 removes them on every database
+   * that still has them. `local_owner` is single-row by its CHECK, as the old store was. Sessions
+   * store only a SHA-256 of the cookie's random token, so a database copy (a
+   * backup included) yields no usable cookie. The owner's password hash does
+   * travel in a backup, as it did before 2026-09-06; a restore therefore
+   * revokes every session (`BackupService.installDatabase`).
+   */
   private stepLocalIdentity() {
     this.db.exec(`
       CREATE TABLE IF NOT EXISTS local_owner (
@@ -456,6 +548,7 @@ export class DbService implements OnModuleInit, OnModuleDestroy {
     `);
   }
 
+  /** Step 9 — the Browser's encrypted cookie jar. One row: one machine, one profile. */
   private stepBrowserProfile() {
     this.db.exec(`
       CREATE TABLE IF NOT EXISTS browser_profile (
@@ -466,6 +559,10 @@ export class DbService implements OnModuleInit, OnModuleDestroy {
     `);
   }
 
+  /**
+   * Step 10 — installed marketplace apps: which build of each is
+   * live. The builds themselves are directories beside the database.
+   */
   private stepMarketplaceApps() {
     this.db.exec(`
       CREATE TABLE IF NOT EXISTS marketplace_apps (
@@ -479,6 +576,13 @@ export class DbService implements OnModuleInit, OnModuleDestroy {
     `);
   }
 
+  /**
+   * Step 11 — apps installed from a URL. `runtime` says how the
+   * desktop runs an app: every row before this one is a catalog app, so the
+   * default keeps it native. `sandboxed` was a prebuilt app from a URL; that
+   * path is retired, and such a row is only listed for its uninstall. A URL app has no descriptor to read again, so
+   * its resolved source and its manifest are stored with it, as JSON.
+   */
   private stepMarketplaceUrlApps() {
     for (const column of ["runtime TEXT NOT NULL DEFAULT 'native'", "source TEXT", "manifest TEXT"]) {
       try {
@@ -489,6 +593,13 @@ export class DbService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
+  /**
+   * Step 12 — one descriptor, several apps. `entries` is JSON,
+   * app id → that app's module inside the build's output, written when a
+   * version 2 descriptor's build succeeds. Every row before this step, and
+   * every version 1 or URL app's row after it, leaves it null and keeps using
+   * `entry`.
+   */
   private stepMarketplaceEntries() {
     try {
       this.db.exec("ALTER TABLE marketplace_apps ADD COLUMN entries TEXT");
@@ -497,6 +608,15 @@ export class DbService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
+  /**
+   * Step 13 — the owner and Unix mode of a path in the apps' data area. The
+   * container has one Linux user, so app identities can't be Linux owners:
+   * the OS keeps them here and checks them in its own file API. A path with
+   * no row belongs to the user, as everything in home did before this step,
+   * so a database migrating to it needs no backfill. `owner` is an app id, or
+   * NULL for the user; `mode` holds the permission bits plus setuid, setgid
+   * and sticky (0 to 0o7777).
+   */
   private stepFileModes() {
     this.db.exec(`
       CREATE TABLE IF NOT EXISTS file_modes (
@@ -509,6 +629,13 @@ export class DbService implements OnModuleInit, OnModuleDestroy {
     `);
   }
 
+  /**
+   * Step 14 — the files and folders each running copy of an app was given
+   * (a file opened with it, or one picked in the OS's dialog). Keyed by the
+   * copy's instance id (its window's id) and the absolute path; `kind` says
+   * whether the grant is one file or a folder and what is under it. Kept on
+   * disk so an open window keeps its file across a backend restart.
+   */
   private stepFileGrants() {
     this.db.exec(`
       CREATE TABLE IF NOT EXISTS file_grants (
@@ -524,6 +651,13 @@ export class DbService implements OnModuleInit, OnModuleDestroy {
     `);
   }
 
+  /**
+   * Step 15 — two more kinds of grant: `listing`, an opened file's folder,
+   * given to an app that declares it reads one (listing the folder, reading
+   * the files directly in it), and `read`, a file an app hands on that it
+   * may only read. SQLite can't widen a CHECK in place, so the table is made
+   * again and the grants copied over.
+   */
   private stepFileGrantListing() {
     this.db.exec(`
       CREATE TABLE file_grants_next (
@@ -543,6 +677,12 @@ export class DbService implements OnModuleInit, OnModuleDestroy {
     `);
   }
 
+  /**
+   * Step 19 — one more kind of grant: `assets`, an `assets/` folder beside an
+   * opened file that an app declaring it may add to (make the folder, list
+   * it, read and make new files in it, never write over or remove one). The
+   * table is made again, as in step 15, and the grants copied over.
+   */
   private stepFileGrantAssets() {
     this.db.exec(`
       CREATE TABLE file_grants_next (
@@ -563,6 +703,12 @@ export class DbService implements OnModuleInit, OnModuleDestroy {
     `);
   }
 
+  /**
+   * Step 16 — which app remembered each recent repository, so an app sees
+   * and reopens only its own (a recent repo is a folder the app may give a
+   * window of its own again). Rows from before are Git GUI's, the one app
+   * that records them; null is a repo the user recorded.
+   */
   private stepGitRecentApp() {
     try {
       this.db.exec("ALTER TABLE git_recent_repos ADD COLUMN app_id TEXT");
@@ -572,6 +718,18 @@ export class DbService implements OnModuleInit, OnModuleDestroy {
     this.db.exec("UPDATE git_recent_repos SET app_id = 'git-gui' WHERE app_id IS NULL");
   }
 
+  /**
+   * Step 17 — whether an app's recent file was one it could write when it
+   * recorded it. An app reopening its own recent in a new window gets no
+   * more than that: one it could only read (a file beside one it was opened
+   * with) reopens read only.
+   *
+   * Rows from before start as read only. The table doesn't say who recorded
+   * a row (the user, through Files or Start, or the app itself with its
+   * token, which needed only read), so none can be trusted to have been
+   * writable. Reopening one from Files or Start records it again as the
+   * user's, writable.
+   */
   private stepRecentWritable() {
     try {
       this.db.exec("ALTER TABLE recent_files ADD COLUMN writable INTEGER NOT NULL DEFAULT 0");
@@ -581,6 +739,12 @@ export class DbService implements OnModuleInit, OnModuleDestroy {
     this.db.exec("UPDATE recent_files SET writable = 0");
   }
 
+  /**
+   * Step 18 — whether a recent is a file or a folder. Git GUI's recent
+   * repositories are the app's own recents now, folders it may give a window
+   * of its own again; the file picker leaves them out. Rows from before are
+   * files.
+   */
   private stepRecentKind() {
     try {
       this.db.exec(
@@ -596,12 +760,25 @@ export class DbService implements OnModuleInit, OnModuleDestroy {
     this.db.exec("DROP TABLE IF EXISTS auth_sessions; DROP TABLE IF EXISTS auth_user;");
   }
 
+  /** Step 6 — the one-time repairs. Their recurring causes are fixed in the services. */
   private stepBackfills() {
     this.backfillTodoPositions();
     this.backfillBookmarkPositions();
     this.adoptOrphanedBookmarkLinks();
   }
 
+  /**
+   * Give every todo a unique position, ordered by whatever order it has now.
+   *
+   * The `position` column was added to a live table with `DEFAULT 0`, so every
+   * row that predates it shares position 0 — `ORDER BY position` then falls back
+   * to whatever SQLite feels like, and a drag-to-reorder writes 1..N over the top
+   * of ties. This normalises to 1..N by (position, id), so pre-existing todos keep
+   * their insertion order and everything reordered since keeps its order too.
+   *
+   * Runs only when it has something to fix (a zero, or two rows sharing a
+   * position), so a healthy table costs one SELECT at boot.
+   */
   private backfillTodoPositions() {
     const check = this.db
       .prepare(
@@ -624,6 +801,14 @@ export class DbService implements OnModuleInit, OnModuleDestroy {
     })();
   }
 
+  /**
+   * Give bookmark folders and links unique positions within their parent.
+   *
+   * Same shape as {@link backfillTodoPositions} and the same reason — `position`
+   * arrived with `DEFAULT 0` on live tables, so every pre-existing row ties and a
+   * reorder would write over the ties. Numbering is **per parent** here rather
+   * than global, because order only means anything among siblings.
+   */
   private backfillBookmarkPositions() {
     const groups = this.db.prepare("SELECT id, parent_id FROM bookmark_groups ORDER BY position ASC, id ASC").all() as {
       id: number;
@@ -661,6 +846,20 @@ export class DbService implements OnModuleInit, OnModuleDestroy {
     })();
   }
 
+  /**
+   * Delete bookmark links whose folder is gone.
+   *
+   * This repairs the bug the todo dates work handed to the bookmarks model. `bookmark_links.group_id`
+   * declares `ON DELETE CASCADE`, and `deleteGroup` even carried a comment saying
+   * SQLite handled it — but `PRAGMA foreign_keys` is **never enabled on this
+   * connection**, so the constraint was decorative and every folder deletion left
+   * its links behind. They were invisible (the read path buckets links by an
+   * existing folder id) and accumulated forever.
+   *
+   * They are deleted rather than rescued into a "Recovered" folder: the user
+   * confirmed "Delete group and all its links?", so the links were meant to go.
+   * Resurrecting them would be undoing a decision the user already made.
+   */
   private adoptOrphanedBookmarkLinks() {
     this.db.exec(
       `DELETE FROM bookmark_links

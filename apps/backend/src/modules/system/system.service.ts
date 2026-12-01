@@ -9,12 +9,21 @@ import { bytesPerSecond, parseNetDev, toSwapStats, type NetTotals, type SwapStat
 export type CpuStats = {
   percent: number;
   cores: number;
+  /**
+   * Busy percent per core, same order as `os.cpus()`.
+   *
+   * `sampleCpus()` already computed per-core samples and then threw the detail
+   * away by summing them — this exposes what was already being measured. Empty on
+   * the very first poll, which has no baseline to diff against.
+   */
   perCore: number[];
 };
 
+/** 1 / 5 / 15-minute load average, straight from `os.loadavg()`. */
 export type LoadAverage = { one: number; five: number; fifteen: number };
 
 export type NetStats = NetTotals & {
+  /** Bytes/sec since the previous poll; 0 on the first one. */
   rxPerSec: number;
   txPerSec: number;
 };
@@ -34,6 +43,13 @@ export type DiskStats = {
   percent: number;
 };
 
+/**
+ * Everything the Overview shows.
+ *
+ * Fields were ADDED here, never renamed — the tray polls the same endpoint and a
+ * rename would break it silently (`/api/system/stats` stays backward-compatible,
+ * per the system monitor work's regression surface).
+ */
 export type SystemStats = {
   cpu: CpuStats;
   memory: MemoryStats;
@@ -48,6 +64,14 @@ export type ProcessInfo = {
   pid: number;
   uid: number;
   name: string;
+  /**
+   * Busy percent since the previous poll, or **null when there is no baseline yet**.
+   *
+   * Nullable rather than 0 because the two are different facts and the UI must not
+   * conflate them: on the very first poll nothing is known about any process's CPU
+   * use, and printing a confident `0.0` for a busy process is a lie that
+   * self-corrects 1.5s later — long enough for the user to read it.
+   */
   cpuPercent: number | null;
   memPercent: number;
   memBytes: number;
@@ -60,6 +84,15 @@ export type AboutInfo = {
   arch: string;
   uptimeSeconds: number;
   imageVersion: string;
+  /**
+   * The pid of this backend process.
+   *
+   * Exposed so System Monitor can warn before you kill the process serving the
+   * desktop. The kill is uid-scoped, but the backend runs as that same uid — so
+   * "you are allowed to" and "you meant to" are different questions, and only the
+   * client can ask the second one. Not a secret: any process listing inside the
+   * container shows it, and the caller is already authenticated.
+   */
   serverPid: number;
 };
 
@@ -73,6 +106,17 @@ const PAGE_SIZE_BYTES = 4096;
 
 const MIN_CPU_WINDOW_MS = 400;
 
+/**
+ * Parses one /proc/<pid>/stat line.
+ *
+ * The comm field is the raw executable name: it is arbitrary, may contain
+ * spaces, and may contain parentheses (`(sd-pam)`), so the only safe split is
+ * on the LAST ')' — tokenising the whole line shifts every later field for
+ * any process with a space in its name.
+ *
+ * Exported for unit tests; the /proc walk itself is environment-dependent but
+ * this parser is pure.
+ */
 export function parseProcStat(raw: string): { pid: number; comm: string; jiffies: number; rssPages: number } | null {
   const open = raw.indexOf("(");
   const close = raw.lastIndexOf(")");
@@ -105,6 +149,10 @@ const PROCESSES_PER_TURN = 256;
 export class SystemService {
   private readonly logger = new Logger(SystemService.name);
 
+  /**
+   * Optional so the existing specs, which construct this directly, keep working
+   * without a logger — reporting system stats must not depend on auditing.
+   */
   constructor(@Optional() private readonly logs?: LogService) {}
 
   private lastCpuSample: CpuSample[] | null = null;
@@ -113,6 +161,7 @@ export class SystemService {
 
   private lastProcSample: ProcSample | null = null;
 
+  /** Previous cumulative network counters, for the per-second rate. */
   private lastNetSample: { at: number; totals: NetTotals } | null = null;
   private lastNetRate = { rxPerSec: 0, txPerSec: 0 };
 
@@ -140,6 +189,15 @@ export class SystemService {
     return { one: round(one), five: round(five), fifteen: round(fifteen) };
   }
 
+  /**
+   * Cumulative network counters plus a per-second rate.
+   *
+   * The baseline-age guard mirrors the CPU delta's: the sample is shared by every
+   * caller, so a second poll arriving milliseconds after the first (two System
+   * Monitor windows, or the tray racing the app) would divide a tiny byte delta by a
+   * near-zero window and report an absurd rate. Below the threshold the last
+   * computed rate is reused and the baseline is left in place.
+   */
   private async getNetStats(): Promise<NetStats> {
     let totals: NetTotals = { rxBytes: 0, txBytes: 0 };
     try {
@@ -200,6 +258,12 @@ export class SystemService {
     });
   }
 
+  /**
+   * Memory AND swap from one read.
+   *
+   * Both come out of `/proc/meminfo`, so reading it twice would be two syscalls and
+   * two chances for the halves to disagree about the same instant.
+   */
   private async getMemoryStats(): Promise<{
     memory: MemoryStats;
     swap: SwapStats;
@@ -253,6 +317,21 @@ export class SystemService {
     }
   }
 
+  /**
+   * Reads the process table straight from /proc.
+   *
+   * This used to shell out to `ps -eo pid,ruid,pcpu,pmem,rss,comm
+   * --no-headers`, which is procps syntax. The shipped image is Alpine, whose
+   * `ps` is busybox: it takes short options only (no `--no-headers`), has no
+   * `ruid` or `pmem` column, and has `pcpu` compiled out entirely. So the call
+   * always threw in production, the catch below swallowed it, and System
+   * Monitor showed an empty table while looking merely idle. It worked in
+   * development only because a glibc host has GNU procps.
+   *
+   * Reading /proc has no such split: it is the same interface `ps` itself
+   * reads, it needs no binary in the image, and it is what the rest of this
+   * service already does (see getProcessUid).
+   */
   async getProcesses(): Promise<ProcessInfo[]> {
     try {
       const entries = readdirSync("/proc");
@@ -366,6 +445,7 @@ export class SystemService {
     return Number(match[1]);
   }
 
+  /** `Name:` from /proc/<pid>/status, for a log line a human can read. */
   private async processName(pid: number): Promise<string> {
     try {
       const raw = await fsp.readFile(`/proc/${pid}/status`, "utf8");

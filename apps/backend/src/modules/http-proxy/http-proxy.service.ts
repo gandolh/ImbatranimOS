@@ -41,6 +41,11 @@ const HEADER_NAME_RE = /^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/;
 
 @Injectable()
 export class HttpProxyService {
+  /**
+   * Perform the outbound request on the owner's behalf and return the response
+   * with a base64 body. Every security guardrail is enforced here (and, for
+   * scheme/redirects, re-enforced on each hop).
+   */
   async request(dto: HttpProxyRequestDto): Promise<HttpProxyResponse> {
     const start = Date.now();
 
@@ -119,6 +124,14 @@ export class HttpProxyService {
     }
   }
 
+  /**
+   * Parse `raw` (optionally resolved against `base` for a redirect Location)
+   * and enforce the scheme allowlist. Rejects on:
+   *   - a raw CR/LF in the string (header/URL injection), before parsing;
+   *   - `new URL()` parse failure;
+   *   - any scheme other than http: / https:.
+   * Returns the parsed URL so callers reuse the canonical form.
+   */
   private parseAndValidateUrl(raw: string, base?: URL): URL {
     if (/[\r\n]/.test(raw)) {
       throw new BadRequestException("Illegal control character in URL");
@@ -135,6 +148,13 @@ export class HttpProxyService {
     return url;
   }
 
+  /**
+   * Build the outbound header set from user input only. Drops hop-by-hop and
+   * proxy-* headers, validates names (RFC 7230 token) and rejects CRLF in
+   * values (header smuggling). Crucially it NEVER adds the OS's own session
+   * cookie or Authorization — the only credentials sent are ones the owner
+   * typed themselves (their own curl).
+   */
   private sanitizeHeaders(input?: Record<string, string>): Record<string, string> {
     const out: Record<string, string> = {};
     if (!input) return out;
@@ -157,6 +177,11 @@ export class HttpProxyService {
     return out;
   }
 
+  /**
+   * Stream the response body, stopping once MAX_BODY_BYTES is reached. On
+   * overflow we truncate to exactly the cap, cancel the stream (so we neither
+   * buffer nor download the rest), and flag `truncated`. Returns base64.
+   */
   private async readCappedBody(res: Response): Promise<{ bodyBase64: string; truncated: boolean }> {
     if (!res.body) return { bodyBase64: "", truncated: false };
 
@@ -183,10 +208,12 @@ export class HttpProxyService {
     return { bodyBase64: Buffer.concat(chunks).toString("base64"), truncated };
   }
 
+  /** GET/HEAD carry no body; everything else may. */
   private methodAllowsBody(method: string): boolean {
     return method !== "GET" && method !== "HEAD";
   }
 
+  /** Flatten a fetch Headers object into a plain record for the JSON reply. */
   private headersToRecord(headers: Headers): Record<string, string> {
     const record: Record<string, string> = {};
     headers.forEach((value, key) => {

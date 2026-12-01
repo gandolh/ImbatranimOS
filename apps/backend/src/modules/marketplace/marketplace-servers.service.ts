@@ -6,10 +6,13 @@ import { createServer } from "net";
 
 import { LOG_TAIL_BYTES } from "./run-step";
 
+/** The ports app servers are given, on 127.0.0.1. Never published by the image. */
 export const PORT_FIRST = 41000;
 export const PORT_LAST = 41999;
+/** The most app servers running at once. */
 export const MAX_SERVERS = 4;
 const HEALTH_TIMEOUT_MS = 30_000;
+/** A window's claim on its server lapses unless renewed within this. */
 export const LEASE_MS = 2 * 60_000;
 const SWEEP_MS = 15_000;
 const STOP_GRACE_MS = 5_000;
@@ -29,6 +32,7 @@ export type ServerStatus =
   { state: "stopped" } | { state: "starting" | "up"; port: number } | { state: "crashed"; reason: string };
 
 interface Running {
+  /** The descriptor's id: a suite's apps share its one server. */
   id: string;
   spec: ServerSpec;
   port: number;
@@ -36,7 +40,9 @@ interface Running {
   state: "starting" | "up" | "crashed";
   reason?: string;
   ready: Promise<void>;
+  /** Lease id → expiry. One per open window of any of the descriptor's apps. */
   leases: Map<string, number>;
+  /** Proxied WebSockets open now. */
   sockets: number;
   crashes: number[];
   output: Buffer;
@@ -44,6 +50,24 @@ interface Running {
   restartTimer: NodeJS.Timeout | null;
 }
 
+/**
+ * Runs the servers of service apps: Farm Valley's and Citadel's
+ * simulation servers. Keyed by descriptor id, so a suite's apps run one
+ * server between them, and it counts once against {@link MAX_SERVERS}
+ *.
+ *
+ * This is the "no supervisor daemon" kill-list item, extended and fenced: it
+ * supervises marketplace apps' servers and nothing else. A server runs while
+ * something wants it — an open window holding a lease, or a proxied socket —
+ * and is stopped when nothing has for a sweep. It restarts after a crash with
+ * a growing delay, and gives up after {@link MAX_CRASHES} crashes in
+ * {@link CRASH_WINDOW_MS}, so a broken build does not spin.
+ *
+ * It listens on 127.0.0.1 at a port from a fixed range, passed in the
+ * descriptor's `portEnv`. Nothing outside the backend reaches it: the image
+ * publishes no such port, and the desktop talks to it through the
+ * session-checked proxy.
+ */
 @Injectable()
 export class MarketplaceServers implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(MarketplaceServers.name);
@@ -69,6 +93,7 @@ export class MarketplaceServers implements OnModuleInit, OnModuleDestroy {
     return { state: r.state, port: r.port };
   }
 
+  /** The port of a server that is up, for the proxy. */
   portFor(id: string): number | null {
     const r = this.running.get(id);
     return r && r.state === "up" ? r.port : null;
@@ -78,6 +103,10 @@ export class MarketplaceServers implements OnModuleInit, OnModuleDestroy {
     return this.running.get(id)?.output.toString("utf8") ?? "";
   }
 
+  /**
+   * Claim the app's server for a window: start it if it is not running and
+   * wait until it answers. Renewing passes the lease back.
+   */
   async acquire(id: string, spec: () => ServerSpec, lease?: string): Promise<{ lease: string }> {
     let r = this.running.get(id);
     if (r?.state === "crashed") {
@@ -126,6 +155,7 @@ export class MarketplaceServers implements OnModuleInit, OnModuleDestroy {
     await killGroup(r.child);
   }
 
+  /** Stop every server nothing wants any more. */
   sweep(now = Date.now()): void {
     for (const r of [...this.running.values()]) {
       for (const [lease, expiry] of r.leases) {

@@ -8,12 +8,16 @@ import { AuthenticationError, type Caller } from "../identity/identity.types";
 import { hashPassword, verifyPassword } from "./password";
 import { SignInThrottle } from "./throttle";
 
+/** The session cookie. */
 export const LOCAL_SESSION_COOKIE = "imb_session";
 
+/** A local session lasts 30 days from sign-in; signing out or a restore ends it sooner. */
 export const LOCAL_SESSION_TTL_MS = 30 * 24 * 60 * 60_000;
 
+/** A password shorter than this is refused at setup and on change. */
 export const MIN_PASSWORD_LENGTH = 10;
 
+/** The subject every local session carries. There is one owner, so one subject. */
 export const LOCAL_SUBJECT = "local-owner";
 
 export class SetupRefusedError extends Error {
@@ -27,7 +31,9 @@ export class ThrottledError extends Error {
 }
 
 export interface LocalStatus {
+  /** True once an owner has chosen a password. */
   setUp: boolean;
+  /** True when the first-run claim also needs the operator's SETUP_TOKEN. */
   setupTokenRequired: boolean;
 }
 
@@ -45,6 +51,17 @@ function readCookie(header: string | string[] | undefined, name: string): string
   return undefined;
 }
 
+/**
+ * The single-owner sign-in, the machine's only identity path
+ * since the move off Ward (`decisions-estate-era.md`).
+ *
+ * `authenticate` turns a `Cookie` header into a {@link Caller} or throws
+ * {@link AuthenticationError}. The global guard, `/api/me` and every
+ * WebSocket upgrade call it, so there is no second code path.
+ *
+ * The session's `sid` is a prefix of its token hash, which is stable for the
+ * session and reveals nothing usable.
+ */
 @Injectable()
 export class LocalIdentityService implements OnModuleInit {
   private readonly throttle = new SignInThrottle();
@@ -55,6 +72,7 @@ export class LocalIdentityService implements OnModuleInit {
     private readonly config: ConfigService<Env, true>,
   ) {}
 
+  /** The operator's out-of-band first-run token, from the environment. */
   onModuleInit(): void {
     this.setupToken = this.config.get("SETUP_TOKEN", { infer: true });
   }
@@ -69,6 +87,10 @@ export class LocalIdentityService implements OnModuleInit {
     return { setUp, setupTokenRequired: !setUp && !!this.setupToken };
   }
 
+  /**
+   * Claim the machine: the first owner's name and password. Refused once an
+   * owner exists, and refused without the right `SETUP_TOKEN` when one is set.
+   */
   async setUp(input: { username: string; password: string; setupToken?: string }): Promise<void> {
     if (this.owner()) throw new SetupRefusedError("This machine already has an owner");
     if (this.setupToken) {
@@ -92,6 +114,7 @@ export class LocalIdentityService implements OnModuleInit {
     }
   }
 
+  /** Check the password and open a session. Returns the raw cookie value. */
   async signIn(password: string, clientKey: string, now = Date.now()): Promise<{ token: string; expiresAt: number }> {
     const wait = this.throttle.waitFor(clientKey, now);
     if (wait > 0) throw new ThrottledError(wait);
@@ -110,6 +133,7 @@ export class LocalIdentityService implements OnModuleInit {
     return { token, expiresAt };
   }
 
+  /** Cookie → live session, or `AuthenticationError`. */
   authenticate(cookieHeader: string | string[] | undefined, now = Date.now()): Promise<Caller> {
     try {
       return Promise.resolve(this.resolve(cookieHeader, now));
@@ -139,16 +163,22 @@ export class LocalIdentityService implements OnModuleInit {
     };
   }
 
+  /** End the session this cookie names. Silent when there is none. */
   signOut(cookieHeader: string | string[] | undefined): void {
     const token = readCookie(cookieHeader, LOCAL_SESSION_COOKIE);
     if (!token) return;
     this.dbs.db.prepare("DELETE FROM local_session WHERE token_hash = ?").run(hash(token));
   }
 
+  /** End every local session: after a restore, or a password change elsewhere. */
   revokeAll(): void {
     this.dbs.db.prepare("DELETE FROM local_session").run();
   }
 
+  /**
+   * Change the owner's password. Every other session ends; the one that asked
+   * keeps going, so changing a password does not throw you out.
+   */
   async changePassword(current: string, next: string, cookieHeader: string | string[] | undefined): Promise<void> {
     const owner = this.owner();
     if (!owner || !(await verifyPassword(current, owner.password_hash))) {

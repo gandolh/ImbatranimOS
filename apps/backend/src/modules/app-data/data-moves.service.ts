@@ -11,17 +11,64 @@ import type { AppIdentity } from "../app-identity/app-identity.types";
 import { AppDataService } from "./app-data.service";
 import type { DataKind } from "./app-data.paths";
 
+/**
+ * One-time moves of data the OS kept for an app in its own database into the
+ * app's data folder, as JSON files the app reads through `system.data`. Run
+ * at every start; a move whose tables are gone has nothing to do.
+ *
+ * Todo and Bookmarks were built in and kept their rows here. They install
+ * now, as the Accessories group of imbatranim-apps, and their backend
+ * modules are gone:
+ *
+ * - **Todo**: `lists/<id>.json` per list (its name, place and tasks) and
+ *   `unfiled.json` for the tasks filed under none.
+ * - **Bookmarks**: `bookmarks.json`, every folder flat with its `parentId`,
+ *   each with its links.
+ *
+ * Git GUI, built in until it became the Developer group's, kept its recent
+ * repositories in the `git` module's table; they move into its state folder
+ * as `recents.json`, newest first, and each becomes one of its OS recents (a
+ * folder), which is what lets it give a window of its own the repository
+ * again. The `git` module keeps running git, with no list of its own.
+ *
+ * Ids, positions and timestamps are kept as they were, so the apps show the
+ * same order, and a due-date toast already claimed is not claimed again.
+ *
+ * The files are written as the app, owned by it and private, whether or not
+ * it is installed yet: they wait in its folder. Once every file is in place
+ * the tables are dropped in one transaction. A write that fails keeps every
+ * row, says so in Logs, and the move runs again at the next start; a file the
+ * move already wrote is left as it is.
+ *
+ * A planned file the app has written since (the tables outlived an earlier
+ * move, through a crash before the drop or a restored database) means the
+ * app has taken over: the move writes nothing more, since that would bring
+ * back what the owner changed or deleted, and sets the tables aside under
+ * another name (`todos_premove_20261109`), kept and never moved again. Logs
+ * says so once, and the desktop asks the owner at sign-in to download them
+ * or clean them out (`SetAsideService`).
+ */
+
+/**
+ * Where a move reads each of its tables: under its own name for the move, or
+ * a set-aside copy (`todos_premove_20261109`) for the download of the older
+ * data. Null reads the table as empty.
+ */
 export type TableSource = (table: string) => string | null;
 
 const live: TableSource = (table) => table;
 
 type Move = {
   appId: string;
+  /** The app's install group, the descriptor that installs it. */
   group: string;
   name: string;
   tables: readonly string[];
+  /** Which of the app's folders the files go in. */
   kind: DataKind;
+  /** The files to write, by path in the app's folder, and what they hold. */
   files(): { files: Map<string, string>; summary: string } | Promise<{ files: Map<string, string>; summary: string }>;
+  /** Rows the OS keeps itself, written in the transaction that drops the tables. */
   keep?(): void;
 };
 
@@ -72,18 +119,29 @@ export class DataMovesService implements OnApplicationBootstrap {
     await this.run();
   }
 
+  /** The runs so far, chained: a start and restores never interleave. */
   private running: Promise<unknown> = Promise.resolve();
 
+  /**
+   * Every move still to do, one after the other. Never throws. Calls queue,
+   * so a restore during another run, or two restores, wait their turn and see
+   * what the earlier run left.
+   */
   run(): Promise<void> {
     return this.queued(() => this.runOnce());
   }
 
+  /**
+   * Run `work` after every run and piece of work queued before it, so what
+   * reads or drops the set-aside tables never interleaves with a move.
+   */
   queued<T>(work: () => Promise<T>): Promise<T> {
     const next = this.running.then(work, work);
     this.running = next.catch(() => undefined);
     return next;
   }
 
+  /** The apps whose rows move, by name, and the tables each one leaves. */
   movedTables(): { appId: string; name: string; tables: readonly string[] }[] {
     return this.moves().map(({ appId, name, tables }) => ({
       appId,
@@ -92,6 +150,13 @@ export class DataMovesService implements OnApplicationBootstrap {
     }));
   }
 
+  /**
+   * The files `appId`'s move would write, by path in its folder, read from
+   * the tables `from` names instead of the live ones: the same JSON, so the
+   * older data restores by hand by putting the files in place. Unlike the
+   * move, Git GUI's repositories whose folder is gone are kept: this is a full
+   * copy for the owner, not what the app would reopen.
+   */
   async filesFrom(appId: string, from: TableSource): Promise<Map<string, string>> {
     const move = this.moves(from, true).find((m) => m.appId === appId);
     if (!move) return new Map();
@@ -150,6 +215,12 @@ export class DataMovesService implements OnApplicationBootstrap {
     }
   }
 
+  /**
+   * Whether the app's data folder holds `path` with other bytes than the
+   * move's: anything there that isn't a plain file with these bytes. A
+   * missing file doesn't differ; {@link AppDataService.place} checks the
+   * rest when it writes.
+   */
   private async differs(appId: string, kind: DataKind, path: string, content: string): Promise<boolean> {
     const abs = join(this.data.folder(appId, kind), path);
     const stat = await fs.lstat(abs).catch(() => null);
@@ -158,6 +229,7 @@ export class DataMovesService implements OnApplicationBootstrap {
     return !(await fs.readFile(abs)).equals(Buffer.from(content, "utf8"));
   }
 
+  /** Rename the tables out of the move's way, data kept, and say why once. */
   private setAside(move: Move, tables: readonly string[], path: string): void {
     const day = new Date().toISOString().slice(0, 10).replaceAll("-", "");
     const names: string[] = [];
@@ -319,6 +391,7 @@ export class DataMovesService implements OnApplicationBootstrap {
     };
   }
 
+  /** Whether `(root, path)` names a folder in the home or the notes now. */
   private async isFolder(root: string, path: string): Promise<boolean> {
     return this.fileRoots
       .resolveSafe(root, path)
@@ -331,6 +404,10 @@ export class DataMovesService implements OnApplicationBootstrap {
     return this.dbs.db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(name) !== undefined;
   }
 
+  /**
+   * A table's rows, or none when it is already gone. `table` is a name the
+   * OS chose, a move's own or one found in `sqlite_master`, never a request's.
+   */
   private rows<T>(table: string | null, sql: (table: string) => string): T[] {
     if (table === null || !this.hasTable(table)) return [];
     return this.dbs.db.prepare(sql(table)).all() as T[];

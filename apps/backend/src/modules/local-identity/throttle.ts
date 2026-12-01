@@ -1,3 +1,11 @@
+/**
+ * Failed sign-ins, per client address, with exponential backoff.
+ *
+ * Five free attempts, then each further failure doubles the wait from one
+ * second up to fifteen minutes. A success clears the address. In memory on
+ * purpose: a restart forgiving everyone is fine for a single-owner machine,
+ * and it keeps an attacker from filling the database.
+ */
 export class SignInThrottle {
   private readonly failures = new Map<string, { count: number; until: number }>();
 
@@ -6,6 +14,7 @@ export class SignInThrottle {
     private readonly maxWaitMs = 15 * 60_000,
   ) {}
 
+  /** Milliseconds this address must still wait, or 0. */
   waitFor(key: string, now = Date.now()): number {
     const entry = this.failures.get(key);
     return entry ? Math.max(0, entry.until - now) : 0;

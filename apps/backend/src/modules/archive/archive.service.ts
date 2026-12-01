@@ -92,11 +92,21 @@ const STAGED_NAME = /^\.extract-[0-9a-f-]{36}\.part$/;
 
 class PeekDone extends Error {}
 
+/**
+ * The name a lone compressed file unpacks to: its own, without the suffix
+ * (`notes.txt.gz` → `notes.txt`), as gunzip, unxz and bunzip2 name it. Null
+ * when nothing would be left (a file called just `.gz`).
+ */
 export function loneOutputName(archiveName: string): string | null {
   const name = archiveName.replace(LONE_SUFFIX, "");
   return name === "" || name === "." || name === ".." ? null : name;
 }
 
+/**
+ * `name`, then `notes (2).txt`, `notes (3).txt`…: the number goes before the
+ * last extension, as Files numbers a new archive's name. A leading dot is a
+ * hidden file's name, not an extension (`.bashrc (2)`).
+ */
 export function numberedName(name: string, n: number): string {
   if (n === 1) return name;
   const dot = name.lastIndexOf(".");
@@ -125,6 +135,23 @@ async function diskFull<T>(op: () => Promise<T>): Promise<T> {
 const JOB_TTL_MS = 5 * 60 * 1000;
 const MAX_JOBS = 50;
 
+/**
+ * Decode a stored entry name into something the jail can reason about.
+ *
+ * The brief asks for a decision on non-UTF8 names (legacy Windows zips) and for
+ * it to be stated. The decision: **decode as UTF-8, replace invalid sequences,
+ * and tell the user the name was repaired.** Never write a filename the jail
+ * cannot reason about.
+ *
+ * Why not decode CP437 properly when the UTF-8 flag is unset? Because the flag is
+ * frequently wrong in the wild, and a mis-guessed legacy codepage produces a
+ * *different* wrong name with no warning attached. A replacement character is
+ * visibly wrong, which is the honest failure — and `repaired` is surfaced in the
+ * listing so the user knows the extracted name will differ from the original.
+ *
+ * The replacement character is also NUL-free and slash-free, so a repaired name
+ * cannot become a traversal that the raw bytes were not.
+ */
 export function decodeEntryName(bytes: Uint8Array, utf8Flag: boolean): { name: string; repaired: boolean } {
   const strict = new TextDecoder("utf-8", { fatal: true });
   try {
@@ -136,6 +163,7 @@ export function decodeEntryName(bytes: Uint8Array, utf8Flag: boolean): { name: s
   }
 }
 
+/** DOS date/time (as stored in a zip central directory) to an ISO string. */
 export function dosDateToIso(dosDate: number, dosTime: number): string | null {
   if (dosDate === 0) return null;
   const year = 1980 + ((dosDate >> 9) & 0x7f);
@@ -149,6 +177,15 @@ export function dosDateToIso(dosDate: number, dosTime: number): string | null {
   return Number.isNaN(date.getTime()) ? null : date.toISOString();
 }
 
+/**
+ * One line of `tar -tv` output.
+ *
+ * Parsed from the LEFT for the fixed fields and then "everything after the
+ * timestamp" for the name — because column alignment differs between busybox and
+ * GNU tar, and a filename may contain spaces. A line that does not match falls
+ * back to treating the whole thing as a name, which is wrong in a visible way
+ * rather than dropping the entry.
+ */
 export function parseTarListLine(line: string): ArchiveEntry {
   const match = /^([dlbcps-])\S{9}\s+\S+\s+(\d+)\s+(\d{4}-\d{2}-\d{2})\s+(\d{2}:\d{2}(?::\d{2})?)\s+(.*)$/.exec(line);
   if (!match) {
@@ -193,8 +230,29 @@ export class ArchiveService {
 
   constructor(private readonly files: FilesService) {}
 
+  /**
+   * In-flight and recently finished extractions, keyed by an unguessable id.
+   *
+   * In memory on purpose: a job is meaningful only while the process that started
+   * it is alive, and persisting one would invite resuming a half-extraction after
+   * a restart — which is exactly the state the temp-dir-then-move flow exists to
+   * make impossible.
+   */
   private readonly jobs = new Map<string, { job: ArchiveJob; startedAt: number }>();
 
+  /**
+   * Extraction as a polled job.
+   *
+   * **Polling, not a new transport.** A big extract with no feedback is
+   * indistinguishable from a hang, and this module's own timeout and caps mean a
+   * long job can also fail after a long silence. A WebSocket for one feature
+   * would be a second realtime channel to secure and reason about; an id plus a
+   * status endpoint reuses the guard that is already there.
+   *
+   * The job id is a CSPRNG value, not a counter: it is the only thing naming a
+   * result, so it must not be guessable by another request. Jobs are also
+   * per-process and expire, so a stale id cannot resurrect an old result.
+   */
   startExtractJob(root: string, path: string, dest?: string, entries?: string[]): { id: string } {
     const id = randomUUID();
     const job: ArchiveJob = {
@@ -229,6 +287,7 @@ export class ArchiveService {
     return found.job;
   }
 
+  /** Drop finished jobs after a while so the map cannot grow without bound. */
   private sweepJobs(): void {
     const cutoff = Date.now() - JOB_TTL_MS;
     for (const [id, entry] of this.jobs) {
@@ -244,6 +303,19 @@ export class ArchiveService {
     }
   }
 
+  /**
+   * Read what is inside an archive **without extracting it** — the headline of
+   * the archive manager work, and most of what an archive manager is for.
+   *
+   * This reuses the validation that already existed rather than adding a second,
+   * looser path: every declared entry goes through the same {@link resolveEntry}
+   * jail a real extraction would use, and one that fails is reported in `refused`
+   * instead of silently omitted. A listing that quietly dropped the dangerous
+   * entries would be a listing that lies about the file.
+   *
+   * Nothing is written and nothing is inflated for a zip — only the central
+   * directory is parsed.
+   */
   async list(root: string, path: string): Promise<ArchiveListing> {
     const { abs: archiveAbs } = await this.files.resolveSafe(root, path);
     const stat = await this.statFile(archiveAbs);
@@ -296,6 +368,14 @@ export class ArchiveService {
     };
   }
 
+  /**
+   * Parse a zip's central directory into rows. No inflation.
+   *
+   * Also detects encryption (general-purpose bit 0). `fflate` cannot decrypt, and
+   * adding a crypto dependency for legacy ZipCrypto — which is broken anyway — is
+   * not a trade worth making, so an encrypted zip is **declined with a clear
+   * message** rather than failing cryptically halfway through an extract.
+   */
   private async listZip(archiveAbs: string): Promise<{
     entries: ArchiveEntry[];
     encrypted: boolean;
@@ -328,6 +408,13 @@ export class ArchiveService {
     return { entries, encrypted, truncated: declared > total };
   }
 
+  /**
+   * List a tar with `tar -tv`, which gives size and mtime as well as the name.
+   *
+   * Parsed positionally from the right rather than by column offset: busybox and
+   * GNU tar align the columns differently, and a filename can contain spaces —
+   * so the name is everything after the timestamp, not "field 6".
+   */
   private async listTar(
     archiveAbs: string,
     flavour: TarFlavour,
@@ -378,6 +465,21 @@ export class ArchiveService {
     return this.extractTar(root, destVirtual, destAbs, archiveAbs, format, only);
   }
 
+  /**
+   * ZIP, streamed (`zip-reader.ts`). THE JAIL: every entry name is joined to the destination and re-validated
+   * through `resolveSafe` BEFORE a single byte is written. Names are never trusted — `../x`, `/abs/x`, or a name
+   * whose realpath escapes are hard-failed for the whole extraction. Symlink entries are not interpreted: a
+   * "symlink" entry is written as an ordinary file containing the target text, so a zip cannot plant a
+   * traversing symlink at all.
+   *
+   * Zip-bomb guard runs in two layers:
+   *   (1) the central directory, read off disk without inflating, enforces the entry COUNT cap and the
+   *       declared-uncompressed-size caps (absolute and as a ratio of the archive's bytes), so an honest bomb
+   *       (headers report the true huge size) is rejected before any work.
+   *   (2) while each entry streams out, its ACTUAL size and the running total are checked, so a header that lies
+   *       about its size is stopped mid-stream.
+   * The entries go to a staging folder first and are merged in only when all of them came out, as tar's are.
+   */
   private async extractZip(
     root: string,
     destVirtual: string,
@@ -488,6 +590,17 @@ export class ArchiveService {
     }
   }
 
+  /**
+   * TAR / TAR.GZ via the image's real `tar` binary (array args, never a shell).
+   * Defence in depth:
+   *   (a) list members first (`tar -t`); reject absolute names, `..` segments,
+   *       or any name that fails the resolveSafe jail — BEFORE extracting.
+   *   (b) extract into a FRESH jailed temp dir (never `--absolute-names`, always
+   *       `--no-same-owner`).
+   *   (c) walk the extracted tree: reject any symlink whose target escapes the
+   *       temp root — so a symlink-escape entry never reaches the real dest.
+   *   (d) only then move the validated tree into the destination.
+   */
   private async extractTar(
     root: string,
     destVirtual: string,
@@ -516,9 +629,28 @@ export class ArchiveService {
     }
   }
 
+  /**
+   * Steps (a)–(c) of the hardened tar path, stopping **before** anything is moved
+   * into place. Returns the staging directory for the caller to inspect and to
+   * clean up.
+   *
+   * This exists so backup and restore's restore can reuse the guards rather than
+   * re-implement them: restore needs the verified tree in hand so it can swap it
+   * in atomically with a rollback, which `extractTar`'s merge step cannot give it.
+   * Splitting the method is real reuse — a second copy of a traversal check is a
+   * second place for it to rot.
+   *
+   * `maxTotalBytes` overrides the zip-bomb cap. The default 512 MB is right for an
+   * archive a user found somewhere; it is the wrong bound for restoring a whole
+   * home volume, where the honest limit is how much disk is actually free. Only
+   * the *resource* bound moves — traversal, symlink, hardlink, entry-count and
+   * `--no-same-owner` are unchanged.
+   */
   async stageTarExtraction(opts: {
     root: string;
+    /** Jail context the member names are resolved against. */
     destVirtual: string;
+    /** Where to stage, relative to the root. Created fresh; caller removes it. */
     tmpVirtual: string;
     archiveAbs: string;
     flavour: TarFlavour;
@@ -576,6 +708,11 @@ export class ArchiveService {
     }
   }
 
+  /**
+   * Recursively walk `rootAbs` (an already-extracted temp tree). Rejects any
+   * symlink whose realpath escapes `rootAbs`, and enforces the total-bytes cap
+   * against the real on-disk sizes. Returns the total bytes.
+   */
   private async verifyExtractedTree(rootAbs: string, maxTotalBytes = MAX_TOTAL_BYTES()): Promise<number> {
     const realRoot = await fs.realpath(rootAbs);
     let total = 0;
@@ -620,6 +757,16 @@ export class ArchiveService {
     return total;
   }
 
+  /**
+   * Move the staged tree into `toAbs`, file by file. Returns the file count.
+   *
+   * It used to `rm -rf` each top-level destination entry and rename the staged
+   * one into its place, so extracting an archive into a folder that already
+   * held its `project/` deleted every edit and every new file inside it, with
+   * no prompt and no Trash. Now an existing directory is merged
+   * into, a same-path file is replaced by `rename` (atomic), and nothing that
+   * the archive does not contain is touched.
+   */
   private async mergeTree(fromAbs: string, toAbs: string): Promise<number> {
     let files = 0;
     const merge = async (from: string, to: string): Promise<void> => {
@@ -657,6 +804,11 @@ export class ArchiveService {
     return files;
   }
 
+  /**
+   * `wanted`, or the first of `wanted (2)`, `wanted (3)`… that does not exist —
+   * the Trash's naming convention, so a second extraction sits beside the
+   * first instead of on top of it.
+   */
   private async freeDest(root: string, wanted: string): Promise<string> {
     for (let n = 1; ; n++) {
       const candidate = n === 1 ? wanted : `${wanted} (${n})`;
@@ -669,6 +821,21 @@ export class ArchiveService {
     }
   }
 
+  /**
+   * Unpack one `.gz`, `.xz` or `.bz2` file (no tar inside) to one file beside
+   * it, or in `dest`, named without the suffix — `notes.txt.gz` → `notes.txt`,
+   * or `notes (2).txt` when that is taken. The compressed file stays, as
+   * Windows' "Extract" and `gunzip -k` leave it.
+   *
+   * The bytes are decompressed into a fresh hidden staging file in the target
+   * folder (opened `wx`, so not over anything, a symlink included), counted on
+   * the way through: past the size cap the decompressor is stopped and the
+   * staging file removed, so a bomb leaves nothing. Only a complete file is
+   * placed, with a hard link that fails over anything already at the name —
+   * the name is claimed by the link itself, so nothing can take it between a
+   * check and the write. The folder must still be the one checked once the
+   * file is in, or the file is taken back out.
+   */
   private async extractLone(
     root: string,
     path: string,
@@ -730,6 +897,7 @@ export class ArchiveService {
     }
   }
 
+  /** Remove staged files an old crash left in `folder`. A recent one may be in use. */
   private async sweepStaged(folder: string): Promise<void> {
     try {
       for (const name of await fs.readdir(folder)) {
@@ -745,6 +913,12 @@ export class ArchiveService {
     }
   }
 
+  /**
+   * Link `staged` in as `name`, or the first free `numberedName` after it.
+   * `link` fails with EEXIST over anything at the name, a dangling symlink
+   * included, where a rename would replace it; a file system without hard
+   * links gets an exclusive copy instead. Returns the name it took.
+   */
   private async placeNumbered(staged: string, folder: string, name: string): Promise<string> {
     for (let n = 1; n <= MAX_ENTRIES(); n++) {
       const candidate = numberedName(name, n);
@@ -768,6 +942,7 @@ export class ArchiveService {
     throw new ConflictException(`Too many files named like ${name} here`);
   }
 
+  /** The output name for a lone compressed file at `path`, or a 400. */
   private loneName(path: string): string {
     const name = loneOutputName(basename(path));
     if (!name) {
@@ -776,6 +951,15 @@ export class ArchiveService {
     return name;
   }
 
+  /**
+   * Decompress the whole file into `sink`, refusing past the size cap.
+   * Resolves the byte count. The cap is the one on a single archive entry and
+   * on a whole extraction (the smaller of the two), on bytes actually
+   * produced: a gzip's trailer size is modulo 4 GiB and anyone can write it,
+   * and xz and bzip2 need not declare a size at all. The zip path's ratio cap
+   * isn't applied: it bounds a pre-allocation driven by a zip header, which a
+   * stream doesn't make, and honest xz and bzip2 files pass 2000:1.
+   */
   private async decompressInto(archiveAbs: string, kind: LoneFlavour, sink: Writable): Promise<number> {
     const cap = Math.min(MAX_ENTRY_BYTES(), MAX_TOTAL_BYTES());
     let total = 0;
@@ -791,6 +975,10 @@ export class ArchiveService {
     return total;
   }
 
+  /**
+   * The first `bytes` of the decompressed stream, or all of it when shorter.
+   * Stops the decompressor once it has them.
+   */
   private async peekDecompressed(archiveAbs: string, kind: LoneFlavour, bytes: number): Promise<Buffer> {
     const chunks: Buffer[] = [];
     let have = 0;
@@ -814,6 +1002,17 @@ export class ArchiveService {
     return Buffer.concat(chunks).subarray(0, bytes);
   }
 
+  /**
+   * Run `kind`'s decompressor over the file into `through` then `sink`.
+   *
+   * gzip is Node's own zlib (multi-member files included). xz and bzip2 are
+   * the image's busybox `xzcat` and `bzcat` (both applets ship in Alpine's
+   * busybox, checked in the running image), spawned with no shell and no
+   * argv: the file is the child's stdin, so its name is never parsed. A
+   * failure anywhere kills the child and waits for it to exit, so none is
+   * left behind; a child that can't start is a 500 saying so, a non-zero exit
+   * a 400 (the file is damaged), and the module's tar timeout bounds the lot.
+   */
   private async decompress(archiveAbs: string, kind: LoneFlavour, through: Transform, sink: Writable): Promise<void> {
     await this.loneSlot.acquire();
     try {
@@ -882,10 +1081,12 @@ export class ArchiveService {
     }
   }
 
+  /** The program that decompresses `kind` to stdout. A seam for the tests. */
   protected decompressorCommand(kind: Exclude<LoneFlavour, "gz">): string {
     return kind === "xz" ? "xzcat" : "bzcat";
   }
 
+  /** Which compressor wrote this file, from its first bytes; null for none. */
   private async sniffCompression(abs: string): Promise<LoneFlavour | null> {
     const fh = await fs.open(abs, "r");
     const head = Buffer.alloc(6);
@@ -902,6 +1103,19 @@ export class ArchiveService {
     return null;
   }
 
+  /**
+   * Create an archive.
+   *
+   * `ArchiveFormat` is `'zip' | 'targz'` and the DTO pins it with `@IsIn`, so
+   * `.tar.xz` cannot be requested — which is correct rather than an oversight:
+   * Alpine's busybox has **no `xz` applet** (`# CONFIG_XZ is not set`), only
+   * `unxz`/`xzcat`, and busybox tar creates by exec'ing a separate compressor. A
+   * `-cJf` would fail at exec time with a message about `xz` that says nothing
+   * about the real cause. `.tar.bz2` creation *would* work (`CONFIG_BZIP2=y`) but
+   * is not offered either: gzip and zip already cover the cases, and every extra
+   * creatable format is another combination to keep tested for no user gain.
+   * Extraction, where the user has no choice about the format, supports all four.
+   */
   async compress(root: string, paths: string[], dest: string, format: ArchiveFormat): Promise<CompressResult> {
     const { rootDir } = await this.files.resolveSafe(root, "");
     const { abs: destAbs } = await this.files.resolveSafe(root, dest);
@@ -1013,6 +1227,12 @@ export class ArchiveService {
     return { dest: basename(destAbs), entries: members.length, bytes: st.size };
   }
 
+  /**
+   * THE per-entry jail check. Rejects absolute names and any lexical `..`
+   * segment up front (belt-and-suspenders), then joins the (normalised) entry
+   * name to the destination and runs it through `resolveSafe`, which enforces
+   * the lexical + realpath containment jail. Returns the safe absolute path.
+   */
   private async resolveEntry(root: string, destVirtual: string, _destAbs: string, entryName: string): Promise<string> {
     const name = entryName.replace(/\/+$/, "");
     if (name.length === 0) {
@@ -1034,6 +1254,40 @@ export class ArchiveService {
     return abs;
   }
 
+  /**
+   * Which archive this is, and how tar should be told to read it.
+   *
+   * **Verified against the shipped image rather than assumed** — the brief calls
+   * this out as the class of guess that broke `ps` and `git`. Docker pulls are
+   * blocked from this environment, so the check was done the way the media player playlist and codecs work cleared
+   * `--no-same-owner`: from busybox's own source and Alpine's build config
+   * (`aports@3.22-stable main/busybox/busyboxconfig`, cross-checked on 3.21).
+   *
+   * The answer is **asymmetric**, which is exactly why guessing would have been
+   * wrong in one direction or the other:
+   *
+   * | format      | read / list | create |
+   * |-------------|-------------|--------|
+   * | .tar        | yes         | yes    |
+   * | .tar.gz/.tgz| yes         | yes    |
+   * | .tar.bz2    | yes         | yes    |
+   * | .tar.xz     | **yes**     | **no** |
+   *
+   * Reading uses busybox's *built-in* decompressors: `CONFIG_FEATURE_SEAMLESS_GZ`,
+   * `_BZ2`, `_XZ` and `_LZMA` are all `=y`. Creating is different — busybox tar
+   * `vfork`s and `execlp`s a separate compressor applet (`archival/tar.c:573-621`),
+   * and Alpine sets `CONFIG_BZIP2=y`, `CONFIG_GZIP=y`, but
+   * **`# CONFIG_XZ is not set`** (only `unxz`/`xzcat` exist). So `tar -cJf` would
+   * fail to exec `xz`. `.tar.xz` is therefore offered for extraction only, and
+   * {@link compress} refuses to create one with a message that says why.
+   *
+   * A name ending in plain `.gz`, `.xz` or `.bz2` is read by content: its
+   * first bytes say which compressor wrote it (`1f 8b`, `fd 37 7a 58 5a 00`,
+   * `BZh`), and the first 512 decompressed bytes whether a tar is inside
+   * (`ustar` at offset 257). A tar inside is a tarball like any `.tar.gz`;
+   * anything else is one compressed file ({@link extractLone}). The zip and
+   * tar suffixes above are taken as they always were.
+   */
   private async detectFormat(path: string, archiveAbs: string): Promise<TarFlavour | "zip" | LoneFlavour> {
     const bySuffix = this.formatBySuffix(path);
     if (bySuffix) return bySuffix;
@@ -1051,6 +1305,7 @@ export class ArchiveService {
     return tar ? TAR_OF[kind] : kind;
   }
 
+  /** The zip and tar formats, by name alone; null for any other name. */
   private formatBySuffix(path: string): TarFlavour | "zip" | null {
     const lower = path.toLowerCase();
     if (lower.endsWith(".zip")) return "zip";
@@ -1063,6 +1318,14 @@ export class ArchiveService {
     return null;
   }
 
+  /**
+   * The single-letter tar flag for a flavour.
+   *
+   * `-a` (autodetect by extension) is deliberately NOT used even though busybox
+   * has `FEATURE_TAR_AUTODETECT=y`: being explicit means the argv says exactly
+   * what will happen, and a future image without autodetect cannot change the
+   * meaning of a call silently.
+   */
   private tarFlag(flavour: TarFlavour): string {
     switch (flavour) {
       case "targz":

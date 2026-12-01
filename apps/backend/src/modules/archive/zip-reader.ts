@@ -2,21 +2,31 @@ import { createReadStream, promises as fs } from "fs";
 import { PassThrough, type Readable } from "stream";
 import { createInflateRaw } from "zlib";
 
+/** One entry of a zip's central directory, as extraction needs it. */
 export interface ZipEntry {
+  /** Decoded as fflate decodes it: UTF-8 when the entry says so (flag bit 11), latin1 otherwise. */
   name: string;
+  /** The name as stored, for a listing that repairs legacy names its own way. */
   nameBytes: Buffer;
   flags: number;
+  /** MS-DOS time and date, as stored. */
   dosTime: number;
   dosDate: number;
   method: number;
   compressedSize: number;
   compressedSizeIsZip64: boolean;
+  /** As declared; null for a zip64 marker. */
   size: number | null;
   localHeaderOffset: number;
 }
 
 const MAX_DIRECTORY_BYTES = 64 * 1024 * 1024;
 
+/**
+ * Reads a zip's central directory from the file at `path`: the tail (to find the end record) and the directory,
+ * never the entries' data. `maxEntries` bounds the rows read. Throws "Not a valid zip archive" or "Corrupt zip
+ * central directory" as `Error`s for the caller to map.
+ */
 export async function readZipDirectory(
   path: string,
   maxEntries: number,
@@ -77,6 +87,10 @@ export async function readZipDirectory(
   }
 }
 
+/**
+ * The entry's data, inflated (deflate) or as stored, read from the archive at `path` as a stream. Throws
+ * `ZipFormatError` for an encrypted entry, another method, or a broken local header.
+ */
 export async function openZipEntry(path: string, entry: ZipEntry): Promise<Readable> {
   if (entry.flags & 0x1) throw new ZipFormatError("Encrypted zip entries can't be extracted");
   if (entry.method !== 0 && entry.method !== 8) throw new ZipFormatError("Unsupported zip compression method");
@@ -102,4 +116,5 @@ export async function openZipEntry(path: string, entry: ZipEntry): Promise<Reada
   return raw.pipe(inflate);
 }
 
+/** A zip the reader can't take: the caller answers 400. */
 export class ZipFormatError extends Error {}

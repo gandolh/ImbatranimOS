@@ -15,6 +15,11 @@ const execFileAsync = promisify(execFile);
 
 const TAR_TIMEOUT_MS = 60_000;
 
+/**
+ * A table the data moves set aside: a moved table's name, `_premove_`, the
+ * day, and a number from 2 when that name was taken. Only names matching this
+ * are ever read or dropped, and only names found in `sqlite_master`.
+ */
 export const SET_ASIDE_TABLE =
   /^(todos|todo_lists|bookmark_links|bookmark_groups|git_recent_repos)_premove_(\d{8})(?:_(\d+))?$/;
 
@@ -27,18 +32,38 @@ folder. Look in the sibling folders (2026-11-09.1 beside 2026-11-09).
 
 const DOWNLOADED_FILE = join(".imbatranim", "set-aside-downloads.json");
 
+/**
+ * One set: the tables one move set aside together, found by their day and
+ * number. Numbers that differ still pair when each table appears once that
+ * day; when a table appears twice, the numbers keep the sets apart rather
+ * than guess, so such a set can be partial (its todos without their lists).
+ */
 export type SetAsideSet = {
+  /** Its folder in the archive: the ISO day, then `.1`, `.2` for later sets that day. */
   folder: string;
   appId: string;
+  /** The live table's name → the set-aside table's. */
   tables: Record<string, string>;
 };
 
 export type SetAsideStatus = {
+  /** The apps with older data, in the order the moves run. */
   apps: { appId: string; name: string }[];
   sets: SetAsideSet[];
+  /** Whether the sign-in notice asks: a set-aside table not downloaded yet. */
   notice: boolean;
 };
 
+/**
+ * The older data the moves set aside, for the owner to take or drop: a
+ * `.tar.gz` of the files each move would have written from it, laid out like
+ * the data folders under one folder per set (`2026-11-09/todo/lists/3.json`),
+ * or every set-aside table dropped. Until either, the desktop asks at sign-in.
+ *
+ * A download is the owner's pick too: it is recorded in the home's
+ * `.imbatranim/`, which backups carry with the database, and the notice stops
+ * asking about those tables. A table set aside later asks again.
+ */
 @Injectable()
 export class SetAsideService {
   constructor(
@@ -52,6 +77,11 @@ export class SetAsideService {
     return this.moves.queued(() => this.read());
   }
 
+  /**
+   * Write the archive as the user to `path` in `root`, through the file API's
+   * own write (the jail, the atomic rename over a file the Save dialog agreed
+   * to replace). 404 when nothing is set aside.
+   */
   download(root: string, path: string): Promise<{ path: string; files: number }> {
     return this.moves.queued(async () => {
       const { apps, sets } = await this.read();
@@ -98,6 +128,7 @@ export class SetAsideService {
     });
   }
 
+  /** Drop every set-aside table, in one transaction. */
   cleanOut(): Promise<{ dropped: string[] }> {
     return this.moves.queued(async () => {
       const { apps } = await this.read();
@@ -162,6 +193,7 @@ export class SetAsideService {
     };
   }
 
+  /** The set-aside tables in the database now, parsed. */
   private tables(): { name: string; base: string; day: string; n: number }[] {
     if (this.dbs.migrationFailure || !this.dbs.db?.open) return [];
     const rows = this.dbs.db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all() as { name: string }[];
@@ -216,6 +248,7 @@ export class SetAsideService {
   }
 }
 
+/** "Todo", "Todo and Bookmarks", "Todo, Bookmarks and Git GUI". */
 export function names(apps: readonly { name: string }[]): string {
   const all = apps.map((a) => a.name);
   if (all.length <= 1) return all.join("");

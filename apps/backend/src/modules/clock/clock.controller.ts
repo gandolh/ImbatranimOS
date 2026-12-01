@@ -2,6 +2,10 @@ import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, ParseIntPip
 import { ClockService } from "./clock.service";
 import { CreateAlarmDto, CreateWorldClockDto, ImportClockStateDto, UpdateAlarmDto } from "./dto/clock.dto";
 
+/**
+ * Clock's persisted state. Session-guarded like every other route — the global
+ * `SessionGuard` covers this controller, and nothing here is `@Public()`.
+ */
 @Controller("clock")
 export class ClockController {
   constructor(private readonly clock: ClockService) {}
@@ -45,6 +49,11 @@ export class ClockController {
     this.clock.removeAlarm(id);
   }
 
+  /**
+   * One-time hand-over of a browser's old `localStorage` state. Idempotent by
+   * construction (the service refuses to import into a non-empty table), so the
+   * client may call it whenever it still finds a legacy key.
+   */
   @Post("import")
   importState(@Body() dto: ImportClockStateDto) {
     return this.clock.importState(dto);

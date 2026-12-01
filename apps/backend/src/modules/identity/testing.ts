@@ -12,8 +12,15 @@ import { AuthenticationError, type Caller } from "./identity.types";
 
 const TEST_TOKEN = "test-session";
 
+/** The cookie every fixture below signs in with. */
 export const TEST_COOKIE = `${LOCAL_SESSION_COOKIE}=${TEST_TOKEN}`;
 
+/**
+ * A `LocalIdentityService` a test drives, mapping a cookie value to a session.
+ *
+ * Extends the real class so it satisfies the container and the guard's
+ * constructor without a cast at every call site.
+ */
 @Injectable()
 export class FakeIdentityService extends LocalIdentityService {
   private readonly sessions = new Map<string, Caller>();
@@ -23,6 +30,7 @@ export class FakeIdentityService extends LocalIdentityService {
     this.signInAs(TEST_TOKEN, "subject_test");
   }
 
+  /** Overridden: there is no environment to read. */
   override onModuleInit(): void {}
 
   signInAs(token: string, subject: string): void {
@@ -33,6 +41,7 @@ export class FakeIdentityService extends LocalIdentityService {
     });
   }
 
+  /** Forget a session, so the next request is unauthenticated. */
   forget(token: string = TEST_TOKEN): void {
     this.sessions.delete(token);
   }
@@ -53,6 +62,12 @@ export class FakeIdentityService extends LocalIdentityService {
   }
 }
 
+/**
+ * The identity half of a test's `imports`. `@Global`, matching
+ * `IdentityModule`, so a partial module graph still resolves the service
+ * wherever a gateway injects it. The real app-identity guard runs after the
+ * session guard, as in `IdentityModule`.
+ */
 @Global()
 @Module({
   providers: [
@@ -65,6 +80,10 @@ export class FakeIdentityService extends LocalIdentityService {
 })
 export class IdentityTestModule {}
 
+/**
+ * Build a DbService backed by a fresh in-memory SQLite DB, running the real
+ * migrations. Test-only.
+ */
 export function makeTestDb(): DbService {
   const config = {
     get: (key: string) => (key === "DB_PATH" ? ":memory:" : undefined),
@@ -74,6 +93,7 @@ export function makeTestDb(): DbService {
   return db;
 }
 
+/** The real sign-in over `db`, with no SETUP_TOKEN. Test-only. */
 export function makeLocalIdentity(db: DbService): LocalIdentityService {
   const config = {
     get: () => undefined,

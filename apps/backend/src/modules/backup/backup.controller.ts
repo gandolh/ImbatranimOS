@@ -24,16 +24,39 @@ import { RestoreApplyDto } from "./dto/backup.dto";
 
 const MAX_BACKUP_UPLOAD_BYTES = Number(process.env.BACKUP_MAX_UPLOAD_BYTES) || 4 * 1024 * 1024 * 1024;
 
+/**
+ * Back up and restore the home volume.
+ *
+ * Every route is authenticated by the global `SessionGuard`; none carries
+ * `@Public()`. This is the most security-sensitive controller in the OS — the
+ * download is the whole machine in one file — so it is worth writing down why
+ * there is no second sign-in prompt on it: the archive contains nothing the
+ * session cannot already read. `db.sqlite` sits inside the home volume and is
+ * already reachable through `/api/files`. The only credential in it is the
+ * owner's scrypt hash, and the session table stores only hashes of cookies, so
+ * a copy yields no usable session. A re-prompt here would be theatre. Restore is different, and does require a typed
+ * confirmation, because it is destructive rather than merely revealing.
+ *
+ * Settings' own (it acts as the user): an app's call is refused, since the
+ * download holds every file and restore replaces them.
+ */
 @Controller("backup")
 @UseGuards(UserOnlyGuard)
 export class BackupController {
   constructor(private readonly backup: BackupService) {}
 
+  /** GET /api/backup/info → sizes and exclusions, before committing to a download */
   @Get("info")
   info() {
     return this.backup.info();
   }
 
+  /**
+   * GET /api/backup → streams `imbatranim-home-YYYY-MM-DD.tar.gz`.
+   *
+   * Chunked, with no `Content-Length`: the size is not known until tar has
+   * finished, and buffering the archive to learn it would defeat the point.
+   */
   @Get()
   async download(@Res() res: Response): Promise<void> {
     const backup = await this.backup.openBackupStream();
@@ -51,6 +74,13 @@ export class BackupController {
     }
   }
 
+  /**
+   * POST /api/backup/restore/inspect (multipart `file`) → what a restore would do.
+   *
+   * Two steps rather than one so the manifest, the date and the list of things
+   * that would be replaced can be shown *before* the user commits — and so the
+   * archive is uploaded once, not twice.
+   */
   @Post("restore/inspect")
   @UseFilters(MulterExceptionFilter)
   @UseInterceptors(
@@ -64,6 +94,7 @@ export class BackupController {
     return this.backup.inspect(file.path);
   }
 
+  /** POST /api/backup/restore/apply { id, confirm: 'RESTORE' } → what was restored */
   @Post("restore/apply")
   @HttpCode(HttpStatus.OK)
   async apply(@Body() dto: RestoreApplyDto) {

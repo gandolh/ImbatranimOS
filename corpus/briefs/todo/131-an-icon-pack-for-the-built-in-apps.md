@@ -1,0 +1,210 @@
+# Brief 131: The built-in apps get an icon pack in the theme's colours, each app its own colour and shape
+
+**Depends on:** nothing. **Runs after:** brief 128, since all of them change the desktop icon.
+**Before you start:** run `brief-board guide` ([CLAUDE.md](../../CLAUDE.md)).
+**Builder:** Opus: the first look of a set of icons, with owner runs and an approval stop.
+
+Filed 2026-12-02. The worked example for owner-run art tools is presentation-sites' brief 24 (subcort's step pictures)
+and that repo's `corpus/wiki/research-art-tools.md`. game-engine's brief 13 found that sprite-gen's `pixel-draw` beat an
+agent at a 16 px icon.
+
+## Context
+
+The owner, 2026-12-02: "Also can we use sprite-gen to design better icons? The svgs looks good, but they feel they look
+like the same by having the same colors and it is kind of hard to distinguish. Of course, the produced sprites needs to
+be in the theme and it should still look like an icon-pack for the default apps."
+
+What the code does today:
+
+- **Every built-in app's icon is a lucide line glyph.** Each add-on's manifest names one in `icon:`, and Settings' is in
+  [manifest.ts](../../../apps/core/src/manifest.ts):
+
+  | App | Glyph | App | Glyph |
+  |---|---|---|---|
+  | Browser | Globe | Calculator | Calculator |
+  | Calendar | Calendar | Clock | Clock |
+  | Code Editor | Code2 | Diff | FileDiff |
+  | File Manager | FolderOpen | Image Viewer | Image |
+  | Logs | ScrollText | Media Player | PlayCircle |
+  | Notepad | FileText | Paint | Palette |
+  | Terminal | SquareTerminal | Snipping Tool | Scissors |
+  | Sticky Notes | StickyNote | System Monitor | Activity |
+  | Settings | Settings | | |
+
+  Notepad's FileText is also the glyph the catalog's Docs uses.
+- **They are all one colour, the theme's primary.** [DesktopIcon.tsx](../../../apps/core/src/shared/components/desktop/DesktopIcon.tsx)
+  draws the glyph at 20 px in `text-primary` on a raised 40 px tile, with `text-on-surface` in Classic.
+- **One icon is drawn at seven sizes:**
+  - 12 and 13 px in Settings' lists;
+  - 14 px in a window's title bar (Apricot);
+  - 15 px in Appearance and the marketplace;
+  - 16 px in Start's rows and on the taskbar's task buttons (20 on a phone);
+  - 20 px on the desktop tile;
+  - 22 px on Start's 52 px pin tiles.
+
+  The taskbar and the title bar tint it too, `text-primary` when focused.
+- **The theme's colours** are the tokens in [index.css](../../../apps/core/src/index.css), one block per theme and mode.
+  Apricot's five accents (Apricot, Rose, Butter, Sage, Sky), each a pastel with a deep shade, and Classic's four
+  (Crimson, Cobalt, Emerald, Signal Orange) are in
+  [appearanceStore.ts](../../../apps/core/src/shared/store/appearanceStore.ts). The owner picks one accent, which
+  colours the primary.
+- **Two kinds of app are out of scope.** Linux apps show their own icons from their desktop entries. The catalog's apps
+  (Docs, Sheets, Slides and the rest) name a lucide icon in their descriptors in imbatranim-apps.
+- **An approved ruling stands in the way.** The controller's ruling 2 on the 2026-11-13 redesign said "the built OS keeps
+  the icons it shows today" (`design/estate-redesign/critiques/imbatranimOS-controller.md`). The owner's ask of
+  2026-12-02 overrides it.
+
+## Decisions
+
+All settled. None of them is open.
+
+- **Pixel art doesn't fit, so sprite-gen designs and SVG ships.** A pixel grid is crisp only at whole multiples of its
+  size, and these icons are drawn at 12, 13, 14, 15, 16, 20 and 22 px, on screens at DPR 1 to 2.625. A 32 px sprite at
+  20 px is a smear. Apricot is rounded and soft, and Classic is flat lines; pixel steps belong to neither. So:
+  - sprite-gen's `pixel-draw` runs as the design study: each app's object, silhouette and colours;
+  - the builder redraws every chosen design as an SVG on a 24-unit grid.
+
+  Controller's call (owner may overrule). Alternative: ship the pixel icons at whole multiples only, with every icon
+  site resized to 16, 32 or 48 px.
+- **It reads as one icon pack:**
+  - the same 24-unit grid and 2-unit margin;
+  - one object per app, seen from the front;
+  - two or three flat tones per part, light from the top left;
+  - soft rounded corners and no outline;
+  - no text or letters, no gradients;
+  - each icon must still read at 12 px.
+- **Each app gets its own colour and shape.** The hues come from Apricot's five accents plus ink and paper. No two
+  apps share both a hue and a silhouette. The first assignment is in the commands below. The builder may swap a hue when
+  the full sheet shows two neighbours too alike, and the outcome lists any swap.
+- **The colours are theme tokens, so the pack follows the theme.** The SVGs fill with `var(--k-icon-…)`, defined in
+  each theme-and-mode block of `index.css`:
+  - Apricot light takes the five pastels with their deep shades, paper (`surface-bright`) and ink (`on-surface`);
+  - Apricot dark tunes them to read on a dark tile;
+  - Classic draws the same shapes in its four fills plus greys.
+
+  Controller's call (owner may overrule): Classic gets colour too. Alternative: Classic keeps one ink.
+
+  The icons don't follow the accent the owner picks, so they stay apart whichever accent is on.
+- **The tiles stay.** The desktop tile stays the raised white tile approved on 2026-11-13, and Start's pin tile stays
+  too. The tiles, the taskbar and the title bar stop tinting the glyph; a focused task and a selected icon keep their
+  accent container, edge or underline. Controller's call (owner may
+  overrule): the colour goes in the drawing on today's tile. Alternative: the tile itself takes the app's pastel, as on
+  a phone's home screen.
+- **The pack lives in the kit,** `packages/ui/src/appIcons/`, with one component per app. Each takes `AppConfig.icon`'s
+  props (`size`, `className`) and ignores `strokeWidth`. The add-ons and core import them, and each manifest's `icon:`
+  points at its own. The exports are additive, so `SHARED_KIT_VERSION` stays 1. Each icon is 1.5 KB or less.
+- **The art folder is `design/icon-pack/`,** already outside Prettier and the deploy mirror. It holds the run folders,
+  the sheets and a README with the versions (sprite-gen 4.3.0), the commands, which candidate each icon came from and
+  every change made in the redraw. sprite-gen's `report.json` writes the checkout path into `out_dir`, so that becomes
+  relative, as game-engine did.
+- **The records follow the change:**
+  - a dated revisit in [decisions-themes.md](../../wiki/decisions-themes.md) (each app has its own colours, and the 2026-11-13
+    ruling 2 is overridden);
+  - a line under ruling 2 in the critique file that points to this brief;
+  - a pointer in [ui-desktop-layer.md](../../wiki/ui-desktop-layer.md).
+
+## Owner steps first
+
+The runs cost the owner's subscription. Note how long they take; the outcome records it. From the repo root, with
+sprite-gen 4.3.0's virtualenv active (it lives in your tools folder, `sprite-gen/.venv`). Looking at the drawings is
+fine.
+
+**Batch 1: four icons, for the look approval.**
+
+```bash
+mkdir -p design/icon-pack && cd design/icon-pack
+P='#f2a97e,#a04b23,#eea6b5,#b23656,#f3d27a,#7f5f1b,#a9c9a4,#4e6c48,#a7c7e7,#376891,#fffdf9,#f4e6d7,#9a7a64,#33241b'
+S="a flat desktop app icon from one icon pack: one bold, simple object seen from the front, two or three flat tones per part, light from the top left, soft rounded corners, no outline, no text or letters, no gradient, centred with a 2 px margin; it must read at 16 px"
+run() { sprite-gen pixel-draw --out-dir "pixel-draw/$1" --kind icon --size 32 --palette "$P" --style "$S" --candidates 2 --subject "$2"; }
+run file-manager "File Manager: an open apricot folder with a cream sheet of paper peeking out of it"
+run terminal "Terminal: a dark ink rounded screen with a short apricot prompt chevron and a cream cursor bar"
+run notepad "Notepad: a cream notepad page with a sky spiral binding along the top and three short ink lines"
+run logs "Logs: a sky-blue scroll, unrolled, with rows of short ink dashes like log lines"
+```
+
+**Batch 2: the other thirteen, after the look is approved.** A new shell needs the same set-up lines first.
+
+```bash
+cd design/icon-pack
+P='#f2a97e,#a04b23,#eea6b5,#b23656,#f3d27a,#7f5f1b,#a9c9a4,#4e6c48,#a7c7e7,#376891,#fffdf9,#f4e6d7,#9a7a64,#33241b'
+S="a flat desktop app icon from one icon pack: one bold, simple object seen from the front, two or three flat tones per part, light from the top left, soft rounded corners, no outline, no text or letters, no gradient, centred with a 2 px margin; it must read at 16 px"
+run() { sprite-gen pixel-draw --out-dir "pixel-draw/$1" --kind icon --size 32 --palette "$P" --style "$S" --candidates 2 --subject "$2"; }
+run browser "Browser: a sky-blue globe with sage continents"
+run calculator "Calculator: a sage calculator with a cream display and a grid of round keys, one key apricot"
+run calendar "Calendar: a cream calendar page with a rose header band, two binder rings and a grid of dots"
+run clock "Clock: a round butter clock face with an ink rim and two hands at ten past ten"
+run code-editor "Code Editor: a pair of sky-blue angle brackets around a rose slash"
+run diff "Diff: two overlapping sheets, the front one with a sage plus, the back one with a rose minus"
+run image-viewer "Image Viewer: a framed picture of sage hills under a butter sun, in a sky frame"
+run media-player "Media Player: a round rose button with a cream play triangle"
+run paint "Paint: an apricot painter's palette with four colour dots and a thumb hole"
+run snipping-tool "Snipping Tool: open rose scissors over a dashed selection rectangle"
+run sticky-notes "Sticky Notes: two butter sticky notes stacked at an angle, the top one with a folded corner"
+run system-monitor "System Monitor: a sage panel with a rising sky line graph"
+run settings "Settings: a warm grey gear with a cream centre"
+```
+
+## Files you OWN
+
+- `design/icon-pack/` (new): the run folders, the sheets, the README
+- `packages/ui/src/appIcons/` (new) and its exports, with tests
+- Each add-on's `src/index.ts` (the `icon:` line only); [manifest.ts](../../../apps/core/src/manifest.ts) (Settings' icon)
+- [index.css](../../../apps/core/src/index.css) (the `--k-icon-…` tokens), [contrast.test.ts](../../../apps/core/src/contrast.test.ts)
+- [DesktopIcon.tsx](../../../apps/core/src/shared/components/desktop/DesktopIcon.tsx),
+  [StartMenu.tsx](../../../apps/core/src/shared/components/taskbar/StartMenu.tsx),
+  [Taskbar.tsx](../../../apps/core/src/shared/components/taskbar/Taskbar.tsx) and
+  [Window.tsx](../../../apps/core/src/shared/components/window/Window.tsx) (the glyph tint only)
+- `design/estate-redesign/critiques/imbatranimOS-controller.md` (one line under ruling 2)
+- Corpus: [decisions-themes.md](../../wiki/decisions-themes.md), [ui-desktop-layer.md](../../wiki/ui-desktop-layer.md),
+  [status.md](../../wiki/status.md), [log.md](../../log.md)
+
+## Files you must NOT touch
+
+- The Linux apps' icons, the marketplace's named icons (`marketplace.tsx`'s `ICONS`), imbatranim-apps, the sprite-gen
+  install.
+
+## Steps
+
+1. **Today's sheet.** Draw the 17 glyphs at every size above, in all four looks. This is the "before".
+2. **Batch 1.** Take sprite-gen's pick for each of the four apps. Redraw each as an SVG component in the tokens, with
+   the tokens for all four looks.
+3. **The study sheet.** It shows:
+   - the pixel originals at 1x and 4x;
+   - the four SVGs at 12, 14, 16, 20 (on the desktop tile) and 22 px (on Start's tile), in all four looks;
+   - today's glyphs beside them.
+
+   Add desktop shots with the four in place, at 1280x800 Apricot light and 390x844 Apricot dark. **Stop and report.**
+   The owner approves the look before batch 2 runs. Adjust until it is approved.
+4. **Batch 2.** The other thirteen the same way. Then the full sheet of all 17 together, checked for two neighbours too
+   alike.
+5. **Wire the pack in.** Point every manifest at its icon and remove the tint on the tiles. Extend the contrast test:
+   each icon's main shape is at 3:1 or more against its tile in all four looks.
+6. **Record.** Write the README, the decisions revisit, the critique line, the wiki pointer and the outcome. The
+   outcome includes the owner's minutes, the bytes the pack adds to the kit's chunk and any hue swaps.
+7. **After shots.** The desktop, Start and the taskbar, at 1280x800 Apricot light and 390x844 Apricot dark, plus one
+   Classic dark desktop.
+
+## Acceptance
+
+- [ ] The owner approved the first four icons' look before batch 2.
+- [ ] All 17 built-in apps draw their pack icon everywhere an app icon is drawn, and no built-in manifest names a lucide
+      glyph.
+- [ ] No two apps share both a hue and a silhouette, as checked on the full sheet; each icon reads at 12 px.
+- [ ] The icons recolour with the theme and mode, not with the accent; the contrast test covers them in all four looks.
+- [ ] `design/icon-pack/` holds the run folders with no absolute path, the sheets and the README.
+- [ ] `npm run check` exits 0; `bash corpus/lint.sh` passes; `SHARED_KIT_VERSION` stays 1, and the outcome names the
+      kit commit imbatranim-apps should sync to.
+
+## Owner steps
+
+- The two batches above: batch 1 before the build, batch 2 after the look approval.
+- Approve the look of the first four (step 3).
+- `node cli.ts imbatranim-os server` from vps-deploy; `kit:sync` in imbatranim-apps when convenient.
+
+## Owner decisions
+
+- Asked 2026-12-02 (owner): "can we use sprite-gen to design better icons? ... the produced sprites needs to be in the
+  theme and it should still look like an icon-pack for the default apps." The controller's calls listed for the owner:
+  - sprite-gen for the design study, with SVG shipped;
+  - Classic gets colour too;
+  - the colour goes in the drawing on today's white tile.

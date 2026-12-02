@@ -6631,3 +6631,33 @@ The owner asked for the look as well as the words. The brief now also runs impec
 ## [2026-12-01] research | AI tells in the UI text and look (brief 124)
 
 Read every UI string and ran impeccable's detector over the source. The words are plain: dashes, one thing named two ways and five "The request failed" fallbacks are the tells. The look is clean in the shell and the kit; the add-ons keep tracked-capital labels the board removed from the shell. Result in [ai-tells.md](wiki/ai-tells.md); Change rows wait in [the todo](todos/unslop-the-ui.md). See [brief 124](briefs/done/124-find-the-ai-tells-in-the-ui-text.md).
+
+## [2026-12-02] todo | Briefs 125-131: phones, desktop folders, New file, keys and an icon pack
+
+Filed from the owner's asks of 2026-12-02. On phones, the phone layout of briefs 21, 88, 91 and 96 is live, so
+[125](briefs/todo/125-a-tap-opens-a-long-press-asks-and-the-desktop-installs.md) takes the touch gaps the code shows:
+- a tap only selects an icon;
+- iPhone has no long press for menus;
+- `100vh` runs under Android's address bar;
+- the desktop has no web app manifest.
+
+[129](briefs/todo/129-what-still-breaks-on-a-phone-and-a-small-screen.md) walks every shell part and the 17 built-in
+apps at phone, tablet and small-laptop sizes and files build briefs.
+
+Desktop folders go the Unix way:
+- [126](briefs/todo/126-the-desktop-shows-the-desktop-folder.md): the desktop shows `~/Desktop`, and app icons become
+  launcher files seeded once from today's icons;
+- [127](briefs/todo/127-new-folder-and-new-file-of-a-type.md): a New submenu on the desktop and in Files, its types
+  from the installed apps plus `~/Templates`, and rename and Trash on desktop items;
+- [128](briefs/todo/128-desktop-icons-drag-into-a-folder.md): icons drag into a folder, and "Move to" does the same.
+
+[130](briefs/todo/130-ctrl-digit-switches-workspaces-and-a-power-menu.md) covers the keys, read from Chromium's and
+Firefox's sources:
+- Ctrl+1 to 4 reach a page in a normal tab, so they switch workspaces (Ctrl+Alt+1 to 4 already did);
+- full screen with Chromium's keyboard lock passes Ctrl+W and Alt+Tab through;
+- the power button never reaches a page on any of the owner's devices, so a power dialog opens on Ctrl+Alt+End instead.
+
+[131](briefs/todo/131-an-icon-pack-for-the-built-in-apps.md) uses sprite-gen's `pixel-draw` as a design study (owner
+runs, an approval stop after four icons) and ships SVG icons in per-theme tokens. Pixel art can't stay crisp at the
+seven sizes the OS draws icons at, from 12 to 22 px. It overrides the 2026-11-13 ruling that kept today's icons. Also
+repointed one stale link in `backlog-2026-07-31.md` (`useElementSize` moved to the kit).

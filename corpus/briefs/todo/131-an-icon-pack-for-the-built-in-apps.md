@@ -64,8 +64,7 @@ All settled. None of them is open.
   - sprite-gen's `pixel-draw` runs as the design study: each app's object, silhouette and colours;
   - the builder redraws every chosen design as an SVG on a 24-unit grid.
 
-  Controller's call (owner may overrule). Alternative: ship the pixel icons at whole multiples only, with every icon
-  site resized to 16, 32 or 48 px.
+  The owner chose this on 2026-12-02 over shipping the pixel icons at whole multiples only.
 - **It reads as one icon pack:**
   - the same 24-unit grid and 2-unit margin;
   - one object per app, seen from the front;
@@ -85,11 +84,14 @@ All settled. None of them is open.
   Controller's call (owner may overrule): Classic gets colour too. Alternative: Classic keeps one ink.
 
   The icons don't follow the accent the owner picks, so they stay apart whichever accent is on.
-- **The tiles stay.** The desktop tile stays the raised white tile approved on 2026-11-13, and Start's pin tile stays
-  too. The tiles, the taskbar and the title bar stop tinting the glyph; a focused task and a selected icon keep their
-  accent container, edge or underline. Controller's call (owner may
-  overrule): the colour goes in the drawing on today's tile. Alternative: the tile itself takes the app's pastel, as on
-  a phone's home screen.
+- **Each icon sits on a tile of its app's pastel.** Owner's answer, 2026-12-02 (asked by the controller): the tile
+  takes the app's colour, as on a phone's home screen, and the drawing on it uses the deeper shades of the same hue
+  plus ink and paper. The tile is part of the icon (a rounded square on the 24-unit grid), so the colour shows at every
+  size, in the taskbar and title bar too. On the desktop and Start, the pastel tile replaces today's raised white tile
+  and keeps its corner radius, raise and shadow from 2026-11-13. Only the fill changes. Apricot dark uses a muted dark
+  tint of each hue for the tile, and Classic uses the hue's Classic fill. The taskbar, title bar and tiles stop tinting
+  the glyph. A focused task and a selected icon keep their accent container, edge or underline, drawn outside the
+  pastel tile.
 - **The pack lives in the kit,** `packages/ui/src/appIcons/`, with one component per app. Each takes `AppConfig.icon`'s
   props (`size`, `className`) and ignores `strokeWidth`. The add-ons and core import them, and each manifest's `icon:`
   points at its own. The exports are additive, so `SHARED_KIT_VERSION` stays 1. Each icon is 1.5 KB or less.
@@ -177,8 +179,9 @@ run settings "Settings: a warm grey gear with a cream centre"
    The owner approves the look before batch 2 runs. Adjust until it is approved.
 4. **Batch 2.** The other thirteen the same way. Then the full sheet of all 17 together, checked for two neighbours too
    alike.
-5. **Wire the pack in.** Point every manifest at its icon and remove the tint on the tiles. Extend the contrast test:
-   each icon's main shape is at 3:1 or more against its tile in all four looks.
+5. **Wire the pack in.** Point every manifest at its icon, swap the white desktop and Start tiles for the icon's own
+   pastel tile and remove the tint. Extend the contrast test: each icon's main shape is at 3:1 or more against its
+   pastel tile, and each tile is at 1.5:1 or more against the desktop ground behind it, in all four looks.
 6. **Record.** Write the README, the decisions revisit, the critique line, the wiki pointer and the outcome. The
    outcome includes the owner's minutes, the bytes the pack adds to the kit's chunk and any hue swaps.
 7. **After shots.** The desktop, Start and the taskbar, at 1280x800 Apricot light and 390x844 Apricot dark, plus one
@@ -206,5 +209,7 @@ run settings "Settings: a warm grey gear with a cream centre"
 - Asked 2026-12-02 (owner): "can we use sprite-gen to design better icons? ... the produced sprites needs to be in the
   theme and it should still look like an icon-pack for the default apps." The controller's calls listed for the owner:
   - sprite-gen for the design study, with SVG shipped;
-  - Classic gets colour too;
-  - the colour goes in the drawing on today's white tile.
+  - Classic gets colour too.
+- Asked 2026-12-02 (owner, through the controller): sprite-gen as the design study and SVG shipped ("Study, then
+  SVG"), and each icon on a pastel-filled tile rather than a coloured drawing on the white tile ("Pastel-filled
+  tile").

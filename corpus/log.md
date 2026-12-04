@@ -6651,7 +6651,7 @@ Desktop folders go the Unix way:
   from the installed apps plus `~/Templates`, and rename and Trash on desktop items;
 - [128](briefs/done/128-desktop-icons-drag-into-a-folder.md): icons drag into a folder, and "Move to" does the same.
 
-[130](briefs/todo/130-ctrl-digit-switches-workspaces-and-a-power-menu.md) covers the keys, read from Chromium's and
+[130](briefs/done/130-ctrl-digit-switches-workspaces-and-a-power-menu.md) covers the keys, read from Chromium's and
 Firefox's sources:
 - Ctrl+1 to 4 reach a page in a normal tab, so they switch workspaces (Ctrl+Alt+1 to 4 already did);
 - full screen with Chromium's keyboard lock passes Ctrl+W and Alt+Tab through;
@@ -6718,3 +6718,15 @@ and the phone's keyboard rule (`interactive-widget=resizes-content`, the taskbar
 No tickets: the board was not reachable from the session. See
 [wiki/research-phone-and-small-screens.md](wiki/research-phone-and-small-screens.md) and
 [briefs/done/129-what-still-breaks-on-a-phone-and-a-small-screen.md](briefs/done/129-what-still-breaks-on-a-phone-and-a-small-screen.md).
+
+## [2026-12-04] build | Brief 130: Ctrl+1 to 4 switch workspaces, full screen holds the keyboard, and a power menu
+
+Ctrl+1…4 jump to a workspace, beside Ctrl+Alt+1…4: browsers don't reserve their tab-choosing keys, so a cancelled
+keydown keeps them. A shortcut row can name a second binding (`alsoKeys`), which the list shows with "or" and a Linux
+window gives up, so Ctrl+1…4 stay with the desktop there too. The desktop menu ends with Full screen (hidden where the
+page can't go full screen), which asks for Chromium's keyboard lock so Ctrl+W and Alt+Tab reach the desktop. No page
+ever sees the power button, so Ctrl+Alt+End (and Ctrl+Alt+Delete or a power key where a system passes one on) opens a
+Power dialog holding Start's Cover screen and Log off, now one shared function. Walked in the dev container at 1280x800
+and 390x844. The owner's checks in Chrome and Firefox are open. Ready for deploy. See
+[briefs/done/130-ctrl-digit-switches-workspaces-and-a-power-menu.md](briefs/done/130-ctrl-digit-switches-workspaces-and-a-power-menu.md)
+and [wiki/browser-key-limits.md](wiki/browser-key-limits.md).

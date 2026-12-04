@@ -159,3 +159,40 @@ All settled. None of them is open.
   desktops?" Answer: the power button, no, on any of the owner's devices, so a keyboard shortcut opens the menu; Ctrl+1
   to 4, yes, in Chrome and Firefox. The controller's calls listed for the owner: the full-screen row in the desktop
   menu, and the dialog's title.
+
+## Outcome (2026-12-04)
+
+Built as decided; ready for deploy, with the owner's browser checks below still open.
+
+- **Ctrl+1…4** jump to workspace 1 to 4 beside Ctrl+Alt+1…4 (`useWindowHotkeys.ts`); the pips say "Workspace N
+  (Ctrl+N)". A shortcut row can now carry a second binding, `alsoKeys` (`shortcutRegistry.ts`): the list shows "Ctrl +
+  1…4 or Ctrl + Alt + 1…4", `useRegisteredHotkeys` binds both, and `isDesktopShortcut` reads both, so a Linux window
+  gives up Ctrl+1…4 as the brief wanted. The row's note says an app's own Ctrl+1…4 no longer reach it.
+- **The power dialog** (`shared/components/power/PowerDialog.tsx`), titled "Power": Cover screen, Log off and Cancel,
+  focus on Cover screen. The two actions, words and icons are `sessionActions.ts`, which Start's foot band now uses
+  too. Ctrl+Alt+End opens it, and Ctrl+Alt+Delete and a power key (`key` "Power" or "PowerOff", or `code` "Power"
+  alone, a match added to `eventMatchesBinding`) where a system passes them on. One row in the list with all three
+  keys and the note that the power button itself never reaches a page.
+- **Full screen** is the desktop menu's last row after a separator, "Leave full screen" while in it, hidden where
+  `document.fullscreenEnabled` is false (`desktop/fullScreen.ts`). It asks for `requestFullscreen()` then
+  `navigator.keyboard.lock()` where that exists; a refused lock still leaves full screen, and the lock is given back
+  when full screen ends by the row or by the browser. Mod+W's note now says where it reaches the desktop.
+- **The installed app's window** needed nothing; the page and Mod+W's note say so.
+- The page is [browser-key-limits.md](../../wiki/browser-key-limits.md). The unslop todo's two workspace rows are
+  marked taken.
+
+Walked in the dev container (Vite and the backend on the host) at 1280x800 Apricot light and 390x844 Apricot dark:
+the list shows both rows; the desktop menu reads New, Open in Files, Change wallpaper, Full screen; Ctrl+2 pressed pip
+2; Ctrl+Alt+End opened Power with focus on Cover screen, and Cancel closed it. Shots (outside the repo):
+`/tmp/claude-0/s/579182637829/scratchpad/os130/`. On a phone the dialog's Cancel is the kit's 28 px button; brief 142
+gives kit buttons their touch size.
+
+**Ticket:** none moved; the board was not reachable from this session (no address or token).
+**Commits:** this commit (1.521.0).
+**Checks run:** `npm run check`: typecheck, lint, conventions and format pass (format after Prettier rewrapped two new
+tests); every workspace's tests pass but the backend's, where 3 of 1,171 fail: the archive and backup tests that build a
+tar with a symlink escaping its folder. This container's `tar` is a wrapper that keeps an archive's links inside its
+folder, so the hostile fixture can't be made here; the backend is untouched by this brief. `bash corpus/lint.sh` OK.
+**Checks skipped:** the three backend tests above, which need a stock `tar` (the dev image has one).
+**Owner steps:** `node cli.ts imbatranim-os server` from vps-deploy; then the checks in Owner steps above, in Chrome and
+Firefox on the laptop.

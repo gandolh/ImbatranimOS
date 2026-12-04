@@ -11,6 +11,7 @@ import { BackgroundServices } from "./shared/components/BackgroundServices";
 import { LinuxWindowsService } from "./modules/linux-windows/LinuxWindowsService";
 import { useDocumentedShortcuts, useRegisteredHotkeys } from "./shared/hooks/useRegisteredHotkeys";
 import { ShortcutsOverlay } from "./shared/components/shortcuts/ShortcutsOverlay";
+import { PowerDialog } from "./shared/components/power/PowerDialog";
 import { AltTabSwitcher } from "./shared/components/switcher/AltTabSwitcher";
 import { useWindowHotkeys } from "./shared/hooks/useWindowHotkeys";
 import { useIdleLock } from "./shared/hooks/useIdleLock";
@@ -196,6 +197,7 @@ export function App() {
       <BackgroundServices />
       <LinuxWindowsService />
       <ShortcutsOverlay />
+      <PowerDialog />
       <AltTabSwitcher />
       {paletteMounted && <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />}
     </div>

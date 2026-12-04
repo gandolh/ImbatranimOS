@@ -53,12 +53,15 @@ export function eventMatchesBinding(e: KeyboardEvent, parsed: ParsedKey): boolea
     enter: "enter",
     backspace: "backspace",
     delete: "delete",
+    poweroff: "power",
   };
 
   const normalized = keyMap[evKey] ?? evKey;
   if (normalized === parsed.key) return true;
 
   if (/^[0-9]$/.test(parsed.key) && e.code === `Digit${parsed.key}`) return true;
+  // A power key that a system ever passes on may carry only its code (`key` "Unidentified").
+  if (parsed.key === "power" && e.code === "Power") return true;
 
   return false;
 }

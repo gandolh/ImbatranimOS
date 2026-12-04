@@ -16,6 +16,8 @@ import { staggeredPosition } from "./widgetGeometry";
 import { useAvailableWidgets } from "./useAvailableWidgets";
 import { listTemplates } from "./desktopActions";
 import { DESKTOP_DIR, DESKTOP_ROOT } from "./desktopFolder";
+import { canFullScreen, enterFullScreen, isFullScreen, leaveFullScreen } from "./fullScreen";
+import { notify } from "../../store/notificationStore";
 
 const opens = opensWithAnApp(resolveOpener);
 
@@ -93,6 +95,21 @@ export function DesktopContextMenu({
     },
     { label: "Change wallpaper", onSelect: () => openApp("settings") },
   );
+
+  if (canFullScreen()) {
+    const leaving = isFullScreen();
+    items.push(
+      { type: "separator" },
+      {
+        label: leaving ? "Leave full screen" : "Full screen",
+        onSelect: () => {
+          void (leaving ? leaveFullScreen() : enterFullScreen()).catch(() =>
+            notify({ title: "The browser didn't allow full screen", level: "error" }),
+          );
+        },
+      },
+    );
+  }
 
   return <ContextMenu x={x} y={y} items={items} onClose={onClose} label="Desktop menu" />;
 }

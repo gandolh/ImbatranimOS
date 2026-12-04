@@ -19,7 +19,7 @@ import { askNewItem, nameStem, useElementSize, useLongPress, usePrompt, type New
 import { DESKTOP_DIR, DESKTOP_ROOT, desktopItems, type DesktopItem } from "./desktopFolder";
 import { useDesktopFolder } from "./useDesktopFolder";
 import { entryGlyph } from "./entryGlyph";
-import { createOnDesktop, desktopNames, renameOnDesktop, trashOnDesktop } from "./desktopActions";
+import { createOnDesktop, desktopNames, renameOnDesktop, trashOnDesktop, untilMenuReturnsFocus } from "./desktopActions";
 import { notify } from "../../store/notificationStore";
 
 const KEY_SEPARATOR = "/";
@@ -132,6 +132,7 @@ export function Desktop({ wallpaper }: DesktopProps) {
     const item = items.find((i) => selected.has(i.key));
     if (!item || selected.size !== 1) return;
     const current = item.kind === "launcher" ? item.label : item.key;
+    await untilMenuReturnsFocus();
     const answer = await prompt({
       title: "Rename",
       initialValue: current,

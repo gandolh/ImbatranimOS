@@ -13,6 +13,8 @@ import {
 const root = DESKTOP_ROOT;
 const onDesktop = (name: string) => `${DESKTOP_DIR}/${name}`;
 
+export const untilMenuReturnsFocus = () => new Promise<void>((resolve) => setTimeout(resolve));
+
 export async function listTemplates(): Promise<TemplateEntry[]> {
   try {
     const { data } = await api.get<TemplateEntry[]>("/files", { params: { root, path: TEMPLATES_DIR } });

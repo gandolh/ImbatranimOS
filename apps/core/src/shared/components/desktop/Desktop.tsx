@@ -19,7 +19,13 @@ import { askNewItem, nameStem, useElementSize, useLongPress, usePrompt, type New
 import { DESKTOP_DIR, DESKTOP_ROOT, desktopItems, type DesktopItem } from "./desktopFolder";
 import { useDesktopFolder } from "./useDesktopFolder";
 import { entryGlyph } from "./entryGlyph";
-import { createOnDesktop, desktopNames, renameOnDesktop, trashOnDesktop, untilMenuReturnsFocus } from "./desktopActions";
+import {
+  createOnDesktop,
+  desktopNames,
+  renameOnDesktop,
+  trashOnDesktop,
+  untilMenuReturnsFocus,
+} from "./desktopActions";
 import { notify } from "../../store/notificationStore";
 
 const KEY_SEPARATOR = "/";

@@ -6645,7 +6645,7 @@ Filed from the owner's asks of 2026-12-02. On phones, the phone layout of briefs
 apps at phone, tablet and small-laptop sizes and files build briefs.
 
 Desktop folders go the Unix way:
-- [126](briefs/todo/126-the-desktop-shows-the-desktop-folder.md): the desktop shows `~/Desktop`, and app icons become
+- [126](briefs/done/126-the-desktop-shows-the-desktop-folder.md): the desktop shows `~/Desktop`, and app icons become
   launcher files seeded once from today's icons;
 - [127](briefs/todo/127-new-folder-and-new-file-of-a-type.md): a New submenu on the desktop and in Files, its types
   from the installed apps plus `~/Templates`, and rename and Trash on desktop items;
@@ -6670,3 +6670,15 @@ press opens the desktop, icon, task, workspace and Start-row menus through the k
 `h-dvh`; a web app manifest and three icons let Android install the desktop. Walked at 390x844 touch and 1280x800 mouse.
 Ready for deploy (`427cd576`, 1.495.0); the Android and iPhone checks are the owner's. See
 [briefs/done/125-a-tap-opens-a-long-press-asks-and-the-desktop-installs.md](briefs/done/125-a-tap-opens-a-long-press-asks-and-the-desktop-installs.md).
+
+## [2026-12-04] build | Brief 126: the desktop shows the Desktop folder, and app icons are launchers in it
+
+The desktop draws `~/Desktop`: folders and files in it are real, and an app icon is a launcher, a freedesktop desktop
+entry naming the app in `X-Imbatranim-App` that the desktop and Files open through `openApp`, never through `Exec=`.
+The desktop store went to version 2 (positions keyed by file name, pins kept) and writes its dotfile only after
+sign-in read the server's copy. The first sign-in seeded a launcher per shown app in place (38 on the dev account,
+none moved); a new app gets one once and a deleted one stays deleted; Start has Add to desktop. The folder is listed
+every 15 s, since 5 s missed the at-rest bar (0.16-0.17% of a core and 16 requests against 0.15% and 15; 15 s measured
+0.13-0.14% and 9); the owner is asked on the board whether to go back to 5 s. Ready for deploy (`cb48c394` to
+`0f168347`, 1.503.0). See [briefs/done/126-the-desktop-shows-the-desktop-folder.md](briefs/done/126-the-desktop-shows-the-desktop-folder.md)
+and [wiki/decisions-desktop.md](wiki/decisions-desktop.md).

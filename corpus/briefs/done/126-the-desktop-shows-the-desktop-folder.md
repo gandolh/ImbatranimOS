@@ -162,3 +162,59 @@ All settled. None of them is open.
   apps on desktop in directories." The controller chose the Unix way: the desktop is a real folder, and grouping apps
   means moving their launchers. The controller's calls listed for the owner: a new app gets a launcher once, and a
   folder opens in Files.
+
+## Outcome (2026-12-04)
+
+Built in `cb48c394` (1.497.0) to `0f168347` (1.503.0), corpus pages in `aca570a5`. Ready for deploy.
+
+- **`desktopFolder.ts`** (core, beside `Desktop.tsx`): lists `~/Desktop` (making it on a 404), reads each launcher
+  once per modification time and size, writes `[Desktop Entry]` / `Type` / `Name` / `X-Imbatranim-App`, and one rule
+  (`launchersToWrite`) gives each shown app a launcher once: the first run is the seeding, later runs a new app. An app
+  a launcher already names is only recorded; a taken file name gets `-2`. Nothing is written before the server's copy
+  of the desktop store is read, or while a launcher in the listing is unread. `useDesktopFolder.ts` holds the refresh.
+  20 tests.
+- **Desktop store version 2:** keys `<id>` become `launcherFileName(id)` (`linux:firefox` to
+  `linux-firefox.desktop`), pins kept, `seeded` and `launched` added; a key already ending in `.desktop` is left alone.
+  The store writes its dotfile only once the server's copy is read: zustand writes a migrated state straight back at
+  import, from the local mirror, and sign-in flushes before it reads, so a stale browser would have reset the record.
+  `retiredApps.ts` moves positions under the new keys. Tested with the dev account's real blob and with a pending
+  retired pair after rehydration.
+- **The desktop** draws launchers in registry order, then folders, then files (dotfiles and unopenable launchers
+  hidden); a launcher opens its app, a folder opens Files there, a file opens with `resolveOpener`'s app or Files at
+  `~/Desktop`. `DesktopIcon` takes `label` and `icon` instead of `app`. Glyphs copy Files' list (`entryGlyph.ts`).
+- **Start:** "Add to desktop" after Pin/Unpin, disabled while a launcher opens the app. **Files:** a `.desktop` naming an
+  installed app opens it (`lib/launcherFile.ts`); any other opens as text.
+- **The poll is 15 s, not 5 s.** At rest for 60 s in the dev container (CDP task time, React commits, requests;
+  `idle.mjs` rebuilt from research-performance-sweep-1's method): before 0.134 and 0.156% of a core, 12 commits, 5
+  requests; at 5 s 0.160 and 0.167% (0.171-0.225% under load), 12 commits, 16 requests; at 15 s 0.133 and 0.139%, 12
+  commits, 9 requests. 5 s missed 0.15% and 15 requests, so the poll went to 15 s as decided. This account's baseline
+  (12 commits, 5 requests, more apps than round 2's empty desktop) already sits near the bar; the owner is asked on
+  the board whether to go back to 5 s.
+
+Walk (dev container, Playwright, 1280x800 unless named). On today's build Notepad and Terminal were dragged and
+pinned (Calculator was pinned already) and all 38 icon positions noted. After the sync and a new sign-in: `~/Desktop`
+held 38 launchers, every icon at the same place, the three pins kept, the store at version 2 with `seeded` and 38 ids.
+`mkdir ~/Desktop/Games && touch ~/Desktop/notes.txt` in the Terminal showed up in 2.8 s at 5 s and in 1.3 and 13.4 s
+at 15 s. Notepad's launcher opened Notepad, Games opened Files at Home > Desktop > Games, notes.txt opened in Notepad.
+Paint turned off in Settings left the desktop with `paint.desktop` kept, and came back at its place when turned on.
+In Files, `notepad.desktop` opened Notepad; `solitaire.desktop` moved to the Trash left the desktop in 1.8 s and stayed
+gone after a reload. A browser holding the version 1 local mirror signed in without resetting the record. Start's "Add
+to desktop" brought Solitaire back to its old place and then showed disabled. `cat ~/Desktop/notepad.desktop` printed
+the four lines above.
+
+Shots (scratch, not committed), read: before 1280 Apricot light, before 390 Apricot dark, after 1280 (Games and
+notes.txt after the launchers, Notepad and Terminal where they were dragged), after 390 Apricot dark (same order; the
+two pins clamp to the right edge).
+
+Findings the brief did not name:
+
+- **A hidden `.desktop` held up the seeding** (fixed in `0a68909a`): the listing skipped dot-named entries but the
+  "every launcher read" check counted them.
+- **The phone grid runs past the screen's width with several pins.** `layoutIcons` counts phone rows from the icons
+  alone, not the cells pinned icons take, so with three pins clamped from 1280 px places and 40 items the fifth column
+  starts at x 328. Brief 125 saw the same before this change; not touched here.
+- **`0f168347` was not made by this builder**: it holds the 15 s change and its bump, committed 15 s before this
+  builder's own commit of the same change, which was then dropped as a version-only duplicate.
+
+Checks: `npm run check` exit 0 (a first run failed in lint on an internal worker timeout under a load average of 60;
+the rerun passed). `bash corpus/lint.sh` OK. Not checked: Classic dark, a real phone.

@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppConfig } from "../../../contract";
+import type { DesktopItem } from "./desktopFolder";
 
 type Stored = { content: string; modifiedAt: string };
 
@@ -69,10 +70,13 @@ vi.mock("../../../lib/prefs", async (importOriginal) => ({
 const {
   addToDesktop,
   desktopItems,
+  dragSet,
+  folderUnder,
   hasLauncher,
   launcherText,
   launchersToWrite,
   listDesktop,
+  moveFailureMessage,
   parseLauncher,
   refreshDesktop,
   syncLaunchers,
@@ -366,5 +370,43 @@ describe("what the desktop draws", () => {
     expect(items.map((i) => [i.key, i.kind === "launcher" ? i.app.id : null])).toEqual([
       ["markdown-editor.desktop", "notepad"],
     ]);
+  });
+});
+
+describe("dropping icons on a folder", () => {
+  const folder = (key: string): DesktopItem => ({ kind: "folder", key, path: `Desktop/${key}`, label: key });
+  const file = (key: string): DesktopItem => ({ kind: "file", key, path: `Desktop/${key}`, label: key });
+  const items = [file("a.txt"), folder("Tools"), folder("Games")];
+  const positions = { "a.txt": { x: 0, y: 0 }, Tools: { x: 80, y: 0 }, Games: { x: 160, y: 0 } };
+
+  it("finds the folder under the pointer", () => {
+    expect(folderUnder({ x: 100, y: 40 }, items, positions, new Set(["a.txt"]))?.key).toBe("Tools");
+  });
+
+  it("finds none off a folder, or on a file's tile", () => {
+    expect(folderUnder({ x: 40, y: 40 }, items, positions, new Set(["a.txt"]))).toBeNull();
+    expect(folderUnder({ x: 100, y: 300 }, items, positions, new Set(["a.txt"]))).toBeNull();
+  });
+
+  it("never drops a folder on itself", () => {
+    expect(folderUnder({ x: 100, y: 40 }, items, positions, new Set(["Tools"]))).toBeNull();
+  });
+
+  it("moves the whole selection when the dragged icon is in it", () => {
+    expect(dragSet("a.txt", new Set(["a.txt", "Games"]))).toEqual(["a.txt", "Games"]);
+    expect(dragSet("a.txt", new Set(["Games"]))).toEqual(["a.txt"]);
+  });
+
+  it("drops the position record of an item that left", async () => {
+    const { useDesktopStore } = await import("../../store/desktopStore");
+    useDesktopStore.setState({ iconPositions: { "a.txt": { x: 1, y: 2, pinned: true }, "b.txt": { x: 3, y: 4 } } });
+    useDesktopStore.getState().forgetIcons(["a.txt"]);
+    expect(Object.keys(useDesktopStore.getState().iconPositions)).toEqual(["b.txt"]);
+  });
+
+  it("words a failed move as Files does", () => {
+    expect(moveFailureMessage([], 3)).toBeNull();
+    expect(moveFailureMessage(["a.txt"], 1)).toBe("Could not move \u201ca.txt\u201d.");
+    expect(moveFailureMessage(["a.txt"], 3)).toBe("Could not move 1 of 3 items.");
   });
 });

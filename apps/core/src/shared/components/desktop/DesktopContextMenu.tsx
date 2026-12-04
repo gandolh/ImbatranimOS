@@ -110,6 +110,8 @@ export function DesktopIconContextMenu({
   onRename,
   onTrash,
   onAutoArrange,
+  folders,
+  onMoveTo,
   onClose,
 }: {
   x: number;
@@ -119,6 +121,9 @@ export function DesktopIconContextMenu({
   onOpen: () => void;
   onRename: () => void;
   onTrash: () => void;
+  /** The desktop's folders, minus any in the selection: the targets of Move to. */
+  folders: { key: string; label: string }[];
+  onMoveTo: (key: string) => void;
   onAutoArrange: () => void;
   onClose: () => void;
 }) {
@@ -126,6 +131,12 @@ export function DesktopIconContextMenu({
     { label: selection.length > 1 ? `Open ${selection.length} items` : "Open", onSelect: onOpen },
     { type: "separator" },
     { label: "Rename…", disabled: selection.length !== 1, onSelect: onRename },
+    {
+      label: "Move to",
+      disabled: folders.length === 0,
+      onSelect: () => {},
+      submenu: folders.map((f) => ({ label: f.label, onSelect: () => onMoveTo(f.key) })),
+    },
     { label: "Move to Trash", danger: true, onSelect: onTrash },
     { type: "separator" },
     { label: "Auto-arrange icons", onSelect: onAutoArrange },

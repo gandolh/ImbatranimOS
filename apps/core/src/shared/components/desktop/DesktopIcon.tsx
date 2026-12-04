@@ -29,6 +29,11 @@ type DesktopIconProps = {
   selected: boolean;
   onSelect: (e: React.MouseEvent) => void;
   onContextMenu: (at: { clientX: number; clientY: number }) => void;
+  /** A folder's tile while a drag hovers it. */
+  dropTarget?: boolean;
+  onDragOver?: (pagePoint: { x: number; y: number }) => void;
+  /** True when the drop landed on a folder, so the icon does not pin where it was let go. */
+  onDropOn?: (pagePoint: { x: number; y: number }) => boolean;
 };
 
 export function DesktopIcon({
@@ -41,6 +46,9 @@ export function DesktopIcon({
   selected,
   onSelect,
   onContextMenu,
+  dropTarget = false,
+  onDragOver,
+  onDropOn,
 }: DesktopIconProps) {
   const touchOnly = isTouchOnly();
   const longPress = useLongPress<HTMLDivElement>(onContextMenu);
@@ -60,7 +68,9 @@ export function DesktopIcon({
       dragConstraints={dragConstraints}
       dragMomentum={false}
       dragElastic={0}
+      onDrag={(_, info) => onDragOver?.(info.point)}
       onDragEnd={(_, info) => {
+        if (onDropOn?.(info.point)) return;
         onPositionChange(clampToDesktop({ x: position.x + info.offset.x, y: position.y + info.offset.y }, bounds));
       }}
       initial={false}
@@ -103,6 +113,7 @@ export function DesktopIcon({
       <div
         className={cn(
           "rounded-tile flex h-[40px] w-[40px] shrink-0 items-center justify-center border",
+          dropTarget && "ring-primary ring-2",
           selected
             ? "border-primary bg-primary-container text-on-primary-container"
             : "bg-surface-bright text-primary [[data-os-theme=classic]_&]:border-outline-variant [[data-os-theme=classic]_&]:bg-surface-container-low [[data-os-theme=classic]_&]:text-on-surface border-transparent shadow-(--k-shadow-tile) [[data-os-theme=classic]_&]:shadow-none",

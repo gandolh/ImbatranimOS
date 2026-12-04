@@ -1,10 +1,12 @@
 import { blankFile, nameProblem, TEMPLATES_DIR, type NewItemPlan, type TemplateEntry } from "@imbatranim/ui";
 import { api } from "../../../lib/axios";
+import { useDesktopStore } from "../../store/desktopStore";
 import { notify } from "../../store/notificationStore";
 import {
   DESKTOP_DIR,
   DESKTOP_ROOT,
   listDesktop,
+  moveFailureMessage,
   refreshDesktop,
   withLauncherName,
   type DesktopItem,
@@ -80,4 +82,19 @@ export async function trashOnDesktop(items: readonly DesktopItem[]): Promise<voi
       level: "error",
     });
   }
+}
+
+export async function moveIntoFolder(items: readonly DesktopItem[], folder: DesktopItem): Promise<void> {
+  const results = await Promise.allSettled(
+    items.map((item) => api.post("/files/move", { root, from: item.path, to: `${folder.path}/${item.key}` })),
+  );
+  const moved = items.filter((_, i) => results[i].status === "fulfilled");
+  const failed = items.filter((_, i) => results[i].status === "rejected");
+  useDesktopStore.getState().forgetIcons(moved.map((item) => item.key));
+  await refreshDesktop();
+  const message = moveFailureMessage(
+    failed.map((item) => item.label),
+    items.length,
+  );
+  if (message) notify({ title: message, level: "error" });
 }

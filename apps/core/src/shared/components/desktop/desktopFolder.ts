@@ -4,6 +4,7 @@ import { api } from "../../../lib/axios";
 import { prefsHydrated } from "../../../lib/prefs";
 import { launcherFileName, useDesktopStore } from "../../store/desktopStore";
 import { currentAppId } from "../../store/retiredApps";
+import { ICON_HEIGHT, ICON_WIDTH } from "./layoutIcons";
 
 export const DESKTOP_ROOT = "home";
 export const DESKTOP_DIR = "Desktop";
@@ -192,6 +193,35 @@ export function desktopItems(
   }
   shown.sort((a, b) => a.at - b.at || byName(a.item, b.item));
   return [...shown.map((s) => s.item), ...folders.sort(byName), ...files.sort(byName)];
+}
+
+export type Point = { x: number; y: number };
+
+export function dragSet(dragged: string, selected: ReadonlySet<string>): string[] {
+  return selected.has(dragged) ? [...selected] : [dragged];
+}
+
+export function folderUnder(
+  point: Point,
+  items: readonly DesktopItem[],
+  positions: Readonly<Record<string, Point>>,
+  moving: ReadonlySet<string>,
+): DesktopItem | null {
+  for (const item of items) {
+    if (item.kind !== "folder" || moving.has(item.key)) continue;
+    const at = positions[item.key];
+    if (!at) continue;
+    if (point.x >= at.x && point.x < at.x + ICON_WIDTH && point.y >= at.y && point.y < at.y + ICON_HEIGHT) {
+      return item;
+    }
+  }
+  return null;
+}
+
+export function moveFailureMessage(failed: readonly string[], total: number): string | null {
+  if (failed.length === 0) return null;
+  if (total === 1) return `Could not move \u201c${failed[0]}\u201d.`;
+  return `Could not move ${failed.length} of ${total} items.`;
 }
 
 type FolderState = {

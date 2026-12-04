@@ -16,12 +16,13 @@ import { DesktopLayerBoundary } from "./DesktopLayerBoundary";
 import { WindowlessSystemProvider } from "../../../system/WindowlessSystemProvider";
 import { DesktopContextMenu, DesktopIconContextMenu } from "./DesktopContextMenu";
 import { askNewItem, nameStem, useElementSize, useLongPress, usePrompt, type NewFileRow } from "@imbatranim/ui";
-import { DESKTOP_DIR, DESKTOP_ROOT, desktopItems, type DesktopItem } from "./desktopFolder";
+import { DESKTOP_DIR, DESKTOP_ROOT, desktopItems, dragSet, folderUnder, type DesktopItem } from "./desktopFolder";
 import { useDesktopFolder } from "./useDesktopFolder";
 import { entryGlyph } from "./entryGlyph";
 import {
   createOnDesktop,
   desktopNames,
+  moveIntoFolder,
   renameOnDesktop,
   trashOnDesktop,
   untilMenuReturnsFocus,
@@ -69,6 +70,8 @@ export function Desktop({ wallpaper }: DesktopProps) {
   const baseSelectionRef = useRef<Set<string>>(new Set());
   const { prompt, promptDialog } = usePrompt();
   const pressedOnDesktopRef = useRef(false);
+  const [hoverFolder, setHoverFolder] = useState<string | null>(null);
+  const [snapped, setSnapped] = useState<Record<string, number>>({});
 
   const desktopApps = useMemo(() => enabledApps.filter((app) => app.id !== "settings"), [enabledApps]);
   const { entries, launchers } = useDesktopFolder(desktopApps);
@@ -153,6 +156,29 @@ export function Desktop({ wallpaper }: DesktopProps) {
       failed(`Could not rename "${item.label}".`);
     }
   }, [items, selected, prompt]);
+
+  const moveTo = useCallback(
+    async (folderKey: string, keys: readonly string[]) => {
+      const folder = items.find((i) => i.key === folderKey && i.kind === "folder");
+      const chosen = items.filter((i) => keys.includes(i.key) && i.key !== folderKey);
+      if (!folder || chosen.length === 0) return;
+      await untilMenuReturnsFocus();
+      setSelected(new Set());
+      try {
+        await moveIntoFolder(chosen, folder);
+      } catch {
+        failed("Could not move that.");
+      }
+    },
+    [items],
+  );
+
+  const dropFolderAt = (item: DesktopItem, page: { x: number; y: number }): DesktopItem | null => {
+    const rect = iconLayerRef.current?.getBoundingClientRect();
+    if (!rect) return null;
+    const point = { x: page.x - rect.left, y: page.y - rect.top };
+    return folderUnder(point, items, drawnPositions, new Set(dragSet(item.key, selected)));
+  };
 
   const trashSelected = useCallback(() => {
     const chosen = items.filter((i) => selected.has(i.key));
@@ -262,7 +288,20 @@ export function Desktop({ wallpaper }: DesktopProps) {
             if (!pos) return null;
             return (
               <DesktopIcon
-                key={item.key}
+                key={`${item.key}\u0000${snapped[item.key] ?? 0}`}
+                dropTarget={hoverFolder === item.key}
+                onDragOver={(page) => {
+                  const over = dropFolderAt(item, page)?.key ?? null;
+                  setHoverFolder((prev) => (prev === over ? prev : over));
+                }}
+                onDropOn={(page) => {
+                  const folder = dropFolderAt(item, page);
+                  setHoverFolder(null);
+                  if (!folder) return false;
+                  setSnapped((prev) => ({ ...prev, [item.key]: (prev[item.key] ?? 0) + 1 }));
+                  void moveTo(folder.key, dragSet(item.key, selected));
+                  return true;
+                }}
                 label={item.label}
                 icon={item.kind === "launcher" ? item.app.icon : entryGlyph(item.kind, item.key)}
                 onOpen={() => openItem(item)}
@@ -336,6 +375,10 @@ export function Desktop({ wallpaper }: DesktopProps) {
             onOpen={() => openSelection()}
             onRename={() => void renameSelected()}
             onTrash={trashSelected}
+            folders={items
+              .filter((i) => i.kind === "folder" && !selected.has(i.key))
+              .map((i) => ({ key: i.key, label: i.label }))}
+            onMoveTo={(key) => void moveTo(key, [...selected])}
             onAutoArrange={handleAutoArrange}
             onClose={() => setIconMenuAt(null)}
           />

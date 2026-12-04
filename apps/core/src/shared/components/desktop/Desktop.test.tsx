@@ -11,6 +11,7 @@ const ctl = vi.hoisted(() => ({
   templates: null as string[] | null,
   opened: [] as unknown[][],
   calls: [] as unknown[][],
+  refuse: [] as string[],
 }));
 
 vi.mock("../../registry/enabledApps", () => ({
@@ -23,6 +24,8 @@ vi.mock("../../../lib/axios", () => ({
   api: {
     post: vi.fn((...args: unknown[]) => {
       ctl.calls.push(["post", ...args]);
+      const body = args[1] as { to?: string } | undefined;
+      if (body?.to && ctl.refuse.includes(body.to)) return Promise.reject(new Error("Destination already exists"));
       return Promise.resolve({ data: {} });
     }),
     put: vi.fn((...args: unknown[]) => {
@@ -130,6 +133,7 @@ beforeEach(() => {
   ctl.templates = null;
   ctl.opened = [];
   ctl.calls = [];
+  ctl.refuse = [];
   consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
 });
 
@@ -338,7 +342,63 @@ describe("the desktop's menus", () => {
     await mount();
     rightClick(icon("notes.txt")!);
     await settle();
-    expect(menuRows()[0]).toEqual(["Open", "Rename…", "Move to Trash", "Auto-arrange icons"]);
+    expect(menuRows()[0]).toEqual(["Open", "Rename…", "Move to", "Move to Trash", "Auto-arrange icons"]);
+  });
+
+  it("Move to lists the folders and moves the item with the keyboard", async () => {
+    ctl.apps = [app("notepad", "Notepad")];
+    ctl.files = { "notes.txt": "hi", Tools: null, Games: null };
+    await mount();
+    rightClick(icon("notes.txt")!);
+    await settle();
+    await openSubmenu("Move to");
+    expect(menuRows()[1]).toEqual(["Games", "Tools"]);
+    act(() => {
+      row("Tools")!.focus();
+      row("Tools")!.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+    });
+    await settle();
+    expect(ctl.calls).toContainEqual([
+      "post",
+      "/files/move",
+      { root: "home", from: "Desktop/notes.txt", to: "Desktop/Tools/notes.txt" },
+    ]);
+  });
+
+  it("Move to leaves out a selected folder and names a clash in one notice", async () => {
+    ctl.apps = [app("notepad", "Notepad")];
+    ctl.files = { "notes.txt": "hi", "plans.txt": "x", Tools: null, Games: null };
+    ctl.refuse = ["Desktop/Tools/plans.txt"];
+    await mount();
+    act(() => icon("notes.txt")!.click());
+    act(() => {
+      icon("plans.txt")!.dispatchEvent(new MouseEvent("click", { bubbles: true, ctrlKey: true }));
+    });
+    rightClick(icon("notes.txt")!);
+    await settle();
+    await openSubmenu("Move to");
+    act(() => row("Tools")!.click());
+    await settle();
+    expect(ctl.calls.filter((c) => c[1] === "/files/move")).toHaveLength(2);
+    expect(useNotificationStore.getState().notifications).toHaveLength(1);
+    expect(useNotificationStore.getState().notifications[0]).toMatchObject({
+      title: "Could not move 1 of 2 items.",
+    });
+  });
+
+  it("Move to names a single clash", async () => {
+    ctl.apps = [app("notepad", "Notepad")];
+    ctl.files = { "notes.txt": "hi", Tools: null };
+    ctl.refuse = ["Desktop/Tools/notes.txt"];
+    await mount();
+    rightClick(icon("notes.txt")!);
+    await settle();
+    await openSubmenu("Move to");
+    act(() => row("Tools")!.click());
+    await settle();
+    expect(useNotificationStore.getState().notifications[0]).toMatchObject({
+      title: "Could not move \u201cnotes.txt\u201d.",
+    });
   });
 
   it("F2 renames a launcher's Name= and keeps its file name", async () => {

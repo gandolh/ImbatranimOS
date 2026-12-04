@@ -30,6 +30,8 @@ type DesktopStore = {
    * whole verb, no "arranged" mode flag to keep in sync.
    */
   clearPins: () => void;
+  /** Items that left the desktop: their records go with them. */
+  forgetIcons: (keys: readonly string[]) => void;
   noteLaunched: (appIds: readonly string[], seeded?: boolean) => void;
 };
 
@@ -96,6 +98,14 @@ export const useDesktopStore = create<DesktopStore>()(
             changed = true;
           }
           return changed ? { iconPositions: next } : state;
+        }),
+
+      forgetIcons: (keys) =>
+        set((state) => {
+          if (!keys.some((k) => k in state.iconPositions)) return state;
+          const next = { ...state.iconPositions };
+          for (const k of keys) delete next[k];
+          return { iconPositions: next };
         }),
 
       clearPins: () =>

@@ -1,9 +1,23 @@
+import { useEffect, useState } from "react";
 import { LayoutGrid } from "lucide-react";
-import { ContextMenu, type ContextMenuItem } from "@imbatranim/ui";
+import {
+  ContextMenu,
+  newFileRows,
+  newMenuItem,
+  opensWithAnApp,
+  type ContextMenuItem,
+  type NewFileRow,
+  type TemplateEntry,
+} from "@imbatranim/ui";
 import { useWidgetStore } from "../../store/widgetStore";
 import { openApp } from "../../intents/openApp";
+import { resolveOpener } from "../../registry/associations";
 import { staggeredPosition } from "./widgetGeometry";
 import { useAvailableWidgets } from "./useAvailableWidgets";
+import { listTemplates } from "./desktopActions";
+import { DESKTOP_DIR, DESKTOP_ROOT } from "./desktopFolder";
+
+const opens = opensWithAnApp(resolveOpener);
 
 /**
  * The desktop's background right-click menu (kit-backed and always
@@ -18,6 +32,7 @@ export function DesktopContextMenu({
   x,
   y,
   bounds,
+  onNew,
   onClose,
 }: {
   /** Viewport coordinates — the kit menu positions in viewport space. */
@@ -25,14 +40,26 @@ export function DesktopContextMenu({
   y: number;
   /** Desktop-layer bounds, used to place a newly added widget. */
   bounds: { width: number; height: number };
+  onNew: (row: NewFileRow) => void;
   onClose: () => void;
 }) {
   const available = useAvailableWidgets();
   const placed = useWidgetStore((s) => s.placed);
   const add = useWidgetStore((s) => s.add);
   const remove = useWidgetStore((s) => s.remove);
+  const [templates, setTemplates] = useState<TemplateEntry[]>([]);
 
-  const items: ContextMenuItem[] = [];
+  useEffect(() => {
+    let live = true;
+    void listTemplates().then((found) => {
+      if (live) setTemplates(found);
+    });
+    return () => {
+      live = false;
+    };
+  }, []);
+
+  const items: ContextMenuItem[] = [newMenuItem(newFileRows(opens, templates), onNew), { type: "separator" }];
 
   if (available.length > 0) {
     items.push({
@@ -59,7 +86,13 @@ export function DesktopContextMenu({
     items.push({ type: "separator" });
   }
 
-  items.push({ label: "Change wallpaper", onSelect: () => openApp("settings") });
+  items.push(
+    {
+      label: "Open in Files",
+      onSelect: () => openApp("file-manager", { navigatePath: DESKTOP_DIR, root: DESKTOP_ROOT }),
+    },
+    { label: "Change wallpaper", onSelect: () => openApp("settings") },
+  );
 
   return <ContextMenu x={x} y={y} items={items} onClose={onClose} label="Desktop menu" />;
 }
@@ -74,6 +107,8 @@ export function DesktopIconContextMenu({
   y,
   selection,
   onOpen,
+  onRename,
+  onTrash,
   onAutoArrange,
   onClose,
 }: {
@@ -82,11 +117,16 @@ export function DesktopIconContextMenu({
   /** Every selected icon — Open acts on the whole set, as a real desktop does. */
   selection: string[];
   onOpen: () => void;
+  onRename: () => void;
+  onTrash: () => void;
   onAutoArrange: () => void;
   onClose: () => void;
 }) {
   const items: ContextMenuItem[] = [
     { label: selection.length > 1 ? `Open ${selection.length} items` : "Open", onSelect: onOpen },
+    { type: "separator" },
+    { label: "Rename…", disabled: selection.length !== 1, onSelect: onRename },
+    { label: "Move to Trash", danger: true, onSelect: onTrash },
     { type: "separator" },
     { label: "Auto-arrange icons", onSelect: onAutoArrange },
   ];

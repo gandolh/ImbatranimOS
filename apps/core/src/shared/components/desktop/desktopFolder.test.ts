@@ -77,6 +77,7 @@ const {
   refreshDesktop,
   syncLaunchers,
   useDesktopFolderStore,
+  withLauncherName,
 } = await import("./desktopFolder");
 const { useDesktopStore } = await import("../../store/desktopStore");
 
@@ -157,6 +158,29 @@ describe("a launcher", () => {
     expect(launcherText(NOTEPAD)).toBe("[Desktop Entry]\nType=Application\nName=Notepad\nX-Imbatranim-App=notepad\n");
     const odd = app("linux:org.gnome.TextEditor", " Text\\Editor\nTwo");
     expect(parseLauncher(launcherText(odd))).toEqual({ name: odd.name, app: odd.id });
+  });
+
+  it("is renamed by its Name= line alone, keeping comments, other keys and line ends", () => {
+    const text = [
+      "# made by hand",
+      "[Desktop Entry]",
+      "Name[ro]=Notițe",
+      "Name = Notes ",
+      "X-Imbatranim-App=notepad",
+      "",
+      "[Desktop Action new-window]",
+      "Name=New Window",
+      "",
+    ].join("\r\n");
+    const renamed = withLauncherName(text, "My notes");
+    expect(renamed).toBe(text.replace("Name = Notes \r\n", "Name=My notes\r\n"));
+    expect(parseLauncher(renamed)).toEqual({ name: "My notes", app: "notepad" });
+  });
+
+  it("gains a Name= after its group header when it had none, and escapes it", () => {
+    const renamed = withLauncherName("[Desktop Entry]\nType=Application\nX-Imbatranim-App=notepad\n", " Two\nlines");
+    expect(renamed).toBe("[Desktop Entry]\nName=\\sTwo\\nlines\nType=Application\nX-Imbatranim-App=notepad\n");
+    expect(parseLauncher(renamed).name).toBe(" Two\nlines");
   });
 });
 

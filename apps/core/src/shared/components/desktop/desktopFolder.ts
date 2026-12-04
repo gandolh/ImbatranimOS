@@ -66,6 +66,30 @@ export function parseLauncher(text: string): Launcher {
   return out;
 }
 
+export function withLauncherName(text: string, name: string): string {
+  const entry = `Name=${escapeValue(name)}`;
+  const lines = text.split("\n");
+  let group: string | null = null;
+  let header = -1;
+  for (const [i, raw] of lines.entries()) {
+    const line = raw.trim();
+    if (line.startsWith("[") && line.endsWith("]")) {
+      group = line.slice(1, -1);
+      if (group === MAIN_GROUP && header < 0) header = i;
+      continue;
+    }
+    if (group !== MAIN_GROUP) continue;
+    const eq = line.indexOf("=");
+    if (eq >= 0 && line.slice(0, eq).trim() === "Name") {
+      lines[i] = raw.endsWith("\r") ? `${entry}\r` : entry;
+      return lines.join("\n");
+    }
+  }
+  if (header < 0) return `[${MAIN_GROUP}]\n${entry}\n${text}`;
+  lines.splice(header + 1, 0, entry);
+  return lines.join("\n");
+}
+
 export function launcherText(app: AppRef): string {
   return `[${MAIN_GROUP}]\nType=Application\nName=${escapeValue(app.name)}\n${APP_KEY}=${app.id}\n`;
 }

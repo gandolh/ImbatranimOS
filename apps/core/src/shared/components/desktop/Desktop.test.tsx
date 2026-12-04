@@ -8,7 +8,9 @@ import { useNotificationStore } from "../../store/notificationStore";
 const ctl = vi.hoisted(() => ({
   apps: [] as AppConfig[],
   files: {} as Record<string, string | null>,
+  templates: null as string[] | null,
   opened: [] as unknown[][],
+  calls: [] as unknown[][],
 }));
 
 vi.mock("../../registry/enabledApps", () => ({
@@ -19,9 +21,32 @@ vi.mock("../../registry/enabledApps", () => ({
 
 vi.mock("../../../lib/axios", () => ({
   api: {
-    post: vi.fn(() => Promise.resolve({ data: {} })),
-    put: vi.fn(() => Promise.resolve({ data: {} })),
+    post: vi.fn((...args: unknown[]) => {
+      ctl.calls.push(["post", ...args]);
+      return Promise.resolve({ data: {} });
+    }),
+    put: vi.fn((...args: unknown[]) => {
+      ctl.calls.push(["put", ...args]);
+      return Promise.resolve({ data: {} });
+    }),
+    delete: vi.fn((...args: unknown[]) => {
+      ctl.calls.push(["delete", ...args]);
+      return Promise.resolve({ data: {} });
+    }),
     get: vi.fn((url: string, opts?: { params?: { path?: string } }) => {
+      if (url === "/files" && opts?.params?.path === "Templates") {
+        if (ctl.templates === null)
+          return Promise.reject(Object.assign(new Error("404"), { response: { status: 404 } }));
+        return Promise.resolve({
+          data: ctl.templates.map((name) => ({
+            name,
+            path: `Templates/${name}`,
+            type: "file",
+            size: 0,
+            modifiedAt: "",
+          })),
+        });
+      }
       if (url === "/files") {
         return Promise.resolve({
           data: Object.entries(ctl.files).map(([name, content]) => ({
@@ -52,7 +77,11 @@ vi.mock("../../intents/openApp", () => ({
 vi.mock("../../registry/associations", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../registry/associations")>()),
   resolveOpener: (name: string) =>
-    name.endsWith(".txt") ? { appId: "notepad", reason: "declared" } : { appId: "", reason: "none" },
+    name.endsWith(".txt")
+      ? { appId: "notepad", reason: "declared" }
+      : name.endsWith(".docx")
+        ? { appId: "office-docs", reason: "declared" }
+        : { appId: "", reason: "none" },
 }));
 
 globalThis.ResizeObserver ??= class {
@@ -98,7 +127,9 @@ beforeEach(() => {
   useNotificationStore.setState({ notifications: [], toasts: [] });
   useDesktopFolderStore.setState({ entries: null, launchers: {} });
   ctl.files = {};
+  ctl.templates = null;
   ctl.opened = [];
+  ctl.calls = [];
   consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
 });
 
@@ -183,5 +214,195 @@ describe("the Desktop folder on the desktop", () => {
     ctl.files = { "terminal.desktop": launcherText(app("terminal", "Terminal")) };
     await mount();
     expect(icon("Terminal")).toBeNull();
+  });
+});
+
+describe("the desktop's menus", () => {
+  const settle = () => act(async () => new Promise((r) => setTimeout(r, 150)));
+  const menuRows = () =>
+    [...document.querySelectorAll<HTMLElement>('[role="menu"]')].map((menu) =>
+      [...menu.querySelectorAll<HTMLElement>('[role="menuitem"], [role="menuitemcheckbox"]')].map(
+        (r) => r.textContent ?? "",
+      ),
+    );
+  const row = (label: string) =>
+    [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((r) => r.textContent === label);
+  const rightClick = (el: Element, x = 200, y = 200) =>
+    act(() => {
+      el.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: x, clientY: y }));
+    });
+  const background = () => container.querySelector<HTMLElement>(".absolute.inset-0")!;
+  const openSubmenu = async (label: string) => {
+    act(() => row(label)!.focus());
+    act(() => {
+      row(label)!.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
+    });
+    await settle();
+  };
+  const field = () => document.querySelector<HTMLInputElement>('[role="dialog"] input')!;
+  const answer = async (value: string, button: string) => {
+    act(() => {
+      const input = field();
+      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
+      setter.call(input, value);
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await act(async () => {
+      [...document.querySelectorAll<HTMLButtonElement>('[role="dialog"] button')]
+        .find((b) => b.textContent === button)!
+        .click();
+      await new Promise((r) => setTimeout(r, 50));
+    });
+  };
+  const press = (key: string, target: EventTarget = document.body) =>
+    act(() => {
+      target.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
+    });
+
+  it("puts New first, then Open in Files and Change wallpaper", async () => {
+    ctl.apps = [app("notepad", "Notepad")];
+    await mount();
+    rightClick(background());
+    await settle();
+    expect(menuRows()[0]).toEqual(["New", "Open in Files", "Change wallpaper"]);
+    act(() => row("Open in Files")!.click());
+    expect(ctl.opened).toEqual([["file-manager", { navigatePath: "Desktop", root: "home" }]]);
+  });
+
+  it("offers the types an app opens and the owner's templates under New", async () => {
+    ctl.apps = [app("notepad", "Notepad")];
+    ctl.templates = ["Invoice.docx"];
+    await mount();
+    rightClick(background());
+    await settle();
+    await openSubmenu("New");
+    expect(menuRows()[1]).toEqual(["Folder…", "Text document", "Document", "Invoice", "Empty file…"]);
+  });
+
+  it("makes a folder in ~/Desktop under the name given, and leaves it closed", async () => {
+    ctl.apps = [app("notepad", "Notepad")];
+    ctl.files = { "New folder": null };
+    await mount();
+    rightClick(background());
+    await settle();
+    await openSubmenu("New");
+    act(() => row("Folder…")!.click());
+    await settle();
+    expect(field().value).toBe("New folder 2");
+    expect([field().selectionStart, field().selectionEnd]).toEqual([0, 12]);
+    await answer("Projects", "Create");
+    expect(ctl.calls).toContainEqual(["post", "/files/directory", { root: "home", path: "Desktop/Projects" }]);
+    expect(ctl.opened).toEqual([]);
+  });
+
+  it("makes an empty text document and opens it in its app", async () => {
+    ctl.apps = [app("notepad", "Notepad")];
+    await mount();
+    rightClick(background());
+    await settle();
+    await openSubmenu("New");
+    act(() => row("Text document")!.click());
+    await settle();
+    expect(field().value).toBe("New text document.txt");
+    await answer("todo.txt", "Create");
+    expect(ctl.calls).toContainEqual([
+      "put",
+      "/files/content",
+      { root: "home", path: "Desktop/todo.txt", content: "" },
+    ]);
+    expect(ctl.opened).toEqual([["notepad", { openPath: "Desktop/todo.txt", root: "home" }]]);
+  });
+
+  it("copies a template into ~/Desktop and opens the copy", async () => {
+    ctl.apps = [app("notepad", "Notepad")];
+    ctl.templates = ["Invoice.docx"];
+    await mount();
+    rightClick(background());
+    await settle();
+    await openSubmenu("New");
+    act(() => row("Invoice")!.click());
+    await settle();
+    expect(field().value).toBe("Invoice.docx");
+    await answer("March.docx", "Create");
+    expect(ctl.calls).toContainEqual([
+      "post",
+      "/files/copy",
+      { root: "home", from: "Templates/Invoice.docx", to: "Desktop/March.docx" },
+    ]);
+    expect(ctl.opened).toEqual([["office-docs", { openPath: "Desktop/March.docx", root: "home" }]]);
+  });
+
+  it("offers Rename… and Move to Trash on an icon", async () => {
+    ctl.apps = [app("notepad", "Notepad")];
+    ctl.files = { "notes.txt": "hi" };
+    await mount();
+    rightClick(icon("notes.txt")!);
+    await settle();
+    expect(menuRows()[0]).toEqual(["Open", "Rename…", "Move to Trash", "Auto-arrange icons"]);
+  });
+
+  it("F2 renames a launcher's Name= and keeps its file name", async () => {
+    ctl.apps = [app("notepad", "Notepad")];
+    ctl.files = {
+      "notepad.desktop": "[Desktop Entry]\n# mine\nType=Application\nName=Notepad\nX-Imbatranim-App=notepad\n",
+    };
+    await mount();
+    act(() => icon("Notepad")!.click());
+    press("F2", icon("Notepad")!);
+    await settle();
+    expect(field().value).toBe("Notepad");
+    await answer("Notes", "Rename");
+    expect(ctl.calls).toContainEqual([
+      "put",
+      "/files/content",
+      {
+        root: "home",
+        path: "Desktop/notepad.desktop",
+        content: "[Desktop Entry]\n# mine\nType=Application\nName=Notes\nX-Imbatranim-App=notepad\n",
+      },
+    ]);
+    expect(ctl.calls.some((c) => c[1] === "/files/move")).toBe(false);
+  });
+
+  it("F2 renames a file with a move, and refuses a name another item has", async () => {
+    ctl.apps = [app("notepad", "Notepad")];
+    ctl.files = { "notes.txt": "hi", "plans.txt": "x" };
+    await mount();
+    act(() => icon("notes.txt")!.click());
+    press("F2");
+    await settle();
+    expect([field().selectionStart, field().selectionEnd]).toEqual([0, 5]);
+    await answer("plans.txt", "Rename");
+    expect(ctl.calls.some((c) => c[1] === "/files/move")).toBe(false);
+    expect(useNotificationStore.getState().notifications[0]).toMatchObject({
+      title: '"plans.txt" already exists here.',
+    });
+
+    act(() => icon("notes.txt")!.click());
+    press("F2");
+    await settle();
+    await answer("ideas.txt", "Rename");
+    expect(ctl.calls).toContainEqual([
+      "post",
+      "/files/move",
+      { root: "home", from: "Desktop/notes.txt", to: "Desktop/ideas.txt" },
+    ]);
+  });
+
+  it("Delete moves the selected items to the Trash", async () => {
+    ctl.apps = [app("notepad", "Notepad")];
+    ctl.files = { "notes.txt": "hi", Games: null };
+    await mount();
+    act(() => icon("notes.txt")!.click());
+    act(() => {
+      icon("Games")!.dispatchEvent(new MouseEvent("click", { bubbles: true, ctrlKey: true }));
+    });
+    press("Delete", icon("Games")!);
+    await settle();
+    expect(ctl.calls.filter((c) => c[0] === "delete")).toEqual([
+      ["delete", "/files", { params: { root: "home", path: "Desktop/Games", trash: "1" } }],
+      ["delete", "/files", { params: { root: "home", path: "Desktop/notes.txt", trash: "1" } }],
+    ]);
+    expect(useNotificationStore.getState().notifications[0]).toMatchObject({ title: "Moved 2 items to Trash" });
   });
 });

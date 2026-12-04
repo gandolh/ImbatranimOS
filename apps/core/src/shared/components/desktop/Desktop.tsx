@@ -15,10 +15,12 @@ import { WidgetLayer } from "./WidgetLayer";
 import { DesktopLayerBoundary } from "./DesktopLayerBoundary";
 import { WindowlessSystemProvider } from "../../../system/WindowlessSystemProvider";
 import { DesktopContextMenu, DesktopIconContextMenu } from "./DesktopContextMenu";
-import { useElementSize, useLongPress } from "@imbatranim/ui";
+import { askNewItem, nameStem, useElementSize, useLongPress, usePrompt, type NewFileRow } from "@imbatranim/ui";
 import { DESKTOP_DIR, DESKTOP_ROOT, desktopItems, type DesktopItem } from "./desktopFolder";
 import { useDesktopFolder } from "./useDesktopFolder";
 import { entryGlyph } from "./entryGlyph";
+import { createOnDesktop, desktopNames, renameOnDesktop, trashOnDesktop } from "./desktopActions";
+import { notify } from "../../store/notificationStore";
 
 const KEY_SEPARATOR = "/";
 
@@ -32,6 +34,10 @@ function openItem(item: DesktopItem): void {
     if (appId) openApp(appId, { openPath: item.path, root: DESKTOP_ROOT });
     else openApp("file-manager", { navigatePath: DESKTOP_DIR, root: DESKTOP_ROOT });
   }
+}
+
+function failed(title: string): void {
+  notify({ title, level: "error" });
 }
 
 type DesktopProps = {
@@ -55,6 +61,7 @@ export function Desktop({ wallpaper }: DesktopProps) {
   const dragRef = useRef<DragRect | null>(null);
   const additiveRef = useRef(false);
   const baseSelectionRef = useRef<Set<string>>(new Set());
+  const { prompt, promptDialog } = usePrompt();
 
   const desktopApps = useMemo(() => enabledApps.filter((app) => app.id !== "settings"), [enabledApps]);
   const { entries, launchers } = useDesktopFolder(desktopApps);
@@ -106,10 +113,63 @@ export function Desktop({ wallpaper }: DesktopProps) {
 
   const itemKeys = useMemo(() => (itemKeysKey ? itemKeysKey.split(KEY_SEPARATOR) : []), [itemKeysKey]);
 
+  const createNew = useCallback(
+    async (row: NewFileRow) => {
+      try {
+        const plan = await askNewItem(row, { prompt, names: desktopNames, fail: failed });
+        if (!plan) return;
+        const path = await createOnDesktop(plan);
+        if (plan.kind !== "folder") openItem({ kind: "file", key: plan.name, path, label: plan.name });
+      } catch {
+        failed("Could not create that on the desktop.");
+      }
+    },
+    [prompt],
+  );
+
+  const renameSelected = useCallback(async () => {
+    const item = items.find((i) => selected.has(i.key));
+    if (!item || selected.size !== 1) return;
+    const current = item.kind === "launcher" ? item.label : item.key;
+    const answer = await prompt({
+      title: "Rename",
+      initialValue: current,
+      confirmLabel: "Rename",
+      select: nameStem(current, item.kind !== "file"),
+    });
+    if (answer === null) return;
+    try {
+      const problem = await renameOnDesktop(item, answer);
+      if (problem) failed(problem);
+    } catch {
+      failed(`Could not rename "${item.label}".`);
+    }
+  }, [items, selected, prompt]);
+
+  const trashSelected = useCallback(() => {
+    const chosen = items.filter((i) => selected.has(i.key));
+    if (chosen.length === 0) return;
+    setSelected(new Set());
+    void trashOnDesktop(chosen);
+  }, [items, selected]);
+
   useEffect(() => {
     if (selected.size === 0) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.target !== document.body || isTextEntry(e.target as HTMLElement)) return;
+      const target = e.target instanceof HTMLElement ? e.target : null;
+      if (target && isTextEntry(target)) return;
+      const onIcon = target !== null && iconLayerRef.current?.contains(target) === true;
+      if (e.key === "F2" && (onIcon || target === document.body)) {
+        e.preventDefault();
+        void renameSelected();
+        return;
+      }
+      if (e.key === "Delete" && !e.shiftKey && (onIcon || target === document.body)) {
+        e.preventDefault();
+        trashSelected();
+        return;
+      }
+      if (target !== document.body) return;
       if (e.key === "Escape") {
         setSelected(new Set());
       } else if (e.key === "Enter") {
@@ -119,7 +179,7 @@ export function Desktop({ wallpaper }: DesktopProps) {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [selected, openSelection]);
+  }, [selected, openSelection, renameSelected, trashSelected]);
 
   const onLayerPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (e.button !== 0) return;
@@ -163,97 +223,110 @@ export function Desktop({ wallpaper }: DesktopProps) {
   );
 
   return (
-    <div
-      ref={sizeRef}
-      style={paper.background}
-      className="phone:bottom-[56px] absolute top-0 right-0 bottom-[44px] left-0 w-full overflow-hidden [-webkit-touch-callout:none]"
-      {...longPress}
-    >
-      {Scene && <Scene />}
-
+    <>
       <div
-        ref={iconLayerRef}
-        className="phone:overflow-y-auto absolute inset-0"
-        onPointerDown={onLayerPointerDown}
-        onPointerMove={onLayerPointerMove}
-        onPointerUp={endMarquee}
-        onPointerCancel={endMarquee}
+        ref={sizeRef}
+        style={paper.background}
+        className="phone:bottom-[56px] absolute top-0 right-0 bottom-[44px] left-0 w-full overflow-hidden [-webkit-touch-callout:none]"
+        {...longPress}
       >
-        {items.map((item) => {
-          const pos = drawnPositions[item.key];
-          if (!pos) return null;
-          return (
-            <DesktopIcon
-              key={item.key}
-              label={item.label}
-              icon={item.kind === "launcher" ? item.app.icon : entryGlyph(item.kind, item.key)}
-              onOpen={() => openItem(item)}
-              position={pos}
-              onPositionChange={(newPos) => updateIconPosition(item.key, newPos)}
-              bounds={bounds}
-              selected={selected.has(item.key)}
-              onSelect={(e) => {
-                setSelected((prev) => {
-                  if (!(e.ctrlKey || e.metaKey)) return new Set([item.key]);
-                  const next = new Set(prev);
-                  if (next.has(item.key)) next.delete(item.key);
-                  else next.add(item.key);
-                  return next;
-                });
-              }}
-              onContextMenu={(e) => {
-                setSelected((prev) => (prev.has(item.key) ? prev : new Set([item.key])));
-                setMenuAt(null);
-                setIconMenuAt({ x: e.clientX, y: e.clientY });
+        {Scene && <Scene />}
+
+        <div
+          ref={iconLayerRef}
+          className="phone:overflow-y-auto absolute inset-0"
+          onPointerDown={onLayerPointerDown}
+          onPointerMove={onLayerPointerMove}
+          onPointerUp={endMarquee}
+          onPointerCancel={endMarquee}
+        >
+          {items.map((item) => {
+            const pos = drawnPositions[item.key];
+            if (!pos) return null;
+            return (
+              <DesktopIcon
+                key={item.key}
+                label={item.label}
+                icon={item.kind === "launcher" ? item.app.icon : entryGlyph(item.kind, item.key)}
+                onOpen={() => openItem(item)}
+                position={pos}
+                onPositionChange={(newPos) => updateIconPosition(item.key, newPos)}
+                bounds={bounds}
+                selected={selected.has(item.key)}
+                onSelect={(e) => {
+                  setSelected((prev) => {
+                    if (!(e.ctrlKey || e.metaKey)) return new Set([item.key]);
+                    const next = new Set(prev);
+                    if (next.has(item.key)) next.delete(item.key);
+                    else next.add(item.key);
+                    return next;
+                  });
+                }}
+                onContextMenu={(e) => {
+                  setSelected((prev) => (prev.has(item.key) ? prev : new Set([item.key])));
+                  setMenuAt(null);
+                  setIconMenuAt({ x: e.clientX, y: e.clientY });
+                }}
+              />
+            );
+          })}
+
+          {band && isDrag(band) && (
+            <div
+              data-testid="desktop-marquee"
+              className="border-primary bg-primary/10 pointer-events-none absolute border"
+              style={{
+                left: normalizeRect(band).left,
+                top: normalizeRect(band).top,
+                width: normalizeRect(band).right - normalizeRect(band).left,
+                height: normalizeRect(band).bottom - normalizeRect(band).top,
               }}
             />
-          );
-        })}
+          )}
+        </div>
 
-        {band && isDrag(band) && (
-          <div
-            data-testid="desktop-marquee"
-            className="border-primary bg-primary/10 pointer-events-none absolute border"
-            style={{
-              left: normalizeRect(band).left,
-              top: normalizeRect(band).top,
-              width: normalizeRect(band).right - normalizeRect(band).left,
-              height: normalizeRect(band).bottom - normalizeRect(band).top,
-            }}
+        <div className="pointer-events-none absolute inset-0">
+          {desktopLayers.map(({ id, name, Layer }) => (
+            <DesktopLayerBoundary key={id} appId={id} appName={name}>
+              <Suspense fallback={null}>
+                <WindowlessSystemProvider appId={id}>
+                  <Layer />
+                </WindowlessSystemProvider>
+              </Suspense>
+            </DesktopLayerBoundary>
+          ))}
+        </div>
+
+        <div className="pointer-events-none absolute inset-0">
+          <WidgetLayer bounds={bounds} />
+        </div>
+
+        {menuAt && (
+          <DesktopContextMenu
+            x={menuAt.x}
+            y={menuAt.y}
+            bounds={bounds}
+            onNew={(row) => void createNew(row)}
+            onClose={() => setMenuAt(null)}
           />
         )}
+
+        {iconMenuAt && (
+          <DesktopIconContextMenu
+            x={iconMenuAt.x}
+            y={iconMenuAt.y}
+            selection={[...selected]}
+            onOpen={() => openSelection()}
+            onRename={() => void renameSelected()}
+            onTrash={trashSelected}
+            onAutoArrange={handleAutoArrange}
+            onClose={() => setIconMenuAt(null)}
+          />
+        )}
+
+        <WindowContainer />
       </div>
-
-      <div className="pointer-events-none absolute inset-0">
-        {desktopLayers.map(({ id, name, Layer }) => (
-          <DesktopLayerBoundary key={id} appId={id} appName={name}>
-            <Suspense fallback={null}>
-              <WindowlessSystemProvider appId={id}>
-                <Layer />
-              </WindowlessSystemProvider>
-            </Suspense>
-          </DesktopLayerBoundary>
-        ))}
-      </div>
-
-      <div className="pointer-events-none absolute inset-0">
-        <WidgetLayer bounds={bounds} />
-      </div>
-
-      {menuAt && <DesktopContextMenu x={menuAt.x} y={menuAt.y} bounds={bounds} onClose={() => setMenuAt(null)} />}
-
-      {iconMenuAt && (
-        <DesktopIconContextMenu
-          x={iconMenuAt.x}
-          y={iconMenuAt.y}
-          selection={[...selected]}
-          onOpen={() => openSelection()}
-          onAutoArrange={handleAutoArrange}
-          onClose={() => setIconMenuAt(null)}
-        />
-      )}
-
-      <WindowContainer />
-    </div>
+      {promptDialog}
+    </>
   );
 }

@@ -85,7 +85,6 @@ import {
   useCreateDirectoryMutation,
   useDeleteEntryMutation,
   useMoveEntryMutation,
-  useWriteContentMutation,
   useUploadFileMutation,
   useUploadFilesMutation,
   useDeleteEntriesMutation,
@@ -226,7 +225,6 @@ export function FileManager({ windowId: _windowId }: { windowId: string }) {
     [archiveListing, inner],
   );
   const createDirMutation = useCreateDirectoryMutation(root, path);
-  const writeContentMutation = useWriteContentMutation(root, path);
   const { prompt: promptName, promptDialog } = usePrompt();
   const { confirm, confirmDialog } = useConfirm();
   const deleteMutation = useDeleteEntryMutation(root, path);
@@ -474,8 +472,6 @@ export function FileManager({ windowId: _windowId }: { windowId: string }) {
       if (plan.kind === "copy") {
         const [copied] = await copyManyMutation.mutateAsync([{ from: plan.source, to: filePath }]);
         if (copied.status === "rejected") throw copied.reason;
-      } else if (plan.blank === null) {
-        await writeContentMutation.mutateAsync({ path: filePath, content: "" });
       } else {
         await uploadMutation.mutateAsync({ path: filePath, file: await blankFile(plan.blank, plan.name) });
       }

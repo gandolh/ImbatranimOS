@@ -277,4 +277,9 @@ describe("the blanks", () => {
     expect(lines.slice(entities - 3, entities + 3)).toEqual(["0", "SECTION", "2", "ENTITIES", "0", "ENDSEC"]);
     expect(lines.slice(-3)).toEqual(["0", "EOF", ""]);
   });
+
+  it("no kind gives an empty file, since the content route refuses empty content", async () => {
+    const file = await blankFile(null, "notes.md");
+    expect([file.name, file.size]).toEqual(["notes.md", 0]);
+  });
 });

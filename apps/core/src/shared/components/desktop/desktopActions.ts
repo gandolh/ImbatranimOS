@@ -32,8 +32,6 @@ export async function createOnDesktop(plan: NewItemPlan): Promise<string> {
     await api.post("/files/directory", { root, path });
   } else if (plan.kind === "copy") {
     await api.post("/files/copy", { root, from: plan.source, to: path });
-  } else if (plan.blank === null) {
-    await api.put("/files/content", { root, path, content: "" });
   } else {
     const form = new FormData();
     form.append("root", root);

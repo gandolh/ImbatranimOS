@@ -13,7 +13,6 @@ import {
   readContent,
   searchFiles,
   uploadFile,
-  writeContent,
 } from "../api/filesApi";
 import { listArchive } from "../api/archiveApi";
 import { settleEach } from "../lib/settleEach";
@@ -146,17 +145,6 @@ export function useMoveEntryMutation(root: string, currentPath: string) {
       void qc.invalidateQueries({ queryKey: fsListKey(root, currentPath) });
       void qc.invalidateQueries({ queryKey: fsListKey(root, dirOf(from)) });
       void qc.invalidateQueries({ queryKey: fsListKey(root, dirOf(to)) });
-    },
-  });
-}
-
-export function useWriteContentMutation(root: string, currentPath: string) {
-  const { http } = useSystem();
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: ({ path, content }: { path: string; content: string }) => writeContent(http, root, path, content),
-    onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: fsListKey(root, currentPath) });
     },
   });
 }

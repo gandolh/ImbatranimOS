@@ -17,11 +17,6 @@ export async function readContent(
   return res.data;
 }
 
-export async function writeContent(http: SystemHttp, root: string, path: string, content: string): Promise<FsEntry> {
-  const res = await http.put<FsEntry>("/files/content", { root, path, content });
-  return res.data;
-}
-
 export async function createDirectory(http: SystemHttp, root: string, path: string): Promise<FsEntry> {
   const res = await http.post<FsEntry>("/files/directory", { root, path });
   return res.data;

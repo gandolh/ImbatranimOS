@@ -305,11 +305,11 @@ describe("the desktop's menus", () => {
     await settle();
     expect(field().value).toBe("New text document.txt");
     await answer("todo.txt", "Create");
-    expect(ctl.calls).toContainEqual([
-      "put",
-      "/files/content",
-      { root: "home", path: "Desktop/todo.txt", content: "" },
-    ]);
+    const upload = ctl.calls.find((c) => c[0] === "post" && c[1] === "/files/upload");
+    const form = upload?.[2] as FormData;
+    expect([form.get("root"), form.get("path")]).toEqual(["home", "Desktop/todo.txt"]);
+    expect([(form.get("file") as File).name, (form.get("file") as File).size]).toEqual(["todo.txt", 0]);
+    expect(ctl.calls.some((c) => c[1] === "/files/content")).toBe(false);
     expect(ctl.opened).toEqual([["notepad", { openPath: "Desktop/todo.txt", root: "home" }]]);
   });
 

@@ -164,8 +164,12 @@ function bytesOf(base64: string): Uint8Array<ArrayBuffer> {
   return bytes;
 }
 
-/** The blank file of a kind, named `name`. The bytes load on first use. */
-export async function blankFile(blank: BlankKind, name: string): Promise<File> {
+/**
+ * The blank file of a kind, named `name`, or an empty file for `null`. Upload it: `PUT /files/content` refuses empty
+ * content. The bytes load on first use.
+ */
+export async function blankFile(blank: BlankKind | null, name: string): Promise<File> {
+  if (blank === null) return new File([], name);
   const blanks = await import("./newFileBlanks");
   const content =
     blank === "dxf"

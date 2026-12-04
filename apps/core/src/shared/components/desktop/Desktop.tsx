@@ -4,6 +4,7 @@ import { useEnabledApps } from "../../registry/enabledApps";
 import { taskbarHeight } from "../../store/windowStore";
 import { useDesktopStore } from "../../store/desktopStore";
 import { openApp } from "../../intents/openApp";
+import { resolveOpener } from "../../registry/associations";
 import { clampToDesktop, layoutIcons } from "./layoutIcons";
 import { iconsInRect, isDrag, normalizeRect, type DragRect } from "./marquee";
 import { isTextEntry } from "../../hooks/shortcutRegistry";
@@ -15,6 +16,23 @@ import { DesktopLayerBoundary } from "./DesktopLayerBoundary";
 import { WindowlessSystemProvider } from "../../../system/WindowlessSystemProvider";
 import { DesktopContextMenu, DesktopIconContextMenu } from "./DesktopContextMenu";
 import { useElementSize, useLongPress } from "@imbatranim/ui";
+import { DESKTOP_DIR, DESKTOP_ROOT, desktopItems, type DesktopItem } from "./desktopFolder";
+import { useDesktopFolder } from "./useDesktopFolder";
+import { entryGlyph } from "./entryGlyph";
+
+const KEY_SEPARATOR = "/";
+
+function openItem(item: DesktopItem): void {
+  if (item.kind === "launcher") {
+    openApp(item.app.id);
+  } else if (item.kind === "folder") {
+    openApp("file-manager", { navigatePath: item.path, root: DESKTOP_ROOT });
+  } else {
+    const { appId } = resolveOpener(item.key);
+    if (appId) openApp(appId, { openPath: item.path, root: DESKTOP_ROOT });
+    else openApp("file-manager", { navigatePath: DESKTOP_DIR, root: DESKTOP_ROOT });
+  }
+}
 
 type DesktopProps = {
   wallpaper: Wallpaper;
@@ -39,6 +57,8 @@ export function Desktop({ wallpaper }: DesktopProps) {
   const baseSelectionRef = useRef<Set<string>>(new Set());
 
   const desktopApps = useMemo(() => enabledApps.filter((app) => app.id !== "settings"), [enabledApps]);
+  const { entries, launchers } = useDesktopFolder(desktopApps);
+  const items = useMemo(() => desktopItems(entries ?? [], launchers, enabledApps), [entries, launchers, enabledApps]);
 
   const desktopLayers = useMemo(
     () =>
@@ -47,7 +67,7 @@ export function Desktop({ wallpaper }: DesktopProps) {
       ),
     [enabledApps],
   );
-  const appIdsKey = desktopApps.map((a) => a.id).join(",");
+  const itemKeysKey = items.map((item) => item.key).join(KEY_SEPARATOR);
 
   const boundsWidth = desktopSize.width || window.innerWidth;
   const boundsHeight = desktopSize.height || window.innerHeight - taskbarHeight();
@@ -56,11 +76,11 @@ export function Desktop({ wallpaper }: DesktopProps) {
   const place = useCallback(() => {
     const current = useDesktopStore.getState().iconPositions;
     const pinned: Record<string, { x: number; y: number }> = {};
-    for (const [id, pos] of Object.entries(current)) {
-      if (pos.pinned) pinned[id] = { x: pos.x, y: pos.y };
+    for (const [key, pos] of Object.entries(current)) {
+      if (pos.pinned) pinned[key] = { x: pos.x, y: pos.y };
     }
-    setAutoPositions(layoutIcons(appIdsKey ? appIdsKey.split(",") : [], pinned, bounds));
-  }, [appIdsKey, setAutoPositions, bounds]);
+    setAutoPositions(layoutIcons(itemKeysKey ? itemKeysKey.split(KEY_SEPARATOR) : [], pinned, bounds));
+  }, [itemKeysKey, setAutoPositions, bounds]);
 
   useEffect(() => {
     place();
@@ -74,25 +94,17 @@ export function Desktop({ wallpaper }: DesktopProps) {
     return out;
   }, [iconPositions, bounds]);
 
-  function handleOpen(appId: string) {
-    openApp(appId);
-  }
-
-  const openSelection = useCallback(
-    (fallbackId?: string) => {
-      const ids = selected.size > 0 ? [...selected] : fallbackId ? [fallbackId] : [];
-      for (const id of ids) openApp(id);
-      setSelected(new Set());
-    },
-    [selected],
-  );
+  const openSelection = useCallback(() => {
+    for (const item of items) if (selected.has(item.key)) openItem(item);
+    setSelected(new Set());
+  }, [selected, items]);
 
   const handleAutoArrange = useCallback(() => {
     clearPins();
     place();
   }, [clearPins, place]);
 
-  const desktopAppIds = useMemo(() => desktopApps.map((a) => a.id), [desktopApps]);
+  const itemKeys = useMemo(() => (itemKeysKey ? itemKeysKey.split(KEY_SEPARATOR) : []), [itemKeysKey]);
 
   useEffect(() => {
     if (selected.size === 0) return;
@@ -128,7 +140,7 @@ export function Desktop({ wallpaper }: DesktopProps) {
     dragRef.current = next;
     if (!isDrag(next)) return;
     setBand(next);
-    const hits = iconsInRect(drawnPositions, normalizeRect(next), desktopAppIds);
+    const hits = iconsInRect(drawnPositions, normalizeRect(next), itemKeys);
     setSelected(new Set([...baseSelectionRef.current, ...hits]));
   };
 
@@ -167,29 +179,30 @@ export function Desktop({ wallpaper }: DesktopProps) {
         onPointerUp={endMarquee}
         onPointerCancel={endMarquee}
       >
-        {desktopApps.map((app) => {
-          const pos = drawnPositions[app.id];
+        {items.map((item) => {
+          const pos = drawnPositions[item.key];
           if (!pos) return null;
           return (
             <DesktopIcon
-              key={app.id}
-              app={app}
-              onOpen={() => handleOpen(app.id)}
+              key={item.key}
+              label={item.label}
+              icon={item.kind === "launcher" ? item.app.icon : entryGlyph(item.kind, item.key)}
+              onOpen={() => openItem(item)}
               position={pos}
-              onPositionChange={(newPos) => updateIconPosition(app.id, newPos)}
+              onPositionChange={(newPos) => updateIconPosition(item.key, newPos)}
               bounds={bounds}
-              selected={selected.has(app.id)}
+              selected={selected.has(item.key)}
               onSelect={(e) => {
                 setSelected((prev) => {
-                  if (!(e.ctrlKey || e.metaKey)) return new Set([app.id]);
+                  if (!(e.ctrlKey || e.metaKey)) return new Set([item.key]);
                   const next = new Set(prev);
-                  if (next.has(app.id)) next.delete(app.id);
-                  else next.add(app.id);
+                  if (next.has(item.key)) next.delete(item.key);
+                  else next.add(item.key);
                   return next;
                 });
               }}
               onContextMenu={(e) => {
-                setSelected((prev) => (prev.has(app.id) ? prev : new Set([app.id])));
+                setSelected((prev) => (prev.has(item.key) ? prev : new Set([item.key])));
                 setMenuAt(null);
                 setIconMenuAt({ x: e.clientX, y: e.clientY });
               }}

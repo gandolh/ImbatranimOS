@@ -6,7 +6,8 @@ import { isTouchOnly } from "../../lib/touchOnly";
 import { ICON_HEIGHT, ICON_WIDTH, clampToDesktop } from "./layoutIcons";
 
 type DesktopIconProps = {
-  app: AppConfig;
+  label: string;
+  icon: AppConfig["icon"];
   onOpen: () => void;
   position: { x: number; y: number };
   onPositionChange: (pos: { x: number; y: number }) => void;
@@ -31,7 +32,8 @@ type DesktopIconProps = {
 };
 
 export function DesktopIcon({
-  app,
+  label,
+  icon: Icon,
   onOpen,
   position,
   onPositionChange,
@@ -40,7 +42,6 @@ export function DesktopIcon({
   onSelect,
   onContextMenu,
 }: DesktopIconProps) {
-  const Icon = app.icon;
   const touchOnly = isTouchOnly();
   const longPress = useLongPress<HTMLDivElement>(onContextMenu);
   const dragConstraints = useMemo(
@@ -72,7 +73,7 @@ export function DesktopIcon({
         touchOnly && "touch-pan-y",
       )}
       role="button"
-      aria-label={app.name}
+      aria-label={label}
       aria-pressed={selected}
       tabIndex={0}
       onPointerDown={(e) => {
@@ -126,7 +127,7 @@ export function DesktopIcon({
               : "text-on-surface [text-shadow:0_1px_2px_rgba(0,0,0,0.6)]",
           )}
         >
-          {app.name}
+          {label}
         </span>
       </span>
     </m.div>

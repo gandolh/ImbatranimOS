@@ -2,11 +2,10 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { AppConfig } from "../../../contract";
 import { DesktopIcon } from "./DesktopIcon";
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-const app = { id: "notepad", name: "Notepad", icon: () => null } as unknown as AppConfig;
+const Icon = () => null;
 const onOpen = vi.fn();
 const onSelect = vi.fn();
 const onContextMenu = vi.fn();
@@ -24,7 +23,8 @@ function render() {
   act(() =>
     root.render(
       <DesktopIcon
-        app={app}
+        label="Notepad"
+        icon={Icon}
         onOpen={onOpen}
         position={{ x: 0, y: 0 }}
         onPositionChange={() => {}}

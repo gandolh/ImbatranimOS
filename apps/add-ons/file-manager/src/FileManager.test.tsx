@@ -52,6 +52,8 @@ type FakeOpts = {
   post?: ReturnType<typeof vi.fn>;
   get?: ReturnType<typeof vi.fn>;
   pickDirectory?: SystemHandle["fs"]["pickDirectory"];
+  openApp?: SystemHandle["intents"]["openApp"];
+  openerName?: (appId: string) => string | null;
 };
 
 const answer = async (url: string) => ({
@@ -97,7 +99,7 @@ function fakeSystem(opts: FakeOpts = {}): SystemHandle {
       onCloseRequest: unsubscribe,
     },
     intents: {
-      openApp: () => "",
+      openApp: opts.openApp ?? (() => ""),
       consume: () => opts.intent as never,
       onIntent: unsubscribe,
       associations: {
@@ -105,7 +107,7 @@ function fakeSystem(opts: FakeOpts = {}): SystemHandle {
         candidatesFor: () => [],
         allCandidates: () => [],
         keyFor: (name: string) => name.split(".").pop() ?? name,
-        openerName: () => null,
+        openerName: opts.openerName ?? (() => null),
         setDefault: noop,
       },
     },
@@ -291,5 +293,51 @@ describe("File Manager dropping many files", () => {
     expect(post.mock.calls.filter(([url]) => url === "/files/upload")).toHaveLength(3);
     expect(listings() - before).toBe(1);
     expect(container.textContent).toContain("Failed to upload 1 file: two.txt.");
+  });
+});
+
+describe("File Manager opening a launcher", () => {
+  const LAUNCHERS: Record<string, string> = {
+    "Desktop/notepad.desktop": "[Desktop Entry]\nType=Application\nName=Notepad\nX-Imbatranim-App=notepad\n",
+    "Desktop/firefox.desktop": "[Desktop Entry]\nType=Application\nName=Firefox\nExec=firefox %u\n",
+  };
+  const entries: FsEntry[] = Object.keys(LAUNCHERS).map((path) => ({
+    name: path.slice("Desktop/".length),
+    path,
+    type: "file",
+    size: 60,
+    modifiedAt: "2026-12-04T10:00:00Z",
+  }));
+  const get = vi.fn(async (url: string, cfg?: { params?: { path?: string } }) => ({
+    data: url === "/files" ? entries : url === "/files/content" ? { content: LAUNCHERS[cfg?.params?.path ?? ""] } : [],
+    status: 200,
+    headers: {},
+  }));
+
+  async function open(name: string, opts: FakeOpts) {
+    await renderFileManager({ get, ...opts });
+    const row = [...container.querySelectorAll("tr")].find((tr) => tr.textContent?.includes(name));
+    await act(async () => {
+      row?.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
+      await new Promise((r) => setTimeout(r, 0));
+    });
+  }
+
+  it("opens the app a launcher names, not a text editor", async () => {
+    const openApp = vi.fn(() => "w2");
+    await open("notepad.desktop", { openApp, openerName: (id) => (id === "notepad" ? "Notepad" : null) });
+    expect(openApp).toHaveBeenCalledExactlyOnceWith("notepad");
+  });
+
+  it("opens any other desktop entry as text, as before", async () => {
+    const openApp = vi.fn(() => "w2");
+    await open("firefox.desktop", { openApp, openerName: () => "Notepad" });
+    expect(openApp).toHaveBeenCalledExactlyOnceWith("notepad", { openPath: "Desktop/firefox.desktop", root: "home" });
+  });
+
+  it("opens a launcher as text when its app is not installed", async () => {
+    const openApp = vi.fn(() => "w2");
+    await open("notepad.desktop", { openApp, openerName: () => null });
+    expect(openApp).toHaveBeenCalledExactlyOnceWith("notepad", { openPath: "Desktop/notepad.desktop", root: "home" });
   });
 });

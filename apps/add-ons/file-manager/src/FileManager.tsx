@@ -39,9 +39,11 @@ import { FS_ROOTS } from "./types";
 import type { FsEntry } from "./types";
 import { useOrderedEntries } from "./hooks/useOrderedEntries";
 import { resolveOpenApp } from "./lib/openWith";
+import { isLauncherFile, launcherApp } from "./lib/launcherFile";
 import { OpenWithDialog } from "./components/OpenWithDialog";
 import { ExtractDialog, type ExtractPrompt } from "./components/ExtractDialog";
 import { compressPaths, errorMessage } from "./api/archiveApi";
+import { readContent } from "./api/filesApi";
 import { runExtractJob } from "./lib/extractJob";
 import {
   archiveKind,
@@ -377,12 +379,31 @@ export function FileManager({ windowId: _windowId }: { windowId: string }) {
       askExtract(entry.path, entry.name, "everything");
       return;
     }
+    if (isLauncherFile(entry.name)) {
+      void openLauncher(entry);
+      return;
+    }
+    openFile(entry);
+  }
+
+  function openFile(entry: FsEntry) {
     const appId = resolveOpenApp(system.intents.associations, root, entry.name);
     if (appId) {
       system.intents.openApp(appId, { openPath: entry.path, root });
       return;
     }
     setOpenWithFor(entry);
+  }
+
+  async function openLauncher(entry: FsEntry) {
+    const appId = await readContent(system.http, root, entry.path)
+      .then(({ content }) => launcherApp(content))
+      .catch(() => null);
+    if (appId !== null && system.intents.associations.openerName(appId) !== null) {
+      const opened = system.intents.openApp(appId);
+      if (opened !== "" || appId.startsWith("linux:")) return;
+    }
+    openFile(entry);
   }
 
   function openEntryWith(entry: FsEntry, appId: string) {

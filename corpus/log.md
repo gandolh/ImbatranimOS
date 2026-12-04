@@ -6635,7 +6635,7 @@ Read every UI string and ran impeccable's detector over the source. The words ar
 ## [2026-12-02] todo | Briefs 125-131: phones, desktop folders, New file, keys and an icon pack
 
 Filed from the owner's asks of 2026-12-02. On phones, the phone layout of briefs 21, 88, 91 and 96 is live, so
-[125](briefs/todo/125-a-tap-opens-a-long-press-asks-and-the-desktop-installs.md) takes the touch gaps the code shows:
+[125](briefs/done/125-a-tap-opens-a-long-press-asks-and-the-desktop-installs.md) takes the touch gaps the code shows:
 - a tap only selects an icon;
 - iPhone has no long press for menus;
 - `100vh` runs under Android's address bar;
@@ -6661,3 +6661,12 @@ Firefox's sources:
 runs, an approval stop after four icons) and ships SVG icons in per-theme tokens. Pixel art can't stay crisp at the
 seven sizes the OS draws icons at, from 12 to 22 px. It overrides the 2026-11-13 ruling that kept today's icons. Also
 repointed one stale link in `backlog-2026-07-31.md` (`useElementSize` moved to the kit).
+
+## [2026-12-04] build | Brief 125: a tap opens, a long press asks, the desktop installs
+
+On a touch-only device a tap opens a desktop icon, icons do not drag and a swipe from one scrolls the phone grid; a long
+press opens the desktop, icon, task, workspace and Start-row menus through the kit's `useLongPress` (additive, kit stays
+1). A just-opened menu closed on the finger's lift, so the hook eats the lift's events on the window. Both roots use
+`h-dvh`; a web app manifest and three icons let Android install the desktop. Walked at 390x844 touch and 1280x800 mouse.
+Ready for deploy (`427cd576`, 1.495.0); the Android and iPhone checks are the owner's. See
+[briefs/done/125-a-tap-opens-a-long-press-asks-and-the-desktop-installs.md](briefs/done/125-a-tap-opens-a-long-press-asks-and-the-desktop-installs.md).

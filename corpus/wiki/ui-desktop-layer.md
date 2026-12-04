@@ -1,6 +1,6 @@
 ---
-summary: Rules 47 and 48 of the house UI style, split out of ui-conventions.md on 2026-11-03 with their numbers kept — an app paints outside its window only through `desktopLayer` (mounted always, pointer-events opt-in, above the icons and below every window), and a desktop object is clamped on commit, can leave the desktop without being deleted, and persists once on release; also the Start menu's layout and the command sources it shares with the palette (added 2026-11-06; rewritten 2026-11-13 for brief 88's two-pane Start and phone sheet), and the desktop icons' grid and the phone taskbar (2026-11-13).
-updated: 2026-11-13
+summary: Rules 47 and 48 of the house UI style, split out of ui-conventions.md on 2026-11-03 with their numbers kept — an app paints outside its window only through `desktopLayer` (mounted always, pointer-events opt-in, above the icons and below every window), and a desktop object is clamped on commit, can leave the desktop without being deleted, and persists once on release; also the Start menu's layout and the command sources it shares with the palette (added 2026-11-06; rewritten 2026-11-13 for brief 88's two-pane Start and phone sheet), and the desktop icons' grid and the phone taskbar (2026-11-13), and touch: tap, long press and the installable desktop (2026-12-04).
+updated: 2026-12-04
 ---
 
 # UI conventions: painting on the desktop
@@ -68,3 +68,25 @@ screen's width and the rest run on below, where the icon layer scrolls; no
 label sits under the taskbar. The phone taskbar is 56 px with 48 px targets:
 icons only, the clock always in view, and the four workspace pips folded into
 one button (the number over four dots) that opens them as a menu.
+
+## Touch: tap, long press, install (2026-12-04)
+
+Touch-only is `(hover: none) and (pointer: coarse)` (`isTouchOnly()` in core's
+`shared/lib/touchOnly.ts`); a laptop with a touchscreen keeps the mouse
+behaviour. There a tap opens a desktop icon, icons take `touch-pan-y` and do
+not drag (a drag fights the grid's scroll; framer-motion would set
+`touch-action: none`), and the marquee stays a mouse gesture. A long press opens
+what a right-click opens, through the kit's `useLongPress`: 500 ms held within
+10 px, on the desktop background, icons, task buttons, the phone workspace
+button and Start's app rows (the last two lists use one instance each and read
+the target). iOS never sends `contextmenu`; Android Chrome does, and whichever
+arrives first opens the menu once. A menu that has just opened closes on the
+finger's lift, as a press outside, so the hook eats the lift's pointer, mouse
+and click events on the window until the next press. The export is additive,
+so `SHARED_KIT_VERSION` stays 1, and kit apps receive it with the other
+exports. Both roots use `h-dvh`, the height the browser shows as its bars
+come and go. `apps/core/public/manifest.webmanifest` and three PNGs of the
+hourglass on Apricot light's surface (192, 512, maskable 512) let Android
+install the desktop with no browser bars; there is no service worker, and the
+files are public static, like the favicon.
+

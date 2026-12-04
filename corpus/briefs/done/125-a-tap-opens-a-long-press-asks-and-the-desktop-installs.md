@@ -134,3 +134,41 @@ All settled. None of them is open.
 - Asked 2026-12-02 (owner): "could you take a look on responsiveness of the layout so that it can be used on mobile or
   small devices too?" Every call above is the controller's, from the code and from Android's, GNOME's and KDE's touch
   behaviour.
+
+## Outcome (2026-12-04)
+
+Built in `427cd576` (1.495.0). Kit `useLongPress` (`packages/ui/src/hooks/useLongPress.ts`, 9 tests on fake timers) and
+`isTouchOnly()` (`apps/core/src/shared/lib/touchOnly.ts`). Wired into the desktop background, icons, task buttons (one
+instance on the task strip, read through `data-task-id`), the phone workspace button and Start's app rows (one instance,
+`data-start-entry`). Icons open on a tap, take `touch-pan-y` and do not drag on touch-only devices
+(`DesktopIcon.test.tsx`). `h-dvh` on both roots. `manifest.webmanifest` plus three PNGs, head tags. `npm run check` and
+`bash corpus/lint.sh` exit 0.
+
+Findings the brief did not name:
+
+- **A menu that just opened closes on the finger's lift.** Base UI takes the lift's pointer and mouse events for a press
+  outside. The hook therefore eats `pointerup`, `mousedown`, `mouseup` and `click` on the window, from the long press
+  until the lift plus 350 ms. Without it every long press showed the menu for 200 ms.
+- **The kit's shared global lists every export** (`apps/core/src/modules/marketplace/sharedKit.ts`), so the new hook is
+  there too; the test that checks it caught the gap. `SHARED_KIT_VERSION` stays 1.
+- Chrome's touch targeting snaps a touch near an icon to the icon, so the walk's "background" press lands in a gap of
+  at least 40 px.
+
+Walk (Playwright, Chromium, 390x844 touch emulation with an Android user agent; real touch events through CDP):
+
+- Before: icon `touch-action: none`; `100vh` = `innerHeight` = 844 (emulation has no address bar, so item 4 could not be
+  measured here and rests on the brief's reading of Android Chrome).
+- After: icon `touch-action: pan-y`; a tap opens Notepad; a long press opens the desktop menu, an icon's menu (no
+  window opens), a task's menu (the window stays) and the workspace menu, each once; a plain tap on the workspace button
+  still opens its menu; a swipe from an icon moved the grid's `scrollTop` 0 to 100 (its maximum) and opened nothing.
+- Mouse at 1280x800: a click selects (`aria-pressed`), a double-click opens, a drag moved an icon by (100, 65), a
+  right-click on the desktop opens its menu, `touch-action: none` as before.
+- Manifest and icons: 200 with `application/manifest+json` and `image/png` through Vite. The backend serves them with
+  its static library like `favicon.svg` (no session; its dev profile has no `STATIC_ROOT`, so a throwaway Express static
+  server over `public/` gave the same types).
+
+Shots read (scratch, not committed): before 1280 and before 390 (phone grid cut off at five columns, from an icon layout
+saved at the other width), after 1280 (Notepad open after the double-click, Notepad selected), after the desktop menu
+(Widgets, Change wallpaper), icon menu, task menu (Restore, Minimize, Close, Move to workspace) and workspace menu.
+
+Not verified: Android's own `contextmenu` for a long press and iOS Safari, both the owner's check below.

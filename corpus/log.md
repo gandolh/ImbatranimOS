@@ -6641,7 +6641,7 @@ Filed from the owner's asks of 2026-12-02. On phones, the phone layout of briefs
 - `100vh` runs under Android's address bar;
 - the desktop has no web app manifest.
 
-[129](briefs/todo/129-what-still-breaks-on-a-phone-and-a-small-screen.md) walks every shell part and the 17 built-in
+[129](briefs/done/129-what-still-breaks-on-a-phone-and-a-small-screen.md) walks every shell part and the 17 built-in
 apps at phone, tablet and small-laptop sizes and files build briefs.
 
 Desktop folders go the Unix way:
@@ -6704,3 +6704,17 @@ the same by touch or keyboard, and a moved item loses its position record. Walke
 three selected icons dragged onto Tools, both opened from Files (Calculator opened its app), a clash showed the
 notice, a drop off a folder pinned the icon, Move to worked by keyboard and by touch at 390 px. Ready for deploy. See
 [briefs/done/128-desktop-icons-drag-into-a-folder.md](briefs/done/128-desktop-icons-drag-into-a-folder.md).
+
+## [2026-12-04] research | Brief 129: what still breaks on a phone and a small screen
+
+Walked the desktop and all 17 built-in apps at 390x844, 360x640, 768x1024, 1024x768 (touch), 1024x600 and 1280x720
+(mouse), in Apricot light and dark, with Classic dark at three sizes, measuring offscreen and cut controls, sideways
+scrolls, covered targets, touch targets under 44 px and text under the floor. The worst: the kit dialog has no height
+cap (the shortcuts overlay runs off every screen, a laptop's included), the file dialog is 520 px wide on a 390 phone,
+the notification panel's first open on touch lands off the screen and Chrome widens the page to fit it (390 read as
+636x1377), and Files on a phone scrolls sideways and opens on a double-click. No add-on adapts to touch or phone
+width; small laptops pass but for the shortcuts overlay. Filed briefs 132-149 in rank order, six calls for the owner,
+and the phone's keyboard rule (`interactive-widget=resizes-content`, the taskbar hidden while typing) in its own page.
+No tickets: the board was not reachable from the session. See
+[wiki/research-phone-and-small-screens.md](wiki/research-phone-and-small-screens.md) and
+[briefs/done/129-what-still-breaks-on-a-phone-and-a-small-screen.md](briefs/done/129-what-still-breaks-on-a-phone-and-a-small-screen.md).

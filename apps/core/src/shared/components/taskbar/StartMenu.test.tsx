@@ -42,9 +42,15 @@ vi.mock("../../../lib/recentFiles", () => ({
   clearRecentFiles: vi.fn(),
 }));
 vi.mock("../brand/Logo", () => ({ Logo: () => null }));
+const { addToDesktop } = vi.hoisted(() => ({ addToDesktop: vi.fn(() => Promise.resolve()) }));
+vi.mock("../desktop/desktopFolder", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../desktop/desktopFolder")>()),
+  addToDesktop,
+}));
 
 import { StartMenu } from "./StartMenu";
 import { DEFAULT_START_PINS, useStartPinsStore } from "../../store/startPinsStore";
+import { useDesktopFolderStore } from "../desktop/desktopFolder";
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 Element.prototype.getAnimations ??= () => [];
 
@@ -81,7 +87,12 @@ beforeEach(async () => {
   launchLinuxApp.mockReset();
   searchAllSources.mockReset();
   activateItem.mockReset();
+  addToDesktop.mockClear();
   useStartPinsStore.setState({ pins: DEFAULT_START_PINS });
+  useDesktopFolderStore.setState({
+    entries: [],
+    launchers: { "Desktop/notepad.desktop": { name: "Notepad", app: "notepad", stamp: "t0" } },
+  });
   await act(async () => {
     root.render(<StartMenu onClose={onClose} onOpenApp={onOpenApp} anchorRef={{ current: null }} />);
   });
@@ -97,7 +108,13 @@ describe("Start's entry menu", () => {
     const ev = rightClick(entry("linux:firefox"));
     expect(ev.defaultPrevented).toBe(true);
     await act(async () => {});
-    expect(menuItems().map((i) => i.textContent)).toEqual(["Open", "Pin to Start", "New Window", "New Private Window"]);
+    expect(menuItems().map((i) => i.textContent)).toEqual([
+      "Open",
+      "Pin to Start",
+      "Add to desktop",
+      "New Window",
+      "New Private Window",
+    ]);
   });
 
   it("starts the chosen action, and a press in the menu leaves Start open until then", async () => {
@@ -124,7 +141,21 @@ describe("Start's entry menu", () => {
   it("offers Open and Unpin on a pinned entry that has no actions", async () => {
     rightClick(entry("notepad"));
     await act(async () => {});
-    expect(menuItems().map((i) => i.textContent)).toEqual(["Open", "Unpin"]);
+    expect(menuItems().map((i) => i.textContent)).toEqual(["Open", "Unpin", "Add to desktop"]);
+  });
+
+  it("adds an app to the desktop, and offers it only to an app with no launcher there", async () => {
+    rightClick(entry("notepad"));
+    await act(async () => {});
+    const onDesktop = menuItems().find((i) => i.textContent === "Add to desktop") as HTMLElement;
+    expect(onDesktop.hasAttribute("data-disabled")).toBe(true);
+
+    rightClick(entry("terminal"));
+    await act(async () => {});
+    const add = menuItems().find((i) => i.textContent === "Add to desktop") as HTMLElement;
+    expect(add.hasAttribute("data-disabled")).toBe(false);
+    await act(async () => add.click());
+    expect(addToDesktop).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ id: "terminal", name: "Terminal" }));
   });
 
   it("pins and unpins from the menu", async () => {

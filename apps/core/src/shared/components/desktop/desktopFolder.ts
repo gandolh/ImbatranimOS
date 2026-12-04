@@ -290,6 +290,10 @@ export function hasLauncher(state: FolderState, appId: string): boolean {
   return Object.values(state.launchers).some((l) => openedApp(l) === appId);
 }
 
+export function useHasLauncher(appId: string | null): boolean {
+  return useDesktopFolderStore((s) => appId !== null && hasLauncher(s, appId));
+}
+
 export async function addToDesktop(app: AppRef): Promise<void> {
   const entries = useDesktopFolderStore.getState().entries ?? (await listDesktop());
   await writeLauncher(app, freeLauncherName(app.id, new Set(entries.map((e) => e.name))));

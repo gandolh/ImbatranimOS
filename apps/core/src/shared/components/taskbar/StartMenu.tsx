@@ -15,6 +15,8 @@ import { localSignOut } from "../../../modules/auth/api/authApi";
 import { clearRecentFiles, useRecentFilesQuery } from "../../../lib/recentFiles";
 import { openApp } from "../../intents/openApp";
 import { launchLinuxApp, linuxLauncherActions } from "../../../modules/linux-windows/launchers";
+import { addToDesktop, useHasLauncher } from "../desktop/desktopFolder";
+import { notify } from "../../store/notificationStore";
 
 const NAV = "[data-start-nav]";
 
@@ -88,6 +90,7 @@ export function StartMenu({ onClose, onOpenApp, anchorRef }: StartMenuProps) {
   const { data: recentFiles } = useRecentFilesQuery();
   const recent = (recentFiles ?? []).slice(0, 6);
   const [entryMenu, setEntryMenu] = useState<{ appId: string; x: number; y: number } | null>(null);
+  const entryOnDesktop = useHasLauncher(entryMenu?.appId ?? null);
 
   useEffect(() => {
     function onPointerDown(e: MouseEvent) {
@@ -170,6 +173,12 @@ export function StartMenu({ onClose, onOpenApp, anchorRef }: StartMenuProps) {
     },
     { ignore: (t) => entryOf(t) === null },
   );
+
+  function handleAddToDesktop(appId: string) {
+    const app = enabledApps.find((a) => a.id === appId);
+    if (!app) return;
+    void addToDesktop(app).catch(() => notify({ title: `Couldn't add ${app.name} to the desktop`, level: "error" }));
+  }
 
   function handleLock() {
     lock();
@@ -464,6 +473,11 @@ export function StartMenu({ onClose, onOpenApp, anchorRef }: StartMenuProps) {
             pins.includes(entryMenu.appId)
               ? { label: "Unpin", onSelect: () => unpinApp(entryMenu.appId) }
               : { label: "Pin to Start", onSelect: () => pinApp(entryMenu.appId) },
+            {
+              label: "Add to desktop",
+              disabled: entryOnDesktop,
+              onSelect: () => handleAddToDesktop(entryMenu.appId),
+            },
             ...(linuxLauncherActions(entryMenu.appId).length > 0 ? [{ type: "separator" as const }] : []),
             ...linuxLauncherActions(entryMenu.appId).map((a) => ({
               label: a.name,

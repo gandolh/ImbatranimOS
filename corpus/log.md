@@ -6649,7 +6649,7 @@ Desktop folders go the Unix way:
   launcher files seeded once from today's icons;
 - [127](briefs/done/127-new-folder-and-new-file-of-a-type.md): a New submenu on the desktop and in Files, its types
   from the installed apps plus `~/Templates`, and rename and Trash on desktop items;
-- [128](briefs/todo/128-desktop-icons-drag-into-a-folder.md): icons drag into a folder, and "Move to" does the same.
+- [128](briefs/done/128-desktop-icons-drag-into-a-folder.md): icons drag into a folder, and "Move to" does the same.
 
 [130](briefs/todo/130-ctrl-digit-switches-workspaces-and-a-power-menu.md) covers the keys, read from Chromium's and
 Firefox's sources:
@@ -6694,3 +6694,13 @@ launcher's `Name=` changes and its file name and place stay) and Move to Trash (
 route refuses empty content, so empty files are uploaded, and a prompt opened in the menu row's own click lost focus to
 the menu. Ready for deploy (`be789654` to `89954d4f`, 1.514.0). See
 [briefs/done/127-new-folder-and-new-file-of-a-type.md](briefs/done/127-new-folder-and-new-file-of-a-type.md).
+
+## [2026-12-04] build | Brief 128: desktop icons drag into a folder, and Move to
+
+Dropping icons on a desktop folder's tile moves their files into it (the whole selection when the dragged icon is in
+it); the hovered tile takes an accent ring, and a drop elsewhere still moves the icon on the grid. A name the folder
+already has stays on the desktop with one notice in Files' wording. The item menu's Move to lists the folders and does
+the same by touch or keyboard, and a moved item loses its position record. Walked in the dev container: Calculator and
+three selected icons dragged onto Tools, both opened from Files (Calculator opened its app), a clash showed the
+notice, a drop off a folder pinned the icon, Move to worked by keyboard and by touch at 390 px. Ready for deploy. See
+[briefs/done/128-desktop-icons-drag-into-a-folder.md](briefs/done/128-desktop-icons-drag-into-a-folder.md).

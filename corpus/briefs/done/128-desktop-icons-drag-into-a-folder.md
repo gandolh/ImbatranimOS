@@ -75,3 +75,14 @@ All settled. None of them is open.
 
 - Asked 2026-12-02 (owner): "group the existing apps on desktop in directories." The drag rules, the clash rule and the
   "Move to" row are the controller's calls, from GNOME and Windows.
+
+## Outcome (2026-12-04, 1.517.0, ready for deploy)
+
+Built as briefed. `folderUnder` finds the folder tile under the pointer at drag end (the dragged set is the selection
+when the icon is in it); `moveIntoFolder` posts one move per item, drops the movers' position records
+(`forgetIcons`) and shows one notice for failures in Files' wording. The hovered tile takes an accent ring, and a
+moved icon's tile remounts so a refused drop snaps back. "Move to" is a submenu row of the item menu, disabled with no
+folders, and leaves a selected folder out; it waits one task before moving, like Rename. Walked in the dev container:
+Calculator and three selected icons onto Tools, Tools opened in Files (Calculator opened its app), a clash notice, a
+drop off a folder pinned the icon, Move to by keyboard and by touch at 390 px. The "before" shot was taken on 127's
+code with the same desktop; the walk's files were removed afterwards.

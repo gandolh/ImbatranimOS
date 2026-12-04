@@ -155,12 +155,22 @@ next `kit:sync`:
   dialog straight away has the same trap.
 - **The desktop's background menu**, in GNOME's order: New, the widgets, "Open
   in Files" (at `~/Desktop`), "Change wallpaper". Its item menu: Open,
-  "Rename…", "Move to Trash", "Auto-arrange icons".
+  "Rename…", "Move to", "Move to Trash", "Auto-arrange icons".
 - **Rename** (F2) moves a file or folder (`POST /files/move`); for a launcher
   it rewrites `Name=` and keeps the file name, so the icon keeps its place.
 - **Move to Trash** (Delete) sends the selection to the home root's Trash, as
   Files' delete does, without asking first (controller's call; the owner may
   overrule), then names what moved in a notification.
+- **Grouping (2026-12-04).** Dropping icons on a folder's tile moves them into
+  it (`POST /files/move`; the whole selection when the dragged icon is in it).
+  The tile under the pointer takes an accent ring while the drag hovers it; a
+  drop anywhere else moves the icon on the grid and pins it, as before. A name
+  the folder already has stays on the desktop, and one notice says so in Files'
+  wording ("Could not move “x”." or "Could not move N of M items."). "Move to"
+  in the item menu lists the desktop's folders (not a selected one) and does
+  the same, which is how a phone and the keyboard group icons. A moved item's
+  position record is dropped. Getting an app back out goes through Files (cut,
+  then paste on Desktop); dragging out of a Files window is not built.
 - **F2 and Delete act on the desktop only** when the desktop had the last press
   or an icon has the focus, so Delete in a window never trashes a desktop icon.
 - **Templates in Files** are offered on the home root only (controller's call;

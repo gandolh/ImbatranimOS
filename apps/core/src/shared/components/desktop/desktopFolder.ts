@@ -191,6 +191,8 @@ function sameLaunchers(a: Record<string, ReadLauncher>, b: Record<string, ReadLa
 
 const stampOf = (e: FolderEntry) => `${e.modifiedAt}|${e.size}`;
 
+const isLauncherEntry = (e: FolderEntry) => e.type === "file" && isLauncherName(e.name) && !e.name.startsWith(".");
+
 async function listOnce(): Promise<void> {
   let entries: FolderEntry[];
   try {
@@ -201,21 +203,19 @@ async function listOnce(): Promise<void> {
   const known = useDesktopFolderStore.getState().launchers;
   const launchers: Record<string, ReadLauncher> = {};
   await Promise.all(
-    entries
-      .filter((e) => e.type === "file" && isLauncherName(e.name) && !e.name.startsWith("."))
-      .map(async (e) => {
-        const stamp = stampOf(e);
-        const cached = known[e.path];
-        if (cached?.stamp === stamp) {
-          launchers[e.path] = cached;
-          return;
-        }
-        try {
-          launchers[e.path] = { ...(await readLauncher(e.path)), stamp };
-        } catch {
-          return;
-        }
-      }),
+    entries.filter(isLauncherEntry).map(async (e) => {
+      const stamp = stampOf(e);
+      const cached = known[e.path];
+      if (cached?.stamp === stamp) {
+        launchers[e.path] = cached;
+        return;
+      }
+      try {
+        launchers[e.path] = { ...(await readLauncher(e.path)), stamp };
+      } catch {
+        return;
+      }
+    }),
   );
   const now = useDesktopFolderStore.getState();
   if (sameEntries(now.entries, entries) && sameLaunchers(now.launchers, launchers)) return;
@@ -242,7 +242,7 @@ export function refreshDesktop(): Promise<void> {
 }
 
 function everyLauncherRead(entries: readonly FolderEntry[], launchers: Record<string, ReadLauncher>): boolean {
-  return entries.every((e) => e.type !== "file" || !isLauncherName(e.name) || launchers[e.path]?.stamp === stampOf(e));
+  return entries.every((e) => !isLauncherEntry(e) || launchers[e.path]?.stamp === stampOf(e));
 }
 
 let syncing = false;

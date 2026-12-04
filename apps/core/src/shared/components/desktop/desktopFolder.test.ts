@@ -251,6 +251,14 @@ describe("seeding", () => {
     expect(useDesktopStore.getState().seeded).toBe(false);
   });
 
+  it("seeds beside a hidden desktop entry, which it never reads", async () => {
+    fs.dirs.add("Desktop");
+    fs.files.set("Desktop/.old.desktop", { content: launcherText(TERMINAL), modifiedAt: "t0" });
+    await settle([NOTEPAD]);
+    expect(fs.puts).toEqual(["Desktop/notepad.desktop"]);
+    expect(useDesktopFolderStore.getState().launchers["Desktop/.old.desktop"]).toBeUndefined();
+  });
+
   it("writes nothing while a launcher in the folder can't be read", async () => {
     fs.dirs.add("Desktop");
     fs.files.set("Desktop/notes.desktop", { content: launcherText(NOTEPAD), modifiedAt: "t0" });

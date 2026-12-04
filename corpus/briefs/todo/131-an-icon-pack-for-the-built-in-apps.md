@@ -213,3 +213,10 @@ run settings "Settings: a warm grey gear with a cream centre"
 - Asked 2026-12-02 (owner, through the controller): sprite-gen as the design study and SVG shipped ("Study, then
   SVG"), and each icon on a pastel-filled tile rather than a coloured drawing on the white tile ("Pastel-filled
   tile").
+
+## Progress (2026-12-04)
+
+Step 1 is done: today's sheet is `design/icon-pack/sheets/today-<look>.png` in the four looks, and the folder's README
+says how it was drawn. Step 2 waits on the owner's batch 1 run (the commands above); sprite-gen isn't in the cloud
+session that did step 1, and the runs are the owner's to make. The board was not reachable from that session, so the
+ticket was not moved.

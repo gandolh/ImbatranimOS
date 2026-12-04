@@ -187,7 +187,7 @@ export function App() {
   useIdleLock();
 
   return (
-    <div className="bg-surface relative h-screen w-screen overflow-hidden">
+    <div className="bg-surface relative h-dvh w-screen overflow-hidden">
       <Desktop wallpaper={wallpaper} />
       <Taskbar />
       <ToastHost />

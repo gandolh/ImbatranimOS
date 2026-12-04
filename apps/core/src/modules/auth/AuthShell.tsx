@@ -15,7 +15,7 @@ export function AuthShell({
 }) {
   return (
     <div
-      className="bg-surface-dim phone:items-start phone:pt-[96px] relative flex h-screen w-screen items-center justify-center overflow-y-auto"
+      className="bg-surface-dim phone:items-start phone:pt-[96px] relative flex h-dvh w-screen items-center justify-center overflow-y-auto"
       style={{
         backgroundImage:
           "radial-gradient(circle at 50% 46%, var(--k-surface-container-lowest), transparent 62%), radial-gradient(var(--k-outline-variant) 1px, transparent 1px)",

@@ -1,7 +1,8 @@
 import { useMemo } from "react";
 import { m } from "framer-motion";
-import { cn } from "@imbatranim/ui";
+import { cn, useLongPress } from "@imbatranim/ui";
 import type { AppConfig } from "../../../contract";
+import { isTouchOnly } from "../../lib/touchOnly";
 import { ICON_HEIGHT, ICON_WIDTH, clampToDesktop } from "./layoutIcons";
 
 type DesktopIconProps = {
@@ -26,7 +27,7 @@ type DesktopIconProps = {
    */
   selected: boolean;
   onSelect: (e: React.MouseEvent) => void;
-  onContextMenu: (e: React.MouseEvent) => void;
+  onContextMenu: (at: { clientX: number; clientY: number }) => void;
 };
 
 export function DesktopIcon({
@@ -40,6 +41,8 @@ export function DesktopIcon({
   onContextMenu,
 }: DesktopIconProps) {
   const Icon = app.icon;
+  const touchOnly = isTouchOnly();
+  const longPress = useLongPress<HTMLDivElement>(onContextMenu);
   const dragConstraints = useMemo(
     () => ({
       left: 0,
@@ -52,7 +55,7 @@ export function DesktopIcon({
 
   return (
     <m.div
-      drag
+      drag={!touchOnly}
       dragConstraints={dragConstraints}
       dragMomentum={false}
       dragElastic={0}
@@ -65,21 +68,29 @@ export function DesktopIcon({
       className={cn(
         "pt-base gap-half absolute top-0 left-0 flex w-[80px] cursor-default flex-col items-center select-none",
         "rounded-item focus-visible:ring-primary outline-none focus-visible:ring-2",
+        "[-webkit-touch-callout:none]",
+        touchOnly && "touch-pan-y",
       )}
       role="button"
       aria-label={app.name}
       aria-pressed={selected}
       tabIndex={0}
-      onPointerDown={(e) => e.stopPropagation()}
+      onPointerDown={(e) => {
+        e.stopPropagation();
+        longPress.onPointerDown(e);
+      }}
+      onPointerMove={longPress.onPointerMove}
+      onPointerUp={longPress.onPointerUp}
+      onPointerCancel={longPress.onPointerCancel}
       onClick={(e) => {
         e.stopPropagation();
-        onSelect(e);
+        if (isTouchOnly()) onOpen();
+        else onSelect(e);
       }}
       onDoubleClick={onOpen}
       onContextMenu={(e) => {
-        e.preventDefault();
         e.stopPropagation();
-        onContextMenu(e);
+        longPress.onContextMenu(e);
       }}
       onKeyDown={(e) => {
         if (e.key === "Enter" || e.key === " ") {

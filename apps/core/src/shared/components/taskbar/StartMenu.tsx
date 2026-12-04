@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ContextMenu } from "@imbatranim/ui";
+import { ContextMenu, useLongPress } from "@imbatranim/ui";
 import { m, useReducedMotion } from "framer-motion";
 import { History, Lock, LogOut, Search, Trash2 } from "lucide-react";
 import { cn } from "@imbatranim/ui";
@@ -17,6 +17,10 @@ import { openApp } from "../../intents/openApp";
 import { launchLinuxApp, linuxLauncherActions } from "../../../modules/linux-windows/launchers";
 
 const NAV = "[data-start-nav]";
+
+function entryOf(target: EventTarget | null): HTMLElement | null {
+  return target instanceof Element ? target.closest<HTMLElement>("[data-start-entry]") : null;
+}
 
 function isTouchDevice(): boolean {
   return typeof window.matchMedia === "function" && window.matchMedia("(pointer: coarse)").matches;
@@ -159,10 +163,13 @@ export function StartMenu({ onClose, onOpenApp, anchorRef }: StartMenuProps) {
     }
   }
 
-  function openEntryMenu(e: React.MouseEvent, appId: string) {
-    e.preventDefault();
-    setEntryMenu({ appId, x: e.clientX, y: e.clientY });
-  }
+  const entryPress = useLongPress<HTMLDivElement>(
+    (at) => {
+      const appId = entryOf(at.target)?.dataset.startEntry;
+      if (appId) setEntryMenu({ appId, x: at.clientX, y: at.clientY });
+    },
+    { ignore: (t) => entryOf(t) === null },
+  );
 
   function handleLock() {
     lock();
@@ -291,7 +298,10 @@ export function StartMenu({ onClose, onOpenApp, anchorRef }: StartMenuProps) {
           )}
         </div>
       ) : (
-        <div className="phone:flex phone:flex-col phone:overflow-y-auto grid min-h-0 flex-1 grid-cols-[320px_minmax(0,1fr)] grid-rows-[minmax(0,1fr)]">
+        <div
+          className="phone:flex phone:flex-col phone:overflow-y-auto grid min-h-0 flex-1 grid-cols-[320px_minmax(0,1fr)] grid-rows-[minmax(0,1fr)]"
+          {...entryPress}
+        >
           <div className="bg-surface-container-low phone:flex-none phone:overflow-visible phone:px-[16px] phone:pt-[12px] phone:pb-[8px] col-start-2 row-start-1 flex min-h-0 flex-col overflow-y-auto px-[20px] py-[16px]">
             {pinned.length > 0 && (
               <div role="group" aria-label="Pinned">
@@ -310,9 +320,9 @@ export function StartMenu({ onClose, onOpenApp, anchorRef }: StartMenuProps) {
                           onOpenApp(app.id);
                           onClose();
                         }}
-                        onContextMenu={(e) => openEntryMenu(e, app.id)}
                         className={cn(
                           entryClass,
+                          "[-webkit-touch-callout:none]",
                           "rounded-control phone:gap-1 flex flex-col items-center gap-2 px-1 py-[4px] text-center",
                         )}
                       >
@@ -382,9 +392,9 @@ export function StartMenu({ onClose, onOpenApp, anchorRef }: StartMenuProps) {
                           onOpenApp(app.id);
                           onClose();
                         }}
-                        onContextMenu={(e) => openEntryMenu(e, app.id)}
                         className={cn(
                           entryClass,
+                          "[-webkit-touch-callout:none]",
                           "phone:min-h-[48px] mx-[8px] flex w-[calc(100%-16px)] items-start gap-2 p-[8px]",
                         )}
                       >

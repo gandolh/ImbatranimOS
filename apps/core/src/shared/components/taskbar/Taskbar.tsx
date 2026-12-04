@@ -1,7 +1,7 @@
 import { useState, useRef } from "react";
 import { useShallow } from "zustand/shallow";
 import { Search } from "lucide-react";
-import { cn } from "@imbatranim/ui";
+import { cn, useLongPress } from "@imbatranim/ui";
 import { topVisibleWindowId, useWindowStore, type WorkspaceId } from "../../store/windowStore";
 import { usePaletteStore } from "../../store/paletteStore";
 import { APP_REGISTRY } from "../../../manifest";
@@ -18,6 +18,10 @@ const StartMenu = lazyPart("Start", () => import("./StartMenu").then((m) => m.St
 
 const SEP = "␟";
 
+function taskOf(target: EventTarget | null): HTMLElement | null {
+  return target instanceof Element ? target.closest<HTMLElement>("[data-task-id]") : null;
+}
+
 export function Taskbar() {
   const showWindow = useWindowStore((s) => s.showWindow);
   const hideWindow = useWindowStore((s) => s.hideWindow);
@@ -32,6 +36,14 @@ export function Taskbar() {
   const [startOpen, setStartOpen] = useState(false);
   const startBtnRef = useRef<HTMLButtonElement>(null);
   const [menu, setMenu] = useState<{ id: string; x: number; y: number } | null>(null);
+
+  const taskPress = useLongPress<HTMLDivElement>(
+    (at) => {
+      const id = taskOf(at.target)?.dataset.taskId;
+      if (id) setMenu({ id, x: at.clientX, y: at.clientY });
+    },
+    { ignore: (t) => taskOf(t) === null },
+  );
 
   const allTasks = useWindowStore(
     useShallow((s) =>
@@ -145,7 +157,10 @@ export function Taskbar() {
         <Search size={18} strokeWidth={1.75} className="phone:size-[20px] shrink-0" />
       </button>
 
-      <div className="apricot:px-0 phone:gap-0 phone:px-0 flex min-w-0 flex-1 items-center gap-1 overflow-x-auto px-1.5">
+      <div
+        className="apricot:px-0 phone:gap-0 phone:px-0 flex min-w-0 flex-1 items-center gap-1 overflow-x-auto px-1.5"
+        {...taskPress}
+      >
         {visibleWindows.map((win) => {
           const app = APP_REGISTRY.find((a) => a.id === win.appId);
           const Icon = app?.icon;
@@ -156,15 +171,13 @@ export function Taskbar() {
             <button
               key={win.id}
               onClick={() => handleTaskClick(win.id)}
-              onContextMenu={(e) => {
-                e.preventDefault();
-                setMenu({ id: win.id, x: e.clientX, y: e.clientY });
-              }}
+              data-task-id={win.id}
               title={win.title}
               aria-label={taskLabel(win.title, win.progress, wantsAttention)}
               data-progress={win.progress?.state}
               data-attention={wantsAttention ? "" : undefined}
               className={cn(
+                "[-webkit-touch-callout:none]",
                 "rounded-control relative flex h-[34px] max-w-[168px] min-w-[44px] shrink-0 items-center gap-2 px-2.5 outline-none",
                 "text-control border border-transparent",
                 "apricot:h-[32px] apricot:pr-[12px] apricot:pl-[8px] apricot:font-semibold",

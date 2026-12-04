@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ContextMenu } from "@imbatranim/ui";
+import { ContextMenu, useLongPress } from "@imbatranim/ui";
 import { WORKSPACE_IDS, useWindowStore, workspaceOccupancy, type WorkspaceId } from "../../store/windowStore";
 import { cn } from "@imbatranim/ui";
 
@@ -27,6 +27,9 @@ export function WorkspacePips() {
   const activeWorkspace = useWindowStore((s) => s.activeWorkspace);
   const setActiveWorkspace = useWindowStore((s) => s.setActiveWorkspace);
   const [menuAt, setMenuAt] = useState<{ x: number; y: number } | null>(null);
+
+  const openMenu = (at: { clientX: number; clientY: number }) => setMenuAt({ x: at.clientX, y: at.clientY });
+  const longPress = useLongPress<HTMLButtonElement>(openMenu);
 
   const occupancy = workspaceOccupancy(windows);
 
@@ -67,11 +70,12 @@ export function WorkspacePips() {
         type="button"
         aria-haspopup="menu"
         aria-label={`Workspace ${activeWorkspace} of ${WORKSPACE_IDS.length}`}
+        {...longPress}
         onClick={(e) => {
           const r = e.currentTarget.getBoundingClientRect();
           setMenuAt({ x: r.left, y: r.top });
         }}
-        className="focus-visible:ring-primary phone:flex relative mx-[2px] hidden h-[48px] w-[48px] shrink-0 items-center justify-center outline-none focus-visible:ring-2 focus-visible:ring-inset max-[380px]:w-[44px]"
+        className="focus-visible:ring-primary phone:flex relative mx-[2px] hidden h-[48px] w-[48px] shrink-0 items-center justify-center outline-none [-webkit-touch-callout:none] focus-visible:ring-2 focus-visible:ring-inset max-[380px]:w-[44px]"
       >
         <span aria-hidden className="border-primary bg-primary-container rounded-control absolute inset-[7px] border" />
         <span className="text-on-primary-container text-subhead relative -mt-[4px] font-semibold tabular-nums">

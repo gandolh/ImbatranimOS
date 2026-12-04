@@ -23,6 +23,7 @@ export { PromptDialog, usePrompt } from "./components/PromptDialog";
 
 export { useVirtualList } from "./hooks/useVirtualList";
 export type { VirtualList } from "./hooks/useVirtualList";
+export { useLongPress, type LongPressHandlers, type LongPressOptions, type LongPressPoint } from "./hooks/useLongPress";
 export { useElementSize, type ElementSize, type ElementSizeRef } from "./hooks/useElementSize";
 
 export { installMapGetOrInsert } from "./lib/mapGetOrInsert";

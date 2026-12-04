@@ -14,7 +14,7 @@ import { WidgetLayer } from "./WidgetLayer";
 import { DesktopLayerBoundary } from "./DesktopLayerBoundary";
 import { WindowlessSystemProvider } from "../../../system/WindowlessSystemProvider";
 import { DesktopContextMenu, DesktopIconContextMenu } from "./DesktopContextMenu";
-import { useElementSize } from "@imbatranim/ui";
+import { useElementSize, useLongPress } from "@imbatranim/ui";
 
 type DesktopProps = {
   wallpaper: Wallpaper;
@@ -142,17 +142,20 @@ export function Desktop({ wallpaper }: DesktopProps) {
     if (drag && !isDrag(drag) && !additiveRef.current) setSelected(new Set());
   };
 
+  const longPress = useLongPress<HTMLDivElement>(
+    (at) => {
+      setIconMenuAt(null);
+      setMenuAt({ x: at.clientX, y: at.clientY });
+    },
+    { ignore: (t) => t instanceof Element && t.closest("[data-window-id]") !== null },
+  );
+
   return (
     <div
       ref={sizeRef}
-      className="phone:bottom-[56px] absolute top-0 right-0 bottom-[44px] left-0 w-full overflow-hidden"
       style={paper.background}
-      onContextMenu={(e) => {
-        if ((e.target as HTMLElement).closest("[data-window-id]")) return;
-        e.preventDefault();
-        setIconMenuAt(null);
-        setMenuAt({ x: e.clientX, y: e.clientY });
-      }}
+      className="phone:bottom-[56px] absolute top-0 right-0 bottom-[44px] left-0 w-full overflow-hidden [-webkit-touch-callout:none]"
+      {...longPress}
     >
       {Scene && <Scene />}
 

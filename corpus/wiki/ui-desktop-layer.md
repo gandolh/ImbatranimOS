@@ -1,5 +1,5 @@
 ---
-summary: Rules 47 and 48 of the house UI style, split out of ui-conventions.md on 2026-11-03 with their numbers kept — an app paints outside its window only through `desktopLayer` (mounted always, pointer-events opt-in, above the icons and below every window), and a desktop object is clamped on commit, can leave the desktop without being deleted, and persists once on release; also the Start menu's layout and the command sources it shares with the palette (added 2026-11-06; rewritten 2026-11-13 for brief 88's two-pane Start and phone sheet), and the desktop icons' grid and the phone taskbar (2026-11-13), touch: tap, long press and the installable desktop (2026-12-04), and the Desktop folder: icons are ~/Desktop's launchers, folders and files (2026-12-04).
+summary: Rules 47 and 48 of the house UI style, split out of ui-conventions.md on 2026-11-03 with their numbers kept — an app paints outside its window only through `desktopLayer` (mounted always, pointer-events opt-in, above the icons and below every window), and a desktop object is clamped on commit, can leave the desktop without being deleted, and persists once on release; also the Start menu's layout and the command sources it shares with the palette (added 2026-11-06; rewritten 2026-11-13 for brief 88's two-pane Start and phone sheet), and the desktop icons' grid and the phone taskbar (2026-11-13), touch: tap, long press and the installable desktop (2026-12-04), the Desktop folder: icons are ~/Desktop's launchers, folders and files (2026-12-04), and the shared New submenu, Rename and Move to Trash on the desktop (2026-12-04).
 updated: 2026-12-04
 ---
 
@@ -125,3 +125,44 @@ draws `~/Desktop` (`desktopFolder.ts`, `useDesktopFolder.ts` beside
   launcher opens the app. Files opens a launcher's app when it names an
   installed one; any other `.desktop` file opens as text.
 
+
+## New, Rename and Move to Trash (2026-12-04)
+
+Brief 127. The desktop and Files share one **New** submenu, built in the kit
+(`packages/ui/src/lib/newFileTypes.ts`), so imbatranim-apps gets it with the
+next `kit:sync`:
+
+- **Rows, in order:** Folder…; Text document (`.txt`), Markdown document
+  (`.md`), Document (`.docx`), Spreadsheet (`.xlsx`), Presentation (`.pptx`),
+  CAD drawing (`.dxf`), each only when `resolveOpener` answers `declared` or
+  `override` for its extension; one row per file directly in `~/Templates`
+  (dotfiles skipped, labelled with the name minus its extension); Empty file….
+  A separator stands between the four kinds.
+- **The blanks** (`newFileBlanks.ts`) load only when a row needs one: the
+  `.docx` and `.xlsx` Files shipped, a 16:9 one-slide `.pptx` and an R12 ASCII
+  `.dxf` with an empty `ENTITIES` section. `.txt`, `.md` and Empty file… are
+  empty.
+- **A row asks, then creates.** The kit's prompt opens with the default name
+  and the part before the extension selected (`PromptOptions.select`, additive);
+  a taken name gets " 2", " 3". The names are read again after the answer, so a
+  file made meanwhile is not overwritten. A folder is made and stays closed; a
+  file or a template's copy then opens in its app. Every new file is uploaded,
+  an empty one too: `PUT /files/content` refuses empty content.
+- **The prompt waits one task after the row's click.** A context menu decides
+  where to return focus while the click still runs, before a dialog exists,
+  and takes focus back a few ms after the dialog's field got it, so a prompt
+  opened in the same click lost its typing. Any menu row that opens a kit
+  dialog straight away has the same trap.
+- **The desktop's background menu**, in GNOME's order: New, the widgets, "Open
+  in Files" (at `~/Desktop`), "Change wallpaper". Its item menu: Open,
+  "Rename…", "Move to Trash", "Auto-arrange icons".
+- **Rename** (F2) moves a file or folder (`POST /files/move`); for a launcher
+  it rewrites `Name=` and keeps the file name, so the icon keeps its place.
+- **Move to Trash** (Delete) sends the selection to the home root's Trash, as
+  Files' delete does, without asking first (controller's call; the owner may
+  overrule), then names what moved in a notification.
+- **F2 and Delete act on the desktop only** when the desktop had the last press
+  or an icon has the focus, so Delete in a window never trashes a desktop icon.
+- **Templates in Files** are offered on the home root only (controller's call;
+  the owner may overrule): `~/Templates` is on that root, and a copy runs
+  within one root.

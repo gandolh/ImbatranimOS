@@ -78,10 +78,10 @@ File Manager row.
 
 | File and line | Today | Proposed | Pattern |
 |---|---|---|---|
-| `apps/add-ons/file-manager/src/FileManager.tsx:441` | `Include the extension — it decides which app opens the file.` | `Include the extension. It decides which app opens the file.` | 13 |
+| ~~`apps/add-ons/file-manager/src/FileManager.tsx:441`~~ | Taken by brief 127: the shared New prompt says `Include the extension. It decides which app opens the file.` | | 13 |
 | `apps/add-ons/file-manager/src/FileManager.tsx:509` | `Failed to upload ${failed.length} file` | `Could not upload ${failed.length} file` | 11 |
 | `apps/add-ons/file-manager/src/FileManager.tsx:1028` | `Failed to load directory.` | `Could not load this folder.` | 11 |
-| `apps/add-ons/file-manager/src/FileManager.tsx:1147` | `Folder Name` | `Folder name` | 17 |
+| ~~`apps/add-ons/file-manager/src/FileManager.tsx:1147`~~ | Taken by brief 127: Files' New Folder dialog went, and the shared prompt has no field label | | 17 |
 | `apps/add-ons/file-manager/src/hooks/useDeleteFlow.ts:53` | `Failed to delete ${failedPaths.length} item` | `Could not delete ${failedPaths.length} item` | 11 |
 | `apps/add-ons/file-manager/src/hooks/useDeleteFlow.ts:69` | `Failed to delete "${target.name}".` | `Could not delete "${target.name}".` | 11 |
 | `apps/add-ons/file-manager/src/components/OpenWithDialog.tsx:60` | `Pick one — the text editor opens most things.` | `Pick one. The text editor opens most things.` | 13 |

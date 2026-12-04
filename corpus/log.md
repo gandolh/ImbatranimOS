@@ -6647,7 +6647,7 @@ apps at phone, tablet and small-laptop sizes and files build briefs.
 Desktop folders go the Unix way:
 - [126](briefs/done/126-the-desktop-shows-the-desktop-folder.md): the desktop shows `~/Desktop`, and app icons become
   launcher files seeded once from today's icons;
-- [127](briefs/todo/127-new-folder-and-new-file-of-a-type.md): a New submenu on the desktop and in Files, its types
+- [127](briefs/done/127-new-folder-and-new-file-of-a-type.md): a New submenu on the desktop and in Files, its types
   from the installed apps plus `~/Templates`, and rename and Trash on desktop items;
 - [128](briefs/todo/128-desktop-icons-drag-into-a-folder.md): icons drag into a folder, and "Move to" does the same.
 
@@ -6682,3 +6682,15 @@ every 15 s, since 5 s missed the at-rest bar (0.16-0.17% of a core and 16 reques
 0.13-0.14% and 9); the owner is asked on the board whether to go back to 5 s. Ready for deploy (`cb48c394` to
 `0f168347`, 1.503.0). See [briefs/done/126-the-desktop-shows-the-desktop-folder.md](briefs/done/126-the-desktop-shows-the-desktop-folder.md)
 and [wiki/decisions-desktop.md](wiki/decisions-desktop.md).
+
+## [2026-12-04] build | Brief 127: New folder and New file of a type, and desktop items rename and go to the Trash
+
+The desktop's and Files' background menus share one New submenu from the kit (`newFileTypes.ts`): Folder…, a row for
+each type an installed app opens (Text document, Markdown document, Document, Spreadsheet, Presentation, CAD drawing),
+one per file in `~/Templates`, and Empty file…. A row asks for the name with the stem selected, creates, and opens the
+file in its app; the new `.pptx` opened in Slides and the `.dxf` in CAD. The desktop's item menu has Rename… (F2; a
+launcher's `Name=` changes and its file name and place stay) and Move to Trash (Delete). The kit's menu rows take a
+`submenu` and its prompt a `select`, both additive (kit stays 1). The walk found two traps, fixed here: the content
+route refuses empty content, so empty files are uploaded, and a prompt opened in the menu row's own click lost focus to
+the menu. Ready for deploy (`be789654` to `89954d4f`, 1.514.0). See
+[briefs/done/127-new-folder-and-new-file-of-a-type.md](briefs/done/127-new-folder-and-new-file-of-a-type.md).

@@ -135,3 +135,67 @@ All settled. None of them is open.
 - Asked 2026-12-02 (owner): "The right click -> new file and choosing file types might be usefull too." Which types
   appear, where the list comes from, and the menu's order and wording are the controller's calls, from Windows' New
   menu and GNOME's Templates.
+
+## Outcome (2026-12-04)
+
+Built in `be789654` (1.506.0) to `89954d4f` (1.514.0), corpus pages in the closeout commit. Ready for deploy.
+imbatranim-apps' `kit:sync` should take `c671ba07`, the last commit that touches `packages/ui`. `SHARED_KIT_VERSION`
+stays 1: every kit change is additive (`ContextMenuItem.submenu`, `PromptOptions.select`, the `newFileTypes` exports;
+`blankFile` also takes `null`).
+
+- **Kit:** a `ContextMenu` row takes `submenu` (Base UI's `Menu.SubmenuRoot`: hover, ArrowRight or a tap; 44 px rows
+  under 600 px; it scrolls in the space it has). `PromptDialog` takes `select`. `lib/newFileTypes.ts` holds the rows,
+  `uniqueName`, `nameProblem`, `askNewItem` and `blankFile`; `lib/newFileBlanks.ts` holds the blanks (the `.docx` and
+  `.xlsx` Files shipped, a 16:9 one-slide `.pptx`, an R12 ASCII `.dxf`) and loads on first use. Files'
+  `newFileTemplates.ts` is gone.
+- **Desktop:** the background menu is New, the widgets, Open in Files, Change wallpaper; the item menu is Open,
+  Rename…, Move to Trash, Auto-arrange icons. F2 and Delete act only when the desktop had the last press or an icon has
+  the focus, so Delete in a window never trashes an icon. A launcher's rename rewrites `Name=` (`withLauncherName`).
+- **Files:** one New row replaces New File…, New Folder, New Spreadsheet and New Document; the toolbar's New Folder
+  uses the shared prompt, and Files' own New Folder dialog went.
+- **The owner's to overrule (controller's calls):** the desktop's Move to Trash doesn't ask first (a notification names
+  what moved, and the Trash restores it); template rows show in Files only on the home root, where `~/Templates` is,
+  since `/files/copy` works within one root.
+
+Walk (dev container, Playwright; Docs, Sheets, Slides, CAD and PDF installed from the catalog; `~/Templates/Meeting
+notes.md` made for the walk). On the desktop and in Files (Home > Desktop > Games) each of the nine rows made its item,
+and each prompt opened focused with the stem selected ("New folder" 0-10, "New text document.txt" 0-17, "Meeting
+notes.md" 0-13). Folders stayed closed. `.txt`, `.md`, `.log` and the template's copy opened in Notepad, `.docx` in
+Docs, `.xlsx` in Sheets, the `.pptx` in Slides ("Slide 1 of 1") and the `.dxf` in CAD (an empty drawing, the command
+line ready); no row was left out. F2 renamed a folder. The Calculator launcher, renamed through its menu row to "Calc
+127", kept `calculator.desktop` and its place (moved 0, 0) with `Name=Calc 127` in the file, then was renamed back.
+Delete after a press in Notepad's window left the selected icon alone; Delete on a text file sent it to the Trash, and
+restoring brought it back. At 390x844 touch a long press opened the desktop menu, a tap on New its submenu (nine rows,
+44 px each), and a tap on Folder… the prompt, focused. Then the walk's files, the template and its folder and the
+walk's Trash entries were deleted. The phone grid at 390x844, which this brief did not change: the clean desktop has
+40 icons in five columns, the fifth from x 328, so its furthest right edge is 408 px and XTerm, Games and notes.txt
+pass the screen's edge (the page stays 390 wide and clips them); with the walk's 9 items (49 icons) the grid was laid
+out in four columns and its furthest right edge was 390 px. The item count decides whether the fifth column appears.
+
+Shots (scratch, not committed), read: before and after, the desktop menu and Files' background menu at 1280x800
+Apricot light and 390x844 Apricot dark (the account's mode was set to Dark for them and put back to Light). Files has
+no long-press handler and relies on the browser's `contextmenu`, which Android sends on a long press and headless
+Chromium does not, so at 390 the shots send that event at the press point.
+
+Findings the brief did not name:
+
+- **`PUT /files/content` refuses empty content** (`@IsNotEmpty` on `WriteContentDto.content`), so Text document,
+  Markdown document and Empty file… failed; Files' old New File… failed the same way. Every new file is now uploaded
+  (`cf55f578`). Notepad saves through that route too, so saving a file emptied in Notepad may fail as well: not
+  checked here, and the backend was not touched.
+- **A prompt opened in a menu row's own click lost focus** (fixed in `c671ba07`): the context menu works out where to
+  return focus before the row's dialog exists, then takes focus back a few ms after the dialog's field got it, so the
+  typing went to the icon or the Files listing. `askNewItem` and the desktop's rename wait one task first. Any other
+  menu row that opens a kit dialog straight away has the same trap; the kit menu's focus return was not changed.
+- **The dev container had Base UI 1.6.0** (the repo pins 1.9.0 since 1.293.0). On 1.6.0 a menu with no trigger takes
+  its submenu's opening for a sibling's and closes. The walk swapped `@base-ui/react` 1.9.0, `@base-ui/utils` 0.5.0,
+  `reselect` 5.3.0 and `use-sync-external-store` 1.7.0 into the container only; `ed9c7ad3` adds tests that the menu
+  stays open on 1.9.0. The image's lockfile is still stale.
+- Core's `sharedKit.ts`, outside this brief's files, lists the new kit values, as its type requires. Files'
+  write-content mutation and API call went with their last user.
+
+Checks, after `89954d4f`, one by one in place of `npm run check` (whose lint uses every core): `npx eslint .
+--concurrency=2` exit 0 (0 errors, 419 warnings; two workers because `--concurrency=auto` peaked at 9.7 GB),
+`npm run typecheck` 0, `npm run format:check` 0, `npm run check:conventions` 0, `npm run test` 0; `bash corpus/lint.sh`
+OK. An earlier `npm run check` failed in format:check on `Desktop.tsx`'s import (fixed in `89954d4f`) and in lint on an
+internal worker timeout. Not checked: Classic dark, a real phone.

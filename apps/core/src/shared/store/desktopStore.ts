@@ -18,8 +18,10 @@ type IconPosition = {
 
 type DesktopStore = {
   iconPositions: Record<string, IconPosition>;
+  seeded: boolean;
+  launched: string[];
   /** A user drag — pins the icon. */
-  updateIconPosition: (appId: string, position: { x: number; y: number }) => void;
+  updateIconPosition: (key: string, position: { x: number; y: number }) => void;
   /** An auto-layout placement — does not pin, and never overwrites a pin. */
   setAutoPositions: (positions: Record<string, { x: number; y: number }>) => void;
   /**
@@ -28,18 +30,29 @@ type DesktopStore = {
    * whole verb, no "arranged" mode flag to keep in sync.
    */
   clearPins: () => void;
+  noteLaunched: (appIds: readonly string[], seeded?: boolean) => void;
 };
+
+type PersistedDesktop = Pick<DesktopStore, "iconPositions" | "seeded" | "launched">;
+
+const LAUNCHER_SUFFIX = ".desktop";
+
+export function launcherFileName(appId: string): string {
+  return `${appId.replace(/[:/]/g, "-")}${LAUNCHER_SUFFIX}`;
+}
 
 export const useDesktopStore = create<DesktopStore>()(
   persist(
     (set) => ({
       iconPositions: {},
+      seeded: false,
+      launched: [],
 
-      updateIconPosition: (appId, position) =>
+      updateIconPosition: (key, position) =>
         set((state) => ({
           iconPositions: {
             ...state.iconPositions,
-            [appId]: { ...position, pinned: true },
+            [key]: { ...position, pinned: true },
           },
         })),
 
@@ -47,11 +60,11 @@ export const useDesktopStore = create<DesktopStore>()(
         set((state) => {
           const next = { ...state.iconPositions };
           let changed = false;
-          for (const [appId, pos] of Object.entries(positions)) {
-            const prev = next[appId];
+          for (const [key, pos] of Object.entries(positions)) {
+            const prev = next[key];
             if (prev?.pinned) continue;
             if (prev && prev.x === pos.x && prev.y === pos.y) continue;
-            next[appId] = { ...pos, pinned: false };
+            next[key] = { ...pos, pinned: false };
             changed = true;
           }
           return changed ? { iconPositions: next } : state;
@@ -61,17 +74,33 @@ export const useDesktopStore = create<DesktopStore>()(
         set((state) => {
           const next: Record<string, IconPosition> = {};
           let changed = false;
-          for (const [appId, pos] of Object.entries(state.iconPositions)) {
-            next[appId] = pos.pinned ? { ...pos, pinned: false } : pos;
+          for (const [key, pos] of Object.entries(state.iconPositions)) {
+            next[key] = pos.pinned ? { ...pos, pinned: false } : pos;
             if (pos.pinned) changed = true;
           }
           return changed ? { iconPositions: next } : state;
+        }),
+
+      noteLaunched: (appIds, seeded) =>
+        set((state) => {
+          const added = appIds.filter((id) => !state.launched.includes(id));
+          const seededNow = seeded === true && !state.seeded;
+          if (added.length === 0 && !seededNow) return state;
+          return {
+            launched: added.length === 0 ? state.launched : [...state.launched, ...added],
+            seeded: state.seeded || seededNow,
+          };
         }),
     }),
     {
       name: "desktop-storage",
       storage: createJSONStorage(() => prefsStorage),
       version: 1,
+      partialize: (state): PersistedDesktop => ({
+        iconPositions: state.iconPositions,
+        seeded: state.seeded,
+        launched: state.launched,
+      }),
       migrate: (persisted, version) => {
         const state = persisted as DesktopStore | undefined;
         if (!state || version >= 1) return state as DesktopStore;

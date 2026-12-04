@@ -1,6 +1,12 @@
 import { useEffect, useState } from "react";
 import { Dialog } from "@imbatranim/ui";
-import { formatKeys, groupShortcuts, isTextEntry, useShortcutStore } from "../../hooks/shortcutRegistry";
+import {
+  bindingsOfShortcut,
+  formatKeys,
+  groupShortcuts,
+  isTextEntry,
+  useShortcutStore,
+} from "../../hooks/shortcutRegistry";
 
 const isMac = () => typeof navigator !== "undefined" && /mac/i.test(navigator.platform);
 
@@ -31,9 +37,16 @@ export function ShortcutList() {
                   <div className="font-ui text-on-surface text-control">{s.description}</div>
                   {s.note && <div className="font-ui text-on-surface-variant text-label mt-0.5">{s.note}</div>}
                 </div>
-                <kbd className="rounded-small font-ui text-on-surface-variant bg-surface-container-low border-outline-variant text-label shrink-0 border px-1.5 py-0.5 tabular-nums">
-                  {formatKeys(s.keys, mac)}
-                </kbd>
+                <span className="font-ui text-on-surface-variant text-label flex shrink-0 flex-wrap items-baseline justify-end gap-x-1.5 gap-y-1">
+                  {bindingsOfShortcut(s).map((keys, k) => (
+                    <span key={keys} className="flex items-baseline gap-1.5">
+                      {k > 0 && "or"}
+                      <kbd className="rounded-small bg-surface-container-low border-outline-variant border px-1.5 py-0.5 tabular-nums">
+                        {formatKeys(keys, mac)}
+                      </kbd>
+                    </span>
+                  ))}
+                </span>
               </div>
             ))}
           </div>

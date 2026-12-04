@@ -7,6 +7,8 @@ export type Shortcut = {
   id: string;
   /** Binding string in `useGlobalHotkeys` syntax, e.g. `mod+k`. */
   keys: string;
+  /** More bindings for the same action, listed after `keys` on the row (Ctrl+Alt+1…4 beside Ctrl+1…4). */
+  alsoKeys?: string[];
   description: string;
   scope: ShortcutScope;
   /** Caveat shown beside the row — e.g. a key the browser may intercept first. */
@@ -81,6 +83,11 @@ export function groupShortcuts(shortcuts: Shortcut[]): [ShortcutScope, Shortcut[
  * hidden textarea, and it must receive every keystroke it is given.
  */
 export { isTextEntry } from "@imbatranim/ui";
+
+/** Every binding of a shortcut, `keys` first. */
+export function bindingsOfShortcut(s: Pick<Shortcut, "keys" | "alsoKeys">): string[] {
+  return [s.keys, ...(s.alsoKeys ?? [])];
+}
 
 /** Human-readable binding, e.g. `mod+k` → `Ctrl + K` (or `⌘ + K` on a Mac). */
 export function formatKeys(keys: string, mac: boolean): string {

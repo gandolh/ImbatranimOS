@@ -1,4 +1,4 @@
-import { useShortcutStore } from "../../shared/hooks/shortcutRegistry";
+import { bindingsOfShortcut, useShortcutStore } from "../../shared/hooks/shortcutRegistry";
 import { eventMatchesBinding, parseBinding } from "../../shared/hooks/useGlobalHotkeys";
 
 /**
@@ -9,7 +9,8 @@ import { eventMatchesBinding, parseBinding } from "../../shared/hooks/useGlobalH
 export function isDesktopShortcut(e: KeyboardEvent): boolean {
   for (const s of Object.values(useShortcutStore.getState().shortcuts)) {
     if (s.scope === "Editing") continue;
-    if (bindingsOf(s.keys).some((b) => eventMatchesBinding(e, parseBinding(b)))) return true;
+    const bindings = bindingsOfShortcut(s).flatMap(bindingsOf);
+    if (bindings.some((b) => eventMatchesBinding(e, parseBinding(b)))) return true;
   }
   return false;
 }

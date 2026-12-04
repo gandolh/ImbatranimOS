@@ -49,7 +49,7 @@ export function WorkspacePips() {
               onClick={() => setActiveWorkspace(id)}
               aria-pressed={active}
               aria-label={workspaceLabel(id, count)}
-              title={`Workspace ${id} (Ctrl+Alt+${id})`}
+              title={`Workspace ${id} (Ctrl+${id})`}
               className={cn(
                 "focus-visible:ring-primary rounded-item text-label relative flex h-[24px] w-[24px] items-center justify-center border font-semibold tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-inset",
                 active

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ContextMenu, useLongPress } from "@imbatranim/ui";
 import { m, useReducedMotion } from "framer-motion";
-import { History, Lock, LogOut, Search, Trash2 } from "lucide-react";
+import { History, Search, Trash2 } from "lucide-react";
 import { cn } from "@imbatranim/ui";
 import { useEnabledApps } from "../../registry/enabledApps";
 import type { AppConfig } from "../../../contract";
@@ -9,9 +9,7 @@ import { activateItem, searchAllSources, type CommandItem } from "../../commands
 import { rankApps } from "../../commands/coreSources";
 import { useStartPinsStore } from "../../store/startPinsStore";
 import { Logo } from "../brand/Logo";
-import { useAuthStore } from "../../../modules/auth/store/authStore";
-import { clearLayout, useWindowStore } from "../../store/windowStore";
-import { localSignOut } from "../../../modules/auth/api/authApi";
+import { sessionAction } from "../power/sessionActions";
 import { clearRecentFiles, useRecentFilesQuery } from "../../../lib/recentFiles";
 import { openApp } from "../../intents/openApp";
 import { launchLinuxApp, linuxLauncherActions } from "../../../modules/linux-windows/launchers";
@@ -59,8 +57,6 @@ type StartMenuProps = {
 export function StartMenu({ onClose, onOpenApp, anchorRef }: StartMenuProps) {
   const menuRef = useRef<HTMLDivElement>(null);
   const still = useReducedMotion() === true;
-  const lock = useAuthStore((s) => s.lock);
-  const resetToLoggedOut = useAuthStore((s) => s.resetToLoggedOut);
   const enabledApps = useEnabledApps();
   const pins = useStartPinsStore((s) => s.pins);
   const pinApp = useStartPinsStore((s) => s.pin);
@@ -180,17 +176,17 @@ export function StartMenu({ onClose, onOpenApp, anchorRef }: StartMenuProps) {
     void addToDesktop(app).catch(() => notify({ title: `Couldn't add ${app.name} to the desktop`, level: "error" }));
   }
 
+  const cover = sessionAction("cover");
+  const logOff = sessionAction("log-off");
+
   function handleLock() {
-    lock();
+    cover.run();
     onClose();
   }
 
   function handleLogout() {
     onClose();
-    useWindowStore.setState({ windows: [] });
-    clearLayout();
-    resetToLoggedOut();
-    void localSignOut().finally(() => window.location.reload());
+    logOff.run();
   }
 
   const recentRows = recent.flatMap((f) => {
@@ -439,8 +435,8 @@ export function StartMenu({ onClose, onOpenApp, anchorRef }: StartMenuProps) {
           </span>
         </div>
         <button role="menuitem" data-start-nav onClick={handleLock} className={ACT}>
-          <Lock size={16} strokeWidth={1.75} className="text-on-surface-variant" />
-          Cover screen
+          <cover.icon size={16} strokeWidth={1.75} className="text-on-surface-variant" />
+          {cover.label}
         </button>
         <button
           role="menuitem"
@@ -448,12 +444,12 @@ export function StartMenu({ onClose, onOpenApp, anchorRef }: StartMenuProps) {
           onClick={handleLogout}
           className={cn(ACT, "group/off hover:bg-error-container hover:text-on-error-container hover:border-error")}
         >
-          <LogOut
+          <logOff.icon
             size={16}
             strokeWidth={1.75}
             className="text-on-surface-variant group-hover/off:text-on-error-container"
           />
-          Log off
+          {logOff.label}
         </button>
       </div>
       {entryMenu && (

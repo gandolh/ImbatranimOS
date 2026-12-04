@@ -6641,7 +6641,7 @@ Filed from the owner's asks of 2026-12-02. On phones, the phone layout of briefs
 - `100vh` runs under Android's address bar;
 - the desktop has no web app manifest.
 
-[129](briefs/todo/129-what-still-breaks-on-a-phone-and-a-small-screen.md) walks every shell part and the 17 built-in
+[129](briefs/done/129-what-still-breaks-on-a-phone-and-a-small-screen.md) walks every shell part and the 17 built-in
 apps at phone, tablet and small-laptop sizes and files build briefs.
 
 Desktop folders go the Unix way:
@@ -6651,7 +6651,7 @@ Desktop folders go the Unix way:
   from the installed apps plus `~/Templates`, and rename and Trash on desktop items;
 - [128](briefs/done/128-desktop-icons-drag-into-a-folder.md): icons drag into a folder, and "Move to" does the same.
 
-[130](briefs/todo/130-ctrl-digit-switches-workspaces-and-a-power-menu.md) covers the keys, read from Chromium's and
+[130](briefs/done/130-ctrl-digit-switches-workspaces-and-a-power-menu.md) covers the keys, read from Chromium's and
 Firefox's sources:
 - Ctrl+1 to 4 reach a page in a normal tab, so they switch workspaces (Ctrl+Alt+1 to 4 already did);
 - full screen with Chromium's keyboard lock passes Ctrl+W and Alt+Tab through;
@@ -6704,3 +6704,29 @@ the same by touch or keyboard, and a moved item loses its position record. Walke
 three selected icons dragged onto Tools, both opened from Files (Calculator opened its app), a clash showed the
 notice, a drop off a folder pinned the icon, Move to worked by keyboard and by touch at 390 px. Ready for deploy. See
 [briefs/done/128-desktop-icons-drag-into-a-folder.md](briefs/done/128-desktop-icons-drag-into-a-folder.md).
+
+## [2026-12-04] research | Brief 129: what still breaks on a phone and a small screen
+
+Walked the desktop and all 17 built-in apps at 390x844, 360x640, 768x1024, 1024x768 (touch), 1024x600 and 1280x720
+(mouse), in Apricot light and dark, with Classic dark at three sizes, measuring offscreen and cut controls, sideways
+scrolls, covered targets, touch targets under 44 px and text under the floor. The worst: the kit dialog has no height
+cap (the shortcuts overlay runs off every screen, a laptop's included), the file dialog is 520 px wide on a 390 phone,
+the notification panel's first open on touch lands off the screen and Chrome widens the page to fit it (390 read as
+636x1377), and Files on a phone scrolls sideways and opens on a double-click. No add-on adapts to touch or phone
+width; small laptops pass but for the shortcuts overlay. Filed briefs 132-149 in rank order, six calls for the owner,
+and the phone's keyboard rule (`interactive-widget=resizes-content`, the taskbar hidden while typing) in its own page.
+No tickets: the board was not reachable from the session. See
+[wiki/research-phone-and-small-screens.md](wiki/research-phone-and-small-screens.md) and
+[briefs/done/129-what-still-breaks-on-a-phone-and-a-small-screen.md](briefs/done/129-what-still-breaks-on-a-phone-and-a-small-screen.md).
+
+## [2026-12-04] build | Brief 130: Ctrl+1 to 4 switch workspaces, full screen holds the keyboard, and a power menu
+
+Ctrl+1…4 jump to a workspace, beside Ctrl+Alt+1…4: browsers don't reserve their tab-choosing keys, so a cancelled
+keydown keeps them. A shortcut row can name a second binding (`alsoKeys`), which the list shows with "or" and a Linux
+window gives up, so Ctrl+1…4 stay with the desktop there too. The desktop menu ends with Full screen (hidden where the
+page can't go full screen), which asks for Chromium's keyboard lock so Ctrl+W and Alt+Tab reach the desktop. No page
+ever sees the power button, so Ctrl+Alt+End (and Ctrl+Alt+Delete or a power key where a system passes one on) opens a
+Power dialog holding Start's Cover screen and Log off, now one shared function. Walked in the dev container at 1280x800
+and 390x844. The owner's checks in Chrome and Firefox are open. Ready for deploy. See
+[briefs/done/130-ctrl-digit-switches-workspaces-and-a-power-menu.md](briefs/done/130-ctrl-digit-switches-workspaces-and-a-power-menu.md)
+and [wiki/browser-key-limits.md](wiki/browser-key-limits.md).

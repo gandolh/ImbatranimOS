@@ -25,6 +25,11 @@ runs `typecheck+lint+format:check+check:conventions`, then `test` alone (it hold
 step alone still streams into the log; steps side by side each write one block when they finish. `lint` is
 `eslint . --concurrency=auto`.
 
+**Undone 2026-12-04.** On the 16-core laptop `--concurrency=auto` ran far more threads than the four measured here: one
+lint peaked at about 9.7 GB of 15.6 GB, beside the typecheck run next to it and other repos' checks, and WSL went down
+three times that day. `lint` now runs `--concurrency=2`, `typecheck` and `test` run two turbo tasks at a time, and
+`check` runs its steps one after another, so its peak is the largest single step.
+
 | The whole gate, turbo forced, four cores | Run 1 | Run 2 |
 |---|---:|---:|
 | One after another | 179.4 s | 173.6 s |

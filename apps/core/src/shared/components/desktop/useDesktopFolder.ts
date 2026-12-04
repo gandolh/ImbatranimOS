@@ -4,7 +4,7 @@ import { isShellSuspended } from "../../../modules/auth/store/authStore";
 import { useWindowStore } from "../../store/windowStore";
 import { refreshDesktop, syncLaunchers, useDesktopFolderStore } from "./desktopFolder";
 
-const POLL_MS = 5_000;
+const POLL_MS = 15_000;
 
 export function useDesktopFolder(shownApps: readonly AppConfig[]) {
   const entries = useDesktopFolderStore((s) => s.entries);

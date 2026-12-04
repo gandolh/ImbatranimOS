@@ -158,4 +158,93 @@ describe("ContextMenu (kit)", () => {
     });
     expect(onClose).toHaveBeenCalled();
   });
+
+  describe("a row with a submenu", () => {
+    const rows = (onPick = () => {}): ContextMenuItem[] => [
+      { label: "Open", onSelect: () => {} },
+      {
+        label: "New",
+        onSelect: () => {},
+        submenu: [
+          { label: "Folder…", onSelect: onPick },
+          { type: "separator" },
+          { label: "Text document", onSelect: () => {} },
+        ],
+      },
+    ];
+    const trigger = () =>
+      [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((el) => el.textContent === "New")!;
+    const menus = () => document.querySelectorAll('[role="menu"]');
+    const submenuRows = () => [...menus()].at(-1)!.querySelectorAll<HTMLElement>('[role="menuitem"]');
+    const settle = () => act(async () => new Promise((r) => setTimeout(r, 150)));
+
+    it("is drawn as a menu item that says it opens a menu, with its rows closed", () => {
+      render(rows());
+      expect(trigger().getAttribute("aria-haspopup")).toBe("menu");
+      expect(trigger().getAttribute("aria-expanded")).toBe("false");
+      expect(menus()).toHaveLength(1);
+    });
+
+    it("opens when the pointer rests on it", async () => {
+      render(rows());
+      act(() => {
+        trigger().dispatchEvent(new PointerEvent("pointerover", { bubbles: true, pointerType: "mouse" }));
+        trigger().dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
+        trigger().dispatchEvent(new PointerEvent("pointerenter", { pointerType: "mouse" }));
+        trigger().dispatchEvent(new MouseEvent("mouseenter"));
+        trigger().dispatchEvent(new MouseEvent("mousemove", { bubbles: true }));
+      });
+      await settle();
+      expect(menus()).toHaveLength(2);
+      expect([...submenuRows()].map((r) => r.textContent)).toEqual(["Folder…", "Text document"]);
+    });
+
+    it("opens on ArrowRight from the highlighted row", async () => {
+      render(rows());
+      act(() => trigger().focus());
+      act(() => {
+        trigger().dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
+      });
+      await settle();
+      expect(menus()).toHaveLength(2);
+      expect(trigger().getAttribute("aria-expanded")).toBe("true");
+    });
+
+    it("opens on a tap, and a row in it fires and closes the whole menu", async () => {
+      const onPick = vi.fn();
+      const onClose = vi.fn();
+      act(() => root.render(<ContextMenu x={40} y={40} items={rows(onPick)} onClose={onClose} label="Test menu" />));
+      act(() => {
+        trigger().dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, pointerType: "touch" }));
+        trigger().dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+        trigger().dispatchEvent(new PointerEvent("pointerup", { bubbles: true, pointerType: "touch" }));
+        trigger().dispatchEvent(new MouseEvent("mouseup", { bubbles: true }));
+        trigger().dispatchEvent(new MouseEvent("click", { bubbles: true }));
+      });
+      await settle();
+      expect(menus()).toHaveLength(2);
+      act(() => submenuRows()[0].click());
+      expect(onPick).toHaveBeenCalledOnce();
+      expect(onClose).toHaveBeenCalled();
+    });
+
+    it("keeps the 44 px rows and scrolls inside its own popup without closing", async () => {
+      const onClose = vi.fn();
+      act(() => root.render(<ContextMenu x={40} y={40} items={rows()} onClose={onClose} label="Test menu" />));
+      act(() => trigger().focus());
+      act(() => {
+        trigger().dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
+      });
+      await settle();
+      const popup = [...menus()].at(-1) as HTMLElement;
+      expect(popup.className).toContain("max-h-(--available-height)");
+      expect(popup.className).toContain("overflow-y-auto");
+      for (const row of submenuRows()) expect(row.className).toContain("max-[600px]:min-h-target");
+      expect(trigger().className).toContain("max-[600px]:min-h-target");
+      act(() => {
+        popup.dispatchEvent(new Event("scroll"));
+      });
+      expect(onClose).not.toHaveBeenCalled();
+    });
+  });
 });

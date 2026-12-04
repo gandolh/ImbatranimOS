@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useRef, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, type ReactNode, type RefCallback } from "react";
 import { Menu } from "@base-ui/react/menu";
-import { Check } from "lucide-react";
+import { Check, ChevronRight } from "lucide-react";
 import { cn } from "../cn";
 
 export type ContextMenuItem =
@@ -8,11 +8,14 @@ export type ContextMenuItem =
       type?: "item";
       label: string;
       icon?: ReactNode;
+      /** Not called on a row with a `submenu`: choosing that row opens the submenu. */
       onSelect: () => void;
       danger?: boolean;
       disabled?: boolean;
       checked?: boolean;
       closeOnClick?: boolean;
+      /** Rows shown beside this one, opened by hovering it, ArrowRight or a tap. */
+      submenu?: ContextMenuItem[];
     }
   | { type: "separator" }
   | { type: "custom"; key: string; children: ReactNode };
@@ -25,6 +28,90 @@ type ContextMenuProps = {
   label?: string;
 };
 
+type PopupRef = RefCallback<HTMLDivElement>;
+
+const POPUP_CLASS = cn(
+  "border-outline-variant bg-surface-container-low rounded-menu min-w-40 border px-(--k-list-inset) py-1",
+  "max-h-(--available-height) overflow-y-auto",
+  "shadow-(--k-shadow-popup) outline-none",
+);
+
+function rowClass(item: { disabled?: boolean; danger?: boolean }): string {
+  return cn(
+    "font-ui rounded-item flex w-full cursor-default items-center gap-2 px-3 py-1 text-left text-control outline-none select-none",
+    "max-[600px]:min-h-target",
+    item.disabled
+      ? "text-on-surface-variant/50"
+      : item.danger
+        ? "text-error data-[highlighted]:bg-error data-[highlighted]:text-on-error"
+        : "text-on-surface data-[highlighted]:bg-primary-container data-[highlighted]:text-on-primary-container data-[popup-open]:bg-primary-container data-[popup-open]:text-on-primary-container",
+  );
+}
+
+const keepNativeMenuAway = (e: React.MouseEvent) => {
+  e.preventDefault();
+  e.stopPropagation();
+};
+
+function Rows({ items, popupRef }: { items: ContextMenuItem[]; popupRef: PopupRef }) {
+  return items.map((item, i) => {
+    if (item.type === "separator") {
+      return <Menu.Separator key={i} className="border-outline-variant/50 my-1 border-t" />;
+    }
+    if (item.type === "custom") {
+      return <div key={item.key}>{item.children}</div>;
+    }
+    const itemClass = rowClass(item);
+    if (item.submenu) {
+      return (
+        <Menu.SubmenuRoot key={i}>
+          <Menu.SubmenuTrigger disabled={item.disabled} className={itemClass}>
+            {item.icon && <span className="flex w-3.5 shrink-0 justify-center">{item.icon}</span>}
+            <span className="flex-1">{item.label}</span>
+            <ChevronRight aria-hidden size={12} className="shrink-0" />
+          </Menu.SubmenuTrigger>
+          <Menu.Portal>
+            <Menu.Positioner alignOffset={-4} collisionPadding={8} className="z-menu outline-none">
+              <Menu.Popup ref={popupRef} onContextMenu={keepNativeMenuAway} className={POPUP_CLASS}>
+                <Rows items={item.submenu} popupRef={popupRef} />
+              </Menu.Popup>
+            </Menu.Positioner>
+          </Menu.Portal>
+        </Menu.SubmenuRoot>
+      );
+    }
+    if (item.checked !== undefined) {
+      return (
+        <Menu.CheckboxItem
+          key={i}
+          checked={item.checked}
+          disabled={item.disabled}
+          closeOnClick={item.closeOnClick}
+          onClick={() => !item.disabled && item.onSelect()}
+          className={itemClass}
+        >
+          <span className="flex h-3.5 w-3.5 shrink-0 items-center justify-center">
+            {item.checked && <Check size={12} strokeWidth={2.5} />}
+          </span>
+          <span className="flex-1">{item.label}</span>
+        </Menu.CheckboxItem>
+      );
+    }
+    return (
+      <Menu.Item
+        key={i}
+        disabled={item.disabled}
+        closeOnClick={item.closeOnClick}
+        onClick={() => !item.disabled && item.onSelect()}
+        className={itemClass}
+      >
+        {item.icon && <span className="flex w-3.5 shrink-0 justify-center">{item.icon}</span>}
+        <span className="flex-1">{item.label}</span>
+      </Menu.Item>
+    );
+  });
+}
+
 export function ContextMenu({ x, y, items, onClose, label = "Context menu" }: ContextMenuProps) {
   const anchor = useMemo(
     () => ({
@@ -33,11 +120,19 @@ export function ContextMenu({ x, y, items, onClose, label = "Context menu" }: Co
     [x, y],
   );
 
-  const popupRef = useRef<HTMLDivElement | null>(null);
+  const popups = useRef(new Set<HTMLDivElement>());
+  const trackPopup = useCallback<PopupRef>((el) => {
+    if (!el) return;
+    popups.current.add(el);
+    return () => {
+      popups.current.delete(el);
+    };
+  }, []);
 
   useEffect(() => {
     const onScroll = (e: Event) => {
-      if (e.target instanceof Node && popupRef.current?.contains(e.target)) return;
+      const target = e.target;
+      if (target instanceof Node && [...popups.current].some((p) => p.contains(target))) return;
       onClose();
     };
     window.addEventListener("scroll", onScroll, true);
@@ -48,66 +143,8 @@ export function ContextMenu({ x, y, items, onClose, label = "Context menu" }: Co
     <Menu.Root open onOpenChange={(next) => !next && onClose()} modal={false}>
       <Menu.Portal>
         <Menu.Positioner anchor={anchor} side="bottom" align="start" sideOffset={2} className="z-menu outline-none">
-          <Menu.Popup
-            ref={popupRef}
-            aria-label={label}
-            onContextMenu={(e) => {
-              e.preventDefault();
-              e.stopPropagation();
-            }}
-            className={cn(
-              "border-outline-variant bg-surface-container-low rounded-menu min-w-40 border px-(--k-list-inset) py-1",
-              "max-h-(--available-height) overflow-y-auto",
-              "shadow-(--k-shadow-popup) outline-none",
-            )}
-          >
-            {items.map((item, i) => {
-              if (item.type === "separator") {
-                return <Menu.Separator key={i} className="border-outline-variant/50 my-1 border-t" />;
-              }
-              if (item.type === "custom") {
-                return <div key={item.key}>{item.children}</div>;
-              }
-              const isCheckbox = item.checked !== undefined;
-              const itemClass = cn(
-                "font-ui rounded-item flex w-full cursor-default items-center gap-2 px-3 py-1 text-left text-control outline-none select-none",
-                "max-[600px]:min-h-target",
-                item.disabled
-                  ? "text-on-surface-variant/50"
-                  : item.danger
-                    ? "text-error data-[highlighted]:bg-error data-[highlighted]:text-on-error"
-                    : "text-on-surface data-[highlighted]:bg-primary-container data-[highlighted]:text-on-primary-container",
-              );
-              if (isCheckbox) {
-                return (
-                  <Menu.CheckboxItem
-                    key={i}
-                    checked={item.checked}
-                    disabled={item.disabled}
-                    closeOnClick={item.closeOnClick}
-                    onClick={() => !item.disabled && item.onSelect()}
-                    className={itemClass}
-                  >
-                    <span className="flex h-3.5 w-3.5 shrink-0 items-center justify-center">
-                      {item.checked && <Check size={12} strokeWidth={2.5} />}
-                    </span>
-                    <span className="flex-1">{item.label}</span>
-                  </Menu.CheckboxItem>
-                );
-              }
-              return (
-                <Menu.Item
-                  key={i}
-                  disabled={item.disabled}
-                  closeOnClick={item.closeOnClick}
-                  onClick={() => !item.disabled && item.onSelect()}
-                  className={itemClass}
-                >
-                  {item.icon && <span className="flex w-3.5 shrink-0 justify-center">{item.icon}</span>}
-                  <span className="flex-1">{item.label}</span>
-                </Menu.Item>
-              );
-            })}
+          <Menu.Popup ref={trackPopup} aria-label={label} onContextMenu={keepNativeMenuAway} className={POPUP_CLASS}>
+            <Rows items={items} popupRef={trackPopup} />
           </Menu.Popup>
         </Menu.Positioner>
       </Menu.Portal>

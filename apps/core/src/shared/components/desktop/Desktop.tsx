@@ -62,6 +62,7 @@ export function Desktop({ wallpaper }: DesktopProps) {
   const additiveRef = useRef(false);
   const baseSelectionRef = useRef<Set<string>>(new Set());
   const { prompt, promptDialog } = usePrompt();
+  const pressedOnDesktopRef = useRef(false);
 
   const desktopApps = useMemo(() => enabledApps.filter((app) => app.id !== "settings"), [enabledApps]);
   const { entries, launchers } = useDesktopFolder(desktopApps);
@@ -154,17 +155,26 @@ export function Desktop({ wallpaper }: DesktopProps) {
   }, [items, selected]);
 
   useEffect(() => {
+    const onPress = (e: PointerEvent) => {
+      pressedOnDesktopRef.current = e.target instanceof Node && iconLayerRef.current?.contains(e.target) === true;
+    };
+    window.addEventListener("pointerdown", onPress, true);
+    return () => window.removeEventListener("pointerdown", onPress, true);
+  }, []);
+
+  useEffect(() => {
     if (selected.size === 0) return;
     const onKey = (e: KeyboardEvent) => {
       const target = e.target instanceof HTMLElement ? e.target : null;
       if (target && isTextEntry(target)) return;
       const onIcon = target !== null && iconLayerRef.current?.contains(target) === true;
-      if (e.key === "F2" && (onIcon || target === document.body)) {
+      const forDesktop = onIcon || (target === document.body && pressedOnDesktopRef.current);
+      if (e.key === "F2" && forDesktop) {
         e.preventDefault();
         void renameSelected();
         return;
       }
-      if (e.key === "Delete" && !e.shiftKey && (onIcon || target === document.body)) {
+      if (e.key === "Delete" && !e.shiftKey && forDesktop) {
         e.preventDefault();
         trashSelected();
         return;

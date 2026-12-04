@@ -368,7 +368,10 @@ describe("the desktop's menus", () => {
     ctl.apps = [app("notepad", "Notepad")];
     ctl.files = { "notes.txt": "hi", "plans.txt": "x" };
     await mount();
-    act(() => icon("notes.txt")!.click());
+    act(() => {
+      icon("notes.txt")!.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+      icon("notes.txt")!.click();
+    });
     press("F2");
     await settle();
     expect([field().selectionStart, field().selectionEnd]).toEqual([0, 5]);
@@ -378,7 +381,10 @@ describe("the desktop's menus", () => {
       title: '"plans.txt" already exists here.',
     });
 
-    act(() => icon("notes.txt")!.click());
+    act(() => {
+      icon("notes.txt")!.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+      icon("notes.txt")!.click();
+    });
     press("F2");
     await settle();
     await answer("ideas.txt", "Rename");
@@ -404,5 +410,33 @@ describe("the desktop's menus", () => {
       ["delete", "/files", { params: { root: "home", path: "Desktop/notes.txt", trash: "1" } }],
     ]);
     expect(useNotificationStore.getState().notifications[0]).toMatchObject({ title: "Moved 2 items to Trash" });
+  });
+
+  it("leaves the selection alone when the last press was outside the desktop", async () => {
+    ctl.apps = [app("notepad", "Notepad")];
+    ctl.files = { "notes.txt": "hi" };
+    await mount();
+    const outside = document.createElement("div");
+    document.body.appendChild(outside);
+    act(() => {
+      icon("notes.txt")!.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+      icon("notes.txt")!.click();
+    });
+    act(() => {
+      outside.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+    });
+    press("Delete");
+    press("F2");
+    await settle();
+    expect(ctl.calls.filter((c) => c[0] === "delete")).toEqual([]);
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
+
+    act(() => {
+      icon("notes.txt")!.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+    });
+    press("Delete");
+    await settle();
+    expect(ctl.calls.filter((c) => c[0] === "delete")).toHaveLength(1);
+    outside.remove();
   });
 });

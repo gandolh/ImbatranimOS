@@ -185,8 +185,9 @@ describe("ContextMenu (kit)", () => {
       expect(menus()).toHaveLength(1);
     });
 
-    it("opens when the pointer rests on it", async () => {
-      render(rows());
+    it("opens when the pointer rests on it, and the menu it is in stays open", async () => {
+      const onClose = vi.fn();
+      render(rows(), onClose);
       act(() => {
         trigger().dispatchEvent(new PointerEvent("pointerover", { bubbles: true, pointerType: "mouse" }));
         trigger().dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
@@ -197,10 +198,12 @@ describe("ContextMenu (kit)", () => {
       await settle();
       expect(menus()).toHaveLength(2);
       expect([...submenuRows()].map((r) => r.textContent)).toEqual(["Folder…", "Text document"]);
+      expect(onClose).not.toHaveBeenCalled();
     });
 
-    it("opens on ArrowRight from the highlighted row", async () => {
-      render(rows());
+    it("opens on ArrowRight from the highlighted row, and the menu it is in stays open", async () => {
+      const onClose = vi.fn();
+      render(rows(), onClose);
       act(() => trigger().focus());
       act(() => {
         trigger().dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
@@ -208,6 +211,7 @@ describe("ContextMenu (kit)", () => {
       await settle();
       expect(menus()).toHaveLength(2);
       expect(trigger().getAttribute("aria-expanded")).toBe("true");
+      expect(onClose).not.toHaveBeenCalled();
     });
 
     it("opens on a tap, and a row in it fires and closes the whole menu", async () => {

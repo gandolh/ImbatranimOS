@@ -1,7 +1,7 @@
 import { readPref, writePref } from "../../lib/prefs";
 import { useAssociationStore } from "../registry/associations";
 import { useAddonStore } from "./addonStore";
-import { useDesktopStore } from "./desktopStore";
+import { launcherFileName, useDesktopStore } from "./desktopStore";
 import { useStartPinsStore } from "./startPinsStore";
 import { useStartupStore } from "./startupStore";
 
@@ -79,11 +79,13 @@ function moveChoices(from: string, to: string): void {
   }
 
   const { iconPositions } = useDesktopStore.getState();
-  const old = iconPositions[from];
+  const fromKey = launcherFileName(from);
+  const toKey = launcherFileName(to);
+  const old = iconPositions[fromKey];
   if (old) {
-    const { [from]: _gone, ...rest } = iconPositions;
-    const keep = iconPositions[to]?.pinned ? iconPositions[to] : old;
-    useDesktopStore.setState({ iconPositions: { ...rest, [to]: keep } });
+    const { [fromKey]: _gone, ...rest } = iconPositions;
+    const keep = iconPositions[toKey]?.pinned ? iconPositions[toKey] : old;
+    useDesktopStore.setState({ iconPositions: { ...rest, [toKey]: keep } });
   }
 
   const apps = swapIn(useStartupStore.getState().apps, from, to);

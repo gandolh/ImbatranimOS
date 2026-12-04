@@ -1,6 +1,6 @@
 import { create } from "zustand";
-import { createJSONStorage, persist } from "zustand/middleware";
-import { prefsStorage } from "../../lib/prefs";
+import { createJSONStorage, persist, type StateStorage } from "zustand/middleware";
+import { prefsHydrated, prefsStorage } from "../../lib/prefs";
 
 type IconPosition = {
   x: number;
@@ -40,6 +40,34 @@ const LAUNCHER_SUFFIX = ".desktop";
 export function launcherFileName(appId: string): string {
   return `${appId.replace(/[:/]/g, "-")}${LAUNCHER_SUFFIX}`;
 }
+
+export function migrateDesktopStore(persisted: unknown, version: number): PersistedDesktop {
+  const state = (persisted ?? {}) as Partial<PersistedDesktop>;
+  const iconPositions: Record<string, IconPosition> = {};
+  for (const [key, pos] of Object.entries(state.iconPositions ?? {})) {
+    const pinned = version < 1 ? false : pos.pinned === true;
+    const name = version < 2 && !key.endsWith(LAUNCHER_SUFFIX) ? launcherFileName(key) : key;
+    if (iconPositions[name]?.pinned && !pinned) continue;
+    iconPositions[name] = { x: pos.x, y: pos.y, pinned };
+  }
+  return {
+    iconPositions,
+    seeded: version >= 2 && state.seeded === true,
+    launched: version >= 2 && Array.isArray(state.launched) ? state.launched : [],
+  };
+}
+
+/**
+ * zustand's persist writes a migrated state straight back, and that happens
+ * at import, from the local mirror, before sign-in has read the server's copy.
+ */
+const desktopStorage: StateStorage = {
+  getItem: (key) => prefsStorage.getItem(key),
+  setItem: (key, value) => {
+    if (prefsHydrated()) return prefsStorage.setItem(key, value);
+  },
+  removeItem: (key) => prefsStorage.removeItem(key),
+};
 
 export const useDesktopStore = create<DesktopStore>()(
   persist(
@@ -94,22 +122,14 @@ export const useDesktopStore = create<DesktopStore>()(
     }),
     {
       name: "desktop-storage",
-      storage: createJSONStorage(() => prefsStorage),
-      version: 1,
+      storage: createJSONStorage(() => desktopStorage),
+      version: 2,
       partialize: (state): PersistedDesktop => ({
         iconPositions: state.iconPositions,
         seeded: state.seeded,
         launched: state.launched,
       }),
-      migrate: (persisted, version) => {
-        const state = persisted as DesktopStore | undefined;
-        if (!state || version >= 1) return state as DesktopStore;
-        const iconPositions: Record<string, IconPosition> = {};
-        for (const [appId, pos] of Object.entries(state.iconPositions ?? {})) {
-          iconPositions[appId] = { x: pos.x, y: pos.y, pinned: false };
-        }
-        return { ...state, iconPositions };
-      },
+      migrate: (persisted, version) => migrateDesktopStore(persisted, version) as DesktopStore,
     },
   ),
 );

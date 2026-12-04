@@ -32,8 +32,8 @@ describe("migrateRetiredAppIds", () => {
     useAddonStore.setState({ disabled: ["docs", "games"] });
     useDesktopStore.setState({
       iconPositions: {
-        docs: { x: 40, y: 80, pinned: true },
-        notepad: { x: 0, y: 0, pinned: false },
+        "docs.desktop": { x: 40, y: 80, pinned: true },
+        "notepad.desktop": { x: 0, y: 0, pinned: false },
       },
     });
     useStartupStore.setState({ apps: ["terminal", "docs"] });
@@ -46,8 +46,8 @@ describe("migrateRetiredAppIds", () => {
     });
     expect(useAddonStore.getState().disabled).toEqual(["office-docs", "games"]);
     expect(useDesktopStore.getState().iconPositions).toEqual({
-      "office-docs": { x: 40, y: 80, pinned: true },
-      notepad: { x: 0, y: 0, pinned: false },
+      "office-docs.desktop": { x: 40, y: 80, pinned: true },
+      "notepad.desktop": { x: 0, y: 0, pinned: false },
     });
     expect(useStartupStore.getState().apps).toEqual(["terminal", "office-docs"]);
   });
@@ -67,7 +67,7 @@ describe("migrateRetiredAppIds", () => {
   it("runs a pair added later on a desktop that already moved the earlier ones", () => {
     writePref(APP_ID_MIGRATIONS_KEY, JSON.stringify({ done: ["docs>office-docs"] }));
     useAssociationStore.setState({ overrides: { pptx: "slides", docx: "docs" } });
-    useDesktopStore.setState({ iconPositions: { slides: { x: 8, y: 300, pinned: true } } });
+    useDesktopStore.setState({ iconPositions: { "slides.desktop": { x: 8, y: 300, pinned: true } } });
     useStartupStore.setState({ apps: ["slides"] });
 
     migrateRetiredAppIds();
@@ -77,7 +77,7 @@ describe("migrateRetiredAppIds", () => {
       docx: "docs",
     });
     expect(useDesktopStore.getState().iconPositions).toEqual({
-      "office-slides": { x: 8, y: 300, pinned: true },
+      "office-slides.desktop": { x: 8, y: 300, pinned: true },
     });
     expect(useStartupStore.getState().apps).toEqual(["office-slides"]);
     expect(JSON.parse(readPref(APP_ID_MIGRATIONS_KEY)!).done).toContain("slides>office-slides");
@@ -87,8 +87,8 @@ describe("migrateRetiredAppIds", () => {
     useAssociationStore.setState({ overrides: { pdf: "norpdf" } });
     useDesktopStore.setState({
       iconPositions: {
-        norpdf: { x: 8, y: 200, pinned: true },
-        "pdf-viewer": { x: 8, y: 300, pinned: true },
+        "norpdf.desktop": { x: 8, y: 200, pinned: true },
+        "pdf-viewer.desktop": { x: 8, y: 300, pinned: true },
       },
     });
     useStartupStore.setState({ apps: ["pdf-viewer", "terminal", "norpdf"] });
@@ -97,7 +97,7 @@ describe("migrateRetiredAppIds", () => {
 
     expect(useAssociationStore.getState().overrides).toEqual({ pdf: "office-pdf" });
     expect(useDesktopStore.getState().iconPositions).toEqual({
-      "office-pdf": { x: 8, y: 200, pinned: true },
+      "office-pdf.desktop": { x: 8, y: 200, pinned: true },
     });
     expect(useStartupStore.getState().apps).toEqual(["office-pdf", "terminal"]);
   });
@@ -118,7 +118,7 @@ describe("migrateRetiredAppIds", () => {
       overrides: { md: "markdown-editor", markdown: "markdown-editor" },
     });
     useDesktopStore.setState({
-      iconPositions: { "markdown-editor": { x: 8, y: 120, pinned: true } },
+      iconPositions: { "markdown-editor.desktop": { x: 8, y: 120, pinned: true } },
     });
     useStartupStore.setState({ apps: ["markdown-editor", "terminal"] });
 
@@ -126,7 +126,7 @@ describe("migrateRetiredAppIds", () => {
 
     expect(useAssociationStore.getState().overrides).toEqual({ md: "notepad", markdown: "notepad" });
     expect(useDesktopStore.getState().iconPositions).toEqual({
-      notepad: { x: 8, y: 120, pinned: true },
+      "notepad.desktop": { x: 8, y: 120, pinned: true },
     });
     expect(useStartupStore.getState().apps).toEqual(["notepad", "terminal"]);
   });
@@ -134,13 +134,13 @@ describe("migrateRetiredAppIds", () => {
   it("keeps the place the owner gave Notepad's icon over Markdown Editor's", () => {
     useDesktopStore.setState({
       iconPositions: {
-        "markdown-editor": { x: 8, y: 120, pinned: true },
-        notepad: { x: 8, y: 20, pinned: true },
+        "markdown-editor.desktop": { x: 8, y: 120, pinned: true },
+        "notepad.desktop": { x: 8, y: 20, pinned: true },
       },
     });
     migrateRetiredAppIds();
     expect(useDesktopStore.getState().iconPositions).toEqual({
-      notepad: { x: 8, y: 20, pinned: true },
+      "notepad.desktop": { x: 8, y: 20, pinned: true },
     });
   });
 
@@ -158,7 +158,7 @@ describe("migrateRetiredAppIds", () => {
   it("moves Archive Manager onto Files: pin, startup entry and the .zip default", () => {
     useAssociationStore.setState({ overrides: { zip: "archive-manager", tgz: "archive-manager" } });
     useDesktopStore.setState({
-      iconPositions: { "archive-manager": { x: 8, y: 200, pinned: true } },
+      iconPositions: { "archive-manager.desktop": { x: 8, y: 200, pinned: true } },
     });
     useStartupStore.setState({ apps: ["archive-manager", "terminal"] });
 
@@ -169,7 +169,7 @@ describe("migrateRetiredAppIds", () => {
       tgz: "file-manager",
     });
     expect(useDesktopStore.getState().iconPositions).toEqual({
-      "file-manager": { x: 8, y: 200, pinned: true },
+      "file-manager.desktop": { x: 8, y: 200, pinned: true },
     });
     expect(useStartupStore.getState().apps).toEqual(["file-manager", "terminal"]);
   });
@@ -183,13 +183,13 @@ describe("migrateRetiredAppIds", () => {
   it("keeps a place the owner gave the suite's icon over the built-in's", () => {
     useDesktopStore.setState({
       iconPositions: {
-        docs: { x: 40, y: 80, pinned: true },
-        "office-docs": { x: 200, y: 10, pinned: true },
+        "docs.desktop": { x: 40, y: 80, pinned: true },
+        "office-docs.desktop": { x: 200, y: 10, pinned: true },
       },
     });
     migrateRetiredAppIds();
     expect(useDesktopStore.getState().iconPositions).toEqual({
-      "office-docs": { x: 200, y: 10, pinned: true },
+      "office-docs.desktop": { x: 200, y: 10, pinned: true },
     });
   });
 

@@ -10,6 +10,8 @@ export type PromptOptions = {
   initialValue?: string;
   confirmLabel?: string;
   cancelLabel?: string;
+  /** The part of the value selected when the field takes focus, as for a file name without its extension. */
+  select?: { start: number; end: number };
 };
 
 type PromptDialogProps = Omit<PromptOptions, "initialValue"> & {
@@ -29,10 +31,15 @@ export function PromptDialog({
   placeholder,
   confirmLabel = "OK",
   cancelLabel = "Cancel",
+  select,
   onConfirm,
   onCancel,
 }: PromptDialogProps) {
   const trimmed = value.trim();
+  const selected = useRef(false);
+  useEffect(() => {
+    if (!open) selected.current = false;
+  }, [open]);
 
   return (
     <Dialog open={open} onOpenChange={(next) => !next && onCancel()} title={title} disablePointerDismissal>
@@ -42,6 +49,11 @@ export function PromptDialog({
         value={value}
         placeholder={placeholder}
         onChange={(e) => onValueChange(e.target.value)}
+        onFocus={(e) => {
+          if (!select || selected.current) return;
+          selected.current = true;
+          e.currentTarget.setSelectionRange(select.start, select.end);
+        }}
         onKeyDown={(e) => {
           if (e.key === "Enter" && trimmed) onConfirm(trimmed);
         }}
@@ -104,6 +116,7 @@ export function usePrompt(): {
       placeholder={state.placeholder}
       confirmLabel={state.confirmLabel}
       cancelLabel={state.cancelLabel}
+      select={state.select}
       onConfirm={(value) => settle(value)}
       onCancel={() => settle(null)}
     />

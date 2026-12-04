@@ -131,4 +131,25 @@ describe("Dialog (kit)", () => {
     expect(onCancel).not.toHaveBeenCalled();
     expect(document.querySelector('[role="dialog"]')).not.toBeNull();
   });
+
+  it("selects the part of a PromptDialog's value it is asked to when the field takes focus", async () => {
+    act(() =>
+      root.render(
+        <PromptDialog
+          open
+          value="New text document.txt"
+          select={{ start: 0, end: 17 }}
+          onValueChange={() => {}}
+          title="New text document"
+          onConfirm={() => {}}
+          onCancel={() => {}}
+        />,
+      ),
+    );
+    await settle();
+    const field = document.querySelector<HTMLInputElement>('[role="dialog"] input')!;
+    expect(document.activeElement).toBe(field);
+    expect([field.selectionStart, field.selectionEnd]).toEqual([0, 17]);
+    expect(field.value.slice(field.selectionStart!, field.selectionEnd!)).toBe("New text document");
+  });
 });

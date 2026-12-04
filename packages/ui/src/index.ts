@@ -19,7 +19,7 @@ export { ConfirmDialog, useConfirm } from "./components/ConfirmDialog";
 export { UnsavedChangesDialog } from "./components/UnsavedChangesDialog";
 export { FileConflictDialog, type FileConflictDialogProps } from "./components/FileConflictDialog";
 export { ContextMenu, type ContextMenuItem } from "./components/ContextMenu";
-export { PromptDialog, usePrompt } from "./components/PromptDialog";
+export { PromptDialog, usePrompt, type PromptOptions } from "./components/PromptDialog";
 
 export { useVirtualList } from "./hooks/useVirtualList";
 export type { VirtualList } from "./hooks/useVirtualList";
@@ -32,6 +32,22 @@ export { desktopSessionId, renewDesktopSessionId } from "./lib/desktopSession";
 export { fileName, FileConflictError, UploadTooLargeError } from "./lib/files";
 export { saveOverRead, type SaveOverReadOutcome } from "./lib/saveOverRead";
 export { describeFileFailure, type FileFailureOptions } from "./lib/fileFailureText";
+export {
+  askNewItem,
+  blankFile,
+  nameProblem,
+  nameStem,
+  newFileRows,
+  newMenuItem,
+  opensWithAnApp,
+  uniqueName,
+  TEMPLATES_DIR,
+  type BlankKind,
+  type NewFileRow,
+  type NewItemHost,
+  type NewItemPlan,
+  type TemplateEntry,
+} from "./lib/newFileTypes";
 
 export type { LogEntry, LogLevel, LogSource } from "./lib/systemLog";
 

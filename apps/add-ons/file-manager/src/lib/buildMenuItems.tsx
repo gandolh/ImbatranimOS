@@ -19,12 +19,15 @@ import {
   FilePlus,
   Info,
   SquareTerminal,
+  File,
+  Presentation,
+  DraftingCompass,
 } from "lucide-react";
-import type { ContextMenuItem } from "@imbatranim/ui";
+import { newMenuItem, type ContextMenuItem, type NewFileRow } from "@imbatranim/ui";
 import type { FsEntry } from "../types";
 import { resolveOpenApp, openAppLabel, type Associations } from "./openWith";
-import { newFileOpener, type NewFileKind } from "./newFileTemplates";
 import { archiveKind } from "./archiveView";
+import { getExtension } from "./fileKind";
 
 export type BuildMenuItemsCtx = {
   entry: FsEntry | null;
@@ -38,10 +41,9 @@ export type BuildMenuItemsCtx = {
   onCopy: (entry: FsEntry) => void;
   onCut: (entry: FsEntry) => void;
   onDelete: (entry: FsEntry) => void;
-  onNewFile: () => void;
-  onNewFolder: () => void;
+  newRows: readonly NewFileRow[];
+  onNew: (row: NewFileRow) => void;
   onProperties: (entry: FsEntry) => void;
-  onNewOfficeFile: (kind: NewFileKind) => void;
   onUpload: () => void;
   onPaste: () => void;
   onRefresh: () => void;
@@ -57,6 +59,17 @@ export type BuildMenuItemsCtx = {
 
 const PAINTABLE_RE = /\.(png|jpe?g|gif|webp|bmp)$/i;
 
+function newRowIcon(row: NewFileRow) {
+  if (row.kind === "folder") return <FolderPlus size={13} />;
+  if (row.kind === "empty") return <FilePlus size={13} />;
+  const ext = getExtension(row.name);
+  if (ext === "xlsx") return <FileSpreadsheet size={13} />;
+  if (ext === "pptx") return <Presentation size={13} />;
+  if (ext === "dxf") return <DraftingCompass size={13} />;
+  if (["txt", "md", "docx"].includes(ext)) return <FileText size={13} />;
+  return <File size={13} />;
+}
+
 export function buildMenuItems(ctx: BuildMenuItemsCtx): ContextMenuItem[] {
   const {
     entry,
@@ -69,10 +82,9 @@ export function buildMenuItems(ctx: BuildMenuItemsCtx): ContextMenuItem[] {
     onCut,
     verbCount = 1,
     onDelete,
-    onNewFile,
-    onNewFolder,
+    newRows,
+    onNew,
     onProperties,
-    onNewOfficeFile,
     onUpload,
     onPaste,
     onRefresh,
@@ -125,34 +137,7 @@ export function buildMenuItems(ctx: BuildMenuItemsCtx): ContextMenuItem[] {
 
   if (!entry) {
     return [
-      {
-        label: "New File…",
-        icon: <FilePlus size={13} />,
-        onSelect: onNewFile,
-      },
-      {
-        label: "New Folder",
-        icon: <FolderPlus size={13} />,
-        onSelect: onNewFolder,
-      },
-      ...(newFileOpener(ctx.assoc, "spreadsheet")
-        ? [
-            {
-              label: "New Spreadsheet",
-              icon: <FileSpreadsheet size={13} />,
-              onSelect: () => onNewOfficeFile("spreadsheet"),
-            },
-          ]
-        : []),
-      ...(newFileOpener(ctx.assoc, "document")
-        ? [
-            {
-              label: "New Document",
-              icon: <FileText size={13} />,
-              onSelect: () => onNewOfficeFile("document"),
-            },
-          ]
-        : []),
+      newMenuItem(newRows, onNew, { menu: <FilePlus size={13} />, row: newRowIcon }),
       {
         label: "Upload…",
         icon: <Upload size={13} />,

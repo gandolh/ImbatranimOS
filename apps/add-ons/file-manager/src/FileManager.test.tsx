@@ -173,7 +173,7 @@ describe("File Manager listing", () => {
     const listing = container.querySelector("[data-fm-listing]")!;
     rightClick(listing);
     const labels = menuLabels();
-    expect(labels).toEqual(expect.arrayContaining(["New Folder", "New Document"]));
+    expect(labels).toEqual(expect.arrayContaining(["New", "Upload…"]));
     expect(labels.some((l) => l.startsWith("Paste"))).toBe(true);
     expect(labels).not.toContain("Rename");
   });
@@ -184,7 +184,74 @@ describe("File Manager listing", () => {
     rightClick(row);
     const labels = menuLabels();
     expect(labels).toContain("Rename");
-    expect(labels).not.toContain("New Folder");
+    expect(labels).not.toContain("New");
+  });
+});
+
+describe("File Manager's New", () => {
+  const wait = (ms = 150) => act(async () => new Promise((r) => setTimeout(r, ms)));
+  const buttonNamed = (label: string) =>
+    [...document.querySelectorAll<HTMLButtonElement>("button")].find((b) => b.textContent?.trim() === label);
+  const field = () => document.querySelector<HTMLInputElement>('[role="dialog"] input')!;
+  const typeAndPress = async (value: string, button: string) => {
+    act(() => {
+      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
+      setter.call(field(), value);
+      field().dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await act(async () => {
+      [...document.querySelectorAll<HTMLButtonElement>('[role="dialog"] button')]
+        .find((b) => b.textContent === button)!
+        .click();
+      await new Promise((r) => setTimeout(r, 50));
+    });
+  };
+
+  it("asks for a folder's name with the shared prompt, from the toolbar", async () => {
+    const post = vi.fn(async () => ({ data: {} }));
+    await renderFileManager({ post });
+    act(() => buttonNamed("New Folder")!.click());
+    await wait();
+    expect(document.querySelector('[role="dialog"]')?.textContent).toContain("New folder");
+    expect(field().value).toBe("New folder");
+    expect([field().selectionStart, field().selectionEnd]).toEqual([0, 10]);
+    await typeAndPress("Projects", "Create");
+    expect(post).toHaveBeenCalledWith("/files/directory", { root: "home", path: "Projects" });
+  });
+
+  it("copies a ~/Templates file from the New submenu and opens the copy", async () => {
+    const get = vi.fn(async (url: string, config?: { params?: { path?: string } }) =>
+      url === "/files" && config?.params?.path === "Templates"
+        ? { data: [{ name: "Invoice.docx", path: "Templates/Invoice.docx", type: "file", size: 1, modifiedAt: "" }] }
+        : answer(url),
+    );
+    const post = vi.fn(async () => ({ data: {} }));
+    const openApp = vi.fn(() => "w2");
+    await renderFileManager({ get, post, openApp });
+    rightClick(container.querySelector("[data-fm-listing]")!);
+    await wait();
+    const newRow = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(
+      (r) => r.textContent?.trim() === "New",
+    )!;
+    act(() => newRow.focus());
+    act(() => {
+      newRow.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
+    });
+    await wait();
+    act(() =>
+      [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')]
+        .find((r) => r.textContent?.trim() === "Invoice")!
+        .click(),
+    );
+    await wait();
+    expect(field().value).toBe("Invoice.docx");
+    await typeAndPress("March.docx", "Create");
+    expect(post).toHaveBeenCalledWith("/files/copy", {
+      root: "home",
+      from: "Templates/Invoice.docx",
+      to: "March.docx",
+    });
+    expect(openApp).toHaveBeenCalledWith("notepad", { openPath: "March.docx", root: "home" });
   });
 });
 

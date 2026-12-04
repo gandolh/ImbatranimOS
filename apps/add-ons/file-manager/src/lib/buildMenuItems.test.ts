@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import type { ContextMenuItem } from "@imbatranim/ui";
+import { newFileRows, opensWithAnApp, type ContextMenuItem, type NewFileRow } from "@imbatranim/ui";
 import { buildMenuItems, type BuildMenuItemsCtx } from "./buildMenuItems";
 import type { Associations } from "./openWith";
 import type { FsEntry } from "../types";
@@ -35,10 +35,9 @@ function menu(over: Partial<BuildMenuItemsCtx>) {
     onCopy: noop,
     onCut: noop,
     onDelete: noop,
-    onNewFile: noop,
-    onNewFolder: noop,
+    newRows: [],
+    onNew: noop,
     onProperties: noop,
-    onNewOfficeFile: noop,
     onUpload: noop,
     onPaste: noop,
     onRefresh: noop,
@@ -73,5 +72,61 @@ describe("Open in Terminal", () => {
     expect(item(menu({ entry: entry("file", "notes.txt") }), "Open in Terminal")).toBeUndefined();
     expect(item(menu({ inArchive: true }), "Open in Terminal")).toBeUndefined();
     expect(item(menu({ inArchive: true, entry: entry("directory", "a") }), "Open in Terminal")).toBeUndefined();
+  });
+});
+
+describe("the New item in the background menu", () => {
+  const suite: Associations = {
+    ...assoc,
+    resolveOpener: (name) =>
+      name.endsWith(".docx")
+        ? { appId: "office-docs", reason: "declared" }
+        : name.endsWith(".xlsx")
+          ? { appId: "office-sheets", reason: "declared" }
+          : name.endsWith(".md")
+            ? { appId: "code-editor", reason: "text-fallback" }
+            : { appId: "", reason: "none" },
+  };
+  const rowsFor = (a: Associations) => newFileRows(opensWithAnApp(a.resolveOpener), []);
+  const submenuOf = (items: ContextMenuItem[]) => {
+    const first = items[0];
+    if (first.type === "separator" || first.type === "custom" || !first.submenu) throw new Error("no New row");
+    return first.submenu;
+  };
+
+  it("is the first row, one New with a submenu, in place of the four New rows", () => {
+    const items = menu({ newRows: rowsFor(suite) });
+    const labels = items.map((i) => ("label" in i ? i.label : "—"));
+    expect(labels).toEqual(["New", "Upload…", "Paste", "Open in Terminal", "—", "Refresh"]);
+    expect(submenuOf(items).map((i) => ("label" in i ? i.label : "—"))).toEqual([
+      "Folder…",
+      "—",
+      "Document",
+      "Spreadsheet",
+      "—",
+      "Empty file…",
+    ]);
+  });
+
+  it("leaves a type out while no app opens it, and never offers the text editor's fallback", () => {
+    const labels = submenuOf(menu({ newRows: rowsFor(assoc) })).map((i) => ("label" in i ? i.label : "—"));
+    expect(labels).toEqual(["Folder…", "—", "Empty file…"]);
+  });
+
+  it("hands the chosen row to onNew", () => {
+    const onNew = vi.fn<(row: NewFileRow) => void>();
+    const rows = rowsFor(suite);
+    const spreadsheet = submenuOf(menu({ newRows: rows, onNew })).find(
+      (i) => "label" in i && i.label === "Spreadsheet",
+    ) as { onSelect: () => void };
+    spreadsheet.onSelect();
+    expect(onNew).toHaveBeenCalledWith(rows.find((r) => r.label === "Spreadsheet"));
+  });
+
+  it("isn't on an entry's menu", () => {
+    const labels = menu({ entry: entry("file", "a.txt"), newRows: rowsFor(suite) }).map((i) =>
+      "label" in i ? i.label : "—",
+    );
+    expect(labels).not.toContain("New");
   });
 });

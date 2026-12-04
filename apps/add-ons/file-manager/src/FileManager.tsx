@@ -16,11 +16,24 @@ import {
   Lock,
   PackageOpen,
 } from "lucide-react";
-import { Button, ConfirmDialog, Toggle, useConfirm, usePrompt, useSystem, useTopWindowKeydown } from "@imbatranim/ui";
+import {
+  askNewItem,
+  blankFile,
+  Button,
+  ConfirmDialog,
+  newFileRows,
+  opensWithAnApp,
+  TEMPLATES_DIR,
+  Toggle,
+  useConfirm,
+  usePrompt,
+  useSystem,
+  useTopWindowKeydown,
+  type NewFileRow,
+  type TemplateEntry,
+} from "@imbatranim/ui";
 import { TrashDialog } from "./components/TrashDialog";
 import { PropertiesDialog } from "./components/PropertiesDialog";
-import { Input } from "@imbatranim/ui";
-import { Dialog } from "@imbatranim/ui";
 import { ScrollArea } from "@imbatranim/ui";
 import { Tooltip } from "@imbatranim/ui";
 import { cn } from "@imbatranim/ui";
@@ -43,7 +56,7 @@ import { isLauncherFile, launcherApp } from "./lib/launcherFile";
 import { OpenWithDialog } from "./components/OpenWithDialog";
 import { ExtractDialog, type ExtractPrompt } from "./components/ExtractDialog";
 import { compressPaths, errorMessage } from "./api/archiveApi";
-import { readContent } from "./api/filesApi";
+import { listDirectory, readContent } from "./api/filesApi";
 import { runExtractJob } from "./lib/extractJob";
 import {
   archiveKind,
@@ -54,7 +67,6 @@ import {
   uniqueArchiveName,
 } from "./lib/archiveView";
 import { buildMenuItems } from "./lib/buildMenuItems";
-import { makeBlankFile, uniqueNewFileName, newFileOpener, type NewFileKind } from "./lib/newFileTemplates";
 import { nextSort, gridColumns, gridRowCount, TILE_HEIGHT } from "./lib/fileSort";
 import { usePreviewPaneSettings } from "./store/previewPaneStore";
 import { useFileViewSettings } from "./store/fileViewStore";
@@ -114,6 +126,8 @@ function triggerDownload(url: string, name: string) {
 
 const NO_ENTRIES: FsEntry[] = [];
 
+const NEW_FOLDER = newFileRows(() => false, [])[0];
+
 export function FileManager({ windowId: _windowId }: { windowId: string }) {
   const system = useSystem();
   const [root, setRoot] = useState(FS_ROOTS[0].id);
@@ -172,14 +186,12 @@ export function FileManager({ windowId: _windowId }: { windowId: string }) {
   const [openWithFor, setOpenWithFor] = useState<FsEntry | null>(null);
   const [renameValue, setRenameValue] = useState("");
 
-  const [showNewFolder, setShowNewFolder] = useState(false);
-  const [newFolderName, setNewFolderName] = useState("");
-
   const [actionError, setActionError] = useState<string | null>(null);
   const [trashOpen, setTrashOpen] = useState(false);
   const [propsEntry, setPropsEntry] = useState<FsEntry | null>(null);
 
   const [menu, setMenu] = useState<MenuState | null>(null);
+  const [templates, setTemplates] = useState<TemplateEntry[]>([]);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const openFilePicker = useCallback(() => fileInputRef.current?.click(), []);
@@ -445,58 +457,33 @@ export function FileManager({ windowId: _windowId }: { windowId: string }) {
     setRenamingPath(null);
   }
 
-  function handleCreateFolder() {
-    if (!newFolderName.trim()) return;
-    createDirMutation.mutate(newFolderName.trim(), {
-      onSuccess: () => {
-        setShowNewFolder(false);
-        setNewFolderName("");
-      },
-    });
-  }
-
-  async function handleNewFile() {
+  async function createNew(row: NewFileRow) {
     if (blockedInArchive()) return;
-    const name = await promptName({
-      title: "New file",
-      message: "Include the extension — it decides which app opens the file.",
-      placeholder: "notes.md",
+    const plan = await askNewItem(row, {
+      prompt: promptName,
+      names: async () => (await listDirectory(system.http, root, path)).map((e) => e.name),
+      fail: failAction,
     });
-    if (!name) return;
-    const trimmed = name.trim();
-    if (!trimmed || /[\\/]/.test(trimmed) || trimmed === "." || trimmed === "..") {
-      failAction("That name is not a valid filename.");
+    if (!plan) return;
+    const filePath = path ? `${path}/${plan.name}` : plan.name;
+    try {
+      if (plan.kind === "folder") {
+        await createDirMutation.mutateAsync(plan.name);
+        return;
+      }
+      if (plan.kind === "copy") {
+        const [copied] = await copyManyMutation.mutateAsync([{ from: plan.source, to: filePath }]);
+        if (copied.status === "rejected") throw copied.reason;
+      } else if (plan.blank === null) {
+        await writeContentMutation.mutateAsync({ path: filePath, content: "" });
+      } else {
+        await uploadMutation.mutateAsync({ path: filePath, file: await blankFile(plan.blank, plan.name) });
+      }
+    } catch {
+      failAction(`Could not create "${plan.name}".`);
       return;
     }
-    if ((dirQuery.data ?? []).some((e) => e.name === trimmed)) {
-      failAction(`"${trimmed}" already exists here.`);
-      return;
-    }
-    const filePath = path ? `${path}/${trimmed}` : trimmed;
-    writeContentMutation.mutate(
-      { path: filePath, content: "" },
-      {
-        onSuccess: () => handleOpen({ name: trimmed, path: filePath, type: "file", size: 0, modifiedAt: "" }),
-        onError: () => failAction(`Could not create "${trimmed}".`),
-      },
-    );
-  }
-
-  function handleNewOfficeFile(kind: NewFileKind) {
-    if (blockedInArchive()) return;
-    const existing = (dirQuery.data ?? []).map((e) => e.name);
-    const name = uniqueNewFileName(kind, existing);
-    const filePath = path ? `${path}/${name}` : name;
-    const file = makeBlankFile(kind, name);
-    uploadMutation.mutate(
-      { path: filePath, file },
-      {
-        onSuccess: () => {
-          const appId = newFileOpener(system.intents.associations, kind);
-          if (appId) system.intents.openApp(appId, { openPath: filePath, root });
-        },
-      },
-    );
+    handleOpen({ name: plan.name, path: filePath, type: "file", size: 0, modifiedAt: "" });
   }
 
   async function handleUploadFiles(files: File[]) {
@@ -563,6 +550,23 @@ export function FileManager({ windowId: _windowId }: { windowId: string }) {
     setMenu({ x: e.clientX, y: e.clientY, entry: null });
   }
 
+  const backgroundMenuOpen = menu !== null && menu.entry === null;
+  useEffect(() => {
+    if (!backgroundMenuOpen || root !== "home") return;
+    let live = true;
+    listDirectory(system.http, "home", TEMPLATES_DIR).then(
+      (found) => {
+        if (live) setTemplates(found);
+      },
+      () => {
+        if (live) setTemplates([]);
+      },
+    );
+    return () => {
+      live = false;
+    };
+  }, [backgroundMenuOpen, root, system]);
+
   /* eslint-disable react-hooks/refs */
   const menuItems = menu
     ? buildMenuItems({
@@ -578,10 +582,12 @@ export function FileManager({ windowId: _windowId }: { windowId: string }) {
         onCut: (entry) => clipboard.cut(verbTargets(entry)),
         verbCount: menu.entry && selected.has(menu.entry.path) ? Math.max(1, selected.size) : 1,
         onDelete: deleteFlow.requestSingle,
-        onNewFile: () => void handleNewFile(),
-        onNewFolder: () => setShowNewFolder(true),
+        newRows: newFileRows(
+          opensWithAnApp((name) => system.intents.associations.resolveOpener(name)),
+          root === "home" ? templates : [],
+        ),
+        onNew: (row) => void createNew(row),
         onProperties: (entry) => setPropsEntry(entry),
-        onNewOfficeFile: handleNewOfficeFile,
         onUpload: openFilePicker,
         onPaste: () => void clipboard.paste(),
         onRefresh: () => void (inArchive ? archiveQuery.refetch() : dirQuery.refetch()),
@@ -729,12 +735,7 @@ export function FileManager({ windowId: _windowId }: { windowId: string }) {
   });
 
   const modalOpen =
-    showNewFolder ||
-    trashOpen ||
-    openWithFor !== null ||
-    propsEntry !== null ||
-    extractFor !== null ||
-    deleteFlow.dialogOpen;
+    trashOpen || openWithFor !== null || propsEntry !== null || extractFor !== null || deleteFlow.dialogOpen;
 
   const { handleVerbKeyDown } = useFileVerbKeys({
     orderedEntries,
@@ -793,7 +794,7 @@ export function FileManager({ windowId: _windowId }: { windowId: string }) {
           className="flex items-center gap-1"
           disabled={inArchive}
           title={inArchive ? READ_ONLY_NOTE : undefined}
-          onClick={() => setShowNewFolder(true)}
+          onClick={() => void createNew(NEW_FOLDER)}
         >
           <FolderPlus size={12} />
           New Folder
@@ -1161,36 +1162,6 @@ export function FileManager({ windowId: _windowId }: { windowId: string }) {
       </div>
 
       {menu && <ContextMenu x={menu.x} y={menu.y} items={menuItems} onClose={() => setMenu(null)} />}
-
-      <Dialog open={showNewFolder} onOpenChange={setShowNewFolder} title="New Folder" disablePointerDismissal>
-        <div className="flex flex-col gap-3">
-          <Input
-            label="Folder Name"
-            id="new-folder-name"
-            value={newFolderName}
-            onChange={(e) => setNewFolderName(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") handleCreateFolder();
-              if (e.key === "Escape") setShowNewFolder(false);
-            }}
-            autoFocus
-            placeholder="e.g. new-folder"
-          />
-          <div className="flex justify-end gap-2">
-            <Button variant="default" size="sm" onClick={() => setShowNewFolder(false)}>
-              Cancel
-            </Button>
-            <Button
-              variant="primary"
-              size="sm"
-              onClick={handleCreateFolder}
-              disabled={!newFolderName.trim() || createDirMutation.isPending}
-            >
-              Create
-            </Button>
-          </div>
-        </div>
-      </Dialog>
 
       {openWithFor && (
         <OpenWithDialog

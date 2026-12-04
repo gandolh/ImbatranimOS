@@ -195,7 +195,7 @@ say which one you mean.
 ## Where the rest lives
 
 Linux apps in OS windows (*Linux app*, *Wayland host*): [glossary-linux-apps.md](glossary-linux-apps.md).
-Themes (*theme*, *mode*, *Apricot*, *Classic*): [glossary-themes.md](glossary-themes.md).
+Themes (*theme*, *mode*, *Apricot*, *Classic*): [glossary-themes.md](glossary-themes.md); the desktop (*Desktop folder*, *launcher*): [glossary-desktop.md](glossary-desktop.md).
 
 Locked calls and their reasons: [decisions.md](decisions.md) (plus
 [pivot-era](decisions-pivot-era.md) and [iso-era](decisions-iso-era.md)).

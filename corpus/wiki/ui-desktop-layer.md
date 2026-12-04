@@ -1,5 +1,5 @@
 ---
-summary: Rules 47 and 48 of the house UI style, split out of ui-conventions.md on 2026-11-03 with their numbers kept — an app paints outside its window only through `desktopLayer` (mounted always, pointer-events opt-in, above the icons and below every window), and a desktop object is clamped on commit, can leave the desktop without being deleted, and persists once on release; also the Start menu's layout and the command sources it shares with the palette (added 2026-11-06; rewritten 2026-11-13 for brief 88's two-pane Start and phone sheet), and the desktop icons' grid and the phone taskbar (2026-11-13), and touch: tap, long press and the installable desktop (2026-12-04).
+summary: Rules 47 and 48 of the house UI style, split out of ui-conventions.md on 2026-11-03 with their numbers kept — an app paints outside its window only through `desktopLayer` (mounted always, pointer-events opt-in, above the icons and below every window), and a desktop object is clamped on commit, can leave the desktop without being deleted, and persists once on release; also the Start menu's layout and the command sources it shares with the palette (added 2026-11-06; rewritten 2026-11-13 for brief 88's two-pane Start and phone sheet), and the desktop icons' grid and the phone taskbar (2026-11-13), touch: tap, long press and the installable desktop (2026-12-04), and the Desktop folder: icons are ~/Desktop's launchers, folders and files (2026-12-04).
 updated: 2026-12-04
 ---
 
@@ -59,7 +59,8 @@ the Linux actions. Known smell: `role=menu` holds a searchbox.
 
 ## The desktop icons and the phone taskbar (2026-11-13)
 
-Icons keep today's order and grid: an 80 px column, rows 96 px apart, a 40 px
+Icons keep today's order and grid (since 2026-12-04 they are the Desktop
+folder's entries, below): an 80 px column, rows 96 px apart, a 40 px
 resting tile and a label of up to two lines (`layoutIcons.ts`). Under the
 dusk wallpaper's night sky each label sits on a chip that follows
 `--k-wall-star-opacity`, so only Apricot dark draws it. On a phone rows are
@@ -89,4 +90,38 @@ come and go. `apps/core/public/manifest.webmanifest` and three PNGs of the
 hourglass on Apricot light's surface (192, 512, maskable 512) let Android
 install the desktop with no browser bars; there is no service worker, and the
 files are public static, like the favicon.
+
+## The Desktop folder (2026-12-04)
+
+The calls are in [decisions-desktop.md](decisions-desktop.md). The desktop
+draws `~/Desktop` (`desktopFolder.ts`, `useDesktopFolder.ts` beside
+`Desktop.tsx`), keyed by file name:
+
+- **Order on the grid:** launchers in Start's registry order (the order the
+  icons had when the desktop drew apps, so the upgrade moved nothing), then
+  folders, then files, by name. Dotfiles are hidden, and so is a launcher not
+  read yet, one with no `X-Imbatranim-App`, or one naming an app that isn't
+  installed or is turned off.
+- **Look:** a launcher has its app's icon and its `Name=`; folders and files
+  use the same 40 px tile with the glyph Files' list uses for the kind.
+- **Opening:** a launcher opens its app with `openApp`; a folder opens Files
+  there (`navigatePath`); a file opens with `resolveOpener`'s app and
+  `openPath`, or in Files at `~/Desktop` when nothing claims it.
+- **Refresh:** one listing on mount, after the desktop's own writes, when the
+  tab becomes visible, when a window closes, and every 15 s while the tab is
+  visible and the shell isn't covered. A launcher is read again only when its
+  modification time or size changes, and a listing that changed nothing sets
+  no state.
+- **Seeding and new apps:** one rule writes a launcher for each shown app that
+  never had one, records it in the desktop store (`seeded`, `launched`) and
+  skips an app a launcher already names. It runs only after the server's copy
+  of the store is read and only when every launcher in the listing is read.
+- **The store, version 2:** positions are keyed by the launcher's file name
+  (`launcherFileName`), and the store writes its dotfile only after sign-in
+  read the server's copy: zustand writes a migrated state straight back at
+  import, and sign-in flushes before it reads, so a stale browser would reset
+  the record of deleted launchers.
+- **Start and Files:** Start's app menu has "Add to desktop", disabled while a
+  launcher opens the app. Files opens a launcher's app when it names an
+  installed one; any other `.desktop` file opens as text.
 

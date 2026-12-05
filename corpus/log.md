@@ -6730,3 +6730,11 @@ Power dialog holding Start's Cover screen and Log off, now one shared function. 
 and 390x844. The owner's checks in Chrome and Firefox are open. Ready for deploy. See
 [briefs/done/130-ctrl-digit-switches-workspaces-and-a-power-menu.md](briefs/done/130-ctrl-digit-switches-workspaces-and-a-power-menu.md)
 and [wiki/browser-key-limits.md](wiki/browser-key-limits.md).
+
+## [2026-12-05] build | Brief 150: saving an emptied file works
+
+Promoted from the todo on the owner's ask to take work from the backlog. `PUT /files/content` refused an empty
+`content` (`@IsNotEmpty()` on `WriteContentDto`), so Notepad couldn't save an emptied note or make a blank one. The
+decorator is gone from `content` only; a spec through the real `ValidationPipe` writes `""` over a file and as a new
+one, and still refuses a missing or non-string `content`. Ready for deploy. See
+[briefs/done/150-saving-an-emptied-file-works.md](briefs/done/150-saving-an-emptied-file-works.md).

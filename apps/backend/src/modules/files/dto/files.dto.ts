@@ -79,7 +79,6 @@ export class WriteContentDto {
   path: string;
 
   @IsString()
-  @IsNotEmpty()
   content: string;
 
   /** The `version` the editor read; a mismatch answers 409. */

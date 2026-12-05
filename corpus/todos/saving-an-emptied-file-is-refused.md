@@ -1,7 +1,7 @@
 ---
 title: Saving an emptied file is refused
 created: 2026-12-04
-status: open
+status: promoted
 tags: [files, backend]
 ---
 
@@ -15,3 +15,5 @@ checked by hand.
 
 The likely fix is to drop `@IsNotEmpty()` from `content` only (keep `@IsString()`; `root` and `path` keep theirs) and
 add a spec that saves an empty file. Check first that nothing relies on the refusal.
+
+Promoted 2026-12-05 to [brief 150](../briefs/done/150-saving-an-emptied-file-works.md), done the same day.

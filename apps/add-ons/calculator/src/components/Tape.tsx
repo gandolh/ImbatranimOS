@@ -27,7 +27,7 @@ export function Tape({
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto">
         {entries.length === 0 ? (
-          <p className="text-on-surface-variant text-tiny px-2 pb-1">Results land here — click one to reuse it.</p>
+          <p className="text-on-surface-variant text-tiny px-2 pb-1">Results appear here. Click one to reuse it.</p>
         ) : (
           <ul>
             {entries.map((entry) => (

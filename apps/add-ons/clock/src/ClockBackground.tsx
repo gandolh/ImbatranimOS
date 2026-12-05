@@ -43,7 +43,7 @@ export function ClockBackground() {
           if (!claimed) return;
           system.notify({
             title: due.reason === "snooze" ? "Alarm (snoozed)" : "Alarm",
-            body: alarm.label ? `${alarm.label} — ${alarm.time}` : `It's ${alarm.time}`,
+            body: alarm.label ? `${alarm.label} · ${alarm.time}` : `It's ${alarm.time}`,
             level: "info",
             actions: [{ label: SNOOZE_LABEL, payload: { action: "snooze", alarmId: alarm.id } }],
           });

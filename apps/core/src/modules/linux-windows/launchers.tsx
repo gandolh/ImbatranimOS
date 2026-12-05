@@ -159,8 +159,8 @@ export async function launchLinuxApp(appId: string, actionId?: string, file?: Li
   } catch (err) {
     const data = (err as { response?: { data?: { message?: unknown } } }).response?.data;
     notify({
-      title: `${name} didn't start`,
-      body: typeof data?.message === "string" ? data.message : "The request failed.",
+      title: `${name} did not start`,
+      body: typeof data?.message === "string" ? data.message : "No reply from the server. Try again.",
       level: "error",
     });
   }

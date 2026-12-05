@@ -78,7 +78,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
 
   if (!ready) {
     return (
-      <AuthShell title="Starting up…" subtitle="Waking the machine.">
+      <AuthShell title="Starting up…" subtitle="Checking your session.">
         {null}
       </AuthShell>
     );

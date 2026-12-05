@@ -65,13 +65,13 @@ export function DiffTool({ windowId: _windowId }: { windowId: string }) {
         if (bytes.byteLength > MAX_DIFF_BYTES) {
           reportFileRefusal(
             system,
-            `over 5 MB — the diff holds both files in memory whole; use the terminal's diff for something this size`,
+            `over 5 MB. The diff holds both files in memory whole, so use the terminal's diff for something this size`,
             { name: fileName(path) },
           );
           return;
         }
         if (looksBinary(bytes)) {
-          reportFileRefusal(system, `looks binary — a text diff of it would be garbage rather than a comparison`, {
+          reportFileRefusal(system, `looks binary. A text diff of it would be garbage rather than a comparison`, {
             name: fileName(path),
           });
           return;
@@ -245,7 +245,7 @@ export function DiffTool({ windowId: _windowId }: { windowId: string }) {
               <>
                 <FileDiff size={40} strokeWidth={1} />
                 <p className="font-ui text-control">
-                  Choose two files to compare — or select two in the File Manager and pick “Compare”.
+                  Choose two files to compare, or select two in the File Manager and pick “Compare”.
                 </p>
                 <div className="flex gap-2">
                   <Button size="sm" variant="primary" onClick={() => void pick("left")}>

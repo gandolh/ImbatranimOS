@@ -33,12 +33,12 @@ function rangeTitle(anchor: Dayjs, view: ViewMode): string {
   const start = days[0];
   const end = days[6];
   if (start.isSame(end, "month")) {
-    return `${start.format("MMM D")} – ${end.format("D, YYYY")}`;
+    return `${start.format("MMM D")} to ${end.format("D, YYYY")}`;
   }
   if (start.isSame(end, "year")) {
-    return `${start.format("MMM D")} – ${end.format("MMM D, YYYY")}`;
+    return `${start.format("MMM D")} to ${end.format("MMM D, YYYY")}`;
   }
-  return `${start.format("MMM D, YYYY")} – ${end.format("MMM D, YYYY")}`;
+  return `${start.format("MMM D, YYYY")} to ${end.format("MMM D, YYYY")}`;
 }
 
 function visibleRange(anchor: Dayjs, view: ViewMode): [number, number] {
@@ -312,7 +312,7 @@ export function Calendar({ windowId: _windowId }: { windowId: string }) {
         <div className="border-outline-variant bg-surface-container-low text-on-surface-variant text-tiny flex shrink-0 items-center gap-1.5 border-b px-2 py-1">
           <Search size={10} />
           {occurrences.length} match{occurrences.length === 1 ? "" : "es"} for “{query.trim()}”
-          {view !== "agenda" && " in this range — the Agenda view searches further ahead"}
+          {view !== "agenda" && " in this range. The Agenda view searches further ahead"}
         </div>
       )}
 
@@ -334,7 +334,7 @@ export function Calendar({ windowId: _windowId }: { windowId: string }) {
 
       <div className="border-outline-variant bg-surface-container-low text-on-surface-variant text-tiny flex h-6 shrink-0 items-center gap-1.5 border-t px-2">
         <Info size={11} />
-        Reminders fire while the desktop is open — this window can be closed. Events are saved in your computer.
+        Reminders fire while the desktop is open, and this window can be closed. Events are saved on this machine.
       </div>
 
       <EventDialog

@@ -18,7 +18,7 @@ export function RingingBanner() {
           <div className="flex min-w-0 items-center gap-2">
             <AlarmClock size={14} strokeWidth={2} className="shrink-0" />
             <p className="font-ui text-control truncate font-semibold">
-              {entry.label ? `${entry.label} — ${entry.time}` : `Alarm · ${entry.time}`}
+              {entry.label ? `${entry.label} · ${entry.time}` : `Alarm · ${entry.time}`}
             </p>
           </div>
           <div className="flex shrink-0 items-center gap-1">

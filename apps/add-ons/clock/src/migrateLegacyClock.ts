@@ -31,7 +31,7 @@ export async function migrateLegacyClockState(system: SystemHandle): Promise<boo
 
     forgetLegacyKey();
     system.notify({
-      title: "Clock data moved into your computer",
+      title: "Clock data moved onto this machine",
       body: describeMigration(result.worldClocks, result.alarms),
       level: "success",
     });

@@ -16,7 +16,7 @@ export function classifyClose(code: number, reason: string, everOpened: boolean)
     return {
       retry: false,
       terminal: true,
-      message: "Session ended — sign in again to open a new shell.",
+      message: "Session ended. Sign in again to open a new shell.",
       checkAuth: false,
       allowManualRetry: false,
     };

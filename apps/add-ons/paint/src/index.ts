@@ -5,7 +5,7 @@ import type { AddonManifest } from "@imbatranim/core";
 export const manifest: AddonManifest = {
   id: "paint",
   name: "Paint",
-  description: "Draw, annotate and edit images — pencil to crop, PNG and JPEG",
+  description: "Draw, annotate and edit images: pencil to crop, PNG and JPEG",
   meta: ["paint", "draw", "image", "editor", "canvas", "crop", "bitmap", "sketch"],
   icon: Palette,
   component: lazy(() => import("./Paint").then((m) => ({ default: m.Paint }))),

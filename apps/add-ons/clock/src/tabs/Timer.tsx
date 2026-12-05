@@ -140,7 +140,7 @@ export function Timer() {
       <div className="flex-1">
         {timers.length === 0 ? (
           <p className="font-ui text-on-surface-variant text-control flex h-full items-center justify-center">
-            No timers — add one below
+            No timers. Add one below
           </p>
         ) : (
           timers.map((timer) => <TimerCard key={timer.id} timer={timer} now={now} />)

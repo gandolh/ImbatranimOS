@@ -85,9 +85,7 @@ export function SystemMonitor({ windowId: _windowId }: { windowId: string }) {
             {!stats && !statsQuery.isError && (
               <p className="font-ui text-on-surface-variant text-control">Loading live stats…</p>
             )}
-            {statsQuery.isError && (
-              <p className="font-ui text-error text-control">Failed to reach the system stats endpoint.</p>
-            )}
+            {statsQuery.isError && <p className="font-ui text-error text-control">Could not reach the system stats.</p>}
             {stats && (
               <>
                 <div className="flex flex-col gap-1.5">
@@ -161,7 +159,9 @@ export function SystemMonitor({ windowId: _windowId }: { windowId: string }) {
             {processesQuery.isLoading && (
               <p className="font-ui text-on-surface-variant text-control">Loading processes…</p>
             )}
-            {processesQuery.isError && <p className="font-ui text-error text-control">Failed to load process list.</p>}
+            {processesQuery.isError && (
+              <p className="font-ui text-error text-control">Could not load the process list.</p>
+            )}
             {!processesQuery.isLoading && !processesQuery.isError && (
               <ProcessTable processes={processes} serverPid={aboutQuery.data?.serverPid} />
             )}
@@ -171,7 +171,9 @@ export function SystemMonitor({ windowId: _windowId }: { windowId: string }) {
         {tab === "about" && (
           <>
             {aboutQuery.isLoading && <p className="font-ui text-on-surface-variant text-control">Loading…</p>}
-            {aboutQuery.isError && <p className="font-ui text-error text-control">Failed to load system identity.</p>}
+            {aboutQuery.isError && (
+              <p className="font-ui text-error text-control">Could not load the system identity.</p>
+            )}
             {aboutQuery.data && <AboutPanel about={aboutQuery.data} />}
           </>
         )}
@@ -183,7 +185,7 @@ export function SystemMonitor({ windowId: _windowId }: { windowId: string }) {
 function Stat({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex items-baseline justify-between gap-2">
-      <span className="font-ui text-on-surface-variant text-tiny font-semibold tracking-wider uppercase">{label}</span>
+      <span className="font-ui text-on-surface-variant text-label font-semibold">{label}</span>
       <span className="text-on-surface text-label font-mono">{value}</span>
     </div>
   );

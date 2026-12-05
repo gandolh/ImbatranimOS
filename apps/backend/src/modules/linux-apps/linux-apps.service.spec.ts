@@ -274,7 +274,7 @@ describe("LinuxAppsService", () => {
           root: "home",
           path: "letter.odt",
         }),
-      ).rejects.toThrow(/doesn't open files/);
+      ).rejects.toThrow(/does not open files/);
       expect(mockSpawn).toHaveBeenCalledTimes(1);
     });
 

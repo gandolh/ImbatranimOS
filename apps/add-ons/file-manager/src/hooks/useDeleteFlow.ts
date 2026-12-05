@@ -50,7 +50,7 @@ export function useDeleteFlow({
       const failedPaths = paths.filter((_, i) => results[i].status === "rejected");
       setSelected(new Set(failedPaths));
       if (failedPaths.length > 0) {
-        onError(`Failed to delete ${failedPaths.length} item${failedPaths.length !== 1 ? "s" : ""}.`);
+        onError(`Could not delete ${failedPaths.length} item${failedPaths.length !== 1 ? "s" : ""}.`);
       }
       const moved = paths.length - failedPaths.length;
       if (moved > 0 && toTrash) onTrashed(`${moved} items`, moved);
@@ -66,7 +66,7 @@ export function useDeleteFlow({
         });
         if (toTrash) onTrashed(target.name, 1);
       } catch {
-        onError(`Failed to delete "${target.name}".`);
+        onError(`Could not delete "${target.name}".`);
       }
     }
     setRequest(null);

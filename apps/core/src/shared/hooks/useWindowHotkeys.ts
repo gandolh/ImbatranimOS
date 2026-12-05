@@ -204,14 +204,14 @@ export function useWindowHotkeys(): void {
     {
       id: "window.snap-up",
       keys: "mod+alt+shift+up",
-      description: "Snap the focused window upward (half → quarter → maximized)",
+      description: "Snap the focused window upward (half → quarter → maximised)",
       scope: "Window management",
       handler: () => bindings.snapKey("up"),
     },
     {
       id: "window.snap-down",
       keys: "mod+alt+shift+down",
-      description: "Snap the focused window downward (maximized → restore → minimise)",
+      description: "Snap the focused window downward (maximised → restore → minimise)",
       scope: "Window management",
       handler: () => bindings.snapKey("down"),
     },

@@ -70,7 +70,7 @@ export function usePtyConnection({ getTerm, generation, keep, start }: UsePtyCon
         const base = (import.meta.env.VITE_API_URL as string | undefined) ?? "/api";
         const res = await fetch(`${base}/me`, { credentials: "include" });
         if (res.ok) return null;
-        if (res.status === 401) return "Signed out — sign in again from the desktop.";
+        if (res.status === 401) return "Signed out. Sign in again from the desktop.";
         if (res.status === 403) return "This account has no access to this system.";
         return "The backend is not reachable.";
       } catch {

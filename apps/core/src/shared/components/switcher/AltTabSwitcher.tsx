@@ -163,7 +163,7 @@ export function AltTabSwitcher() {
                 )}
               >
                 {w.title}
-                {!w.isVisible ? " (minimized)" : ""}
+                {!w.isVisible ? " (minimised)" : ""}
               </span>
             </div>
           );

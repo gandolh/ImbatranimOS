@@ -128,7 +128,7 @@ export function MarkdownPreview({
           checked={Boolean(checked)}
           readOnly
           className="cursor-pointer"
-          aria-label={checked ? "Task done — click to clear" : "Task not done — click to complete"}
+          aria-label={checked ? "Task done. Click to clear" : "Task not done. Click to complete"}
         />
       ) : (
         <input {...rest} type={type} disabled={disabled} />
@@ -151,7 +151,7 @@ export function MarkdownPreview({
           className="rounded-small border-outline-variant bg-surface-container font-ui text-on-surface-variant text-tiny inline-flex max-w-full items-center gap-1 border px-1.5 py-0.5"
         >
           <ImageOff size={11} />
-          <span className="truncate">{alt || "image"} — external image blocked by policy</span>
+          <span className="truncate">{alt || "image"}, external image blocked by policy</span>
           {raw && !raw.startsWith("#") && (
             <a href={raw} target="_blank" rel="noopener noreferrer" className="underline">
               open

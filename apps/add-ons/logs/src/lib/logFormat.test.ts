@@ -61,7 +61,7 @@ describe("timestamps", () => {
 describe("row summaries", () => {
   it("pulls the one fact that answers the row’s own question", () => {
     expect(summarise(entry({ msg: "Backup downloaded", meta: { ip: "10.0.0.4" } }))).toBe(
-      "Backup downloaded — 10.0.0.4",
+      "Backup downloaded · 10.0.0.4",
     );
     expect(
       summarise(
@@ -71,7 +71,7 @@ describe("row summaries", () => {
           meta: { originalPath: "Documents/taxes.pdf" },
         }),
       ),
-    ).toBe("A trashed item was deleted for good — Documents/taxes.pdf");
+    ).toBe("A trashed item was deleted for good · Documents/taxes.pdf");
   });
 
   it("does not invent a dash when there is nothing to add", () => {

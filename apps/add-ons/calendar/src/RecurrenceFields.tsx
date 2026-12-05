@@ -61,9 +61,7 @@ export function RecurrenceFields({
 
           {draft.freq === "weekly" && (
             <div className="flex flex-col gap-1">
-              <span className="font-ui text-on-surface-variant text-label font-semibold tracking-wider uppercase">
-                On
-              </span>
+              <span className="font-ui text-on-surface-variant text-label font-semibold">On</span>
               <ToggleGroup
                 multiple
                 aria-label="Repeat on"
@@ -90,7 +88,7 @@ export function RecurrenceFields({
                 ))}
               </ToggleGroup>
               <p className="text-on-surface-variant text-tiny">
-                {draft.byWeekday.length === 0 && "Nothing picked — repeats on the start day."}
+                {draft.byWeekday.length === 0 && "Nothing picked, so it repeats on the start day."}
               </p>
             </div>
           )}

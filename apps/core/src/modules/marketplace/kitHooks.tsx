@@ -79,7 +79,7 @@ async function load(app: MarketplaceApp, entryPath: string): Promise<void> {
   } catch (err) {
     if (!isCurrentBuild(app.id, entryPath)) return;
     loaded.set(app.id, { entryPath, instance: null, revive: () => undefined });
-    report(app, `${app.name}'s ${hooksOf(app)} can't run.`, `Its module didn't load: ${text(err)}`);
+    report(app, `${app.name}'s ${hooksOf(app)} cannot run.`, `Its module did not load: ${text(err)}`);
     return;
   }
   if (!isCurrentBuild(app.id, entryPath)) return;
@@ -97,14 +97,14 @@ async function load(app: MarketplaceApp, entryPath: string): Promise<void> {
     if (isComponent<KitBackgroundProps>(Background)) {
       setKitService(app, kitService(app, Background, host));
     } else {
-      report(app, `${app.name}'s background service can't run.`, hookRefusal(app, "Background"));
+      report(app, `${app.name}'s background service cannot run.`, hookRefusal(app, "Background"));
     }
   }
 
   if (app.commandSources) {
     const sources = exports.commandSources;
     if (!isSourceList(sources)) {
-      report(app, `${app.name}'s commands can't run.`, hookRefusal(app, "commandSources"));
+      report(app, `${app.name}'s commands cannot run.`, hookRefusal(app, "commandSources"));
       return;
     }
     const instance = createAppInstance(app.id, null);
@@ -143,7 +143,7 @@ function kitService(
         scopeHandle(
           withServer(system, {
             request: () =>
-              Promise.reject(new Error(`${app.name}'s background service can't start its server; only a window can.`)),
+              Promise.reject(new Error(`${app.name}'s background service cannot start its server; only a window can.`)),
           }),
           app.capabilities,
           app.name,

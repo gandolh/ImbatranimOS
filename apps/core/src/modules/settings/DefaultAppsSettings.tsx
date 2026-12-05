@@ -46,8 +46,8 @@ export function DefaultAppsSettings() {
   return (
     <div>
       <p className="text-on-surface-variant text-control mb-4 max-w-prose">
-        Which app opens which kind of file. Only apps that say they handle a type appear here — to open one file in
-        something unusual, right-click it in Files and choose
+        Which app opens which kind of file. Only apps that say they handle a type appear here. To open one file in
+        something unusual, right-click it in File Manager and choose
         <span className="text-on-surface font-semibold"> Open with…</span>.
       </p>
 

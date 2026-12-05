@@ -171,7 +171,7 @@ export function DesktopNote({ note, bounds, onPatch, onDelete }: DesktopNoteProp
       <textarea
         value={content}
         onChange={(e) => handleContent(e.target.value)}
-        placeholder="Write something…"
+        placeholder="Start typing…"
         spellCheck={false}
         aria-label="Note text"
         className="font-content text-on-surface placeholder:text-on-surface-variant focus-visible:ring-primary text-control min-h-0 flex-1 resize-none bg-transparent p-1.5 outline-none focus-visible:ring-2 focus-visible:ring-inset"

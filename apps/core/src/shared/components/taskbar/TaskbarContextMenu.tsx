@@ -77,8 +77,8 @@ export function TaskbarContextMenu({
       ),
     },
     { type: "separator" },
-    { label: isMaximized ? "Restore" : "Maximize", onSelect: onToggleMaximize },
-    { label: "Minimize", onSelect: onMinimize },
+    { label: isMaximized ? "Restore" : "Maximise", onSelect: onToggleMaximize },
+    { label: "Minimise", onSelect: onMinimize },
     { label: "Close", onSelect: onClose, danger: true },
   ];
 

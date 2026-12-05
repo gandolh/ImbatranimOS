@@ -113,7 +113,7 @@ function BrowserFrame({ origin }: { origin: string }) {
           setAddress(message.url);
           break;
         case "title":
-          system.window.setTitle(message.title ? `${message.title} — Browser` : "Browser");
+          system.window.setTitle(message.title ? `${message.title} · Browser` : "Browser");
           break;
         case "jar":
           unsavedJar.current = message.jar;

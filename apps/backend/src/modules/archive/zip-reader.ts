@@ -92,7 +92,7 @@ export async function readZipDirectory(
  * `ZipFormatError` for an encrypted entry, another method, or a broken local header.
  */
 export async function openZipEntry(path: string, entry: ZipEntry): Promise<Readable> {
-  if (entry.flags & 0x1) throw new ZipFormatError("Encrypted zip entries can't be extracted");
+  if (entry.flags & 0x1) throw new ZipFormatError("Encrypted zip entries cannot be extracted");
   if (entry.method !== 0 && entry.method !== 8) throw new ZipFormatError("Unsupported zip compression method");
   const fh = await fs.open(path, "r");
   let start: number;

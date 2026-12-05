@@ -138,7 +138,7 @@ function NoteEditor({ noteId, windowId }: { noteId: number; windowId: string }) 
 function ColorRow({ value, onPick }: { value: NoteColor | null; onPick: (color: NoteColor | null) => void }) {
   return (
     <div className="border-outline-variant flex shrink-0 items-center gap-1.5 border-b px-2 py-1.5">
-      <span className="font-ui text-on-surface-variant text-tiny tracking-wider uppercase">Colour</span>
+      <span className="font-ui text-on-surface-variant text-label">Colour</span>
       <button
         type="button"
         onClick={() => onPick(null)}

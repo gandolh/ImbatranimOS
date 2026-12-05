@@ -35,7 +35,7 @@ export function AppErrorFallback({
       <div>
         <p className="text-body font-semibold">{appName} stopped working</p>
         <p className="text-on-surface-variant text-control mt-1 max-w-[312px]">
-          The rest of the desktop is fine. Reload the app to start it again — anything it had not saved is gone.
+          The rest of the desktop is fine. Reload the app to start it again. Anything it had not saved is gone.
         </p>
       </div>
 

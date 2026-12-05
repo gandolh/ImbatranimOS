@@ -18,9 +18,7 @@ export function Playlist({ tracks, activePath, durations, resume, root, onSelect
     <div className="border-outline-variant bg-surface-container-low flex h-full w-52 shrink-0 flex-col border-l">
       <div className="border-outline-variant flex items-center gap-1.5 border-b px-2 py-1.5">
         <ListMusic size={12} className="text-on-surface-variant shrink-0" />
-        <span className="font-ui text-on-surface-variant text-label font-semibold tracking-wide uppercase">
-          Queue · {tracks.length}
-        </span>
+        <span className="font-ui text-on-surface-variant text-label font-semibold">Queue · {tracks.length}</span>
       </div>
       <ScrollArea className="min-h-0 flex-1">
         <ul className="flex flex-col px-(--k-list-inset)">

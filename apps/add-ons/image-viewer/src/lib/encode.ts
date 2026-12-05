@@ -34,7 +34,7 @@ export function canSaveInPlace(path: string): boolean {
 export function noSaveReason(path: string): string | null {
   const ext = extensionOf(path);
   if (canSaveInPlace(path)) return null;
-  if (ext === "svg") return "SVG is vector — rotation stays a view setting.";
+  if (ext === "svg") return "SVG is vector, so rotation stays a view setting.";
   if (ext === "gif") return "Saving a GIF would keep one frame. Save a copy as PNG instead.";
   if (ext === "ico") return "An .ico holds several sizes. Save a copy as PNG instead.";
   return `Rotation cannot be written back to .${ext || "this format"}. Save a copy as PNG instead.`;

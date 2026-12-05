@@ -136,8 +136,8 @@ function statusOf(err: unknown): number | undefined {
 
 function reportSaveFailure(): void {
   useNotificationStore.getState().notify({
-    title: "Couldn't save your settings",
-    body: "The server refused the change. It has been discarded — try again.",
+    title: "Could not save your settings",
+    body: "The server refused the change. It has been discarded. Try again.",
     level: "error",
   });
 }

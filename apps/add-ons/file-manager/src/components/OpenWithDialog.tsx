@@ -57,7 +57,7 @@ export function OpenWithDialog({
                 does.
               </>
             ) : (
-              (marketplaceGap(key) ?? "No app claims this file type. Pick one — the text editor opens most things.")
+              (marketplaceGap(key) ?? "No app claims this file type. Pick one. The text editor opens most things.")
             )}
           </p>
         )}

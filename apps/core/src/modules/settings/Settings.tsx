@@ -82,7 +82,7 @@ export function Settings() {
         <section className="mb-double">
           <SectionHeader icon={LayoutGrid} title="Apps" />
           <p className="text-on-surface-variant text-control mb-5">
-            Turn add-ons on or off. Disabled apps disappear from Start, search, and the desktop — their code never
+            Turn apps on or off. Disabled apps disappear from Start, search, and the desktop, and their code never
             loads. Core apps stay on so you can't lock yourself out.
           </p>
           <div className="grid grid-cols-[minmax(0,1fr)] gap-2">

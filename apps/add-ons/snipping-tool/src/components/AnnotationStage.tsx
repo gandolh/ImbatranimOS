@@ -37,7 +37,7 @@ const TOOLS: { id: Tool; label: string; Icon: typeof Square }[] = [
   { id: "text", label: "Text", Icon: Type },
   {
     id: "blackout",
-    label: "Black out (destroys the pixels — use this for secrets)",
+    label: "Black out (destroys the pixels; use this for secrets)",
     Icon: SquareSlash,
   },
   { id: "pixelate", label: "Pixelate (scrambles; recoverable on small text)", Icon: Grid2x2 },

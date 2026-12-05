@@ -213,7 +213,7 @@ describe("NativeAppHost", () => {
     mount(app({ minSystemVersion: 99 }));
     await settle();
     const panel = container.querySelector("[data-refusal]");
-    expect(panel?.textContent).toContain(`Can't open ${app().name}`);
+    expect(panel?.textContent).toContain(`Cannot open ${app().name}`);
     expect(panel?.textContent).toContain(`${app().name} needs system protocol 99; this desktop speaks 2`);
     expect(panel?.querySelector("button")?.textContent).toBe("Open Settings");
     expect(container.querySelector('[data-testid="fallback"]')).toBeNull();

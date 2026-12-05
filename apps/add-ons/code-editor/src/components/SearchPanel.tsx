@@ -86,7 +86,7 @@ export function SearchPanel({ root, onOpenAt, onClose, onPickScope, inputRef }: 
             ref={inputRef}
             value={query}
             aria-label="Find in files"
-            placeholder="Find in files — press Enter"
+            placeholder="Find in files, then press Enter"
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === "Enter") {
@@ -137,7 +137,7 @@ export function SearchPanel({ root, onOpenAt, onClose, onPickScope, inputRef }: 
         {result.truncated && !running && (
           <span className="font-ui text-tertiary text-label flex items-center gap-1">
             <AlertTriangle size={11} />
-            Stopped early — narrow the search or pick a folder.
+            Stopped early. Narrow the search or pick a folder.
           </span>
         )}
       </div>

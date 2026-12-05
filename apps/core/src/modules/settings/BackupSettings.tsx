@@ -148,7 +148,7 @@ export function BackupSettings() {
       <div>
         <p className="font-ui text-on-surface-variant text-label mb-3 font-semibold">Back up</p>
         <p className="text-on-surface-variant text-control mb-4 max-w-prose">
-          Everything that makes this machine yours — your files, notes, settings and app data — in one{" "}
+          Everything that makes this machine yours: your files, notes, settings and app data, in one{" "}
           <span className="font-mono">.tar.gz</span> you can download and keep. No host shell required.
         </p>
 
@@ -243,7 +243,7 @@ export function BackupSettings() {
                 <AlertTriangle size={14} className="mt-px shrink-0" />
                 <span>
                   This backup needs {formatBytes(preview.totalBytes)} but only {formatBytes(preview.freeBytes)} is free.
-                  Free some space first — the restore will refuse rather than fill the volume.
+                  Free some space first. The restore will refuse rather than fill the volume.
                 </span>
               </div>
             )}

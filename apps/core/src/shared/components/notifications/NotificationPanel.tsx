@@ -77,7 +77,7 @@ export function NotificationPanel({ onClose }: { onClose: () => void }) {
           <Toggle
             pressed={dnd}
             onPressedChange={setDnd}
-            title={dnd ? "Do Not Disturb is on" : "Do Not Disturb is off"}
+            title={dnd ? "Do not disturb is on" : "Do not disturb is off"}
             className={cn(
               "rounded-control text-label flex items-center gap-1 px-1.5 py-1 outline-none",
               "focus-visible:ring-primary focus-visible:ring-2 focus-visible:ring-inset",

@@ -23,7 +23,7 @@ export function codecHint(path: string): string {
     case "mov":
     case "m4v":
     case "mp4":
-      return "The container is supported, so it is the codec inside that this browser lacks — H.265/HEVC is the usual one.";
+      return "The container is supported, so it is the codec inside that this browser lacks. H.265/HEVC is the usual one.";
     case "flac":
     case "opus":
     case "oga":
@@ -39,5 +39,5 @@ export function mediaErrorReport(
   name: string,
 ): { message: string; hint: string } {
   const hint = error && error.code !== MediaError.MEDIA_ERR_NETWORK ? codecHint(path) : "";
-  return { message: `${name} — ${describeMediaError(error)}`, hint };
+  return { message: `${name}. ${describeMediaError(error)}`, hint };
 }

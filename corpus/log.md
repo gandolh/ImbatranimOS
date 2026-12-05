@@ -6747,3 +6747,13 @@ lost the dialog's focus to the closing menu, so Rename and New each waited one t
 focus only while it is still in the menu. Both waits are gone; `SHARED_KIT_VERSION` stays 1. Checked in jsdom (three
 new tests, the first red on the old menu) and in headless Chromium against the old and new menu. Ready for deploy. See
 [briefs/done/151-a-menu-row-that-opens-a-dialog-keeps-focus.md](briefs/done/151-a-menu-row-that-opens-a-dialog-keeps-focus.md).
+
+## [2026-12-05] build | Brief 152: unslop the UI text and look
+
+The owner approved [the unslop todo](todos/unslop-the-ui.md) with each owner call's recommendation. 103 word rows
+(dashes out, one name per thing, `Could not` for `Failed to`) across the shell, the add-ons and the backend's messages;
+Settings' install notes lose their left stripe and twelve add-on labels their tracked capitals. The calls: UK
+`Minimise` and `Maximise`, sentence case in Code Editor's menus, contractions spelled out in error text, and the
+start-up screen says `Checking your session.` Curly quotes, the empty-cell dash and the tracked heads stay.
+[Brief 153](briefs/todo/153-the-add-ons-text-reaches-11-px.md) is filed for the add-ons' 9 and 10 px text. Ready for
+deploy. See [briefs/done/152-unslop-the-ui-text-and-look.md](briefs/done/152-unslop-the-ui-text-and-look.md).

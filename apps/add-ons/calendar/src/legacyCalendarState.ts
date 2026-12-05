@@ -73,5 +73,5 @@ export function readLegacyCalendarState(raw: string | null): LegacyState | null 
 }
 
 export function describeMigration(count: number): string {
-  return `${count} event${count === 1 ? "" : "s"} moved out of this browser and into your computer, so your calendar is the same from anywhere you open it.`;
+  return `${count} event${count === 1 ? "" : "s"} moved out of this browser and onto this machine, so your calendar is the same from anywhere you open it.`;
 }

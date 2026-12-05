@@ -1,11 +1,12 @@
 ---
 title: Unslop imbatranimOS's UI text and look
 created: 2026-12-01
-status: open
+status: promoted (brief 152 done, 153 in todo, 2026-12-05)
 ---
 
-The findings and the reasons are in [the wiki page](../wiki/ai-tells.md). This todo waits for the owner's go on it and
-on its eight owner calls. No brief is filed yet. Quoted strings keep the source's curly apostrophes. A row's "Today" cell
+The findings and the reasons are in [the wiki page](../wiki/ai-tells.md). The owner approved it on 2026-12-05 with each
+owner call's recommendation: [brief 152](../briefs/done/152-unslop-the-ui-text-and-look.md) built every row below and
+calls 2, 3, 5 and 6, and [brief 153](../briefs/todo/153-the-add-ons-text-reaches-11-px.md) waits with call 8. Quoted strings keep the source's curly apostrophes. A row's "Today" cell
 is a verbatim piece of the line cited; "Proposed" is that piece after the change. The only test that moves is the last
 File Manager row.
 

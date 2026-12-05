@@ -484,7 +484,7 @@ async function diskFull<T>(op: () => Promise<T>): Promise<T> {
   } catch (err) {
     const code = (err as NodeJS.ErrnoException).code;
     if (code === "ENOSPC" || code === "EDQUOT") {
-      throw new ServiceUnavailableException("The disk is full — free some space and try again.");
+      throw new ServiceUnavailableException("The disk is full. Free some space and try again.");
     }
     throw err;
   }

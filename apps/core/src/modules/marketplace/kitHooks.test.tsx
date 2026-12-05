@@ -192,7 +192,7 @@ describe("a kit app's hooks", () => {
     expect(reached.get("ticker")).toMatch(/did not ask for system\.fs/);
     await until(() =>
       expect(reached.get("ticker:server")).toBe(
-        "Ticker's background service can't start its server; only a window can.",
+        "Ticker's background service cannot start its server; only a window can.",
       ),
     );
 
@@ -297,12 +297,12 @@ describe("a kit app's hooks", () => {
     expect(notices().map((n) => [n.title, n.body, n.appId])).toEqual(
       expect.arrayContaining([
         [
-          "Hookless's background service can't run.",
+          "Hookless's background service cannot run.",
           "Hookless declares a background service, but its module does not export Background, a React component.",
           "hookless",
         ],
         [
-          "Hookless's commands can't run.",
+          "Hookless's commands cannot run.",
           "Hookless declares command sources, but its module does not export commandSources, a list of sources each with a group, search and activate.",
           "hookless",
         ],
@@ -320,8 +320,8 @@ describe("a kit app's hooks", () => {
     await until(() => expect(running.has("ticker")).toBe(true));
     await until(() => expect(notices()).toHaveLength(1));
     expect(notices()[0]).toMatchObject({
-      title: "Broken's background service and commands can't run.",
-      body: "Its module didn't load: 404 Not Found",
+      title: "Broken's background service and commands cannot run.",
+      body: "Its module did not load: 404 Not Found",
       appId: "broken",
       level: "error",
     });

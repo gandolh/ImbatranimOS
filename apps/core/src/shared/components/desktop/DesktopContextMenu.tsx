@@ -104,7 +104,7 @@ export function DesktopContextMenu({
         label: leaving ? "Leave full screen" : "Full screen",
         onSelect: () => {
           void (leaving ? leaveFullScreen() : enterFullScreen()).catch(() =>
-            notify({ title: "The browser didn't allow full screen", level: "error" }),
+            notify({ title: "The browser did not allow full screen", level: "error" }),
           );
         },
       },

@@ -82,9 +82,7 @@ export function ClockTab() {
       </div>
 
       <div className="flex flex-col gap-2 p-3">
-        <p className="font-ui text-on-surface-variant text-label font-semibold tracking-wider uppercase">
-          World clocks
-        </p>
+        <p className="font-ui text-on-surface-variant text-label font-semibold">World clocks</p>
         <AddWorldClockRow />
       </div>
 

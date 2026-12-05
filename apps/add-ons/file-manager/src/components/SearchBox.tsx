@@ -94,7 +94,7 @@ export function SearchBox({
       <Tooltip
         content={
           contentMode
-            ? "Searching inside files — press Enter to run"
+            ? "Searching inside files. Press Enter to run"
             : "Also search inside file contents (runs on Enter)"
         }
       >

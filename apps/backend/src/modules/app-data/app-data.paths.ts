@@ -89,7 +89,7 @@ export function normaliseDataPath(raw: unknown, allowRoot = false): string {
   }
   const segments = raw.split("/").filter((s) => s !== "" && s !== ".");
   if (segments.includes("..")) {
-    throw new BadRequestException("A data path can't leave the app's folder");
+    throw new BadRequestException("A data path cannot leave the app's folder");
   }
   if (segments.some((s) => Buffer.byteLength(s) > MAX_DATA_NAME_BYTES)) {
     throw new BadRequestException(`A name in a data path is at most ${MAX_DATA_NAME_BYTES} bytes`);

@@ -25,8 +25,8 @@ export function ScreenCover({ onDismiss }: { onDismiss: () => void }) {
       title="Screen covered"
       subtitle={
         session
-          ? `Signed in as ${session.username}. Anyone at this machine can uncover the screen — it hides your work, it does not protect it.`
-          : "Anyone at this machine can uncover the screen — it hides your work, it does not protect it."
+          ? `Signed in as ${session.username}. Anyone at this machine can uncover the screen. It hides your work, it does not protect it.`
+          : "Anyone at this machine can uncover the screen. It hides your work, it does not protect it."
       }
     >
       <div className="flex flex-col gap-2">
@@ -36,7 +36,7 @@ export function ScreenCover({ onDismiss }: { onDismiss: () => void }) {
           className="font-content text-on-surface-variant focus-visible:ring-primary text-label text-center underline outline-none focus-visible:ring-2 focus-visible:ring-inset"
           onClick={() => void localSignOut().finally(() => window.location.reload())}
         >
-          Sign out instead
+          Log off instead
         </button>
       </div>
     </AuthShell>

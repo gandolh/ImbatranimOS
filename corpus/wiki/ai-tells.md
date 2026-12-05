@@ -1,13 +1,15 @@
 ---
-summary: What an unslop pass would change in imbatranimOS's UI text and look, researched 2026-12-01 (brief 124, nothing changed). The words are plain (126 findings, 106 Change, 6 Owner, 14 Keep; no AI vocabulary, no exclamation mark, no chatbot phrase); the tells are dashes in 73 rows and one thing named two ways. The look has 2 detector hits, both Keep (29 judged findings, 14 Change, 2 Owner, 13 Keep), and the shell and the kit are clean. The Change rows wait in the todo for the owner's go.
-updated: 2026-12-01
+summary: What the unslop pass changed in imbatranimOS's UI text and look: researched 2026-12-01 (brief 124), built 2026-12-05 (brief 152; the add-ons' 9 and 10 px text left to brief 153). The words are plain (126 findings, 106 Change, 6 Owner, 14 Keep; no AI vocabulary, no exclamation mark, no chatbot phrase); the tells are dashes in 73 rows and one thing named two ways. The look has 2 detector hits, both Keep (29 judged findings, 14 Change, 2 Owner, 13 Keep), and the shell and the kit are clean. The owner took every call's recommendation.
+updated: 2026-12-05
 ---
 
 # AI tells in imbatranimOS's text and look
 
-Research for [brief 124](../briefs/done/124-find-the-ai-tells-in-the-ui-text.md). Nothing outside `corpus/` changed. The
-Change rows (106 for the words, 14 for the look) are in [the todo](../todos/unslop-the-ui.md), which waits for the owner's
-go. Quoted strings are copied from the source as of 2026-12-01.
+Research for [brief 124](../briefs/done/124-find-the-ai-tells-in-the-ui-text.md), which changed nothing outside `corpus/`.
+The owner approved [the todo](../todos/unslop-the-ui.md) (106 Change rows for the words, 14 for the look) on 2026-12-05
+with each owner call's recommendation; [brief 152](../briefs/done/152-unslop-the-ui-text-and-look.md) built the rows
+and calls 2, 3, 5 and 6, and [brief 153](../briefs/todo/153-the-add-ons-text-reaches-11-px.md) holds call 8. The page
+below is the research as written. Quoted strings are copied from the source as of 2026-12-01.
 
 ## Summary
 
@@ -128,6 +130,9 @@ Searched and not found: gradient text, a purple-to-blue palette (the accent is a
 Lucide), all-caps body text. Cards in cards: the Settings and Start panels carry tiles on a pane, drawn on the twins.
 
 ## Owner calls
+
+Answered 2026-12-05: the owner took each recommendation.
+
 
 1. **Curly quotes and apostrophes.** 23 lines in 19 files use `’` or `“ ”` (22 by the AST, plus `&rsquo;` at
    `StartupSettings.tsx:54`); about 39 UI lines use a straight apostrophe (30 in strings, 9 as `&apos;`), and backend

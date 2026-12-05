@@ -33,7 +33,7 @@ export function describeCopyFailure(err: unknown): string {
     return "The browser only lets a page copy right after a click or key press, while the page has focus. Use Copy in the editor.";
   }
   if (err instanceof Error && err.message === ENCODE_FAILED) {
-    return "The image couldn't be encoded as a PNG (it may be too large).";
+    return "The image could not be encoded as a PNG (it may be too large).";
   }
   return err instanceof Error && err.message ? `The browser refused: ${err.message}` : "The browser refused the copy.";
 }

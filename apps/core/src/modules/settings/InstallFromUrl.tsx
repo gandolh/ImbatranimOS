@@ -112,7 +112,7 @@ export function ConsentCard({
         <Capabilities capabilities={manifest.capabilities} />
         <p
           role="note"
-          className="border-error text-on-surface bg-surface-container-lowest text-label mt-3 border-l-2 px-2.5 py-2"
+          className="border-error text-on-surface bg-surface-container-lowest text-label mt-3 border px-2.5 py-2"
         >
           A trusted app runs as you. It can do anything you can, the Terminal included.
         </p>
@@ -122,8 +122,8 @@ export function ConsentCard({
             {apps}
             <p className="text-on-surface-variant mt-2">{sourceLine(source)}</p>
             <p className="text-on-surface mt-2">
-              It is built from source on this machine and runs like the other apps. Trust covers this commit only: each
-              update asks again.
+              It is built from source on this machine and runs like the other apps. Trust covers this commit only, so
+              each update asks again.
             </p>
             {replaces}
           </div>
@@ -163,7 +163,7 @@ export function ConsentCard({
       <Capabilities capabilities={manifest.capabilities} />
       <p
         role="note"
-        className="border-primary text-on-surface bg-surface-container-lowest text-label mt-3 border-l-2 px-2.5 py-2"
+        className="border-primary text-on-surface bg-surface-container-lowest text-label mt-3 border px-2.5 py-2"
       >
         This commit is verified. It is built from source on this machine and runs like the other apps, as you.
       </p>
@@ -196,7 +196,7 @@ export function InstallFromUrl({ onInstalled }: { onInstalled: () => void }) {
       setInspection(data);
     } catch (err) {
       setInspection(null);
-      setError(apiMessage(err, "Couldn't reach that repository."));
+      setError(apiMessage(err, "Could not reach that repository."));
     } finally {
       setChecking(false);
     }

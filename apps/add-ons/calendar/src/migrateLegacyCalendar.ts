@@ -28,7 +28,7 @@ export async function migrateLegacyCalendar(system: SystemHandle): Promise<boole
 
     forgetLegacyKey();
     system.notify({
-      title: "Calendar moved into your computer",
+      title: "Calendar moved onto this machine",
       body: describeMigration(result.imported),
       level: "success",
     });

@@ -156,11 +156,11 @@ export class GitService {
       ...(input === undefined ? {} : { input }),
     });
     if (isBinaryMissing(result)) {
-      throw new ServiceUnavailableException("git is not available in this image — the Git app cannot run");
+      throw new ServiceUnavailableException("git is not available in this image, so the Git app cannot run");
     }
     if (isTooBig(result)) {
       throw new PayloadTooLargeException(
-        "That output is too large for the Git app to show — use the Terminal for this one",
+        "That output is too large for the Git app to show. Use the Terminal for this one",
       );
     }
     if (isTimeout(result)) {
@@ -503,7 +503,8 @@ export class GitService {
     const res = await this.exec(cwd, this.git("apply", ...rest), patch);
     if (res.exitCode !== 0) {
       throw new BadRequestException(
-        res.stderr.trim() || "That hunk no longer applies — the file changed underneath it. Refresh and try again.",
+        res.stderr.trim() ||
+          "That hunk no longer applies because the file changed underneath it. Refresh and try again.",
       );
     }
     return this.status(root, path);
@@ -682,7 +683,7 @@ export class GitService {
   private assertRefName(name: string): void {
     const invalid = () =>
       new BadRequestException(
-        "Invalid branch name — letters, digits, and - _ / . are allowed, and it cannot start with a dash",
+        "Invalid branch name. Letters, digits, and - _ / . are allowed, and it cannot start with a dash",
       );
     if (typeof name !== "string") throw invalid();
     const n = name.trim();

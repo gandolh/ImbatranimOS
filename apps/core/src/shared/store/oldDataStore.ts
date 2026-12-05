@@ -107,5 +107,5 @@ export async function cleanOutOldData(): Promise<void> {
 /** The backend's message for a failed call, else a plain one. */
 export function oldDataError(err: unknown): string {
   const data = (err as { response?: { data?: { message?: unknown } } }).response?.data;
-  return typeof data?.message === "string" ? data.message : "The request failed";
+  return typeof data?.message === "string" ? data.message : "No reply from the server. Try again.";
 }

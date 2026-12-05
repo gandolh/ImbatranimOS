@@ -70,7 +70,7 @@ function DayPicker({
       </div>
       <p className="font-ui text-on-surface-variant text-tiny">
         {describeDays(mask)}
-        {showPresets && mask === NO_REPEAT && " — rings at the next time it comes round, then turns itself off"}
+        {showPresets && mask === NO_REPEAT && ". Rings at the next time it comes round, then turns itself off"}
       </p>
     </div>
   );
@@ -145,12 +145,12 @@ function AlarmRow({ alarm }: { alarm: Alarm }) {
             <DayPicker mask={alarm.days} onChange={(days) => patch.mutate({ id: alarm.id, patch: { days } })} />
           </div>
           {snoozedUntilHHmm !== null && (
-            <p className="font-ui text-primary text-tiny mt-1">Snoozed — rings again at {snoozedUntilHHmm}</p>
+            <p className="font-ui text-primary text-tiny mt-1">Snoozed. Rings again at {snoozedUntilHHmm}</p>
           )}
           {!alarm.enabled && alarm.lastFiredAt !== null && alarm.days === NO_REPEAT && (
             <p className="font-ui text-on-surface-variant text-tiny mt-1 flex items-center gap-1">
               <BellOff size={10} strokeWidth={2} />
-              Already rang — tick it to arm it again
+              Already rang. Tick it to arm it again
             </p>
           )}
         </div>
@@ -174,15 +174,15 @@ export function Alarms() {
   return (
     <div className="flex h-full flex-col">
       <div className="flex flex-col gap-2 p-3">
-        <p className="font-ui text-on-surface-variant text-label font-semibold tracking-wider uppercase">New alarm</p>
+        <p className="font-ui text-on-surface-variant text-label font-semibold">New alarm</p>
         <AddAlarmRow />
       </div>
 
       <div className="border-outline-variant bg-surface-container-low flex items-start gap-2 border-y px-3 py-2">
         <Info size={12} strokeWidth={2} className="text-on-surface-variant mt-0.5 shrink-0" />
         <p className="font-ui text-on-surface-variant text-label">
-          Alarms fire while the desktop is open — this window can be closed. Closing the browser tab silences them. The
-          alarms themselves are saved in your computer, so they are the same from any browser you open it in.
+          Alarms fire while the desktop is open, and this window can be closed. Closing the browser tab silences them.
+          The alarms themselves are saved on this machine, so they are the same from any browser you open it in.
         </p>
       </div>
 

@@ -43,7 +43,7 @@ describe("codecHint", () => {
 describe("mediaErrorReport", () => {
   it("names the file, because the queue auto-advances", () => {
     const report = mediaErrorReport(err(CODES.SRC_NOT_SUPPORTED), "films/ep1.mkv", "ep1.mkv");
-    expect(report.message.startsWith("ep1.mkv — ")).toBe(true);
+    expect(report.message.startsWith("ep1.mkv. ")).toBe(true);
     expect(report.hint).toMatch(/Matroska/);
   });
 
@@ -52,6 +52,6 @@ describe("mediaErrorReport", () => {
   });
 
   it("still names the file when there is no error object", () => {
-    expect(mediaErrorReport(null, "a.mp3", "a.mp3").message.startsWith("a.mp3 — ")).toBe(true);
+    expect(mediaErrorReport(null, "a.mp3", "a.mp3").message.startsWith("a.mp3. ")).toBe(true);
   });
 });

@@ -689,7 +689,7 @@ export class LinuxAppsService implements OnModuleDestroy {
     if (this.globsMissing !== found.missing) {
       this.globsMissing = found.missing;
       this.logger.warn(
-        `No Linux app is offered in Open with: ${found.missing}, so file names can't be matched to types`,
+        `No Linux app is offered in Open with: ${found.missing}, so file names cannot be matched to types`,
       );
     }
     return null;
@@ -768,7 +768,7 @@ export class LinuxAppsService implements OnModuleDestroy {
     let real: string | undefined;
     if (file) {
       if (action !== undefined || !execTakesFile(exec))
-        throw new BadRequestException(`${entry.name} doesn't open files`);
+        throw new BadRequestException(`${entry.name} does not open files`);
       real = await resolveFileInHome(file.root, file.path);
     }
     const argv = execArgv(exec, real);

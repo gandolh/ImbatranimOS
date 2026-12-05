@@ -67,7 +67,7 @@ export function createServerClaim(app: LeasedApp): ServerClaim {
     } catch (err) {
       pending = null;
       const why = reason(err);
-      throw new Error(`${owner}'s server didn't start${why ? `: ${why}` : "."}`, { cause: err });
+      throw new Error(`${owner}'s server did not start${why ? `: ${why}` : "."}`, { cause: err });
     }
     if (closed) {
       drop(data.lease);

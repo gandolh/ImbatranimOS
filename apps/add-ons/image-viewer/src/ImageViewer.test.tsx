@@ -313,7 +313,7 @@ describe("the grid", () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     const s = await render({ listFails: 1 });
     await showGrid();
-    expect(container.textContent).toContain("Couldn't read this folder");
+    expect(container.textContent).toContain("Could not read this folder");
     expect(container.textContent).not.toContain("No images in this folder");
     const retry = [...container.querySelectorAll("button")].find((b) => b.textContent === "Retry");
     expect(retry).toBeTruthy();
@@ -322,14 +322,14 @@ describe("the grid", () => {
     });
     await settle();
     expect(s.system.http.get).toHaveBeenCalledWith("/files", expect.anything());
-    expect(container.textContent).not.toContain("Couldn't read this folder");
+    expect(container.textContent).not.toContain("Could not read this folder");
     expect(container.querySelector("[data-tile]")).not.toBeNull();
   });
 
   it("keeps an empty folder's message when the listing worked", async () => {
     await render({ entries: [], open: "pics/gone.jpg" });
     await showGrid();
-    expect(container.textContent).not.toContain("Couldn't read this folder");
+    expect(container.textContent).not.toContain("Could not read this folder");
   });
 
   it("has one tab stop, moves it with the arrow keys and opens with Enter", async () => {

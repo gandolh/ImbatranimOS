@@ -85,7 +85,7 @@ export function FormatToolbar({
       ))}
 
       <span className="bg-outline-variant mx-1 h-4 w-px shrink-0" />
-      <Tooltip content="Insert an image from this machine — or just paste or drop one">
+      <Tooltip content="Insert an image from this machine, or paste or drop one">
         <button
           type="button"
           aria-label="Insert image"

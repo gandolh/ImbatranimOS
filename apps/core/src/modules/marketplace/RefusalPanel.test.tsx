@@ -27,7 +27,7 @@ afterEach(() => {
 describe("RefusalPanel", () => {
   it("names the app and the reason, and opens Settings", () => {
     act(() => root.render(<RefusalPanel appName="Kit Notes" reason="Kit Notes needs system protocol 9." />));
-    expect(container.textContent).toContain("Can't open Kit Notes");
+    expect(container.textContent).toContain("Cannot open Kit Notes");
     expect(container.textContent).toContain("Kit Notes needs system protocol 9.");
 
     const button = container.querySelector("button")!;

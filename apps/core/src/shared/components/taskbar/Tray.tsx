@@ -133,7 +133,7 @@ export function Tray() {
     warnedRef.current = true;
     notify({
       title: "Disk almost full",
-      body: `The volume is ${Math.round(diskPercent)}% full. Free some space — Settings › Storage shows what is using it.`,
+      body: `The volume is ${Math.round(diskPercent)}% full. Free some space. Settings › Storage shows what is using it.`,
       level: "warning",
     });
   }, [diskPercent]);

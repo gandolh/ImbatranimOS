@@ -180,7 +180,7 @@ export function Paint({ windowId: _windowId }: { windowId: string }) {
         if (img.naturalWidth > MAX_DIMENSION || img.naturalHeight > MAX_DIMENSION) {
           reportFileRefusal(
             system,
-            `is ${img.naturalWidth}×${img.naturalHeight} — Paint edits bitmaps whole and clamps at ${MAX_DIMENSION}px a side`,
+            `is ${img.naturalWidth}×${img.naturalHeight}. Paint edits bitmaps whole and clamps at ${MAX_DIMENSION}px a side`,
             { name: fileName(path) },
           );
           return;
@@ -547,13 +547,13 @@ export function Paint({ windowId: _windowId }: { windowId: string }) {
             <FolderOpen size={13} />
           </Button>
         </Tooltip>
-        <Tooltip content="Save (mod+S)">
+        <Tooltip content="Save (Ctrl+S)">
           <Button size="sm" variant="ghost" className="h-6 w-6 p-0" aria-label="Save" onClick={() => void save()}>
             <Save size={13} />
           </Button>
         </Tooltip>
         <div className="bg-outline-variant mx-0.5 h-4 w-px" />
-        <Tooltip content="Undo (mod+Z)">
+        <Tooltip content="Undo (Ctrl+Z)">
           <Button
             size="sm"
             variant="ghost"
@@ -565,7 +565,7 @@ export function Paint({ windowId: _windowId }: { windowId: string }) {
             <Undo2 size={13} />
           </Button>
         </Tooltip>
-        <Tooltip content="Redo (mod+shift+Z)">
+        <Tooltip content="Redo (Ctrl+Shift+Z)">
           <Button
             size="sm"
             variant="ghost"

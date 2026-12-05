@@ -510,7 +510,7 @@ export function FileManager({ windowId: _windowId }: { windowId: string }) {
     const failed = toUpload.filter((_, i) => results[i].status === "rejected");
     if (failed.length > 0) {
       failAction(
-        `Failed to upload ${failed.length} file${failed.length !== 1 ? "s" : ""}: ${failed
+        `Could not upload ${failed.length} file${failed.length !== 1 ? "s" : ""}: ${failed
           .map((f) => f.name)
           .join(", ")}.`,
       );
@@ -1043,7 +1043,7 @@ export function FileManager({ windowId: _windowId }: { windowId: string }) {
               )}
               {isError && (
                 <div className="text-error font-ui text-control flex items-center justify-center py-12">
-                  {inArchive ? `Could not read ${archive.name}.` : "Failed to load directory."}
+                  {inArchive ? `Could not read ${archive.name}.` : "Could not load this folder."}
                 </div>
               )}
               {!isLoading && !isError && (

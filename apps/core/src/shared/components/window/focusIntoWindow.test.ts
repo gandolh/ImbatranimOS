@@ -18,7 +18,7 @@ function mountWindow(id: string, body: string): { root: HTMLElement; content: HT
   const root = document.createElement("div");
   root.setAttribute("data-window-id", id);
   root.innerHTML = `
-    <div class="titlebar"><button title="Minimize">_</button></div>
+    <div class="titlebar"><button title="Minimise">_</button></div>
     <div data-window-content="" tabindex="-1">${body}</div>
   `;
   document.body.appendChild(root);
@@ -94,7 +94,7 @@ describe("focusIntoWindow: the three-step order", () => {
   it("never restores to the title bar", () => {
     const { root, content } = mountWindow("a", '<input id="cmd" />');
     rememberWindowFocus("a", content);
-    root.querySelector<HTMLButtonElement>('[title="Minimize"]')!.focus();
+    root.querySelector<HTMLButtonElement>('[title="Minimise"]')!.focus();
     taskbarButton();
 
     expect(focusIntoWindow("a")).toBe(content.querySelector("#cmd"));

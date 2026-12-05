@@ -79,7 +79,7 @@ export function validateManifest(value: unknown): BackupManifest {
   }
   const m = value as Record<string, unknown>;
   if (m.product !== "ImbatranimOS") {
-    throw new BadRequestException("That file is not an ImbatranimOS backup — its manifest names a different product");
+    throw new BadRequestException("That file is not an ImbatranimOS backup. Its manifest names a different product");
   }
   if (m.manifestVersion !== 1) {
     throw new BadRequestException(
@@ -386,7 +386,7 @@ export class BackupService {
   }> {
     const upload = this.pending.get(id);
     if (!upload) {
-      throw new NotFoundException("That upload has expired — choose the backup file again");
+      throw new NotFoundException("That upload has expired. Choose the backup file again");
     }
     this.pending.delete(id);
 
@@ -607,7 +607,7 @@ export class BackupService {
   private async readManifest(tarballPath: string, members: { name: string }[]): Promise<BackupManifest> {
     const match = members.find((m) => normaliseMember(m.name) === MANIFEST_MEMBER);
     if (!match) {
-      throw new BadRequestException("That file is not an ImbatranimOS backup — it has no backup manifest");
+      throw new BadRequestException("That file is not an ImbatranimOS backup. It has no backup manifest");
     }
     const tmpDir = await fs.mkdtemp(join(tmpdir(), "imbatranim-manifest-"));
     try {
@@ -646,7 +646,7 @@ export class BackupService {
     const message = err instanceof Error ? err.message : "";
     if (code === "ENOSPC" || code === "EDQUOT" || /ENOSPC/.test(message)) {
       return new PayloadTooLargeException(
-        "The disk filled up while restoring — your home directory was left unchanged. Free some space and try again.",
+        "The disk filled up while restoring. Your home directory was left unchanged. Free some space and try again.",
       );
     }
     return err instanceof Error ? err : new Error(String(err));

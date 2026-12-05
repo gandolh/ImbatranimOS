@@ -173,7 +173,7 @@ export function StartMenu({ onClose, onOpenApp, anchorRef }: StartMenuProps) {
   function handleAddToDesktop(appId: string) {
     const app = enabledApps.find((a) => a.id === appId);
     if (!app) return;
-    void addToDesktop(app).catch(() => notify({ title: `Couldn't add ${app.name} to the desktop`, level: "error" }));
+    void addToDesktop(app).catch(() => notify({ title: `Could not add ${app.name} to the desktop`, level: "error" }));
   }
 
   const cover = sessionAction("cover");

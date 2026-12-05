@@ -63,7 +63,7 @@ export function SnippingTool({ windowId: _windowId }: { windowId: string }) {
         system.notify(
           result.ok
             ? { title: "Copied to clipboard", level: "success" }
-            : { title: "Couldn't copy to clipboard", body: result.reason, level: "warning" },
+            : { title: "Could not copy to clipboard", body: result.reason, level: "warning" },
         );
       } catch (err) {
         // eslint-disable-next-line no-console -- no client logger yet (2026-11-11)

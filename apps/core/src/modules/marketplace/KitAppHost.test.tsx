@@ -317,7 +317,7 @@ describe("KitAppHost", () => {
     render([app({ sharedKit: 99, type: "service" }), "w1"]);
     await settle();
     expect(refusal()).toMatchObject({
-      heading: "Can't open Kit Notes",
+      heading: "Cannot open Kit Notes",
       sentence: `Kit Notes was built for shared kit 99, and this desktop has shared kit ${SHARED_KIT_VERSION}. It needs an update built for kit ${SHARED_KIT_VERSION}.`,
       button: "Open Settings",
     });
@@ -336,7 +336,7 @@ describe("KitAppHost", () => {
     render([app({ minSystemVersion: 99 }), "w1"]);
     await settle();
     expect(refusal()).toMatchObject({
-      heading: "Can't open Kit Notes",
+      heading: "Cannot open Kit Notes",
       sentence: "Kit Notes needs system protocol 99; this desktop speaks 2",
       button: "Open Settings",
     });
@@ -426,7 +426,7 @@ describe("KitAppHost", () => {
     expect(seen().results).toEqual([
       {
         windowId: "w1",
-        error: "Kit's server didn't start: 4 app servers are running already; close one of those apps first",
+        error: "Kit's server did not start: 4 app servers are running already; close one of those apps first",
       },
     ]);
     expect(fallback()).toBeNull();

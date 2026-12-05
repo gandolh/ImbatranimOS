@@ -59,7 +59,7 @@ function nameTaken(current: string | null): ConflictException {
     statusCode: 409,
     error: "Conflict",
     code: "NAME_TAKEN",
-    message: "That name is taken: pick another",
+    message: "That name is taken. Pick another",
     current,
   });
 }
@@ -117,7 +117,7 @@ async function withDiskSpaceCheck<T>(op: () => Promise<T>): Promise<T> {
   } catch (err) {
     const code = (err as NodeJS.ErrnoException).code;
     if (code === "ENOSPC" || code === "EDQUOT") {
-      throw new ServiceUnavailableException("The disk is full — free some space and try again.");
+      throw new ServiceUnavailableException("The disk is full. Free some space and try again.");
     }
     throw err;
   }

@@ -61,7 +61,7 @@ export function ProcessTable({ processes, serverPid }: { processes: ProcessInfo[
     const ok = await confirm({
       title: isSelf ? "This is the OS itself" : "End this process?",
       message: isSelf
-        ? `Process ${process.pid} (${process.name}) is the ImbatranimOS backend — the process serving this desktop. Ending it will disconnect every app and terminate your session. Continue?`
+        ? `Process ${process.pid} (${process.name}) is the ImbatranimOS backend. The process serving this desktop. Ending it will disconnect every app and terminate your session. Continue?`
         : `Send SIGTERM to ${process.name} (pid ${process.pid})? Unsaved work in that process is lost.`,
       confirmLabel: isSelf ? "End the OS process" : "Send SIGTERM",
       destructive: true,
@@ -80,7 +80,7 @@ export function ProcessTable({ processes, serverPid }: { processes: ProcessInfo[
         onError: () =>
           system.notify({
             title: "Could not end the process",
-            body: `${process.name} (pid ${process.pid}) — it may belong to another user, or have already exited.`,
+            body: `${process.name} (pid ${process.pid}). It may belong to another user, or have already exited.`,
             level: "error",
           }),
       },
@@ -154,7 +154,7 @@ export function ProcessTable({ processes, serverPid }: { processes: ProcessInfo[
                       aria-label={`End ${p.name}, pid ${p.pid}`}
                       title={
                         isSelf
-                          ? `pid ${p.pid} is the OS backend — ending it closes your session`
+                          ? `pid ${p.pid} is the OS backend. Ending it closes your session`
                           : `Send SIGTERM to pid ${p.pid}`
                       }
                     >

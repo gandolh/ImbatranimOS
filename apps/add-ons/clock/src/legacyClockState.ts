@@ -69,5 +69,5 @@ export function describeMigration(worldClocks: number, alarms: number): string {
   const parts: string[] = [];
   if (alarms > 0) parts.push(`${alarms} alarm${alarms === 1 ? "" : "s"}`);
   if (worldClocks > 0) parts.push(`${worldClocks} world clock${worldClocks === 1 ? "" : "s"}`);
-  return `${parts.join(" and ")} moved out of this browser and into your computer, so they are the same from anywhere you open it.`;
+  return `${parts.join(" and ")} moved out of this browser and onto this machine, so they are the same from anywhere you open it.`;
 }

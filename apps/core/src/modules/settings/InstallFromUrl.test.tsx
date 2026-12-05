@@ -148,7 +148,7 @@ describe("InstallFromUrl", () => {
   it("falls back to a generic message on network errors", async () => {
     post.mockRejectedValueOnce(new Error("offline"));
     await check();
-    expect(container.textContent).toContain("Couldn't reach that repository.");
+    expect(container.textContent).toContain("Could not reach that repository.");
   });
 
   describe("verified or not", () => {

@@ -120,7 +120,7 @@ function Side({
   onValue: (value: string) => void;
   onUnit: (unit: UnitId) => void;
 }) {
-  const unitOptions = units.map((u) => ({ value: u.id, label: `${u.symbol} — ${u.label}` }));
+  const unitOptions = units.map((u) => ({ value: u.id, label: `${u.symbol} · ${u.label}` }));
   return (
     <div className="flex flex-col gap-1">
       <span className="font-ui text-on-surface-variant text-tiny font-semibold tracking-wider uppercase">{label}</span>

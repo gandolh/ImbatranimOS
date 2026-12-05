@@ -241,7 +241,7 @@ describe("a flush that fails", () => {
     await flushMicrotasks();
 
     const titles = useNotificationStore.getState().notifications.map((n) => n.title);
-    expect(titles).toEqual(["Couldn't save your settings"]);
+    expect(titles).toEqual(["Could not save your settings"]);
   });
 
   it("a 401 HOLDS the batch — the write is fine, the session is not", async () => {

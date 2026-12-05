@@ -28,7 +28,7 @@ const JOB_LABEL: Record<NonNullable<MarketplaceApp["job"]>["state"], string> = {
 
 function errorMessage(err: unknown): string {
   const data = (err as { response?: { data?: { message?: unknown } } }).response?.data;
-  return typeof data?.message === "string" ? data.message : "The request failed";
+  return typeof data?.message === "string" ? data.message : "No reply from the server. Try again.";
 }
 
 type Row = {
@@ -122,7 +122,7 @@ export function MarketplaceSettings({
       }
     } catch (err) {
       setRowNote(null);
-      setError(apiMessage(err, "Couldn't reach that repository."));
+      setError(apiMessage(err, "Could not reach that repository."));
     }
   };
 
@@ -162,7 +162,7 @@ export function MarketplaceSettings({
       message: (
         <>
           {row.suite
-            ? `Its apps (${names}) go with it: the downloaded source and build are deleted, and their windows close.`
+            ? `Its apps (${names}) go with it. The downloaded source and build are deleted, and their windows close.`
             : "Its downloaded source and build are deleted, and its window closes."}{" "}
           {row.suite
             ? "Their caches go too. Their settings and data stay for a reinstall unless you tick the box; files they saved elsewhere stay either way."

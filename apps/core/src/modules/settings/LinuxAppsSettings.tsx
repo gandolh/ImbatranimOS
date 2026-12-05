@@ -31,7 +31,7 @@ const SEARCH_DEBOUNCE_MS = 300;
 
 function errorMessage(err: unknown): string {
   const data = (err as { response?: { data?: { message?: unknown } } }).response?.data;
-  return typeof data?.message === "string" ? data.message : "The request failed";
+  return typeof data?.message === "string" ? data.message : "No reply from the server. Try again.";
 }
 
 function formatBytes(bytes: number): string {
@@ -308,7 +308,7 @@ export function LinuxAppsSettings() {
         />
         <p className="text-on-surface-variant text-label mt-1">
           Over each Linux window: the rectangles each frame brought, coloured by how they were encoded, and the frames,
-          kilobytes and decode time of the last second. On this computer only.
+          kilobytes and decode time of the last second. On this machine only.
         </p>
       </div>
 

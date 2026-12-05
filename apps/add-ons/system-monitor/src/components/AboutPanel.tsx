@@ -17,7 +17,7 @@ export function AboutPanel({ about }: { about: AboutInfo }) {
     ["Kernel", about.kernel],
     ["Platform", `${about.platform} / ${about.arch}`],
     ["Uptime", formatUptime(about.uptimeSeconds)],
-    ["Image Version", about.imageVersion],
+    ["Image version", about.imageVersion],
   ];
 
   return (
@@ -27,9 +27,7 @@ export function AboutPanel({ about }: { about: AboutInfo }) {
           key={label}
           className="rounded-control border-outline-variant bg-surface-container-low flex items-center justify-between border px-3 py-2"
         >
-          <span className="font-ui text-on-surface-variant text-tiny font-semibold tracking-wider uppercase">
-            {label}
-          </span>
+          <span className="font-ui text-on-surface-variant text-label font-semibold">{label}</span>
           <span className="text-on-surface text-control font-mono">{value}</span>
         </div>
       ))}

@@ -12,9 +12,7 @@ export function Gauge({ label, percent, detail }: GaugeProps) {
   return (
     <div className="flex flex-col gap-1">
       <div className="flex items-baseline justify-between">
-        <span className="font-ui text-on-surface-variant text-label font-semibold tracking-wider uppercase">
-          {label}
-        </span>
+        <span className="font-ui text-on-surface-variant text-label font-semibold">{label}</span>
         <span className="text-on-surface text-body font-mono font-semibold">{clamped.toFixed(1)}%</span>
       </div>
       <div className="rounded-control border-outline-variant bg-surface-container-lowest h-3 w-full overflow-hidden border">

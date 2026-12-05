@@ -61,7 +61,7 @@ export const DateGrid = memo(function DateGrid({
         className="text-on-surface-variant font-ui text-control flex flex-1 flex-col items-center justify-center gap-2 px-6 text-center"
       >
         <ImageOff size={40} strokeWidth={1} />
-        Couldn't read this folder
+        Could not read this folder
         <Button onClick={onRetry}>Retry</Button>
       </div>
     );

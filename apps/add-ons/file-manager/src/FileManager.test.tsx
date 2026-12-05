@@ -359,7 +359,7 @@ describe("File Manager dropping many files", () => {
     });
     expect(post.mock.calls.filter(([url]) => url === "/files/upload")).toHaveLength(3);
     expect(listings() - before).toBe(1);
-    expect(container.textContent).toContain("Failed to upload 1 file: two.txt.");
+    expect(container.textContent).toContain("Could not upload 1 file: two.txt.");
   });
 });
 

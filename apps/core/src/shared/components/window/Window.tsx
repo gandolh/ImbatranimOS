@@ -396,12 +396,12 @@ export const Window = React.memo(function Window({
               onClick={(e) => e.stopPropagation()}
               onDoubleClick={(e) => e.stopPropagation()}
             >
-              <TitleBarButton onClick={handleHide} title="Minimize">
+              <TitleBarButton onClick={handleHide} title="Minimise">
                 <Minus size={13} strokeWidth={2} />
               </TitleBarButton>
               <TitleBarButton
                 onClick={handleMaximizeToggle}
-                title={instance.isMaximized ? "Restore" : "Maximize"}
+                title={instance.isMaximized ? "Restore" : "Maximise"}
                 className="phone:hidden"
               >
                 {instance.isMaximized ? <Copy size={12} strokeWidth={2} /> : <Square size={11} strokeWidth={2} />}

@@ -267,9 +267,7 @@ export function EventDialog({ state, onClose, onCreate, onUpdate, onDelete }: Ev
           />
 
           <div className="flex flex-col gap-1">
-            <span className="font-ui text-on-surface-variant text-label font-semibold tracking-wider uppercase">
-              Colour
-            </span>
+            <span className="font-ui text-on-surface-variant text-label font-semibold">Colour</span>
             <RadioGroup<EventColor | "none">
               aria-label="Colour"
               value={form.color}
@@ -304,9 +302,7 @@ export function EventDialog({ state, onClose, onCreate, onUpdate, onDelete }: Ev
           </div>
 
           <label className="flex flex-col gap-1">
-            <span className="font-ui text-on-surface-variant text-label font-semibold tracking-wider uppercase">
-              Notes
-            </span>
+            <span className="font-ui text-on-surface-variant text-label font-semibold">Notes</span>
             <textarea
               value={form.notes}
               onChange={(e) => setForm((f) => ({ ...f, notes: e.target.value }))}
@@ -318,7 +314,7 @@ export function EventDialog({ state, onClose, onCreate, onUpdate, onDelete }: Ev
 
           {askScope && (
             <div className="rounded-control border-outline-variant bg-surface-container-low flex flex-col gap-1.5 border p-2">
-              <span className="font-ui text-on-surface-variant text-label flex items-center gap-1 font-semibold tracking-wider uppercase">
+              <span className="font-ui text-on-surface-variant text-label flex items-center gap-1 font-semibold">
                 <Repeat size={11} />
                 Apply to
               </span>
@@ -338,7 +334,7 @@ export function EventDialog({ state, onClose, onCreate, onUpdate, onDelete }: Ev
                     />
                     <span>
                       <span className="text-on-surface font-semibold">{option.label}</span>
-                      <span className="text-on-surface-variant ml-1">— {option.hint}</span>
+                      <span className="text-on-surface-variant ml-1">· {option.hint}</span>
                     </span>
                   </label>
                 ))}

@@ -12,5 +12,5 @@ export function resultCountLabel(count: number): string {
 }
 
 export function truncationNote(shown: number): string {
-  return `Stopped early — first ${shown} shown. Narrow the search or look in a smaller folder.`;
+  return `Stopped early. First ${shown} shown. Narrow the search or look in a smaller folder.`;
 }

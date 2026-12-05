@@ -51,7 +51,7 @@ export function summarise(entry: LogEntry): string {
   const meta = (entry.meta ?? {}) as Record<string, unknown>;
   const detail =
     pick(meta, "ip") ?? pick(meta, "originalPath") ?? pick(meta, "name") ?? pick(meta, "path") ?? pick(meta, "appId");
-  return detail ? `${entry.msg} — ${detail}` : entry.msg;
+  return detail ? `${entry.msg} · ${detail}` : entry.msg;
 }
 
 function pick(meta: Record<string, unknown>, key: string): string | null {

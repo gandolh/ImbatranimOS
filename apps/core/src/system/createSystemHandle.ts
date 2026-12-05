@@ -314,7 +314,7 @@ export function createSystemHandle(appId: string, windowId: string | null): Syst
     },
 
     server: {
-      request: () => Promise.reject(new Error(`${appId} has no server: it isn't a marketplace app.`)),
+      request: () => Promise.reject(new Error(`${appId} has no server: it is not a marketplace app.`)),
     },
 
     notify: (input: SystemNotifyInput) => notify({ ...input, appId }),

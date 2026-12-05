@@ -25,7 +25,7 @@ export function CountdownOverlay({ remaining }: { remaining: number }) {
           whiteSpace: "nowrap",
         }}
       >
-        Capturing the whole desktop in {remaining}s — open what you need now
+        Capturing the whole desktop in {remaining}s. Open what you need now
       </div>
     </div>
   );

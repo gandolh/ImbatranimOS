@@ -400,7 +400,7 @@ export class MarketplaceService implements OnModuleInit {
         } else {
           problems.push({
             file: row.id,
-            problem: `installed from a URL, but its stored ${record.damaged} is damaged: uninstall it`,
+            problem: `installed from a URL, but its stored ${record.damaged} is damaged. Uninstall it`,
             appId: row.id,
           });
         }
@@ -409,7 +409,7 @@ export class MarketplaceService implements OnModuleInit {
       if (descriptors.has(row.id)) continue;
       problems.push({
         file: `${row.id}.json`,
-        problem: "installed, but no longer in the catalog: uninstall it",
+        problem: "installed, but no longer in the catalog. Uninstall it",
         appId: row.id,
       });
     }

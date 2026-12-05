@@ -48,7 +48,7 @@ export function StartupSettings() {
   return (
     <div>
       <p className="text-on-surface-variant text-control mb-4 max-w-prose">
-        These open when you sign in, in this order — the last one ends up in front. They open{" "}
+        These open when you sign in, in this order, and the last one ends up in front. They open{" "}
         <span className="text-on-surface font-semibold">fresh, at their usual size</span>: window positions belong to
         the tab you arranged them in, not to your account, so a new tab starts from the list rather than from someone
         else&rsquo;s layout.
@@ -110,7 +110,7 @@ export function StartupSettings() {
                   </span>
                   {off && (
                     <span className="text-on-surface-variant text-label block">
-                      Turned off in Apps — skipped at startup, kept here so re-enabling restores it
+                      Turned off in Apps. Skipped at startup, kept here so re-enabling restores it
                     </span>
                   )}
                 </span>

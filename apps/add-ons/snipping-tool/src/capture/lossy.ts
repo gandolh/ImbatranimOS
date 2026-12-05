@@ -43,7 +43,7 @@ export function describeLossy(summary: { total: number; byKind: Partial<Record<L
   const scrollNote = summary.byKind.scrolled
     ? " A scrolled area is re-rendered from its top, so rows below the fold may appear in place of what is on screen."
     : "";
-  return `This region contained ${list}. Their content may not appear in the image — a DOM capture re-renders the markup rather than reading the screen.${scrollNote}`;
+  return `This region contained ${list}. Their content may not appear in the image. A DOM capture re-renders the markup rather than reading the screen.${scrollNote}`;
 }
 
 function isCrossOrigin(src: string): boolean {

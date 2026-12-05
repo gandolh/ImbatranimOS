@@ -126,7 +126,7 @@ async function diskFull<T>(op: () => Promise<T>): Promise<T> {
   } catch (err) {
     const code = (err as NodeJS.ErrnoException).code;
     if (code === "ENOSPC" || code === "EDQUOT") {
-      throw new ServiceUnavailableException("The disk is full — free some space and try again.");
+      throw new ServiceUnavailableException("The disk is full. Free some space and try again.");
     }
     throw err;
   }
@@ -452,7 +452,7 @@ export class ArchiveService {
     }
 
     if (dest === undefined && !deriveName(basename(path))) {
-      throw new BadRequestException(`Can't name a folder for ${basename(path)}: rename it first`);
+      throw new BadRequestException(`Cannot name a folder for ${basename(path)}: rename it first`);
     }
     const destVirtual = dest ?? (await this.freeDest(root, this.deriveDest(path)));
     const { abs: destAbs } = await this.files.resolveSafe(root, destVirtual);
@@ -946,7 +946,7 @@ export class ArchiveService {
   private loneName(path: string): string {
     const name = loneOutputName(basename(path));
     if (!name) {
-      throw new BadRequestException(`Can't name the file inside ${basename(path)}: rename it first`);
+      throw new BadRequestException(`Cannot name the file inside ${basename(path)}: rename it first`);
     }
     return name;
   }
@@ -1050,7 +1050,7 @@ export class ArchiveService {
 
     const command = this.decompressorCommand(kind);
     const unavailable = () =>
-      new InternalServerErrorException(`Can't unpack ${kind} files here: ${command} is not available`);
+      new InternalServerErrorException(`Cannot unpack ${kind} files here: ${command} is not available`);
     const input = await fs.open(archiveAbs, "r");
     try {
       const child = spawn(command, [], {

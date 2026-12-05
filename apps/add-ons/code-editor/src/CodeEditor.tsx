@@ -461,7 +461,7 @@ export function CodeEditor({ windowId }: { windowId: string }) {
   const handleNewFile = useCallback(async () => {
     const raw = await prompt({
       title: "New file",
-      message: "Include the extension — it decides the syntax highlighting.",
+      message: "Include the extension. It decides the syntax highlighting.",
       placeholder: "script.ts",
       confirmLabel: "Create",
     });
@@ -481,7 +481,7 @@ export function CodeEditor({ windowId }: { windowId: string }) {
   }, [prompt]);
 
   const handleNewFolder = useCallback(async () => {
-    const where = await pickDirectory({ title: "New folder — choose where" });
+    const where = await pickDirectory({ title: "Choose a place for the new folder" });
     if (!where) return;
     const raw = await prompt({
       title: "New folder",
@@ -576,8 +576,8 @@ export function CodeEditor({ windowId }: { windowId: string }) {
         <MenuButton
           label="File"
           items={[
-            { label: "New File…", hint: "name + extension", onSelect: () => void handleNewFile() },
-            { label: "New Folder…", onSelect: () => void handleNewFolder() },
+            { label: "New file…", hint: "name + extension", onSelect: () => void handleNewFile() },
+            { label: "New folder…", onSelect: () => void handleNewFolder() },
             { type: "separator" },
             { label: "Open…", onSelect: pickFile },
             { type: "separator" },
@@ -594,7 +594,7 @@ export function CodeEditor({ windowId }: { windowId: string }) {
             },
             { type: "separator" },
             {
-              label: "Close Tab",
+              label: "Close tab",
               disabled: !activeId,
               onSelect: () => {
                 if (activeId) void closeTab(activeId);
@@ -607,11 +607,11 @@ export function CodeEditor({ windowId }: { windowId: string }) {
           label="Edit"
           items={[
             { label: "Find…", hint: "Ctrl+F", disabled: !activeTab, onSelect: findInFile },
-            { label: "Go to Line…", hint: "Ctrl+G", disabled: !activeTab, onSelect: goToLine },
-            { label: "Find in Files…", hint: "Ctrl+Shift+F", onSelect: openFindInFiles },
+            { label: "Go to line…", hint: "Ctrl+G", disabled: !activeTab, onSelect: goToLine },
+            { label: "Find in files…", hint: "Ctrl+Shift+F", onSelect: openFindInFiles },
             { type: "separator" },
             {
-              label: "Format Document",
+              label: "Format document",
               hint: "Shift+Alt+F",
               disabled: !activeTab,
               onSelect: formatNow,
@@ -628,12 +628,12 @@ export function CodeEditor({ windowId }: { windowId: string }) {
               onSelect: () => setPref("minimap", !prefs.minimap),
             },
             {
-              label: "Word Wrap",
+              label: "Word wrap",
               checked: prefs.wordWrap,
               onSelect: () => setPref("wordWrap", !prefs.wordWrap),
             },
             {
-              label: "Format on Save",
+              label: "Format on save",
               checked: prefs.formatOnSave,
               onSelect: () => setPref("formatOnSave", !prefs.formatOnSave),
             },
@@ -692,7 +692,7 @@ export function CodeEditor({ windowId }: { windowId: string }) {
                         : "text-on-surface-variant hover:bg-surface-container-high",
                     )
                   }
-                  title={tab.path ?? `${tab.name} — not saved yet`}
+                  title={tab.path ?? `${tab.name}, not saved yet`}
                 >
                   <span className="truncate">{tab.name}</span>
                   <button

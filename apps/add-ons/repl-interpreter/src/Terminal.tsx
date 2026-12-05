@@ -684,7 +684,7 @@ export function Terminal(_props: { windowId: string }) {
       </div>
 
       <span className="sr-only">
-        Font size {fontSize} of {MIN_FONT_SIZE}–{MAX_FONT_SIZE}, default {DEFAULT_FONT_SIZE}
+        Font size {fontSize} of {MIN_FONT_SIZE} to {MAX_FONT_SIZE}, default {DEFAULT_FONT_SIZE}
       </span>
       {confirmDialog}
     </div>

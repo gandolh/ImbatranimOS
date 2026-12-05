@@ -6738,3 +6738,12 @@ Promoted from the todo on the owner's ask to take work from the backlog. `PUT /f
 decorator is gone from `content` only; a spec through the real `ValidationPipe` writes `""` over a file and as a new
 one, and still refuses a missing or non-string `content`. Ready for deploy. See
 [briefs/done/150-saving-an-emptied-file-works.md](briefs/done/150-saving-an-emptied-file-works.md).
+
+## [2026-12-05] build | Brief 151: a menu row that opens a dialog keeps focus
+
+Promoted from the todo on the owner's ask to take work from the backlog. A kit `ContextMenu` row that opened a dialog
+lost the dialog's focus to the closing menu, so Rename and New each waited one task first. The root popup's
+`finalFocus` now returns `false` and gives focus back a task later only if nothing has taken it; a submenu restores
+focus only while it is still in the menu. Both waits are gone; `SHARED_KIT_VERSION` stays 1. Checked in jsdom (three
+new tests, the first red on the old menu) and in headless Chromium against the old and new menu. Ready for deploy. See
+[briefs/done/151-a-menu-row-that-opens-a-dialog-keeps-focus.md](briefs/done/151-a-menu-row-that-opens-a-dialog-keeps-focus.md).

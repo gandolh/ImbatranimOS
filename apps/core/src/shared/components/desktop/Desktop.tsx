@@ -141,7 +141,6 @@ export function Desktop({ wallpaper }: DesktopProps) {
     const item = items.find((i) => selected.has(i.key));
     if (!item || selected.size !== 1) return;
     const current = item.kind === "launcher" ? item.label : item.key;
-    await untilMenuReturnsFocus();
     const answer = await prompt({
       title: "Rename",
       initialValue: current,

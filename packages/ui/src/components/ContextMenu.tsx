@@ -29,6 +29,7 @@ type ContextMenuProps = {
 };
 
 type PopupRef = RefCallback<HTMLDivElement>;
+type FinalFocus = () => boolean;
 
 const POPUP_CLASS = cn(
   "border-outline-variant bg-surface-container-low rounded-menu min-w-40 border px-(--k-list-inset) py-1",
@@ -53,7 +54,15 @@ const keepNativeMenuAway = (e: React.MouseEvent) => {
   e.stopPropagation();
 };
 
-function Rows({ items, popupRef }: { items: ContextMenuItem[]; popupRef: PopupRef }) {
+function Rows({
+  items,
+  popupRef,
+  finalFocus,
+}: {
+  items: ContextMenuItem[];
+  popupRef: PopupRef;
+  finalFocus: FinalFocus;
+}) {
   return items.map((item, i) => {
     if (item.type === "separator") {
       return <Menu.Separator key={i} className="border-outline-variant/50 my-1 border-t" />;
@@ -72,8 +81,13 @@ function Rows({ items, popupRef }: { items: ContextMenuItem[]; popupRef: PopupRe
           </Menu.SubmenuTrigger>
           <Menu.Portal>
             <Menu.Positioner alignOffset={-4} collisionPadding={8} className="z-menu outline-none">
-              <Menu.Popup ref={popupRef} onContextMenu={keepNativeMenuAway} className={POPUP_CLASS}>
-                <Rows items={item.submenu} popupRef={popupRef} />
+              <Menu.Popup
+                ref={popupRef}
+                finalFocus={finalFocus}
+                onContextMenu={keepNativeMenuAway}
+                className={POPUP_CLASS}
+              >
+                <Rows items={item.submenu} popupRef={popupRef} finalFocus={finalFocus} />
               </Menu.Popup>
             </Menu.Positioner>
           </Menu.Portal>
@@ -129,6 +143,22 @@ export function ContextMenu({ x, y, items, onClose, label = "Context menu" }: Co
     };
   }, []);
 
+  const opener = useRef<Element | null>(typeof document === "undefined" ? null : document.activeElement);
+  const inPopup = useCallback((el: Element) => [...popups.current].some((p) => p.contains(el)), []);
+  const giveFocusBack = useCallback<FinalFocus>(() => {
+    const from = opener.current;
+    setTimeout(() => {
+      const active = document.activeElement;
+      const free = !active || active === document.body || inPopup(active);
+      if (free && from instanceof HTMLElement && from.isConnected) from.focus();
+    });
+    return false;
+  }, [inPopup]);
+  const submenuFocus = useCallback<FinalFocus>(() => {
+    const active = document.activeElement;
+    return active !== null && inPopup(active);
+  }, [inPopup]);
+
   useEffect(() => {
     const onScroll = (e: Event) => {
       const target = e.target;
@@ -143,8 +173,14 @@ export function ContextMenu({ x, y, items, onClose, label = "Context menu" }: Co
     <Menu.Root open onOpenChange={(next) => !next && onClose()} modal={false}>
       <Menu.Portal>
         <Menu.Positioner anchor={anchor} side="bottom" align="start" sideOffset={2} className="z-menu outline-none">
-          <Menu.Popup ref={trackPopup} aria-label={label} onContextMenu={keepNativeMenuAway} className={POPUP_CLASS}>
-            <Rows items={items} popupRef={trackPopup} />
+          <Menu.Popup
+            ref={trackPopup}
+            aria-label={label}
+            finalFocus={giveFocusBack}
+            onContextMenu={keepNativeMenuAway}
+            className={POPUP_CLASS}
+          >
+            <Rows items={items} popupRef={trackPopup} finalFocus={submenuFocus} />
           </Menu.Popup>
         </Menu.Positioner>
       </Menu.Portal>

@@ -1,7 +1,7 @@
 ---
 title: A context-menu row that opens a dialog loses focus to the closing menu
 created: 2026-12-04
-status: open
+status: promoted
 tags: [kit, a11y]
 ---
 
@@ -14,3 +14,5 @@ fault.
 
 Find every such row, and fix it once in the kit (the menu's `onSelect` path, or the dialog opening after the menu's
 close) rather than with a wait in each row.
+
+Promoted 2026-12-05 to [brief 151](../briefs/done/151-a-menu-row-that-opens-a-dialog-keeps-focus.md), done the same day.

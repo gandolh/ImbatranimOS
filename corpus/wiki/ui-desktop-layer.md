@@ -1,6 +1,6 @@
 ---
 summary: Rules 47 and 48 of the house UI style, split out of ui-conventions.md on 2026-11-03 with their numbers kept — an app paints outside its window only through `desktopLayer` (mounted always, pointer-events opt-in, above the icons and below every window), and a desktop object is clamped on commit, can leave the desktop without being deleted, and persists once on release; also the Start menu's layout and the command sources it shares with the palette (added 2026-11-06; rewritten 2026-11-13 for brief 88's two-pane Start and phone sheet), and the desktop icons' grid and the phone taskbar (2026-11-13), touch: tap, long press and the installable desktop (2026-12-04), the Desktop folder: icons are ~/Desktop's launchers, folders and files (2026-12-04), and the shared New submenu, Rename and Move to Trash on the desktop (2026-12-04).
-updated: 2026-12-04
+updated: 2026-12-05
 ---
 
 # UI conventions: painting on the desktop
@@ -146,13 +146,12 @@ next `kit:sync`:
   and the part before the extension selected (`PromptOptions.select`, additive);
   a taken name gets " 2", " 3". The names are read again after the answer, so a
   file made meanwhile is not overwritten. A folder is made and stays closed; a
-  file or a template's copy then opens in its app. Every new file is uploaded,
-  an empty one too: `PUT /files/content` refuses empty content.
-- **The prompt waits one task after the row's click.** A context menu decides
-  where to return focus while the click still runs, before a dialog exists,
-  and takes focus back a few ms after the dialog's field got it, so a prompt
-  opened in the same click lost its typing. Any menu row that opens a kit
-  dialog straight away has the same trap.
+  file or a template's copy then opens in its app. Every new file is uploaded
+  (`POST /files/upload`), so a binary blank goes the same way as an empty one.
+- **A row opens its dialog in the same click.** The kit's `ContextMenu` gives
+  focus back to what it opened from only when nothing has taken it since (a
+  task after it closes, through `Menu.Popup`'s `finalFocus`), so a dialog a
+  row opens keeps its field. Until brief 151 each row waited one task instead.
 - **The desktop's background menu**, in GNOME's order: New, the widgets, "Open
   in Files" (at `~/Desktop`), "Change wallpaper". Its item menu: Open,
   "Rename…", "Move to", "Move to Trash", "Auto-arrange icons".

@@ -135,11 +135,8 @@ function promptFor(row: NewFileRow, name: string): PromptOptions {
 }
 
 /** Asks for the new entry's name, with a free default selected up to its extension, and says what to create. */
-const untilMenuReturnsFocus = () => new Promise<void>((resolve) => setTimeout(resolve));
-
 export async function askNewItem(row: NewFileRow, host: NewItemHost): Promise<NewItemPlan | null> {
   const name = row.kind === "empty" ? "" : uniqueName(row.name, await host.names());
-  await untilMenuReturnsFocus();
   const answer = await host.prompt(promptFor(row, name));
   if (answer === null) return null;
   const chosen = answer.trim();

@@ -187,7 +187,7 @@ The server ISO is deferred by the owner (2026-10-04). Briefs 98-116 (filed 2026-
 
 ## Open todos
 
-Saving an emptied file became [brief 150](../briefs/done/150-saving-an-emptied-file-works.md) on 2026-12-05 (done, ready for deploy); the unslop todo waits for the owner's go; two blocked since 2026-11-20 (ghostty-web once libghostty tags 1.0, grapheme clusters once xterm's addon is stable, in `todos/blocked/`). The last open one, xterm's Shift+Insert (it pasted PRIMARY, which the host didn't bridge), became [brief 84](../briefs/done/84-linux-apps-share-the-primary-selection.md)
+Saving an emptied file and a menu row's lost focus became [brief 150](../briefs/done/150-saving-an-emptied-file-works.md) and [brief 151](../briefs/done/151-a-menu-row-that-opens-a-dialog-keeps-focus.md) on 2026-12-05 (done, ready for deploy); the unslop todo waits for the owner's go; two blocked since 2026-11-20 (ghostty-web once libghostty tags 1.0, grapheme clusters once xterm's addon is stable, in `todos/blocked/`). The last open one, xterm's Shift+Insert (it pasted PRIMARY, which the host didn't bridge), became [brief 84](../briefs/done/84-linux-apps-share-the-primary-selection.md)
 (2026-11-09, `5a9211c`, ready for deploy): Linux apps share PRIMARY and a desktop copy fills it; highlights never reach the desktop clipboard. The two URL-app todos are closed.
 The imbatranim-apps todos were promoted to briefs 63-76 on 2026-11-06 (their
 questions stay in each todo). Briefs 48 and 49 came from the last two Linux apps todos the same day.

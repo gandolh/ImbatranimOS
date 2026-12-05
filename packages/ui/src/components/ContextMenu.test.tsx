@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act } from "react";
+import { act, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { ContextMenu, type ContextMenuItem } from "./ContextMenu";
+import { PromptDialog } from "./PromptDialog";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -20,6 +21,14 @@ afterEach(() => {
   container.remove();
   document.body.innerHTML = "";
 });
+
+const settle = async () => {
+  for (let i = 0; i < 6; i++) {
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+  }
+};
 
 const render = (items: ContextMenuItem[], onClose = () => {}) =>
   act(() => root.render(<ContextMenu x={40} y={40} items={items} onClose={onClose} label="Test menu" />));
@@ -250,5 +259,84 @@ describe("ContextMenu (kit)", () => {
       });
       expect(onClose).not.toHaveBeenCalled();
     });
+  });
+
+  it("a row that opens a dialog leaves focus in the dialog's field, not on what the menu opened from", async () => {
+    const desktop = document.createElement("button");
+    desktop.textContent = "Desktop";
+    document.body.appendChild(desktop);
+    desktop.focus();
+
+    function Host() {
+      const [menuOpen, setMenuOpen] = useState(true);
+      const [promptOpen, setPromptOpen] = useState(false);
+      const [value, setValue] = useState("notes.txt");
+      return (
+        <>
+          {menuOpen && (
+            <ContextMenu
+              x={40}
+              y={40}
+              label="Test menu"
+              onClose={() => setMenuOpen(false)}
+              items={[{ label: "Rename", onSelect: () => setPromptOpen(true) }]}
+            />
+          )}
+          <PromptDialog
+            open={promptOpen}
+            title="Rename"
+            value={value}
+            onValueChange={setValue}
+            onConfirm={() => {}}
+            onCancel={() => setPromptOpen(false)}
+          />
+        </>
+      );
+    }
+
+    act(() => root.render(<Host />));
+    await settle();
+    act(() => (document.querySelector('[role="menuitem"]') as HTMLElement).click());
+    await settle();
+
+    expect(document.querySelector('[role="menu"]')).toBeNull();
+    expect(document.activeElement).toBe(document.querySelector('[role="dialog"] input'));
+  });
+
+  it.each([
+    ["a row is chosen", () => (document.querySelector('[role="menuitem"]') as HTMLElement).click()],
+    [
+      "Escape is pressed",
+      () =>
+        document
+          .querySelector('[role="menu"]')
+          ?.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })),
+    ],
+  ])("when %s and nothing else takes focus, it goes back to what the menu opened from", async (_, close) => {
+    const desktop = document.createElement("button");
+    desktop.textContent = "Desktop";
+    document.body.appendChild(desktop);
+    desktop.focus();
+
+    function Host() {
+      const [menuOpen, setMenuOpen] = useState(true);
+      return menuOpen ? (
+        <ContextMenu
+          x={40}
+          y={40}
+          label="Test menu"
+          onClose={() => setMenuOpen(false)}
+          items={[{ label: "Refresh", onSelect: () => {} }]}
+        />
+      ) : null;
+    }
+
+    act(() => root.render(<Host />));
+    await settle();
+    act(close);
+    await settle();
+
+    expect(document.querySelector('[role="menu"]')).toBeNull();
+    expect(document.activeElement).toBe(desktop);
   });
 });

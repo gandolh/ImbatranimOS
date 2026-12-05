@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { useGlobalHotkeys } from "./useGlobalHotkeys";
-import { useShortcutStore, type Shortcut } from "./shortcutRegistry";
+import { bindingsOfShortcut, useShortcutStore, type Shortcut } from "./shortcutRegistry";
 
 export type RegisteredHotkey = Shortcut & { handler: () => void };
 
@@ -29,7 +29,7 @@ export type RegisteredHotkey = Shortcut & { handler: () => void };
 export function useDocumentedShortcuts(list: Shortcut[]): void {
   const register = useShortcutStore((s) => s.register);
   const unregister = useShortcutStore((s) => s.unregister);
-  const key = list.map((s) => `${s.id}:${s.keys}`).join("|");
+  const key = list.map((s) => `${s.id}:${bindingsOfShortcut(s).join(",")}:${s.description}:${s.note ?? ""}`).join("|");
   useEffect(() => {
     register(list);
     const ids = list.map((s) => s.id);
@@ -42,10 +42,12 @@ export function useRegisteredHotkeys(list: RegisteredHotkey[]): void {
   const register = useShortcutStore((s) => s.register);
   const unregister = useShortcutStore((s) => s.unregister);
 
-  const bindings = Object.fromEntries(list.map((s) => [s.keys, s.handler]));
+  const bindings = Object.fromEntries(list.flatMap((s) => bindingsOfShortcut(s).map((k) => [k, s.handler])));
   useGlobalHotkeys(bindings);
 
-  const metaKey = list.map((s) => `${s.id}:${s.keys}:${s.description}:${s.scope}`).join("|");
+  const metaKey = list
+    .map((s) => `${s.id}:${bindingsOfShortcut(s).join(",")}:${s.description}:${s.scope}:${s.note ?? ""}`)
+    .join("|");
   useEffect(() => {
     const meta = list.map(({ handler: _handler, ...rest }) => rest);
     register(meta);

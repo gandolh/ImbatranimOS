@@ -88,3 +88,37 @@ describe("digit bindings match on e.code", () => {
     expect(matches("mod+k", digitKey("k", "KeyK", { ctrl: true }))).toBe(true);
   });
 });
+
+describe("Ctrl+1…4 jump to a workspace (brief 130)", () => {
+  const digit = (d: string, mods: { ctrl?: boolean; alt?: boolean; shift?: boolean; meta?: boolean }, key = d) =>
+    new KeyboardEvent("keydown", {
+      key,
+      code: `Digit${d}`,
+      ctrlKey: mods.ctrl ?? false,
+      altKey: mods.alt ?? false,
+      shiftKey: mods.shift ?? false,
+      metaKey: mods.meta ?? false,
+    });
+
+  it("ctrl+2 matches Ctrl+2", () => {
+    expect(matches("ctrl+2", digit("2", { ctrl: true }))).toBe(true);
+  });
+
+  it("leaves Ctrl+Shift+2 to Notepad's headings, Cmd+2 to the Mac browser and Ctrl+Alt+2 to its own binding", () => {
+    expect(matches("ctrl+2", digit("2", { ctrl: true, shift: true }, "@"))).toBe(false);
+    expect(matches("ctrl+2", digit("2", { meta: true }))).toBe(false);
+    expect(matches("ctrl+2", digit("2", { ctrl: true, alt: true }))).toBe(false);
+    expect(matches("ctrl+2", digit("2", {}))).toBe(false);
+  });
+});
+
+describe("the power key, should a system ever pass one on", () => {
+  const power = (init: KeyboardEventInit) => new KeyboardEvent("keydown", init);
+
+  it("matches on its key, Power or PowerOff, or on its code alone", () => {
+    expect(matches("power", power({ key: "Power", code: "Power" }))).toBe(true);
+    expect(matches("power", power({ key: "PowerOff" }))).toBe(true);
+    expect(matches("power", power({ key: "Unidentified", code: "Power" }))).toBe(true);
+    expect(matches("power", power({ key: "p", code: "KeyP" }))).toBe(false);
+  });
+});

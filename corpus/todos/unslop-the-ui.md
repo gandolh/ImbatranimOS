@@ -22,8 +22,8 @@ File Manager row.
 | `apps/core/src/shared/components/taskbar/Tray.tsx:136` | `Free some space — Settings › Storage shows what is using it.` | `Free some space. Settings › Storage shows what is using it.` | 13 |
 | `apps/core/src/shared/components/window/AppErrorFallback.tsx:38` | `Reload the app to start it again — anything it had not saved is gone.` | `Reload the app to start it again. Anything it had not saved is gone.` | 13 |
 | `apps/core/src/shared/components/notifications/NotificationPanel.tsx:80` | `"Do Not Disturb is on" : "Do Not Disturb is off"` | `"Do not disturb is on" : "Do not disturb is off"` | 17 |
-| `apps/core/src/shared/hooks/useWindowHotkeys.ts:136` | `Jump to workspace 1–4` | `Jump to workspace 1 to 4` | 13 |
-| `apps/core/src/shared/hooks/useWindowHotkeys.ts:142` | `Carry the focused window to workspace 1–4 and follow it` | `Carry the focused window to workspace 1 to 4 and follow it` | 13 |
+| ~~`apps/core/src/shared/hooks/useWindowHotkeys.ts:136`~~ | Taken by brief 130: `Jump to workspace 1 to 4` | | 13 |
+| ~~`apps/core/src/shared/hooks/useWindowHotkeys.ts:142`~~ | Taken by brief 130: `Carry the focused window to workspace 1 to 4 and follow it` | | 13 |
 | `apps/core/src/modules/settings/LinuxAppsSettings.tsx:311` | `On this computer only.` | `On this machine only.` | 11 |
 
 ### Settings

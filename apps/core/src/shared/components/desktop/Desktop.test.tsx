@@ -273,6 +273,27 @@ describe("the desktop's menus", () => {
     expect(ctl.opened).toEqual([["file-manager", { navigatePath: "Desktop", root: "home" }]]);
   });
 
+  it("ends with Full screen where the page may go full screen, and asks for it from the row", async () => {
+    const requestFullscreen = vi.fn(() => Promise.resolve());
+    Object.defineProperty(document, "fullscreenEnabled", { configurable: true, value: true });
+    Object.defineProperty(document.documentElement, "requestFullscreen", {
+      configurable: true,
+      value: requestFullscreen,
+    });
+    try {
+      ctl.apps = [app("notepad", "Notepad")];
+      await mount();
+      rightClick(background());
+      await settle();
+      expect(menuRows()[0]).toEqual(["New", "Open in Files", "Change wallpaper", "Full screen"]);
+      act(() => row("Full screen")!.click());
+      expect(requestFullscreen).toHaveBeenCalledTimes(1);
+    } finally {
+      Reflect.deleteProperty(document, "fullscreenEnabled");
+      Reflect.deleteProperty(document.documentElement, "requestFullscreen");
+    }
+  });
+
   it("offers the types an app opens and the owner's templates under New", async () => {
     ctl.apps = [app("notepad", "Notepad")];
     ctl.templates = ["Invoice.docx"];

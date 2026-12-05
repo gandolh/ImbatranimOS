@@ -1,13 +1,13 @@
 ---
-summary: Brief 129's walk of what still breaks on a phone, a tablet and a small laptop (2026-12-04). Part 1 walked the 14 shell surfaces at 390x844, 360x640, 768x1024, 1024x768, 1024x600 and 1280x720 in Apricot light and dark, with Classic dark at 390 and 1280. Sign-in and Start pass. The shortcuts overlay outgrows every screen, a laptop's too. The file dialog is 520 px wide on a phone. The phone desktop scrolls sideways (408 px). The notification panel's first open on touch lands off-screen. Touch tablets keep mouse-sized targets. The on-screen keyboard rule is `interactive-widget=resizes-content`, with the taskbar hidden while typing. The 17 apps are part 2's.
+summary: Brief 129's walk of what still breaks on a phone, a tablet and a small laptop (2026-12-04). Part 1 walked the 14 shell surfaces at 390x844, 360x640, 768x1024, 1024x768, 1024x600 and 1280x720 in Apricot light and dark, with Classic dark at 390 and 1280. Sign-in and Start pass. The shortcuts overlay outgrows every screen, a laptop's too. The file dialog is 520 px wide on a phone. The phone desktop scrolls sideways (408 px). The notification panel's first open on touch lands off-screen. Touch tablets keep mouse-sized targets. The on-screen keyboard rule is `interactive-widget=resizes-content`, with the taskbar hidden while typing. Part 2 walked the 17 apps: Files and Paint break on a phone, the Terminal has no Ctrl or Esc on a phone's keyboard, Calculator's keys stay 32 px under an empty display, and every app's kit buttons are 20 to 28 px on touch. Eighteen briefs filed (132-149), ranked; six calls for the owner.
 updated: 2026-12-04
 ---
 
 # What breaks on a phone and on a small screen (brief 129)
 
 The owner asked on 2026-12-02 for the layout to work on a phone and on small devices. This page is the walk that
-answers it. It is built in two parts: part 1 (2026-12-04) walked the shell and wrote the keyboard rule; part 2 walks
-the 17 built-in apps, ranks every fix and files the briefs. Nothing in the code changed.
+answers it. It is built in two parts: part 1 (2026-12-04) walked the shell and wrote the keyboard rule; part 2 (the
+same day) walked the 17 built-in apps, ranked every fix and filed the briefs. Nothing in the code changed.
 
 ## How it was walked
 
@@ -29,6 +29,12 @@ the 17 built-in apps, ranks every fix and files the briefs. Nothing in the code 
   surface list and a viewport list (part 2 walks apps with `app:<id>`), `README.md` says how to run it, the probe JSON
   is in `out/`, and a shot is `shots/<surface>__<viewport>__<look>.png`. One surface at all six viewports in two
   looks takes 30 to 60 s.
+- **Part 2** ran in a cloud session with no Docker daemon: the backend and Vite under `turbo dev` on the host (brief
+  128's code, 1.519.0), a fresh owner, a home seeded with a few files. Same viewports, looks and probes, plus one: a
+  control on screen whose centre another layer takes (the taskbar, a scrim). Each app is opened from Start's search,
+  then its most-used dialog or second screen. It walked the shell again as a cross-check and agreed with part 1.
+  Scripts in the session's scratch folder `/tmp/claude-0/s/579182637829/scratchpad/walk/` (`walk.cjs <viewport>
+  <look>`, `summarise.cjs`); a shot is `../shots/<viewport>-<look>/<surface>.png`, beside that run's `results.json`.
 
 ## Findings: the shell
 
@@ -69,7 +75,9 @@ changes the phone taskbar or the Start sheet approved on 2026-11-13.
    hover preloads, arriving after the popover is placed; the build checks), fits the phone's width, and shows each
    item's Remove on touch; Do Not Disturb, Mark all read, Clear all and a toast's dismiss and actions are 44 px on
    touch. The walk saw the first-open miss on the Vite dev server, where lazy chunks load slowly; the build
-   reproduces it on the built desktop first.
+   reproduces it on the built desktop first. Part 2 measured the mechanism: on a touch viewport the misplaced panel
+   overflows, Chrome widens the layout viewport to fit it (390x844 read 636x1377), and the placement follows the wider
+   box; a mouse at 390 placed the same panel at (5, 683). No popup may widen the page on touch.
 5. **S5 The on-screen keyboard rule** (below), with the owner's check on the Android phone in its acceptance.
 6. **S6 Touch tablets take the touch sizes.** The 44 px floor follows `(hover: none) and (pointer: coarse)` as well
    as the width under 600 px: the taskbar's buttons, Start's search and foot, kit menu rows. Fixes 24 to 34 px
@@ -87,41 +95,11 @@ changes the phone taskbar or the Start sheet approved on 2026-11-13.
 12. **S12 Alt+Tab wraps.** When its cells do not fit in one row, the switcher wraps them into rows, as Windows'
     does, instead of scrolling.
 
-## The on-screen keyboard: the rule
+## The on-screen keyboard
 
-**The viewport tag takes `interactive-widget=resizes-content`, and on a touch-only phone the taskbar hides while the
-keyboard is up.** A maximised window then ends at the keyboard's top edge, as an Android app does with
-`adjustResize`.
-
-- **Today (`resizes-visual`, Chrome on Android's default since Chrome 108):** the keyboard shrinks only the visual
-  viewport. `innerHeight` and `h-dvh` keep their size, so a maximised window stays as tall as the screen with its
-  lower part under the keyboard. Chrome pans the page to the focused field, which pushes the title band off the top,
-  and a window's own scroller never shrinks, so a Save or Send button low in it stays under the keyboard.
-- **With `resizes-content`:** the layout viewport shrinks with the keyboard; `innerHeight` and `h-dvh` follow. The
-  desktop already listens: `App.tsx` calls `reflowToViewport()` on `resize` (200 ms debounce), which fits every
-  maximised window to `innerHeight - taskbarHeight()` (`windowStore.ts`). Dialogs, toasts and the Alt+Tab layer are
-  fixed, so they centre in the smaller box. The Linux connection sends a `viewport` message on the same `resize`
-  (`connection.ts`), so a Linux window lays out again each time the keyboard opens: the cost, and why the check below
-  takes one.
-- **The taskbar while typing:** 56 px of the roughly 400 px left above a keyboard is too much, and Android apps hide
-  their bottom bars while it is up. Keyboard up means touch-only, an editable element focused, and `innerHeight` more
-  than 150 px under the tallest seen at this width; `taskbarHeight()` answers 0 meanwhile. The bar returns when the
-  field loses focus or the height comes back.
-- **Support (MDN's compatibility data, read 2026-12-04):** Chrome on Android 108+, Samsung Internet 21+ and Firefox
-  on Android 133+; Safari on iOS adds it in 27.3, in beta that day. Desktop browsers and today's iPhones ignore the
-  key and keep today's behaviour, so nothing gets worse there.
-- **The VirtualKeyboard API is not used.** It is experimental, Chromium-only (Chrome 94+, Samsung Internet 17+; no
-  Safari, no Firefox) and needs HTTPS. Its one lever, `navigator.virtualKeyboard.overlaysContent = true`, makes the
-  keyboard cover the page and leaves the layout to `keyboard-inset-*` and `geometrychange`: the opposite of resizing,
-  and more code for one engine.
-- **The owner's check, in the brief that builds it (the Android phone):** Notepad maximised, tap low in the text:
-  the window ends above the keyboard with the caret in view and no taskbar; hide the keyboard: the taskbar is back.
-  The same in Terminal and in the palette's field, and XTerm redraws once per open. Emulation shows no keyboard, so
-  only the phone can pass this. The Linux apps' own keyboard gap is the todo
-  [linux-apps-take-the-phones-keyboard](../todos/linux-apps-take-the-phones-keyboard.md).
-
-Sources: Chrome for Developers, "Prepare for viewport resize behavior changes coming to Chrome on Android" (Chrome
-108); MDN, "VirtualKeyboard API" and the `<meta name="viewport">` reference, with their compatibility tables.
+The rule (S5) is on its own page, [research-phone-keyboard.md](research-phone-keyboard.md):
+`interactive-widget=resizes-content` in the viewport tag, and the taskbar hidden while the keyboard is up on a
+touch-only phone, checked by the owner on the Android phone.
 
 ## For the owner
 
@@ -138,7 +116,88 @@ Taste calls the walk cannot make; none blocks a fix above.
    already scrolls. (a) Four 44 px pips. (b) The phone's one workspace button (the number over four dots, a menu),
    which the 2026-11-13 approval gave widths under 600 px only. The walk would pick (b).
 
-## Apps: part 2
+4. **Windows on a touch tablet.** From 600 px up a window opens at its default size, so a 768 tablet shows Calendar
+   as a 720x560 box over the icons. (a) Keep floating windows. (b) Open maximised on a touch-only screen at any width,
+   as iPadOS and ChromeOS's tablet mode do, the restore button kept. The walk would pick (b).
+5. **The Code Editor on a phone.** Monaco does not support mobile browsers, so selection and typing are unreliable
+   by touch. (a) Leave it. (b) On a touch-only phone, open text files in Notepad's editor with a note saying why.
+   (c) Hide the Code Editor from Start on a phone.
+6. **Calendar's first view on a phone.** (a) Month, as today: 52 px cells, no room for an event's name. (b) Agenda,
+   as Android's Calendar opens on a schedule on a small screen.
 
-Part 2 of brief 129 fills this section: the 17 built-in apps' main screens and most-used dialogs at the same
-viewports, then one ranked list of every brief filed, the shell's included.
+## Findings: the apps (part 2)
+
+P, T, L as above; every finding held in both Apricot looks and the Classic dark spot checks. "Kit sizes" means the
+kit's `Button` (25 px, or 20 px as an icon), `Toggle` and tab rows on a touch screen, all fixed by A5.
+
+| App | Second screen | Verdict | What breaks, where | Shot (`<viewport>-<look>/`) | Fix |
+| --- | --- | --- | --- | --- | --- |
+| Browser | Sign out of every site | Kit sizes (P, T) | Back, Forward, Reload and sign-out are 20 px; the confirm's Close 24 px. | `phone-390-dark/app-browser.png` | A5 |
+| Calculator | Sci | Fails (P); kit sizes (T) | Keys are 32 px tall under a 500 px empty display at 390; memory keys 20 px with 10 px MC/MR; mode tabs 28 px. | `phone-390-dark/app-calculator.png` | A2, A5 |
+| Calendar | New event | Passes (P) but small; kit sizes (T) | Month fits at 390 and 360; the dialog scrolls inside at 360x640, Save last. The footer note is 10 px, two lines in a one-line band, cut. Toolbar 22 to 29 px. | `phone-360-dark/app-calendar-dialog.png` | A5, owner 6 |
+| Clock | Alarms | Hover-only (P, T); kit sizes | Removing a city or an alarm shows only on hover. Weekday toggles 20 px with 10 px letters; tabs 25 px. | `phone-390-dark/app-clock.png` | A6, A5 |
+| Code Editor | Open a file | Kit sizes (P, T) | File, Edit, View 25 px; the file dialog is S2's. Monaco by touch is owner 5. | `phone-390-dark/app-code-editor.png` | A5, S2 |
+| Diff | Choose left file | Kit sizes (P, T) | View toggles 20 px; the empty state's text touches both window edges at 390. | `phone-390-light/app-diff.png` | A5, S2 |
+| File Manager | New folder | Fails (P); kit sizes (T) | The places pane takes 170 of 390 px; the list scrolls sideways (219 of 344 shown at 390, 189 at 360) and cuts Modified; at 360 the toolbar scrolls too (358 of 387); its icons are 14 px; New Folder wraps to two lines. Opening is a double-click, row actions show on hover, the row menu is right-click (Android's long press sends it, an iPhone's does not). | `phone-390-dark/app-file-manager.png` | A1 |
+| Image Viewer | Open an image | Passes but the file dialog | — | `phone-390-dark/app-image-viewer.png` | S2 |
+| Media Player | — (nothing open) | Passes | — | `phone-390-light/app-media-player.png` | — |
+| Notepad | Open a file | Passes but the file dialog | The empty state's hint is 10 px. | `phone-390-dark/app-notepad.png` | S2, A5 |
+| Paint | New canvas | Fails (P); kit sizes (T) | The 800x600 canvas scrolls sideways (359 of 820 shown at 390); tools and actions 20 px, colours 16 px; the colours take a second toolbar row; a tapped button's tooltip stays over the title band. | `phone-390-dark/app-paint.png` | A3, A5 |
+| Settings | — (Change password is a form) | Passes | As approved 2026-11-13; long, and it scrolls. | `phone-390-dark/app-settings.png` | — |
+| Snipping Tool | Open a saved capture | Type (all) | 10 px hints, one saying "Esc to cancel" on a phone. | `phone-390-dark/app-snipping-tool.png` | A5 |
+| Sticky Notes | New note | Hover-only (P, T); kit sizes | A note's controls in the list show only on hover; Change colour 27x21. | `phone-390-dark/app-sticky-notes-dialog.png` | S8, A5 |
+| System Log | — | Type (all); kit sizes | The 10 px status line; filter chips 25 px, Refresh 27x21. | `phone-390-dark/app-logs.png` | A5 |
+| System Monitor | Processes | Fails on touch; type (all) | End is a bare 13 px `<button>` beside every process; "peak" is 8 px, "(this OS)" 9, the readouts 10. | `phone-390-dark/app-system-monitor-dialog.png` | A5 |
+| Terminal | — | No touch path (P) | A phone's keyboard has no Esc, Tab, Ctrl or arrows, so Ctrl+C, completion and history are out of reach; right-click pastes. | `phone-390-dark/app-terminal.png` | A4 |
+
+Every app's window opens maximised and inside the screen on a phone, at its default size and clamped from 600 px up,
+and fits at 1024x600 (the Code Editor's 960x620 default becomes 960x544). On a tablet the title-band buttons are 32x28
+(S6). The only double-click with no other path is Files' open; Notepad's split and Files' pane reset also drag.
+
+## The app fixes
+
+1. **A1 Files on a phone.** Under 600 px the places pane becomes a sheet behind a Places button, as Android's Files
+   does; a row shows the name with size and date on a second line, so nothing scrolls sideways; on a touch-only
+   screen a tap opens and a long press opens the row menu; the toolbar keeps Home, New Folder and Upload and folds
+   the rest into a More menu.
+2. **A2 Calculator's keypad fills the window.** The keys share the height left under the display, at least 44 px on
+   touch, as Android's calculator does.
+3. **A3 Paint on a phone.** A canvas wider than the window opens zoomed to fit; the colours fold into one swatch
+   button that opens the palette; the tool column and actions take touch sizes.
+4. **A4 The Terminal's extra keys.** On a touch-only screen a row of 44 px keys sits under the terminal: Esc, Tab,
+   Ctrl and Alt (sticky until the next key), the four arrows and Paste, as Termux's extra keys do.
+5. **A5 Kit controls take touch sizes.** On a touch-only screen the kit's `Button`, `Toggle` and tab rows are at least
+   44 px (a minimum, so an app's `h-5 w-5` icon button grows too); `text-nano`, `-micro` and `-tiny` rise to the 12 px
+   floor as label, control and body already do; a tap opens no tooltip. Toolbars that then overflow wrap, as System
+   Log's does; Calendar's footer note wraps; System Monitor's End becomes a kit icon button. Fixes every "kit sizes"
+   and "type" row above.
+6. **A6 Clock on touch.** A city's and an alarm's Remove show at rest on a touch-only screen.
+
+## Every brief filed, ranked
+
+Harm first: what cannot be used, then what has no touch path, then what is cut or scrolls sideways, then sizes. Each
+brief has before and after shots at 1280x800 light and 390x844 dark and `node cli.ts imbatranim-os server` as its owner
+step.
+
+| Rank | Brief | Fix |
+| --- | --- | --- |
+| 1 | [132](../briefs/todo/132-a-dialog-never-runs-off-the-screen.md) | S1 |
+| 2 | [133](../briefs/todo/133-the-file-dialog-fits-a-phone.md) | S2 |
+| 3 | [134](../briefs/todo/134-notifications-and-toasts-on-a-touch-screen.md) | S4 |
+| 4 | [135](../briefs/todo/135-files-on-a-phone.md) | A1 |
+| 5 | [136](../briefs/todo/136-the-phone-desktop-never-scrolls-sideways.md) | S3 |
+| 6 | [137](../briefs/todo/137-the-phones-keyboard-resizes-the-desktop.md) | S5 |
+| 7 | [138](../briefs/todo/138-the-terminal-has-extra-keys-on-a-phone.md) | A4 |
+| 8 | [139](../briefs/todo/139-sticky-notes-stay-reachable-on-a-small-screen.md) | S8, Sticky Notes' row |
+| 9 | [140](../briefs/todo/140-paint-fits-a-phone.md) | A3 |
+| 10 | [141](../briefs/todo/141-a-touch-tablet-takes-the-touch-sizes.md) | S6 |
+| 11 | [142](../briefs/todo/142-kit-controls-take-touch-sizes.md) | A5 |
+| 12 | [143](../briefs/todo/143-widgets-on-every-screen.md) | S7 |
+| 13 | [144](../briefs/todo/144-clock-on-a-touch-screen.md) | A6 |
+| 14 | [145](../briefs/todo/145-the-task-strip-keeps-the-current-task-in-view.md) | S9 |
+| 15 | [146](../briefs/todo/146-calculators-keypad-fills-the-window.md) | A2 |
+| 16 | [147](../briefs/todo/147-the-cover-screen-on-touch.md) | S10 |
+| 17 | [148](../briefs/todo/148-the-palette-on-touch.md) | S11 |
+| 18 | [149](../briefs/todo/149-alt-tab-wraps.md) | S12 |
+
+The board was not reachable from the session that filed them, so none has a ticket yet (see the brief's outcome).

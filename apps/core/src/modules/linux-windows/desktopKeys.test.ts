@@ -21,4 +21,16 @@ describe("the keys the desktop keeps while a Linux app has the keyboard", () => 
     expect(isDesktopShortcut(key("KeyC", "c", { ctrlKey: true }))).toBe(false);
     expect(isDesktopShortcut(key("Escape", "Escape"))).toBe(false);
   });
+
+  it("keeps a row's second binding too: Ctrl+1…4 and Ctrl+Alt+1…4 both stay with the desktop", () => {
+    useShortcutStore
+      .getState()
+      .register([
+        { id: "j", keys: "ctrl+1…4", alsoKeys: ["ctrl+alt+1…4"], description: "jump", scope: "Window management" },
+      ]);
+    expect(isDesktopShortcut(key("Digit3", "3", { ctrlKey: true }))).toBe(true);
+    expect(isDesktopShortcut(key("Digit2", "2", { ctrlKey: true, altKey: true }))).toBe(true);
+    expect(isDesktopShortcut(key("Digit5", "5", { ctrlKey: true }))).toBe(false);
+    expect(isDesktopShortcut(key("Digit3", "#", { ctrlKey: true, shiftKey: true }))).toBe(false);
+  });
 });

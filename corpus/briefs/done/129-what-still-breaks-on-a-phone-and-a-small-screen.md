@@ -124,3 +124,27 @@ All settled. None of them is open.
 
 - Asked 2026-12-02 (owner): "take a look on responsiveness of the layout so that it can be used on mobile or small
   devices too". The viewports, the bar and the split into briefs are the controller's calls.
+
+## Outcome (2026-12-04)
+
+Done as research; no code changed. Part 1 walked the shell (`3c97952`), part 2 the 17 built-in apps the same day,
+both at the six viewports in Apricot light and dark, with Classic dark at 390, 1024 and 1280x720. The page is
+[research-phone-and-small-screens.md](../../wiki/research-phone-and-small-screens.md): every surface and app with its
+verdict and shots, the fixes S1-S12 and A1-A6, briefs 132-149 in rank order, and six calls for the owner (a windows
+sheet on the phone, one toast at a time, the four pips on a phone, windows on a touch tablet, the Code Editor on a
+phone, Calendar's first view). The keyboard rule moved to its own page,
+[research-phone-keyboard.md](../../wiki/research-phone-keyboard.md), and brief 137 carries the owner's Android check.
+
+What the walk found that the suspects list did not predict: the notification panel's first open on a touch screen
+lands off the screen because Chrome widens the layout viewport to fit the misplaced panel (390x844 read 636x1377); a
+mouse at 390 places it right. The kit dialog's missing height cap breaks the shortcuts overlay on laptops too. Small
+laptops otherwise pass.
+
+**Tickets:** none. The board was not reachable from this session (no address or token), so no board call was made.
+The owner's next `brief-board sync` files briefs 132-149 in To Do; or each with
+`brief-board create <n> --title "<the brief's title>" --summary "<two lines>" --tag fix --tag web`.
+
+**Commits:** `3c97952` (part 1) and this commit (part 2, the briefs, status and log).
+**Checks run:** `bash corpus/lint.sh` (OK), `bash corpus/lint.sh --index`.
+**Checks skipped:** `npm run check`: nothing outside `corpus/` changed.
+**Owner steps:** none for this brief; the follow-up briefs name theirs.

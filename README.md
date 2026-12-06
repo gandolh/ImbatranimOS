@@ -3,10 +3,10 @@
 A small Linux computer whose screen is a browser tab. One Docker container runs Alpine Linux with a real shell, real files and real processes, and you use it through a Windows-style desktop in any browser, on a computer or a phone. It is for anyone with Docker who wants a personal machine they can open from anywhere.
 
 <p align="center">
-  <img src="docs/images/desktop.gif" width="100%" alt="The ImbatranimOS desktop in its default theme, Apricot, over a sunset-hills wallpaper: Start opens wide, with every app from A to Z on the left and pinned apps and recent files on the right; a Terminal opens and runs whoami, which prints imbatranim, and ls, which lists the home folder; then File Manager and System Monitor open from their desktop icons and each window is dragged into place">
+  <img src="docs/images/desktop.gif" width="100%" alt="The ImbatranimOS desktop in its default theme, Apricot, over a sunset-hills wallpaper: Start opens wide, with every app from A to Z on the left and pinned apps and three recent files on the right; a Terminal opens and runs whoami, which prints imbatranim, and ls, which lists the home folder; then File Manager and System Monitor open from their desktop icons and each window is dragged into place">
 </p>
 
-**Status:** v1, declared on 2026-10-07; a personal project in daily use, still changing. The images show `main` on 2026-11-16, after the redesign of 2026-11-13. The project wiki records that redesign, the two themes and the Linux apps as built but not deployed yet. The owner's machine runs on the production site at `/imbatranim-os/`, but it has one owner, so all you will see there is the sign-in screen. Run your own with the three commands below.
+**Status:** v1, declared on 2026-10-07; a personal project in daily use, still changing. The images show `main` on 2026-12-06. The project wiki records the redesign of 2026-11-13, the two themes, the Linux apps and the desktop folder as built but not deployed yet. The owner's machine runs on the production site at `/imbatranim-os/`, but it has one owner, so all you will see there is the sign-in screen. Run your own with the three commands below.
 
 The name is a joke: *îmbătrânim* is Romanian for "we're getting old".
 
@@ -14,6 +14,7 @@ The name is a joke: *îmbătrânim* is Romanian for "we're getting old".
 
 - Gives you a real shell in the Terminal app: a PTY on the container, running as the unprivileged `imbatranim` user.
 - Opens the container's actual home folder in Files. It lives in a Docker volume, so it survives rebuilds, and Settings → Backup downloads it as one archive.
+- Keeps the desktop in `~/Desktop`: its icons are launchers, folders and files you can open, drag into a folder, rename or move to the Trash. Four workspaces switch with Ctrl+1 to 4.
 - Shows the container's real CPU, memory, disk and processes in System Monitor.
 - Comes with 16 apps besides Settings: Notepad, a Monaco code editor, a diff tool, Paint and more. The Browser app fetches pages from the machine, not from the browser you are sitting at.
 - Installs more from the reviewed catalog in [`marketplace/`](marketplace/README.md): Docs, Sheets, Slides, a PDF reader and a 2D CAD app come with Office, Minesweeper and Solitaire with Games, Todo and Bookmarks with Accessories, and Git and a REST client with Developer. Any GitHub repository can install an app too, once the app is verified or you trust it.
@@ -26,7 +27,7 @@ Web desktops such as daedalOS run entirely in the tab and keep their files in br
 
 | Terminal: a shell inside the machine | Files: the home folder |
 |---|---|
-| ![Terminal window: whoami prints imbatranim, pwd prints /home/imbatranim, ls and cat notes.txt show the demo files, and ps lists only the shell and ps itself, both owned by imbatranim](docs/images/terminal.webp) | ![File Manager on the home folder showing Projects, Sample folder and notes.txt, with notes.txt selected and its text in the preview pane](docs/images/files.webp) |
+| ![Terminal window: whoami prints imbatranim, pwd prints /home/imbatranim, ls and cat notes.txt show the demo files, and ps lists only the shell and ps itself, both owned by imbatranim](docs/images/terminal.webp) | ![File Manager on the home folder showing Desktop, Projects, Sample folder and notes.txt, with notes.txt selected and its text in the preview pane](docs/images/files.webp) |
 | **System Monitor: live numbers from the machine** | **Marketplace: the catalog, and installs from a URL** |
 | ![System Monitor overview: CPU, memory, swap and disk bars with live graphs, plus uptime, load and network totals](docs/images/system-monitor.webp) | ![Settings, Marketplace section: a field for a GitHub URL, then the catalog: Accessories, Developer and Games with two apps each, and Hollow, each with an Install button](docs/images/marketplace.webp) |
 

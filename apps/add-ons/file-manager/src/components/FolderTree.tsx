@@ -9,15 +9,18 @@ type FolderTreeProps = {
   rootLabel: string;
   currentPath: string;
   onNavigate: (path: string) => void;
+  /** Rows a finger can hit: the tree in the phone's Places sheet. */
+  roomy?: boolean;
 };
 
-export function FolderTree({ root, rootLabel, currentPath, onNavigate }: FolderTreeProps) {
+export function FolderTree({ root, rootLabel, currentPath, onNavigate, roomy = false }: FolderTreeProps) {
   return (
     <div className="font-ui text-control flex h-full flex-col gap-0.5 px-(--k-list-inset) py-1">
       <button
         onClick={() => onNavigate("")}
         className={cn(
           "focus-visible:ring-primary rounded-item flex items-center gap-1 px-2 py-0.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-inset",
+          roomy && "min-h-target",
           currentPath === ""
             ? "bg-primary-container text-on-primary-container"
             : "text-on-surface hover:bg-surface-container",
@@ -26,7 +29,14 @@ export function FolderTree({ root, rootLabel, currentPath, onNavigate }: FolderT
         <HardDrive size={14} strokeWidth={1.5} className="shrink-0" />
         <span className="truncate font-medium">{rootLabel}</span>
       </button>
-      <TreeChildren root={root} parentPath="" depth={1} currentPath={currentPath} onNavigate={onNavigate} />
+      <TreeChildren
+        root={root}
+        parentPath=""
+        depth={1}
+        currentPath={currentPath}
+        onNavigate={onNavigate}
+        roomy={roomy}
+      />
     </div>
   );
 }
@@ -37,9 +47,10 @@ type TreeChildrenProps = {
   depth: number;
   currentPath: string;
   onNavigate: (path: string) => void;
+  roomy: boolean;
 };
 
-function TreeChildren({ root, parentPath, depth, currentPath, onNavigate }: TreeChildrenProps) {
+function TreeChildren({ root, parentPath, depth, currentPath, onNavigate, roomy }: TreeChildrenProps) {
   const query = useDirectoryQuery(root, parentPath);
   const dirs = (query.data ?? []).filter((e) => e.type === "directory");
 
@@ -64,6 +75,7 @@ function TreeChildren({ root, parentPath, depth, currentPath, onNavigate }: Tree
             depth={depth}
             currentPath={currentPath}
             onNavigate={onNavigate}
+            roomy={roomy}
           />
         ))}
     </>
@@ -76,9 +88,10 @@ type TreeNodeProps = {
   depth: number;
   currentPath: string;
   onNavigate: (path: string) => void;
+  roomy: boolean;
 };
 
-function TreeNode({ root, entry, depth, currentPath, onNavigate }: TreeNodeProps) {
+function TreeNode({ root, entry, depth, currentPath, onNavigate, roomy }: TreeNodeProps) {
   const [expanded, setExpanded] = useState(false);
   const isActive = currentPath === entry.path;
   const onActivePath = currentPath === entry.path || currentPath.startsWith(entry.path + "/");
@@ -98,14 +111,20 @@ function TreeNode({ root, entry, depth, currentPath, onNavigate }: TreeNodeProps
             e.stopPropagation();
             setExpanded((v) => !v);
           }}
-          className="text-on-surface-variant focus-visible:ring-primary flex h-5 w-4 shrink-0 items-center justify-center outline-none focus-visible:ring-2 focus-visible:ring-inset"
+          className={cn(
+            "text-on-surface-variant focus-visible:ring-primary flex shrink-0 items-center justify-center outline-none focus-visible:ring-2 focus-visible:ring-inset",
+            roomy ? "size-target" : "h-5 w-4",
+          )}
           aria-label={open ? "Collapse" : "Expand"}
         >
           <ChevronRight size={12} strokeWidth={2} className={cn("transition-transform", open && "rotate-90")} />
         </button>
         <button
           onClick={() => onNavigate(entry.path)}
-          className="focus-visible:ring-primary flex min-w-0 flex-1 items-center gap-1 py-0.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-inset"
+          className={cn(
+            "focus-visible:ring-primary flex min-w-0 flex-1 items-center gap-1 py-0.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-inset",
+            roomy && "min-h-target",
+          )}
         >
           {open ? (
             <FolderOpen size={14} strokeWidth={1.5} className="text-primary-container shrink-0" />
@@ -122,6 +141,7 @@ function TreeNode({ root, entry, depth, currentPath, onNavigate }: TreeNodeProps
           depth={depth + 1}
           currentPath={currentPath}
           onNavigate={onNavigate}
+          roomy={roomy}
         />
       )}
     </div>

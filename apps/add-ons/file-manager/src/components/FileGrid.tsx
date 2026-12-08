@@ -13,7 +13,8 @@ type FileGridProps = {
   selected: Set<string>;
   onSelect: (path: string, mode: SelectMode) => void;
   onOpen: (entry: FsEntry) => void;
-  onContextMenu?: (entry: FsEntry, e: React.MouseEvent) => void;
+  /** On a touch-only screen a tap opens a tile; with a mouse a click selects it and a double-click opens it. */
+  tapOpens: boolean;
   renamingPath: string | null;
   renameValue: string;
   onRenameChange: (val: string) => void;
@@ -28,7 +29,7 @@ export function FileGrid({
   selected,
   onSelect,
   onOpen,
-  onContextMenu,
+  tapOpens,
   renamingPath,
   renameValue,
   onRenameChange,
@@ -67,15 +68,11 @@ export function FileGrid({
                   style={{ width: TILE_WIDTH, height: TILE_HEIGHT }}
                   onClick={(e) => {
                     e.stopPropagation();
-                    onSelect(entry.path, modeFromEvent(e));
+                    if (!tapOpens) onSelect(entry.path, modeFromEvent(e));
+                    else if (e.detail <= 1) onOpen(entry);
                   }}
-                  onDoubleClick={() => onOpen(entry)}
-                  onContextMenu={(e) => {
-                    if (!onContextMenu) return;
-                    e.preventDefault();
-                    e.stopPropagation();
-                    if (!selected.has(entry.path)) onSelect(entry.path, "replace");
-                    onContextMenu(entry, e);
+                  onDoubleClick={() => {
+                    if (!tapOpens) onOpen(entry);
                   }}
                   className={cn(
                     "rounded-item flex cursor-pointer flex-col items-center gap-1 px-1 py-2 text-center transition-colors",

@@ -363,6 +363,119 @@ describe("File Manager dropping many files", () => {
   });
 });
 
+describe("File Manager on a phone and by touch", () => {
+  const PHONE = "(max-width: 599px)";
+  const TOUCH_ONLY = "(hover: none) and (pointer: coarse)";
+  const DOCUMENTS: FsEntry = {
+    name: "Documents",
+    path: "Documents",
+    type: "directory",
+    size: 4096,
+    modifiedAt: "2026-11-02T10:00:00Z",
+  };
+  const withFolder = vi.fn(async (url: string, cfg?: { params?: { path?: string } }) => ({
+    data: url !== "/files" ? [] : cfg?.params?.path ? ENTRIES : [DOCUMENTS, ...ENTRIES],
+    status: 200,
+    headers: {},
+  }));
+  const wait = (ms: number) => act(async () => new Promise((r) => setTimeout(r, ms)));
+
+  function emulate(...matching: string[]) {
+    window.matchMedia = ((query: string) => ({
+      matches: matching.includes(query),
+      media: query,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    })) as unknown as typeof window.matchMedia;
+  }
+
+  afterEach(() => {
+    delete (window as { matchMedia?: unknown }).matchMedia;
+  });
+
+  const rowOf = (name: string) =>
+    [...container.querySelectorAll("tr")].find((tr) => tr.textContent?.includes(name)) as HTMLTableRowElement;
+  const status = () =>
+    [...container.querySelectorAll("span")].find((s) => /^\d+ items?/.test(s.textContent ?? ""))?.textContent ?? "";
+  const toolbarButton = (name: string) =>
+    [...container.querySelectorAll<HTMLButtonElement>("button")].find(
+      (b) => b.getAttribute("aria-label") === name || b.textContent?.trim() === name,
+    );
+
+  function click(el: Element, detail = 1) {
+    act(() => {
+      el.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, detail }));
+    });
+  }
+
+  it("under 600 px keeps the places out of the window and opens them in a sheet from Places", async () => {
+    emulate(PHONE);
+    await renderFileManager({ get: withFolder });
+    expect(rowOf("Documents")).toBeDefined();
+    expect(container.querySelector('[aria-label="Expand"]')).toBeNull();
+    act(() => toolbarButton("Places")!.click());
+    await wait(50);
+    const sheet = document.querySelector('[role="dialog"]')!;
+    expect(sheet.textContent).toContain("Places");
+    const folder = [...sheet.querySelectorAll("button")].find((b) => b.textContent === "Documents")!;
+    act(() => folder.click());
+    await wait(50);
+    expect(withFolder).toHaveBeenCalledWith("/files", { params: { root: "home", path: "Documents" } });
+  });
+
+  it("under 600 px shows a row's size and date on a second line under its name", async () => {
+    emulate(PHONE);
+    await renderFileManager();
+    const nameCell = [...rowOf("a.txt").cells].find((td) => td.textContent?.includes("a.txt"))!;
+    expect(nameCell.textContent).toContain("3 B · Nov 3, 2026");
+  });
+
+  it("under 600 px keeps Places, Home, New Folder and Upload, and folds the rest into More", async () => {
+    emulate(PHONE);
+    await renderFileManager();
+    for (const name of ["Places", "Home", "New Folder", "Upload"]) expect(toolbarButton(name)).toBeDefined();
+    expect(toolbarButton("Refresh")).toBeUndefined();
+    act(() => toolbarButton("More")!.click());
+    await wait(20);
+    const moreLabels = [...document.querySelectorAll('[role^="menuitem"]')].map((i) => i.textContent?.trim());
+    expect(moreLabels).toEqual(expect.arrayContaining(["Trash", "Refresh", "Show hidden files", "Icons view"]));
+  });
+
+  it("with a mouse, a click selects a row and does not open it", async () => {
+    const openApp = vi.fn(() => "w2");
+    await renderFileManager({ openApp });
+    click(rowOf("a.txt"));
+    expect(openApp).not.toHaveBeenCalled();
+    expect(status()).toContain("1 selected");
+  });
+
+  it("on a touch-only screen a tap opens a row, and the second tap of a double tap opens nothing", async () => {
+    emulate(TOUCH_ONLY);
+    const openApp = vi.fn(() => "w2");
+    await renderFileManager({ openApp });
+    click(rowOf("a.txt"));
+    expect(openApp).toHaveBeenCalledExactlyOnceWith("notepad", { openPath: "a.txt", root: "home" });
+    click(rowOf("b.txt"), 2);
+    act(() => {
+      rowOf("b.txt").dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
+    });
+    expect(openApp).toHaveBeenCalledTimes(1);
+  });
+
+  it("on a touch-only screen a long press selects the row and opens its menu", async () => {
+    emulate(TOUCH_ONLY);
+    await renderFileManager();
+    const press = new MouseEvent("pointerdown", { bubbles: true, cancelable: true, clientX: 40, clientY: 60 });
+    Object.defineProperty(press, "pointerType", { value: "touch" });
+    act(() => {
+      rowOf("b.txt").cells[1].dispatchEvent(press);
+    });
+    await wait(550);
+    expect(menuLabels()).toEqual(expect.arrayContaining(["Rename", "Copy", "Cut", "Delete"]));
+    expect(status()).toContain("1 selected");
+  });
+});
+
 describe("File Manager opening a launcher", () => {
   const LAUNCHERS: Record<string, string> = {
     "Desktop/notepad.desktop": "[Desktop Entry]\nType=Application\nName=Notepad\nX-Imbatranim-App=notepad\n",

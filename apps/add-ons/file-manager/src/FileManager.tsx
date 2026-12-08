@@ -15,10 +15,14 @@ import {
   List,
   Lock,
   PackageOpen,
+  EllipsisVertical,
+  FolderTree as PlacesIcon,
+  House,
 } from "lucide-react";
 import {
   askNewItem,
   blankFile,
+  BottomSheet,
   Button,
   ConfirmDialog,
   newFileRows,
@@ -29,6 +33,8 @@ import {
   usePrompt,
   useSystem,
   useTopWindowKeydown,
+  useLongPress,
+  type ContextMenuItem,
   type NewFileRow,
   type TemplateEntry,
 } from "@imbatranim/ui";
@@ -79,6 +85,7 @@ import { useFileClipboard } from "./hooks/useFileClipboard";
 import { useDeleteFlow } from "./hooks/useDeleteFlow";
 import { usePaneResize } from "./hooks/usePaneResize";
 import { useListKeyboardNav } from "./hooks/useListKeyboardNav";
+import { PHONE, TOUCH_ONLY, useMedia } from "./hooks/useMedia";
 import {
   useArchiveListingQuery,
   useDirectoryQuery,
@@ -126,6 +133,11 @@ function triggerDownload(url: string, name: string) {
 const NO_ENTRIES: FsEntry[] = [];
 
 const NEW_FOLDER = newFileRows(() => false, [])[0];
+
+/** A phone's two-line row is a finger tall, the 44 px touch target. */
+const COMPACT_ROW_HEIGHT = 44;
+
+const PHONE_TOOL = "size-target justify-center p-0";
 
 export function FileManager({ windowId: _windowId }: { windowId: string }) {
   const system = useSystem();
@@ -191,6 +203,11 @@ export function FileManager({ windowId: _windowId }: { windowId: string }) {
 
   const [menu, setMenu] = useState<MenuState | null>(null);
   const [templates, setTemplates] = useState<TemplateEntry[]>([]);
+
+  const phone = useMedia(PHONE);
+  const touchOnly = useMedia(TOUCH_ONLY);
+  const [placesOpen, setPlacesOpen] = useState(false);
+  const [moreAt, setMoreAt] = useState<{ x: number; y: number } | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const openFilePicker = useCallback(() => fileInputRef.current?.click(), []);
@@ -279,6 +296,11 @@ export function FileManager({ windowId: _windowId }: { windowId: string }) {
     setInner("");
     selection.clear();
     clearSearch();
+  }
+
+  function showRootTop(nextRoot: string) {
+    if (nextRoot === root) navigate("");
+    else switchRoot(nextRoot);
   }
 
   function openArchive(entry: FsEntry) {
@@ -537,15 +559,6 @@ export function FileManager({ windowId: _windowId }: { windowId: string }) {
     return selected.has(entry.path) && selectedEntries.length > 1 ? selectedEntries : [entry];
   }
 
-  function openEntryMenu(entry: FsEntry, e: React.MouseEvent) {
-    setMenu({ x: e.clientX, y: e.clientY, entry });
-  }
-
-  function openBackgroundMenu(e: React.MouseEvent) {
-    e.preventDefault();
-    setMenu({ x: e.clientX, y: e.clientY, entry: null });
-  }
-
   const backgroundMenuOpen = menu !== null && menu.entry === null;
   useEffect(() => {
     if (!backgroundMenuOpen || root !== "home") return;
@@ -653,6 +666,48 @@ export function FileManager({ windowId: _windowId }: { windowId: string }) {
   );
   const hiddenCount = entries.length - visibleEntries.length;
 
+  // One handler for the whole listing: a right-click, or a long press on a touch screen, opens the menu of the row
+  // under the pointer (selecting it first), or the folder's own menu from the space between rows.
+  const listingPress = useLongPress<HTMLDivElement>(
+    ({ clientX, clientY, target }) => {
+      const row = target instanceof Element ? target.closest<HTMLElement>("[data-entry-path]") : null;
+      const entry = row ? orderedEntries.find((en) => en.path === row.dataset.entryPath) : undefined;
+      if (entry && !selected.has(entry.path)) selectRow(entry.path, "replace");
+      setMenu({ x: clientX, y: clientY, entry: entry ?? null });
+    },
+    { ignore: (target) => target instanceof HTMLInputElement },
+  );
+
+  function refresh() {
+    void (inArchive ? archiveQuery.refetch() : dirQuery.refetch());
+  }
+
+  /** Under 600 px the toolbar keeps Places, Home, New Folder, Upload and Paste; the rest of it is here. */
+  function moreItems(): ContextMenuItem[] {
+    const items: ContextMenuItem[] = [];
+    if (clipboard.clipboard) items.push({ label: "Clear clipboard", icon: <X size={12} />, onSelect: clipboard.clear });
+    if (selected.size > 1 && !inArchive) {
+      items.push({
+        label: `Delete ${selected.size}`,
+        icon: <Trash2 size={12} />,
+        danger: true,
+        onSelect: () => deleteFlow.requestBatch(),
+      });
+    }
+    if (root === "home") items.push({ label: "Trash", icon: <Trash2 size={12} />, onSelect: () => setTrashOpen(true) });
+    items.push(
+      { label: "Refresh", icon: <RefreshCw size={12} />, onSelect: refresh },
+      { type: "separator" },
+      { label: "Show hidden files", checked: view.showHidden, onSelect: view.toggleHidden },
+      {
+        label: "Icons view",
+        checked: view.viewMode === "icons",
+        onSelect: () => view.setViewMode(view.viewMode === "icons" ? "details" : "icons"),
+      },
+    );
+    return items;
+  }
+
   const clipboardLabel = clipboard.clipboard
     ? clipboard.clipboard.entries.length === 1
       ? clipboard.clipboard.entries[0].name
@@ -696,7 +751,7 @@ export function FileManager({ windowId: _windowId }: { windowId: string }) {
     if (!showList || view.viewMode !== "details") return;
     const thead = listContainerRef.current?.querySelector("thead");
     if (thead) setHeaderHeight(thead.getBoundingClientRect().height);
-  }, [showList, view.viewMode]);
+  }, [showList, view.viewMode, phone]);
 
   const [listPane, attachListPane] = useElementSize();
   const columns = view.viewMode === "icons" ? gridColumns(listPane.width) : 1;
@@ -705,7 +760,7 @@ export function FileManager({ windowId: _windowId }: { windowId: string }) {
   const rowVirtualizer = useVirtualList<HTMLElement>({
     count: isIcons ? gridRowCount(orderedEntries.length, columns) : orderedEntries.length,
     getScrollElement: () => viewportRef.current,
-    estimateSize: () => (isIcons ? TILE_HEIGHT : 29),
+    estimateSize: () => (isIcons ? TILE_HEIGHT : phone ? COMPACT_ROW_HEIGHT : 29),
     scrollMargin: isIcons ? 0 : headerHeight,
   });
 
@@ -738,7 +793,7 @@ export function FileManager({ windowId: _windowId }: { windowId: string }) {
     selectedEntries,
     renamingPath,
     modalOpen,
-    menuOpen: menu !== null,
+    menuOpen: menu !== null || moreAt !== null,
     onRename: handleRename,
     onDelete: guarded((permanent: boolean) => {
       if (selectedEntries.length === 1) deleteFlow.requestSingle(selectedEntries[0], permanent);
@@ -767,150 +822,221 @@ export function FileManager({ windowId: _windowId }: { windowId: string }) {
   }
 
   return (
-    <div ref={containerRef} onKeyDown={handleAppKeyDown} className="bg-surface-container-lowest flex h-full flex-col">
-      <div className="border-outline-variant bg-surface-container-low flex items-center gap-1 border-b px-2 py-1">
-        <div className="mr-1 flex items-center gap-0.5">
-          {FS_ROOTS.map((r) => (
+    <div
+      ref={containerRef}
+      onKeyDown={handleAppKeyDown}
+      className="bg-surface-container-lowest relative flex h-full flex-col"
+    >
+      {phone ? (
+        <div className="border-outline-variant bg-surface-container-low flex items-center gap-1 border-b px-2 py-1">
+          <Button variant="default" size="sm" className="min-h-target gap-1" onClick={() => setPlacesOpen(true)}>
+            <PlacesIcon size={14} aria-hidden />
+            Places
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            className={PHONE_TOOL}
+            aria-label="Home"
+            title="Home"
+            onClick={() => showRootTop("home")}
+          >
+            <House size={16} />
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            className={PHONE_TOOL}
+            aria-label="New Folder"
+            title={inArchive ? READ_ONLY_NOTE : "New Folder"}
+            disabled={inArchive}
+            onClick={() => void createNew(NEW_FOLDER)}
+          >
+            <FolderPlus size={16} />
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            className={PHONE_TOOL}
+            aria-label="Upload"
+            title={inArchive ? READ_ONLY_NOTE : "Upload"}
+            disabled={inArchive}
+            onClick={openFilePicker}
+          >
+            <Upload size={16} />
+          </Button>
+          {clipboard.clipboard && (
             <Button
-              key={r.id}
-              variant={r.id === root ? "selected" : "default"}
+              variant="ghost"
               size="sm"
-              onClick={() => switchRoot(r.id)}
+              className={PHONE_TOOL}
+              aria-label={`Paste (${clipboard.clipboard.mode === "cut" ? "move" : "copy"}: ${clipboardLabel})`}
+              title={`Paste (${clipboard.clipboard.mode === "cut" ? "move" : "copy"}: ${clipboardLabel})`}
+              onClick={guarded(() => void clipboard.paste())}
             >
-              {r.label}
+              <Clipboard size={16} />
             </Button>
-          ))}
+          )}
+          <div className="flex-1" />
+          <Button
+            variant="ghost"
+            size="sm"
+            className={PHONE_TOOL}
+            aria-label="More"
+            aria-haspopup="menu"
+            onClick={(e) => {
+              const box = e.currentTarget.getBoundingClientRect();
+              setMoreAt({ x: box.right, y: box.bottom });
+            }}
+          >
+            <EllipsisVertical size={16} />
+          </Button>
         </div>
+      ) : (
+        <div className="border-outline-variant bg-surface-container-low flex items-center gap-1 border-b px-2 py-1">
+          <div className="mr-1 flex items-center gap-0.5">
+            {FS_ROOTS.map((r) => (
+              <Button
+                key={r.id}
+                variant={r.id === root ? "selected" : "default"}
+                size="sm"
+                onClick={() => switchRoot(r.id)}
+              >
+                {r.label}
+              </Button>
+            ))}
+          </div>
 
-        <div className="bg-outline-variant mx-1 h-4 w-px" />
+          <div className="bg-outline-variant mx-1 h-4 w-px" />
 
-        <Button
-          variant="default"
-          size="sm"
-          className="flex items-center gap-1"
-          disabled={inArchive}
-          title={inArchive ? READ_ONLY_NOTE : undefined}
-          onClick={() => void createNew(NEW_FOLDER)}
-        >
-          <FolderPlus size={12} />
-          New Folder
-        </Button>
-
-        <Button
-          variant="default"
-          size="sm"
-          className="flex items-center gap-1"
-          disabled={inArchive}
-          title={inArchive ? READ_ONLY_NOTE : undefined}
-          onClick={openFilePicker}
-        >
-          <Upload size={12} />
-          Upload
-        </Button>
-        <input ref={fileInputRef} type="file" multiple className="hidden" onChange={handleFileInputChange} />
-
-        {clipboard.clipboard && (
           <Button
             variant="default"
             size="sm"
             className="flex items-center gap-1"
-            onClick={guarded(() => void clipboard.paste())}
+            disabled={inArchive}
+            title={inArchive ? READ_ONLY_NOTE : undefined}
+            onClick={() => void createNew(NEW_FOLDER)}
           >
-            <Clipboard size={12} />
-            Paste{" "}
-            <span className="text-on-surface-variant">
-              ({clipboard.clipboard.mode === "cut" ? "move" : "copy"}: {clipboardLabel})
-            </span>
+            <FolderPlus size={12} />
+            New Folder
           </Button>
-        )}
 
-        {selected.size > 1 && !inArchive && (
           <Button
-            variant="destructive"
+            variant="default"
             size="sm"
             className="flex items-center gap-1"
-            onClick={(e) => deleteFlow.requestBatch(e.shiftKey)}
+            disabled={inArchive}
+            title={inArchive ? READ_ONLY_NOTE : undefined}
+            onClick={openFilePicker}
           >
-            <Trash2 size={12} />
-            Delete {selected.size}
+            <Upload size={12} />
+            Upload
           </Button>
-        )}
 
-        {clipboard.clipboard && (
-          <Button variant="ghost" size="sm" className="h-5 w-5 p-0" onClick={clipboard.clear}>
-            <X size={11} />
-          </Button>
-        )}
+          {clipboard.clipboard && (
+            <Button
+              variant="default"
+              size="sm"
+              className="flex items-center gap-1"
+              onClick={guarded(() => void clipboard.paste())}
+            >
+              <Clipboard size={12} />
+              Paste{" "}
+              <span className="text-on-surface-variant">
+                ({clipboard.clipboard.mode === "cut" ? "move" : "copy"}: {clipboardLabel})
+              </span>
+            </Button>
+          )}
 
-        {root === "home" && (
-          <Button
-            variant="ghost"
-            size="sm"
-            className="h-5 gap-1 px-1.5"
-            title="Open the Trash"
-            onClick={() => setTrashOpen(true)}
-          >
-            <Trash2 size={11} />
-            Trash
-          </Button>
-        )}
+          {selected.size > 1 && !inArchive && (
+            <Button
+              variant="destructive"
+              size="sm"
+              className="flex items-center gap-1"
+              onClick={(e) => deleteFlow.requestBatch(e.shiftKey)}
+            >
+              <Trash2 size={12} />
+              Delete {selected.size}
+            </Button>
+          )}
 
-        <div className="flex-1" />
+          {clipboard.clipboard && (
+            <Button variant="ghost" size="sm" className="h-5 w-5 p-0" onClick={clipboard.clear}>
+              <X size={11} />
+            </Button>
+          )}
 
-        <Button
-          variant="ghost"
-          size="sm"
-          className="h-5 w-5 p-0"
-          aria-label={isFetching ? "Refreshing" : "Refresh"}
-          title={isFetching ? "Refreshing…" : "Refresh"}
-          aria-busy={isFetching}
-          onClick={() => void (inArchive ? archiveQuery.refetch() : dirQuery.refetch())}
-        >
-          <RefreshCw size={12} className={cn(isFetching && "text-primary motion-safe:animate-spin")} />
-        </Button>
+          {root === "home" && (
+            <Button
+              variant="ghost"
+              size="sm"
+              className="h-5 gap-1 px-1.5"
+              title="Open the Trash"
+              onClick={() => setTrashOpen(true)}
+            >
+              <Trash2 size={11} />
+              Trash
+            </Button>
+          )}
 
-        <Tooltip
-          content={
-            view.showHidden
-              ? `Hide hidden files (Ctrl+H)`
-              : hiddenCount > 0
-                ? `Show ${hiddenCount} hidden item${hiddenCount === 1 ? "" : "s"} (Ctrl+H)`
-                : "Show hidden files (Ctrl+H)"
-          }
-        >
-          <Toggle
-            pressed={view.showHidden}
-            onPressedChange={view.toggleHidden}
-            aria-label="Show hidden files"
-            render={<Button variant={view.showHidden ? "selected" : "ghost"} size="sm" className="h-5 w-5 p-0" />}
-          >
-            {view.showHidden ? <Eye size={12} /> : <EyeOff size={12} />}
-          </Toggle>
-        </Tooltip>
+          <div className="flex-1" />
 
-        <Tooltip content={view.viewMode === "icons" ? "Details view" : "Icons view"}>
           <Button
             variant="ghost"
             size="sm"
             className="h-5 w-5 p-0"
-            aria-label={view.viewMode === "icons" ? "Switch to details view" : "Switch to icons view"}
-            onClick={() => view.setViewMode(view.viewMode === "icons" ? "details" : "icons")}
+            aria-label={isFetching ? "Refreshing" : "Refresh"}
+            title={isFetching ? "Refreshing…" : "Refresh"}
+            aria-busy={isFetching}
+            onClick={() => void (inArchive ? archiveQuery.refetch() : dirQuery.refetch())}
           >
-            {view.viewMode === "icons" ? <List size={12} /> : <LayoutGrid size={12} />}
+            <RefreshCw size={12} className={cn(isFetching && "text-primary motion-safe:animate-spin")} />
           </Button>
-        </Tooltip>
 
-        <Tooltip content={previewPane.open ? "Hide preview pane" : "Show preview pane"}>
-          <Toggle
-            pressed={previewPane.open}
-            onPressedChange={previewPane.toggle}
-            aria-label="Show preview pane"
-            render={<Button variant={previewPane.open ? "selected" : "ghost"} size="sm" className="h-5 w-5 p-0" />}
+          <Tooltip
+            content={
+              view.showHidden
+                ? `Hide hidden files (Ctrl+H)`
+                : hiddenCount > 0
+                  ? `Show ${hiddenCount} hidden item${hiddenCount === 1 ? "" : "s"} (Ctrl+H)`
+                  : "Show hidden files (Ctrl+H)"
+            }
           >
-            {previewPane.open ? <PanelRightClose size={12} /> : <PanelRight size={12} />}
-          </Toggle>
-        </Tooltip>
-      </div>
+            <Toggle
+              pressed={view.showHidden}
+              onPressedChange={view.toggleHidden}
+              aria-label="Show hidden files"
+              render={<Button variant={view.showHidden ? "selected" : "ghost"} size="sm" className="h-5 w-5 p-0" />}
+            >
+              {view.showHidden ? <Eye size={12} /> : <EyeOff size={12} />}
+            </Toggle>
+          </Tooltip>
+
+          <Tooltip content={view.viewMode === "icons" ? "Details view" : "Icons view"}>
+            <Button
+              variant="ghost"
+              size="sm"
+              className="h-5 w-5 p-0"
+              aria-label={view.viewMode === "icons" ? "Switch to details view" : "Switch to icons view"}
+              onClick={() => view.setViewMode(view.viewMode === "icons" ? "details" : "icons")}
+            >
+              {view.viewMode === "icons" ? <List size={12} /> : <LayoutGrid size={12} />}
+            </Button>
+          </Tooltip>
+
+          <Tooltip content={previewPane.open ? "Hide preview pane" : "Show preview pane"}>
+            <Toggle
+              pressed={previewPane.open}
+              onPressedChange={previewPane.toggle}
+              aria-label="Show preview pane"
+              render={<Button variant={previewPane.open ? "selected" : "ghost"} size="sm" className="h-5 w-5 p-0" />}
+            >
+              {previewPane.open ? <PanelRightClose size={12} /> : <PanelRight size={12} />}
+            </Toggle>
+          </Tooltip>
+        </div>
+      )}
+      <input ref={fileInputRef} type="file" multiple className="hidden" onChange={handleFileInputChange} />
 
       <Breadcrumb
         root={root}
@@ -1006,11 +1132,13 @@ export function FileManager({ windowId: _windowId }: { windowId: string }) {
       )}
 
       <div className="flex min-h-0 flex-1">
-        <div className="border-outline-variant bg-surface-container-low w-52 shrink-0 border-r">
-          <ScrollArea className="h-full w-full">
-            <FolderTree root={root} rootLabel={rootCfg.label} currentPath={path} onNavigate={navigate} />
-          </ScrollArea>
-        </div>
+        {!phone && (
+          <div className="border-outline-variant bg-surface-container-low w-52 shrink-0 border-r">
+            <ScrollArea className="h-full w-full">
+              <FolderTree root={root} rootLabel={rootCfg.label} currentPath={path} onNavigate={navigate} />
+            </ScrollArea>
+          </div>
+        )}
 
         {searchActive ? (
           <SearchResults
@@ -1027,6 +1155,7 @@ export function FileManager({ windowId: _windowId }: { windowId: string }) {
             selectedPath={selectedHitPath}
             onSelect={setSelectedHitPath}
             onOpen={openHit}
+            tapOpens={touchOnly}
             onDismiss={() => {
               clearSearch();
               focusSearch();
@@ -1050,7 +1179,7 @@ export function FileManager({ windowId: _windowId }: { windowId: string }) {
                 <div
                   ref={attachListContainer}
                   onClick={selection.clear}
-                  onContextMenu={openBackgroundMenu}
+                  {...listingPress}
                   onKeyDown={handleListKeys}
                   tabIndex={0}
                   data-fm-listing=""
@@ -1074,7 +1203,7 @@ export function FileManager({ windowId: _windowId }: { windowId: string }) {
                       selected={selected}
                       onSelect={selectRow}
                       onOpen={handleOpen}
-                      onContextMenu={openEntryMenu}
+                      tapOpens={touchOnly}
                       renamingPath={renamingPath}
                       renameValue={renameValue}
                       onRenameChange={setRenameValue}
@@ -1095,7 +1224,8 @@ export function FileManager({ windowId: _windowId }: { windowId: string }) {
                       onCopy={guarded((entry: FsEntry) => clipboard.copy(verbTargets(entry)))}
                       onCut={guarded((entry: FsEntry) => clipboard.cut(verbTargets(entry)))}
                       onDelete={guarded(deleteFlow.requestSingle)}
-                      onContextMenu={openEntryMenu}
+                      compact={phone}
+                      tapOpens={touchOnly}
                       renamingPath={renamingPath}
                       renameValue={renameValue}
                       onRenameChange={setRenameValue}
@@ -1158,6 +1288,40 @@ export function FileManager({ windowId: _windowId }: { windowId: string }) {
       </div>
 
       {menu && <ContextMenu x={menu.x} y={menu.y} items={menuItems} onClose={() => setMenu(null)} />}
+      {moreAt && (
+        <ContextMenu x={moreAt.x} y={moreAt.y} items={moreItems()} label="More" onClose={() => setMoreAt(null)} />
+      )}
+
+      {phone && (
+        <BottomSheet open={placesOpen} onOpenChange={setPlacesOpen} title="Places" container={containerRef}>
+          <div className="flex gap-1 pb-2">
+            {FS_ROOTS.map((r) => (
+              <Button
+                key={r.id}
+                variant={r.id === root ? "selected" : "default"}
+                size="sm"
+                className="min-h-target flex-1 justify-center"
+                onClick={() => {
+                  showRootTop(r.id);
+                  setPlacesOpen(false);
+                }}
+              >
+                {r.label}
+              </Button>
+            ))}
+          </div>
+          <FolderTree
+            roomy
+            root={root}
+            rootLabel={rootCfg.label}
+            currentPath={path}
+            onNavigate={(next) => {
+              navigate(next);
+              setPlacesOpen(false);
+            }}
+          />
+        </BottomSheet>
+      )}
 
       {openWithFor && (
         <OpenWithDialog

@@ -19,6 +19,8 @@ type SearchResultsProps = {
   selectedPath: string | null;
   onSelect: (path: string) => void;
   onOpen: (hit: SearchHit) => void;
+  /** On a touch-only screen a tap opens a hit; with a mouse a click selects it and a double-click opens it. */
+  tapOpens: boolean;
   onDismiss: () => void;
   containerRef: React.RefObject<HTMLDivElement | null>;
 };
@@ -37,6 +39,7 @@ export function SearchResults({
   selectedPath,
   onSelect,
   onOpen,
+  tapOpens,
   onDismiss,
   containerRef,
 }: SearchResultsProps) {
@@ -127,8 +130,13 @@ export function SearchResults({
                   data-hit-index={index}
                   role="option"
                   aria-selected={selected}
-                  onClick={() => onSelect(hit.path)}
-                  onDoubleClick={() => onOpen(hit)}
+                  onClick={(e) => {
+                    if (!tapOpens) onSelect(hit.path);
+                    else if (e.detail <= 1) onOpen(hit);
+                  }}
+                  onDoubleClick={() => {
+                    if (!tapOpens) onOpen(hit);
+                  }}
                   className={cn(
                     "rounded-item flex cursor-default items-center gap-2 px-2 py-1 select-none",
                     selected ? "bg-primary-container text-on-primary-container" : "hover:bg-surface-container",

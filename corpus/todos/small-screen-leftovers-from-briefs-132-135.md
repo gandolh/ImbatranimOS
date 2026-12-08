@@ -1,0 +1,28 @@
+---
+title: Small-screen leftovers the builders of briefs 132 to 135 saw and left alone
+created: 2026-12-08
+status: open
+tags: [phone, touch, ui]
+---
+
+# Small-screen leftovers the builders of briefs 132 to 135 saw and left alone
+
+Each was outside its brief's scope, so each was noted and left alone. None blocks the briefs still in `todo/`. Sort
+them into briefs, or fold them into a later brief that already touches the same file.
+
+- **A selected folder's icon vanishes** at every width, in the File Manager's list and its tree: the icon is
+  `text-primary-container` on a `bg-primary-container` row (`apps/add-ons/file-manager/src/lib/entryPresentation.tsx`,
+  `FolderTree.tsx`). This is a real contrast bug, not only a phone one.
+- **The shortcuts overlay's first row squeezes on a phone.** At 390 px, "Open the power menu" wraps to one word per
+  line beside its three key badges, which run past the box (`ShortcutsOverlay.tsx`, `ShortcutList`). A row whose keys
+  don't fit could put them under the description.
+- **Files on a phone:** the breadcrumb and the search field are still under 44 px, and at 360 px the crumbs truncate to
+  "H…" (`Breadcrumb.tsx`, `SearchBox.tsx`). In the Places sheet the open folder can sit below the fold without being
+  scrolled into view.
+- **Files on the desktop:** the icons view can still run a few px sideways at window widths just over a multiple of
+  96 px, because the both-ways scroller lets the listing grow (`lib/fileSort.ts` with `FileManager.tsx`).
+- **The file dialog on a touch tablet:** at 768x1024 its 340 px box shows about four 44 px rows and scrolls. A taller
+  box on touch tablets would show more.
+- **The phone's notification sheet** has an empty row between its title and the Do Not Disturb row.
+- **For the owner's call on phone toasts** (stacked or one at a time, [research-phone-and-small-screens.md](../wiki/research-phone-and-small-screens.md)):
+  since brief 134 a phone toast with two actions is 158 px tall, so four of them reach high up the screen.

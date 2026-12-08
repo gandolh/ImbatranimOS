@@ -6793,3 +6793,10 @@ and down only: scrolling both ways, the icons view ran 3 px sideways at 390. On 
 and a long press selects it and opens its menu; a mouse works as before. Five new tests failed on the old code. Every
 step was walked by touch at 390x844 and 360x640, with the tablet and the mouse unchanged but for the tap. Ready for
 deploy. See [briefs/done/135-files-on-a-phone.md](briefs/done/135-files-on-a-phone.md).
+
+## [2026-12-09] todo | Small-screen leftovers from briefs 132 to 135
+The builders of briefs 132 to 135 noted seven things outside their briefs and left them alone. A selected folder's
+icon vanishes in the File Manager, the shortcuts overlay's first row squeezes on a phone, Files' breadcrumb and search
+are small on a phone, the icons view runs a few px sideways on the desktop, the file dialog is short on a touch tablet,
+and the notification sheet has an empty row. The seventh is a measurement for the owner's call on phone toasts. See
+[todos/small-screen-leftovers-from-briefs-132-135.md](todos/small-screen-leftovers-from-briefs-132-135.md).

@@ -1164,7 +1164,11 @@ export function FileManager({ windowId: _windowId }: { windowId: string }) {
           />
         ) : (
           <UploadDropzone onFiles={(files) => void handleUploadFiles(files)} className="min-w-0 flex-1 overflow-hidden">
-            <ScrollArea className="[container-type:size] h-full w-full" orientation="both" viewportRef={viewportRef}>
+            <ScrollArea
+              className="[container-type:size] h-full w-full"
+              orientation={phone ? "vertical" : "both"}
+              viewportRef={viewportRef}
+            >
               {isLoading && (
                 <div className="text-on-surface-variant font-ui text-control flex items-center justify-center py-12">
                   Loading…

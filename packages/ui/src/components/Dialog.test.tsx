@@ -152,4 +152,39 @@ describe("Dialog (kit)", () => {
     expect([field.selectionStart, field.selectionEnd]).toEqual([0, 17]);
     expect(field.value.slice(field.selectionStart!, field.selectionEnd!)).toBe("New text document");
   });
+
+  it("caps the popup to the screen and scrolls the body inside, under a title band that stays", async () => {
+    act(() =>
+      root.render(
+        <Dialog open onOpenChange={() => {}} title="Long">
+          <div style={{ height: 5000 }}>tall</div>
+        </Dialog>,
+      ),
+    );
+    await settle();
+    const popup = document.querySelector<HTMLElement>('[role="dialog"]')!;
+    expect(popup.className).toContain("max-h-[calc(100dvh-16px-2*var(--k-dialog-inset,0px))]");
+    expect(popup.className).toContain("max-w-[calc(100vw-16px)]");
+    const body = popup.querySelector<HTMLElement>("[data-dialog-body]")!;
+    const bandOfTitle = [...popup.children].find((c) => c.textContent?.includes("Long"))!;
+    expect(bandOfTitle.className).toContain("shrink-0");
+    expect(bandOfTitle.contains(body)).toBe(false);
+    expect(popup.children).toHaveLength(2);
+    expect(popup.children[1]!.contains(body)).toBe(true);
+  });
+
+  it("makes the X 44 px on a touch-only screen and 24 px otherwise", async () => {
+    act(() =>
+      root.render(
+        <Dialog open onOpenChange={() => {}} title="Test">
+          body
+        </Dialog>,
+      ),
+    );
+    await settle();
+    const cls = document.querySelector('button[aria-label="Close"]')!.className;
+    expect(cls).toContain("h-[24px]");
+    expect(cls).toContain("[@media(hover:none)_and_(pointer:coarse)]:h-target");
+    expect(cls).toContain("[@media(hover:none)_and_(pointer:coarse)]:w-target");
+  });
 });

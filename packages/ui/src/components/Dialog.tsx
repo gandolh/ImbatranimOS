@@ -1,6 +1,7 @@
 import { Dialog as BaseDialog } from "@base-ui/react/dialog";
 import { isValidElement, useRef, type ReactNode } from "react";
 import { cn } from "../cn";
+import { ScrollArea } from "./ScrollArea";
 
 export type DialogChangeDetails = BaseDialog.Root.ChangeEventDetails;
 
@@ -59,28 +60,31 @@ export function Dialog({
           className={cn(
             "z-dialog fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2",
             "border-outline-variant bg-surface-container-low rounded-window min-w-[320px] overflow-hidden border",
+            "flex max-h-[calc(100dvh-16px-2*var(--k-dialog-inset,0px))] max-w-[calc(100vw-16px)] flex-col",
             "shadow-(--k-shadow-dialog)",
             "outline-none",
             className,
           )}
         >
           {title && (
-            <div className="border-outline-variant bg-surface-container flex items-center justify-between border-b py-[6px] pr-[6px] pl-[12px]">
+            <div className="border-outline-variant bg-surface-container flex shrink-0 items-center justify-between border-b py-[6px] pr-[6px] pl-[12px]">
               <BaseDialog.Title className="font-ui text-on-surface text-body font-semibold">{title}</BaseDialog.Title>
               <BaseDialog.Close
                 aria-label="Close"
-                className="font-ui text-on-surface-variant hover:bg-error-container hover:text-on-error-container rounded-item text-body focus-visible:ring-primary focus-visible:bg-surface-container-lowest flex h-[24px] w-[24px] cursor-pointer items-center justify-center outline-none focus-visible:ring-2 focus-visible:ring-inset"
+                className="font-ui text-on-surface-variant hover:bg-error-container hover:text-on-error-container rounded-item text-body focus-visible:ring-primary focus-visible:bg-surface-container-lowest [@media(hover:none)_and_(pointer:coarse)]:h-target [@media(hover:none)_and_(pointer:coarse)]:w-target flex h-[24px] w-[24px] cursor-pointer items-center justify-center outline-none focus-visible:ring-2 focus-visible:ring-inset"
               >
                 ×
               </BaseDialog.Close>
             </div>
           )}
-          <div ref={bodyRef} className="font-content text-on-surface text-body p-3">
-            {description && (
-              <BaseDialog.Description className="text-on-surface-variant mb-3">{description}</BaseDialog.Description>
-            )}
-            {children}
-          </div>
+          <ScrollArea className="min-h-0 flex-1">
+            <div ref={bodyRef} data-dialog-body="" className="font-content text-on-surface text-body p-3">
+              {description && (
+                <BaseDialog.Description className="text-on-surface-variant mb-3">{description}</BaseDialog.Description>
+              )}
+              {children}
+            </div>
+          </ScrollArea>
         </BaseDialog.Popup>
       </BaseDialog.Portal>
     </BaseDialog.Root>

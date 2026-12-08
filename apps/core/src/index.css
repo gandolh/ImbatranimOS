@@ -258,6 +258,17 @@ body {
   font-size: 13px;
 }
 
+/* The taskbar's height: the kit's Dialog keeps this much clear above and below, so the taskbar never covers a row. */
+:root {
+  --k-dialog-inset: 44px;
+}
+
+@media (width < 600px) {
+  :root {
+    --k-dialog-inset: 56px;
+  }
+}
+
 @media (pointer: coarse) {
   :root {
     --text-label: 12px;

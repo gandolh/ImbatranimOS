@@ -5,6 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } fr
 import type { AppConfig } from "../../../contract";
 import { useNotificationStore } from "../../store/notificationStore";
 
+Element.prototype.getAnimations ??= () => [];
+
 const ctl = vi.hoisted(() => ({
   apps: [] as AppConfig[],
   files: {} as Record<string, string | null>,

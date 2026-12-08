@@ -63,3 +63,19 @@ None of them is open.
 
 - Asked 2026-12-02 (owner): "take a look on responsiveness of the layout so that it can be used on mobile or small
   devices too". The fix is the controller's call from brief 129's walk.
+
+## Outcome (2026-12-08, 1.529.0, commit `532f55e5`)
+
+`FilePicker` reads two media queries: under 600 px it takes the dialog's cap (width `100vw - 16 px`, height `100dvh`
+less the taskbar twice and the title band), the places wrap above the list with the path on its own line, and the name
+field and Save sit at the foot; from 600 px up it keeps 520x340. On a touch-only screen the places, Up, rows, the name
+field, Save, Select this folder and the All files label are 44 px. No kit change.
+
+Tests: three in `filePortal.test.tsx` (phone layout and order, window box from 600 px up, 44 px controls); they failed
+before the build (no picker marker). At 390x844 and 360x640 nothing is off the screen: a Notepad file in
+`Documents/<subfolder>` opened and a new file saved into Pictures by touch, and the same at 768x1024 and 1280x800.
+The walk's probe lists no small target but the 13 px checkbox box (its label is 44 px). Shots (run folder
+`os-briefs-2026-12-08/133/`): `before/` and `after/` hold `file-save` and `file-open` at 1280x800 and 390x844 in
+Apricot light and dark (and 360x640, 768x1024); `flow/` holds Notepad's Open in a subfolder and Save into Pictures at
+each size. At 768x1024 the 340 px box shows about four 44 px rows and scrolls; the brief keeps the box.
+

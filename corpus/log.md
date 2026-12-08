@@ -6765,3 +6765,10 @@ touch-only screen. The shortcuts overlay, 1883 px tall at 390x844 with its title
 five viewports and scrolls to its last row. The taskbar inset was not in the brief: the taskbar sits above dialogs and
 covered the last row. `SHARED_KIT_VERSION` stays 1. Ready for deploy. See
 [briefs/done/132-a-dialog-never-runs-off-the-screen.md](briefs/done/132-a-dialog-never-runs-off-the-screen.md).
+
+## [2026-12-08] build | Brief 133: the file dialog fits a phone
+The file dialog was a fixed 520x340 box, cut off on both sides at 390 and 360 px with Close and Save out of reach. Under
+600 px it now fills the screen above the taskbar (places wrap above the list, the name field and Save at the foot),
+from 600 px up it keeps its box, and on a touch-only screen its places, Up, rows, name field and Save are 44 px. A
+Notepad Open from a subfolder and a Save into Pictures work by touch at 390x844 and 360x640. No kit change. Ready for
+deploy. See [briefs/done/133-the-file-dialog-fits-a-phone.md](briefs/done/133-the-file-dialog-fits-a-phone.md).

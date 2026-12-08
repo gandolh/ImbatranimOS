@@ -47,8 +47,9 @@ function Row({ item, onOpen }: { item: NotificationItem; onOpen: () => void }) {
         }}
         aria-label="Remove notification"
         className={cn(
-          "text-on-surface-variant hover:bg-surface-container hover:text-on-surface shrink-0 p-1 opacity-0 outline-none group-hover:opacity-100",
+          "text-on-surface-variant hover:bg-surface-container hover:text-on-surface flex shrink-0 items-center justify-center p-1 opacity-0 outline-none group-hover:opacity-100",
           "focus-visible:ring-primary focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-inset",
+          "[@media(hover:none)_and_(pointer:coarse)]:size-target [@media(hover:none)_and_(pointer:coarse)]:opacity-100",
         )}
       >
         <X size={12} strokeWidth={2} />
@@ -57,8 +58,14 @@ function Row({ item, onOpen }: { item: NotificationItem; onOpen: () => void }) {
   );
 }
 
-/** The tray-popover body: history list + Mark all read / Clear all / DnD. */
-export function NotificationPanel({ onClose }: { onClose: () => void }) {
+const TOUCH_BUTTON =
+  "[@media(hover:none)_and_(pointer:coarse)]:size-target flex items-center justify-center text-on-surface-variant hover:bg-surface-container-high focus-visible:ring-primary p-1 outline-none focus-visible:ring-2 focus-visible:ring-inset";
+
+/**
+ * The notification history with Mark all read, Clear all and Do Not Disturb: the tray popover's body, or with
+ * `sheet` the body of the phone's bottom sheet, which has its own title and scrolls on its own.
+ */
+export function NotificationPanel({ onClose, sheet = false }: { onClose: () => void; sheet?: boolean }) {
   const notifications = useNotificationStore((s) => s.notifications);
   const dnd = useNotificationStore((s) => s.dnd);
   const markAllRead = useNotificationStore((s) => s.markAllRead);
@@ -69,10 +76,26 @@ export function NotificationPanel({ onClose }: { onClose: () => void }) {
     markAllRead();
   }, [markAllRead]);
 
+  const rows = notifications.map((item) => (
+    <Row
+      key={item.id}
+      item={item}
+      onOpen={() => {
+        if (!activateNotification(item) && item.appId) openApp(item.appId);
+        onClose();
+      }}
+    />
+  ));
+
   return (
-    <div className="font-ui flex flex-col" style={{ width: 320, maxHeight: 420 }}>
-      <div className="border-outline-variant flex items-center justify-between border-b px-3 py-2">
-        <span className="text-on-surface text-control font-semibold">Notifications</span>
+    <div className={cn("font-ui flex flex-col", !sheet && "max-h-[420px] w-[min(320px,calc(100vw-18px))]")}>
+      <div
+        className={cn(
+          "border-outline-variant flex items-center border-b py-2 [@media(hover:none)_and_(pointer:coarse)]:py-1",
+          sheet ? "justify-end" : "justify-between px-3",
+        )}
+      >
+        {!sheet && <span className="text-on-surface text-control font-semibold">Notifications</span>}
         <div className="flex items-center gap-1">
           <Toggle
             pressed={dnd}
@@ -80,6 +103,7 @@ export function NotificationPanel({ onClose }: { onClose: () => void }) {
             title={dnd ? "Do not disturb is on" : "Do not disturb is off"}
             className={cn(
               "rounded-control text-label flex items-center gap-1 px-1.5 py-1 outline-none",
+              "[@media(hover:none)_and_(pointer:coarse)]:h-target [@media(hover:none)_and_(pointer:coarse)]:px-3",
               "focus-visible:ring-primary focus-visible:ring-2 focus-visible:ring-inset",
               dnd
                 ? "bg-primary-container text-on-primary-container"
@@ -89,18 +113,10 @@ export function NotificationPanel({ onClose }: { onClose: () => void }) {
             <BellOff size={12} strokeWidth={2} />
             DND
           </Toggle>
-          <button
-            onClick={markAllRead}
-            title="Mark all read"
-            className="text-on-surface-variant hover:bg-surface-container-high focus-visible:ring-primary p-1 outline-none focus-visible:ring-2 focus-visible:ring-inset"
-          >
+          <button onClick={markAllRead} title="Mark all read" className={TOUCH_BUTTON}>
             <CheckCheck size={14} strokeWidth={2} />
           </button>
-          <button
-            onClick={clearAll}
-            title="Clear all"
-            className="text-on-surface-variant hover:bg-surface-container-high focus-visible:ring-primary p-1 outline-none focus-visible:ring-2 focus-visible:ring-inset"
-          >
+          <button onClick={clearAll} title="Clear all" className={TOUCH_BUTTON}>
             <Trash2 size={14} strokeWidth={2} />
           </button>
         </div>
@@ -108,19 +124,10 @@ export function NotificationPanel({ onClose }: { onClose: () => void }) {
 
       {notifications.length === 0 ? (
         <div className="text-on-surface-variant text-label px-3 py-8 text-center">No notifications</div>
+      ) : sheet ? (
+        <div>{rows}</div>
       ) : (
-        <ScrollArea className="min-h-0 flex-1">
-          {notifications.map((item) => (
-            <Row
-              key={item.id}
-              item={item}
-              onOpen={() => {
-                if (!activateNotification(item) && item.appId) openApp(item.appId);
-                onClose();
-              }}
-            />
-          ))}
-        </ScrollArea>
+        <ScrollArea className="min-h-0 flex-1">{rows}</ScrollArea>
       )}
     </div>
   );

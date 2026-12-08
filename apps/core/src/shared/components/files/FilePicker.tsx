@@ -1,7 +1,10 @@
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowUp, File as FileIcon, Folder, HardDrive, History } from "lucide-react";
 import { api } from "../../../lib/axios";
+import { PHONE } from "../../../lib/phone";
 import { useRecentFilesQuery } from "../../../lib/recentFiles";
+import { TOUCH_ONLY } from "../../lib/touchOnly";
+import { useMedia } from "../../lib/useMedia";
 import { Button } from "@imbatranim/ui";
 import { Checkbox } from "@imbatranim/ui";
 import { ScrollArea } from "@imbatranim/ui";
@@ -20,24 +23,6 @@ const ROOTS = [
   { id: "home", label: "Home" },
   { id: "notes", label: "Notes" },
 ];
-
-const PHONE = "(max-width: 599px)";
-const TOUCH_ONLY = "(hover: none) and (pointer: coarse)";
-
-const canMatch = () => typeof window !== "undefined" && typeof window.matchMedia === "function";
-
-function useMedia(query: string): boolean {
-  return useSyncExternalStore(
-    (notify) => {
-      if (!canMatch()) return () => {};
-      const list = window.matchMedia(query);
-      list.addEventListener("change", notify);
-      return () => list.removeEventListener("change", notify);
-    },
-    () => canMatch() && window.matchMedia(query).matches,
-    () => false,
-  );
-}
 
 type Start = { root: string; dir: string; entries: PickerEntry[] };
 

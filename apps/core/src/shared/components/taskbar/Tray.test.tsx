@@ -149,6 +149,61 @@ describe("the tray volume", () => {
   });
 });
 
+describe("the notification bell", () => {
+  const realMatchMedia = window.matchMedia;
+  afterEach(() => {
+    window.matchMedia = realMatchMedia;
+  });
+  function screenIs(width: number) {
+    window.matchMedia = ((query: string) => {
+      const max = /max-width:\s*(\d+)px/.exec(query);
+      return {
+        matches: max ? width <= Number(max[1]) : false,
+        media: query,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+      } as unknown as MediaQueryList;
+    }) as typeof window.matchMedia;
+  }
+  const bell = () => {
+    const found = container.querySelector<HTMLButtonElement>('[aria-label="Notifications"]');
+    if (!found) throw new Error("no bell");
+    return found;
+  };
+  const settle = () => act(async () => void (await new Promise((r) => setTimeout(r, 50))));
+
+  it("opens a sheet with a Close button, inside the layer above the taskbar, on a phone", async () => {
+    get.mockResolvedValue({ data: STATS });
+    screenIs(390);
+    await renderTray();
+    await act(async () => bell().click());
+    const sheet = await vi.waitFor(
+      async () => {
+        await settle();
+        const found = document.querySelector('[data-notification-layer] [role="dialog"]');
+        if (!found) throw new Error("no sheet yet");
+        return found;
+      },
+      { timeout: 3000 },
+    );
+    expect(sheet.textContent).toContain("Notifications");
+    expect(sheet.querySelector('button[aria-label="Close"]')).not.toBeNull();
+    expect(bell().getAttribute("aria-expanded")).toBe("true");
+  });
+
+  it("opens a popover named Notifications, with no sheet, from 600 px up", async () => {
+    get.mockResolvedValue({ data: STATS });
+    screenIs(768);
+    await renderTray();
+    await act(async () => bell().click());
+    await settle();
+    expect(document.querySelector("[data-notification-layer]")).toBeNull();
+    const popover = document.querySelector('[role="dialog"][aria-label="Notifications"]');
+    expect(popover).not.toBeNull();
+    expect(popover?.querySelector('button[aria-label="Close"]')).toBeNull();
+  });
+});
+
 describe("readTrayStats", () => {
   it("reads the disk percent apart from CPU and memory", () => {
     expect(readTrayStats({ disk: { percent: 93 } })).toEqual({ load: null, diskPercent: 93 });

@@ -56,7 +56,10 @@ function Toast({ item }: { item: NotificationItem }) {
       <NotificationIcon appId={item.appId} level={item.level} size={16} className="mt-0.5 shrink-0" />
       <div className="min-w-0 flex-1">
         <div
-          className={cn("min-w-0", clickable && "cursor-pointer")}
+          className={cn(
+            "min-w-0",
+            clickable && "[@media(hover:none)_and_(pointer:coarse)]:min-h-target cursor-pointer",
+          )}
           onClick={clickable ? () => activate() : undefined}
           role={clickable ? "button" : undefined}
           tabIndex={clickable ? 0 : undefined}
@@ -86,6 +89,7 @@ function Toast({ item }: { item: NotificationItem }) {
                 }}
                 className={cn(
                   "rounded-control border-outline-variant text-on-surface hover:bg-primary hover:text-on-primary hover:border-primary text-label border px-2 py-0.5 outline-none",
+                  "[@media(hover:none)_and_(pointer:coarse)]:h-target [@media(hover:none)_and_(pointer:coarse)]:px-3",
                   "focus-visible:ring-primary focus-visible:ring-2 focus-visible:ring-inset",
                 )}
               >
@@ -102,8 +106,9 @@ function Toast({ item }: { item: NotificationItem }) {
         }}
         aria-label="Dismiss notification"
         className={cn(
-          "text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface shrink-0 p-1 outline-none",
+          "text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface flex shrink-0 items-center justify-center p-1 outline-none",
           "focus-visible:ring-primary focus-visible:ring-2 focus-visible:ring-inset",
+          "[@media(hover:none)_and_(pointer:coarse)]:size-target",
         )}
       >
         <X size={13} strokeWidth={2} />

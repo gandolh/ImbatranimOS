@@ -246,7 +246,6 @@ body,
   height: 100%;
   margin: 0;
   padding: 0;
-  overflow: hidden;
   background-color: var(--k-surface);
   color: var(--k-on-surface);
   font-family: var(--font-ui);
@@ -254,11 +253,25 @@ body,
   -moz-osx-font-smoothing: grayscale;
 }
 
+/* The page never grows past the screen. On a touch screen Chrome widens its layout viewport to take in a box placed
+   past the edge, and the fixed taskbar stretches with it. `clip` allows no scrolling, not even from script; body is
+   positioned so the popups portalled into it, placed absolutely, are clipped too (html's clip alone lets them through). */
+html,
 body {
+  overflow: clip;
+}
+
+body {
+  position: relative;
   font-size: 13px;
 }
 
-/* The taskbar's height: the kit's Dialog keeps this much clear above and below, so the taskbar never covers a row. */
+#root {
+  overflow: hidden;
+}
+
+/* The taskbar's height: the kit's Dialog keeps this much clear above and below, so the taskbar never covers a row, and
+   the phone's notification sheet rises from there. */
 :root {
   --k-dialog-inset: 44px;
 }

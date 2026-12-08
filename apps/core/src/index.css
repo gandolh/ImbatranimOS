@@ -255,9 +255,11 @@ body,
 
 /* The page never grows past the screen. On a touch screen Chrome widens its layout viewport to take in a box placed
    past the edge, and the fixed taskbar stretches with it. `clip` allows no scrolling, not even from script; body is
-   positioned so the popups portalled into it, placed absolutely, are clipped too (html's clip alone lets them through). */
+   positioned so the popups portalled into it, placed absolutely, are clipped too (html's clip alone lets them through).
+   `hidden` first for a browser without `clip` (Safari before 16). */
 html,
 body {
+  overflow: hidden;
   overflow: clip;
 }
 

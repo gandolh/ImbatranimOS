@@ -6772,3 +6772,13 @@ The file dialog was a fixed 520x340 box, cut off on both sides at 390 and 360 px
 from 600 px up it keeps its box, and on a touch-only screen its places, Up, rows, name field and Save are 44 px. A
 Notepad Open from a subfolder and a Save into Pictures work by touch at 390x844 and 360x640. No kit change. Ready for
 deploy. See [briefs/done/133-the-file-dialog-fits-a-phone.md](briefs/done/133-the-file-dialog-fits-a-phone.md).
+
+## [2026-12-08] build | Brief 134: notifications open on the screen and take a finger
+On a touch screen the notification panel's first open ran off the screen and widened the page (390x844 read 502 px).
+The panel was a lazy part: React showed it at least 300 ms after the popover had placed the empty box, and a preload
+did not change that, so the popover's panel now loads with the Tray. Under 600 px it is the kit's bottom sheet in a
+layer that ends at the taskbar, its drawer code loaded on phones only. html and body clip overflow and body is
+positioned; the clip alone did not stop an absolutely placed popup from widening the page. Remove shows at rest on a
+touch-only screen and the panel's and toasts' controls are 44 px there; the toasts keep their stack. First load grows
+4.7 kB gzip. An e2e spec failed 8 of 9 on the old code and passes. Ready for deploy. See
+[briefs/done/134-notifications-and-toasts-on-a-touch-screen.md](briefs/done/134-notifications-and-toasts-on-a-touch-screen.md).

@@ -6782,3 +6782,14 @@ positioned; the clip alone did not stop an absolutely placed popup from widening
 touch-only screen and the panel's and toasts' controls are 44 px there; the toasts keep their stack. First load grows
 4.7 kB gzip. An e2e spec failed 8 of 9 on the old code and passes. Ready for deploy. See
 [briefs/done/134-notifications-and-toasts-on-a-touch-screen.md](briefs/done/134-notifications-and-toasts-on-a-touch-screen.md).
+
+## [2026-12-08] build | Brief 135: Files on a phone
+At 390 px the File Manager's places pane took 170 px, its list scrolled sideways and cut Modified, the toolbar ran
+past the window at 360, and a row opened only on a double-click, with its verbs on hover. Under 600 px it is one pane
+now: Places opens a bottom sheet with Home, Notes and the folder tree, a row shows the name over its size and date,
+the toolbar keeps Places, Home, New Folder, Upload and Paste, and More holds Trash, Refresh, Show hidden files and the
+view switch. The preview pane stays out of More, since it hides itself under 640 px. The phone's listing scrolls up
+and down only: scrolling both ways, the icons view ran 3 px sideways at 390. On a touch-only screen a tap opens a row
+and a long press selects it and opens its menu; a mouse works as before. Five new tests failed on the old code. Every
+step was walked by touch at 390x844 and 360x640, with the tablet and the mouse unchanged but for the tap. Ready for
+deploy. See [briefs/done/135-files-on-a-phone.md](briefs/done/135-files-on-a-phone.md).

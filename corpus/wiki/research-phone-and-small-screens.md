@@ -184,7 +184,7 @@ step.
 | 1 | [132](../briefs/done/132-a-dialog-never-runs-off-the-screen.md) | S1 |
 | 2 | [133](../briefs/done/133-the-file-dialog-fits-a-phone.md) | S2 |
 | 3 | [134](../briefs/done/134-notifications-and-toasts-on-a-touch-screen.md) | S4 |
-| 4 | [135](../briefs/todo/135-files-on-a-phone.md) | A1 |
+| 4 | [135](../briefs/done/135-files-on-a-phone.md) | A1 |
 | 5 | [136](../briefs/todo/136-the-phone-desktop-never-scrolls-sideways.md) | S3 |
 | 6 | [137](../briefs/todo/137-the-phones-keyboard-resizes-the-desktop.md) | S5 |
 | 7 | [138](../briefs/todo/138-the-terminal-has-extra-keys-on-a-phone.md) | A4 |

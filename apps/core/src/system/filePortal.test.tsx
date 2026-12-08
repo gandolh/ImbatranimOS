@@ -227,3 +227,52 @@ describe("startIn on the folder chooser", () => {
     expect(askedFor()).toEqual(["home::"]);
   });
 });
+
+describe("the dialog on a small screen", () => {
+  const realMatchMedia = window.matchMedia;
+  afterEach(() => {
+    window.matchMedia = realMatchMedia;
+  });
+  function screenIs(width: number, touchOnly: boolean) {
+    window.matchMedia = ((query: string) => {
+      const max = /max-width:\s*(\d+)px/.exec(query);
+      const matches = max ? width <= Number(max[1]) : touchOnly && query.includes("pointer: coarse");
+      return {
+        matches,
+        media: query,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+      } as unknown as MediaQueryList;
+    }) as typeof window.matchMedia;
+  }
+  const picker = () => document.querySelector<HTMLElement>("[data-file-picker]")!;
+
+  it("fills the screen under 600 px, places above the list and the name field at the foot", async () => {
+    screenIs(390, true);
+    await openSave({ suggestedName: "a.txt" });
+    expect(picker().dataset.layout).toBe("phone");
+    const places = [...picker().querySelectorAll("button")].find((b) => b.textContent === "Home")!;
+    const row = [...picker().querySelectorAll("button")].find((b) => b.textContent === "Drawings")!;
+    const field = picker().querySelector("input")!;
+    expect(places.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(row.compareDocumentPosition(field) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("keeps the window box from 600 px up", async () => {
+    screenIs(1280, false);
+    await openSave();
+    expect(picker().dataset.layout).toBe("window");
+    expect(picker().dataset.touch).toBe("false");
+  });
+
+  it("makes the controls 44 px on a touch-only screen", async () => {
+    screenIs(768, true);
+    await openSave({ suggestedName: "a.txt" });
+    expect(picker().dataset.layout).toBe("window");
+    expect(picker().dataset.touch).toBe("true");
+    const sized = [...picker().querySelectorAll<HTMLElement>("button, input")].filter((el) => !el.closest("label"));
+    expect(sized.length).toBeGreaterThan(5);
+    for (const el of sized)
+      expect(el.className, el.textContent || el.getAttribute("aria-label") || "").toContain("h-target");
+  });
+});

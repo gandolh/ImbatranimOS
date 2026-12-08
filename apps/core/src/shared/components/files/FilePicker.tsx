@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { ArrowUp, File as FileIcon, Folder, HardDrive, History } from "lucide-react";
 import { api } from "../../../lib/axios";
 import { useRecentFilesQuery } from "../../../lib/recentFiles";
@@ -20,6 +20,24 @@ const ROOTS = [
   { id: "home", label: "Home" },
   { id: "notes", label: "Notes" },
 ];
+
+const PHONE = "(max-width: 599px)";
+const TOUCH_ONLY = "(hover: none) and (pointer: coarse)";
+
+const canMatch = () => typeof window !== "undefined" && typeof window.matchMedia === "function";
+
+function useMedia(query: string): boolean {
+  return useSyncExternalStore(
+    (notify) => {
+      if (!canMatch()) return () => {};
+      const list = window.matchMedia(query);
+      list.addEventListener("change", notify);
+      return () => list.removeEventListener("change", notify);
+    },
+    () => canMatch() && window.matchMedia(query).matches,
+    () => false,
+  );
+}
 
 type Start = { root: string; dir: string; entries: PickerEntry[] };
 
@@ -92,6 +110,9 @@ export function FilePicker({
     return all.filter((f) => extensions.includes(f.path.split(".").pop()?.toLowerCase() ?? ""));
   }, [recentFiles, extensions, showAll]);
   const { confirm, confirmDialog } = useConfirm();
+  const phone = useMedia(PHONE);
+  const touch = useMedia(TOUCH_ONLY);
+  const tall = touch ? "h-target min-w-target" : "";
 
   const location = `${root}::${dir}`;
   const [loaded, setLoaded] = useState<{
@@ -177,14 +198,29 @@ export function FilePicker({
   }
 
   return (
-    <div className="flex h-[340px] w-[520px] flex-col">
-      <div className="border-outline-variant bg-surface-container-low flex flex-none items-center gap-1 border-b px-2 py-1">
+    <div
+      data-file-picker=""
+      data-layout={phone ? "phone" : "window"}
+      data-touch={touch ? "true" : "false"}
+      className={cn(
+        "flex flex-col",
+        phone
+          ? "h-[calc(100dvh-16px-2*var(--k-dialog-inset,0px)-2px-57px-24px-4px)] w-[calc(100vw-16px-2px-24px)]"
+          : "h-[340px] w-[520px]",
+      )}
+    >
+      <div
+        className={cn(
+          "border-outline-variant bg-surface-container-low flex flex-none items-center gap-1 border-b px-2 py-1",
+          phone && "flex-wrap",
+        )}
+      >
         {ROOTS.map((r) => (
           <Button
             key={r.id}
             size="sm"
             variant={r.id === root && !showRecent ? "selected" : "ghost"}
-            className="h-5 gap-1 px-1.5"
+            className={cn("h-5 gap-1 px-1.5", touch && "h-target")}
             onClick={() => {
               setShowRecent(false);
               setRoot(r.id);
@@ -199,7 +235,7 @@ export function FilePicker({
           <Button
             size="sm"
             variant={showRecent ? "selected" : "ghost"}
-            className="h-5 gap-1 px-1.5"
+            className={cn("h-5 gap-1 px-1.5", touch && "h-target")}
             onClick={() => setShowRecent(true)}
           >
             <History size={11} />
@@ -210,7 +246,7 @@ export function FilePicker({
         <Button
           size="sm"
           variant="ghost"
-          className="h-5 w-5 p-0"
+          className={cn("h-5 w-5 p-0", touch && "h-target w-target")}
           aria-label="Up one folder"
           title="Up one folder"
           disabled={!dir}
@@ -218,7 +254,9 @@ export function FilePicker({
         >
           <ArrowUp size={11} />
         </Button>
-        <span className="font-ui text-on-surface-variant text-label min-w-0 truncate">/{dir}</span>
+        <span className={cn("font-ui text-on-surface-variant text-label min-w-0 truncate", phone && "basis-full")}>
+          /{dir}
+        </span>
       </div>
 
       <div className="min-h-0 flex-1">
@@ -236,6 +274,7 @@ export function FilePicker({
                   type="button"
                   className={cn(
                     "border-outline-variant flex w-full items-center gap-2 border-b px-2 py-1 text-left",
+                    tall,
                     "focus-visible:ring-primary outline-none focus-visible:ring-2 focus-visible:ring-inset",
                     "hover:bg-surface-container-low",
                   )}
@@ -268,6 +307,7 @@ export function FilePicker({
                 disabled={mode === "directory" && e.type === "file"}
                 className={cn(
                   "border-outline-variant flex w-full items-center gap-2 border-b px-2 py-1 text-left",
+                  tall,
                   "focus-visible:ring-primary outline-none focus-visible:ring-2 focus-visible:ring-inset",
                   mode === "directory" && e.type === "file"
                     ? "text-on-surface-variant/50 cursor-default"
@@ -291,11 +331,16 @@ export function FilePicker({
         </ScrollArea>
       </div>
 
-      <div className="border-outline-variant bg-surface-container-low flex flex-none items-center gap-2 border-t px-2 py-1">
+      <div
+        className={cn(
+          "border-outline-variant bg-surface-container-low flex flex-none items-center gap-2 border-t px-2 py-1",
+          phone && "flex-wrap",
+        )}
+      >
         {extensions && extensions.length > 0 && mode !== "directory" && (
           <Checkbox
             label="All files"
-            labelClassName="font-ui text-on-surface-variant gap-1 text-label"
+            labelClassName={cn("font-ui text-on-surface-variant gap-1 text-label", touch && "h-target")}
             checked={showAll}
             onCheckedChange={setShowAll}
           />
@@ -307,20 +352,30 @@ export function FilePicker({
         )}
         <div className="flex-1" />
         {mode === "directory" && (
-          <Button size="sm" variant="primary" onClick={() => onPick({ root, path: dir })}>
+          <Button size="sm" variant="primary" className={tall} onClick={() => onPick({ root, path: dir })}>
             Select this folder
           </Button>
         )}
         {mode === "save" && (
           <>
             <input
-              className="rounded-control border-outline-variant bg-surface-container-lowest font-ui text-on-surface focus-visible:ring-primary text-control min-w-0 flex-1 border px-1.5 py-0.5 outline-none focus-visible:ring-2 focus-visible:ring-inset"
+              className={cn(
+                "rounded-control border-outline-variant bg-surface-container-lowest font-ui text-on-surface focus-visible:ring-primary text-control min-w-0 flex-1 border px-1.5 py-0.5 outline-none focus-visible:ring-2 focus-visible:ring-inset",
+                tall,
+                phone && "min-w-40",
+              )}
               value={name}
               placeholder="File name"
               aria-label="File name"
               onChange={(ev) => setName(ev.target.value)}
             />
-            <Button size="sm" variant="primary" disabled={!name.trim()} onClick={() => void handleSave()}>
+            <Button
+              size="sm"
+              variant="primary"
+              className={tall}
+              disabled={!name.trim()}
+              onClick={() => void handleSave()}
+            >
               Save
             </Button>
           </>

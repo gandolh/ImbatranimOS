@@ -6757,3 +6757,11 @@ Settings' install notes lose their left stripe and twelve add-on labels their tr
 start-up screen says `Checking your session.` Curly quotes, the empty-cell dash and the tracked heads stay.
 [Brief 153](briefs/todo/153-the-add-ons-text-reaches-11-px.md) is filed for the add-ons' 9 and 10 px text. Ready for
 deploy. See [briefs/done/152-unslop-the-ui-text-and-look.md](briefs/done/152-unslop-the-ui-text-and-look.md).
+
+## [2026-12-08] build | Brief 132: a dialog never runs off the screen
+The kit's `Dialog` is capped to the screen (`100dvh` and `100vw` less 16 px, and the taskbar's height twice through
+`--k-dialog-inset`), its body scrolls in a `ScrollArea` under a title band that stays, and Close is 44 px on a
+touch-only screen. The shortcuts overlay, 1883 px tall at 390x844 with its title and Close off the screen, now fits at
+five viewports and scrolls to its last row. The taskbar inset was not in the brief: the taskbar sits above dialogs and
+covered the last row. `SHARED_KIT_VERSION` stays 1. Ready for deploy. See
+[briefs/done/132-a-dialog-never-runs-off-the-screen.md](briefs/done/132-a-dialog-never-runs-off-the-screen.md).

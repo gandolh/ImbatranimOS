@@ -181,7 +181,7 @@ step.
 
 | Rank | Brief | Fix |
 | --- | --- | --- |
-| 1 | [132](../briefs/todo/132-a-dialog-never-runs-off-the-screen.md) | S1 |
+| 1 | [132](../briefs/done/132-a-dialog-never-runs-off-the-screen.md) | S1 |
 | 2 | [133](../briefs/todo/133-the-file-dialog-fits-a-phone.md) | S2 |
 | 3 | [134](../briefs/todo/134-notifications-and-toasts-on-a-touch-screen.md) | S4 |
 | 4 | [135](../briefs/todo/135-files-on-a-phone.md) | A1 |

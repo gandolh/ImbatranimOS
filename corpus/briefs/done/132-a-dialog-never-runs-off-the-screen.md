@@ -70,3 +70,24 @@ None of them is open.
 
 - Asked 2026-12-02 (owner): "take a look on responsiveness of the layout so that it can be used on mobile or small
   devices too". The fix is the controller's call from brief 129's walk.
+
+## Outcome (2026-12-08, 1.527.0, commit `2852eaf4`)
+
+The kit's `Dialog` popup is now a flex column capped at `100dvh - 16px` high and `100vw - 16px` wide; the title band
+stays (`shrink-0`) and the body sits in the kit's `ScrollArea`. Close is 44 px under `(hover: none) and (pointer:
+coarse)` and 24 px elsewhere. `SHARED_KIT_VERSION` stays 1: imbatranim-apps syncs the kit to `2852eaf4`.
+
+One call the brief did not make: the taskbar (z 9000) sits above a dialog (z 1001), so a popup capped only by the
+screen still ran 36 to 48 px under it and hid the last row's lower part. The cap also subtracts twice a CSS variable,
+`--k-dialog-inset` (default 0, so a kit app without a taskbar is unchanged); core's `index.css` sets it to the
+taskbar's 44 px, 56 px under 600 px. A dialog that already fits is not moved. No prop was added.
+
+Walked in the dev container with the shortcuts overlay (Apricot dark): at 390x844, 360x640, 768x1024, 1024x600 and
+1280x720 the title band and Close are on screen, the list scrolls to its last row, which ends above the taskbar. Close
+measured 44 px on the phone and tablet contexts and 24 px on the laptops. Calendar's New event and File Manager's New
+folder look as before at 1280x800 and 390x844. Shots: `os-briefs-2026-12-08/132/before/` and `.../132/after/`
+(`shortcuts__1280x800__apricot-light.png`, `shortcuts__390x844__apricot-dark.png`, and the two dialogs); the
+scrolled-to-the-end ones are in `.../132/end/`.
+
+Core's `Desktop.test.tsx` gained the `getAnimations` stub the other jsdom tests use: the dialog's scroll area calls it.
+Not fixed: at 320 px the shortcuts overlay's first row still squeezes its text beside two long key badges.

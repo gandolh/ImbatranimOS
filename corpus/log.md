@@ -6858,5 +6858,5 @@ kit `Tooltip` opens on keyboard focus only while no touch or pen is in play, so 
 its title band. System Monitor's End, Calendar's footer, Paint's tool column and Calculator's memory row make room. Nine
 of ten new tests failed on the old code, then passed. Walked all 17 apps at 390x844 and 768x1024 by touch and 1280x800
 with a mouse; kit `Input`, `Select`, `Checkbox` and Settings' radio cards stay under 44 px, asked on the board. Shots:
-os-briefs-2026-12-08/142/before, after2 and final. Owner steps: `server`, then kit:sync to 01d12239. See
+os-briefs-2026-12-08/142/before, final-acc and final. Owner steps: `server`, then kit:sync to 01d12239. See
 [briefs/done/142-kit-controls-take-touch-sizes.md](briefs/done/142-kit-controls-take-touch-sizes.md).

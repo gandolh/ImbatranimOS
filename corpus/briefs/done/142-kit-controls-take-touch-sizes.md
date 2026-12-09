@@ -106,14 +106,16 @@ Walk:
   measured is at least 44 px; icon buttons are 44x44.
 - Touch: no new clipped, sideways-scrolling or out-of-reach control. Paint tapped (Brush, New canvas, Pencil, and three
   dialogs closed) shows no tooltip at either size or look.
-- 1280x800: every control's box, relative to its window, and every window's size are as before.
+- 1280x800: every control's box, relative to its window, and every window's size are as before (all 17 apps in
+  `142/after/`, the three below again on the final code). Paint's hidden 1x1 radio inputs report a different offset
+  on every run, before and after alike.
 
 Shots, read:
 - Before: `os-briefs-2026-12-08/142/before/` (1280x800 Apricot light, 390x844 and 768x1024 touch) and
   `142/before-dark/` (390x844 Apricot dark); Paint's open-time tooltip in `142/before-tip/`.
-- After: `142/after2/` (1280x800 Apricot light) and `142/after2-dark/` (390x844 Apricot dark) for Calculator, System
-  Monitor's Processes and Calendar; `142/final/` (all 17 apps, 390x844 and 768x1024 Apricot light) and
-  `142/final-classic/` (390x844 Classic dark) on the final code.
+- After, on the final code: `142/final-acc/` (1280x800 Apricot light) and `142/final-acc-dark/` (390x844 Apricot
+  dark) for Calculator, System Monitor's Processes and Calendar; `142/final/` (all 17 apps, 390x844 and 768x1024
+  Apricot light) and `142/final-classic/` (390x844 Classic dark).
 
 Left under 44 px on touch, so the first Acceptance line is met for `Button`, `Toggle` and `Tab` only:
 - Kit `Input` fields: 23 to 29 px. Kit `Select` triggers: 32 px. Kit `Checkbox`: 13 px. Settings' radio cards: 40 px.

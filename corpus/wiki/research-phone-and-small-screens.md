@@ -188,7 +188,7 @@ step.
 | 5 | [136](../briefs/done/136-the-phone-desktop-never-scrolls-sideways.md) | S3 |
 | 6 | [137](../briefs/done/137-the-phones-keyboard-resizes-the-desktop.md) | S5 |
 | 7 | [138](../briefs/done/138-the-terminal-has-extra-keys-on-a-phone.md) | A4 |
-| 8 | [139](../briefs/todo/139-sticky-notes-stay-reachable-on-a-small-screen.md) | S8, Sticky Notes' row |
+| 8 | [139](../briefs/done/139-sticky-notes-stay-reachable-on-a-small-screen.md) | S8, Sticky Notes' row |
 | 9 | [140](../briefs/todo/140-paint-fits-a-phone.md) | A3 |
 | 10 | [141](../briefs/todo/141-a-touch-tablet-takes-the-touch-sizes.md) | S6 |
 | 11 | [142](../briefs/todo/142-kit-controls-take-touch-sizes.md) | A5 |

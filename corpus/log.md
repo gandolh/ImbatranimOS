@@ -6833,3 +6833,11 @@ a trashed dotfile's id starts with a dot, which vps-deploy brief 55's Caddyfile 
 routes with the id in a JSON body (`files/trash/restore`, `files/trash/remove`), the old routes are gone and the File
 Manager follows. The new spec failed on the old code, then passed; walked in the dev container. Owner step: `server`
 before or with 55's Caddyfile. See [briefs/done/154-a-trashed-dotfile-can-be-restored-and-deleted-behind-the-dot-path-deny.md](briefs/done/154-a-trashed-dotfile-can-be-restored-and-deleted-behind-the-dot-path-deny.md).
+
+## [2026-12-09] brief 139 | Sticky notes stay reachable on a small screen
+
+1.548.0 to 1.549.0, local commits, ready for deploy. A note stored at x 900 was drawn there at every width, off the
+screen at 1024 and below. It is now drawn through `fitToDesktop` (whole inside the desktop, the stored place kept), and
+on a touch-only screen its header buttons and the Sticky Notes list's controls are 44 px, the list's shown at rest.
+The new geometry cases failed first; walked in the dev container at four sizes. Owner step: `server`. See
+[briefs/done/139-sticky-notes-stay-reachable-on-a-small-screen.md](briefs/done/139-sticky-notes-stay-reachable-on-a-small-screen.md).

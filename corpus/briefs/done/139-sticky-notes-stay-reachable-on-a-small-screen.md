@@ -62,3 +62,14 @@ None of them is open.
 
 - Asked 2026-12-02 (owner): "take a look on responsiveness of the layout so that it can be used on mobile or small
   devices too". The fix is the controller's call from brief 129's walk.
+
+## Outcome (2026-12-09, 1.548.0 to 1.549.0, ready for deploy)
+
+`noteGeometry.ts` got `fitToDesktop`: a note is drawn whole inside the desktop it is shown on (narrowed to the desktop
+if wider, x and y pulled in), and the stored place is never changed, so it is back at x 900 when the screen is wide
+again. On a touch-only screen the note's header and its three buttons are 44 px and the list's put-on and delete
+buttons are 44 px and shown at rest (the kit `Button` size sm did not grow on its own: 27x21 before). The new
+`noteGeometry.test.ts` cases failed on a stub, then passed. Walked at 1280x800, 1024x600, 768x1024 and 390x844 in
+Apricot light and dark: before, the note sat at x 900 at every width; after, it is at 900, 804, 548 and 170 and whole.
+Shots: `os-briefs-2026-12-08/139/before/` and `os-briefs-2026-12-08/139/after/` (desk__ and list__ per width and look).
+Owner step: `node cli.ts imbatranim-os server` from vps-deploy.

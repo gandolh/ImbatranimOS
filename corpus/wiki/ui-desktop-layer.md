@@ -21,7 +21,7 @@ first rule below. The sticky-notes work (2026-08-05) is the worked example.
       Verify that by resolving a point inside an open window with `elementFromPoint`, not by eyeballing it.
 48. **A desktop object needs a way back.** Anything the user can drag must be clamped inside the desktop on commit (`sticky-notes/src/noteGeometry.ts`, which keeps the clamp
     pure and tested because a note dropped off the edge cannot be recovered by any gesture) — a note dropped past the edge is
-    unreachable after a reload — and must be removable from the desktop without being destroyed. Keep the two verbs distinct and label them so: "take off the desktop (the note
+    unreachable after a reload — and is drawn through `fitToDesktop`, so a smaller screen shows it whole while the stored place is kept (2026-12-09) — and must be removable from the desktop without being destroyed. Keep the two verbs distinct and label them so: "take off the desktop (the note
     is kept)" vs. "delete". Persist a drag or resize **once on release**, never per pointer move, and use `setPointerCapture` so a fast gesture off the element does not drop
     (`sticky-notes/src/usePointerDrag.ts`).
 

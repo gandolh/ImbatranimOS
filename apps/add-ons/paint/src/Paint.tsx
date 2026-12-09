@@ -635,7 +635,7 @@ export function Paint({ windowId: _windowId }: { windowId: string }) {
               clearOverlay();
             }
           }}
-          className="border-outline-variant bg-surface-container-low flex w-9 flex-none flex-col items-center gap-0.5 border-r py-1"
+          className="border-outline-variant bg-surface-container-low flex w-9 flex-none flex-col items-center gap-0.5 border-r py-1 [@media(hover:none)_and_(pointer:coarse)]:w-auto"
         >
           {TOOLS.map((t) => {
             const Icon = t.icon;

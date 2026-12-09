@@ -28,7 +28,8 @@ export function CalcToolbar({
 }) {
   const key =
     "font-ui rounded-control border-outline-variant text-on-surface hover:bg-surface-container-high " +
-    "h-6 border px-1.5 text-tiny font-semibold disabled:opacity-40 outline-none focus-visible:ring-primary focus-visible:ring-2 focus-visible:ring-inset";
+    "h-6 border px-1.5 text-tiny font-semibold disabled:opacity-40 outline-none focus-visible:ring-primary focus-visible:ring-2 focus-visible:ring-inset " +
+    "[@media(hover:none)_and_(pointer:coarse)]:min-h-target [@media(hover:none)_and_(pointer:coarse)]:min-w-target [@media(hover:none)_and_(pointer:coarse)]:[&>svg:only-child]:mx-auto";
 
   return (
     <div className="border-outline-variant bg-surface-container-low flex flex-none items-center gap-1 border-b px-2 py-1">

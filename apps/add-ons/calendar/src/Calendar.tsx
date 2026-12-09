@@ -332,8 +332,8 @@ export function Calendar({ windowId: _windowId }: { windowId: string }) {
         )}
       </div>
 
-      <div className="border-outline-variant bg-surface-container-low text-on-surface-variant text-tiny flex h-6 shrink-0 items-center gap-1.5 border-t px-2">
-        <Info size={11} />
+      <div className="border-outline-variant bg-surface-container-low text-on-surface-variant text-tiny flex min-h-6 shrink-0 items-center gap-1.5 border-t px-2 py-0.5">
+        <Info size={11} className="shrink-0" />
         Reminders fire while the desktop is open, and this window can be closed. Events are saved on this machine.
       </div>
 

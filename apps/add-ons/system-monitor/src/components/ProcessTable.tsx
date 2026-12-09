@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from "react";
 import { Search, XCircle } from "lucide-react";
-import { useConfirm, useSystem, useVirtualList } from "@imbatranim/ui";
+import { Button, useConfirm, useSystem, useVirtualList } from "@imbatranim/ui";
 import type { ProcessInfo } from "../api/systemApi";
 import { useKillProcessMutation } from "../queries/systemQueries";
 import { matchesFilter } from "../lib/history";
@@ -146,11 +146,13 @@ export function ProcessTable({ processes, serverPid }: { processes: ProcessInfo[
                   </div>
                   <div className="px-2 py-0.5 text-right">{p.cpuPercent === null ? "—" : p.cpuPercent.toFixed(1)}</div>
                   <div className="px-2 py-0.5 text-right">{p.memPercent.toFixed(1)}</div>
-                  <div className="px-2 py-0.5 text-right">
-                    <button
+                  <div className="px-2 py-0.5 text-right [@media(hover:none)_and_(pointer:coarse)]:px-0">
+                    <Button
+                      size="sm"
+                      variant="ghost"
                       onClick={() => void handleKill(p)}
                       disabled={killMutation.isPending && killMutation.variables?.pid === p.pid}
-                      className="text-on-surface-variant hover:text-error focus-visible:ring-primary transition-colors outline-none focus-visible:ring-2 focus-visible:ring-inset disabled:opacity-40"
+                      className="text-on-surface-variant hover:text-error h-4 w-4 border-0 p-0 disabled:opacity-40"
                       aria-label={`End ${p.name}, pid ${p.pid}`}
                       title={
                         isSelf
@@ -159,7 +161,7 @@ export function ProcessTable({ processes, serverPid }: { processes: ProcessInfo[
                       }
                     >
                       <XCircle size={13} />
-                    </button>
+                    </Button>
                   </div>
                 </div>
               );

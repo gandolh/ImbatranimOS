@@ -65,3 +65,18 @@ None of them is open.
 
 - Asked 2026-12-02 (owner): "take a look on responsiveness of the layout so that it can be used on mobile or small
   devices too". The fix is the controller's call from brief 129's walk.
+
+## Outcome (2026-12-09, 1.551.0, ready for deploy)
+
+A `touch:` variant in core's `index.css` (`@media (hover: none) and (pointer: coarse)`), declared before `phone:` so the
+phone's own sizes still win under 600 px. On a touch-only screen of any width: the taskbar is 56 px (`taskbarHeight()`
+and `--k-dialog-inset` follow, and Start rises above it), Start, Search and the task buttons are 48 px high, Search and
+the tray's volume and bell 44 px wide, the four workspace pips 44 px, the title band 48 px with 44 px buttons, Start's
+search and its Cover screen and Log off buttons 48 px, Clear recent 44 px, and the kit's menu rows have a 44 px floor
+(`[@media(hover:none)_and_(pointer:coarse)]:min-h-target`). The new tests (taskbar, title band, menu row classes and
+`taskbarHeight()` on a touch-only screen) failed on the old code, then passed. Walked in the dev container: at 768x1024
+and 1024x768 every measured taskbar, title-band, Start and menu-row target is at least 44 px (before: 32, 24, 28, 40,
+34, 27); at 1280x800 with a mouse and at 390x844 every size is identical to before. Shots:
+`os-briefs-2026-12-08/141/before/` and `os-briefs-2026-12-08/141/after/` (desk__, start__ and menu__ per viewport).
+Brief 142 builds on the variant: use `touch:` in core CSS and the media query string in kit code.
+Owner step: `node cli.ts imbatranim-os server` from vps-deploy.

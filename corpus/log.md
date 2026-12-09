@@ -6841,3 +6841,11 @@ screen at 1024 and below. It is now drawn through `fitToDesktop` (whole inside t
 on a touch-only screen its header buttons and the Sticky Notes list's controls are 44 px, the list's shown at rest.
 The new geometry cases failed first; walked in the dev container at four sizes. Owner step: `server`. See
 [briefs/done/139-sticky-notes-stay-reachable-on-a-small-screen.md](briefs/done/139-sticky-notes-stay-reachable-on-a-small-screen.md).
+
+## [2026-12-09] brief 141 | A touch tablet takes the touch sizes the phone has
+
+1.551.0, local commit, ready for deploy. A touch tablet kept mouse sizes (taskbar buttons 32 px, pips 24, title-band
+buttons 32x28, menu rows 27). A `touch:` variant (hover none, pointer coarse) in core's `index.css` now gives the
+taskbar, pips, title band, Start's search and foot buttons and the kit's menu rows 44 px or more at any width; a mouse
+screen and the phone layout are unchanged. New tests failed first; walked at 768x1024, 1024x768, 1280x800 and 390x844.
+Owner step: `server`. See [briefs/done/141-a-touch-tablet-takes-the-touch-sizes.md](briefs/done/141-a-touch-tablet-takes-the-touch-sizes.md).

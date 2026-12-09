@@ -21,3 +21,15 @@ export function clampNote(box: NoteBox, bounds: Bounds): NoteBox {
     y: Math.round(Math.max(0, Math.min(bounds.height - HEADER_H, box.y))),
   };
 }
+
+/** The box a stored note is drawn with: whole inside the desktop it is shown on. The stored place is not changed. */
+export function fitToDesktop(box: NoteBox, bounds: Bounds): NoteBox {
+  const w = Math.min(box.w, bounds.width);
+  const h = Math.min(box.h, bounds.height);
+  return {
+    w,
+    h,
+    x: Math.max(0, Math.min(bounds.width - w, box.x)),
+    y: Math.max(0, Math.min(bounds.height - h, box.y)),
+  };
+}

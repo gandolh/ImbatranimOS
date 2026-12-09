@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { GripHorizontal, Palette, Trash2, X } from "lucide-react";
 import { Toggle, cn } from "@imbatranim/ui";
 import { COLOR_OPTIONS, COLOR_SWATCH, noteColorClass } from "./noteStyle";
-import { clampNote } from "./noteGeometry";
+import { clampNote, fitToDesktop } from "./noteGeometry";
 import { usePointerDrag } from "./usePointerDrag";
 import type { NoteColor, StickyNote, StickyNotePatch } from "./types";
 
@@ -82,7 +82,7 @@ export function DesktopNote({ note, bounds, onPatch, onDelete }: DesktopNoteProp
     [],
   );
 
-  const box = preview ?? { x: note.x, y: note.y, w: note.width, h: note.height };
+  const box = preview ?? fitToDesktop({ x: note.x, y: note.y, w: note.width, h: note.height }, bounds);
   const busy = move.dragging || resize.dragging;
 
   return (
@@ -97,7 +97,7 @@ export function DesktopNote({ note, bounds, onPatch, onDelete }: DesktopNoteProp
       <div
         {...move.handlers}
         className={cn(
-          "border-outline-variant/50 flex h-6 shrink-0 items-center gap-1 border-b px-1",
+          "border-outline-variant/50 [@media(hover:none)_and_(pointer:coarse)]:h-target flex h-6 shrink-0 items-center gap-1 border-b px-1",
           move.dragging ? "cursor-grabbing" : "cursor-grab",
         )}
       >
@@ -109,7 +109,7 @@ export function DesktopNote({ note, bounds, onPatch, onDelete }: DesktopNoteProp
           onPressedChange={setPaletteOpen}
           aria-label="Change colour"
           title="Change colour"
-          className="text-on-surface-variant hover:text-on-surface focus-visible:ring-primary shrink-0 p-0.5 focus-visible:ring-2 focus-visible:ring-inset"
+          className="text-on-surface-variant hover:text-on-surface focus-visible:ring-primary [@media(hover:none)_and_(pointer:coarse)]:size-target flex shrink-0 items-center justify-center p-0.5 focus-visible:ring-2 focus-visible:ring-inset [@media(hover:none)_and_(pointer:coarse)]:p-0"
         >
           <Palette size={11} />
         </Toggle>
@@ -119,7 +119,7 @@ export function DesktopNote({ note, bounds, onPatch, onDelete }: DesktopNoteProp
           onClick={() => onPatch(note.id, { onDesktop: false })}
           aria-label="Take off the desktop"
           title="Take off the desktop (the note is kept)"
-          className="text-on-surface-variant hover:text-on-surface focus-visible:ring-primary shrink-0 p-0.5 outline-none focus-visible:ring-2 focus-visible:ring-inset"
+          className="text-on-surface-variant hover:text-on-surface focus-visible:ring-primary [@media(hover:none)_and_(pointer:coarse)]:size-target flex shrink-0 items-center justify-center p-0.5 outline-none focus-visible:ring-2 focus-visible:ring-inset [@media(hover:none)_and_(pointer:coarse)]:p-0"
         >
           <X size={11} />
         </button>
@@ -129,7 +129,7 @@ export function DesktopNote({ note, bounds, onPatch, onDelete }: DesktopNoteProp
           onClick={() => onDelete(note)}
           aria-label="Delete note"
           title="Delete note"
-          className="text-on-surface-variant hover:text-error focus-visible:ring-primary shrink-0 p-0.5 outline-none focus-visible:ring-2 focus-visible:ring-inset"
+          className="text-on-surface-variant hover:text-error focus-visible:ring-primary [@media(hover:none)_and_(pointer:coarse)]:size-target flex shrink-0 items-center justify-center p-0.5 outline-none focus-visible:ring-2 focus-visible:ring-inset [@media(hover:none)_and_(pointer:coarse)]:p-0"
         >
           <Trash2 size={11} />
         </button>

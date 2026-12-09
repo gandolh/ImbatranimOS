@@ -64,12 +64,12 @@ export async function listTrash(http: SystemHttp): Promise<TrashEntry[]> {
 }
 
 export async function restoreFromTrash(http: SystemHttp, id: string): Promise<{ path: string }> {
-  const res = await http.post<{ path: string }>(`/files/trash/${encodeURIComponent(id)}/restore`);
+  const res = await http.post<{ path: string }>("/files/trash/restore", { id });
   return res.data;
 }
 
 export async function deleteFromTrash(http: SystemHttp, id: string): Promise<void> {
-  await http.delete(`/files/trash/${encodeURIComponent(id)}`);
+  await http.post("/files/trash/remove", { id });
 }
 
 export async function emptyTrash(http: SystemHttp): Promise<{ removed: number }> {

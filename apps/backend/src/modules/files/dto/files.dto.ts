@@ -124,3 +124,10 @@ export class CopyDto {
   @IsNotEmpty()
   to: string;
 }
+
+/** Body of POST /files/trash/restore and /files/trash/remove: the id of one trash entry. */
+export class TrashIdDto {
+  @IsString()
+  @IsNotEmpty()
+  id: string;
+}

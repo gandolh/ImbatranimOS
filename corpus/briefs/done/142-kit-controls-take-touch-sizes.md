@@ -71,3 +71,56 @@ None of them is open.
 
 - Asked 2026-12-02 (owner): "take a look on responsiveness of the layout so that it can be used on mobile or small
   devices too". The fix is the controller's call from brief 129's walk.
+
+## Outcome (2026-12-09, 1.552.0 to 1.553.0, ready for deploy)
+
+On a touch-only screen (`(hover: none) and (pointer: coarse)`, spelled inline in kit code) the kit's `Button`, `Toggle`
+and `Tab` are at least 44 px tall. An icon-only `Button` (one element child) and a `Toggle` that draws itself are 44 px
+wide too, with the icon centred, so an app's `h-5 w-5` still grows. Two exceptions keep a row's own widths: an icon key
+that sets its own `min-w-*` (Terminal's equal-width extra keys) and a `Toggle` drawn as a kit `Button`, which takes the
+Button's rule. A coarse pointer raises `text-nano`, `-micro` and `-tiny` to 12 px in core's `index.css`, beside label,
+control and body.
+
+The kit `Tooltip` opens on keyboard focus only while no touch is in play. A touch or pen press, or a touch-only screen
+before any key, keeps the focus a tap gives, or a closing dialog or a just-opened window hands over, from opening a
+tooltip. Tab, or any key outside a text field, counts as the keyboard again. On today's code Paint opened at 390x844
+with its "New canvas" tooltip over the title band; it no longer does.
+
+What the rule broke, mended:
+- System Monitor's End is a kit icon button, 44x44 on touch, and keeps its 13 px box with a mouse.
+- Calendar's footer note wraps whole.
+- Paint's tool column widens to the 44 px tools on touch.
+- Calculator's memory row (MC, MR, M+, M−, Tape, Copy) is 44 px on touch, as brief 146 expects.
+- System Log, Diff and Paint already wrap their toolbars; Browser's fits.
+
+`SHARED_KIT_VERSION` stays 1, since no prop changed. imbatranim-apps syncs the kit to `01d12239`.
+
+Tests: Button, Toggle and Tab touch floors (class tests, as brief 141's) and three Tooltip cases. Nine of the ten new
+tests failed on the old code, then passed. The tenth (a tapped trigger) passes on both, since Chrome and jsdom give a
+tapped button no focus ring.
+
+Walk:
+- Where: the dev container, the 17 apps' main screens (System Monitor on Processes).
+- Sizes: 390x844 and 768x1024 by touch in Apricot light, 390x844 by touch in Classic dark, 1280x800 with a mouse.
+- Touch, every app: no text under 12 px (before, 8 to 10 px in nine apps). Every kit `Button`, `Toggle` and `Tab`
+  measured is at least 44 px; icon buttons are 44x44.
+- Touch: no new clipped, sideways-scrolling or out-of-reach control. Paint tapped (Brush, New canvas, Pencil, and three
+  dialogs closed) shows no tooltip at either size or look.
+- 1280x800: every control's box, relative to its window, and every window's size are as before.
+
+Shots, read:
+- Before: `os-briefs-2026-12-08/142/before/` (1280x800 Apricot light, 390x844 and 768x1024 touch) and
+  `142/before-dark/` (390x844 Apricot dark); Paint's open-time tooltip in `142/before-tip/`.
+- After: `142/after2/` (1280x800 Apricot light) and `142/after2-dark/` (390x844 Apricot dark) for Calculator, System
+  Monitor's Processes and Calendar; `142/final/` (all 17 apps, 390x844 and 768x1024 Apricot light) and
+  `142/final-classic/` (390x844 Classic dark) on the final code.
+
+Left under 44 px on touch, so the first Acceptance line is met for `Button`, `Toggle` and `Tab` only:
+- Kit `Input` fields: 23 to 29 px. Kit `Select` triggers: 32 px. Kit `Checkbox`: 13 px. Settings' radio cards: 40 px.
+- Hand-rolled controls: Calendar's Month, Week and Agenda; System Monitor's tabs and filter; the Code Editor's File,
+  Edit and View; Snipping Tool's rows (35 px); System Log's rows (39 px); Notepad's "or start a new file" link.
+- Paint's swatches belong to brief 140. Files' tree and headers belong to brief 135. Terminal's extra keys (41x44)
+  are unchanged.
+
+Owner steps: `node cli.ts imbatranim-os server` from vps-deploy, then in imbatranim-apps `npm run kit:sync --
+<the imbatranimOS checkout> 01d12239`.

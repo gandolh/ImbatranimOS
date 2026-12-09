@@ -6849,3 +6849,14 @@ buttons 32x28, menu rows 27). A `touch:` variant (hover none, pointer coarse) in
 taskbar, pips, title band, Start's search and foot buttons and the kit's menu rows 44 px or more at any width; a mouse
 screen and the phone layout are unchanged. New tests failed first; walked at 768x1024, 1024x768, 1280x800 and 390x844.
 Owner step: `server`. See [briefs/done/141-a-touch-tablet-takes-the-touch-sizes.md](briefs/done/141-a-touch-tablet-takes-the-touch-sizes.md).
+
+## [2026-12-09] brief 142 | The kit's controls and type grow on a touch screen, and a tap opens no tooltip
+
+1.552.0 to 1.553.0, local commits, ready for deploy. On a touch-only screen the kit's `Button`, `Toggle` and `Tab` are at
+least 44 px, an icon button 44x44 with its icon centred; a coarse pointer raises nano, micro and tiny text to 12 px; the
+kit `Tooltip` opens on keyboard focus only while no touch or pen is in play, so Paint no longer opens with a tooltip over
+its title band. System Monitor's End, Calendar's footer, Paint's tool column and Calculator's memory row make room. Nine
+of ten new tests failed on the old code, then passed. Walked all 17 apps at 390x844 and 768x1024 by touch and 1280x800
+with a mouse; kit `Input`, `Select`, `Checkbox` and Settings' radio cards stay under 44 px, asked on the board. Shots:
+os-briefs-2026-12-08/142/before, after2 and final. Owner steps: `server`, then kit:sync to 01d12239. See
+[briefs/done/142-kit-controls-take-touch-sizes.md](briefs/done/142-kit-controls-take-touch-sizes.md).

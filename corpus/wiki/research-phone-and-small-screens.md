@@ -191,7 +191,7 @@ step.
 | 8 | [139](../briefs/done/139-sticky-notes-stay-reachable-on-a-small-screen.md) | S8, Sticky Notes' row |
 | 9 | [140](../briefs/todo/140-paint-fits-a-phone.md) | A3 |
 | 10 | [141](../briefs/done/141-a-touch-tablet-takes-the-touch-sizes.md) | S6 |
-| 11 | [142](../briefs/todo/142-kit-controls-take-touch-sizes.md) | A5 |
+| 11 | [142](../briefs/done/142-kit-controls-take-touch-sizes.md) | A5 |
 | 12 | [143](../briefs/todo/143-widgets-on-every-screen.md) | S7 |
 | 13 | [144](../briefs/todo/144-clock-on-a-touch-screen.md) | A6 |
 | 14 | [145](../briefs/todo/145-the-task-strip-keeps-the-current-task-in-view.md) | S9 |

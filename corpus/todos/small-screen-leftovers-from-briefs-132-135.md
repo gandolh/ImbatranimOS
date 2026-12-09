@@ -34,3 +34,12 @@ them into briefs, or fold them into a later brief that already touches the same 
 - **Three copies of the touch-only media query** (`apps/core/src/shared/lib/touchOnly.ts` + `useMedia.ts`,
   `apps/add-ons/file-manager/src/hooks/useMedia.ts`, `apps/add-ons/repl-interpreter/src/hooks/useTouchOnly.ts`); the
   add-on boundary bans importing core's. One kit export could replace them. Seen by brief 138's builder.
+- **The kit's form controls stay under 44 px on touch** (brief 142 covered Button, Toggle and Tab): `Input` 23-29 px,
+  `Select` triggers 32 px, `Checkbox` 13 px, Settings' radio cards 40 px. The controller ruled on 2026-12-09 that they
+  take the same touch floor, through the same inline query in `packages/ui`.
+- **Hand-rolled controls still small on touch** (seen by brief 142's builder): Calendar's Month, Week and Agenda
+  (`Calendar.tsx`, 23 px), System Monitor's tabs (25 px) and its filter (`ProcessTable.tsx`, 16 px), the Code Editor's
+  File, Edit and View (`MenuButton.tsx`, 25 px), Notepad's "start a new file" link (18 px), Snipping Tool's rows
+  (35 px) and System Log's rows (39 px). Terminal's keys stay 41 px wide because `min-w-0 flex-1` skips the icon
+  Button's width floor.
+- **A fourth copy of the touch-only query**, in the kit's `Tooltip.tsx`, joins the three above.

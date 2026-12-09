@@ -8,6 +8,9 @@ import "@xterm/xterm/css/xterm.css";
 import { ChevronDown, ChevronUp, Plug, RotateCw, Search, X } from "lucide-react";
 import { Button, useConfirm, useSystem, useSystemAppearance } from "@imbatranim/ui";
 import { usePtyConnection, type ShellTokenKeep } from "./hooks/usePtyConnection";
+import { useStickyModifiers } from "./hooks/useStickyModifiers";
+import { ExtraKeys } from "./ExtraKeys";
+import { keySequence, type ExtraKey } from "./lib/extraKeys";
 import { startFolderFrom } from "./ptyUrl";
 import { safePaste } from "./lib/paste";
 import { blinkWhileActive } from "./lib/cursorBlink";
@@ -71,6 +74,7 @@ export function Terminal(_props: { windowId: string }) {
   const titleRef = useRef("Terminal");
 
   const { theme, accent } = useSystemAppearance();
+  const { armed, toggle: toggleModifier, release: releaseModifiers, apply: applyModifiers } = useStickyModifiers();
 
   const refit = useCallback((send?: (cols: number, rows: number) => void, t?: XTerm | null) => {
     try {
@@ -224,9 +228,9 @@ export function Terminal(_props: { windowId: string }) {
   useEffect(() => {
     const instance = termRef.current;
     if (!instance) return;
-    const sub = instance.onData(sendInput);
+    const sub = instance.onData((data) => sendInput(applyModifiers(data)));
     return () => sub.dispose();
-  }, [generation, sendInput]);
+  }, [generation, sendInput, applyModifiers]);
 
   useEffect(() => {
     const instance = termRef.current;
@@ -303,6 +307,7 @@ export function Terminal(_props: { windowId: string }) {
     async (text: string) => {
       const instance = termRef.current;
       if (!instance) return;
+      releaseModifiers();
       await safePaste(instance, text, (preview) =>
         confirm({
           title: "Paste into the terminal?",
@@ -320,7 +325,7 @@ export function Terminal(_props: { windowId: string }) {
       );
       instance.focus();
     },
-    [confirm],
+    [confirm, releaseModifiers],
   );
 
   const paste = useCallback(async () => {
@@ -410,6 +415,11 @@ export function Terminal(_props: { windowId: string }) {
       });
     }
   }, [system]);
+
+  const pressKey = useCallback((key: ExtraKey) => {
+    const instance = termRef.current;
+    if (instance) instance.input(keySequence(key, instance.modes.applicationCursorKeysMode));
+  }, []);
 
   const openHere = useCallback(() => {
     const cwd = shellRef.current.cwd;
@@ -682,6 +692,8 @@ export function Terminal(_props: { windowId: string }) {
           </div>
         )}
       </div>
+
+      <ExtraKeys armed={armed} onToggle={toggleModifier} onKey={pressKey} onPaste={() => void paste()} />
 
       <span className="sr-only">
         Font size {fontSize} of {MIN_FONT_SIZE} to {MAX_FONT_SIZE}, default {DEFAULT_FONT_SIZE}

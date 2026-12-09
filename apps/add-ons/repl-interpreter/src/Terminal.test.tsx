@@ -86,8 +86,13 @@ class FakeXTerm {
     );
     host.appendChild(this.textarea);
   }
-  onData() {
-    return { dispose() {} };
+  dataListeners = new Set<(data: string) => void>();
+  onData(listener: (data: string) => void) {
+    this.dataListeners.add(listener);
+    return { dispose: () => this.dataListeners.delete(listener) };
+  }
+  input(data: string) {
+    for (const listener of this.dataListeners) listener(data);
   }
   bellListener: (() => void) | null = null;
   onBell(listener: () => void) {
@@ -217,6 +222,10 @@ beforeEach(async () => {
   container = document.createElement("div");
   document.body.appendChild(container);
   root = createRoot(container);
+  await renderTerminal();
+});
+
+async function renderTerminal() {
   await act(async () => {
     root.render(
       <SystemProvider system={makeSystem()}>
@@ -225,7 +234,7 @@ beforeEach(async () => {
     );
   });
   await settle();
-});
+}
 
 afterEach(() => {
   act(() => root.unmount());
@@ -633,5 +642,110 @@ describe("links in the Terminal", () => {
     } finally {
       window.matchMedia = matchMedia;
     }
+  });
+});
+
+describe("the extra keys", () => {
+  const TOUCH_ONLY = "(hover: none) and (pointer: coarse)";
+  const media = window.matchMedia;
+  const row = () => document.querySelector('[role="group"][aria-label="Extra keys"]');
+  const key = (name: string) => {
+    const found = row()?.querySelector<HTMLButtonElement>(`button[aria-label="${name}"]`);
+    if (!found) throw new Error(`key "${name}" not found`);
+    return found;
+  };
+  const tap = (name: string) => act(async () => key(name).click());
+  const typed = (data: string) => act(() => term().input(data));
+  const sent = () => sendInput.mock.calls.map((c) => c[0] as string);
+
+  it("shows no row with a mouse", async () => {
+    window.matchMedia = ((q: string) => ({
+      matches: q === "(hover: hover)",
+      addEventListener() {},
+      removeEventListener() {},
+    })) as unknown as typeof window.matchMedia;
+    try {
+      await renderTerminal();
+      expect(row()).toBeNull();
+    } finally {
+      window.matchMedia = media;
+    }
+  });
+
+  describe("on a touch-only screen", () => {
+    beforeEach(async () => {
+      window.matchMedia = ((q: string) => ({
+        matches: q === TOUCH_ONLY,
+        addEventListener() {},
+        removeEventListener() {},
+      })) as unknown as typeof window.matchMedia;
+      await renderTerminal();
+    });
+    afterEach(() => {
+      window.matchMedia = media;
+    });
+
+    it("sends each key's bytes through xterm's input, as a keyboard would", async () => {
+      for (const name of ["Esc", "Tab", "Left", "Up", "Down", "Right"]) await tap(name);
+      expect(sent()).toEqual(["\x1b", "\t", "\x1b[D", "\x1b[A", "\x1b[B", "\x1b[C"]);
+    });
+
+    it("sends the application form of an arrow when the program asked for it", async () => {
+      term().modes.applicationCursorKeysMode = true;
+      await tap("Up");
+      expect(sent()).toEqual(["\x1bOA"]);
+    });
+
+    it("arms Ctrl for the next typed key, shows it pressed, then lets go", async () => {
+      await tap("Ctrl");
+      expect(key("Ctrl").getAttribute("aria-pressed")).toBe("true");
+      typed("c");
+      expect(sent()).toEqual(["\x03"]);
+      expect(key("Ctrl").getAttribute("aria-pressed")).toBe("false");
+      typed("c");
+      expect(sent()).toEqual(["\x03", "c"]);
+    });
+
+    it("cancels Ctrl on a second tap", async () => {
+      await tap("Ctrl");
+      await tap("Ctrl");
+      typed("c");
+      expect(sent()).toEqual(["c"]);
+    });
+
+    it("applies Alt to a tapped arrow, and Ctrl with Alt to a typed letter", async () => {
+      await tap("Alt");
+      await tap("Left");
+      await tap("Ctrl");
+      await tap("Alt");
+      typed("x");
+      expect(sent()).toEqual(["\x1b[1;3D", "\x1b\x18"]);
+    });
+
+    it("lets the terminal's own reply through untouched and keeps Ctrl armed for the key", async () => {
+      await tap("Ctrl");
+      typed("\x1b[?1;2c");
+      typed("d");
+      expect(sent()).toEqual(["\x1b[?1;2c", "\x04"]);
+    });
+
+    it("pastes the clipboard as a right-click does, and a paste lets go of Ctrl", async () => {
+      clipboard = "ls -la";
+      await tap("Ctrl");
+      await tap("Paste");
+      await settle();
+      expect(term().pasted).toEqual(["ls -la"]);
+      expect(key("Ctrl").getAttribute("aria-pressed")).toBe("false");
+      typed("c");
+      expect(sent()).toEqual(["c"]);
+    });
+
+    it("keeps the focus where it is when a key is pressed, so the phone's keyboard stays up", () => {
+      for (const type of ["pointerdown", "mousedown"]) {
+        const event = new MouseEvent(type, { bubbles: true, cancelable: true });
+        key("Up").dispatchEvent(event);
+        expect(event.defaultPrevented).toBe(true);
+      }
+    });
   });
 });

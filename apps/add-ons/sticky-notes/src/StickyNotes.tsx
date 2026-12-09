@@ -289,7 +289,7 @@ function NoteRow({
         title={note.onDesktop ? "Take off the desktop" : "Put on the desktop"}
         render={<Button variant="ghost" size="sm" />}
         className={cn(
-          "shrink-0",
+          "[@media(hover:none)_and_(pointer:coarse)]:size-target shrink-0",
           note.onDesktop
             ? "text-primary"
             : "opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)_and_(pointer:coarse)]:opacity-100",
@@ -303,7 +303,7 @@ function NoteRow({
         onClick={onDelete}
         aria-label={`Delete ${notePreview(note.content)}`}
         title="Delete note"
-        className="hover:text-error shrink-0 opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)_and_(pointer:coarse)]:opacity-100"
+        className="hover:text-error [@media(hover:none)_and_(pointer:coarse)]:size-target shrink-0 opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)_and_(pointer:coarse)]:opacity-100"
       >
         <Trash2 size={12} strokeWidth={2} />
       </Button>

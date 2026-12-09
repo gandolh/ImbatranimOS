@@ -29,3 +29,8 @@ them into briefs, or fold them into a later brief that already touches the same 
 - **After a drag pins an icon, the layout doesn't rerun** (`Desktop.tsx` `place()` runs only on an icon-list or size
   change), so auto-placed icons can sit under the pinned one until a reload or resize (seen by brief 136's builder:
   Browser at y=96 over a pinned Terminal at y=100).
+- **If reading the clipboard fails, the Terminal's Paste key leaves an armed Ctrl or Alt armed**
+  (`apps/add-ons/repl-interpreter/src/Terminal.tsx`, `paste()`), seen by brief 138's builder.
+- **Three copies of the touch-only media query** (`apps/core/src/shared/lib/touchOnly.ts` + `useMedia.ts`,
+  `apps/add-ons/file-manager/src/hooks/useMedia.ts`, `apps/add-ons/repl-interpreter/src/hooks/useTouchOnly.ts`); the
+  add-on boundary bans importing core's. One kit export could replace them. Seen by brief 138's builder.

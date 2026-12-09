@@ -6817,3 +6817,12 @@ keyboard-state module (touch-only, a field focused, height over 150 px under the
 the old code, then passed. Emulated 300 px shrink: a maximised Notepad ran 0-488 over the taskbar at 390x844 and now
 runs 0-544; a mouse laptop is unchanged. Shots: os-briefs-2026-12-08/137/before and after. The real keyboard on the
 owner's Android phone is not checked. See [briefs/done/137-the-phones-keyboard-resizes-the-desktop.md](briefs/done/137-the-phones-keyboard-resizes-the-desktop.md).
+
+## [2026-12-09] brief 138 | The Terminal has a row of extra keys on a touch screen
+1.542.0 to 1.543.0, local commit, ready for deploy. On a touch-only screen a row of 44 px keys sits under the
+Terminal: Esc, Tab, a sticky Ctrl and Alt, the four arrows and Paste. Tapped keys go in through xterm's input; Ctrl and
+Alt change the next key's bytes on the way to the PTY, while terminal replies and pastes pass untouched; a tap never
+moves the focus. New tests failed on the old code, then passed. Walked by touch at 390x844 and 768x1024: Ctrl then c
+stopped `sleep 30`, Tab completed, the up arrow recalled, Paste pasted. With a mouse nothing changes. Shots:
+os-briefs-2026-12-08/138/before, after and walk2. A real phone keyboard is not checked. See
+[briefs/done/138-the-terminal-has-extra-keys-on-a-phone.md](briefs/done/138-the-terminal-has-extra-keys-on-a-phone.md).

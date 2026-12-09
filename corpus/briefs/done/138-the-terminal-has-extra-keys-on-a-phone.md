@@ -63,3 +63,31 @@ None of them is open.
 
 - Asked 2026-12-02 (owner): "take a look on responsiveness of the layout so that it can be used on mobile or small
   devices too". The fix is the controller's call from brief 129's walk.
+
+## Outcome (2026-12-09, 1.543.0, local commit 52ec6d4f, ready for deploy)
+
+`apps/add-ons/repl-interpreter/src/ExtraKeys.tsx` is the row: Esc, Tab, Ctrl, Alt, the four arrows and Paste, 44 px
+tall, shown only on a touch-only screen (`hooks/useTouchOnly.ts`; the add-on can't import core's `useMedia`, so it is
+a third copy of the query beside core's and the File Manager's). A tapped key goes in through xterm's `input()`, so it
+takes the same `onData` path as typing; the arrows follow the program's application-cursor mode. Ctrl and Alt
+(`hooks/useStickyModifiers.ts`, the byte table in `lib/extraKeys.ts`, checked against xterm's own keyboard map) arm for
+the next key, typed or tapped, show pressed (the kit's `selected` Button), and change that key's bytes in `onData`
+(Ctrl+C is `\x03`, Alt puts Esc first, a modified arrow is `ESC [ 1 ; m X`); bytes that are not one key (a terminal
+reply, a paste, a word at once) pass untouched and leave them armed, and a paste lets go of them. The row cancels
+pointerdown and mousedown, so a tap never moves the focus out of xterm's textarea. Paste calls the right-click paste.
+
+Tests: nine new byte-table tests and eight new Terminal tests (each key's bytes, the application form, Ctrl then a
+typed `c` is `\x03`, a second tap cancels, Alt with an arrow, a reply passes untouched, Paste, the focus) failed on
+the old code and pass; "no row with a mouse" passes on both, by design. Walk by touch alone at 390x844 Apricot dark,
+768x1024 Apricot light and 390x844 Classic dark (`os-briefs-2026-12-08/138/walk138.mjs`, final results and shots in
+`os-briefs-2026-12-08/138/walk2/`; `138/walk/` predates the Paste icon and is superseded): `sleep 30` then Ctrl and
+`c` stopped it (`^C`, `$?` 130), `ls Doc` then Tab completed to `ls Documents/`, the up arrow brought it back, Paste
+pasted the clipboard, Alt then Left moved a word back, and the textarea kept the focus through every tap with no blur.
+Before and after shots of the Terminal at 1280x800 Apricot light, 390x844 Apricot dark and 768x1024 Apricot light:
+`os-briefs-2026-12-08/138/before/` and `os-briefs-2026-12-08/138/after/`. At 1280x800 (a mouse) there is no row and
+xterm is 692x405 before and after.
+
+Deviations: the keys are 41 px wide at 390 px (nine 44 px keys need 396 px), 44 px tall; Paste is a clipboard icon
+named "Paste", since the word would not fit a 38 px key at 360 px. Not checked: a real on-screen keyboard (an Android
+keyboard that composes a word sends it at the end of the word, so Ctrl then a letter typed there is worth one try on
+the owner's phone) and an iPhone.

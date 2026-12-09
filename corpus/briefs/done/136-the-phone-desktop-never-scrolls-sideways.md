@@ -62,3 +62,13 @@ None of them is open.
 
 - Asked 2026-12-02 (owner): "take a look on responsiveness of the layout so that it can be used on mobile or small
   devices too". The fix is the controller's call from brief 129's walk.
+
+## Outcome (2026-12-09)
+
+Built in two code commits. `layoutIcons` now takes a phone grid's rows from the icons plus the cells pinned icons cover
+(test "adds rows for the cells a pinned icon covers instead of a fifth column" failed first: 408 > 390). The label in
+`DesktopIcon` is 80 px wide with 3 px padding, each word in its own `truncate` box. Brief 134's clip had already stopped
+the page from scrolling sideways, so only the icon layer reproduced. The walk used 36 items (17 extra files) and Terminal
+pinned, at 390x844, 360x640 and 1280x800, Apricot light and dark: icon layer 408 wide before, 390 and 360 after; no
+mid-word break at any width. Shots: `os-briefs-2026-12-08/136/before-c/` (before) and `os-briefs-2026-12-08/136/after2/`
+(after). The shell walk at 390x844 and 1280x800 (60 shots) is in `os-briefs-2026-12-08/136/resume-shell/`.

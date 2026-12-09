@@ -1,6 +1,6 @@
 ---
 title: Small-screen leftovers the builders of briefs 132 to 135 saw and left alone
-created: 2026-12-08
+created: 2026-12-09
 status: open
 tags: [phone, touch, ui]
 ---

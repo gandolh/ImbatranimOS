@@ -6800,3 +6800,12 @@ icon vanishes in the File Manager, the shortcuts overlay's first row squeezes on
 are small on a phone, the icons view runs a few px sideways on the desktop, the file dialog is short on a touch tablet,
 and the notification sheet has an empty row. The seventh is a measurement for the owner's call on phone toasts. See
 [todos/small-screen-leftovers-from-briefs-132-135.md](todos/small-screen-leftovers-from-briefs-132-135.md).
+
+## [2026-12-09] brief 136 | The phone desktop never scrolls sideways, and a long label fits
+1.538.0 to 1.539.0, local commits, ready for deploy. With 36 desktop items and one pinned icon the phone grid counted its
+rows without the pinned icon's cells and put the last icon in a fifth column, so the icon layer was 408 px wide at 390
+and 360; it now adds rows (a new test failed on the old code, then passed) and the layer is 390 and 360 wide. The label
+box was 76 px with 6 px padding, so "Minesweeper" broke as "Minesweep/er" at 390 and 1280; it is 80 px with 3 px padding
+and each word is its own ellipsis box. 134's clip on html and body had already stopped the page itself from scrolling
+sideways; only the icon layer did. Shots: os-briefs-2026-12-08/136/before-c and after2. See
+[briefs/done/136-the-phone-desktop-never-scrolls-sideways.md](briefs/done/136-the-phone-desktop-never-scrolls-sideways.md).

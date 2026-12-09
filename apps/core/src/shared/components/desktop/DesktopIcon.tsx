@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { Fragment, useMemo } from "react";
 import { m } from "framer-motion";
 import { cn, useLongPress } from "@imbatranim/ui";
 import type { AppConfig } from "../../../contract";
@@ -122,7 +122,7 @@ export function DesktopIcon({
         <Icon size={20} strokeWidth={1.75} className="text-current" />
       </div>
 
-      <span className="relative max-w-[76px]">
+      <span className="relative max-w-[80px]">
         {!selected && (
           <span
             aria-hidden
@@ -132,13 +132,20 @@ export function DesktopIcon({
         )}
         <span
           className={cn(
-            "font-ui text-label relative line-clamp-2 block rounded-[6px] px-[6px] py-[2px] text-center break-words",
+            "font-ui text-label relative line-clamp-2 block rounded-[6px] px-[3px] py-[2px] text-center",
             selected
               ? "bg-primary-container text-on-primary-container"
               : "text-on-surface [text-shadow:0_1px_2px_rgba(0,0,0,0.6)]",
           )}
         >
-          {label}
+          {label.split(/\s+/).map((word, i) => (
+            // Each word is its own box that ends in an ellipsis when it is wider than the 80 px cell, so no word
+            // breaks in the middle; the real spaces between the boxes keep the lines wrapping between words.
+            <Fragment key={i}>
+              {i > 0 && " "}
+              <span className="inline-block max-w-full truncate align-top">{word}</span>
+            </Fragment>
+          ))}
         </span>
       </span>
     </m.div>

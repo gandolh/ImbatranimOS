@@ -51,7 +51,7 @@ export function WorkspacePips() {
               aria-label={workspaceLabel(id, count)}
               title={`Workspace ${id} (Ctrl+${id})`}
               className={cn(
-                "focus-visible:ring-primary rounded-item text-label relative flex h-[24px] w-[24px] items-center justify-center border font-semibold tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-inset",
+                "focus-visible:ring-primary rounded-item text-label touch:h-[44px] touch:w-[44px] relative flex h-[24px] w-[24px] items-center justify-center border font-semibold tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-inset",
                 active
                   ? "border-primary bg-primary-container text-on-primary-container"
                   : "border-outline text-on-surface-variant hover:bg-surface-container-high",

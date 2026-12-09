@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   computeSnapGeometry,
   loadLayout,
@@ -7,6 +7,7 @@ import {
   openingPlace,
   setMinSizeResolver,
   TASKBAR_HEIGHT,
+  taskbarHeight,
   TITLEBAR_MIN_VISIBLE,
   useWindowStore,
 } from "./windowStore";
@@ -466,5 +467,29 @@ describe("where a new window opens (2026-11-13)", () => {
       width: 800,
       height: 400,
     });
+  });
+});
+
+describe("taskbarHeight on a touch-only screen", () => {
+  const original = window.matchMedia;
+  afterEach(() => {
+    window.matchMedia = original;
+  });
+  const touchOnly = (on: boolean) => {
+    window.matchMedia = ((query: string) => ({
+      matches: on && query.includes("pointer: coarse"),
+      media: query,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    })) as unknown as typeof window.matchMedia;
+  };
+
+  it("is 56 on a 768-wide touch tablet, 44 on a 1280-wide mouse screen", () => {
+    touchOnly(true);
+    expect(taskbarHeight(768)).toBe(56);
+    expect(taskbarHeight(1280)).toBe(56);
+    touchOnly(false);
+    expect(taskbarHeight(1280)).toBe(44);
+    expect(taskbarHeight(390)).toBe(56);
   });
 });

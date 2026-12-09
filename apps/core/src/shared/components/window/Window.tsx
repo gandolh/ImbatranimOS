@@ -365,7 +365,7 @@ export const Window = React.memo(function Window({
             }}
             className={cn(
               "flex h-[30px] shrink-0 items-center justify-between border-b pr-1 pl-3",
-              "apricot:h-[40px] phone:h-[48px]",
+              "apricot:h-[40px] touch:h-[48px] phone:h-[48px]",
               isFocused
                 ? "bg-surface-container-high apricot:bg-surface-container border-outline-variant text-on-surface"
                 : "bg-surface-container apricot:bg-surface-container-low border-outline-variant text-on-surface-variant",
@@ -441,7 +441,7 @@ function TitleBarButton({ onClick, title, isClose = false, className, children }
       title={title}
       className={cn(
         "rounded-control flex h-7 w-7 items-center justify-center",
-        "apricot:rounded-item apricot:h-[28px] apricot:w-[32px] phone:h-[48px] phone:w-[48px]",
+        "apricot:rounded-item apricot:h-[28px] apricot:w-[32px] touch:h-[44px] touch:w-[44px] phone:h-[48px] phone:w-[48px]",
         "cursor-pointer border-none text-current outline-none",
         "transition-colors duration-75 motion-reduce:transition-none",
         isClose

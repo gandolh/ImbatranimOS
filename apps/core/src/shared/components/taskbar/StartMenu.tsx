@@ -45,6 +45,7 @@ const GROUP_LABEL = "text-on-surface-variant text-label font-semibold";
 const ACT = cn(
   "rounded-control bg-surface-container-lowest border-outline text-on-surface text-control flex h-[34px] shrink-0 items-center gap-2 border px-[12px] font-semibold whitespace-nowrap outline-none",
   "hover:bg-surface-container-high focus-visible:ring-primary focus-visible:ring-2",
+  "touch:h-[48px]",
   "phone:h-[48px] phone:text-subhead",
 );
 
@@ -232,7 +233,7 @@ export function StartMenu({ onClose, onOpenApp, anchorRef }: StartMenuProps) {
       aria-label="Start menu"
       onKeyDown={handleMenuKeyDown}
       className={cn(
-        "z-start apricot:bottom-[52px] apricot:left-2 fixed bottom-[44px] left-0 flex h-[min(740px,calc(100svh-60px))] w-[704px] max-w-[calc(100vw-16px)] flex-col",
+        "z-start apricot:bottom-[52px] apricot:left-2 touch:bottom-[56px] touch:apricot:bottom-[64px] touch:h-[min(740px,calc(100svh-80px))] fixed bottom-[44px] left-0 flex h-[min(740px,calc(100svh-60px))] w-[704px] max-w-[calc(100vw-16px)] flex-col",
         "rounded-menu border-outline-variant bg-surface-container-low overflow-hidden border shadow-(--k-shadow-menu)",
         "phone:inset-x-0 phone:top-[10px] phone:bottom-[56px] phone:h-auto phone:w-auto phone:max-w-none",
         "phone:apricot:inset-x-0 phone:apricot:bottom-[56px]",
@@ -240,7 +241,7 @@ export function StartMenu({ onClose, onOpenApp, anchorRef }: StartMenuProps) {
       )}
     >
       <div className="border-outline-variant bg-surface-container-low phone:px-[12px] shrink-0 border-b px-[16px] py-[8px]">
-        <label className="text-on-surface-variant phone:h-[48px] relative block h-[40px]">
+        <label className="text-on-surface-variant touch:h-[48px] phone:h-[48px] relative block h-[40px]">
           <Search
             size={18}
             strokeWidth={1.75}
@@ -356,7 +357,7 @@ export function StartMenu({ onClose, onOpenApp, anchorRef }: StartMenuProps) {
                     aria-label="Clear recent files"
                     title="Clear recent files"
                     onClick={() => void clearRecentFiles()}
-                    className="rounded-control text-on-surface-variant hover:bg-surface-container-high focus-visible:ring-primary phone:h-[48px] phone:w-[48px] -mr-[8px] flex h-[32px] w-[32px] items-center justify-center outline-none focus-visible:ring-2 focus-visible:ring-inset"
+                    className="rounded-control text-on-surface-variant hover:bg-surface-container-high focus-visible:ring-primary touch:h-[44px] touch:w-[44px] phone:h-[48px] phone:w-[48px] -mr-[8px] flex h-[32px] w-[32px] items-center justify-center outline-none focus-visible:ring-2 focus-visible:ring-inset"
                   >
                     <Trash2 size={16} strokeWidth={1.75} />
                   </button>

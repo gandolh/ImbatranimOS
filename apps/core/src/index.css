@@ -227,6 +227,16 @@
   }
 }
 
+/* A touch-only screen: no hover and a coarse pointer, whatever its width. Declared before `phone` so the phone's own
+   sizes still win under 600 px. A laptop with a touchscreen keeps a mouse and does not match. */
+@custom-variant touch {
+  @media (hover: none) and (pointer: coarse) {
+    :root & {
+      @slot;
+    }
+  }
+}
+
 @custom-variant phone {
   @media (width < 600px) {
     :root & {
@@ -278,7 +288,7 @@ body {
   --k-dialog-inset: 44px;
 }
 
-@media (width < 600px) {
+@media (width < 600px), (hover: none) and (pointer: coarse) {
   :root {
     --k-dialog-inset: 56px;
   }

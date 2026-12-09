@@ -196,3 +196,16 @@ describe("Taskbar while the phone's keyboard is up", () => {
     }
   });
 });
+
+describe("a touch-only screen takes the touch sizes", () => {
+  // jsdom evaluates no media query, so this checks the `touch:` variant (a touch-only screen of any width) is on each
+  // taskbar button; the walk at 768x1024 and 1024x768 measures the result.
+  it("raises Start, Search and every task button to 48 px high, Search to 44 wide", () => {
+    const named = (label: string) => container.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!;
+    expect(named("Start").className).toContain("touch:h-[48px]");
+    expect(named("Search").className).toContain("touch:h-[48px]");
+    expect(named("Search").className).toContain("touch:w-[44px]");
+    for (const b of container.querySelectorAll("button[data-task-id]")) expect(b.className).toContain("touch:h-[48px]");
+    expect(container.querySelectorAll("button[data-task-id]").length).toBeGreaterThan(0);
+  });
+});

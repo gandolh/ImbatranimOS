@@ -133,3 +133,21 @@ describe("a Linux app's frame-only window", () => {
     }
   });
 });
+
+describe("a title-band button on a touch-only screen", () => {
+  // jsdom evaluates no media query; the walk at 768x1024 measures the result.
+  it("is 44 px square and the band 48 px high", () => {
+    useWindowStore.setState({ windows: [win("a", 1)], nextZIndex: 2, activeWorkspace: 1 });
+    act(() =>
+      root.render(
+        <Window windowId="a" minSize={{ width: 100, height: 100 }} isFocused={false}>
+          <p>content</p>
+        </Window>,
+      ),
+    );
+    const close = container.querySelector<HTMLButtonElement>('button[title="Close"]')!;
+    expect(close.className).toContain("touch:h-[44px]");
+    expect(close.className).toContain("touch:w-[44px]");
+    expect(close.parentElement!.parentElement!.className).toContain("touch:h-[48px]");
+  });
+});

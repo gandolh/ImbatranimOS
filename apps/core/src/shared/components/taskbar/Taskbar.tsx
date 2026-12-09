@@ -104,6 +104,7 @@ export function Taskbar() {
         "border-outline-variant bg-surface-container-low font-ui z-taskbar fixed inset-x-0 bottom-0 h-[44px] items-stretch border-t",
         hideBar ? "hidden" : "flex",
         "apricot:gap-1 apricot:py-[6px] apricot:pr-[12px] apricot:pl-[8px]",
+        "touch:h-[56px] touch:py-[4px]",
         "phone:h-[56px] phone:gap-0 phone:py-[4px] phone:pr-[8px] phone:pl-[4px]",
       )}
     >
@@ -120,6 +121,7 @@ export function Taskbar() {
           "border-outline-variant apricot:h-[32px] apricot:border-r-0 apricot:pr-[12px] apricot:pl-[8px] border-r",
           "hover:bg-surface-container-high",
           "focus-visible:ring-primary focus-visible:ring-2 focus-visible:ring-inset",
+          "touch:h-[48px]",
           "phone:h-[48px] phone:w-[48px] phone:justify-center phone:border-r-0 phone:px-0 max-[380px]:w-[44px]",
           startOpen && "bg-primary-container text-on-primary-container apricot:border apricot:border-primary",
         )}
@@ -155,6 +157,7 @@ export function Taskbar() {
           "border-outline-variant apricot:h-[32px] apricot:w-[32px] apricot:border-r-0 apricot:px-0 border-r",
           "text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high",
           "focus-visible:ring-primary focus-visible:ring-2 focus-visible:ring-inset",
+          "touch:h-[48px] touch:w-[44px] touch:px-0",
           "phone:h-[48px] phone:w-[48px] phone:border-r-0 phone:px-0 max-[380px]:w-[44px]",
         )}
       >
@@ -186,6 +189,7 @@ export function Taskbar() {
                 "text-control border border-transparent",
                 "apricot:h-[32px] apricot:pr-[12px] apricot:pl-[8px] apricot:font-semibold",
                 "focus-visible:ring-primary focus-visible:ring-2 focus-visible:ring-inset",
+                "touch:h-[48px]",
                 "phone:h-[48px] phone:w-[48px] phone:min-w-0 phone:justify-center phone:px-0 max-[380px]:w-[44px]",
                 wantsAttention
                   ? "bg-primary-container text-on-primary-container motion-safe:animate-[task-attention_700ms_ease-in-out_2]"

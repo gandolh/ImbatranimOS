@@ -40,7 +40,7 @@ const POPUP_CLASS = cn(
 function rowClass(item: { disabled?: boolean; danger?: boolean }): string {
   return cn(
     "font-ui rounded-item flex w-full cursor-default items-center gap-2 px-3 py-1 text-left text-control outline-none select-none",
-    "max-[600px]:min-h-target",
+    "max-[600px]:min-h-target [@media(hover:none)_and_(pointer:coarse)]:min-h-target",
     item.disabled
       ? "text-on-surface-variant/50"
       : item.danger

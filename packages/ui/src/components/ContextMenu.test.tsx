@@ -114,6 +114,7 @@ describe("ContextMenu (kit)", () => {
     for (const row of rows) {
       const classes = (row.getAttribute("class") ?? "").split(/\s+/);
       expect(classes).toContain("max-[600px]:min-h-target");
+      expect(classes).toContain("[@media(hover:none)_and_(pointer:coarse)]:min-h-target");
       expect(classes).toContain("py-1");
       expect(classes.filter((c) => /^(h|min-h)-/.test(c))).toEqual([]);
     }

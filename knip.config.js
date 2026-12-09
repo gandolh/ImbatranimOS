@@ -24,6 +24,7 @@ export default {
     "apps/add-ons/notepad": { vitest: true, ignoreBinaries: ["vitest"], ignoreDependencies: ["highlight.js"] },
     "apps/add-ons/snipping-tool": { vitest: true, ignoreBinaries: ["vitest"], ignoreDependencies: ["react-dom"] },
     "apps/add-ons/image-viewer": { vitest: true, ignoreBinaries: ["vitest"], ignoreDependencies: ["react-dom"] },
+    "apps/add-ons/paint": { vitest: true, ignoreDependencies: ["react-dom"] },
     "packages/ui": { ignoreDependencies: ["lucide-react"] },
     "apps/backend": {
       entry: ["src/main.ts", "test/**/*.ts", "src/modules/browser/static/*.js"],

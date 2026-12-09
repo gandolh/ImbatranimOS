@@ -1,0 +1,23 @@
+import { useSyncExternalStore } from "react";
+
+/** A screen under 600 px wide: the width of the desktop's `PHONE` query. */
+export const PHONE = "(max-width: 599px)";
+
+const canMatch = () => typeof window !== "undefined" && typeof window.matchMedia === "function";
+
+/**
+ * Whether a media query matches, redrawing the caller when that changes. False where there is no `matchMedia`.
+ * The desktop has the same hook, but an add-on reaches the desktop only through the kit and `system`.
+ */
+export function useMedia(query: string): boolean {
+  return useSyncExternalStore(
+    (notify) => {
+      if (!canMatch()) return () => {};
+      const list = window.matchMedia(query);
+      list.addEventListener("change", notify);
+      return () => list.removeEventListener("change", notify);
+    },
+    () => canMatch() && window.matchMedia(query).matches,
+    () => false,
+  );
+}

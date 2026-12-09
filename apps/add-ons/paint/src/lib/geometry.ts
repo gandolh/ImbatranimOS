@@ -49,3 +49,13 @@ export function parseCanvasSize(widthText: string, heightText: string): { width:
   if (width > MAX_DIMENSION || height > MAX_DIMENSION) return null;
   return { width, height };
 }
+
+/**
+ * The zoom at which a canvas fits its window: never above 100%, rounded down to a whole percent so it fits, and
+ * 100% where the window has no size yet.
+ */
+export function fitZoom(canvasWidth: number, canvasHeight: number, availWidth: number, availHeight: number): number {
+  if (availWidth <= 0 || availHeight <= 0 || canvasWidth <= 0 || canvasHeight <= 0) return 1;
+  const fit = Math.min(1, availWidth / canvasWidth, availHeight / canvasHeight);
+  return Math.max(0.05, Math.floor(fit * 100) / 100);
+}

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { floodFill, pixelAt, type Pixels, type Rgba } from "./floodFill";
 import { canRedo, canUndo, createUndoStack, push, redo, undo } from "./undoStack";
-import { MAX_DIMENSION, canvasPoint, dragRect, isCroppable, parseCanvasSize } from "./geometry";
+import { MAX_DIMENSION, canvasPoint, dragRect, fitZoom, isCroppable, parseCanvasSize } from "./geometry";
 
 const WHITE: Rgba = [255, 255, 255, 255];
 const BLACK: Rgba = [0, 0, 0, 255];
@@ -111,5 +111,19 @@ describe("geometry", () => {
     expect(parseCanvasSize("0", "600")).toBeNull();
     expect(parseCanvasSize(String(MAX_DIMENSION + 1), "600")).toBeNull();
     expect(parseCanvasSize("abc", "600")).toBeNull();
+  });
+});
+
+describe("fitZoom", () => {
+  it("shrinks an 800x600 canvas to the tighter side, rounded down to a whole percent", () => {
+    // 314 / 800 = 0.3925, 200 / 600 = 0.333...: the height decides.
+    expect(fitZoom(800, 600, 314, 200)).toBe(0.33);
+    // 289 / 800 = 0.36125 decides, floored to 0.36.
+    expect(fitZoom(800, 600, 289, 700)).toBe(0.36);
+  });
+
+  it("never zooms in, and falls back to 100% before the window has a size", () => {
+    expect(fitZoom(800, 600, 1000, 900)).toBe(1);
+    expect(fitZoom(800, 600, 0, 0)).toBe(1);
   });
 });

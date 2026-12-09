@@ -13,6 +13,7 @@ import {
   Pipette,
   Redo2,
   Save,
+  SlidersHorizontal,
   Square,
   SquareDashed,
   Type,
@@ -21,6 +22,7 @@ import {
 import {
   Button,
   Checkbox,
+  Popover,
   Select,
   Tooltip,
   cn,
@@ -46,7 +48,8 @@ import {
   undo as undoStack,
   type UndoStack,
 } from "./lib/undoStack";
-import { MAX_DIMENSION, canvasPoint, dragRect, isCroppable, type Rect } from "./lib/geometry";
+import { MAX_DIMENSION, canvasPoint, dragRect, fitZoom, isCroppable, type Rect } from "./lib/geometry";
+import { PHONE, useMedia } from "./lib/useMedia";
 import { patchFor, patchWithin, presentFor, withinBytes, type Patch } from "./lib/patches";
 
 type Tool = "pencil" | "brush" | "line" | "rect" | "ellipse" | "fill" | "text" | "eraser" | "eyedropper" | "select";
@@ -55,6 +58,10 @@ const SWATCHES = ["#000000", "#666666", "#ffffff", "#0ea5e9", "#10b981", "#f59e0
 
 const SIZES = [1, 3, 6, 12];
 const ZOOMS = [0.5, 1, 2, 4];
+const FIT = "fit";
+/** The canvas area's padding on both sides of an axis (`p-3`, 12 px each, at the 13 px root). */
+const CANVAS_PAD = 24;
+const TOUCH = "[@media(hover:none)_and_(pointer:coarse)]";
 const UNDO_CAP = 30;
 const UNDO_BYTES = 256 * 1024 * 1024;
 
@@ -100,7 +107,10 @@ export function Paint({ windowId: _windowId }: { windowId: string }) {
   const [color, setColor] = useState("#000000");
   const [size, setSize] = useState(3);
   const [fillShapes, setFillShapes] = useState(false);
-  const [zoom, setZoom] = useState(1);
+  const [zoomChoice, setZoomChoice] = useState(FIT);
+  const [avail, setAvail] = useState({ width: 0, height: 0 });
+  const scrollerRef = useRef<HTMLDivElement>(null);
+  const phone = useMedia(PHONE);
   const [doc, setDoc] = useState<Doc | null>(null);
   const [dirty, setDirty] = useState(false);
   const [dims, setDims] = useState({ width: 800, height: 600 });
@@ -120,8 +130,21 @@ export function Paint({ windowId: _windowId }: { windowId: string }) {
     maxX: number;
     maxY: number;
   } | null>(null);
+  const zoom =
+    zoomChoice === FIT
+      ? fitZoom(dims.width, dims.height, avail.width - CANVAS_PAD, avail.height - CANVAS_PAD)
+      : Number(zoomChoice);
   const { openFile, saveFile } = useFileDialog();
   const { confirm, confirmDialog } = useConfirm();
+
+  useEffect(() => {
+    const el = scrollerRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const measure = () => setAvail({ width: el.clientWidth, height: el.clientHeight });
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
 
   const ctx = () =>
     required(
@@ -528,9 +551,68 @@ export function Paint({ windowId: _windowId }: { windowId: string }) {
     },
   ]);
 
+  const swatches = (cls: string) =>
+    SWATCHES.map((hex) => (
+      <button
+        key={hex}
+        type="button"
+        aria-label={`Colour ${hex}`}
+        onClick={() => setColor(hex)}
+        className={cn(
+          "focus-visible:ring-primary rounded-small border-outline-variant border outline-none focus-visible:ring-2 focus-visible:ring-inset",
+          cls,
+          `${TOUCH}:size-target`,
+          color === hex && "ring-primary ring-2 ring-offset-1",
+        )}
+        style={{ backgroundColor: hex }}
+      />
+    ));
+  const customColour = (cls: string) => (
+    <input
+      type="color"
+      aria-label="Custom colour"
+      value={color}
+      onChange={(e) => setColor(e.target.value)}
+      className={cn(
+        "rounded-small border-outline-variant focus-visible:outline-primary cursor-pointer border bg-transparent p-0.5 focus-visible:outline-2 focus-visible:outline-offset-2",
+        cls,
+        `${TOUCH}:size-target`,
+      )}
+    />
+  );
+  const fillShapesField = (
+    <label className="font-ui text-on-surface-variant text-label flex items-center gap-1">
+      <Checkbox checked={fillShapes} onCheckedChange={(v) => setFillShapes(v === true)} />
+      Fill shapes
+    </label>
+  );
+  const strokeField = (
+    <Select
+      aria-label="Stroke size"
+      className="w-16"
+      value={String(size)}
+      onValueChange={(v) => setSize(Number(v))}
+      options={SIZES.map((s) => ({ value: String(s), label: `${s} px` }))}
+    />
+  );
+  const zoomField = (
+    <Select
+      aria-label="Zoom"
+      className="w-20"
+      value={zoomChoice}
+      onValueChange={(v) => setZoomChoice(String(v))}
+      options={[{ value: FIT, label: "Fit" }, ...ZOOMS.map((z) => ({ value: String(z), label: `${z * 100}%` }))]}
+    />
+  );
+
   return (
     <div className="bg-surface flex h-full flex-col">
-      <div className="border-outline-variant bg-surface-container-low flex flex-none flex-wrap items-center gap-1.5 border-b px-2 py-1">
+      <div
+        className={cn(
+          "border-outline-variant bg-surface-container-low flex flex-none flex-wrap items-center border-b px-2 py-1",
+          phone ? "gap-1" : "gap-1.5",
+        )}
+      >
         <Tooltip content="New canvas">
           <Button
             size="sm"
@@ -552,7 +634,7 @@ export function Paint({ windowId: _windowId }: { windowId: string }) {
             <Save size={13} />
           </Button>
         </Tooltip>
-        <div className="bg-outline-variant mx-0.5 h-4 w-px" />
+        {!phone && <div className="bg-outline-variant mx-0.5 h-4 w-px" />}
         <Tooltip content="Undo (Ctrl+Z)">
           <Button
             size="sm"
@@ -582,46 +664,62 @@ export function Paint({ windowId: _windowId }: { windowId: string }) {
             <Crop size={12} /> Crop
           </Button>
         )}
-        <div className="bg-outline-variant mx-0.5 h-4 w-px" />
-        {SWATCHES.map((hex) => (
-          <button
-            key={hex}
-            type="button"
-            aria-label={`Colour ${hex}`}
-            onClick={() => setColor(hex)}
-            className={cn(
-              "focus-visible:ring-primary rounded-small border-outline-variant h-5 w-5 border outline-none focus-visible:ring-2 focus-visible:ring-inset",
-              color === hex && "ring-primary ring-2 ring-offset-1",
-            )}
-            style={{ backgroundColor: hex }}
-          />
-        ))}
-        <input
-          type="color"
-          aria-label="Custom colour"
-          value={color}
-          onChange={(e) => setColor(e.target.value)}
-          className="rounded-small border-outline-variant focus-visible:outline-primary h-6 w-7 cursor-pointer border bg-transparent p-0.5 focus-visible:outline-2 focus-visible:outline-offset-2"
-        />
+        {!phone && <div className="bg-outline-variant mx-0.5 h-4 w-px" />}
+        {phone ? (
+          <Popover
+            side="bottom"
+            align="start"
+            label="Colours"
+            trigger={
+              <Button
+                size="sm"
+                variant="ghost"
+                aria-label="Colours"
+                className={cn("h-6 w-6 p-0", `${TOUCH}:size-target`)}
+              >
+                <span
+                  className="rounded-small border-outline-variant block h-4 w-4 border"
+                  style={{ backgroundColor: color }}
+                />
+              </Button>
+            }
+          >
+            <div className="grid grid-cols-5 gap-1 p-2">
+              {swatches("h-8 w-8")}
+              {customColour("h-8 w-8")}
+            </div>
+          </Popover>
+        ) : (
+          <>
+            {swatches("h-5 w-5")}
+            {customColour("h-6 w-7")}
+          </>
+        )}
         <div className="flex-1" />
-        <label className="font-ui text-on-surface-variant text-label flex items-center gap-1">
-          <Checkbox checked={fillShapes} onCheckedChange={(v) => setFillShapes(v === true)} />
-          Fill shapes
-        </label>
-        <Select
-          aria-label="Stroke size"
-          className="w-16"
-          value={String(size)}
-          onValueChange={(v) => setSize(Number(v))}
-          options={SIZES.map((s) => ({ value: String(s), label: `${s} px` }))}
-        />
-        <Select
-          aria-label="Zoom"
-          className="w-20"
-          value={String(zoom)}
-          onValueChange={(v) => setZoom(Number(v))}
-          options={ZOOMS.map((z) => ({ value: String(z), label: `${z * 100}%` }))}
-        />
+        {phone ? (
+          <Popover
+            side="bottom"
+            align="end"
+            label="Paint options"
+            trigger={
+              <Button size="sm" variant="ghost" className="h-6 w-6 p-0" aria-label="Options">
+                <SlidersHorizontal size={13} />
+              </Button>
+            }
+          >
+            <div className="flex flex-col gap-2 p-2">
+              {fillShapesField}
+              {strokeField}
+              {zoomField}
+            </div>
+          </Popover>
+        ) : (
+          <>
+            {fillShapesField}
+            {strokeField}
+            {zoomField}
+          </>
+        )}
       </div>
 
       <div className="flex min-h-0 flex-1">
@@ -635,7 +733,7 @@ export function Paint({ windowId: _windowId }: { windowId: string }) {
               clearOverlay();
             }
           }}
-          className="border-outline-variant bg-surface-container-low flex w-9 flex-none flex-col items-center gap-0.5 border-r py-1 [@media(hover:none)_and_(pointer:coarse)]:w-auto"
+          className="border-outline-variant bg-surface-container-low flex min-h-0 w-9 flex-none flex-col items-center gap-0.5 overflow-x-hidden overflow-y-auto border-r py-1 [@media(hover:none)_and_(pointer:coarse)]:w-auto"
         >
           {TOOLS.map((t) => {
             const Icon = t.icon;
@@ -660,7 +758,7 @@ export function Paint({ windowId: _windowId }: { windowId: string }) {
           })}
         </RadioGroup>
 
-        <div className="bg-surface-container relative min-h-0 flex-1 overflow-auto p-3">
+        <div ref={scrollerRef} className="bg-surface-container relative min-h-0 flex-1 overflow-auto p-3">
           <div className="relative inline-block" style={{ width: dims.width * zoom, height: dims.height * zoom }}>
             <canvas
               ref={canvasRef}

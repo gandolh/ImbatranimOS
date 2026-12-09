@@ -162,6 +162,19 @@ describe("layoutIcons on a phone", () => {
     expect(Math.max(...Object.values(out).map((p) => p.y))).toBeGreaterThan(viewport.height);
     expect(overlappingPairs(out)).toEqual([]);
   });
+
+  it("adds rows for the cells a pinned icon covers instead of a fifth column", () => {
+    for (const viewport of [
+      { width: 390, height: 844 - 56 },
+      { width: 360, height: 640 - 56 },
+    ]) {
+      const pinned = { "app-3": { x: 8, y: 140 } };
+      const out = layoutIcons(ids(36), pinned, viewport);
+      expect(Object.keys(out)).toHaveLength(35);
+      for (const [id, p] of Object.entries(out)) expect(p.x + ICON_WIDTH, id).toBeLessThanOrEqual(viewport.width);
+      expect(overlappingPairs({ ...out, "app-3": pinned["app-3"] })).toEqual([]);
+    }
+  });
 });
 
 function overlappingPairs(out: Record<string, Point>): string[] {

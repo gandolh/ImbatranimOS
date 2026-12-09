@@ -46,8 +46,6 @@ export function layoutIcons(
   const usableHeight = Math.max(0, viewport.height - PADDING * 2);
   const fit = Math.max(1, Math.floor(usableHeight / stride));
   const columns = Math.max(1, Math.floor((viewport.width - PADDING * 2) / colStride));
-  const rows = phone ? Math.max(fit, Math.ceil(appIds.length / columns)) : fit;
-
   const taken = new Set<string>();
   for (const raw of Object.values(pinned)) {
     const pos = clampToDesktop(raw, viewport);
@@ -61,6 +59,12 @@ export function layoutIcons(
       }
     }
   }
+
+  // On a phone the rows grow to hold every icon plus the cells a pinned icon covers, so the grid never needs
+  // a column past the screen's width.
+  const free = appIds.filter((appId) => !pinned[appId]).length;
+  const covered = [...taken].filter((cell) => Number(cell.split(",")[0]) < columns).length;
+  const rows = phone ? Math.max(fit, Math.ceil((free + covered) / columns)) : fit;
 
   const out: Record<string, Point> = {};
   let cursor = 0;

@@ -6,7 +6,7 @@ updated: 2026-12-04
 # The on-screen keyboard on a phone: the rule (2026-12-04)
 
 Part of brief 129's walk, [research-phone-and-small-screens.md](research-phone-and-small-screens.md) (fix S5, built
-by [brief 137](../briefs/todo/137-the-phones-keyboard-resizes-the-desktop.md)).
+by [brief 137](../briefs/done/137-the-phones-keyboard-resizes-the-desktop.md)).
 
 **The viewport tag takes `interactive-widget=resizes-content`, and on a touch-only phone the taskbar hides while the
 keyboard is up.** A maximised window then ends at the keyboard's top edge, as an Android app does with

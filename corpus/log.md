@@ -6809,3 +6809,11 @@ box was 76 px with 6 px padding, so "Minesweeper" broke as "Minesweep/er" at 390
 and each word is its own ellipsis box. 134's clip on html and body had already stopped the page itself from scrolling
 sideways; only the icon layer did. Shots: os-briefs-2026-12-08/136/before-c and after2. See
 [briefs/done/136-the-phone-desktop-never-scrolls-sideways.md](briefs/done/136-the-phone-desktop-never-scrolls-sideways.md).
+
+## [2026-12-09] brief 137 | The phone's keyboard resizes the desktop, and the taskbar steps aside while typing
+1.540.0 to 1.541.0, local commit, ready for test. The viewport tag takes `interactive-widget=resizes-content`; a
+keyboard-state module (touch-only, a field focused, height over 150 px under the tallest at this width) makes
+`taskbarHeight()` answer 0, hides the taskbar (not while Start is open) and drops the dialog inset. New tests failed on
+the old code, then passed. Emulated 300 px shrink: a maximised Notepad ran 0-488 over the taskbar at 390x844 and now
+runs 0-544; a mouse laptop is unchanged. Shots: os-briefs-2026-12-08/137/before and after. The real keyboard on the
+owner's Android phone is not checked. See [briefs/done/137-the-phones-keyboard-resizes-the-desktop.md](briefs/done/137-the-phones-keyboard-resizes-the-desktop.md).

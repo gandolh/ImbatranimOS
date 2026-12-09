@@ -64,3 +64,16 @@ None of them is open.
 
 - Asked 2026-12-02 (owner): "take a look on responsiveness of the layout so that it can be used on mobile or small
   devices too". The fix is the controller's call from brief 129's walk.
+
+## Outcome (2026-12-09, 1.541.0, local commit e34e452e, ready for test)
+
+The viewport tag takes `interactive-widget=resizes-content`. `apps/core/src/shared/lib/keyboardUp.ts` holds the
+keyboard state (touch-only, an editable field focused, `innerHeight` more than 150 px under the tallest seen at this
+width); `taskbarHeight()` answers 0 while it holds, the taskbar hides (it stays while Start is open, whose search field
+lives inside it), and the kit's dialog inset drops to 0. App.tsx starts the watch and reflows on each change. New tests
+failed first on the old code (`taskbarHeight()` stayed 56), then passed. Shots (Notepad, viewport shrunk by 300 px with
+the field focused; the script is `os-briefs-2026-12-08/137/kb.mjs`): `os-briefs-2026-12-08/137/before/` and `after/`
+at 390x844 Apricot dark and 1280x800 Apricot light. At 390x844 the maximised window ran 0-488 over a 56 px taskbar
+before and runs 0-544 with no taskbar after. At 1280x800 (a mouse, so not touch-only) nothing changes, as designed.
+A headless shrink is not a keyboard: the owner's Android check (Notepad, Terminal, the palette, XTerm redrawing once)
+is still open.

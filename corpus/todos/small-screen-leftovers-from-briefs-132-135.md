@@ -26,3 +26,6 @@ them into briefs, or fold them into a later brief that already touches the same 
 - **The phone's notification sheet** has an empty row between its title and the Do Not Disturb row.
 - **For the owner's call on phone toasts** (stacked or one at a time, [research-phone-and-small-screens.md](../wiki/research-phone-and-small-screens.md)):
   since brief 134 a phone toast with two actions is 158 px tall, so four of them reach high up the screen.
+- **After a drag pins an icon, the layout doesn't rerun** (`Desktop.tsx` `place()` runs only on an icon-list or size
+  change), so auto-placed icons can sit under the pinned one until a reload or resize (seen by brief 136's builder:
+  Browser at y=96 over a pinned Terminal at y=100).

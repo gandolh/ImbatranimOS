@@ -186,7 +186,7 @@ step.
 | 3 | [134](../briefs/done/134-notifications-and-toasts-on-a-touch-screen.md) | S4 |
 | 4 | [135](../briefs/done/135-files-on-a-phone.md) | A1 |
 | 5 | [136](../briefs/done/136-the-phone-desktop-never-scrolls-sideways.md) | S3 |
-| 6 | [137](../briefs/todo/137-the-phones-keyboard-resizes-the-desktop.md) | S5 |
+| 6 | [137](../briefs/done/137-the-phones-keyboard-resizes-the-desktop.md) | S5 |
 | 7 | [138](../briefs/todo/138-the-terminal-has-extra-keys-on-a-phone.md) | A4 |
 | 8 | [139](../briefs/todo/139-sticky-notes-stay-reachable-on-a-small-screen.md) | S8, Sticky Notes' row |
 | 9 | [140](../briefs/todo/140-paint-fits-a-phone.md) | A3 |

@@ -61,3 +61,23 @@ None of them is open.
 
 - Asked 2026-12-02 (owner): "take a look on responsiveness of the layout so that it can be used on mobile or small
   devices too". The fix is the controller's call from brief 129's walk.
+
+## Outcome (2026-12-09, 1.556.0, ready for deploy)
+
+Built in 111e6c9c. A canvas bigger than its window opens at the zoom that fits (`fitZoom`, never above 100%, rounded
+down to a whole percent; measured with a ResizeObserver on the canvas area), on every screen: an 800x600 canvas shows at
+36% on a 313 px phone area and 84% in the 1280x800 window. The zoom menu is now Fit, 50%, 100%, 200% and 400%, opening
+on Fit. Under 600 px the nine swatches and the custom colour are one button showing the current colour that opens the
+palette as a popover. One decision beyond the brief: 44 px buttons do not fit one row at 360 px with Fill shapes, Stroke
+size and Zoom beside them, so under 600 px those three sit in an Options popover (a sliders button at the row's end);
+separators are hidden and the gap is 4 px there. On a touch-only screen from 600 px up the swatches in the row are 44 px
+and the row wraps; the tool column scrolls in height. Nothing scrolls sideways at 390 and 360 (the 820 px-wide inner
+box is gone) and the toolbar is 52 px, one row of 44 px buttons. Tests: fitZoom by hand, and four jsdom tests of Paint
+(fit on a phone, Fit in the menu, one swatch button under 600 px, nine from 600 px); they failed on the old code. The
+test needed `vitest` in Paint's package.json and a knip entry, as the other add-ons that run jsdom have. Walked by
+touch at 390x844 (draw a line, pick a colour, undo, redo, save into Pictures) and with a mouse at 1280x800 (draw, undo,
+100% from the menu). The walk left `w140-paint.png` in the dev container's Pictures. Shots, read:
+`os-briefs-2026-12-08/140/before/` and `140/after2/` (1280x800 and 390x844, Apricot light and dark; also 360x640),
+`140/after/` (768x1024), and the walk's `140/flow8/`. Paint has its own copy of `useMedia` and `PHONE`
+(`apps/add-ons/paint/src/lib/useMedia.ts`), the sixth; an add-on can't import core's. Owner step: `server`; the kit is
+unchanged, so no kit:sync.

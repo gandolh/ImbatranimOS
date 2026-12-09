@@ -6860,3 +6860,10 @@ of ten new tests failed on the old code, then passed. Walked all 17 apps at 390x
 with a mouse; kit `Input`, `Select`, `Checkbox` and Settings' radio cards stay under 44 px, asked on the board. Shots:
 os-briefs-2026-12-08/142/before, final-acc and final. Owner steps: `server`, then kit:sync to 01d12239. See
 [briefs/done/142-kit-controls-take-touch-sizes.md](briefs/done/142-kit-controls-take-touch-sizes.md).
+
+## [2026-12-09] brief 140 | Paint fits a phone: the canvas fits the window and the colours fold away
+Paint opens a canvas bigger than its window zoomed to fit (Fit in the zoom menu, 100% kept). Under 600 px the colours are
+one swatch button with a popover, and fill, stroke size and zoom move into an Options popover so the toolbar is one row
+of 44 px buttons; nothing scrolls sideways at 390 and 360. On a touch tablet the swatches are 44 px. Four new tests failed
+on the old code. Walked by touch at 390x844 and with a mouse at 1280x800. Shots: os-briefs-2026-12-08/140. Owner step:
+`server`. See [briefs/done/140-paint-fits-a-phone.md](briefs/done/140-paint-fits-a-phone.md).

@@ -13,6 +13,7 @@ import { TaskbarContextMenu } from "./TaskbarContextMenu";
 import { launchLinuxApp, linuxLauncherActions } from "../../../modules/linux-windows/launchers";
 import { focusIntoWindowSoon } from "../window/focusIntoWindow";
 import { lazyPart } from "../lazyPart";
+import { useKeyboardUp } from "../../lib/keyboardUp";
 
 const StartMenu = lazyPart("Start", () => import("./StartMenu").then((m) => m.StartMenu));
 
@@ -34,6 +35,8 @@ export function Taskbar() {
   const openPalette = usePaletteStore((s) => s.openPalette);
 
   const [startOpen, setStartOpen] = useState(false);
+  // The Start menu's search field is inside this bar, so an open menu keeps the bar up.
+  const hideBar = useKeyboardUp() && !startOpen;
   const startBtnRef = useRef<HTMLButtonElement>(null);
   const [menu, setMenu] = useState<{ id: string; x: number; y: number } | null>(null);
 
@@ -98,7 +101,8 @@ export function Taskbar() {
     <div
       data-testid="taskbar"
       className={cn(
-        "border-outline-variant bg-surface-container-low font-ui z-taskbar fixed inset-x-0 bottom-0 flex h-[44px] items-stretch border-t",
+        "border-outline-variant bg-surface-container-low font-ui z-taskbar fixed inset-x-0 bottom-0 h-[44px] items-stretch border-t",
+        hideBar ? "hidden" : "flex",
         "apricot:gap-1 apricot:py-[6px] apricot:pr-[12px] apricot:pl-[8px]",
         "phone:h-[56px] phone:gap-0 phone:py-[4px] phone:pr-[8px] phone:pl-[4px]",
       )}

@@ -20,6 +20,7 @@ import { FilePortalHost } from "./system/filePortal";
 import { OldDataNoticeHost } from "./shared/components/OldDataNotice";
 import { loadMarketplace } from "./shared/registry/marketplace";
 import { lazyPart } from "./shared/components/lazyPart";
+import { keyboardUp, startKeyboardWatch, subscribeKeyboard } from "./shared/lib/keyboardUp";
 
 const CommandPalette = lazyPart("Search", () =>
   import("./shared/components/CommandPalette").then((m) => m.CommandPalette),
@@ -136,10 +137,19 @@ export function App() {
         useWindowStore.getState().reflowToViewport();
       }, 200);
     };
+    // The keyboard state goes first, so the reflow after a resize reads the taskbar's height for the new state.
+    const stopKeyboard = startKeyboardWatch();
+    const offKeyboard = subscribeKeyboard(() => {
+      document.documentElement.toggleAttribute("data-keyboard", keyboardUp());
+      onResize();
+    });
     window.addEventListener("resize", onResize);
     return () => {
       if (timer !== undefined) clearTimeout(timer);
       window.removeEventListener("resize", onResize);
+      offKeyboard();
+      stopKeyboard();
+      document.documentElement.removeAttribute("data-keyboard");
     };
   }, []);
 

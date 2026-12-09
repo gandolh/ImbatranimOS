@@ -21,6 +21,7 @@ vi.mock("./StartMenu", () => ({
 
 import { useWindowStore, type WindowInstance } from "../../store/windowStore";
 import { Taskbar } from "./Taskbar";
+import { startKeyboardWatch } from "../../lib/keyboardUp";
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 function win(id: string, z: number, over: Partial<WindowInstance> = {}): WindowInstance {
@@ -160,5 +161,38 @@ describe("a task button's progress and request for attention", () => {
     act(() => useWindowStore.getState().requestAttention("a"));
     act(() => useWindowStore.getState().hideWindow("b"));
     expect(useWindowStore.getState().windows.find((w) => w.id === "a")?.attention).toBe(false);
+  });
+});
+
+describe("Taskbar while the phone's keyboard is up", () => {
+  it("hides itself, and shows again once the field loses focus", async () => {
+    const touchOnly = window.matchMedia;
+    window.matchMedia = ((query: string) => ({ matches: true, media: query })) as unknown as typeof window.matchMedia;
+    const height = window.innerHeight;
+    const stop = startKeyboardWatch();
+    const field = document.createElement("input");
+    document.body.append(field);
+    const bar = () => container.querySelector<HTMLElement>("[data-testid=taskbar]")!;
+    try {
+      field.focus();
+      await act(async () => {
+        await new Promise((r) => setTimeout(r, 5));
+        Object.defineProperty(window, "innerHeight", { value: height - 300, configurable: true });
+        window.dispatchEvent(new Event("resize"));
+      });
+      expect(bar().className).toContain("hidden");
+      expect(bar().className).not.toContain(" flex ");
+
+      await act(async () => {
+        field.blur();
+        await new Promise((r) => setTimeout(r, 5));
+      });
+      expect(bar().className).toContain(" flex ");
+    } finally {
+      stop();
+      field.remove();
+      Object.defineProperty(window, "innerHeight", { value: height, configurable: true });
+      window.matchMedia = touchOnly;
+    }
   });
 });

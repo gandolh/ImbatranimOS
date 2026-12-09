@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { isPhoneWidth } from "../../lib/phone";
+import { keyboardUp } from "../lib/keyboardUp";
 import { isShellSuspended } from "../../modules/auth/store/authStore";
 import { v4 as uuidv4 } from "uuid";
 import { useIntentStore } from "./intentStore";
@@ -93,8 +94,9 @@ export const TOPBAR_HEIGHT = 0;
 export const TASKBAR_HEIGHT = 44;
 const PHONE_TASKBAR_HEIGHT = 56;
 
-/** The taskbar's height at a viewport width: 56 on a phone, 44 elsewhere. */
+/** The taskbar's height at a viewport width: 56 on a phone, 44 elsewhere, and 0 while the phone's keyboard hides it. */
 export function taskbarHeight(width: number = window.innerWidth): number {
+  if (keyboardUp()) return 0;
   return isPhoneWidth(width) ? PHONE_TASKBAR_HEIGHT : TASKBAR_HEIGHT;
 }
 

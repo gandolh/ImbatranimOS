@@ -284,6 +284,11 @@ body {
   }
 }
 
+/* No taskbar while the phone's keyboard is up, so dialogs keep nothing clear for it. */
+:root[data-keyboard] {
+  --k-dialog-inset: 0px;
+}
+
 @media (pointer: coarse) {
   :root {
     --text-label: 12px;

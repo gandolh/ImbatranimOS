@@ -65,3 +65,18 @@ All settled, none open. They are the controller's calls, 2026-12-09.
 
 - `node cli.ts imbatranim-os server` from vps-deploy, **before or with** the rollout that installs vps-deploy brief
   55's Caddyfile. After that Caddyfile, an older server image can no longer restore or delete a trashed dotfile.
+
+## Outcome (2026-12-09, 1.546.0, local commit f9e52506, ready for deploy)
+
+`POST files/trash/restore` and `POST files/trash/remove` take `{ "id": string }` (`TrashIdDto`, `IsString` and
+`IsNotEmpty`; `assertPlainId` unchanged); the two path routes are gone and `DELETE files/trash` still empties the
+trash. The File Manager's `filesApi.ts` is the only caller and follows. `trash.routes.spec.ts` trashes `.bashrc`,
+restores it, deletes it, checks a missing, non-string or path-like id is a 400 and the old path routes are a 404; it
+failed on the old code (404 on the new routes, 201 on the old path) and passes now. No client test: the File Manager
+has none of `filesApi`, and a mock-call assertion would only pin the call shape. Walked in the dev container at
+1280x800 Apricot light (`os-briefs-2026-12-08/154/walk154.mjs`): `~/.walktest` trashed in Files, restored, trashed
+again, deleted from the Trash; shot `os-briefs-2026-12-08/154/after6/trash-list__1280x800__apricot-light.png`. The dev
+server has no Caddy, so the 404 itself is not reproduced here.
+
+The first full check had 12 e2e timeouts (browser, local-identity, pty) under load; the three suites passed alone and
+the second full run exited 0.

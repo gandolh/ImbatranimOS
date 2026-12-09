@@ -6826,3 +6826,10 @@ moves the focus. New tests failed on the old code, then passed. Walked by touch 
 stopped `sleep 30`, Tab completed, the up arrow recalled, Paste pasted. With a mouse nothing changes. Shots:
 os-briefs-2026-12-08/138/before, after and walk2. A real phone keyboard is not checked. See
 [briefs/done/138-the-terminal-has-extra-keys-on-a-phone.md](briefs/done/138-the-terminal-has-extra-keys-on-a-phone.md).
+
+## [2026-12-09] brief 154 | A trashed dotfile can be restored and deleted behind the dot-path deny
+1.545.0 to 1.546.0, local commit, ready for deploy. The Trash's restore and delete took the entry id in the URL path;
+a trashed dotfile's id starts with a dot, which vps-deploy brief 55's Caddyfile answers with 404. Both are now POST
+routes with the id in a JSON body (`files/trash/restore`, `files/trash/remove`), the old routes are gone and the File
+Manager follows. The new spec failed on the old code, then passed; walked in the dev container. Owner step: `server`
+before or with 55's Caddyfile. See [briefs/done/154-a-trashed-dotfile-can-be-restored-and-deleted-behind-the-dot-path-deny.md](briefs/done/154-a-trashed-dotfile-can-be-restored-and-deleted-behind-the-dot-path-deny.md).

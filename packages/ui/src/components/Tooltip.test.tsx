@@ -203,6 +203,106 @@ describe("Tooltip (kit)", () => {
     expect(radios().filter((r) => r.tabIndex === 0)).toEqual([radios()[1]]);
   });
 
+  it("a tap that focuses the trigger opens no tooltip, and a Tab press after it does", () => {
+    act(() =>
+      root.render(
+        <>
+          <Tooltip content="Save">
+            <button type="button">S</button>
+          </Tooltip>
+          <input aria-label="elsewhere" />
+        </>,
+      ),
+    );
+    const save = button();
+    const elsewhere = container.querySelector("input") as HTMLInputElement;
+    act(() => {
+      save.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, pointerType: "touch" }));
+      save.focus();
+    });
+    expect(document.activeElement).toBe(save);
+    expect(document.body.textContent).not.toContain("Save");
+
+    act(() => elsewhere.focus());
+    act(() => {
+      elsewhere.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", bubbles: true }));
+      save.focus();
+    });
+    expect(document.body.textContent).toContain("Save");
+  });
+
+  it("focus handed back after a tap and typing elsewhere, as a closing dialog does, opens no tooltip", () => {
+    act(() =>
+      root.render(
+        <>
+          <Tooltip content="Open">
+            <button type="button">O</button>
+          </Tooltip>
+          <input aria-label="name" />
+        </>,
+      ),
+    );
+    const open = button();
+    const field = container.querySelector("input") as HTMLInputElement;
+    act(() => {
+      field.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, pointerType: "touch" }));
+      field.focus();
+    });
+    act(() => {
+      field.dispatchEvent(new KeyboardEvent("keydown", { key: "a", bubbles: true }));
+      field.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+      open.focus();
+    });
+    expect(document.activeElement).toBe(open);
+    expect(document.body.textContent).not.toContain("Open");
+
+    act(() => {
+      open.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
+      field.focus();
+      open.focus();
+    });
+    expect(document.body.textContent).toContain("Open");
+  });
+
+  it("on a touch-only screen, focus no key led to, as an app focusing its first button on opening, opens no tooltip", async () => {
+    const original = window.matchMedia;
+    window.matchMedia = ((query: string) => ({
+      matches: query.includes("pointer: coarse"),
+      media: query,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    })) as unknown as typeof window.matchMedia;
+    try {
+      vi.resetModules();
+      const { Tooltip: FreshTooltip } = await import("./Tooltip");
+      act(() =>
+        root.render(
+          <>
+            <input aria-label="Search" />
+            <FreshTooltip content="New canvas">
+              <button type="button">N</button>
+            </FreshTooltip>
+          </>,
+        ),
+      );
+      const search = container.querySelector("input") as HTMLInputElement;
+      const first = button();
+      act(() => search.focus());
+      act(() => first.focus());
+      expect(document.activeElement).toBe(first);
+      expect(document.body.textContent).not.toContain("New canvas");
+
+      act(() => search.focus());
+      act(() => {
+        search.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", bubbles: true }));
+        first.focus();
+      });
+      expect(document.body.textContent).toContain("New canvas");
+    } finally {
+      window.matchMedia = original;
+    }
+  });
+
   it("wraps a child that is not an element in a focusable trigger, as before", () => {
     act(() => root.render(<Tooltip content="Hint">plain text</Tooltip>));
     expect(button()?.textContent).toBe("plain text");

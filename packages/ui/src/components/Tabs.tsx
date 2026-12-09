@@ -20,7 +20,10 @@ export function Tab({ className, ...props }: WithClass<ComponentProps<typeof Bas
     <BaseTabs.Tab
       {...props}
       className={(state) =>
-        cn("outline-none", typeof className === "function" ? className({ active: state.active }) : className)
+        cn(
+          "[@media(hover:none)_and_(pointer:coarse)]:min-h-target outline-none",
+          typeof className === "function" ? className({ active: state.active }) : className,
+        )
       }
     />
   );

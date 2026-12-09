@@ -29,12 +29,46 @@ type TriggerProps = {
   onKeyDown?: (event: KeyboardEvent<HTMLElement>) => void;
 };
 
+const TOUCH_ONLY = "(hover: none) and (pointer: coarse)";
+
+let lastInput: string | null = null;
+let watching = false;
+
+function watchInput() {
+  if (watching) return;
+  watching = true;
+  document.addEventListener(
+    "pointerdown",
+    (event) => {
+      lastInput = event.pointerType;
+    },
+    true,
+  );
+  document.addEventListener(
+    "keydown",
+    (event) => {
+      if (event.key === "Tab" || !typedInto(event.target)) lastInput = "keyboard";
+    },
+    true,
+  );
+}
+
+function typedInto(target: EventTarget | null): boolean {
+  return target instanceof HTMLElement && (target.isContentEditable || target.matches("input, textarea, select"));
+}
+
+function touchInPlay(): boolean {
+  if (lastInput === null) return typeof matchMedia === "function" && matchMedia(TOUCH_ONLY).matches;
+  return lastInput === "touch" || lastInput === "pen";
+}
+
 export function Tooltip({ content, children, side = "top" }: TooltipProps) {
   const [open, setOpen] = useState(false);
   const anchor = useRef<HTMLElement | null>(null);
   const timer = useRef<number | undefined>(undefined);
   const cancel = () => window.clearTimeout(timer.current);
   useEffect(() => cancel, []);
+  useEffect(watchInput, []);
 
   if (!isValidElement(children)) {
     return (
@@ -73,7 +107,7 @@ export function Tooltip({ content, children, side = "top" }: TooltipProps) {
     onFocus: (event: FocusEvent<HTMLElement>) => {
       own.onFocus?.(event);
       anchor.current = event.currentTarget;
-      if (focusVisible(event.currentTarget)) setOpen(true);
+      if (focusVisible(event.currentTarget) && !touchInPlay()) setOpen(true);
     },
     onBlur: (event: FocusEvent<HTMLElement>) => {
       own.onBlur?.(event);

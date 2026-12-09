@@ -301,6 +301,9 @@ body {
 
 @media (pointer: coarse) {
   :root {
+    --text-nano: 12px;
+    --text-micro: 12px;
+    --text-tiny: 12px;
     --text-label: 12px;
     --text-label--line-height: 16px;
     --text-control: 14px;

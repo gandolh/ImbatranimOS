@@ -1,5 +1,5 @@
 import { Button as BaseButton } from "@base-ui/react/button";
-import type { ComponentProps } from "react";
+import { isValidElement, type ComponentProps } from "react";
 import { cn } from "../cn";
 
 type Variant = "default" | "primary" | "selected" | "ghost" | "destructive";
@@ -38,18 +38,25 @@ const sizeClasses: Record<Size, string> = {
   md: "px-3 py-1.5 text-control",
 };
 
-export function Button({ variant = "default", size = "md", className, ...props }: ButtonProps) {
+export function Button({ variant = "default", size = "md", className, children, ...props }: ButtonProps) {
+  const ownMinWidth = typeof className === "string" && /(?:^|\s)min-w-/.test(className);
+  const iconOnly = isValidElement(children) && !ownMinWidth;
   return (
     <BaseButton
       className={cn(
         "font-ui rounded-control inline-flex cursor-pointer items-center gap-1.5 border font-medium",
         "transition-none outline-none select-none",
         "disabled:cursor-not-allowed disabled:opacity-50",
+        "[@media(hover:none)_and_(pointer:coarse)]:min-h-target",
+        iconOnly &&
+          "[@media(hover:none)_and_(pointer:coarse)]:min-w-target [@media(hover:none)_and_(pointer:coarse)]:justify-center [@media(hover:none)_and_(pointer:coarse)]:[&>svg:only-child]:mx-auto",
         variantClasses[variant],
         sizeClasses[size],
         className,
       )}
       {...props}
-    />
+    >
+      {children}
+    </BaseButton>
   );
 }

@@ -12,7 +12,12 @@ export function Toggle({ className, ...props }: ToggleProps) {
     <BaseToggle
       {...props}
       className={(state) =>
-        cn("outline-none", typeof className === "function" ? className({ pressed: state.pressed }) : className)
+        cn(
+          "[@media(hover:none)_and_(pointer:coarse)]:min-h-target outline-none",
+          !props.render &&
+            "[@media(hover:none)_and_(pointer:coarse)]:min-w-target [@media(hover:none)_and_(pointer:coarse)]:[&>svg:only-child]:mx-auto",
+          typeof className === "function" ? className({ pressed: state.pressed }) : className,
+        )
       }
     />
   );

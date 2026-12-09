@@ -4,6 +4,7 @@ import { act, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { Tab, Tabs, TabsList, TabsPanel } from "./Tabs";
 import { Toggle, ToggleGroup } from "./Toggle";
+import { Button } from "./Button";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -20,6 +21,8 @@ afterEach(() => {
 });
 
 const tick = () => new Promise((r) => setTimeout(r, 20));
+const classes = (el: Element) => (el.getAttribute("class") ?? "").split(/\s+/);
+const TOUCH = "[@media(hover:none)_and_(pointer:coarse)]:";
 const key = (el: Element, k: string) =>
   act(async () => {
     el.dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true, cancelable: true }));
@@ -76,6 +79,38 @@ describe("Toggle and ToggleGroup (kit)", () => {
     expect(pressed()).toEqual(["1"]);
   });
 
+  it("a Toggle takes a 44 px floor both ways on a touch-only screen, over the app's own size", () => {
+    act(() =>
+      root.render(
+        <>
+          <Toggle aria-label="Monday" className="h-6 w-6 border">
+            M
+          </Toggle>
+          <Toggle aria-label="Wrap" className={({ pressed }) => (pressed ? "h-5 px-1" : "h-5 px-2")}>
+            wrap
+          </Toggle>
+        </>,
+      ),
+    );
+    const [day, wrap] = [...container.querySelectorAll("button")].map(classes);
+    expect(day).toEqual(expect.arrayContaining(["h-6", "w-6", `${TOUCH}min-h-target`, `${TOUCH}min-w-target`]));
+    expect(wrap).toEqual(expect.arrayContaining(["h-5", "px-2", `${TOUCH}min-h-target`, `${TOUCH}min-w-target`]));
+    expect([...day, ...wrap].filter((c) => /^min-[hw]-target$/.test(c))).toEqual([]);
+  });
+
+  it("a Toggle drawn as a kit Button takes the Button's sizes: a text key keeps its width", () => {
+    act(() =>
+      root.render(
+        <Toggle aria-label="Ctrl" render={<Button className="min-w-0 flex-1" />}>
+          Ctrl
+        </Toggle>,
+      ),
+    );
+    const key = classes(container.querySelector("button") as Element);
+    expect(key).toContain(`${TOUCH}min-h-target`);
+    expect(key).not.toContain(`${TOUCH}min-w-target`);
+  });
+
   it("a lone Toggle is controlled by pressed", async () => {
     function One() {
       const [on, setOn] = useState(false);
@@ -109,6 +144,27 @@ describe("Tabs (kit)", () => {
       </Tabs>
     );
   }
+
+  it("a tab is at least 44 px tall on a touch-only screen and keeps its mouse height elsewhere", () => {
+    act(() =>
+      root.render(
+        <Tabs defaultValue="a">
+          <TabsList>
+            <Tab value="a" className="px-2 py-1">
+              A
+            </Tab>
+            <Tab value="b" className={({ active }) => (active ? "py-1 font-bold" : "py-1")}>
+              B
+            </Tab>
+          </TabsList>
+        </Tabs>,
+      ),
+    );
+    for (const tab of container.querySelectorAll('[role="tab"]')) {
+      expect(classes(tab)).toEqual(expect.arrayContaining(["py-1", `${TOUCH}min-h-target`]));
+      expect(classes(tab).filter((c) => c === "min-h-target")).toEqual([]);
+    }
+  });
 
   it("chooses a tab with the arrow keys and shows only its panel", async () => {
     act(() => root.render(<Demo />));

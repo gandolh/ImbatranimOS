@@ -194,7 +194,7 @@ step.
 | 11 | [142](../briefs/done/142-kit-controls-take-touch-sizes.md) | A5 |
 | 12 | [143](../briefs/done/143-widgets-on-every-screen.md) | S7 |
 | 13 | [144](../briefs/done/144-clock-on-a-touch-screen.md) | A6 |
-| 14 | [145](../briefs/todo/145-the-task-strip-keeps-the-current-task-in-view.md) | S9 |
+| 14 | [145](../briefs/done/145-the-task-strip-keeps-the-current-task-in-view.md) | S9 |
 | 15 | [146](../briefs/todo/146-calculators-keypad-fills-the-window.md) | A2 |
 | 16 | [147](../briefs/todo/147-the-cover-screen-on-touch.md) | S10 |
 | 17 | [148](../briefs/todo/148-the-palette-on-touch.md) | S11 |

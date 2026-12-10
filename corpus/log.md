@@ -6884,3 +6884,13 @@ screen both now show at rest and are 44 px, through one class string the two tab
 the touch classes. Walked by touch at 390x844 and 768x1024: a tap removed a city and an alarm; with a mouse at 1280x800
 nothing changed. Shots: `scratchpad/shots/144/`. brief-board was not updated: it is not installed in this session.
 Owner step: `server`. See [briefs/done/144-clock-on-a-touch-screen.md](briefs/done/144-clock-on-a-touch-screen.md).
+
+## [2026-12-10] brief 145 | The task strip keeps the current task in view and shows where it is cut
+1.562.0, local commit, ready for deploy, one acceptance line not met. Whenever focus moves or a task comes or goes, the
+strip scrolls the focused window's task whole into view (`taskStrip.ts`), and each cut end fades with the house
+`mask-image` fade. New tests failed on the old code, then passed. Walked with four windows: whole at 390x844 after focus
+moves either way, unchanged at 1280x800. At 360x640 and 768x1024 the strip is narrower than one task (35 px; 36 to 43
+px since the tablet's 44 px pips), so the task is centred, not whole; widening it changes the approved taskbar, so it
+is left for the owner's call 1 in [todos/small-screen-leftovers-from-briefs-143-153.md](todos/small-screen-leftovers-from-briefs-143-153.md).
+Shots: `scratchpad/shots/145/`. brief-board was not updated: it is not installed in this session. Owner step: `server`.
+See [briefs/done/145-the-task-strip-keeps-the-current-task-in-view.md](briefs/done/145-the-task-strip-keeps-the-current-task-in-view.md).

@@ -6894,3 +6894,11 @@ px since the tablet's 44 px pips), so the task is centred, not whole; widening i
 is left for the owner's call 1 in [todos/small-screen-leftovers-from-briefs-143-153.md](todos/small-screen-leftovers-from-briefs-143-153.md).
 Shots: `scratchpad/shots/145/`. brief-board was not updated: it is not installed in this session. Owner step: `server`.
 See [briefs/done/145-the-task-strip-keeps-the-current-task-in-view.md](briefs/done/145-the-task-strip-keeps-the-current-task-in-view.md).
+
+## [2026-12-10] brief 146 | Calculator's keypad fills the window
+1.564.0, local commit, ready for deploy. Under 600 px the display keeps the height its value needs and every key row of
+Basic, Sci and Prog grows by the same share, never below its keys' own height, with centred labels; Conv has no
+keypad. Wider screens keep today's layout, so the 340x560 window at 1280 is unchanged. A new e2e spec failed on both
+phones without the change. Walked: digit keys at 390x844 went from 44 px to 114, 72 and 83; at 360x640 to 74, 50 and
+54; 28 px at 1280 as before. Shots: `scratchpad/shots/146/`. brief-board was not updated: it is not installed in this
+session. Owner step: `server`. See [briefs/done/146-calculators-keypad-fills-the-window.md](briefs/done/146-calculators-keypad-fills-the-window.md).

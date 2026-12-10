@@ -56,3 +56,23 @@ None of them is open.
 
 - Asked 2026-12-02 (owner): "take a look on responsiveness of the layout so that it can be used on mobile or small
   devices too". The fix is the controller's call from brief 129's walk.
+
+## Outcome (2026-12-10, 1.564.0, ready for deploy)
+
+Under 600 px (`max-[600px]:`, where Calculator opens maximised) the display is `flex-none`, keeping the height its
+value needs, and each block of key rows grows by one share per row it holds (`src/components/phoneFill.ts`): Basic's
+grid, Sci's DEG row, function rows and pad rows, Prog's A-F row and its six-row grid. A row never shrinks below its
+keys' own height (the kit's 44 px on a touch-only screen; Sci's `h-6`/`h-7` keys keep that as `min-h`), and on a phone
+the keys centre their labels, which a tall key needs. The decision said the keys share the height "in every mode":
+Conv has no keypad (two fields and a swap), so it is unchanged. Wider screens keep today's layout, which is how "at
+1280 the window looks as it did" holds: applying the rule at every width would have shrunk the 340x560 window's
+299 px display to 44 and stretched its keys.
+
+The new `apps/core/e2e/calculator.spec.ts` (phone-390 and phone-360: Basic, Sci and Prog digits taller than 44 px and
+the keypad within 10 px of the window's foot; desktop-1280: digits 32 px or less) failed on both phones with the fill
+classes emptied, then passed. Walked in a cloud session (backend and Vite on the host): digit keys at 390x844 went from
+44 px under a 396 px display to 114 (Basic), 72 (Sci) and 83 (Prog); at 360x640 to 74, 50 and 54; at 1280x800 they
+stay 28 px under the 299 px display, as before. Checked in Apricot dark, Apricot light and Classic dark. Shots:
+`/tmp/claude-0/s/062583162090/scratchpad/shots/146/before/` and `.../146/after/` (`calc-<mode>__<viewport>__<look>.png`).
+brief-board was not updated: it is not installed in this session. Owner step: `node cli.ts imbatranim-os server` from
+vps-deploy.

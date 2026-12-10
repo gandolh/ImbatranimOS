@@ -197,7 +197,7 @@ step.
 | 14 | [145](../briefs/done/145-the-task-strip-keeps-the-current-task-in-view.md) | S9 |
 | 15 | [146](../briefs/done/146-calculators-keypad-fills-the-window.md) | A2 |
 | 16 | [147](../briefs/done/147-the-cover-screen-on-touch.md) | S10 |
-| 17 | [148](../briefs/todo/148-the-palette-on-touch.md) | S11 |
+| 17 | [148](../briefs/done/148-the-palette-on-touch.md) | S11 |
 | 18 | [149](../briefs/todo/149-alt-tab-wraps.md) | S12 |
 
 The board was not reachable from the session that filed them, so none has a ticket yet (see the brief's outcome).

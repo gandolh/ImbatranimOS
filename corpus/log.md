@@ -6910,3 +6910,12 @@ instead" is a 44 px row on a touch-only screen. A new test failed on the old scr
 390x844: Uncover went from 28 to 44 px and from 44 to 48, Log off from 16 to 44 on touch. Shots:
 `scratchpad/shots/147/`. brief-board was not updated: it is not installed in this session. Owner step: `server`. See
 [briefs/done/147-the-cover-screen-on-touch.md](briefs/done/147-the-cover-screen-on-touch.md).
+
+## [2026-12-10] brief 148 | The palette's rows take a finger and a long path stays in its row
+1.568.0, local commit, ready for deploy. A result's name and path end in an ellipsis inside the row, so a deep file no
+longer makes the results scroll sideways (943 px in 354 at 390, now none at every size walked). Rows and the field are
+44 px on a touch-only screen, and the field takes its band's full height. The lines use a tight leading, since the
+ellipsis clipped a "y" at a leading of 1 (recorded in ui-conventions rule 19). A jsdom test and a new e2e spec (the
+files search stubbed with a 200-character path) failed on the old palette. Shots: `scratchpad/shots/148/`.
+brief-board was not updated: it is not installed in this session. Owner step: `server`. See
+[briefs/done/148-the-palette-on-touch.md](briefs/done/148-the-palette-on-touch.md).

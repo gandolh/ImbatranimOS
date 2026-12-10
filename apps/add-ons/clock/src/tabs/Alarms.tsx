@@ -9,6 +9,7 @@ import {
   useDeleteAlarmMutation,
   usePatchAlarmMutation,
 } from "../queries/clockQueries";
+import { REMOVE_BUTTON } from "../components/removeButton";
 import type { Alarm } from "../types";
 
 const PRESETS: { label: string; mask: string }[] = [
@@ -160,7 +161,7 @@ function AlarmRow({ alarm }: { alarm: Alarm }) {
         onClick={() => remove.mutate(alarm.id)}
         title="Remove alarm"
         aria-label={`Remove the ${alarm.time} alarm`}
-        className="text-on-surface-variant hover:text-error shrink-0 p-1 opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100"
+        className={REMOVE_BUTTON}
       >
         <Trash2 size={12} strokeWidth={2} />
       </button>

@@ -5,6 +5,7 @@ import { useNow } from "../useNow";
 import { formatDateInZone, formatTimeInZone, formatUtcOffset } from "../format";
 import { CURATED_TIMEZONES, timeZoneLabel } from "../timezones";
 import { useCreateWorldClockMutation, useDeleteWorldClockMutation, useWorldClocksQuery } from "../queries/clockQueries";
+import { REMOVE_BUTTON } from "../components/removeButton";
 
 const LOCAL_TIME_ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
@@ -54,7 +55,7 @@ function WorldClockRow({ id, label, timeZone, now }: { id: number; label: string
           onClick={() => remove.mutate(id)}
           title="Remove"
           aria-label={`Remove ${label}`}
-          className="text-on-surface-variant hover:text-error shrink-0 p-1 opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100"
+          className={REMOVE_BUTTON}
         >
           <X size={12} strokeWidth={2} />
         </button>

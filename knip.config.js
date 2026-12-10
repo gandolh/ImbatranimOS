@@ -20,6 +20,7 @@ export default {
       ignoreDependencies: ["@tanstack/react-virtual", "clsx", "tailwind-merge"],
     },
     "apps/add-ons/*": { vitest: true, ignoreBinaries: ["vitest"] },
+    "apps/add-ons/clock": { vitest: true, ignoreDependencies: ["react-dom"] },
     "apps/add-ons/file-manager": { vitest: true, ignoreBinaries: ["vitest"], ignoreDependencies: ["react-dom"] },
     "apps/add-ons/notepad": { vitest: true, ignoreBinaries: ["vitest"], ignoreDependencies: ["highlight.js"] },
     "apps/add-ons/snipping-tool": { vitest: true, ignoreBinaries: ["vitest"], ignoreDependencies: ["react-dom"] },

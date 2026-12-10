@@ -148,7 +148,7 @@ export function MarkdownPreview({
         <span
           data-src-line={line}
           data-external-image={raw || "empty"}
-          className="rounded-small border-outline-variant bg-surface-container font-ui text-on-surface-variant text-tiny inline-flex max-w-full items-center gap-1 border px-1.5 py-0.5"
+          className="rounded-small border-outline-variant bg-surface-container font-ui text-on-surface-variant text-label inline-flex max-w-full items-center gap-1 border px-1.5 py-0.5"
         >
           <ImageOff size={11} />
           <span className="truncate">{alt || "image"}, external image blocked by policy</span>

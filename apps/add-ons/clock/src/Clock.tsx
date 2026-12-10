@@ -103,7 +103,7 @@ export function Clock({ windowId: _windowId }: { windowId: string }) {
               {count > 0 && (
                 <span
                   className={cn(
-                    "font-ui text-micro inline-flex h-3.5 min-w-3.5 items-center justify-center px-0.5 leading-none font-semibold tabular-nums",
+                    "font-ui text-label inline-flex min-h-3.5 min-w-3.5 items-center justify-center px-0.5 leading-none font-semibold tabular-nums",
                     active ? "bg-on-primary-container text-primary-container" : "bg-primary text-on-primary",
                   )}
                 >

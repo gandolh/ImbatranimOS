@@ -84,14 +84,14 @@ export function MonthView({ anchor, occurrences, onCreate, onOpen }: MonthViewPr
                           }
                         }}
                         className={cn(
-                          "focus-visible:ring-primary text-on-surface text-tiny w-full truncate border-l-2 px-1 py-px outline-none focus-visible:ring-2 focus-visible:ring-inset",
+                          "focus-visible:ring-primary text-on-surface text-label w-full truncate border-l-2 px-1 py-px outline-none focus-visible:ring-2 focus-visible:ring-inset",
                           eventColorClass(occurrence.event.color),
                         )}
                       >
                         {occurrenceLabel(occurrence, day)}
                       </span>
                     ))}
-                    {overflow > 0 && <span className="text-on-surface-variant text-micro px-1">+{overflow} more</span>}
+                    {overflow > 0 && <span className="text-on-surface-variant text-label px-1">+{overflow} more</span>}
                   </div>
                 </div>
               );

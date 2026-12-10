@@ -801,7 +801,7 @@ export function Paint({ windowId: _windowId }: { windowId: string }) {
         </div>
       </div>
 
-      <div className="border-outline-variant bg-surface-container-low text-on-surface-variant text-tiny flex h-5 flex-none items-center gap-2 border-t px-2">
+      <div className="border-outline-variant bg-surface-container-low text-on-surface-variant text-label flex h-5 flex-none items-center gap-2 border-t px-2">
         <span>
           {dims.width}×{dims.height}
           {doc ? ` · ${fileName(doc.path)}` : " · untitled"}

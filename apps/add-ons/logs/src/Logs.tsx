@@ -201,7 +201,7 @@ export function Logs() {
         )}
       </div>
 
-      <div className="border-outline-variant text-on-surface-variant font-ui text-tiny flex items-center gap-3 border-t px-2 py-1">
+      <div className="border-outline-variant text-on-surface-variant font-ui text-label flex items-center gap-3 border-t px-2 py-1">
         <span>{entries.length} entries</span>
         {counts.warn > 0 && <span>{counts.warn} warnings</span>}
         {counts.error > 0 && <span className="text-error">{counts.error} errors</span>}
@@ -242,13 +242,13 @@ function Row({ entry, open, onToggle }: { entry: LogEntry; open: boolean; onTogg
         <span className="min-w-0 flex-1 truncate">{summarise(entry)}</span>
         {entry.source === "client" && (
           <span
-            className="text-on-surface-variant text-tiny shrink-0"
+            className="text-on-surface-variant text-label shrink-0"
             title="Reported by the browser, not observed by the server"
           >
             browser
           </span>
         )}
-        <span className="text-on-surface-variant text-tiny shrink-0 tabular-nums">{when.relative}</span>
+        <span className="text-on-surface-variant text-label shrink-0 tabular-nums">{when.relative}</span>
       </button>
       {open && (
         <pre className="bg-surface-container-lowest text-on-surface-variant text-label overflow-auto px-3 py-1.5 font-mono whitespace-pre-wrap">

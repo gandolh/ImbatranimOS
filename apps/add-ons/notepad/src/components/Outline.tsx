@@ -15,12 +15,12 @@ export function Outline({
 
   return (
     <div className="border-outline-variant bg-surface-container-low flex w-[168px] shrink-0 flex-col border-r">
-      <div className="border-outline-variant text-on-surface-variant font-ui text-tiny flex items-center gap-1 border-b px-2 py-1 uppercase">
+      <div className="border-outline-variant text-on-surface-variant font-ui text-label flex items-center gap-1 border-b px-2 py-1 uppercase">
         <ListTree size={11} />
         Outline
       </div>
       {headings.length === 0 ? (
-        <p className="text-on-surface-variant font-ui text-tiny p-2">
+        <p className="text-on-surface-variant font-ui text-label p-2">
           No headings yet. Start a line with <span className="font-mono">#</span> and it will appear here.
         </p>
       ) : (

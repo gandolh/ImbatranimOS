@@ -75,7 +75,7 @@ export function SystemMonitor({ windowId: _windowId }: { windowId: string }) {
         })}
         <div className="flex-1" />
         {tab === "processes" && (
-          <span className="text-on-surface-variant text-tiny pr-2 font-mono">{processes.length} procs</span>
+          <span className="text-on-surface-variant text-label pr-2 font-mono">{processes.length} procs</span>
         )}
       </div>
 

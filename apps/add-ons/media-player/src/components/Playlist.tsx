@@ -45,7 +45,7 @@ export function Playlist({ tracks, activePath, durations, resume, root, onSelect
                     </Tooltip>
                   )}
                   {durations[track.path] > 0 && (
-                    <span className="text-tiny shrink-0 tabular-nums opacity-70">
+                    <span className="text-label shrink-0 tabular-nums opacity-70">
                       {formatTime(durations[track.path])}
                     </span>
                   )}

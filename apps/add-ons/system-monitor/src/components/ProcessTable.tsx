@@ -100,7 +100,7 @@ export function ProcessTable({ processes, serverPid }: { processes: ProcessInfo[
           aria-label="Filter processes"
           className="font-ui text-on-surface placeholder:text-on-surface-variant focus-visible:ring-primary text-label min-w-0 flex-1 bg-transparent outline-none focus-visible:ring-2 focus-visible:ring-inset"
         />
-        <span className="font-ui text-on-surface-variant text-tiny shrink-0 tabular-nums">
+        <span className="font-ui text-on-surface-variant text-label shrink-0 tabular-nums">
           {filter ? `${visible.length} / ${processes.length}` : `${processes.length}`}
         </span>
       </div>
@@ -142,7 +142,7 @@ export function ProcessTable({ processes, serverPid }: { processes: ProcessInfo[
                   <div className="px-2 py-0.5">{p.pid}</div>
                   <div className="min-w-0 truncate px-2 py-0.5" title={p.name}>
                     {p.name}
-                    {isSelf && <span className="text-on-surface-variant text-micro ml-1">(this OS)</span>}
+                    {isSelf && <span className="text-on-surface-variant text-label ml-1">(this OS)</span>}
                   </div>
                   <div className="px-2 py-0.5 text-right">{p.cpuPercent === null ? "—" : p.cpuPercent.toFixed(1)}</div>
                   <div className="px-2 py-0.5 text-right">{p.memPercent.toFixed(1)}</div>

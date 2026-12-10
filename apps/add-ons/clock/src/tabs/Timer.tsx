@@ -148,7 +148,7 @@ export function Timer() {
       </div>
 
       <div className="border-outline-variant bg-surface-container-low flex items-center justify-between gap-2 border-t px-3 py-2">
-        <p className="font-ui text-on-surface-variant text-tiny">
+        <p className="font-ui text-on-surface-variant text-label">
           Timers keep running while the desktop is open, even with this window closed.
         </p>
         <Button

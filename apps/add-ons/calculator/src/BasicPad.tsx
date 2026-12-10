@@ -156,7 +156,7 @@ export function BasicPad({ windowId: _windowId, session }: { windowId: string; s
           {display}
         </span>
         {shown !== null && isRounded(shown) && (
-          <span className="text-on-surface-variant font-ui text-micro">rounded · {copyValue}</span>
+          <span className="text-on-surface-variant font-ui text-label">rounded · {copyValue}</span>
         )}
       </div>
 

@@ -309,7 +309,7 @@ export function Calendar({ windowId: _windowId }: { windowId: string }) {
       </div>
 
       {query.trim() !== "" && (
-        <div className="border-outline-variant bg-surface-container-low text-on-surface-variant text-tiny flex shrink-0 items-center gap-1.5 border-b px-2 py-1">
+        <div className="border-outline-variant bg-surface-container-low text-on-surface-variant text-label flex shrink-0 items-center gap-1.5 border-b px-2 py-1">
           <Search size={10} />
           {occurrences.length} match{occurrences.length === 1 ? "" : "es"} for “{query.trim()}”
           {view !== "agenda" && " in this range. The Agenda view searches further ahead"}
@@ -332,7 +332,7 @@ export function Calendar({ windowId: _windowId }: { windowId: string }) {
         )}
       </div>
 
-      <div className="border-outline-variant bg-surface-container-low text-on-surface-variant text-tiny flex min-h-6 shrink-0 items-center gap-1.5 border-t px-2 py-0.5">
+      <div className="border-outline-variant bg-surface-container-low text-on-surface-variant text-label flex min-h-6 shrink-0 items-center gap-1.5 border-t px-2 py-0.5">
         <Info size={11} className="shrink-0" />
         Reminders fire while the desktop is open, and this window can be closed. Events are saved on this machine.
       </div>

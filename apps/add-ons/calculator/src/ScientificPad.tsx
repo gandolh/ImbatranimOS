@@ -196,7 +196,7 @@ export function ScientificPad({ windowId: _windowId, session }: { windowId: stri
           {display}
         </span>
         {shown !== null && isRounded(shown) && (
-          <span className="text-on-surface-variant font-ui text-micro">rounded · {copyValue}</span>
+          <span className="text-on-surface-variant font-ui text-label">rounded · {copyValue}</span>
         )}
       </div>
 
@@ -244,7 +244,7 @@ export function ScientificPad({ windowId: _windowId, session }: { windowId: stri
                 value={mode}
                 className={({ checked }) =>
                   cn(
-                    "focus-visible:ring-primary font-ui border-outline-variant rounded-control text-tiny flex h-6 min-h-6 flex-1 items-center justify-center border font-semibold uppercase focus-visible:ring-2 focus-visible:ring-inset",
+                    "focus-visible:ring-primary font-ui border-outline-variant rounded-control text-label flex h-6 min-h-6 flex-1 items-center justify-center border font-semibold uppercase focus-visible:ring-2 focus-visible:ring-inset",
                     PHONE_FILL.key,
                     checked
                       ? "bg-primary-container text-on-primary-container border-primary"
@@ -260,7 +260,7 @@ export function ScientificPad({ windowId: _windowId, session }: { windowId: stri
             type="button"
             onClick={() => dispatch({ type: "clear" })}
             className={cn(
-              "rounded-control font-ui border-outline-variant text-on-surface hover:bg-surface-container-high focus-visible:ring-primary text-tiny h-6 min-h-6 flex-1 border font-semibold outline-none focus-visible:ring-2 focus-visible:ring-inset",
+              "rounded-control font-ui border-outline-variant text-on-surface hover:bg-surface-container-high focus-visible:ring-primary text-label h-6 min-h-6 flex-1 border font-semibold outline-none focus-visible:ring-2 focus-visible:ring-inset",
               PHONE_FILL.key,
             )}
           >

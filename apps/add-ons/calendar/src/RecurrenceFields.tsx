@@ -76,7 +76,7 @@ export function RecurrenceFields({
                     aria-label={`Repeat on ${label}`}
                     className={({ pressed }) =>
                       cn(
-                        "focus-visible:ring-primary font-ui rounded-control text-tiny h-6 w-7 border font-semibold focus-visible:ring-2 focus-visible:ring-inset",
+                        "focus-visible:ring-primary font-ui rounded-control text-label h-6 w-7 border font-semibold focus-visible:ring-2 focus-visible:ring-inset",
                         pressed
                           ? "border-primary bg-primary-container text-on-primary-container"
                           : "border-outline-variant text-on-surface-variant hover:text-on-surface",
@@ -87,7 +87,7 @@ export function RecurrenceFields({
                   </Toggle>
                 ))}
               </ToggleGroup>
-              <p className="text-on-surface-variant text-tiny">
+              <p className="text-on-surface-variant text-label">
                 {draft.byWeekday.length === 0 && "Nothing picked, so it repeats on the start day."}
               </p>
             </div>
@@ -121,7 +121,7 @@ export function RecurrenceFields({
             </div>
           )}
 
-          <p className="text-on-surface-variant text-tiny">{describeRule(rule)}</p>
+          <p className="text-on-surface-variant text-label">{describeRule(rule)}</p>
         </>
       )}
     </div>

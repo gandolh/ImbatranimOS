@@ -516,7 +516,7 @@ export function NoteEditor({ windowId, doc, onBack }: { windowId: string; doc: O
             {fileName(path, "note")}
             {dirty && " •"}
           </span>
-          <span className="rounded-small border-outline-variant text-on-surface-variant text-micro shrink-0 border px-1 font-semibold tracking-wider uppercase">
+          <span className="rounded-small border-outline-variant text-on-surface-variant text-label shrink-0 border px-1 font-semibold tracking-wider uppercase">
             {root}
           </span>
         </div>
@@ -726,7 +726,7 @@ export function NoteEditor({ windowId, doc, onBack }: { windowId: string; doc: O
         )}
       </div>
 
-      <div className="border-outline-variant bg-surface-container-low text-on-surface-variant text-tiny flex h-6 shrink-0 items-center gap-3 border-t px-3 font-mono">
+      <div className="border-outline-variant bg-surface-container-low text-on-surface-variant text-label flex h-6 shrink-0 items-center gap-3 border-t px-3 font-mono">
         <span className="tabular-nums">
           Ln {pos.line}, Col {pos.column}
         </span>

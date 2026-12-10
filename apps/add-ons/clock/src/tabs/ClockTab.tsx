@@ -44,7 +44,7 @@ function WorldClockRow({ id, label, timeZone, now }: { id: number; label: string
     <div className="border-outline-variant group flex items-center justify-between border-b px-3 py-2">
       <div className="min-w-0">
         <p className="font-ui text-on-surface text-control truncate font-semibold">{label}</p>
-        <p className="font-ui text-on-surface-variant text-tiny">
+        <p className="font-ui text-on-surface-variant text-label">
           {formatDateInZone(date, timeZone)} · {formatUtcOffset(date, timeZone)}
         </p>
       </div>
@@ -79,7 +79,7 @@ export function ClockTab() {
         <span className="font-ui text-on-surface-variant text-control">
           {formatDateInZone(localDate, LOCAL_TIME_ZONE)}
         </span>
-        <span className="font-ui text-on-surface-variant text-tiny tracking-wide uppercase">{LOCAL_TIME_ZONE}</span>
+        <span className="font-ui text-on-surface-variant text-label tracking-wide uppercase">{LOCAL_TIME_ZONE}</span>
       </div>
 
       <div className="flex flex-col gap-2 p-3">

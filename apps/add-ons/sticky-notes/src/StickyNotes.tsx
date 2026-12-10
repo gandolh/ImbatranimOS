@@ -241,7 +241,7 @@ function NoteList({ windowId }: { windowId: string }) {
         </ScrollArea>
       )}
 
-      <div className="border-outline-variant bg-surface-container-low text-on-surface-variant text-tiny flex h-5 shrink-0 items-center gap-1 border-t px-2">
+      <div className="border-outline-variant bg-surface-container-low text-on-surface-variant text-label flex h-5 shrink-0 items-center gap-1 border-t px-2">
         {all.length} note{all.length === 1 ? "" : "s"} · {placedCount} on the desktop
       </div>
       {confirmDialog}

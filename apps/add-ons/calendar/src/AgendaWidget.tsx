@@ -24,7 +24,7 @@ export function AgendaWidget() {
       <button
         type="button"
         onClick={() => system.intents.openApp("calendar")}
-        className="font-ui text-on-surface-variant hover:text-on-surface focus-visible:ring-primary text-micro w-fit text-left font-semibold tracking-widest uppercase outline-none focus-visible:ring-2 focus-visible:ring-inset"
+        className="font-ui text-on-surface-variant hover:text-on-surface focus-visible:ring-primary text-label w-fit text-left font-semibold tracking-widest uppercase outline-none focus-visible:ring-2 focus-visible:ring-inset"
       >
         Today
       </button>
@@ -36,7 +36,7 @@ export function AgendaWidget() {
         <ul className="mt-1 space-y-0.5 overflow-hidden">
           {today.map((o) => (
             <li key={`${o.event.id}:${o.start}`} className="flex items-baseline gap-1.5">
-              <span className="text-on-surface-variant text-tiny font-mono tabular-nums">
+              <span className="text-on-surface-variant text-label font-mono tabular-nums">
                 {o.event.allDay ? "all day" : dayjs(o.start).format("HH:mm")}
               </span>
               <span className="font-ui text-on-surface text-label min-w-0 truncate">{o.event.title}</span>

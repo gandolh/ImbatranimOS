@@ -7,7 +7,7 @@ export function Sparkline({ history, label }: { history: number[]; label: string
 
   if (!points) {
     return (
-      <div className="rounded-control border-outline-variant bg-surface-container-lowest text-on-surface-variant text-micro flex h-[28px] items-center justify-center overflow-hidden border font-mono">
+      <div className="rounded-control border-outline-variant bg-surface-container-lowest text-on-surface-variant text-label flex h-[28px] items-center justify-center overflow-hidden border font-mono">
         collecting…
       </div>
     );
@@ -43,7 +43,7 @@ export function Sparkline({ history, label }: { history: number[]; label: string
           vectorEffect="non-scaling-stroke"
         />
       </svg>
-      <span className="text-on-surface-variant text-nano absolute top-0.5 right-1 font-mono">
+      <span className="text-on-surface-variant text-label absolute top-0.5 right-1 font-mono">
         peak {peak.toFixed(0)}%
       </span>
     </div>

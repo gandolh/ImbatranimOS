@@ -8,7 +8,7 @@ export function ClockWidget() {
       <span className="text-on-surface text-display-sm font-mono leading-none tabular-nums">
         {d.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })}
       </span>
-      <span className="font-ui text-on-surface-variant text-tiny">
+      <span className="font-ui text-on-surface-variant text-label">
         {d.toLocaleDateString(undefined, {
           weekday: "long",
           month: "short",

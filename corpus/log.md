@@ -6902,3 +6902,11 @@ keypad. Wider screens keep today's layout, so the 340x560 window at 1280 is unch
 phones without the change. Walked: digit keys at 390x844 went from 44 px to 114, 72 and 83; at 360x640 to 74, 50 and
 54; 28 px at 1280 as before. Shots: `scratchpad/shots/146/`. brief-board was not updated: it is not installed in this
 session. Owner step: `server`. See [briefs/done/146-calculators-keypad-fills-the-window.md](briefs/done/146-calculators-keypad-fills-the-window.md).
+
+## [2026-12-10] brief 147 | The cover screen's buttons take a finger
+1.566.0, local commit, ready for deploy. Uncover is sign-in's primary button, sharing its classes: 44 px, 48 px on a
+phone (the brief said 48 everywhere, but Sign in is 44 from 600 px up, and the decision is to match it). "Log off
+instead" is a 44 px row on a touch-only screen. A new test failed on the old screen. Walked at 1280x800, 768x1024 and
+390x844: Uncover went from 28 to 44 px and from 44 to 48, Log off from 16 to 44 on touch. Shots:
+`scratchpad/shots/147/`. brief-board was not updated: it is not installed in this session. Owner step: `server`. See
+[briefs/done/147-the-cover-screen-on-touch.md](briefs/done/147-the-cover-screen-on-touch.md).

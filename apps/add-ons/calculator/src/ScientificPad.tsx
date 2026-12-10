@@ -13,6 +13,7 @@ import {
 import { fullPrecision, isRounded, type AngleMode } from "./engine/evaluate";
 import { CalcToolbar } from "./components/CalcToolbar";
 import { Tape } from "./components/Tape";
+import { PHONE_FILL } from "./components/phoneFill";
 import type { CalcSession } from "./hooks/useCalcSession";
 
 type Action =
@@ -174,11 +175,17 @@ export function ScientificPad({ windowId: _windowId, session }: { windowId: stri
 
   const key =
     "font-ui border-outline-variant text-on-surface hover:bg-surface-container-high " +
-    "rounded-control flex h-7 items-center justify-center border text-label outline-none focus-visible:ring-primary focus-visible:ring-2 focus-visible:ring-inset";
+    "rounded-control flex h-7 min-h-7 items-center justify-center border text-label outline-none focus-visible:ring-primary focus-visible:ring-2 focus-visible:ring-inset " +
+    PHONE_FILL.key;
 
   return (
     <div className="flex h-full flex-col">
-      <div className="border-outline-variant bg-surface-container-lowest flex min-h-[36px] flex-1 flex-col items-end justify-end overflow-hidden border-b px-3 py-2">
+      <div
+        className={cn(
+          "border-outline-variant bg-surface-container-lowest flex min-h-[36px] flex-1 flex-col items-end justify-end overflow-hidden border-b px-3 py-2",
+          PHONE_FILL.display,
+        )}
+      >
         <span
           className={cn(
             "font-ui text-heading w-full truncate text-right font-medium tabular-nums",
@@ -223,8 +230,8 @@ export function ScientificPad({ windowId: _windowId, session }: { windowId: stri
         />
       )}
 
-      <div className="bg-surface-container-low flex flex-none flex-col gap-1 p-2">
-        <div className="flex items-center gap-1">
+      <div className={cn("bg-surface-container-low flex flex-none flex-col gap-1 p-2", PHONE_FILL.rows1)}>
+        <div className={cn("flex items-center gap-1 max-[600px]:items-stretch", PHONE_FILL.rows1)}>
           <RadioGroup<AngleMode>
             aria-label="Angle mode"
             value={angleMode}
@@ -237,7 +244,8 @@ export function ScientificPad({ windowId: _windowId, session }: { windowId: stri
                 value={mode}
                 className={({ checked }) =>
                   cn(
-                    "focus-visible:ring-primary font-ui border-outline-variant rounded-control text-tiny flex h-6 flex-1 items-center justify-center border font-semibold uppercase focus-visible:ring-2 focus-visible:ring-inset",
+                    "focus-visible:ring-primary font-ui border-outline-variant rounded-control text-tiny flex h-6 min-h-6 flex-1 items-center justify-center border font-semibold uppercase focus-visible:ring-2 focus-visible:ring-inset",
+                    PHONE_FILL.key,
                     checked
                       ? "bg-primary-container text-on-primary-container border-primary"
                       : "text-on-surface hover:bg-surface-container-high",
@@ -251,7 +259,10 @@ export function ScientificPad({ windowId: _windowId, session }: { windowId: stri
           <button
             type="button"
             onClick={() => dispatch({ type: "clear" })}
-            className="rounded-control font-ui border-outline-variant text-on-surface hover:bg-surface-container-high focus-visible:ring-primary text-tiny h-6 flex-1 border font-semibold outline-none focus-visible:ring-2 focus-visible:ring-inset"
+            className={cn(
+              "rounded-control font-ui border-outline-variant text-on-surface hover:bg-surface-container-high focus-visible:ring-primary text-tiny h-6 min-h-6 flex-1 border font-semibold outline-none focus-visible:ring-2 focus-visible:ring-inset",
+              PHONE_FILL.key,
+            )}
           >
             C
           </button>
@@ -260,14 +271,17 @@ export function ScientificPad({ windowId: _windowId, session }: { windowId: stri
             aria-label="Backspace"
             title="Backspace"
             onClick={() => dispatch({ type: "backspace" })}
-            className="rounded-control font-ui border-outline-variant text-on-surface hover:bg-surface-container-high focus-visible:ring-primary text-label h-6 flex-1 border outline-none focus-visible:ring-2 focus-visible:ring-inset"
+            className={cn(
+              "rounded-control font-ui border-outline-variant text-on-surface hover:bg-surface-container-high focus-visible:ring-primary text-label h-6 min-h-6 flex-1 border outline-none focus-visible:ring-2 focus-visible:ring-inset",
+              PHONE_FILL.key,
+            )}
           >
             ⌫
           </button>
         </div>
 
         {FUNCTION_KEYS.map((row) => (
-          <div key={row[0].label} className="grid grid-cols-5 gap-1">
+          <div key={row[0].label} className={cn("grid grid-cols-5 gap-1", PHONE_FILL.rows1)}>
             {row.map((k) => (
               <button
                 key={k.label}
@@ -283,7 +297,7 @@ export function ScientificPad({ windowId: _windowId, session }: { windowId: stri
         ))}
 
         {PAD_KEYS.map((row) => (
-          <div key={row[0].label} className="grid grid-cols-4 gap-1">
+          <div key={row[0].label} className={cn("grid grid-cols-4 gap-1", PHONE_FILL.rows1)}>
             {row.map((k) => (
               <Button
                 key={k.label}

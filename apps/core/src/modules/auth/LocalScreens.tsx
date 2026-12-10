@@ -6,7 +6,7 @@ import { useAuthStore } from "./store/authStore";
 
 const MIN_LENGTH = 10;
 
-const SUBMIT = "text-body h-[44px] w-full justify-center font-semibold phone:h-[48px]";
+export const SUBMIT = "text-body h-[44px] w-full justify-center font-semibold phone:h-[48px]";
 const FIELD = "h-[44px] phone:h-[48px] pointer-coarse:text-index";
 
 export function LocalSetupScreen({ tokenRequired }: { tokenRequired: boolean }) {

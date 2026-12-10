@@ -209,3 +209,69 @@ describe("a touch-only screen takes the touch sizes", () => {
     expect(container.querySelectorAll("button[data-task-id]").length).toBeGreaterThan(0);
   });
 });
+
+describe("the task strip keeps the focused task in view", () => {
+  // jsdom lays nothing out, so the strip and its tasks report a phone's sizes: a 61 px strip holding four 48 px tasks.
+  const TASK = 48;
+  const STRIP = 61;
+  let scrolled: { left?: number }[];
+  let restore: (() => void)[];
+
+  beforeEach(() => {
+    scrolled = [];
+    restore = [];
+    const stub = <K extends keyof HTMLElement>(key: K, get: (el: HTMLElement) => unknown) => {
+      const original = Object.getOwnPropertyDescriptor(HTMLElement.prototype, key);
+      Object.defineProperty(HTMLElement.prototype, key, {
+        configurable: true,
+        get(this: HTMLElement) {
+          return get(this);
+        },
+      });
+      restore.push(() => {
+        if (original) Object.defineProperty(HTMLElement.prototype, key, original);
+      });
+    };
+    const isStrip = (el: HTMLElement) => el.hasAttribute("data-task-strip");
+    const tasks = (el: HTMLElement) => el.querySelectorAll("[data-task-id]").length;
+    stub("clientWidth", (el) => (isStrip(el) ? STRIP : 0));
+    stub("scrollWidth", (el) => (isStrip(el) ? tasks(el) * TASK : 0));
+    stub("offsetWidth", (el) => (el.dataset.taskId ? TASK : 0));
+    const rect = HTMLElement.prototype.getBoundingClientRect;
+    HTMLElement.prototype.getBoundingClientRect = function (this: HTMLElement) {
+      const strip = this.parentElement;
+      const index = strip && this.dataset.taskId ? [...strip.children].indexOf(this) : 0;
+      return { left: index * TASK, width: this.dataset.taskId ? TASK : 0 } as DOMRect;
+    };
+    restore.push(() => (HTMLElement.prototype.getBoundingClientRect = rect));
+    HTMLElement.prototype.scrollTo = function (this: HTMLElement, options?: ScrollToOptions | number) {
+      if (typeof options === "object") scrolled.push({ left: options.left });
+    } as typeof HTMLElement.prototype.scrollTo;
+    restore.push(() => delete (HTMLElement.prototype as { scrollTo?: unknown }).scrollTo);
+  });
+
+  afterEach(() => restore.forEach((undo) => undo()));
+
+  it("scrolls the fourth window's task into the strip's view when that window takes focus", () => {
+    act(() => root.unmount());
+    useWindowStore.setState({
+      windows: [win("a", 4), win("b", 1), win("c", 2), win("d", 3)],
+      activeWorkspace: 1,
+      nextZIndex: 5,
+    });
+    root = createRoot(container);
+    act(() => root.render(<Taskbar />));
+    expect(scrolled).toEqual([]);
+
+    click("Window d");
+    expect(top()).toBe("d");
+    expect(scrolled.at(-1)).toEqual({ left: 4 * TASK - STRIP });
+  });
+
+  it("fades the end with tasks past it", () => {
+    const strip = container.querySelector<HTMLElement>("[data-task-strip]");
+    expect(strip?.className).toContain(
+      "[mask-image:linear-gradient(to_right,black_max(calc(100%-16px),85%),transparent)]",
+    );
+  });
+});

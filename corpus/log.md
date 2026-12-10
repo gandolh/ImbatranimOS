@@ -6877,3 +6877,10 @@ old code, then passed. Walked with three widgets at 1280x800, 768x1024 and 390x8
 before), nothing under 11 px, a tap removed one. Shots: `scratchpad/shots/143/`. brief-board was not updated: it is not
 installed in this session. Owner step: `server`. See
 [briefs/done/143-widgets-on-every-screen.md](briefs/done/143-widgets-on-every-screen.md).
+
+## [2026-12-10] brief 144 | Clock's Remove shows on a touch screen
+1.560.0, local commit, ready for deploy. A world clock's and an alarm's Remove showed only on hover; on a touch-only
+screen both now show at rest and are 44 px, through one class string the two tabs share. The new test failed without
+the touch classes. Walked by touch at 390x844 and 768x1024: a tap removed a city and an alarm; with a mouse at 1280x800
+nothing changed. Shots: `scratchpad/shots/144/`. brief-board was not updated: it is not installed in this session.
+Owner step: `server`. See [briefs/done/144-clock-on-a-touch-screen.md](briefs/done/144-clock-on-a-touch-screen.md).

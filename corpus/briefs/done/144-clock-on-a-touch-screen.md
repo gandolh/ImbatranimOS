@@ -54,3 +54,18 @@ None of them is open.
 
 - Asked 2026-12-02 (owner): "take a look on responsiveness of the layout so that it can be used on mobile or small
   devices too". The fix is the controller's call from brief 129's walk.
+
+## Outcome (2026-12-10, 1.560.0, ready for deploy)
+
+Both Remove buttons take one class string, `REMOVE_BUTTON` in `src/components/removeButton.ts`: on hover and keyboard
+focus with a mouse, as before; on a touch-only screen (`[@media(hover:none)_and_(pointer:coarse)]`, the form the
+add-ons use, since the `touch:` variant is core's) at rest and `size-target` (44 px). The new
+`tabs/removeOnTouch.test.tsx` failed without the touch classes, then passed; Clock took `vitest` as a dev dependency
+for it, as Paint did, and knip ignores its `react-dom`.
+
+Walked in a cloud session (backend and Vite on the host), with Tokyo and a 07:30 alarm made through the API: before,
+both buttons were 19x19 at opacity 0 at every viewport; after, 44x44 at rest at 390x844 and 768x1024, and a tap
+removed the city and the alarm at both, in Apricot dark, Apricot light and Classic dark; at 1280x800 with a mouse they
+are 19x19 and hidden until hover, as before. Shots: `/tmp/claude-0/s/062583162090/scratchpad/shots/144/before/` and
+`.../144/after/` (`clock__` and `alarms__<viewport>__<look>.png`). brief-board was not updated: it is not installed in
+this session. Owner step: `node cli.ts imbatranim-os server` from vps-deploy.

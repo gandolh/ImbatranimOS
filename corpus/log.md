@@ -6755,7 +6755,7 @@ The owner approved [the unslop todo](todos/unslop-the-ui.md) with each owner cal
 Settings' install notes lose their left stripe and twelve add-on labels their tracked capitals. The calls: UK
 `Minimise` and `Maximise`, sentence case in Code Editor's menus, contractions spelled out in error text, and the
 start-up screen says `Checking your session.` Curly quotes, the empty-cell dash and the tracked heads stay.
-[Brief 153](briefs/todo/153-the-add-ons-text-reaches-11-px.md) is filed for the add-ons' 9 and 10 px text. Ready for
+[Brief 153](briefs/done/153-the-add-ons-text-reaches-11-px.md) is filed for the add-ons' 9 and 10 px text. Ready for
 deploy. See [briefs/done/152-unslop-the-ui-text-and-look.md](briefs/done/152-unslop-the-ui-text-and-look.md).
 
 ## [2026-12-08] build | Brief 132: a dialog never runs off the screen
@@ -6927,3 +6927,12 @@ scrolls the rows down with the selected cell in view. With six windows: three ro
 1280, every cell in view (before: 772 px of cells in 310 at 390 and in 612 at 768). jsdom tests and a new e2e spec
 failed on the old switcher. Shots: `scratchpad/shots/149/`. brief-board was not updated: it is not installed in this
 session. Owner step: `server`. See [briefs/done/149-alt-tab-wraps.md](briefs/done/149-alt-tab-wraps.md).
+
+## [2026-12-10] brief 153 | The add-ons' text reaches 11 px
+1.572.0, local commit, ready for deploy. `text-micro` and `text-tiny` became `text-label` on 63 lines in 30 files
+across 12 add-ons, so no add-on draws text under 11 px on a desktop (a touch screen already drew them at 12). Two rows
+were fixed by their layout: the media player's time labels take `min-w-9`, and Clock's tab badge `min-h-3.5`. Walked
+every affected screen at 1280 and 390, before and after, with an overflow detector: nothing new overflows, nothing is
+clipped. The tokens stay for marketplace apps. Shots: `scratchpad/shots/153/`. brief-board was not updated: it is not
+installed in this session. Owner step: `server`. See
+[briefs/done/153-the-add-ons-text-reaches-11-px.md](briefs/done/153-the-add-ons-text-reaches-11-px.md).

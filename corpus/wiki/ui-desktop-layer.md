@@ -1,6 +1,6 @@
 ---
 summary: Rules 47 and 48 of the house UI style, split out of ui-conventions.md on 2026-11-03 with their numbers kept — an app paints outside its window only through `desktopLayer` (mounted always, pointer-events opt-in, above the icons and below every window), and a desktop object is clamped on commit, can leave the desktop without being deleted, and persists once on release; also the Start menu's layout and the command sources it shares with the palette (added 2026-11-06; rewritten 2026-11-13 for brief 88's two-pane Start and phone sheet), and the desktop icons' grid and the phone taskbar (2026-11-13), touch: tap, long press and the installable desktop (2026-12-04), the Desktop folder: icons are ~/Desktop's launchers, folders and files (2026-12-04), and the shared New submenu, Rename and Move to Trash on the desktop (2026-12-04).
-updated: 2026-12-05
+updated: 2026-12-10
 ---
 
 # UI conventions: painting on the desktop
@@ -24,6 +24,13 @@ first rule below. The sticky-notes work (2026-08-05) is the worked example.
     unreachable after a reload — and is drawn through `fitToDesktop`, so a smaller screen shows it whole while the stored place is kept (2026-12-09) — and must be removable from the desktop without being destroyed. Keep the two verbs distinct and label them so: "take off the desktop (the note
     is kept)" vs. "delete". Persist a drag or resize **once on release**, never per pointer move, and use `setPointerCapture` so a fast gesture off the element does not drop
     (`sticky-notes/src/usePointerDrag.ts`).
+
+**Widgets** (2026-12-10, [brief 143](../briefs/done/143-widgets-on-every-screen.md)). A widget added from the
+desktop menu takes the first place that overlaps no other widget (`freePosition` in `widgetGeometry.ts`): rows from
+the top, each row from the right margin, so the icons down the left stay clear while there is room; a desktop with no
+free place staggers it. Their text sits at the 11 px floor (12 on a coarse pointer). On a touch-only screen Remove
+shows at rest as a chip on the widget's corner with a 44 px target; with a mouse it shows on hover, and the desktop
+menu turns a widget off either way.
 
 ## Start's layout and shared sources (2026-11-13)
 

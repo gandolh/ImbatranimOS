@@ -6867,3 +6867,13 @@ one swatch button with a popover, and fill, stroke size and zoom move into an Op
 of 44 px buttons; nothing scrolls sideways at 390 and 360. On a touch tablet the swatches are 44 px. Four new tests failed
 on the old code. Walked by touch at 390x844 and with a mouse at 1280x800. Shots: os-briefs-2026-12-08/140. Owner step:
 `server`. See [briefs/done/140-paint-fits-a-phone.md](briefs/done/140-paint-fits-a-phone.md).
+
+## [2026-12-10] brief 143 | Widgets keep the type floor, find a free place, and can be removed by touch
+1.558.0, local commit, ready for deploy. A widget added from the desktop menu goes to the first place no other widget
+covers (`freePosition`), rows from the top and each row from the right margin rather than the brief's left, since from
+the left the first widget sat on the icons at every width. The three widgets' text is at `text-label`, and on a
+touch-only screen Remove is a chip on the widget's corner with a 44 px target, shown at rest. New tests failed on the
+old code, then passed. Walked with three widgets at 1280x800, 768x1024 and 390x844: no overlap (three overlapped
+before), nothing under 11 px, a tap removed one. Shots: `scratchpad/shots/143/`. brief-board was not updated: it is not
+installed in this session. Owner step: `server`. See
+[briefs/done/143-widgets-on-every-screen.md](briefs/done/143-widgets-on-every-screen.md).

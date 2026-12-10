@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useWindowStore } from "../../store/windowStore";
 import { isShellSuspended } from "../../../modules/auth/store/authStore";
 import { APP_REGISTRY } from "../../../manifest";
@@ -35,6 +35,14 @@ export function AltTabSwitcher() {
     stateRef.current = state;
   });
   const windows = useWindowStore((s) => s.windows);
+  const boxRef = useRef<HTMLDivElement>(null);
+  const selectedIndex = state?.index;
+
+  // Rows can outgrow a short screen; the box then scrolls down, never across, and keeps the selected cell in view.
+  useLayoutEffect(() => {
+    if (selectedIndex === undefined) return;
+    boxRef.current?.querySelector("[data-selected]")?.scrollIntoView({ block: "nearest" });
+  }, [selectedIndex]);
 
   useDocumentedShortcuts([
     {
@@ -134,7 +142,12 @@ export function AltTabSwitcher() {
       className="z-switcher fixed inset-0 flex items-center justify-center"
       aria-hidden
     >
-      <div className="border-outline-variant bg-surface-container rounded-window flex max-w-[80vw] gap-2 overflow-x-auto border p-3 shadow-(--k-shadow-dialog)">
+      {/* As many 120 px columns as fit in 80% of the screen, the box no wider than its columns: the cells wrap into
+          rows, as Windows' switcher does. */}
+      <div
+        ref={boxRef}
+        className="border-outline-variant bg-surface-container rounded-window grid max-h-[80dvh] w-max max-w-[80vw] grid-cols-[repeat(auto-fit,120px)] gap-2 overflow-x-hidden overflow-y-auto border p-3 shadow-(--k-shadow-dialog)"
+      >
         {cells.map((w, i) => {
           const app = APP_REGISTRY.find((a) => a.id === w.appId);
           const Icon = app?.icon;
@@ -142,8 +155,9 @@ export function AltTabSwitcher() {
           return (
             <div
               key={w.id}
+              data-selected={selected ? "" : undefined}
               className={cn(
-                "rounded-control flex w-[120px] shrink-0 flex-col items-center gap-2 border px-2 py-3",
+                "rounded-control flex w-[120px] flex-col items-center gap-2 border px-2 py-3",
                 selected
                   ? "border-primary bg-surface-container-high"
                   : "border-outline-variant bg-surface-container-low",

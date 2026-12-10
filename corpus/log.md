@@ -6919,3 +6919,11 @@ ellipsis clipped a "y" at a leading of 1 (recorded in ui-conventions rule 19). A
 files search stubbed with a 200-character path) failed on the old palette. Shots: `scratchpad/shots/148/`.
 brief-board was not updated: it is not installed in this session. Owner step: `server`. See
 [briefs/done/148-the-palette-on-touch.md](briefs/done/148-the-palette-on-touch.md).
+
+## [2026-12-10] brief 149 | Alt+Tab wraps its windows into rows
+1.570.0, local commit, ready for deploy. The switcher is a grid of as many 120 px columns as fit in 80% of the
+screen, the box no wider than its columns, so the cells wrap into rows and never scroll sideways; a short screen
+scrolls the rows down with the selected cell in view. With six windows: three rows at 390 and 360, two at 768, one at
+1280, every cell in view (before: 772 px of cells in 310 at 390 and in 612 at 768). jsdom tests and a new e2e spec
+failed on the old switcher. Shots: `scratchpad/shots/149/`. brief-board was not updated: it is not installed in this
+session. Owner step: `server`. See [briefs/done/149-alt-tab-wraps.md](briefs/done/149-alt-tab-wraps.md).

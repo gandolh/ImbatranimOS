@@ -7,7 +7,7 @@
 Filed 2026-12-11 from the owner's answers to calls 5 and 6 of
 [research-phone-and-small-screens.md](../../wiki/research-phone-and-small-screens.md), the last item of
 [small-screen-leftovers-from-briefs-132-135.md](../../todos/small-screen-leftovers-from-briefs-132-135.md), and two
-faults the builder of [brief 163](../done/163-five-hand-rolled-controls-take-the-touch-floor.md) noticed in System Log.
+faults the builder of [brief 163](163-five-hand-rolled-controls-take-the-touch-floor.md) noticed in System Log.
 
 ## Context
 
@@ -108,3 +108,24 @@ All settled, none open.
 
 - 2026-12-11 (owner): call 5 (b) the Code Editor hands text files to Notepad on a touch-only phone; call 6 (b)
   Calendar opens on Agenda on a phone; unselected folder icons take a darker shade that reaches 3:1.
+
+## Outcome (2026-12-11)
+
+Built in ca67db40 (1.607.0), Ready for deploy, as decided. Walked before and after in the dev container with real taps.
+
+| Folder icon against its row | Before | After |
+|---|---|---|
+| Apricot light, list / hovered row / tree | 1.92 / 1.59 / 1.84 | 5.86 / 4.86 / 5.60 |
+| Apricot dark | 1.68 / 1.40 / 1.54 | 8.80 / 7.35 / 8.09 |
+| Classic light | 5.87 / 5.09 / 5.52 | the same |
+| Classic dark | 5.47 / 5.06 / 5.32 | the same |
+
+- **Code Editor.** At 390x844 a tapped 13-byte `.ts` file opened in Notepad with the note and left no Code Editor window; a
+  1.2 MB one opened in the Code Editor; at 1280x800 with a mouse the small one opened in the Code Editor too.
+- **One change from the plan.** The phone test is a plain read when a file is opened (`lib/touchPhone.ts`, with the kit's
+  `TOUCH_ONLY`), not a `useMedia` hook. The effect that opens a window's file depends on `openTargets`, so a subscribed
+  value would have opened the file again when the phone turned past 600 px.
+- **Calendar.** The first view is in `firstView.ts`, tested without a DOM. **To know:** Agenda has no way to add an event
+  (its empty state says to switch to Month or Week), so on a phone adding one now takes one more tap.
+- **System Log.** The time went from 92 px on two lines to 110 px on one at 390, and it was wrapping at 1280 as well. The
+  focus ring follows the rounded box.

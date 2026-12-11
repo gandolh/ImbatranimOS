@@ -39,8 +39,8 @@ with its answer.
    (c) Hide the Code Editor from Start on a phone.
    **Answered (the owner, 2026-12-11): (b)**, text files open in Notepad's editor on a touch-only phone, with a
    note. Brief
-   [167](../briefs/todo/167-the-apps-on-a-phone-code-editor-hands-over-calendar-opens-on-agenda-folder-icons-and-system-log.md).
+   [167](../briefs/done/167-the-apps-on-a-phone-code-editor-hands-over-calendar-opens-on-agenda-folder-icons-and-system-log.md).
 6. **Calendar's first view on a phone.** (a) Month, as today: 52 px cells, no room for an event's name. (b) Agenda,
    as Android's Calendar opens on a schedule on a small screen.
    **Answered (the owner, 2026-12-11): (b)**, Agenda. Brief
-   [167](../briefs/todo/167-the-apps-on-a-phone-code-editor-hands-over-calendar-opens-on-agenda-folder-icons-and-system-log.md).
+   [167](../briefs/done/167-the-apps-on-a-phone-code-editor-hands-over-calendar-opens-on-agenda-folder-icons-and-system-log.md).

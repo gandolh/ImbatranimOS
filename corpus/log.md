@@ -7009,8 +7009,12 @@ maximised on a touch-only screen, plus one toast at a time on a phone. The layou
 reason are in [wiki/decisions-touch-screens.md](wiki/decisions-touch-screens.md). See
 [briefs/todo/166-the-touch-shell-one-toast-one-workspace-button-windows-maximised.md](briefs/todo/166-the-touch-shell-one-toast-one-workspace-button-windows-maximised.md)
 and
-[briefs/todo/167-the-apps-on-a-phone-code-editor-hands-over-calendar-opens-on-agenda-folder-icons-and-system-log.md](briefs/todo/167-the-apps-on-a-phone-code-editor-hands-over-calendar-opens-on-agenda-folder-icons-and-system-log.md).
+[briefs/done/167-the-apps-on-a-phone-code-editor-hands-over-calendar-opens-on-agenda-folder-icons-and-system-log.md](briefs/done/167-the-apps-on-a-phone-code-editor-hands-over-calendar-opens-on-agenda-folder-icons-and-system-log.md).
 
 ## [2026-12-11] done | Brief 165: dependency install scripts run only when approved
 
 d9445250. house-style 1.7.0: `npm ci` fails on an install script `package.json` has not reviewed. root: approved `better-sqlite3@12.11.1`, `node-pty@1.1.0`; denied `@mercuryworkshop/scramjet`, `@swc/core`, `bufferutil`, `core-js`, `unrs-resolver`. The old list of eight approvals is gone: only `better-sqlite3` and `node-pty` need their script, and both load after the install. See [the brief](briefs/done/165-house-style-1-7-0-install-scripts-run-only-when-approved.md).
+
+## [2026-12-11] done | Brief 167: the apps on a phone
+
+ca67db40. The Code Editor hands text files to Notepad, Calendar opens on Agenda, folder icons take the strong accent, and System Log keeps its time on one line. See [the brief](briefs/done/167-the-apps-on-a-phone-code-editor-hands-over-calendar-opens-on-agenda-folder-icons-and-system-log.md).

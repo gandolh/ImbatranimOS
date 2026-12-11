@@ -46,4 +46,4 @@ them into briefs, or fold them into a later brief that already touches the same 
 - **A fourth copy of the touch-only query**, in the kit's `Tooltip.tsx`, joins the three above. **Promoted to [brief 162](../briefs/done/162-one-touch-only-query-in-the-kit.md).**
 - **Unselected folder icons are faint** (seen by brief 156's builder): `text-primary-container` on the plain
   surface measures 1.68:1 at 390x844 in Apricot dark, under the 3:1 a graphic needs. It is the theme's folder colour
-  everywhere in Files, so the fix is a look call for the owner, not a bug fix. **Promoted to [brief 167](../briefs/todo/167-the-apps-on-a-phone-code-editor-hands-over-calendar-opens-on-agenda-folder-icons-and-system-log.md)** (the owner, 2026-12-11: a darker shade that reaches 3:1).
+  everywhere in Files, so the fix is a look call for the owner, not a bug fix. **Built as [brief 167](../briefs/done/167-the-apps-on-a-phone-code-editor-hands-over-calendar-opens-on-agenda-folder-icons-and-system-log.md)** (the owner, 2026-12-11: a darker shade that reaches 3:1; built 2026-12-11).

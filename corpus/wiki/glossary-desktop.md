@@ -1,6 +1,6 @@
 ---
-summary: Vocabulary for the desktop's icons (2026-12-04) — Desktop folder and launcher, and the synonyms they displace (desktop directory, shortcut, desktop file). The rest of the vocabulary is in glossary.md.
-updated: 2026-12-04
+summary: Vocabulary for the desktop's icons (2026-12-04) — Desktop folder and launcher, the phone's windows sheet (2026-12-11), and the synonyms they displace (desktop directory, shortcut, desktop file). The rest of the vocabulary is in glossary.md.
+updated: 2026-12-11
 ---
 
 # Glossary: the desktop
@@ -20,3 +20,10 @@ A freedesktop desktop entry in the Desktop folder that names an app in
 `X-Imbatranim-App`, drawn on the desktop as that app's icon and label.
 _Avoid_: shortcut, desktop shortcut, app icon (for the file). A Linux app's own
 desktop entry, which Start reads, is not a launcher.
+
+**Windows sheet**:
+On a phone, the list of open windows that the taskbar's windows button (the
+open-window count) opens, to switch to a window or close it; it takes the task
+strip's place there.
+_Avoid_: recents, app switcher, task switcher (those name Alt+Tab),
+overview.

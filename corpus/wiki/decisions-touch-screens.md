@@ -1,5 +1,5 @@
 ---
-summary: On touch-only screens the desktop follows phone and tablet conventions (2026-12-11, the owner's answers to the phone and small-screen walk): one workspace button on a touch tablet, windows opened maximised with the restore button kept, and on a phone one toast at a time. The desktop layout is unchanged; a revisit of the 2026-11-13 phone taskbar approval for one point.
+summary: On touch-only screens the desktop follows phone and tablet conventions (2026-12-11, the owner's answers to the phone and small-screen walk): one workspace button on a touch tablet, windows opened maximised with the restore button kept, and on a phone one toast at a time. The desktop layout is unchanged; a revisit of the 2026-11-13 phone taskbar approval for one point. On a phone the windows button and sheet replace the task strip (owner, 2026-12-11 grill).
 updated: 2026-12-11
 ---
 
@@ -30,5 +30,16 @@ Rejected:
 three habits long ago; a mouse screen does not have the problem. Built in
 [brief 166](../briefs/done/166-the-touch-shell-one-toast-one-workspace-button-windows-maximised.md).
 
-The owner's call 1 of the same walk, a windows button with a sheet where the task strip cannot hold one task, is
-answered but not specified: since brief 155 no screen matches its trigger, so it waits for the owner.
+## On a phone the windows button replaces the task strip
+_2026-12-11_ — The owner's call 1 of the same walk was a windows button with a sheet; its trigger came back to the
+owner because since brief 155 a 360 px strip holds a task. The owner, in the grill of 2026-12-11: **always on a
+phone**. On a phone (touch-only and under 600 px, as for the toasts) the taskbar shows no task strip: a button with the
+open-window count opens the windows sheet, a list of the open windows to switch to or close, as Android's Recents and
+iOS's app switcher do. A touch tablet keeps the strip, and a mouse screen is unchanged.
+
+Rejected:
+- the button only when the windows don't all fit (the bar would change shape as windows open);
+- no sheet, today's scrolling strip (one 44 px task at a time on a 360 phone).
+
+**Why:** the phone platforms the owner knows have no task strip, and a switcher that is always in the same place is
+easier to learn than one that appears with the third window.

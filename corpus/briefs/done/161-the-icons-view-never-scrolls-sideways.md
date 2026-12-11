@@ -46,11 +46,21 @@ All settled, none open. The controller's calls (2026-12-11):
 
 ## Acceptance
 
-- [ ] At content widths 96 x 6 + 1 to + 8 px the icons view's scroller has no sideways overflow.
-- [ ] The new unit test and e2e fail before and pass after.
-- [ ] `npm run check` exits 0; `bash corpus/lint.sh` passes.
+- [x] At content widths 96 x 6 + 1 to + 8 px the icons view's scroller has no sideways overflow.
+- [x] The new unit test and e2e fail before and pass after.
+- [x] `npm run check` exits 0; `bash corpus/lint.sh` passes.
 
 ## Owner steps
 
 - imbatranim-apps must be pushed to afd1bcc first (main pins it), the `kit:sync` to `37d1bbeb` from brief 160 done if
   not yet, then `node cli.ts imbatranim-os server` from vps-deploy. This brief changes no kit code.
+
+## Outcome (2026-12-11, 1.591.0, ready for deploy)
+
+`gridColumns` now subtracts `GRID_PADDING` (8 px, also `FileGrid`'s padding), and `FileManager` measures the scroller's
+viewport instead of the listing, so a grid that was once wide no longer holds its column count after the window
+narrows. The unit test and `e2e/filesIcons.spec.ts` (desktop-1280) failed first on the old code (scrollWidth 583 over
+clientWidth 577) and pass. Walk 1280x800 Apricot light, window 614 px wide: before shows six columns and a sideways
+scrollbar, after five columns and none; I looked at both. Shots: `os-briefs-2026-12-08/icons-view/shots/{before,after}/`.
+Owner steps: push imbatranim-apps to afd1bcc; `kit:sync` to `37d1bbeb` (brief 160) if not done; then
+`node cli.ts imbatranim-os server` from vps-deploy. No kit code changed.

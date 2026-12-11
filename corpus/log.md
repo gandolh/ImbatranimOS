@@ -6972,3 +6972,9 @@ See [briefs/done/159-files-on-a-phone-keeps-crumbs-whole-and-touch-sized.md](bri
 touch, and `Checkbox` has a 44x44 hit area around a 20 px box; mouse sizes unchanged. Four new tests failed first. Owner
 steps: push imbatranim-apps to afd1bcc, `kit:sync` to `37d1bbeb`, then `server`. See
 [briefs/done/160-the-kits-form-controls-take-the-touch-floor.md](briefs/done/160-the-kits-form-controls-take-the-touch-floor.md).
+
+## [2026-12-11] brief 161 | The Files icons view never scrolls sideways
+1.591.0, local commits, ready for deploy. `gridColumns` leaves room for the grid's 8 px padding and the column count
+follows the scroller's own width, so no window width runs the icons view sideways. New unit test and e2e failed first.
+Owner steps: push imbatranim-apps to afd1bcc, `kit:sync` to `37d1bbeb` if not done, then `server`. See
+[briefs/done/161-the-icons-view-never-scrolls-sideways.md](briefs/done/161-the-icons-view-never-scrolls-sideways.md).

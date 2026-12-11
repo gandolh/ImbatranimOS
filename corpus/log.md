@@ -6992,3 +6992,10 @@ Owner steps: push imbatranim-apps to afd1bcc, `kit:sync` to `1ef946df`, then `se
 System Log's rows and Settings' find field reach 44 px on touch; mouse sizes unchanged. Owner steps: push
 imbatranim-apps to afd1bcc, `kit:sync` to `1ef946df` if not done, then `server`. See
 [briefs/done/163-five-hand-rolled-controls-take-the-touch-floor.md](briefs/done/163-five-hand-rolled-controls-take-the-touch-floor.md).
+
+## [2026-12-11] brief 164 | Four more hand-rolled controls take the touch floor
+
+1.600.0, local commits, ready for deploy. System Monitor's tabs and filter, the Code Editor's menu buttons and the Terminal's
+extra keys reach 44 px on touch (the keys row scrolls sideways); mouse sizes unchanged. Owner steps: push
+imbatranim-apps to afd1bcc, `kit:sync` to `1ef946df` if not done, then `server`. See
+[briefs/done/164-four-more-hand-rolled-controls-take-the-touch-floor.md](briefs/done/164-four-more-hand-rolled-controls-take-the-touch-floor.md).

@@ -42,12 +42,23 @@ All settled, none open. The controller's calls (2026-12-11):
 
 ## Acceptance
 
-- [ ] At phone-390 and phone-360 each control meets its floor and the keys row scrolls; at desktop-1280 the sizes are
+- [x] At phone-390 and phone-360 each control meets its floor and the keys row scrolls; at desktop-1280 the sizes are
       today's.
-- [ ] The new phone tests fail on today's code and pass after.
-- [ ] `npm run check` exits 0; `bash corpus/lint.sh` passes.
+- [x] The new phone tests fail on today's code and pass after.
+- [x] `npm run check` exits 0; `bash corpus/lint.sh` passes.
 
 ## Owner steps
 
 - Push imbatranim-apps to afd1bcc first (main pins it), `kit:sync` to 1ef946df (brief 162) if not done, then
   `node cli.ts imbatranim-os server` from vps-deploy.
+
+## Outcome (2026-12-11, 1.600.0, ready for deploy)
+
+System Monitor's tabs and filter field, the Code Editor's File, Edit and View and the Terminal's extra keys take the
+floor through the inline touch-only variant (the keys row: `min-w-target` plus `overflow-x-auto`, so at 360 and 390 px
+the row scrolls and the last key, Paste, sits partly off the edge). Phone heights before: 24.5, 15 (input), 25.25 and
+41.3 px wide; all at least 44 after. Desktop sizes, recorded first (23.5, 15 and 21.25 px), are unchanged. The three new
+phone tests failed on the old code and pass at phone-390 and phone-360. Shots, read:
+`os-briefs-2026-12-08/handrolled-b/after/` (before: `before/`).
+
+Owner steps: push imbatranim-apps to afd1bcc; `kit:sync` to `1ef946df` if not done; `node cli.ts imbatranim-os server`.

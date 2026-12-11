@@ -38,7 +38,7 @@ them into briefs, or fold them into a later brief that already touches the same 
   `Select` triggers 32 px, `Checkbox` 13 px, Settings' radio cards 40 px. The controller ruled on 2026-12-09 that they
   take the same touch floor, through the same inline query in `packages/ui`.
   Built as [brief 160](../briefs/done/160-the-kits-form-controls-take-the-touch-floor.md).
-- **Hand-rolled controls still small on touch** (seen by brief 142's builder): Calendar's Month, Week and Agenda
+- **Hand-rolled controls still small on touch** (partly promoted to [brief 163](../briefs/todo/163-five-hand-rolled-controls-take-the-touch-floor.md): Calendar, Notepad, Snipping Tool, System Log, Settings' find field; seen by brief 142's builder): Calendar's Month, Week and Agenda
   (`Calendar.tsx`, 23 px), System Monitor's tabs (25 px) and its filter (`ProcessTable.tsx`, 16 px), the Code Editor's
   File, Edit and View (`MenuButton.tsx`, 25 px), Notepad's "start a new file" link (18 px), Snipping Tool's rows
   (35 px) and System Log's rows (39 px). Terminal's keys stay 41 px wide because `min-w-0 flex-1` skips the icon

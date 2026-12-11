@@ -1,6 +1,6 @@
 ---
 summary: Two themes ship. Apricot (cream and peach, pastel accents, rounded corners, Figtree) is the default, and Classic (today's black and white with crimson) stays selectable in Settings. Light is the default mode, there is no glass, and a machine with saved settings moves to Apricot light once on upgrade. Settled with the owner 2026-11-02 in the grill on brief 07, revisiting the locked identity; the layout is unchanged. On 2026-11-03 Apricot's rounding was extended to list rows and in-window boxes, and selection keeps a deep border while today stays strong. Revisited 2026-11-13 (brief 88, the estate redesign board): Start becomes a two-pane 704 px menu and a phone sheet, Solway joins as Apricot's display face, and dark selection is a deep container with a pastel edge. Revisited 2026-11-19 (brief 91): Classic's accents are lifted in dark only, keeping their hue, to read as text and as a ring.
-updated: 2026-11-19
+updated: 2026-12-11
 ---
 
 # Decisions: themes (2026-11-02)
@@ -35,6 +35,9 @@ button. Rejected: direction A, "Apricot, settled", a compact one-column Start
 that leaves the icons in view. **Why**: the open list wins, nine apps with
 whole descriptions beside Pinned and Recent at 1280 against three cut ones,
 and the clock stays on the phone's taskbar.
+
+*Revisited 2026-12-11*: the workspace button also goes to touch tablets, see
+[decisions-touch-screens.md](decisions-touch-screens.md).
 
 ## Apricot is the default theme; Classic stays as a theme
 _2026-11-02_ — The desktop ships two themes. Apricot is the default: cream and

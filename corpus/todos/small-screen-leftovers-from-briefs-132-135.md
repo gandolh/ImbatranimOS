@@ -1,7 +1,7 @@
 ---
 title: Small-screen leftovers the builders of briefs 132 to 135 saw and left alone
 created: 2026-12-09
-status: open
+status: promoted
 tags: [phone, touch, ui]
 ---
 
@@ -25,7 +25,7 @@ them into briefs, or fold them into a later brief that already touches the same 
   box on touch tablets would show more. **Promoted to [brief 158](../briefs/done/158-the-shortcuts-overlay-row-and-the-touch-tablet-file-dialog.md).**
 - **The phone's notification sheet** has an empty row between its title and the Do Not Disturb row. **Promoted to [brief 157](../briefs/done/157-three-small-screen-bugs-the-sheet-row-the-armed-key-and-the-pinned-icon.md).**
 - **For the owner's call on phone toasts** (stacked or one at a time, [research-phone-and-small-screens.md](../wiki/research-phone-and-small-screens.md)):
-  since brief 134 a phone toast with two actions is 158 px tall, so four of them reach high up the screen.
+  since brief 134 a phone toast with two actions is 158 px tall, so four of them reach high up the screen. **Promoted to [brief 166](../briefs/todo/166-the-touch-shell-one-toast-one-workspace-button-windows-maximised.md)** (the owner, 2026-12-11: one at a time).
 - **After a drag pins an icon, the layout doesn't rerun** (`Desktop.tsx` `place()` runs only on an icon-list or size
   change), so auto-placed icons can sit under the pinned one until a reload or resize (seen by brief 136's builder:
   Browser at y=96 over a pinned Terminal at y=100). **Promoted to [brief 157](../briefs/done/157-three-small-screen-bugs-the-sheet-row-the-armed-key-and-the-pinned-icon.md).**
@@ -46,4 +46,4 @@ them into briefs, or fold them into a later brief that already touches the same 
 - **A fourth copy of the touch-only query**, in the kit's `Tooltip.tsx`, joins the three above. **Promoted to [brief 162](../briefs/done/162-one-touch-only-query-in-the-kit.md).**
 - **Unselected folder icons are faint** (seen by brief 156's builder): `text-primary-container` on the plain
   surface measures 1.68:1 at 390x844 in Apricot dark, under the 3:1 a graphic needs. It is the theme's folder colour
-  everywhere in Files, so the fix is a look call for the owner, not a bug fix.
+  everywhere in Files, so the fix is a look call for the owner, not a bug fix. **Promoted to [brief 167](../briefs/todo/167-the-apps-on-a-phone-code-editor-hands-over-calendar-opens-on-agenda-folder-icons-and-system-log.md)** (the owner, 2026-12-11: a darker shade that reaches 3:1).

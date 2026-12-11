@@ -6999,3 +6999,14 @@ imbatranim-apps to afd1bcc, `kit:sync` to `1ef946df` if not done, then `server`.
 extra keys reach 44 px on touch (the keys row scrolls sideways); mouse sizes unchanged. Owner steps: push
 imbatranim-apps to afd1bcc, `kit:sync` to `1ef946df` if not done, then `server`. See
 [briefs/done/164-four-more-hand-rolled-controls-take-the-touch-floor.md](briefs/done/164-four-more-hand-rolled-controls-take-the-touch-floor.md).
+
+## [2026-12-11] decision | On touch-only screens the desktop follows phone and tablet conventions
+
+The owner answered the six calls of the phone and small-screen walk (calls 2 to 6 and the folder-icon shade became
+briefs 166 and 167; call 1, a windows button with a sheet, is answered but unspecified because no screen now matches its
+trigger). Calls 3 and 4 revisit the 2026-11-13 phone taskbar approval: one workspace button on a touch tablet, windows
+maximised on a touch-only screen, plus one toast at a time on a phone. The layout stays. Rejected alternatives and the
+reason are in [wiki/decisions-touch-screens.md](wiki/decisions-touch-screens.md). See
+[briefs/todo/166-the-touch-shell-one-toast-one-workspace-button-windows-maximised.md](briefs/todo/166-the-touch-shell-one-toast-one-workspace-button-windows-maximised.md)
+and
+[briefs/todo/167-the-apps-on-a-phone-code-editor-hands-over-calendar-opens-on-agenda-folder-icons-and-system-log.md](briefs/todo/167-the-apps-on-a-phone-code-editor-hands-over-calendar-opens-on-agenda-folder-icons-and-system-log.md).

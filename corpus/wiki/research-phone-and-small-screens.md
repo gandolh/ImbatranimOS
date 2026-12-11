@@ -1,6 +1,6 @@
 ---
 summary: Brief 129's walk of what still breaks on a phone, a tablet and a small laptop (2026-12-04). Part 1 walked the 14 shell surfaces at 390x844, 360x640, 768x1024, 1024x768, 1024x600 and 1280x720 in Apricot light and dark, with Classic dark at 390 and 1280. Sign-in and Start pass. The shortcuts overlay outgrows every screen, a laptop's too. The file dialog is 520 px wide on a phone. The phone desktop scrolls sideways (408 px). The notification panel's first open on touch lands off-screen. Touch tablets keep mouse-sized targets. The on-screen keyboard rule is `interactive-widget=resizes-content`, with the taskbar hidden while typing. Part 2 walked the 17 apps: Files and Paint break on a phone, the Terminal has no Ctrl or Esc on a phone's keyboard, Calculator's keys stay 32 px under an empty display, and every app's kit buttons are 20 to 28 px on touch. Eighteen briefs filed (132-149), ranked; six calls for the owner.
-updated: 2026-12-04
+updated: 2026-12-11
 ---
 
 # What breaks on a phone and on a small screen (brief 129)
@@ -103,27 +103,8 @@ touch-only phone, checked by the owner on the Android phone.
 
 ## For the owner
 
-Taste calls the walk cannot make; none blocks a fix above.
-
-1. **The phone taskbar with more windows than fit.** At 360 with four windows one task shows. (a) Keep the strip as
-   approved, with S9's current task in view and a fade at the cut. (b) A windows button with the count that opens a
-   sheet of open windows, as Android's Recents does, in the strip's place on a phone. (c) Move Volume off the phone
-   taskbar (into Settings or the clock's menu) to free 48 px, one more task. The walk would pick (a) now and (b) if
-   (a) still feels cramped on the phone.
-2. **Toasts on a phone.** Four stacked toasts cover half the screen. (a) Keep the stack (today). (b) One at a time,
-   as Android's heads-up notifications are, the rest going straight to the panel.
-3. **The workspace pips on a touch tablet.** At 44 px each, four pips take 176 px of a 768 taskbar whose task strip
-   already scrolls. (a) Four 44 px pips. (b) The phone's one workspace button (the number over four dots, a menu),
-   which the 2026-11-13 approval gave widths under 600 px only. The walk would pick (b).
-
-4. **Windows on a touch tablet.** From 600 px up a window opens at its default size, so a 768 tablet shows Calendar
-   as a 720x560 box over the icons. (a) Keep floating windows. (b) Open maximised on a touch-only screen at any width,
-   as iPadOS and ChromeOS's tablet mode do, the restore button kept. The walk would pick (b).
-5. **The Code Editor on a phone.** Monaco does not support mobile browsers, so selection and typing are unreliable
-   by touch. (a) Leave it. (b) On a touch-only phone, open text files in Notepad's editor with a note saying why.
-   (c) Hide the Code Editor from Start on a phone.
-6. **Calendar's first view on a phone.** (a) Month, as today: 52 px cells, no room for an event's name. (b) Agenda,
-   as Android's Calendar opens on a schedule on a small screen.
+Six taste calls the walk could not make; the owner answered all of them on 2026-12-11. The calls, the options and the
+answers are in [research-phone-owner-calls.md](research-phone-owner-calls.md).
 
 ## Findings: the apps (part 2)
 

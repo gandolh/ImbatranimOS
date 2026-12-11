@@ -219,7 +219,7 @@ function Row({ entry, open, onToggle }: { entry: LogEntry; open: boolean; onTogg
       <button
         onClick={onToggle}
         aria-expanded={open}
-        className="hover:bg-surface-container-low focus-visible:ring-primary text-label flex w-full items-center gap-2 px-2 py-1 text-left outline-none focus-visible:ring-2 focus-visible:ring-inset"
+        className="hover:bg-surface-container-low focus-visible:ring-primary text-label [@media(hover:none)_and_(pointer:coarse)]:min-h-target flex w-full items-center gap-2 px-2 py-1 text-left outline-none focus-visible:ring-2 focus-visible:ring-inset"
       >
         {open ? (
           <ChevronDown size={11} className="text-on-surface-variant shrink-0" />

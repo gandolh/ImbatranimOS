@@ -62,7 +62,7 @@ export function DefaultAppsSettings() {
             }}
             placeholder="Find a file type…"
             aria-label="Find a file type"
-            className="font-content text-on-surface placeholder:text-on-surface-variant focus-visible:ring-primary text-control min-w-0 flex-1 bg-transparent py-1 outline-none focus-visible:ring-2 focus-visible:ring-inset"
+            className="font-content text-on-surface placeholder:text-on-surface-variant focus-visible:ring-primary text-control [@media(hover:none)_and_(pointer:coarse)]:min-h-target min-w-0 flex-1 bg-transparent py-1 outline-none focus-visible:ring-2 focus-visible:ring-inset"
           />
           {query !== "" && (
             <Button variant="ghost" size="sm" aria-label="Clear" onClick={() => setQuery("")}>

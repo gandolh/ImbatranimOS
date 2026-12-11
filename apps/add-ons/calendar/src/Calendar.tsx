@@ -296,6 +296,7 @@ export function Calendar({ windowId: _windowId }: { windowId: string }) {
                 onClick={() => setView(mode)}
                 className={cn(
                   "focus-visible:ring-primary border-outline-variant text-label px-2.5 py-1 font-medium capitalize outline-none not-first:border-l focus-visible:ring-2 focus-visible:ring-inset",
+                  "[@media(hover:none)_and_(pointer:coarse)]:min-h-target",
                   view === mode
                     ? "bg-primary-container text-on-primary-container"
                     : "text-on-surface hover:bg-surface-container-high",

@@ -108,7 +108,7 @@ export function Notepad({ windowId }: { windowId: string }) {
       )}
 
       <button
-        className="font-ui focus-visible:ring-primary text-label underline outline-none focus-visible:ring-2 focus-visible:ring-inset"
+        className="font-ui focus-visible:ring-primary text-label [@media(hover:none)_and_(pointer:coarse)]:before:h-target underline outline-none focus-visible:ring-2 focus-visible:ring-inset [@media(hover:none)_and_(pointer:coarse)]:relative [@media(hover:none)_and_(pointer:coarse)]:before:absolute [@media(hover:none)_and_(pointer:coarse)]:before:inset-x-0 [@media(hover:none)_and_(pointer:coarse)]:before:top-1/2 [@media(hover:none)_and_(pointer:coarse)]:before:-translate-y-1/2 [@media(hover:none)_and_(pointer:coarse)]:before:content-['']"
         onClick={() => handleOpenInNewWindow({ root: initialRoot ?? "home", path: "untitled.txt", isNew: true })}
       >
         or start a new file in a new window

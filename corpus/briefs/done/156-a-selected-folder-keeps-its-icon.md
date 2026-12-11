@@ -50,3 +50,14 @@ All settled, none open. The controller's calls (2026-12-11):
 
 - imbatranim-apps must be pushed to afd1bcc first (ccdf0aae pins it), then `node cli.ts imbatranim-os server` from
   vps-deploy.
+
+## Outcome (2026-12-11, 1.578.0, ready for deploy)
+
+`folderIconClass(onSelectedRow)` in `entryPresentation.tsx` gives `text-on-primary-container` on a selected row and
+`text-primary-container` otherwise; `getFileIcon` takes the flag, and `FileList` (both modes), `FileGrid`,
+`SearchResults` and `FolderTree` (`isActive`) pass it. Measured in the dev container at 1280x800, icon against row,
+list and tree alike: 1.0:1 before in all three looks; after 7.63 (Apricot light), 7.96 (Apricot dark), 5.37 (Classic
+dark). At 390x844 Apricot dark the Places sheet's active row measures 7.96; the phone list opens a folder on tap, so it
+has no selected row. The new `entryPresentation.test.tsx` failed on the old code and passes now. Shots and numbers:
+`os-briefs-2026-12-08/folder-icon/before/`, `.../after/`, `before.json`, `after.json`. Owner steps: push
+imbatranim-apps to afd1bcc, then `node cli.ts imbatranim-os server` from vps-deploy.

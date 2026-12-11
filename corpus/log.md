@@ -6942,3 +6942,9 @@ installed in this session. Owner step: `server`. See
 now `phone:max-[380px]:w-[44px]` on six lines. At 360 every taskbar button is 44 px wide and the task strip gains 16 px;
 390 and 1280 are unchanged. A new e2e width check failed first. Owner step: `server`. See
 [briefs/done/155-the-taskbar-is-44-px-wide-under-380-px.md](briefs/done/155-the-taskbar-is-44-px-wide-under-380-px.md).
+
+## [2026-12-11] brief 156 | A selected folder keeps its icon
+1.578.0, local commit, ready for deploy. A selected folder's icon was the row's own colour (1.0:1); on a selected row it
+now takes `text-on-primary-container` in the list, grid, search results, tree and Places sheet (5.4 to 8.0:1 in the three
+looks). A new test failed first. Owner step: push imbatranim-apps to afd1bcc, then `server`. See
+[briefs/done/156-a-selected-folder-keeps-its-icon.md](briefs/done/156-a-selected-folder-keeps-its-icon.md).

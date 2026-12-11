@@ -1,7 +1,6 @@
 import { useLayoutEffect, useRef } from "react";
 import { ChevronRight } from "lucide-react";
-import { cn } from "@imbatranim/ui";
-import { TOUCH_ONLY, useMedia } from "../hooks/useMedia";
+import { cn, useTouchOnly } from "@imbatranim/ui";
 
 type BreadcrumbProps = {
   root: string;
@@ -12,7 +11,7 @@ type BreadcrumbProps = {
 };
 
 export function Breadcrumb({ root: _root, rootLabel, path, onNavigate, right }: BreadcrumbProps) {
-  const touch = useMedia(TOUCH_ONLY);
+  const touch = useTouchOnly();
   const rowRef = useRef<HTMLDivElement>(null);
   const parts = path ? path.split("/").filter(Boolean) : [];
 

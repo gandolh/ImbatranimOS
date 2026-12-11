@@ -11,6 +11,7 @@ import {
   type ReactNode,
 } from "react";
 import { cn } from "../cn";
+import { TOUCH_ONLY } from "../hooks/useTouchOnly";
 
 type TooltipProps = {
   content: ReactNode;
@@ -28,8 +29,6 @@ type TriggerProps = {
   onBlur?: (event: FocusEvent<HTMLElement>) => void;
   onKeyDown?: (event: KeyboardEvent<HTMLElement>) => void;
 };
-
-const TOUCH_ONLY = "(hover: none) and (pointer: coarse)";
 
 let lastInput: string | null = null;
 let watching = false;

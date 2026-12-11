@@ -44,7 +44,7 @@ import { ScrollArea } from "@imbatranim/ui";
 import { Tooltip } from "@imbatranim/ui";
 import { cn } from "@imbatranim/ui";
 import { useVirtualList } from "@imbatranim/ui";
-import { useElementSize } from "@imbatranim/ui";
+import { useElementSize, useTouchOnly } from "@imbatranim/ui";
 import { Breadcrumb } from "./components/Breadcrumb";
 import { SearchBox } from "./components/SearchBox";
 import { SearchResults } from "./components/SearchResults";
@@ -85,7 +85,7 @@ import { useFileClipboard } from "./hooks/useFileClipboard";
 import { useDeleteFlow } from "./hooks/useDeleteFlow";
 import { usePaneResize } from "./hooks/usePaneResize";
 import { useListKeyboardNav } from "./hooks/useListKeyboardNav";
-import { PHONE, TOUCH_ONLY, useMedia } from "./hooks/useMedia";
+import { PHONE, useMedia } from "./hooks/useMedia";
 import {
   useArchiveListingQuery,
   useDirectoryQuery,
@@ -205,7 +205,7 @@ export function FileManager({ windowId: _windowId }: { windowId: string }) {
   const [templates, setTemplates] = useState<TemplateEntry[]>([]);
 
   const phone = useMedia(PHONE);
-  const touchOnly = useMedia(TOUCH_ONLY);
+  const touchOnly = useTouchOnly();
   const [placesOpen, setPlacesOpen] = useState(false);
   const [moreAt, setMoreAt] = useState<{ x: number; y: number } | null>(null);
 

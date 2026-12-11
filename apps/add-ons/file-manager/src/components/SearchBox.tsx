@@ -1,8 +1,7 @@
 import { Search, X, FileSearch, Loader2 } from "lucide-react";
 import { cn } from "@imbatranim/ui";
-import { Toggle, Tooltip } from "@imbatranim/ui";
+import { Toggle, Tooltip, useTouchOnly } from "@imbatranim/ui";
 import { scopeLabel } from "../lib/searchPresentation";
-import { TOUCH_ONLY, useMedia } from "../hooks/useMedia";
 
 type SearchBoxProps = {
   value: string;
@@ -31,7 +30,7 @@ export function SearchBox({
   searching,
   inputRef,
 }: SearchBoxProps) {
-  const touch = useMedia(TOUCH_ONLY);
+  const touch = useTouchOnly();
   const scope = scopeLabel(rootLabel, path);
   return (
     <div className="flex items-center gap-1">

@@ -1,7 +1,6 @@
 import type { ReactNode, SyntheticEvent } from "react";
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, ClipboardPaste } from "lucide-react";
-import { Button, Toggle } from "@imbatranim/ui";
-import { useTouchOnly } from "./hooks/useTouchOnly";
+import { Button, Toggle, useTouchOnly } from "@imbatranim/ui";
 import type { ExtraKey, Modifiers } from "./lib/extraKeys";
 
 const KEY = "rounded-small h-target min-w-0 flex-1 justify-center px-0 py-0 text-body";

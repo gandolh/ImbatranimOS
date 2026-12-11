@@ -3,9 +3,8 @@ import { ArrowUp, File as FileIcon, Folder, HardDrive, History } from "lucide-re
 import { api } from "../../../lib/axios";
 import { PHONE } from "../../../lib/phone";
 import { useRecentFilesQuery } from "../../../lib/recentFiles";
-import { TOUCH_ONLY } from "../../lib/touchOnly";
 import { useMedia } from "../../lib/useMedia";
-import { Button } from "@imbatranim/ui";
+import { Button, useTouchOnly } from "@imbatranim/ui";
 import { Checkbox } from "@imbatranim/ui";
 import { ScrollArea } from "@imbatranim/ui";
 import { useConfirm } from "@imbatranim/ui";
@@ -96,7 +95,7 @@ export function FilePicker({
   }, [recentFiles, extensions, showAll]);
   const { confirm, confirmDialog } = useConfirm();
   const phone = useMedia(PHONE);
-  const touch = useMedia(TOUCH_ONLY);
+  const touch = useTouchOnly();
   const tall = touch ? "h-target min-w-target" : "";
 
   const location = `${root}::${dir}`;

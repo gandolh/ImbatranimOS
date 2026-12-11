@@ -1,4 +1,4 @@
-export const TOUCH_ONLY = "(hover: none) and (pointer: coarse)";
+import { TOUCH_ONLY } from "@imbatranim/ui";
 
 /** A phone or a tablet with no mouse. A laptop with a touchscreen has a hover-capable primary pointer, so it is not. */
 export function isTouchOnly(): boolean {

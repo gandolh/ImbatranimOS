@@ -7,9 +7,10 @@ export function formatSize(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-/** A folder icon is primary-container coloured, which is the colour of a selected row: there it takes the row's text. */
+/** The accent's strong shade; its soft fill is under 2:1 on an Apricot row. A selected row is drawn in that fill, so
+ *  there the icon takes the row's text. */
 export function folderIconClass(onSelectedRow: boolean): string {
-  return onSelectedRow ? "text-on-primary-container" : "text-primary-container";
+  return onSelectedRow ? "text-on-primary-container" : "text-primary";
 }
 
 export function getFileIcon(entry: FsEntry, size = 16, onSelectedRow = false) {

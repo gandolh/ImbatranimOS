@@ -7,6 +7,7 @@ import { EventDialog } from "./EventDialog";
 import { MonthView } from "./views/MonthView";
 import { WeekView } from "./views/WeekView";
 import { AgendaView } from "./views/AgendaView";
+import { firstView, type ViewMode } from "./firstView";
 import { expandAll, type Occurrence } from "./recurrence";
 import { describeImport, eventsToIcs, icsToEvents } from "./ics";
 import { occurrenceOf, planDelete, planEdit } from "./seriesEdit";
@@ -21,8 +22,6 @@ import {
 } from "./queries/calendarQueries";
 import type { EditedFields } from "./seriesEdit";
 import type { CalendarEvent, EditScope, EventDialogState } from "./types";
-
-type ViewMode = "month" | "week" | "agenda";
 
 const AGENDA_DAYS = 120;
 
@@ -63,7 +62,7 @@ export function Calendar({ windowId: _windowId }: { windowId: string }) {
   const { openFile, saveFile } = useFileDialog();
 
   const [anchor, setAnchor] = useState<Dayjs>(() => dayjs());
-  const [view, setView] = useState<ViewMode>("month");
+  const [view, setView] = useState<ViewMode>(firstView);
   const [dialogState, setDialogState] = useState<EventDialogState | null>(null);
   const [query, setQuery] = useState("");
   const [searchOpen, setSearchOpen] = useState(false);

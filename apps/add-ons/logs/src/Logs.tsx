@@ -89,7 +89,7 @@ export function Logs() {
         <ScrollText size={14} strokeWidth={1.75} className="text-primary shrink-0" />
         <span className="text-control font-bold tracking-tight">{APP_NAME}</span>
 
-        <div className="rounded-control border-outline-variant bg-surface-container-lowest flex min-w-[140px] flex-1 items-center gap-1 border px-1.5">
+        <div className="rounded-control border-outline-variant bg-surface-container-lowest focus-within:ring-primary flex min-w-[140px] flex-1 items-center gap-1 border px-1.5 focus-within:ring-2">
           <Search size={11} className="text-on-surface-variant shrink-0" />
           <input
             value={query}
@@ -99,7 +99,7 @@ export function Logs() {
             }}
             placeholder="Filter the log…"
             aria-label="Filter the log"
-            className="font-content text-on-surface placeholder:text-on-surface-variant focus-visible:ring-primary text-control min-w-0 flex-1 bg-transparent py-1 outline-none focus-visible:ring-2 focus-visible:ring-inset"
+            className="font-content text-on-surface placeholder:text-on-surface-variant text-control min-w-0 flex-1 bg-transparent py-1 outline-none"
           />
           {query !== "" && (
             <Button variant="ghost" size="sm" aria-label="Clear filter" onClick={() => setQuery("")}>
@@ -233,7 +233,7 @@ function Row({ entry, open, onToggle }: { entry: LogEntry; open: boolean; onTogg
           )}
         />
         <span
-          className="text-on-surface-variant w-[92px] shrink-0 tabular-nums"
+          className="text-on-surface-variant min-w-[92px] shrink-0 whitespace-nowrap tabular-nums"
           title={`${when.clock} · ${when.relative}`}
         >
           {when.clock}

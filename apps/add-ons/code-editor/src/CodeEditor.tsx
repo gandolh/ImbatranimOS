@@ -26,6 +26,7 @@ import { languageForPath } from "./language";
 import { MenuButton } from "./components/MenuButton";
 import { SearchPanel } from "./components/SearchPanel";
 import { FONT_SIZES, useEditorPrefs } from "./lib/editorPrefs";
+import { isTouchPhone, NOTEPAD_MAX_BYTES } from "./lib/touchPhone";
 import { claimTabSession, forgetTabSession, saveTabSession } from "./lib/tabSession";
 
 type StandaloneEditor = Parameters<OnMount>[0];
@@ -222,9 +223,23 @@ export function CodeEditor({ windowId }: { windowId: string }) {
       }
       setLoading(true);
       setError(null);
+      const toNotepad = !quiet && isTouchPhone();
+      let handedOver = false;
       for (const t of toLoad) {
         try {
           const { bytes, version } = await system.fs.readWithVersion(t.root, t.path);
+          if (toNotepad && bytes.byteLength <= NOTEPAD_MAX_BYTES) {
+            openedIdsRef.current.delete(t.id);
+            pendingRevealRef.current.delete(t.id);
+            system.notify({
+              title: "Opened in Notepad",
+              body: `Code Editor's editor, Monaco, does not support mobile browsers, so Notepad opened ${fileName(t.path, "the file")}.`,
+              level: "info",
+            });
+            system.intents.openApp("notepad", { openPath: t.path, root: t.root });
+            handedOver = true;
+            continue;
+          }
           pendingContentRef.current.set(t.id, decoder.decode(bytes));
           diskVersionRef.current.set(t.id, version);
           const tab: Tab = {
@@ -246,6 +261,7 @@ export function CodeEditor({ windowId }: { windowId: string }) {
         }
       }
       setLoading(false);
+      if (handedOver && openedIdsRef.current.size === 0) system.window.requestClose();
     },
     [system],
   );

@@ -77,6 +77,7 @@ vi.mock("@monaco-editor/react", () => ({
 }));
 
 const { CodeEditor } = await import("./CodeEditor");
+const { resetTabSessionClaim, saveTabSession } = await import("./lib/tabSession");
 
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
@@ -87,6 +88,9 @@ let container: HTMLDivElement;
 let root: Root;
 let disk: Disk;
 let upload: ReturnType<typeof vi.fn>;
+let openApp: ReturnType<typeof vi.fn>;
+let notify: ReturnType<typeof vi.fn>;
+let requestClose: ReturnType<typeof vi.fn>;
 
 function makeSystem(): SystemHandle {
   return {
@@ -101,14 +105,16 @@ function makeSystem(): SystemHandle {
       reopenRecent: vi.fn(async () => undefined),
     },
     intents: {
+      openApp,
       onIntent: (cb: (payload: unknown) => void) => {
         cb({ root: "home", openPath: "src/app.ts" });
         return () => undefined;
       },
     },
-    notify: vi.fn(),
+    notify,
     window: {
       setTitle: vi.fn(),
+      requestClose,
       onCloseRequest: () => () => undefined,
       isFocused: () => true,
     },
@@ -170,12 +176,16 @@ async function saveOverExternalChange() {
 
 beforeEach(() => {
   sessionStorage.clear();
+  resetTabSessionClaim();
   resetOpenedFilesForTest();
   models.length = 0;
   container = document.createElement("div");
   document.body.appendChild(container);
   root = createRoot(container);
   disk = { content: "const theirs = 1", version: "v1" };
+  openApp = vi.fn();
+  notify = vi.fn();
+  requestClose = vi.fn();
   upload = vi.fn(async (_root: string, _path: string, bytes: Uint8Array) => ({
     version: `saved-${decoder.decode(bytes)}`,
   }));
@@ -231,5 +241,61 @@ describe("a save over a file that changed on disk", () => {
     type("two");
     await click("Save");
     expect(uploaded(1)).toEqual({ text: "two", expected: "saved-one" });
+  });
+});
+
+describe("opening a file on a phone", () => {
+  function screen(width: number, touch: boolean) {
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      matches:
+        (!query.includes("hover: none") || touch) &&
+        (!query.includes("pointer: coarse") || touch) &&
+        (!query.includes("max-width: 599px") || width < 600),
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    }));
+  }
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("hands a text file to Notepad with a note, and closes when that leaves it empty", async () => {
+    screen(390, true);
+    await mount();
+    expect(openApp).toHaveBeenCalledExactlyOnceWith("notepad", { openPath: "src/app.ts", root: "home" });
+    expect(notify).toHaveBeenCalledExactlyOnceWith({
+      title: "Opened in Notepad",
+      body: "Code Editor's editor, Monaco, does not support mobile browsers, so Notepad opened app.ts.",
+      level: "info",
+    });
+    expect(requestClose).toHaveBeenCalledOnce();
+    expect(models).toHaveLength(0);
+  });
+
+  it("keeps a file over 1 MiB, which Notepad would send straight back", async () => {
+    screen(390, true);
+    disk = { content: "x".repeat(1024 * 1024 + 1), version: "v1" };
+    await mount();
+    expect(openApp).not.toHaveBeenCalled();
+    expect(requestClose).not.toHaveBeenCalled();
+    expect(models).toHaveLength(1);
+  });
+
+  it("keeps the tabs of a saved session, and stays open when it has one", async () => {
+    screen(390, true);
+    saveTabSession("w1", [{ root: "home", path: "src/kept.ts" }]);
+    await mount();
+    expect(openApp).toHaveBeenCalledExactlyOnceWith("notepad", { openPath: "src/app.ts", root: "home" });
+    expect(requestClose).not.toHaveBeenCalled();
+    expect(models).toHaveLength(1);
+  });
+
+  it.each([
+    ["a mouse screen", 390, false],
+    ["a touch tablet", 768, true],
+  ])("opens a tab on %s", async (_name, width, touch) => {
+    screen(width, touch);
+    await mount();
+    expect(openApp).not.toHaveBeenCalled();
+    expect(notify).not.toHaveBeenCalled();
+    expect(models).toHaveLength(1);
   });
 });

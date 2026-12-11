@@ -37,13 +37,7 @@ async function setVisible(next: boolean) {
   await act(async () => listeners.forEach((l) => l()));
 }
 
-beforeEach(async () => {
-  vi.useFakeTimers();
-  get.mockClear();
-  visible = true;
-  listeners.clear();
-  container = document.createElement("div");
-  document.body.appendChild(container);
+async function mount() {
   root = createRoot(container);
   await act(async () => {
     root.render(
@@ -53,6 +47,16 @@ beforeEach(async () => {
     );
   });
   await advance(300);
+}
+
+beforeEach(async () => {
+  vi.useFakeTimers();
+  get.mockClear();
+  visible = true;
+  listeners.clear();
+  container = document.createElement("div");
+  document.body.appendChild(container);
+  await mount();
 });
 
 afterEach(() => {
@@ -82,5 +86,35 @@ describe("Logs' follow mode", () => {
     await setVisible(true);
     await advance(10);
     expect(get.mock.calls.length).toBe(hidden + 1);
+  });
+});
+
+describe("Logs at a phone's width", () => {
+  it("never wraps an entry's time, and lets the cell grow to it", async () => {
+    // The list draws only the rows that fit its box, and jsdom gives every box a height of 0.
+    vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(400);
+    vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(390);
+    get.mockResolvedValue({
+      data: {
+        entries: [{ t: "2026-12-11T20:42:31.000Z", level: "info", event: "session.start", source: "server" }],
+        nextCursor: null,
+      },
+    } as never);
+    act(() => root.unmount());
+    await mount();
+    const cell = container.querySelector("button[aria-expanded] .tabular-nums")!;
+    expect(cell.classList).toContain("whitespace-nowrap");
+    expect(cell.classList).toContain("min-w-[92px]");
+    expect(cell.classList).not.toContain("w-[92px]");
+    vi.restoreAllMocks();
+    get.mockImplementation(() => Promise.resolve({ data: { entries: [], nextCursor: null } }));
+  });
+
+  it("draws the filter's focus ring on the rounded box, not on the input inside it", () => {
+    const input = container.querySelector<HTMLInputElement>('input[aria-label="Filter the log"]')!;
+    expect(input.className).not.toContain("ring");
+    expect(input.parentElement!.classList).toContain("rounded-control");
+    expect(input.parentElement!.classList).toContain("focus-within:ring-2");
+    expect(input.parentElement!.classList).toContain("focus-within:ring-primary");
   });
 });

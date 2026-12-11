@@ -3,6 +3,9 @@
 **Depends on:** nothing. **Runs after:** brief 128, since all of them change the desktop icon.
 **Before you start:** run `brief-board guide` ([CLAUDE.md](../../CLAUDE.md)).
 **Builder:** Opus: the first look of a set of icons, with owner runs and an approval stop.
+**2026-12-11, the owner:** the controller runs the tool steps below (the sprite-gen runs use the owner's own login
+whoever starts them), so the brief no longer waits on the owner; the owner only approves the look at the stop. Owner
+minutes are not recorded.
 
 Filed 2026-12-02. The worked example for owner-run art tools is presentation-sites' brief 24 (subcort's step pictures)
 and that repo's `corpus/wiki/research-art-tools.md`. game-engine's brief 13 found that sprite-gen's `pixel-draw` beat an

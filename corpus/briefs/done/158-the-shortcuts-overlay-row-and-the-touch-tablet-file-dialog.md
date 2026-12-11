@@ -65,3 +65,17 @@ All settled, none open. The controller's calls (2026-12-11):
 
 - imbatranim-apps must be pushed to afd1bcc first (main pins it), the `kit:sync` from brief 157 (d14d7f5e) done if not
   yet, then `node cli.ts imbatranim-os server` from vps-deploy. This brief changes no kit code.
+
+## Outcome (2026-12-11, 1.582.0, ready for deploy)
+
+Overlay: each row is a wrapping flex row, the description block `flex-auto` with its note at `w-0 min-w-full` (so the
+note doesn't decide whether the badges fit), the badges `max-w-full shrink-0`, so they drop under the description,
+left-aligned, when they don't fit and wrap among themselves when even they are wider than the box. Dialog: on touch
+without the phone layout the box is `h-[max(340px,60dvh)]` (core's `useMedia(TOUCH_ONLY)`, already in the picker; no new
+copy). Both e2e specs failed on the old code (badge right edge 431 px in a 343 px box; picker 340 px at 768x1024) and
+pass now; the 1280x800 mouse case measures 340 px. Walks in the dev container: 390x844 Apricot dark shows "Open the
+power menu" on one line with its badges under the description, inside the box; 768x1024 touch shows ten rows before
+the scroller where there were four (box 614 px tall); the desktop dialog after shot is unchanged (the walk has 1280x720,
+not 1280x800; the e2e covers 1280x800). I looked at all three. Shots: `os-briefs-2026-12-08/overlay-dialog/before/`,
+`.../after/`. Owner steps: push imbatranim-apps to afd1bcc; `kit:sync` to d14d7f5e (brief 157) if not done; then
+`node cli.ts imbatranim-os server` from vps-deploy. No kit code changed here.

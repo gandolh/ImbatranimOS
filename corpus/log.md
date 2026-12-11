@@ -6954,3 +6954,9 @@ looks). A new test failed first. Owner step: push imbatranim-apps to afd1bcc, th
 `BottomSheet` `actions` slot); a failed clipboard read lets go of an armed Ctrl or Alt in the Terminal; a pin reruns the
 desktop's auto-placement. Three new tests failed first. Owner steps: push imbatranim-apps to afd1bcc, kit:sync from
 d14d7f5e, then `server`. See [briefs/done/157-three-small-screen-bugs-the-sheet-row-the-armed-key-and-the-pinned-icon.md](briefs/done/157-three-small-screen-bugs-the-sheet-row-the-armed-key-and-the-pinned-icon.md).
+
+## [2026-12-11] brief 158 | The shortcuts overlay's first row fits a phone, and the file dialog grows on a touch tablet
+1.582.0, local commits, ready for deploy. A shortcut row puts its key badges under the description when they don't fit
+beside it; the file dialog takes up to 60% of the viewport height on touch-only screens (never under 340 px). Two new
+e2e specs failed first. Owner steps: push imbatranim-apps to afd1bcc, kit:sync from d14d7f5e if not done, then `server`.
+See [briefs/done/158-the-shortcuts-overlay-row-and-the-touch-tablet-file-dialog.md](briefs/done/158-the-shortcuts-overlay-row-and-the-touch-tablet-file-dialog.md).

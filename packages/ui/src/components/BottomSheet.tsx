@@ -6,13 +6,24 @@ type BottomSheetProps = {
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
   title: string;
+  /** Controls that sit in the title row, beside Close. */
+  actions?: ReactNode;
   trigger?: ReactElement;
   container?: HTMLElement | null | RefObject<HTMLElement | null>;
   children: ReactNode;
   className?: string;
 };
 
-export function BottomSheet({ open, onOpenChange, title, trigger, container, children, className }: BottomSheetProps) {
+export function BottomSheet({
+  open,
+  onOpenChange,
+  title,
+  actions,
+  trigger,
+  container,
+  children,
+  className,
+}: BottomSheetProps) {
   const place = container === undefined ? "fixed" : "absolute";
   return (
     <Drawer.Root open={open} onOpenChange={onOpenChange} swipeDirection="down">
@@ -42,12 +53,15 @@ export function BottomSheet({ open, onOpenChange, title, trigger, container, chi
             <div aria-hidden className="bg-outline-variant rounded-small mx-auto mt-[8px] h-[4px] w-[40px] shrink-0" />
             <div className="flex shrink-0 items-center justify-between gap-2 py-[4px] pr-[4px] pl-[16px]">
               <Drawer.Title className="text-on-surface text-body font-semibold">{title}</Drawer.Title>
-              <Drawer.Close
-                aria-label="Close"
-                className="text-on-surface-variant hover:bg-surface-container-high rounded-control focus-visible:ring-primary text-index flex h-[44px] w-[44px] cursor-pointer items-center justify-center outline-none focus-visible:ring-2 focus-visible:ring-inset"
-              >
-                ×
-              </Drawer.Close>
+              <div className="flex items-center gap-1">
+                {actions}
+                <Drawer.Close
+                  aria-label="Close"
+                  className="text-on-surface-variant hover:bg-surface-container-high rounded-control focus-visible:ring-primary text-index flex h-[44px] w-[44px] cursor-pointer items-center justify-center outline-none focus-visible:ring-2 focus-visible:ring-inset"
+                >
+                  ×
+                </Drawer.Close>
+              </div>
             </div>
             <Drawer.Content className="text-body min-h-0 flex-1 overflow-y-auto px-[16px] pb-[16px]">
               {children}

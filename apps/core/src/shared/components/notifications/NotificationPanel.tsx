@@ -61,16 +61,49 @@ function Row({ item, onOpen }: { item: NotificationItem; onOpen: () => void }) {
 const TOUCH_BUTTON =
   "[@media(hover:none)_and_(pointer:coarse)]:size-target flex items-center justify-center text-on-surface-variant hover:bg-surface-container-high focus-visible:ring-primary p-1 outline-none focus-visible:ring-2 focus-visible:ring-inset";
 
-/**
- * The notification history with Mark all read, Clear all and Do Not Disturb: the tray popover's body, or with
- * `sheet` the body of the phone's bottom sheet, which has its own title and scrolls on its own.
- */
-export function NotificationPanel({ onClose, sheet = false }: { onClose: () => void; sheet?: boolean }) {
-  const notifications = useNotificationStore((s) => s.notifications);
+/** Do Not Disturb, Mark all read and Clear all: the panel's toolbar, or in the phone's sheet the title row's actions. */
+export function NotificationActions() {
   const dnd = useNotificationStore((s) => s.dnd);
   const markAllRead = useNotificationStore((s) => s.markAllRead);
   const clearAll = useNotificationStore((s) => s.clearAll);
   const setDnd = useNotificationStore((s) => s.setDnd);
+
+  return (
+    <div className="flex items-center gap-1">
+      <Toggle
+        pressed={dnd}
+        onPressedChange={setDnd}
+        title={dnd ? "Do not disturb is on" : "Do not disturb is off"}
+        className={cn(
+          "rounded-control text-label flex items-center gap-1 px-1.5 py-1 outline-none",
+          "[@media(hover:none)_and_(pointer:coarse)]:h-target [@media(hover:none)_and_(pointer:coarse)]:px-3",
+          "focus-visible:ring-primary focus-visible:ring-2 focus-visible:ring-inset",
+          dnd
+            ? "bg-primary-container text-on-primary-container"
+            : "text-on-surface-variant hover:bg-surface-container-high",
+        )}
+      >
+        <BellOff size={12} strokeWidth={2} />
+        DND
+      </Toggle>
+      <button onClick={markAllRead} title="Mark all read" className={TOUCH_BUTTON}>
+        <CheckCheck size={14} strokeWidth={2} />
+      </button>
+      <button onClick={clearAll} title="Clear all" className={TOUCH_BUTTON}>
+        <Trash2 size={14} strokeWidth={2} />
+      </button>
+    </div>
+  );
+}
+
+/**
+ * The notification history: the tray popover's body with its title and toolbar, or with `sheet` only the list, for
+ * the phone's bottom sheet, which has its own title row (the toolbar sits in it as `NotificationActions`) and
+ * scrolls on its own.
+ */
+export function NotificationPanel({ onClose, sheet = false }: { onClose: () => void; sheet?: boolean }) {
+  const notifications = useNotificationStore((s) => s.notifications);
+  const markAllRead = useNotificationStore((s) => s.markAllRead);
 
   useEffect(() => {
     markAllRead();
@@ -89,38 +122,12 @@ export function NotificationPanel({ onClose, sheet = false }: { onClose: () => v
 
   return (
     <div className={cn("font-ui flex flex-col", !sheet && "max-h-[420px] w-[min(320px,calc(100vw-18px))]")}>
-      <div
-        className={cn(
-          "border-outline-variant flex items-center border-b py-2 [@media(hover:none)_and_(pointer:coarse)]:py-1",
-          sheet ? "justify-end" : "justify-between px-3",
-        )}
-      >
-        {!sheet && <span className="text-on-surface text-control font-semibold">Notifications</span>}
-        <div className="flex items-center gap-1">
-          <Toggle
-            pressed={dnd}
-            onPressedChange={setDnd}
-            title={dnd ? "Do not disturb is on" : "Do not disturb is off"}
-            className={cn(
-              "rounded-control text-label flex items-center gap-1 px-1.5 py-1 outline-none",
-              "[@media(hover:none)_and_(pointer:coarse)]:h-target [@media(hover:none)_and_(pointer:coarse)]:px-3",
-              "focus-visible:ring-primary focus-visible:ring-2 focus-visible:ring-inset",
-              dnd
-                ? "bg-primary-container text-on-primary-container"
-                : "text-on-surface-variant hover:bg-surface-container-high",
-            )}
-          >
-            <BellOff size={12} strokeWidth={2} />
-            DND
-          </Toggle>
-          <button onClick={markAllRead} title="Mark all read" className={TOUCH_BUTTON}>
-            <CheckCheck size={14} strokeWidth={2} />
-          </button>
-          <button onClick={clearAll} title="Clear all" className={TOUCH_BUTTON}>
-            <Trash2 size={14} strokeWidth={2} />
-          </button>
+      {!sheet && (
+        <div className="border-outline-variant flex items-center justify-between border-b px-3 py-2 [@media(hover:none)_and_(pointer:coarse)]:py-1">
+          <span className="text-on-surface text-control font-semibold">Notifications</span>
+          <NotificationActions />
         </div>
-      </div>
+      )}
 
       {notifications.length === 0 ? (
         <div className="text-on-surface-variant text-label px-3 py-8 text-center">No notifications</div>

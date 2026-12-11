@@ -16,7 +16,10 @@ vi.mock("../../store/notificationStore", () => ({
   useNotificationStore: (pick: (s: { notifications: never[]; dnd: boolean }) => unknown) =>
     pick({ notifications: [], dnd: false }),
 }));
-vi.mock("../notifications/NotificationPanel", () => ({ NotificationPanel: () => null }));
+vi.mock("../notifications/NotificationPanel", () => ({
+  NotificationPanel: () => null,
+  NotificationActions: () => null,
+}));
 
 import { Tray } from "./Tray";
 import { readTrayStats } from "./trayStats";

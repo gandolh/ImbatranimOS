@@ -6985,3 +6985,10 @@ Owner steps: push imbatranim-apps to afd1bcc, `kit:sync` to `37d1bbeb` if not do
 the Terminal and the kit's Tooltip use them and the four copies are gone. `SHARED_KIT_VERSION` stays 1 (a new export).
 Owner steps: push imbatranim-apps to afd1bcc, `kit:sync` to `1ef946df`, then `server`. See
 [briefs/done/162-one-touch-only-query-in-the-kit.md](briefs/done/162-one-touch-only-query-in-the-kit.md).
+
+## [2026-12-11] brief 163 | Five hand-rolled controls take the touch floor
+
+1.597.0, local commits, ready for deploy. Calendar's view switch, Notepad's new-file link, Snipping Tool's rows,
+System Log's rows and Settings' find field reach 44 px on touch; mouse sizes unchanged. Owner steps: push
+imbatranim-apps to afd1bcc, `kit:sync` to `1ef946df` if not done, then `server`. See
+[briefs/done/163-five-hand-rolled-controls-take-the-touch-floor.md](briefs/done/163-five-hand-rolled-controls-take-the-touch-floor.md).

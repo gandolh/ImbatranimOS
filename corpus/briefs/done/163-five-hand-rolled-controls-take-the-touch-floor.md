@@ -44,12 +44,23 @@ All settled, none open. The controller's calls (2026-12-11):
 
 ## Acceptance
 
-- [ ] At phone-390 each control measures at least 44 px (the link's hit area too); at desktop-1280 the sizes are
+- [x] At phone-390 each control measures at least 44 px (the link's hit area too); at desktop-1280 the sizes are
       today's.
-- [ ] The five phone tests fail on today's code and pass after.
-- [ ] `npm run check` exits 0; `bash corpus/lint.sh` passes.
+- [x] The five phone tests fail on today's code and pass after.
+- [x] `npm run check` exits 0; `bash corpus/lint.sh` passes.
 
 ## Owner steps
 
 - Push imbatranim-apps to afd1bcc first (main pins it), `kit:sync` to 1ef946df (brief 162) if not done, then
   `node cli.ts imbatranim-os server` from vps-deploy.
+
+## Outcome (2026-12-11, 1.597.0, ready for deploy)
+
+Calendar's switch, Notepad's link (44 px centred `before:` hit area), Snipping Tool's rows, System Log's rows and
+Settings' find field (its input) take `min-h-target` through the inline touch-only variant. At 390x844 they went
+22.5, 18, 35, 38.5 and 28.5 px to at least 44. The desktop heights, recorded first, are 21.5, 31, 36.5 and 24.5 px
+(the todo's figures were touch ones) and are unchanged. The five phone tests failed on the old code and pass.
+Shots, read: `os-briefs-2026-12-08/handrolled-a/after2/` (before: `before2/`). Not taken: System Monitor, the Code Editor
+and the Terminal keys, left for the second brief.
+
+Owner steps: push imbatranim-apps to afd1bcc; `kit:sync` to `1ef946df` if not done; `node cli.ts imbatranim-os server`.

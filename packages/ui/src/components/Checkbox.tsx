@@ -24,6 +24,7 @@ export function Checkbox({ label, labelClassName, className, id, ...props }: Che
           "focus-visible:ring-primary focus-visible:ring-offset-surface focus-visible:ring-2 focus-visible:ring-offset-1",
           "data-[checked]:border-primary data-[checked]:bg-primary-container",
           "data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50",
+          "[@media(hover:none)_and_(pointer:coarse)]:before:size-target [@media(hover:none)_and_(pointer:coarse)]:relative [@media(hover:none)_and_(pointer:coarse)]:size-[20px] [@media(hover:none)_and_(pointer:coarse)]:before:absolute [@media(hover:none)_and_(pointer:coarse)]:before:top-1/2 [@media(hover:none)_and_(pointer:coarse)]:before:left-1/2 [@media(hover:none)_and_(pointer:coarse)]:before:-translate-x-1/2 [@media(hover:none)_and_(pointer:coarse)]:before:-translate-y-1/2 [@media(hover:none)_and_(pointer:coarse)]:before:content-['']",
           className,
         )}
         {...props}

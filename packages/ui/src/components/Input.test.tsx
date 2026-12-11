@@ -58,3 +58,13 @@ describe("Input error mark", () => {
     expect(input?.hasAttribute("data-invalid")).toBe(false);
   });
 });
+
+describe("Input touch floor", () => {
+  const TOUCH = "[@media(hover:none)_and_(pointer:coarse)]:";
+  it("is at least 44 px tall on a touch-only screen only", () => {
+    act(() => root.render(<Input aria-label="Name" />));
+    const cls = (container.querySelector("input")?.getAttribute("class") ?? "").split(/\s+/);
+    expect(cls).toContain(`${TOUCH}min-h-target`);
+    expect(cls.filter((c) => /min-h-target/.test(c))).toHaveLength(1);
+  });
+});

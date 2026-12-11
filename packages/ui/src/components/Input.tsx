@@ -27,6 +27,7 @@ export function Input({ label, className, id, ...props }: InputProps) {
             "peer data-[invalid]:border-error aria-invalid:border-error",
             "aria-invalid:pe-8 data-[invalid]:pe-8",
             "disabled:cursor-not-allowed disabled:opacity-50",
+            "[@media(hover:none)_and_(pointer:coarse)]:min-h-target",
             className,
           )}
           {...props}

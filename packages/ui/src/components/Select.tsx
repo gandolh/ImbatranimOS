@@ -44,6 +44,7 @@ export function Select({
             "hover:bg-surface-container-high cursor-pointer outline-none motion-safe:transition-colors",
             "focus-visible:ring-primary focus-visible:ring-2 focus-visible:ring-inset",
             "data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50",
+            "[@media(hover:none)_and_(pointer:coarse)]:min-h-target",
             className,
           )}
         >

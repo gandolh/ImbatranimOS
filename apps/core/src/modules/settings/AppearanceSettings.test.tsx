@@ -109,6 +109,15 @@ describe("Appearance", () => {
     expect(useAppearanceStore.getState().theme).toBe("classic");
   });
 
+  it("draws the Mode and Accent cards at least 44 px tall on a touch-only screen", () => {
+    const TOUCH = "[@media(hover:none)_and_(pointer:coarse)]:";
+    for (const name of ["Mode", "Accent"]) {
+      for (const card of radios(group(name))) {
+        expect((card.getAttribute("class") ?? "").split(/\s+/), name).toContain(`${TOUCH}min-h-target`);
+      }
+    }
+  });
+
   it("lists the chosen theme's own accents and wallpapers, with its saved choices", () => {
     expect(checked(group("Accent"))).toEqual(["Sky"]);
     expect(checked(group("Wallpaper"))).toEqual(["Plain"]);

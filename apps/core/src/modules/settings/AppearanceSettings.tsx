@@ -74,7 +74,7 @@ export function AppearanceSettings() {
               key={m.id}
               value={m.id}
               className={cn(
-                "rounded-control text-control flex h-[40px] flex-1 items-center justify-center gap-2 border px-[12px] font-semibold",
+                "[@media(hover:none)_and_(pointer:coarse)]:min-h-target rounded-control text-control flex h-[40px] flex-1 items-center justify-center gap-2 border px-[12px] font-semibold",
                 "phone:h-[48px] phone:gap-1 phone:px-[8px]",
                 FOCUS_RING,
                 chosen ? "border-primary bg-primary-container text-on-primary-container" : OPTION,
@@ -96,7 +96,7 @@ export function AppearanceSettings() {
               value={preset.id}
               title={preset.name}
               className={cn(
-                "group rounded-control phone:h-[48px] flex h-[40px] items-center gap-2 border pr-[12px] pl-[8px]",
+                "[@media(hover:none)_and_(pointer:coarse)]:min-h-target group rounded-control phone:h-[48px] flex h-[40px] items-center gap-2 border pr-[12px] pl-[8px]",
                 FOCUS_RING,
                 chosen ? "border-primary bg-surface-container-high ring-primary ring-1 ring-inset" : OPTION,
               )}

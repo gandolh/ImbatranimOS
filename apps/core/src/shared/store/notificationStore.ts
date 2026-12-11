@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
+import { isPhoneWidth } from "../../lib/phone";
 
 /** Visual severity of a notification — drives icon + accent stripe only. */
 export type NotificationLevel = "info" | "success" | "warning" | "error";
@@ -74,6 +75,9 @@ const newId = (): string =>
     ? crypto.randomUUID()
     : `n-${Date.now()}-${Math.floor(Math.random() * 1e9)}`;
 
+/** One toast at a time on a phone (2026-12-11): the rest go straight to the notification panel, as Do Not Disturb's do. */
+const hasRoomForToast = (toasts: string[]): boolean => toasts.length === 0 || !isPhoneWidth(window.innerWidth);
+
 export const useNotificationStore = create<NotificationStore>()(
   persist(
     (set) => ({
@@ -96,7 +100,7 @@ export const useNotificationStore = create<NotificationStore>()(
         };
         set((state) => ({
           notifications: [item, ...state.notifications].slice(0, MAX_HISTORY),
-          toasts: state.dnd ? state.toasts : [id, ...state.toasts],
+          toasts: state.dnd || !hasRoomForToast(state.toasts) ? state.toasts : [id, ...state.toasts],
         }));
         return id;
       },

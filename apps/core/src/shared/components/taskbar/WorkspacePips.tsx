@@ -18,9 +18,9 @@ function workspaceLabel(id: WorkspaceId, count: number): string {
  * whether or not it holds windows makes "where did my editor go?" a matter of
  * clicking through all four.
  *
- * On a phone (2026-11-13) the four fold into one button: the current number
- * over four dots, the current one in the accent, so it reads as one of four;
- * it opens the four as a menu.
+ * On a phone (2026-11-13) and on any touch-only screen (2026-12-11) the four
+ * fold into one button: the current number over four dots, the current one in
+ * the accent, so it reads as one of four; it opens the four as a menu.
  */
 export function WorkspacePips() {
   const windows = useWindowStore((s) => s.windows);
@@ -36,7 +36,7 @@ export function WorkspacePips() {
   return (
     <>
       <div
-        className="border-outline-variant apricot:border-l-0 phone:hidden flex shrink-0 items-center gap-1 border-l px-2"
+        className="border-outline-variant apricot:border-l-0 touch:hidden phone:hidden flex shrink-0 items-center gap-1 border-l px-2"
         role="group"
         aria-label="Workspaces"
       >
@@ -51,7 +51,7 @@ export function WorkspacePips() {
               aria-label={workspaceLabel(id, count)}
               title={`Workspace ${id} (Ctrl+${id})`}
               className={cn(
-                "focus-visible:ring-primary rounded-item text-label touch:h-[44px] touch:w-[44px] relative flex h-[24px] w-[24px] items-center justify-center border font-semibold tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-inset",
+                "focus-visible:ring-primary rounded-item text-label relative flex h-[24px] w-[24px] items-center justify-center border font-semibold tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-inset",
                 active
                   ? "border-primary bg-primary-container text-on-primary-container"
                   : "border-outline text-on-surface-variant hover:bg-surface-container-high",
@@ -75,7 +75,7 @@ export function WorkspacePips() {
           const r = e.currentTarget.getBoundingClientRect();
           setMenuAt({ x: r.left, y: r.top });
         }}
-        className="focus-visible:ring-primary phone:flex phone:max-[380px]:w-[44px] relative mx-[2px] hidden h-[48px] w-[48px] shrink-0 items-center justify-center outline-none [-webkit-touch-callout:none] focus-visible:ring-2 focus-visible:ring-inset"
+        className="focus-visible:ring-primary touch:flex phone:flex phone:max-[380px]:w-[44px] relative mx-[2px] hidden h-[48px] w-[48px] shrink-0 items-center justify-center outline-none [-webkit-touch-callout:none] focus-visible:ring-2 focus-visible:ring-inset"
       >
         <span aria-hidden className="border-primary bg-primary-container rounded-control absolute inset-[7px] border" />
         <span className="text-on-primary-container text-subhead relative -mt-[4px] font-semibold tabular-nums">

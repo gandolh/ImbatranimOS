@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { useNotificationStore } from "./notificationStore";
 
 beforeEach(() => {
@@ -60,5 +60,41 @@ describe("a notification with a source", () => {
     const [b, a] = useNotificationStore.getState().notifications;
     expect(a.source).toEqual({ kind: "linux", id: 2 });
     expect("source" in b).toBe(false);
+  });
+});
+
+describe("toasts on a phone (2026-12-11)", () => {
+  const original = window.innerWidth;
+  const widen = (width: number) => Object.defineProperty(window, "innerWidth", { value: width, configurable: true });
+  afterEach(() => widen(original));
+  const raise = (title: string, level?: "error") => useNotificationStore.getState().notify({ title, level });
+  const toasts = () => useNotificationStore.getState().toasts;
+
+  it("shows one at a time and records the rest, unread", () => {
+    widen(390);
+    const first = raise("A");
+    const second = raise("B", "error");
+    expect(toasts()).toEqual([first]);
+    expect(useNotificationStore.getState().notifications.map((n) => [n.id, n.read])).toEqual([
+      [second, false],
+      [first, false],
+    ]);
+  });
+
+  it("toasts the next one raised after the live one goes", () => {
+    widen(390);
+    const first = raise("A");
+    raise("B");
+    useNotificationStore.getState().dismissToast(first);
+    expect(toasts()).toEqual([]);
+    const third = raise("C");
+    expect(toasts()).toEqual([third]);
+  });
+
+  it("stacks them from 600 px up", () => {
+    widen(600);
+    const first = raise("A");
+    const second = raise("B");
+    expect(toasts()).toEqual([second, first]);
   });
 });

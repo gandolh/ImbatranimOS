@@ -508,9 +508,10 @@ const FILL_MARGIN = 8;
 
 /**
  * Where a new window goes when the screen decides rather than the app
- * (2026-11-13): on a phone (under 600 px) every window opens maximized above
- * the taskbar; below 1280 px a window that asks to fill opens over the desktop
- * less 8 px around. Null leaves it to the default size and placement.
+ * (2026-11-13): on a phone (under 600 px) and on any touch-only screen
+ * (2026-12-11) every window opens maximized above the taskbar; below 1280 px a
+ * window that asks to fill opens over the desktop less 8 px around. Null leaves
+ * it to the default size and placement.
  */
 export function openingPlace(
   viewport: { width: number; height: number },
@@ -518,7 +519,7 @@ export function openingPlace(
   options?: OpenWindowOptions,
 ): { maximized: boolean; position: { x: number; y: number }; size: { width: number; height: number } } | null {
   const desktopHeight = viewport.height - taskbarHeight(viewport.width);
-  if (isPhoneWidth(viewport.width)) {
+  if (isPhoneWidth(viewport.width) || isTouchOnly()) {
     return { maximized: true, position: { x: 0, y: 0 }, size: { width: viewport.width, height: desktopHeight } };
   }
   if (options?.fill && viewport.width < FILL_BELOW_WIDTH) {

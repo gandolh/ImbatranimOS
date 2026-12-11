@@ -470,7 +470,7 @@ describe("where a new window opens (2026-11-13)", () => {
   });
 });
 
-describe("taskbarHeight on a touch-only screen", () => {
+describe("a touch-only screen", () => {
   const original = window.matchMedia;
   afterEach(() => {
     window.matchMedia = original;
@@ -484,12 +484,32 @@ describe("taskbarHeight on a touch-only screen", () => {
     })) as unknown as typeof window.matchMedia;
   };
 
-  it("is 56 on a 768-wide touch tablet, 44 on a 1280-wide mouse screen", () => {
+  it("has a 56 px taskbar at any width, and a mouse screen 44 from 600 px up", () => {
     touchOnly(true);
     expect(taskbarHeight(768)).toBe(56);
     expect(taskbarHeight(1280)).toBe(56);
     touchOnly(false);
     expect(taskbarHeight(1280)).toBe(44);
     expect(taskbarHeight(390)).toBe(56);
+  });
+
+  it("opens every window maximized above the taskbar at any width (2026-12-11)", () => {
+    const min = { width: 400, height: 300 };
+    touchOnly(true);
+    for (const viewport of [
+      { width: 768, height: 1024 },
+      { width: 1024, height: 768 },
+      { width: 1280, height: 800 },
+    ]) {
+      const whole = {
+        maximized: true,
+        position: { x: 0, y: 0 },
+        size: { width: viewport.width, height: viewport.height - 56 },
+      };
+      expect(openingPlace(viewport, min)).toEqual(whole);
+      expect(openingPlace(viewport, min, { fill: true })).toEqual(whole);
+    }
+    touchOnly(false);
+    expect(openingPlace({ width: 768, height: 1024 }, min)).toBeNull();
   });
 });

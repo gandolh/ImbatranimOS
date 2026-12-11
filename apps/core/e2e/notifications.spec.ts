@@ -207,3 +207,25 @@ test("a toast's dismiss and actions are 44 px on a phone", async ({ browser }, i
   await expect(toast).toBeHidden();
   await page.context().close();
 });
+
+for (const screen of [SCREENS[0], SCREENS[4]]) {
+  const shown = screen.width < 600 ? 1 : 2;
+  test(`two notifications raised together at ${screen.width}x${screen.height} show ${shown === 1 ? "one toast" : "two toasts"}, and the panel has both`, async ({
+    browser,
+  }, info) => {
+    const page = await desktopAt(browser, info, screen);
+    await page.evaluate(async () => {
+      const path = "/src/shared/store/notificationStore.ts";
+      const store = (await import(/* @vite-ignore */ path)) as { notify: (n: { title: string }) => void };
+      store.notify({ title: "First of two" });
+      store.notify({ title: "Second of two" });
+    });
+    const toasts = page.getByRole("status").filter({ hasText: "of two" });
+    await expect(toasts.filter({ hasText: "First of two" })).toBeVisible();
+    await expect(toasts).toHaveCount(shown);
+    const panel = await openPanel(page, screen);
+    await expect(panel.getByText("First of two")).toBeVisible();
+    await expect(panel.getByText("Second of two")).toBeVisible();
+    await page.context().close();
+  });
+}

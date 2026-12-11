@@ -47,3 +47,14 @@ Every commit bumps the minor version (`npm run version:bump -- --stage`).
 - [ ] `npm run check` at the root: each passes.
 - [ ] `vendor/house-style/` at 1.7.0.
 - [ ] The outcome names each image's npm version; the controller's image build passes.
+
+## Outcome (2026-12-11)
+
+Built in d9445250. `vendor/house-style/` is at 1.7.0. Each folder with a lockfile has
+`strict-allow-scripts=true`:
+
+- root: approved `better-sqlite3@12.11.1`, `node-pty@1.1.0`; denied `@mercuryworkshop/scramjet`, `@swc/core`, `bufferutil`, `core-js`, `unrs-resolver`
+
+The image's npm stages (`deps`, `proddeps`) build with the change; its npm is 11.19.1, so the setting holds there. No lockfile moved. The old list of eight approvals is gone: only `better-sqlite3` and `node-pty` need their script, and both load after the install.
+
+**Checks run:** `npm ci`, `npm run check` (exit 0), and the backend tests again without the cache (1178 pass). **Owner steps:** none; the next image build or install picks it up.

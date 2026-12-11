@@ -3,7 +3,7 @@ import { cn } from "@imbatranim/ui";
 import type { VirtualList } from "@imbatranim/ui";
 import type { FsEntry } from "../types";
 import { modeFromEvent, type SelectMode } from "../lib/selectionModel";
-import { TILE_HEIGHT, TILE_WIDTH } from "../lib/fileSort";
+import { GRID_PADDING, TILE_HEIGHT, TILE_WIDTH } from "../lib/fileSort";
 import { getFileIcon } from "../lib/entryPresentation";
 
 type FileGridProps = {
@@ -51,7 +51,7 @@ export function FileGrid({
   }
 
   return (
-    <div className="font-ui text-control p-1">
+    <div className="font-ui text-control" style={{ padding: GRID_PADDING / 2 }}>
       {paddingTop > 0 && <div aria-hidden style={{ height: paddingTop }} />}
       {virtualRows.map((vr) => {
         const first = vr.index * columns;

@@ -75,9 +75,13 @@ export function ariaSort(
 export const TILE_WIDTH = 96;
 export const TILE_HEIGHT = 92;
 
+export const GRID_PADDING = 8;
+
+// `width` is the listing's width; the grid keeps GRID_PADDING of it (4 px a side) as its own padding, so a row of
+// tiles must fit in what is left or the scroller runs sideways.
 export function gridColumns(width: number): number {
   if (!Number.isFinite(width) || width <= 0) return 1;
-  return Math.max(1, Math.floor(width / TILE_WIDTH));
+  return Math.max(1, Math.floor((width - GRID_PADDING) / TILE_WIDTH));
 }
 
 export function gridRowCount(count: number, columns: number): number {

@@ -764,10 +764,20 @@ export function FileManager({ windowId: _windowId }: { windowId: string }) {
     scrollMargin: isIcons ? 0 : headerHeight,
   });
 
-  const attachListContainer = useCallback(
+  const attachListContainer = useCallback((el: HTMLDivElement | null) => {
+    listContainerRef.current = el;
+  }, []);
+
+  // The column count follows the scroller's own width. The listing's width is max(scroller, grid), so measuring the
+  // listing would keep a grid that once got wide at that many columns after the window narrows.
+  const attachViewport = useCallback(
     (el: HTMLDivElement | null) => {
-      listContainerRef.current = el;
-      return attachListPane(el);
+      viewportRef.current = el;
+      const detach = attachListPane(el);
+      return () => {
+        viewportRef.current = null;
+        detach?.();
+      };
     },
     [attachListPane],
   );
@@ -1167,7 +1177,7 @@ export function FileManager({ windowId: _windowId }: { windowId: string }) {
             <ScrollArea
               className="[container-type:size] h-full w-full"
               orientation={phone ? "vertical" : "both"}
-              viewportRef={viewportRef}
+              viewportRef={attachViewport}
             >
               {isLoading && (
                 <div className="text-on-surface-variant font-ui text-control flex items-center justify-center py-12">

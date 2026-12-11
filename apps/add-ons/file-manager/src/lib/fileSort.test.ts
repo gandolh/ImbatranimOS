@@ -148,9 +148,15 @@ describe("ariaSort", () => {
 
 describe("grid geometry", () => {
   it("fits as many whole tiles as the pane allows", () => {
-    expect(gridColumns(96 * 4)).toBe(4);
-    expect(gridColumns(96 * 4 + 95)).toBe(4);
-    expect(gridColumns(96 * 5)).toBe(5);
+    expect(gridColumns(96 * 4 + 8)).toBe(4);
+    expect(gridColumns(96 * 4 + 8 + 95)).toBe(4);
+    expect(gridColumns(96 * 5 + 8)).toBe(5);
+  });
+
+  it("leaves room for the grid's own padding so a few px over a multiple of 96 do not add a column", () => {
+    expect(gridColumns(96 * 4 + 1)).toBe(3);
+    expect(gridColumns(96 * 4 + 7)).toBe(3);
+    expect(gridColumns(96 * 4 + 8)).toBe(4);
   });
 
   it("never returns zero columns for a degenerate pane", () => {

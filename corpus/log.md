@@ -6948,3 +6948,9 @@ now `phone:max-[380px]:w-[44px]` on six lines. At 360 every taskbar button is 44
 now takes `text-on-primary-container` in the list, grid, search results, tree and Places sheet (5.4 to 8.0:1 in the three
 looks). A new test failed first. Owner step: push imbatranim-apps to afd1bcc, then `server`. See
 [briefs/done/156-a-selected-folder-keeps-its-icon.md](briefs/done/156-a-selected-folder-keeps-its-icon.md).
+
+## [2026-12-11] brief 157 | Three small bugs: the sheet's empty row, an armed key after a failed paste, an icon under a pinned one
+1.580.0, local commits, ready for deploy. The phone's notification sheet keeps its toolbar in the title row (new
+`BottomSheet` `actions` slot); a failed clipboard read lets go of an armed Ctrl or Alt in the Terminal; a pin reruns the
+desktop's auto-placement. Three new tests failed first. Owner steps: push imbatranim-apps to afd1bcc, kit:sync from
+d14d7f5e, then `server`. See [briefs/done/157-three-small-screen-bugs-the-sheet-row-the-armed-key-and-the-pinned-icon.md](briefs/done/157-three-small-screen-bugs-the-sheet-row-the-armed-key-and-the-pinned-icon.md).

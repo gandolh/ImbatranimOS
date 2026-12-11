@@ -63,3 +63,17 @@ All settled, none open. The controller's calls (2026-12-11):
 - imbatranim-apps must be pushed to afd1bcc first (ccdf0aae pins it), then `node cli.ts imbatranim-os server` from
   vps-deploy. `packages/ui` changed (`BottomSheet` `actions`): in imbatranim-apps, `npm run kit:sync -- <the imbatranimOS
   checkout> <the last kit commit>`.
+
+## Outcome (2026-12-11, 1.580.0, ready for deploy)
+
+Sheet: `BottomSheet` takes an optional `actions` slot beside Close; `NotificationActions` (DND, Mark all read, Clear all)
+is extracted from the panel and `NotificationSheet` passes it, so the sheet has no toolbar row of its own; the tray
+popover is unchanged. Terminal: `paste()` lets go of the armed modifiers in its catch (the success path already did, in
+`pasteText`); the "Paste blocked" notice is unchanged. Desktop: a pin signature (`pinnedKey`) reruns `place()`, so
+auto-placed icons leave a pinned icon's cells. Each new test failed on the old code and passes now. Walks in the dev
+container: dragging Terminal onto Browser at 1280x800 Apricot light left four icons under the pinned one before and none
+after; the sheet at 390x844 Apricot dark shows the toolbar in the title row after (I looked at both shots). No walk for
+the Terminal fix: the Paste key shows only on touch screens and a shot cannot show an armed key. Shots:
+`os-briefs-2026-12-08/three-bugs/before/`, `.../after/`, `pin.json`. Owner steps: push imbatranim-apps to afd1bcc; in
+imbatranim-apps `npm run kit:sync -- <the imbatranimOS checkout> d14d7f5e` (the last kit commit); then
+`node cli.ts imbatranim-os server` from vps-deploy.

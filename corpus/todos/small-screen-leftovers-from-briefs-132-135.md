@@ -43,3 +43,6 @@ them into briefs, or fold them into a later brief that already touches the same 
   (35 px) and System Log's rows (39 px). Terminal's keys stay 41 px wide because `min-w-0 flex-1` skips the icon
   Button's width floor.
 - **A fourth copy of the touch-only query**, in the kit's `Tooltip.tsx`, joins the three above.
+- **Unselected folder icons are faint** (seen by brief 156's builder): `text-primary-container` on the plain
+  surface measures 1.68:1 at 390x844 in Apricot dark, under the 3:1 a graphic needs. It is the theme's folder colour
+  everywhere in Files, so the fix is a look call for the owner, not a bug fix.

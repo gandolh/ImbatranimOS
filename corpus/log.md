@@ -6978,3 +6978,10 @@ steps: push imbatranim-apps to afd1bcc, `kit:sync` to `37d1bbeb`, then `server`.
 follows the scroller's own width, so no window width runs the icons view sideways. New unit test and e2e failed first.
 Owner steps: push imbatranim-apps to afd1bcc, `kit:sync` to `37d1bbeb` if not done, then `server`. See
 [briefs/done/161-the-icons-view-never-scrolls-sideways.md](briefs/done/161-the-icons-view-never-scrolls-sideways.md).
+
+## [2026-12-11] brief 162 | One touch-only query, in the kit
+
+1.594.0, local commits, ready for deploy. The kit exports `TOUCH_ONLY` and `useTouchOnly()`; core, the File Manager,
+the Terminal and the kit's Tooltip use them and the four copies are gone. `SHARED_KIT_VERSION` stays 1 (a new export).
+Owner steps: push imbatranim-apps to afd1bcc, `kit:sync` to `1ef946df`, then `server`. See
+[briefs/done/162-one-touch-only-query-in-the-kit.md](briefs/done/162-one-touch-only-query-in-the-kit.md).

@@ -48,11 +48,22 @@ All settled, none open. The controller's calls (2026-12-11):
 
 ## Acceptance
 
-- [ ] One `TOUCH_ONLY` string and one touch hook outside the literal Tailwind class strings.
-- [ ] The new unit test fails first and passes; the touch e2e specs pass unchanged.
-- [ ] `npm run check` exits 0; `bash corpus/lint.sh` passes.
+- [x] One `TOUCH_ONLY` string and one touch hook outside the literal Tailwind class strings.
+- [x] The new unit test fails first and passes; the touch e2e specs pass unchanged.
+- [x] `npm run check` exits 0; `bash corpus/lint.sh` passes.
 
 ## Owner steps
 
 - Push imbatranim-apps to afd1bcc first (main pins it), `kit:sync` to this brief's code commit (it also covers briefs
   160 and 157), then `node cli.ts imbatranim-os server` from vps-deploy.
+
+## Outcome (2026-12-11, 1.594.0, ready for deploy)
+
+`packages/ui` exports `TOUCH_ONLY` and `useTouchOnly()` (`hooks/useTouchOnly.ts`). Core's `FilePicker`, the File Manager
+(`FileManager`, `Breadcrumb`, `SearchBox`), the Terminal's `ExtraKeys` and the kit's `Tooltip` use them; the Terminal's
+own hook and the File Manager's and core's `TOUCH_ONLY` strings are gone. Core's `isTouchOnly()` reads the kit's string,
+and core's `marketplace/sharedKit.ts` lists the two exports. `useMedia(PHONE)` stays where it is used. The kit test
+failed first (no hook) and passes. `shortcuts`, `filePicker` and `files` e2e pass unchanged on phone-390 and
+desktop-1280 (the specs skip the other project by design). `SHARED_KIT_VERSION` stays 1: a new export doesn't count.
+Deviation: the Terminal hook's deletion landed in the promote commit 683b659b, not the code commit 1ef946df.
+Owner steps: push imbatranim-apps to afd1bcc; `kit:sync` to `1ef946df` (covers 160 and 157); then `server`.

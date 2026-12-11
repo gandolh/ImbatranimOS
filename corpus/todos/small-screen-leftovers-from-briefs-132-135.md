@@ -33,7 +33,7 @@ them into briefs, or fold them into a later brief that already touches the same 
   (`apps/add-ons/repl-interpreter/src/Terminal.tsx`, `paste()`), seen by brief 138's builder. **Promoted to [brief 157](../briefs/done/157-three-small-screen-bugs-the-sheet-row-the-armed-key-and-the-pinned-icon.md).**
 - **Three copies of the touch-only media query** (`apps/core/src/shared/lib/touchOnly.ts` + `useMedia.ts`,
   `apps/add-ons/file-manager/src/hooks/useMedia.ts`, `apps/add-ons/repl-interpreter/src/hooks/useTouchOnly.ts`); the
-  add-on boundary bans importing core's. One kit export could replace them. Seen by brief 138's builder. **Promoted to [brief 162](../briefs/todo/162-one-touch-only-query-in-the-kit.md).**
+  add-on boundary bans importing core's. One kit export could replace them. Seen by brief 138's builder. **Promoted to [brief 162](../briefs/done/162-one-touch-only-query-in-the-kit.md).**
 - **The kit's form controls stay under 44 px on touch** (brief 142 covered Button, Toggle and Tab): `Input` 23-29 px,
   `Select` triggers 32 px, `Checkbox` 13 px, Settings' radio cards 40 px. The controller ruled on 2026-12-09 that they
   take the same touch floor, through the same inline query in `packages/ui`.
@@ -43,7 +43,7 @@ them into briefs, or fold them into a later brief that already touches the same 
   File, Edit and View (`MenuButton.tsx`, 25 px), Notepad's "start a new file" link (18 px), Snipping Tool's rows
   (35 px) and System Log's rows (39 px). Terminal's keys stay 41 px wide because `min-w-0 flex-1` skips the icon
   Button's width floor.
-- **A fourth copy of the touch-only query**, in the kit's `Tooltip.tsx`, joins the three above. **Promoted to [brief 162](../briefs/todo/162-one-touch-only-query-in-the-kit.md).**
+- **A fourth copy of the touch-only query**, in the kit's `Tooltip.tsx`, joins the three above. **Promoted to [brief 162](../briefs/done/162-one-touch-only-query-in-the-kit.md).**
 - **Unselected folder icons are faint** (seen by brief 156's builder): `text-primary-container` on the plain
   surface measures 1.68:1 at 390x844 in Apricot dark, under the 3:1 a graphic needs. It is the theme's folder colour
   everywhere in Files, so the fix is a look call for the owner, not a bug fix.

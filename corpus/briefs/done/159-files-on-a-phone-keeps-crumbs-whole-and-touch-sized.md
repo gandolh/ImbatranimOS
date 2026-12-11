@@ -57,3 +57,16 @@ All settled, none open. The controller's calls (2026-12-11):
 
 - imbatranim-apps must be pushed to afd1bcc first (main pins it), the `kit:sync` from brief 157 (d14d7f5e) done if not
   yet, then `node cli.ts imbatranim-os server` from vps-deploy. This brief changes no kit code.
+
+## Outcome (2026-12-11, 1.585.0, ready for deploy)
+
+The crumb row is an `overflow-x-auto` strip with no scrollbar, names `whitespace-nowrap`, a wheel handler that maps
+vertical wheel to sideways, and a layout effect that scrolls it to its end after each path change. On touch-only
+screens (the file manager's `useMedia(TOUCH_ONLY)`) crumbs are `min-h-target`, the search input is `min-h-target` and
+its toggle `size-target`. `FolderTree`'s active row scrolls into view (`block: "nearest"`, instant) when it mounts in
+the roomy tree. `e2e/files.spec.ts` (phone-360) failed 3 of 3 on the old code (crumb "Home" cut, 23 px crumbs, open row
+outside the list) and passes. Walks 360x800 and 390x844 Apricot dark before/after, and the 1280x800 toolbar after (no
+hover:none there, so unchanged); I looked at them. At 360 px the first crumb of a long path sits off to the left,
+scrolled away, with the current folder shown whole. Shots: `os-briefs-2026-12-08/files-phone/shots/{before,after}/`.
+Owner steps: push imbatranim-apps to afd1bcc; `kit:sync` to d14d7f5e (brief 157) if not done; then
+`node cli.ts imbatranim-os server` from vps-deploy. No kit code changed.

@@ -6960,3 +6960,9 @@ d14d7f5e, then `server`. See [briefs/done/157-three-small-screen-bugs-the-sheet-
 beside it; the file dialog takes up to 60% of the viewport height on touch-only screens (never under 340 px). Two new
 e2e specs failed first. Owner steps: push imbatranim-apps to afd1bcc, kit:sync from d14d7f5e if not done, then `server`.
 See [briefs/done/158-the-shortcuts-overlay-row-and-the-touch-tablet-file-dialog.md](briefs/done/158-the-shortcuts-overlay-row-and-the-touch-tablet-file-dialog.md).
+
+## [2026-12-11] brief 159 | Files on a phone keeps its crumbs whole and touch-sized
+1.585.0, local commits, ready for deploy. The crumb row scrolls sideways with whole names and ends on the current folder;
+crumbs, search and its toggle are 44 px on touch; the Places sheet scrolls the open folder into view. New e2e failed
+first. Owner steps: push imbatranim-apps to afd1bcc, kit:sync from d14d7f5e if not done, then `server`.
+See [briefs/done/159-files-on-a-phone-keeps-crumbs-whole-and-touch-sized.md](briefs/done/159-files-on-a-phone-keeps-crumbs-whole-and-touch-sized.md).

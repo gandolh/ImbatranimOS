@@ -22,7 +22,7 @@ The image (`infrastructure/Dockerfile`) does not copy `.npmrc`, so it reads only
 
 The root `package.json` already has an `allowScripts` list that approves eight packages (`better-sqlite3`, `esbuild`, `fsevents`, `node-pty`, `protobufjs`, `sharp`, `unrs-resolver`, `vue-demi`). Under the strict setting only `better-sqlite3` and `node-pty` need theirs. Step 4 sets the installed ones; then set every other entry to `false`, and drop the entries for packages the lockfile no longer has a script for (the table is the list that has one). If a check then fails because a denied package needed its script, approve that one back and say why in the outcome.
 
-`npm run check` runs in the dev container (`infrastructure-dev-1`), as the repo's builder rules say. The production image (`infrastructure/Dockerfile`) runs `npm ci` without copying `.npmrc`, so it reads only `allowScripts`; its build is the controller's step after the hand-back.
+Run steps 3 to 5's `npm ci` on the host checkout. The dev container (`infrastructure-dev-1`) keeps its own `node_modules`, which this change does not touch; never run `npm ci --ignore-scripts` inside it, because that strips its native builds. `npm run check` runs in the dev container, as the repo's builder rules say. The production image (`infrastructure/Dockerfile`) runs `npm ci` without copying `.npmrc`, so it reads only `allowScripts`; its build is the controller's step after the hand-back.
 
 Every commit bumps the minor version (`npm run version:bump -- --stage`).
 

@@ -333,6 +333,7 @@ export function Terminal(_props: { windowId: string }) {
     try {
       text = await navigator.clipboard.readText();
     } catch {
+      releaseModifiers();
       system.notify({
         title: "Paste blocked",
         body: "The browser would not grant clipboard access. Use the keyboard shortcut for your platform, or allow clipboard permission for this site.",
@@ -341,7 +342,7 @@ export function Terminal(_props: { windowId: string }) {
       return;
     }
     await pasteText(text);
-  }, [pasteText, system]);
+  }, [pasteText, releaseModifiers, system]);
 
   useEffect(() => {
     const host = hostRef.current;

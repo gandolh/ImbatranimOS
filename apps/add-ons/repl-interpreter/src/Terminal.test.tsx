@@ -706,6 +706,20 @@ describe("the extra keys", () => {
       expect(sent()).toEqual(["\x03", "c"]);
     });
 
+    it("lets go of an armed Ctrl when the clipboard cannot be read, and says so", async () => {
+      Object.defineProperty(navigator, "clipboard", {
+        configurable: true,
+        value: { readText: () => Promise.reject(new Error("denied")), writeText: () => Promise.resolve() },
+      });
+      await tap("Ctrl");
+      await tap("Paste");
+      await settle();
+      expect(key("Ctrl").getAttribute("aria-pressed")).toBe("false");
+      expect(notify).toHaveBeenCalledWith(expect.objectContaining({ title: "Paste blocked" }));
+      typed("c");
+      expect(sent()).toEqual(["c"]);
+    });
+
     it("cancels Ctrl on a second tap", async () => {
       await tap("Ctrl");
       await tap("Ctrl");

@@ -46,3 +46,15 @@ All settled, none open. The controller's calls (2026-12-11):
 ## Owner steps
 
 - `node cli.ts imbatranim-os server` from vps-deploy.
+
+## Outcome (2026-12-11, 1.575.0, ready for deploy)
+
+`max-[380px]:w-[44px]` became `phone:max-[380px]:w-[44px]` on the six lines (Taskbar three, Tray, TrayVolume,
+WorkspacePips). The stacked variant lands after `phone:w-[48px]` in the generated CSS, so it wins: measured in the dev
+container, at 360x640 with four windows open Start, Search, a task and the bell are 44 px wide (were 48), in Apricot dark
+and Classic dark. The task strip gained 16 px: 41.9 to 57.9 (Apricot dark), 40.1 to 56.1 (Classic dark); it is still
+shorter than one 48 px task, which is the owner's call on imbatranimOS-145. At 390x844 every button stays 48 (strip 67.9
+and 66.1) and at 1280x800 nothing moved. The new `apps/core/e2e/taskbarWidth.spec.ts` (phone-360 and phone-390) failed
+at 360 on the old code (Start 48, wanted 44) and passes now. Prettier's class sorter moved one class on
+`WorkspacePips.tsx`; no effect. Shots and numbers: `os-briefs-2026-12-08/380/before/` and `.../after/`, `before.json`,
+`after.json`. Owner step: `node cli.ts imbatranim-os server` from vps-deploy (no kit change).

@@ -6936,3 +6936,9 @@ every affected screen at 1280 and 390, before and after, with an overflow detect
 clipped. The tokens stay for marketplace apps. Shots: `scratchpad/shots/153/`. brief-board was not updated: it is not
 installed in this session. Owner step: `server`. See
 [briefs/done/153-the-add-ons-text-reaches-11-px.md](briefs/done/153-the-add-ons-text-reaches-11-px.md).
+
+## [2026-12-11] brief 155 | The taskbar's buttons are 44 px wide under 380 px
+1.575.0, local commit, ready for deploy. The 44 px width under 380 px never applied because `phone:` out-ranked it; it is
+now `phone:max-[380px]:w-[44px]` on six lines. At 360 every taskbar button is 44 px wide and the task strip gains 16 px;
+390 and 1280 are unchanged. A new e2e width check failed first. Owner step: `server`. See
+[briefs/done/155-the-taskbar-is-44-px-wide-under-380-px.md](briefs/done/155-the-taskbar-is-44-px-wide-under-380-px.md).

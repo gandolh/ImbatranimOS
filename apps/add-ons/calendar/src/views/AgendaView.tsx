@@ -31,7 +31,7 @@ export function AgendaView({ anchor, occurrences, onOpen, query }: AgendaViewPro
             ? `Nothing matches “${query}” in this range.`
             : `Nothing scheduled from ${anchor.format("MMM D, YYYY")} onwards.`}
         </p>
-        {!query && <p className="text-tiny">Switch to Month or Week to add something.</p>}
+        {!query && <p className="text-label">Switch to Month or Week to add something.</p>}
       </div>
     );
   }
@@ -55,7 +55,7 @@ export function AgendaView({ anchor, occurrences, onOpen, query }: AgendaViewPro
               <span className="text-on-surface-variant text-label font-semibold tracking-wide uppercase">
                 {day.format("ddd, MMMM YYYY")}
               </span>
-              {isToday && <span className="text-primary text-tiny font-semibold">Today</span>}
+              {isToday && <span className="text-primary text-label font-semibold">Today</span>}
             </div>
 
             {dayOccurrences.map((occurrence) => {
@@ -70,7 +70,7 @@ export function AgendaView({ anchor, occurrences, onOpen, query }: AgendaViewPro
                 >
                   <span
                     className={cn(
-                      "text-tiny mt-0.5 w-16 shrink-0 border-l-2 px-1 tabular-nums",
+                      "text-label mt-0.5 w-16 shrink-0 border-l-2 px-1 tabular-nums",
                       eventColorClass(event.color),
                     )}
                   >
@@ -78,7 +78,7 @@ export function AgendaView({ anchor, occurrences, onOpen, query }: AgendaViewPro
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="text-on-surface text-control block truncate font-semibold">{event.title}</span>
-                    <span className="text-on-surface-variant text-tiny flex flex-wrap items-center gap-x-2">
+                    <span className="text-on-surface-variant text-label flex flex-wrap items-center gap-x-2">
                       {!event.allDay && (
                         <span>
                           until{" "}

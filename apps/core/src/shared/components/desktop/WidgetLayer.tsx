@@ -79,9 +79,20 @@ function WidgetFrame({
           "text-on-surface-variant hover:text-on-surface absolute top-0.5 right-0.5 z-10 p-0.5",
           "opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100",
           "focus-visible:ring-primary outline-none focus-visible:ring-2",
+          // A finger has no hover: on a touch-only screen Remove shows at rest as a chip on the widget's corner, 44 px
+          // to the finger, so it covers none of the widget's own readings.
+          "touch:-top-[22px] touch:-right-[22px] touch:flex touch:size-[44px] touch:items-center touch:justify-center",
+          "touch:opacity-100",
         )}
       >
-        <X size={12} strokeWidth={2} />
+        <span
+          className={cn(
+            "flex items-center justify-center",
+            "touch:border-outline-variant touch:bg-surface-container-high touch:size-[22px] touch:rounded-full touch:border",
+          )}
+        >
+          <X size={12} strokeWidth={2} />
+        </span>
       </button>
       <Suspense fallback={null}>
         <div className="h-full w-full overflow-hidden">

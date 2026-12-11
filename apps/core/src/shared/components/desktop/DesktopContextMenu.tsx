@@ -12,7 +12,7 @@ import {
 import { useWidgetStore } from "../../store/widgetStore";
 import { openApp } from "../../intents/openApp";
 import { resolveOpener } from "../../registry/associations";
-import { staggeredPosition } from "./widgetGeometry";
+import { clampWidget, freePosition, type Rect } from "./widgetGeometry";
 import { useAvailableWidgets } from "./useAvailableWidgets";
 import { listTemplates } from "./desktopActions";
 import { DESKTOP_DIR, DESKTOP_ROOT } from "./desktopFolder";
@@ -74,6 +74,11 @@ export function DesktopContextMenu({
         </div>
       ),
     });
+    const sizes = new Map(available.map((w) => [w.key, w.config.defaultSize]));
+    const drawn = placed.flatMap((p): Rect[] => {
+      const size = sizes.get(p.key);
+      return size ? [{ ...clampWidget(p, size, bounds), ...size }] : [];
+    });
     for (const w of available) {
       const isPlaced = placed.some((p) => p.key === w.key);
       items.push({
@@ -81,7 +86,7 @@ export function DesktopContextMenu({
         checked: isPlaced,
         onSelect: () => {
           if (isPlaced) remove(w.key);
-          else add(w.key, staggeredPosition(placed.length, w.config.defaultSize, bounds));
+          else add(w.key, freePosition(w.config.defaultSize, drawn, bounds));
         },
       });
     }

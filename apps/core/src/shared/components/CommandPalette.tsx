@@ -105,8 +105,9 @@ export function CommandPalette({ open, onClose }: Props) {
       label="Command palette"
       onKeyDown={handleKeyDown}
     >
-      <div className="border-outline-variant bg-surface-container-low flex items-center gap-2 border-b-2 px-3 py-2">
-        <Search size={14} className="text-on-surface-variant shrink-0" />
+      {/* The field fills its band, so a tap anywhere in it lands in the field. */}
+      <div className="border-outline-variant bg-surface-container-low flex items-stretch gap-2 border-b-2 px-3">
+        <Search size={14} className="text-on-surface-variant shrink-0 self-center" />
         <input
           ref={inputRef}
           type="text"
@@ -114,14 +115,15 @@ export function CommandPalette({ open, onClose }: Props) {
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Search apps, files, bookmarks…"
           className={cn(
-            "focus-visible:ring-primary flex-1 bg-transparent outline-none focus-visible:ring-2 focus-visible:ring-inset",
+            "focus-visible:ring-primary min-w-0 flex-1 bg-transparent py-2 outline-none focus-visible:ring-2 focus-visible:ring-inset",
+            "touch:min-h-target",
             "text-on-surface font-ui text-body",
             "placeholder:text-on-surface-variant",
           )}
           autoComplete="off"
           spellCheck={false}
         />
-        <kbd className="rounded-small border-outline-variant bg-surface-container text-on-surface-variant font-ui text-label border px-1 py-0.5">
+        <kbd className="rounded-small border-outline-variant bg-surface-container text-on-surface-variant font-ui text-label self-center border px-1 py-0.5">
           ESC
         </kbd>
       </div>
@@ -155,7 +157,8 @@ export function CommandPalette({ open, onClose }: Props) {
                         role="option"
                         aria-selected={isSelected}
                         className={cn(
-                          "rounded-item mx-(--k-list-inset) flex cursor-pointer flex-col gap-0.5 px-3 py-2",
+                          "rounded-item mx-(--k-list-inset) flex cursor-pointer flex-col justify-center px-3 py-1.5",
+                          "touch:min-h-target",
                           "border-outline-variant/40 apricot:border-transparent border-b",
                           isSelected
                             ? "bg-primary-container text-on-primary-container"
@@ -167,11 +170,14 @@ export function CommandPalette({ open, onClose }: Props) {
                           onClose();
                         }}
                       >
-                        <span className="font-ui text-body leading-none font-medium">{item.label}</span>
+                        {/* A long name or path ends in an ellipsis in its row, so the list never scrolls sideways. A tight
+                            leading, not none: the ellipsis clips the line box, and a "y" reaches below a line of 1. */}
+                        <span className="font-ui text-body truncate leading-tight font-medium">{item.label}</span>
                         {item.subtitle && (
                           <span
+                            title={item.subtitle}
                             className={cn(
-                              "font-ui text-label leading-none",
+                              "font-ui text-label truncate leading-tight",
                               isSelected ? "text-on-primary-container/70" : "text-on-surface-variant",
                             )}
                           >

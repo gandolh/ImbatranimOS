@@ -56,3 +56,26 @@ None of them is open.
 
 - Asked 2026-12-02 (owner): "take a look on responsiveness of the layout so that it can be used on mobile or small
   devices too". The fix is the controller's call from brief 129's walk.
+
+## Outcome (2026-12-10, 1.562.0, ready for deploy, one acceptance line not met)
+
+`taskStrip.ts` holds the math: `scrollToShow` places the focused task whole in view, 16 px clear of a fade where the
+strip has room and centred where it has not (a strip narrower than the task shows its middle, where the icon is), and
+`cutEnds` names the ends with tasks past them. `Taskbar.tsx`'s `useTaskStrip` runs it whenever focus moves or a task
+comes or goes, with `motion-safe:scroll-smooth`, and fades each cut end with the house `mask-image` fade, 16 px or 15%
+of a narrow phone strip. The new `taskStrip.test.ts` and the Taskbar cases (focusing the fourth window scrolls its
+task into a 61 px strip; the cut end fades) failed on the old code, then passed.
+
+Walked with Notepad, Calculator, Clock and Paint open, in a cloud session (backend and Vite on the host): at 390x844
+the focused task is now whole after focus moves either way (Paint's at scroll 131 of 131, Notepad's at 0), where
+before the fourth task's sat past the edge after it opened; the cut end fades, in Apricot dark and Classic dark. At
+1280x800 four tasks fit and nothing changes. **Not met at 360x640 and 768x1024:** the strip there is narrower than one
+task, 35 px for a 48 px phone task and 36 to 43 px for a 94 to 110 px tablet task (the tablet's 44 px pips since brief
+141 leave it less than brief 129 measured), so the focused task is centred and shows its middle (the icon on the phone,
+"ntitl" on the tablet) but cannot be whole. Widening the strip changes the approved taskbar layout, which this brief
+leaves alone; the owner's call 1 (a windows button with a sheet) is the fix, and the numbers are in
+[the leftovers todo](../../todos/small-screen-leftovers-from-briefs-143-153.md). Also seen: under 380 px
+`max-[380px]:w-[44px]` loses to `phone:w-[48px]` (the `phone:` variant is `:root &`), so Start, Search and the tasks
+stay 48 px wide where 44 was meant. Shots: `/tmp/claude-0/s/062583162090/scratchpad/shots/145/before/` and
+`.../145/after/` (`taskbar4__` and `taskbar-fourth__<viewport>__<look>.png`). brief-board was not updated: it is not
+installed in this session. Owner step: `node cli.ts imbatranim-os server` from vps-deploy.

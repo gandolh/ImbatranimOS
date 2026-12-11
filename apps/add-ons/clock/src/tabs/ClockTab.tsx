@@ -5,6 +5,7 @@ import { useNow } from "../useNow";
 import { formatDateInZone, formatTimeInZone, formatUtcOffset } from "../format";
 import { CURATED_TIMEZONES, timeZoneLabel } from "../timezones";
 import { useCreateWorldClockMutation, useDeleteWorldClockMutation, useWorldClocksQuery } from "../queries/clockQueries";
+import { REMOVE_BUTTON } from "../components/removeButton";
 
 const LOCAL_TIME_ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
@@ -43,7 +44,7 @@ function WorldClockRow({ id, label, timeZone, now }: { id: number; label: string
     <div className="border-outline-variant group flex items-center justify-between border-b px-3 py-2">
       <div className="min-w-0">
         <p className="font-ui text-on-surface text-control truncate font-semibold">{label}</p>
-        <p className="font-ui text-on-surface-variant text-tiny">
+        <p className="font-ui text-on-surface-variant text-label">
           {formatDateInZone(date, timeZone)} · {formatUtcOffset(date, timeZone)}
         </p>
       </div>
@@ -54,7 +55,7 @@ function WorldClockRow({ id, label, timeZone, now }: { id: number; label: string
           onClick={() => remove.mutate(id)}
           title="Remove"
           aria-label={`Remove ${label}`}
-          className="text-on-surface-variant hover:text-error shrink-0 p-1 opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100"
+          className={REMOVE_BUTTON}
         >
           <X size={12} strokeWidth={2} />
         </button>
@@ -78,7 +79,7 @@ export function ClockTab() {
         <span className="font-ui text-on-surface-variant text-control">
           {formatDateInZone(localDate, LOCAL_TIME_ZONE)}
         </span>
-        <span className="font-ui text-on-surface-variant text-tiny tracking-wide uppercase">{LOCAL_TIME_ZONE}</span>
+        <span className="font-ui text-on-surface-variant text-label tracking-wide uppercase">{LOCAL_TIME_ZONE}</span>
       </div>
 
       <div className="flex flex-col gap-2 p-3">

@@ -87,7 +87,7 @@ export function TransportBar({
   return (
     <div className="border-outline-variant bg-surface-container-low flex shrink-0 flex-col gap-1.5 border-t px-2 py-1.5">
       <div className="flex items-center gap-2">
-        <span className="font-ui text-on-surface-variant text-tiny w-9 shrink-0 text-right tabular-nums">
+        <span className="font-ui text-on-surface-variant text-label min-w-9 shrink-0 text-right tabular-nums">
           {formatTime(currentTime)}
         </span>
         <Timebar
@@ -97,7 +97,7 @@ export function TransportBar({
           disabled={disabled}
           onSeek={onSeek}
         />
-        <span className="font-ui text-on-surface-variant text-tiny w-9 shrink-0 tabular-nums">
+        <span className="font-ui text-on-surface-variant text-label min-w-9 shrink-0 tabular-nums">
           {formatTime(duration)}
         </span>
       </div>

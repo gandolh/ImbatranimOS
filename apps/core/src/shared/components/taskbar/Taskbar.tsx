@@ -1,4 +1,4 @@
-import { useState, useRef } from "react";
+import { useCallback, useEffect, useLayoutEffect, useState, useRef } from "react";
 import { useShallow } from "zustand/shallow";
 import { Search } from "lucide-react";
 import { cn, useLongPress } from "@imbatranim/ui";
@@ -14,6 +14,7 @@ import { launchLinuxApp, linuxLauncherActions } from "../../../modules/linux-win
 import { focusIntoWindowSoon } from "../window/focusIntoWindow";
 import { lazyPart } from "../lazyPart";
 import { useKeyboardUp } from "../../lib/keyboardUp";
+import { cutEnds, scrollToShow } from "./taskStrip";
 
 const StartMenu = lazyPart("Start", () => import("./StartMenu").then((m) => m.StartMenu));
 
@@ -21,6 +22,58 @@ const SEP = "␟";
 
 function taskOf(target: EventTarget | null): HTMLElement | null {
   return target instanceof Element ? target.closest<HTMLElement>("[data-task-id]") : null;
+}
+
+// The fade at a cut end of the task strip, the house `mask-image` fade Start's list has: `STRIP_FADE` (16 px) wide,
+// or 15% of a phone's narrow strip.
+const STRIP_MASK = {
+  both: "[mask-image:linear-gradient(to_right,transparent,black_min(16px,15%),black_max(calc(100%-16px),85%),transparent)]",
+  start: "[mask-image:linear-gradient(to_right,transparent,black_min(16px,15%))]",
+  end: "[mask-image:linear-gradient(to_right,black_max(calc(100%-16px),85%),transparent)]",
+};
+
+/**
+ * The task strip scrolls sideways when the bar has more tasks than room. This keeps the focused window's task whole in
+ * view whenever focus moves or a task comes or goes, and reports which ends are cut so each can fade.
+ */
+function useTaskStrip(focusedId: string | null, taskCount: number) {
+  const stripRef = useRef<HTMLDivElement>(null);
+  const [cut, setCut] = useState({ start: false, end: false });
+
+  const measure = useCallback(() => {
+    const strip = stripRef.current;
+    if (!strip) return;
+    const next = cutEnds(strip);
+    setCut((old) => (old.start === next.start && old.end === next.end ? old : next));
+  }, []);
+
+  useLayoutEffect(() => {
+    const strip = stripRef.current;
+    const task = [...(strip?.querySelectorAll<HTMLElement>("[data-task-id]") ?? [])].find(
+      (t) => t.dataset.taskId === focusedId,
+    );
+    if (strip && task) {
+      const left = task.getBoundingClientRect().left - strip.getBoundingClientRect().left + strip.scrollLeft;
+      const to = scrollToShow({ left, width: task.offsetWidth }, strip);
+      if (to !== null) strip.scrollTo({ left: to });
+    }
+    measure();
+  }, [focusedId, taskCount, measure]);
+
+  useEffect(() => {
+    const strip = stripRef.current;
+    if (!strip) return;
+    strip.addEventListener("scroll", measure, { passive: true });
+    const resized = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure);
+    resized?.observe(strip);
+    return () => {
+      strip.removeEventListener("scroll", measure);
+      resized?.disconnect();
+    };
+  }, [measure]);
+
+  const mask = cut.start && cut.end ? STRIP_MASK.both : cut.start ? STRIP_MASK.start : cut.end ? STRIP_MASK.end : null;
+  return { stripRef, mask };
 }
 
 export function Taskbar() {
@@ -75,6 +128,7 @@ export function Taskbar() {
   const visibleWindows = allTasks.filter((w) => w.workspaceId === activeWorkspace);
 
   const focusedId = useWindowStore(() => topVisibleWindowId());
+  const { stripRef, mask: stripMask } = useTaskStrip(focusedId, visibleWindows.length);
 
   const menuWindow = menu ? allTasks.find((w) => w.id === menu.id) : undefined;
 
@@ -165,7 +219,13 @@ export function Taskbar() {
       </button>
 
       <div
-        className="apricot:px-0 phone:gap-0 phone:px-0 flex min-w-0 flex-1 items-center gap-1 overflow-x-auto px-1.5"
+        ref={stripRef}
+        data-task-strip=""
+        className={cn(
+          "apricot:px-0 phone:gap-0 phone:px-0 flex min-w-0 flex-1 items-center gap-1 overflow-x-auto px-1.5",
+          "motion-safe:scroll-smooth",
+          stripMask,
+        )}
         {...taskPress}
       >
         {visibleWindows.map((win) => {

@@ -42,7 +42,7 @@ export function WeekView({ anchor, occurrences, onCreate, onOpen }: WeekViewProp
               key={day.valueOf()}
               className="border-outline-variant flex flex-col items-center gap-0.5 border-l py-1"
             >
-              <span className="text-on-surface-variant text-tiny font-semibold tracking-wide uppercase">
+              <span className="text-on-surface-variant text-label font-semibold tracking-wide uppercase">
                 {day.format("ddd")}
               </span>
               <span
@@ -63,7 +63,7 @@ export function WeekView({ anchor, occurrences, onCreate, onOpen }: WeekViewProp
           className="border-outline-variant bg-surface-container-lowest grid shrink-0 border-b"
           style={{ gridTemplateColumns: gridColumns }}
         >
-          <div className="text-on-surface-variant text-micro flex items-start justify-end pt-1 pr-1 uppercase">
+          <div className="text-on-surface-variant text-label flex items-start justify-end pt-1 pr-1 uppercase">
             All day
           </div>
           <div className="relative col-span-7" style={{ height: banners.length * 20 + 4 }}>
@@ -85,7 +85,7 @@ export function WeekView({ anchor, occurrences, onCreate, onOpen }: WeekViewProp
                     if (e.key === "Enter" || e.key === " ") onOpen(occurrence);
                   }}
                   className={cn(
-                    "focus-visible:ring-primary text-on-surface text-tiny absolute truncate border-l-2 px-1 leading-[18px] outline-none focus-visible:ring-2 focus-visible:ring-inset",
+                    "focus-visible:ring-primary text-on-surface text-label absolute truncate border-l-2 px-1 leading-[18px] outline-none focus-visible:ring-2 focus-visible:ring-inset",
                     eventColorClass(occurrence.event.color),
                   )}
                   style={{
@@ -110,7 +110,7 @@ export function WeekView({ anchor, occurrences, onCreate, onOpen }: WeekViewProp
             {HOURS.map((hour) => (
               <div
                 key={hour}
-                className="border-outline-variant text-on-surface-variant text-tiny border-b pr-1 text-right"
+                className="border-outline-variant text-on-surface-variant text-label border-b pr-1 text-right"
                 style={{ height: HOUR_HEIGHT }}
               >
                 {hour > 0 && formatHourLabel(hour)}
@@ -172,7 +172,7 @@ export function WeekView({ anchor, occurrences, onCreate, onOpen }: WeekViewProp
                         }
                       }}
                       className={cn(
-                        "focus-visible:ring-primary text-on-surface text-tiny absolute inset-x-0.5 z-10 cursor-pointer overflow-hidden border-l-2 px-1 py-px outline-none focus-visible:ring-2 focus-visible:ring-inset",
+                        "focus-visible:ring-primary text-on-surface text-label absolute inset-x-0.5 z-10 cursor-pointer overflow-hidden border-l-2 px-1 py-px outline-none focus-visible:ring-2 focus-visible:ring-inset",
                         eventColorClass(occurrence.event.color),
                       )}
                       style={{ top, height }}

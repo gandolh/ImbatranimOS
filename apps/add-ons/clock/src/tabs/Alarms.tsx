@@ -9,6 +9,7 @@ import {
   useDeleteAlarmMutation,
   usePatchAlarmMutation,
 } from "../queries/clockQueries";
+import { REMOVE_BUTTON } from "../components/removeButton";
 import type { Alarm } from "../types";
 
 const PRESETS: { label: string; mask: string }[] = [
@@ -38,7 +39,7 @@ function DayPicker({
               aria-label={`Repeat on ${["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"][index]}`}
               onPressedChange={() => onChange(toggleDay(mask, index))}
               className={cn(
-                "focus-visible:ring-primary font-ui rounded-control text-tiny h-6 w-6 border font-semibold transition-colors outline-none focus-visible:ring-2 focus-visible:ring-inset",
+                "focus-visible:ring-primary font-ui rounded-control text-label h-6 w-6 border font-semibold transition-colors outline-none focus-visible:ring-2 focus-visible:ring-inset",
                 on
                   ? "border-primary bg-primary-container text-on-primary-container"
                   : "border-outline-variant text-on-surface-variant hover:text-on-surface",
@@ -56,7 +57,7 @@ function DayPicker({
                 type="button"
                 onClick={() => onChange(preset.mask)}
                 className={cn(
-                  "focus-visible:ring-primary rounded-control font-ui text-tiny border px-1.5 py-0.5 transition-colors outline-none focus-visible:ring-2 focus-visible:ring-inset",
+                  "focus-visible:ring-primary rounded-control font-ui text-label border px-1.5 py-0.5 transition-colors outline-none focus-visible:ring-2 focus-visible:ring-inset",
                   mask === preset.mask
                     ? "border-outline text-on-surface"
                     : "border-outline-variant text-on-surface-variant hover:text-on-surface",
@@ -68,7 +69,7 @@ function DayPicker({
           </div>
         )}
       </div>
-      <p className="font-ui text-on-surface-variant text-tiny">
+      <p className="font-ui text-on-surface-variant text-label">
         {describeDays(mask)}
         {showPresets && mask === NO_REPEAT && ". Rings at the next time it comes round, then turns itself off"}
       </p>
@@ -145,10 +146,10 @@ function AlarmRow({ alarm }: { alarm: Alarm }) {
             <DayPicker mask={alarm.days} onChange={(days) => patch.mutate({ id: alarm.id, patch: { days } })} />
           </div>
           {snoozedUntilHHmm !== null && (
-            <p className="font-ui text-primary text-tiny mt-1">Snoozed. Rings again at {snoozedUntilHHmm}</p>
+            <p className="font-ui text-primary text-label mt-1">Snoozed. Rings again at {snoozedUntilHHmm}</p>
           )}
           {!alarm.enabled && alarm.lastFiredAt !== null && alarm.days === NO_REPEAT && (
-            <p className="font-ui text-on-surface-variant text-tiny mt-1 flex items-center gap-1">
+            <p className="font-ui text-on-surface-variant text-label mt-1 flex items-center gap-1">
               <BellOff size={10} strokeWidth={2} />
               Already rang. Tick it to arm it again
             </p>
@@ -160,7 +161,7 @@ function AlarmRow({ alarm }: { alarm: Alarm }) {
         onClick={() => remove.mutate(alarm.id)}
         title="Remove alarm"
         aria-label={`Remove the ${alarm.time} alarm`}
-        className="text-on-surface-variant hover:text-error shrink-0 p-1 opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100"
+        className={REMOVE_BUTTON}
       >
         <Trash2 size={12} strokeWidth={2} />
       </button>

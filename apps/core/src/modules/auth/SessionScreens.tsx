@@ -1,7 +1,7 @@
 import { Button } from "../../shared/components/ui";
 import { AuthShell } from "./AuthShell";
 import { localSignOut } from "./api/authApi";
-import { LocalSetupScreen, LocalSignInScreen } from "./LocalScreens";
+import { LocalSetupScreen, LocalSignInScreen, SUBMIT } from "./LocalScreens";
 import { useAuthStore } from "./store/authStore";
 
 /**
@@ -30,10 +30,13 @@ export function ScreenCover({ onDismiss }: { onDismiss: () => void }) {
       }
     >
       <div className="flex flex-col gap-2">
-        <Button onClick={onDismiss}>Uncover</Button>
+        {/* The same button as sign-in's Sign in; Log off is a link, a 44 px row under a finger. */}
+        <Button variant="primary" className={SUBMIT} onClick={onDismiss}>
+          Uncover
+        </Button>
         <button
           type="button"
-          className="font-content text-on-surface-variant focus-visible:ring-primary text-label text-center underline outline-none focus-visible:ring-2 focus-visible:ring-inset"
+          className="font-content text-on-surface-variant focus-visible:ring-primary text-label touch:min-h-target text-center underline outline-none focus-visible:ring-2 focus-visible:ring-inset"
           onClick={() => void localSignOut().finally(() => window.location.reload())}
         >
           Log off instead

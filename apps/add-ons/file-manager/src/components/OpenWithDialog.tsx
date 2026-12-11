@@ -80,9 +80,9 @@ export function OpenWithDialog({
               }
             >
               {candidate.name}
-              {candidate.linux && <span className="text-tiny opacity-70">Linux app</span>}
+              {candidate.linux && <span className="text-label opacity-70">Linux app</span>}
               {claimants.some((c) => c.appId === candidate.appId) && showAll && (
-                <span className="text-tiny ml-auto opacity-70">handles this type</span>
+                <span className="text-label ml-auto opacity-70">handles this type</span>
               )}
             </Radio>
           ))}

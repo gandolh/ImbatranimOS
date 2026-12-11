@@ -1,6 +1,7 @@
 import { useCallback, useReducer } from "react";
 import { Button, cn, useTopWindowKeydown } from "@imbatranim/ui";
 import { validDigitsForBase, type Base } from "./engine/programmer";
+import { PHONE_FILL } from "./components/phoneFill";
 import {
   INITIAL_PROGRAMMER_STATE,
   backspace,
@@ -141,7 +142,12 @@ export function ProgrammerPad({ windowId: _windowId }: { windowId: string }) {
         })}
       </div>
 
-      <div className="border-outline-variant bg-surface-container-lowest flex flex-1 items-end justify-end overflow-hidden border-b px-3 py-3">
+      <div
+        className={cn(
+          "border-outline-variant bg-surface-container-lowest flex flex-1 items-end justify-end overflow-hidden border-b px-3 py-3",
+          PHONE_FILL.display,
+        )}
+      >
         <span
           className={cn(
             "font-ui text-heading truncate font-medium tabular-nums",
@@ -153,7 +159,7 @@ export function ProgrammerPad({ windowId: _windowId }: { windowId: string }) {
         </span>
       </div>
 
-      <div className="bg-surface-container-low flex flex-none gap-1 p-2 pb-1">
+      <div className={cn("bg-surface-container-low flex flex-none gap-1 p-2 pb-1", PHONE_FILL.rows1)}>
         {HEX_LETTERS.map((letter) => (
           <Button
             key={letter}
@@ -166,7 +172,7 @@ export function ProgrammerPad({ windowId: _windowId }: { windowId: string }) {
         ))}
       </div>
 
-      <div className="bg-surface-container-low grid flex-none grid-cols-4 gap-1 p-2 pt-1">
+      <div className={cn("bg-surface-container-low grid flex-none grid-cols-4 gap-1 p-2 pt-1", PHONE_FILL.rows6)}>
         <Button className="w-full" onClick={() => dispatch({ type: "operator", op: "AND" })}>
           AND
         </Button>

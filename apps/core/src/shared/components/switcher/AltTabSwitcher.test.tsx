@@ -29,6 +29,7 @@ function win(id: string, z: number, over: Partial<WindowInstance> = {}): WindowI
 
 let container: HTMLDivElement;
 let root: Root;
+const scrollIntoView = vi.fn();
 
 const key = (type: "keydown" | "keyup", init: KeyboardEventInit) => {
   act(() => {
@@ -38,6 +39,8 @@ const key = (type: "keydown" | "keyup", init: KeyboardEventInit) => {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  // jsdom has no layout, so it has no scrollIntoView either.
+  Element.prototype.scrollIntoView = scrollIntoView;
   useAuthStore.setState({ authenticated: true, everAuthenticated: true, locked: false });
   container = document.createElement("div");
   document.body.appendChild(container);
@@ -153,5 +156,44 @@ describe("Alt+Tab over an element that stops its keys", () => {
     keyOn("keydown", { key: "Tab", altKey: true });
     expect(termKeys).toEqual(["keydown:alt+Tab"]);
     expect(container.querySelector('[data-testid="alt-tab-switcher"]')).toBeNull();
+  });
+});
+
+describe("Alt+Tab on a narrow screen", () => {
+  const six = () => ["a", "b", "c", "d", "e", "f"].map((id, i) => win(id, i + 1));
+  const box = () => {
+    const found = container.querySelector<HTMLElement>('[data-testid="alt-tab-switcher"] > div');
+    if (!found) throw new Error("the switcher is not open");
+    return found;
+  };
+
+  it("wraps its cells into rows of 120 px columns and never scrolls sideways", () => {
+    useWindowStore.setState({ windows: six(), activeWorkspace: 1 });
+    key("keydown", { key: "Tab", altKey: true });
+    const classes = box().className.split(" ");
+    expect(classes).toEqual(
+      expect.arrayContaining([
+        "grid",
+        "grid-cols-[repeat(auto-fit,120px)]",
+        "w-max",
+        "max-w-[80vw]",
+        "overflow-y-auto",
+      ]),
+    );
+    expect(classes).not.toContain("overflow-x-auto");
+    expect(box().children).toHaveLength(6);
+    key("keyup", { key: "Alt" });
+  });
+
+  it("keeps the selected cell in view as Tab steps through the rows", () => {
+    useWindowStore.setState({ windows: six(), activeWorkspace: 1 });
+    key("keydown", { key: "Tab", altKey: true, shiftKey: true });
+    const cells = [...box().children];
+    const last = cells[cells.length - 1];
+    expect(last.hasAttribute("data-selected")).toBe(true);
+    expect(cells.filter((c) => c.hasAttribute("data-selected"))).toHaveLength(1);
+    expect(scrollIntoView.mock.contexts.at(-1)).toBe(last);
+    expect(scrollIntoView).toHaveBeenLastCalledWith({ block: "nearest" });
+    key("keydown", { key: "Escape", altKey: true });
   });
 });

@@ -192,12 +192,12 @@ step.
 | 9 | [140](../briefs/done/140-paint-fits-a-phone.md) | A3 |
 | 10 | [141](../briefs/done/141-a-touch-tablet-takes-the-touch-sizes.md) | S6 |
 | 11 | [142](../briefs/done/142-kit-controls-take-touch-sizes.md) | A5 |
-| 12 | [143](../briefs/todo/143-widgets-on-every-screen.md) | S7 |
-| 13 | [144](../briefs/todo/144-clock-on-a-touch-screen.md) | A6 |
-| 14 | [145](../briefs/todo/145-the-task-strip-keeps-the-current-task-in-view.md) | S9 |
-| 15 | [146](../briefs/todo/146-calculators-keypad-fills-the-window.md) | A2 |
-| 16 | [147](../briefs/todo/147-the-cover-screen-on-touch.md) | S10 |
-| 17 | [148](../briefs/todo/148-the-palette-on-touch.md) | S11 |
-| 18 | [149](../briefs/todo/149-alt-tab-wraps.md) | S12 |
+| 12 | [143](../briefs/done/143-widgets-on-every-screen.md) | S7 |
+| 13 | [144](../briefs/done/144-clock-on-a-touch-screen.md) | A6 |
+| 14 | [145](../briefs/done/145-the-task-strip-keeps-the-current-task-in-view.md) | S9 |
+| 15 | [146](../briefs/done/146-calculators-keypad-fills-the-window.md) | A2 |
+| 16 | [147](../briefs/done/147-the-cover-screen-on-touch.md) | S10 |
+| 17 | [148](../briefs/done/148-the-palette-on-touch.md) | S11 |
+| 18 | [149](../briefs/done/149-alt-tab-wraps.md) | S12 |
 
 The board was not reachable from the session that filed them, so none has a ticket yet (see the brief's outcome).

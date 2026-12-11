@@ -54,3 +54,21 @@ None of them is open.
 
 - Asked 2026-12-02 (owner): "take a look on responsiveness of the layout so that it can be used on mobile or small
   devices too". The fix is the controller's call from brief 129's walk.
+
+## Outcome (2026-12-10, 1.566.0, ready for deploy)
+
+Uncover is now `<Button variant="primary">` with sign-in's own `SUBMIT` classes, exported from `LocalScreens.tsx` so
+the two buttons cannot drift apart (the export is the only change there; sign-in renders as before). "Log off instead"
+(the link's label since the unslop pass; the brief says "Sign out instead") gains `touch:min-h-target`, a 44 px row on
+a touch-only screen. One deviation: the brief says Sign in is 48 px "at every width", but Sign in is 44 px from 600 px
+up and 48 px on a phone (`phone:h-[48px]`). Uncover follows Sign in, as the decision asks, so it is 44 px at 768 and
+1280 and 48 px at 390, not 48 px everywhere.
+
+The new `SessionScreens.test.tsx` (Uncover is primary, full width, 44 px with the phone's 48; Log off carries the touch
+row) failed on the old screen, then passed. Walked in a cloud session (backend and Vite on the host): Uncover went
+from 350x28 in the surface colour at 1280x800 and 308x44 at 390x844 to 350x44 and 308x48 in the primary colour, and
+350x44 at 768x1024; Log off from 16 px to 44 px at 390 and 768, still 15 px at 1280 with a mouse. A tap on Uncover
+dismisses the cover at every size. Checked in Apricot light, Apricot dark and Classic dark. Shots:
+`/tmp/claude-0/s/062583162090/scratchpad/shots/147/before/` and `.../147/after/` (`cover__<viewport>__<look>.png`).
+brief-board was not updated: it is not installed in this session. Owner step: `node cli.ts imbatranim-os server` from
+vps-deploy.

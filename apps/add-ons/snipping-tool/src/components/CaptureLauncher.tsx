@@ -27,7 +27,7 @@ export function CaptureLauncher({
       >
         <Crop size={14} strokeWidth={1.75} />
         <span className="flex-1">Select a region</span>
-        <span className="text-on-surface-variant text-tiny">drag · Esc to cancel</span>
+        <span className="text-on-surface-variant text-label">drag · Esc to cancel</span>
       </button>
 
       <button type="button" className={row} disabled={busy} onClick={() => onArm({ kind: "fullscreen" })}>
@@ -45,7 +45,7 @@ export function CaptureLauncher({
         >
           <Timer size={14} strokeWidth={1.75} />
           <span className="flex-1">Whole desktop after {seconds}s</span>
-          <span className="text-on-surface-variant text-tiny">for menus &amp; hovers</span>
+          <span className="text-on-surface-variant text-label">for menus &amp; hovers</span>
         </button>
       ))}
 
@@ -58,7 +58,7 @@ export function CaptureLauncher({
         </span>
       </Button>
 
-      <p className="text-on-surface-variant text-tiny mt-auto leading-relaxed">
+      <p className="text-on-surface-variant text-label mt-auto leading-relaxed">
         Captures are drawn from the desktop's own markup, not read off the screen, so
         <span className="text-on-surface"> canvas and video content may be missing</span>. You will be told when a
         capture contained any.

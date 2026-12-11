@@ -17,6 +17,7 @@ import { fullPrecision, isRounded } from "./engine/evaluate";
 import { CalcToolbar } from "./components/CalcToolbar";
 import { Tape } from "./components/Tape";
 import type { CalcSession } from "./hooks/useCalcSession";
+import { PHONE_FILL } from "./components/phoneFill";
 
 type Action =
   | { type: "digit"; digit: string }
@@ -139,7 +140,12 @@ export function BasicPad({ windowId: _windowId, session }: { windowId: string; s
 
   return (
     <div className="flex h-full flex-col">
-      <div className="border-outline-variant bg-surface-container-lowest flex min-h-[44px] flex-1 flex-col items-end justify-end overflow-hidden border-b px-3 py-2">
+      <div
+        className={cn(
+          "border-outline-variant bg-surface-container-lowest flex min-h-[44px] flex-1 flex-col items-end justify-end overflow-hidden border-b px-3 py-2",
+          PHONE_FILL.display,
+        )}
+      >
         <span
           className={cn(
             "font-ui text-headline w-full truncate text-right font-medium tabular-nums",
@@ -150,7 +156,7 @@ export function BasicPad({ windowId: _windowId, session }: { windowId: string; s
           {display}
         </span>
         {shown !== null && isRounded(shown) && (
-          <span className="text-on-surface-variant font-ui text-micro">rounded · {copyValue}</span>
+          <span className="text-on-surface-variant font-ui text-label">rounded · {copyValue}</span>
         )}
       </div>
 
@@ -194,7 +200,7 @@ export function BasicPad({ windowId: _windowId, session }: { windowId: string; s
         />
       )}
 
-      <div className="bg-surface-container-low grid flex-none grid-cols-4 gap-1 p-2">
+      <div className={cn("bg-surface-container-low grid flex-none grid-cols-4 gap-1 p-2", PHONE_FILL.rows1)}>
         <Button className="w-full" onClick={() => dispatch({ type: "clear" })}>
           C
         </Button>

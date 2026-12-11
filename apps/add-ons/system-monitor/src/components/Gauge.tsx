@@ -21,7 +21,7 @@ export function Gauge({ label, percent, detail }: GaugeProps) {
           style={{ transform: `scaleX(${clamped / 100})` }}
         />
       </div>
-      {detail && <span className="text-on-surface-variant text-tiny font-mono">{detail}</span>}
+      {detail && <span className="text-on-surface-variant text-label font-mono">{detail}</span>}
     </div>
   );
 }

@@ -6755,7 +6755,7 @@ The owner approved [the unslop todo](todos/unslop-the-ui.md) with each owner cal
 Settings' install notes lose their left stripe and twelve add-on labels their tracked capitals. The calls: UK
 `Minimise` and `Maximise`, sentence case in Code Editor's menus, contractions spelled out in error text, and the
 start-up screen says `Checking your session.` Curly quotes, the empty-cell dash and the tracked heads stay.
-[Brief 153](briefs/todo/153-the-add-ons-text-reaches-11-px.md) is filed for the add-ons' 9 and 10 px text. Ready for
+[Brief 153](briefs/done/153-the-add-ons-text-reaches-11-px.md) is filed for the add-ons' 9 and 10 px text. Ready for
 deploy. See [briefs/done/152-unslop-the-ui-text-and-look.md](briefs/done/152-unslop-the-ui-text-and-look.md).
 
 ## [2026-12-08] build | Brief 132: a dialog never runs off the screen
@@ -6867,3 +6867,72 @@ one swatch button with a popover, and fill, stroke size and zoom move into an Op
 of 44 px buttons; nothing scrolls sideways at 390 and 360. On a touch tablet the swatches are 44 px. Four new tests failed
 on the old code. Walked by touch at 390x844 and with a mouse at 1280x800. Shots: os-briefs-2026-12-08/140. Owner step:
 `server`. See [briefs/done/140-paint-fits-a-phone.md](briefs/done/140-paint-fits-a-phone.md).
+
+## [2026-12-10] brief 143 | Widgets keep the type floor, find a free place, and can be removed by touch
+1.558.0, local commit, ready for deploy. A widget added from the desktop menu goes to the first place no other widget
+covers (`freePosition`), rows from the top and each row from the right margin rather than the brief's left, since from
+the left the first widget sat on the icons at every width. The three widgets' text is at `text-label`, and on a
+touch-only screen Remove is a chip on the widget's corner with a 44 px target, shown at rest. New tests failed on the
+old code, then passed. Walked with three widgets at 1280x800, 768x1024 and 390x844: no overlap (three overlapped
+before), nothing under 11 px, a tap removed one. Shots: `scratchpad/shots/143/`. brief-board was not updated: it is not
+installed in this session. Owner step: `server`. See
+[briefs/done/143-widgets-on-every-screen.md](briefs/done/143-widgets-on-every-screen.md).
+
+## [2026-12-10] brief 144 | Clock's Remove shows on a touch screen
+1.560.0, local commit, ready for deploy. A world clock's and an alarm's Remove showed only on hover; on a touch-only
+screen both now show at rest and are 44 px, through one class string the two tabs share. The new test failed without
+the touch classes. Walked by touch at 390x844 and 768x1024: a tap removed a city and an alarm; with a mouse at 1280x800
+nothing changed. Shots: `scratchpad/shots/144/`. brief-board was not updated: it is not installed in this session.
+Owner step: `server`. See [briefs/done/144-clock-on-a-touch-screen.md](briefs/done/144-clock-on-a-touch-screen.md).
+
+## [2026-12-10] brief 145 | The task strip keeps the current task in view and shows where it is cut
+1.562.0, local commit, ready for deploy, one acceptance line not met. Whenever focus moves or a task comes or goes, the
+strip scrolls the focused window's task whole into view (`taskStrip.ts`), and each cut end fades with the house
+`mask-image` fade. New tests failed on the old code, then passed. Walked with four windows: whole at 390x844 after focus
+moves either way, unchanged at 1280x800. At 360x640 and 768x1024 the strip is narrower than one task (35 px; 36 to 43
+px since the tablet's 44 px pips), so the task is centred, not whole; widening it changes the approved taskbar, so it
+is left for the owner's call 1 in [todos/small-screen-leftovers-from-briefs-143-153.md](todos/small-screen-leftovers-from-briefs-143-153.md).
+Shots: `scratchpad/shots/145/`. brief-board was not updated: it is not installed in this session. Owner step: `server`.
+See [briefs/done/145-the-task-strip-keeps-the-current-task-in-view.md](briefs/done/145-the-task-strip-keeps-the-current-task-in-view.md).
+
+## [2026-12-10] brief 146 | Calculator's keypad fills the window
+1.564.0, local commit, ready for deploy. Under 600 px the display keeps the height its value needs and every key row of
+Basic, Sci and Prog grows by the same share, never below its keys' own height, with centred labels; Conv has no
+keypad. Wider screens keep today's layout, so the 340x560 window at 1280 is unchanged. A new e2e spec failed on both
+phones without the change. Walked: digit keys at 390x844 went from 44 px to 114, 72 and 83; at 360x640 to 74, 50 and
+54; 28 px at 1280 as before. Shots: `scratchpad/shots/146/`. brief-board was not updated: it is not installed in this
+session. Owner step: `server`. See [briefs/done/146-calculators-keypad-fills-the-window.md](briefs/done/146-calculators-keypad-fills-the-window.md).
+
+## [2026-12-10] brief 147 | The cover screen's buttons take a finger
+1.566.0, local commit, ready for deploy. Uncover is sign-in's primary button, sharing its classes: 44 px, 48 px on a
+phone (the brief said 48 everywhere, but Sign in is 44 from 600 px up, and the decision is to match it). "Log off
+instead" is a 44 px row on a touch-only screen. A new test failed on the old screen. Walked at 1280x800, 768x1024 and
+390x844: Uncover went from 28 to 44 px and from 44 to 48, Log off from 16 to 44 on touch. Shots:
+`scratchpad/shots/147/`. brief-board was not updated: it is not installed in this session. Owner step: `server`. See
+[briefs/done/147-the-cover-screen-on-touch.md](briefs/done/147-the-cover-screen-on-touch.md).
+
+## [2026-12-10] brief 148 | The palette's rows take a finger and a long path stays in its row
+1.568.0, local commit, ready for deploy. A result's name and path end in an ellipsis inside the row, so a deep file no
+longer makes the results scroll sideways (943 px in 354 at 390, now none at every size walked). Rows and the field are
+44 px on a touch-only screen, and the field takes its band's full height. The lines use a tight leading, since the
+ellipsis clipped a "y" at a leading of 1 (recorded in ui-conventions rule 19). A jsdom test and a new e2e spec (the
+files search stubbed with a 200-character path) failed on the old palette. Shots: `scratchpad/shots/148/`.
+brief-board was not updated: it is not installed in this session. Owner step: `server`. See
+[briefs/done/148-the-palette-on-touch.md](briefs/done/148-the-palette-on-touch.md).
+
+## [2026-12-10] brief 149 | Alt+Tab wraps its windows into rows
+1.570.0, local commit, ready for deploy. The switcher is a grid of as many 120 px columns as fit in 80% of the
+screen, the box no wider than its columns, so the cells wrap into rows and never scroll sideways; a short screen
+scrolls the rows down with the selected cell in view. With six windows: three rows at 390 and 360, two at 768, one at
+1280, every cell in view (before: 772 px of cells in 310 at 390 and in 612 at 768). jsdom tests and a new e2e spec
+failed on the old switcher. Shots: `scratchpad/shots/149/`. brief-board was not updated: it is not installed in this
+session. Owner step: `server`. See [briefs/done/149-alt-tab-wraps.md](briefs/done/149-alt-tab-wraps.md).
+
+## [2026-12-10] brief 153 | The add-ons' text reaches 11 px
+1.572.0, local commit, ready for deploy. `text-micro` and `text-tiny` became `text-label` on 63 lines in 30 files
+across 12 add-ons, so no add-on draws text under 11 px on a desktop (a touch screen already drew them at 12). Two rows
+were fixed by their layout: the media player's time labels take `min-w-9`, and Clock's tab badge `min-h-3.5`. Walked
+every affected screen at 1280 and 390, before and after, with an overflow detector: nothing new overflows, nothing is
+clipped. The tokens stay for marketplace apps. Shots: `scratchpad/shots/153/`. brief-board was not updated: it is not
+installed in this session. Owner step: `server`. See
+[briefs/done/153-the-add-ons-text-reaches-11-px.md](briefs/done/153-the-add-ons-text-reaches-11-px.md).

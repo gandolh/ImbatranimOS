@@ -101,14 +101,14 @@ export function Notepad({ windowId }: { windowId: string }) {
       </Button>
 
       {legacyQuery.data === true && (
-        <span className="font-ui text-tiny max-w-[300px]">
+        <span className="font-ui text-label max-w-[300px]">
           Your existing notes are under the <span className="font-semibold">Notes</span> location in the picker. New
           files belong in <span className="font-semibold">Home</span>, where every other app can see them.
         </span>
       )}
 
       <button
-        className="font-ui focus-visible:ring-primary text-tiny underline outline-none focus-visible:ring-2 focus-visible:ring-inset"
+        className="font-ui focus-visible:ring-primary text-label underline outline-none focus-visible:ring-2 focus-visible:ring-inset"
         onClick={() => handleOpenInNewWindow({ root: initialRoot ?? "home", path: "untitled.txt", isNew: true })}
       >
         or start a new file in a new window

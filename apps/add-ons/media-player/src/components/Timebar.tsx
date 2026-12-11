@@ -33,7 +33,7 @@ export function Timebar({ currentTime, duration, buffered, disabled, onSeek }: T
     <div className="relative flex-1">
       {hoverTime !== null && seekable && (
         <div
-          className="rounded-control border-outline-variant bg-inverse-surface text-inverse-on-surface font-ui text-tiny pointer-events-none absolute -top-6 z-10 border px-1 py-0.5 tabular-nums"
+          className="rounded-control border-outline-variant bg-inverse-surface text-inverse-on-surface font-ui text-label pointer-events-none absolute -top-6 z-10 border px-1 py-0.5 tabular-nums"
           style={{
             left: `${Math.min(100, Math.max(0, (hoverTime / duration) * 100))}%`,
             transform: "translateX(-50%)",

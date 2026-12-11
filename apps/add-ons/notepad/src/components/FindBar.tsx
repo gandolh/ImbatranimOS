@@ -65,7 +65,7 @@ export function FindBar({
         />
         <span
           className={cn(
-            "font-ui text-tiny min-w-[72px] tabular-nums",
+            "font-ui text-label min-w-[72px] tabular-nums",
             noMatches ? "text-error" : "text-on-surface-variant",
           )}
         >
@@ -137,7 +137,7 @@ export function FindBar({
           <Button
             variant="default"
             size="sm"
-            className="font-ui text-tiny h-5 px-1.5"
+            className="font-ui text-label h-5 px-1.5"
             disabled={matchCount === 0}
             onClick={onReplaceOne}
           >
@@ -146,7 +146,7 @@ export function FindBar({
           <Button
             variant="default"
             size="sm"
-            className="font-ui text-tiny h-5 px-1.5"
+            className="font-ui text-label h-5 px-1.5"
             disabled={matchCount === 0}
             onClick={onReplaceAll}
           >

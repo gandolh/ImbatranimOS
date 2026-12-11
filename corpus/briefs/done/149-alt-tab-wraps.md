@@ -55,3 +55,24 @@ None of them is open.
 
 - Asked 2026-12-02 (owner): "take a look on responsiveness of the layout so that it can be used on mobile or small
   devices too". The fix is the controller's call from brief 129's walk.
+
+## Outcome (2026-12-10, 1.570.0, ready for deploy)
+
+The switcher's box is a grid of `repeat(auto-fit, 120px)` columns in a `w-max` box capped at `max-w-[80vw]`: the
+browser fits as many 120 px columns as 80% of the screen holds and shrinks the box to them, so the cells wrap into
+rows, as Windows' switcher does, with no JavaScript measuring. The box never scrolls sideways (`overflow-x-hidden`);
+rows that outgrow a short screen (`max-h-[80dvh]`) scroll down, and the selected cell is scrolled into view
+(`scrollIntoView({ block: "nearest" })`) as Tab steps. `switcherModel.ts` is untouched, so the order is as before.
+
+Two new jsdom tests in `AltTabSwitcher.test.tsx` (the box is the wrapping grid with no sideways scroll; Shift+Tab
+selects the last cell and scrolls it into view) failed on the old switcher, then passed; the test file stubs
+`scrollIntoView`, which jsdom lacks. The new `apps/core/e2e/alttab.spec.ts` opens six windows and checks the box's scroll
+width against its width, every cell inside it, and three rows at 390 and one at 1280; it failed at 390 on the old
+switcher (772 px in 310), then passed. Its cleanup clicks each Close through `dispatchEvent`, since six overlapping
+windows leave some Close buttons under others. Walked in a cloud session (backend and Vite on the host) with six windows: the box went from 772 px
+of scroll in 310 to 266 px wide in three rows at 390x844 and 360x640, from 772 in 612 to two rows at 768x1024, and
+stays one row of six at 1280x800; every cell in view at each size. Twelve windows at 360x640 make six rows in 486 px,
+all in view. Checked in Apricot light, Apricot dark and Classic dark. Shots:
+`/tmp/claude-0/s/062583162090/scratchpad/shots/149/before/` and `.../149/after/` (`alttab__<viewport>__<look>.png`).
+brief-board was not updated: it is not installed in this session. Owner step: `node cli.ts imbatranim-os server` from
+vps-deploy.

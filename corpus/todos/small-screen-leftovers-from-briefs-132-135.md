@@ -20,7 +20,7 @@ them into briefs, or fold them into a later brief that already touches the same 
   "H…" (`Breadcrumb.tsx`, `SearchBox.tsx`). In the Places sheet the open folder can sit below the fold without being
   scrolled into view. **Promoted to [brief 159](../briefs/done/159-files-on-a-phone-keeps-crumbs-whole-and-touch-sized.md).**
 - **Files on the desktop:** the icons view can still run a few px sideways at window widths just over a multiple of
-  96 px, because the both-ways scroller lets the listing grow (`lib/fileSort.ts` with `FileManager.tsx`).
+  96 px, because the both-ways scroller lets the listing grow (`lib/fileSort.ts` with `FileManager.tsx`). **Promoted to [brief 161](../briefs/todo/161-the-icons-view-never-scrolls-sideways.md).**
 - **The file dialog on a touch tablet:** at 768x1024 its 340 px box shows about four 44 px rows and scrolls. A taller
   box on touch tablets would show more. **Promoted to [brief 158](../briefs/done/158-the-shortcuts-overlay-row-and-the-touch-tablet-file-dialog.md).**
 - **The phone's notification sheet** has an empty row between its title and the Do Not Disturb row. **Promoted to [brief 157](../briefs/done/157-three-small-screen-bugs-the-sheet-row-the-armed-key-and-the-pinned-icon.md).**

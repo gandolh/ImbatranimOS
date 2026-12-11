@@ -28,7 +28,7 @@ Rejected:
 
 **Why:** a touch tablet is used like a phone with more room, and the touch platforms the owner knows settled these
 three habits long ago; a mouse screen does not have the problem. Built in
-[brief 166](../briefs/todo/166-the-touch-shell-one-toast-one-workspace-button-windows-maximised.md).
+[brief 166](../briefs/done/166-the-touch-shell-one-toast-one-workspace-button-windows-maximised.md).
 
 The owner's call 1 of the same walk, a windows button with a sheet where the task strip cannot hold one task, is
 answered but not specified: since brief 155 no screen matches its trigger, so it waits for the owner.

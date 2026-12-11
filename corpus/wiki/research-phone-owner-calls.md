@@ -23,17 +23,17 @@ with its answer.
 2. **Toasts on a phone.** Four stacked toasts cover half the screen. (a) Keep the stack (today). (b) One at a time,
    as Android's heads-up notifications are, the rest going straight to the panel.
    **Answered (the owner, 2026-12-11): (b)**, one at a time, the rest to the panel. Brief
-   [166](../briefs/todo/166-the-touch-shell-one-toast-one-workspace-button-windows-maximised.md).
+   [166](../briefs/done/166-the-touch-shell-one-toast-one-workspace-button-windows-maximised.md).
 3. **The workspace pips on a touch tablet.** At 44 px each, four pips take 176 px of a 768 taskbar whose task strip
    already scrolls. (a) Four 44 px pips. (b) The phone's one workspace button (the number over four dots, a menu),
    which the 2026-11-13 approval gave widths under 600 px only. The walk would pick (b).
    **Answered (the owner, 2026-12-11): (b)**, the one workspace button on a touch tablet. Brief
-   [166](../briefs/todo/166-the-touch-shell-one-toast-one-workspace-button-windows-maximised.md).
+   [166](../briefs/done/166-the-touch-shell-one-toast-one-workspace-button-windows-maximised.md).
 4. **Windows on a touch tablet.** From 600 px up a window opens at its default size, so a 768 tablet shows Calendar
    as a 720x560 box over the icons. (a) Keep floating windows. (b) Open maximised on a touch-only screen at any width,
    as iPadOS and ChromeOS's tablet mode do, the restore button kept. The walk would pick (b).
    **Answered (the owner, 2026-12-11): (b)**, maximised on a touch-only screen at any width, the restore button
-   kept. Brief [166](../briefs/todo/166-the-touch-shell-one-toast-one-workspace-button-windows-maximised.md).
+   kept. Brief [166](../briefs/done/166-the-touch-shell-one-toast-one-workspace-button-windows-maximised.md).
 5. **The Code Editor on a phone.** Monaco does not support mobile browsers, so selection and typing are unreliable
    by touch. (a) Leave it. (b) On a touch-only phone, open text files in Notepad's editor with a note saying why.
    (c) Hide the Code Editor from Start on a phone.

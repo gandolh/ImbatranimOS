@@ -91,7 +91,7 @@ Derived by reading the code, 2026-07-31. Identity is **locked**: Win7-classic la
     `code-editor` 680 and `norpdf` 720 are already too tall; (b) `minSize` must be **honest** — the measured smallest height at which every control is still reachable, not a
     round number, and you must test at exactly `minSize`; (c) never put a control in a `flex-none` block _below_ an unbounded `flex-1` block, because the primary action must
     survive first — Calculator's keypad is `flex-none` under a `flex-1` display (`BasicPad.tsx:103,115`), which is why `0 . =` vanishes; (d) never rely on window-level
-    scrolling to reach a button. Where a window opens (2026-11-13, `openingPlace`): on a phone every window opens maximized above the taskbar (44 px, 56 on a phone: `taskbarHeight()`), and below 1280 px an app whose `AppConfig.fillsDesktop` is set (the catalog's kit apps) fills the desktop less 8 px.
+    scrolling to reach a button. Where a window opens (2026-11-13, `openingPlace`): on a phone, and since 2026-12-11 on any touch-only screen, every window opens maximized above the taskbar (44 px, 56 on a phone: `taskbarHeight()`), and below 1280 px an app whose `AppConfig.fillsDesktop` is set (the catalog's kit apps) fills the desktop less 8 px.
 
 ## 5. Interaction patterns — the one canonical answer each
 

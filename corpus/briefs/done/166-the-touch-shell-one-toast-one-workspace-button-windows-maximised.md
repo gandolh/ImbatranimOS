@@ -92,3 +92,22 @@ All settled, none open.
 
 - 2026-12-11 (owner): call 2 (b) one toast at a time on a phone; call 3 (b) one workspace button on a touch tablet;
   call 4 (b) windows open maximised on a touch-only screen, the restore button kept.
+
+## Outcome (2026-12-11)
+
+Built in f148281a (1.609.0), Ready for deploy, as decided. Walked before and after in the dev container with real taps.
+
+| | Before | After |
+|---|---|---|
+| Three notifications raised together at 390x844 | 3 toasts | 1 toast, 3 unread in the panel |
+| The same at 768 touch and at 1280 | 3 toasts | 3 toasts |
+| Calendar opened at 768x1024 touch | 720x560, floating | 768x968, maximised above the taskbar |
+| Calendar opened at 1024x768 touch | 720x560, floating | 1024x712, maximised |
+| Calendar opened at 1280x800 with a mouse | 720x560, floating | the same |
+
+- **The taskbar on a touch tablet.** The four pips were 176 px wide and cut the one open window's task to "Calenc" at
+  768; with the one button the task shows whole, and two fit beside it.
+- **Restore** puts a maximised window back at its own size, 720x560 for Calendar, on both touch tablet orientations.
+- **The pips' 44 px touch sizes are gone** from `WorkspacePips.tsx`: no touch-only screen draws them any more.
+- **E2E.** The taskbar and window checks are in a new `touchTablet.spec.ts` (two touch screens, two mouse ones), because
+  `taskbarWidth.spec.ts` runs only on phones; the toast check is in `notifications.spec.ts`.

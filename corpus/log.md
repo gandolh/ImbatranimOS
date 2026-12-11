@@ -7007,7 +7007,7 @@ briefs 166 and 167; call 1, a windows button with a sheet, is answered but unspe
 trigger). Calls 3 and 4 revisit the 2026-11-13 phone taskbar approval: one workspace button on a touch tablet, windows
 maximised on a touch-only screen, plus one toast at a time on a phone. The layout stays. Rejected alternatives and the
 reason are in [wiki/decisions-touch-screens.md](wiki/decisions-touch-screens.md). See
-[briefs/todo/166-the-touch-shell-one-toast-one-workspace-button-windows-maximised.md](briefs/todo/166-the-touch-shell-one-toast-one-workspace-button-windows-maximised.md)
+[briefs/done/166-the-touch-shell-one-toast-one-workspace-button-windows-maximised.md](briefs/done/166-the-touch-shell-one-toast-one-workspace-button-windows-maximised.md)
 and
 [briefs/done/167-the-apps-on-a-phone-code-editor-hands-over-calendar-opens-on-agenda-folder-icons-and-system-log.md](briefs/done/167-the-apps-on-a-phone-code-editor-hands-over-calendar-opens-on-agenda-folder-icons-and-system-log.md).
 
@@ -7018,3 +7018,7 @@ d9445250. house-style 1.7.0: `npm ci` fails on an install script `package.json` 
 ## [2026-12-11] done | Brief 167: the apps on a phone
 
 ca67db40. The Code Editor hands text files to Notepad, Calendar opens on Agenda, folder icons take the strong accent, and System Log keeps its time on one line. See [the brief](briefs/done/167-the-apps-on-a-phone-code-editor-hands-over-calendar-opens-on-agenda-folder-icons-and-system-log.md).
+
+## [2026-12-11] done | Brief 166: the touch shell
+
+f148281a. A phone shows one toast at a time; on any touch-only screen the four workspace pips fold into one button and windows open maximised, with Restore kept from 600 px up. See [the brief](briefs/done/166-the-touch-shell-one-toast-one-workspace-button-windows-maximised.md).

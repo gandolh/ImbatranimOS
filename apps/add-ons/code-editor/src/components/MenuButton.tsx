@@ -50,6 +50,7 @@ export function MenuButton({
         onClick={() => setOpen((v) => !v)}
         className={cn(
           "rounded-control font-ui text-control border border-transparent px-2 py-0.5",
+          "[@media(hover:none)_and_(pointer:coarse)]:min-h-target",
           "focus-visible:ring-primary outline-none focus-visible:ring-2",
           open
             ? "border-outline-variant bg-surface-container-high text-on-surface"

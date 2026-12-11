@@ -1,13 +1,16 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { openDesktop, openFromStart } from "./desktop";
 
-// Five hand-rolled controls reach the 44 px touch floor on a touch screen and keep their mouse sizes on a desktop:
-// Calendar's view switch, Notepad's "start a new file" link, Snipping Tool's rows, System Log's rows and Settings'
-// "Find a file type" field.
+// Hand-rolled controls reach the 44 px touch floor on a touch screen and keep their mouse sizes on a desktop:
+// Calendar's view switch, Notepad's "start a new file" link, Snipping Tool's rows, System Log's rows, Settings'
+// "Find a file type" field, System Monitor's tabs and filter, the Code Editor's menu buttons and the Terminal's
+// extra keys.
 
 const FLOOR = 44;
 // Mouse heights measured on 1.594 at 1280x800 before the change.
 const MOUSE = { calendarSwitch: 21.5, snippingRow: 31, logRow: 36.5, findField: 24.5 };
+// Measured on 1.597 at 1280x800 before brief 164.
+const MOUSE_B = { monitorTab: 23.5, monitorFilter: 15, editorMenu: 21.25 };
 
 async function height(loc: Locator): Promise<number> {
   const box = await loc.boundingBox();
@@ -47,6 +50,36 @@ async function findField(page: Page): Promise<Locator> {
   return field.locator("xpath=..");
 }
 
+async function monitorTab(page: Page): Promise<Locator> {
+  const win = await open(page, "System Monitor");
+  return win.getByRole("button", { name: /processes/i }).first();
+}
+
+async function monitorFilter(page: Page): Promise<Locator> {
+  const win = await open(page, "System Monitor");
+  await win
+    .getByRole("button", { name: /processes/i })
+    .first()
+    .click();
+  const field = win.getByRole("textbox", { name: "Filter processes" });
+  await expect(field).toBeVisible({ timeout: 15_000 });
+  return field;
+}
+
+async function editorMenu(page: Page): Promise<Locator> {
+  const win = await open(page, "Code Editor");
+  const button = win.getByRole("button", { name: "File", exact: true });
+  await expect(button).toBeVisible({ timeout: 15_000 });
+  return button;
+}
+
+async function extraKeys(page: Page): Promise<Locator> {
+  const win = await open(page, "Terminal");
+  const group = win.getByRole("group", { name: "Extra keys" });
+  await expect(group).toBeVisible({ timeout: 15_000 });
+  return group;
+}
+
 test.describe("on a touch screen", () => {
   test.skip(({ isMobile }) => !isMobile, "a phone check");
 
@@ -64,6 +97,37 @@ test.describe("on a touch screen", () => {
 
   test("Settings' Find a file type field is 44 px tall", async ({ page }) => {
     expect(await height(await findField(page))).toBeGreaterThanOrEqual(FLOOR);
+  });
+
+  test("System Monitor's tabs and filter field are 44 px tall", async ({ page }) => {
+    expect(await height(await monitorTab(page))).toBeGreaterThanOrEqual(FLOOR);
+    expect(await height(await monitorFilter(page))).toBeGreaterThanOrEqual(FLOOR);
+  });
+
+  test("the Code Editor's File, Edit and View buttons are 44 px tall", async ({ page }) => {
+    const win = await open(page, "Code Editor");
+    for (const name of ["File", "Edit", "View"]) {
+      const button = win.getByRole("button", { name, exact: true });
+      await expect(button).toBeVisible({ timeout: 15_000 });
+      expect(await height(button), name).toBeGreaterThanOrEqual(FLOOR);
+    }
+  });
+
+  test("each Terminal extra key is 44 px wide and the row scrolls sideways when it cannot fit", async ({ page }) => {
+    const group = await extraKeys(page);
+    const keys = group.getByRole("button");
+    const count = await keys.count();
+    expect(count).toBe(9);
+    for (let i = 0; i < count; i++) {
+      const box = (await keys.nth(i).boundingBox())!;
+      expect(box.width, `key ${i}`).toBeGreaterThanOrEqual(FLOOR);
+    }
+    const { scrollWidth, clientWidth } = await group.evaluate((el) => ({
+      scrollWidth: el.scrollWidth,
+      clientWidth: el.clientWidth,
+    }));
+    const fits = 9 * FLOOR <= clientWidth;
+    if (!fits) expect(scrollWidth, "the row scrolls").toBeGreaterThan(clientWidth);
   });
 
   test("Notepad's start-a-new-file link has a 44 px hit area and the layout stays put", async ({ page }) => {
@@ -89,6 +153,15 @@ test.describe("on a touch screen", () => {
 
 test.describe("with a mouse", () => {
   test.skip(({ isMobile }) => isMobile, "a desktop check");
+
+  test("System Monitor's tabs and filter and the Code Editor's menu buttons keep today's sizes", async ({ page }) => {
+    const sizes = {
+      monitorTab: await height(await monitorTab(page)),
+      monitorFilter: await height(await monitorFilter(page)),
+      editorMenu: await height(await editorMenu(page)),
+    };
+    expect(sizes).toEqual(MOUSE_B);
+  });
 
   test("the five controls keep today's sizes", async ({ page }) => {
     const sizes = {

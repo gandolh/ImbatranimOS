@@ -3,7 +3,7 @@ import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, ClipboardPaste } from "lucid
 import { Button, Toggle, useTouchOnly } from "@imbatranim/ui";
 import type { ExtraKey, Modifiers } from "./lib/extraKeys";
 
-const KEY = "rounded-small h-target min-w-0 flex-1 justify-center px-0 py-0 text-body";
+const KEY = "rounded-small h-target min-w-target flex-1 justify-center px-0 py-0 text-body";
 
 // A key takes no focus, so the terminal keeps it and the phone's keyboard stays up.
 const keepFocus = (e: SyntheticEvent) => e.preventDefault();
@@ -46,7 +46,7 @@ export function ExtraKeys({
     <div
       role="group"
       aria-label="Extra keys"
-      className="border-outline-variant bg-surface-container flex shrink-0 touch-manipulation gap-0.5 border-t p-0.5 select-none"
+      className="border-outline-variant bg-surface-container flex shrink-0 touch-manipulation gap-0.5 overflow-x-auto border-t p-0.5 select-none"
       onPointerDown={keepFocus}
       onMouseDown={keepFocus}
     >

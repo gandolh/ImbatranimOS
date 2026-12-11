@@ -98,7 +98,7 @@ export function ProcessTable({ processes, serverPid }: { processes: ProcessInfo[
           onChange={(e) => setFilter(e.target.value)}
           placeholder="Filter by name or pid"
           aria-label="Filter processes"
-          className="font-ui text-on-surface placeholder:text-on-surface-variant focus-visible:ring-primary text-label min-w-0 flex-1 bg-transparent outline-none focus-visible:ring-2 focus-visible:ring-inset"
+          className="font-ui text-on-surface placeholder:text-on-surface-variant focus-visible:ring-primary text-label [@media(hover:none)_and_(pointer:coarse)]:min-h-target min-w-0 flex-1 bg-transparent outline-none focus-visible:ring-2 focus-visible:ring-inset"
         />
         <span className="font-ui text-on-surface-variant text-label shrink-0 tabular-nums">
           {filter ? `${visible.length} / ${processes.length}` : `${processes.length}`}

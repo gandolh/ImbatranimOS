@@ -90,6 +90,13 @@ export function Desktop({ wallpaper }: DesktopProps) {
   const boundsHeight = desktopSize.height || window.innerHeight - taskbarHeight();
   const bounds = useMemo(() => ({ width: boundsWidth, height: boundsHeight }), [boundsWidth, boundsHeight]);
 
+  const pinnedKey = useDesktopStore((s) =>
+    Object.entries(s.iconPositions)
+      .filter(([, pos]) => pos.pinned)
+      .map(([key, pos]) => `${key}@${pos.x},${pos.y}`)
+      .join(KEY_SEPARATOR),
+  );
+
   const place = useCallback(() => {
     const current = useDesktopStore.getState().iconPositions;
     const pinned: Record<string, { x: number; y: number }> = {};
@@ -101,7 +108,7 @@ export function Desktop({ wallpaper }: DesktopProps) {
 
   useEffect(() => {
     place();
-  }, [place]);
+  }, [place, pinnedKey]);
 
   const drawnPositions = useMemo(() => {
     const out: Record<string, { x: number; y: number }> = {};

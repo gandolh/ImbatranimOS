@@ -97,6 +97,8 @@ globalThis.ResizeObserver ??= class {
 
 const { Desktop } = await import("./Desktop");
 const { launcherText, useDesktopFolderStore } = await import("./desktopFolder");
+const { useDesktopStore } = await import("../../store/desktopStore");
+const { overlaps } = await import("./layoutIcons");
 
 const Icon = () => null;
 
@@ -521,5 +523,26 @@ describe("the desktop's menus", () => {
     await settle();
     expect(ctl.calls.filter((c) => c[0] === "delete")).toHaveLength(1);
     outside.remove();
+  });
+});
+
+describe("dragging an icon onto the grid", () => {
+  it("moves the auto-placed icons off the one a drag pinned, and never moves the pinned one", async () => {
+    ctl.apps = [];
+    ctl.files = { Games: null, Music: null, Pictures: null };
+    useDesktopStore.setState({ iconPositions: {} });
+    await mount();
+    const auto = useDesktopStore.getState().iconPositions;
+    const dropAt = { x: auto.Music.x + 5, y: auto.Music.y + 3 };
+
+    await act(async () => {
+      useDesktopStore.getState().updateIconPosition("Games", dropAt);
+      await new Promise((r) => setTimeout(r, 0));
+    });
+
+    const after = useDesktopStore.getState().iconPositions;
+    expect(after.Games).toEqual({ ...dropAt, pinned: true });
+    expect(overlaps(after.Music, after.Games)).toBe(false);
+    expect(overlaps(after.Pictures, after.Games)).toBe(false);
   });
 });

@@ -191,7 +191,7 @@ export function FilePicker({
         "flex flex-col",
         phone
           ? "h-[calc(100dvh-16px-2*var(--k-dialog-inset,0px)-2px-57px-24px-4px)] w-[calc(100vw-16px-2px-24px)]"
-          : "h-[340px] w-[520px]",
+          : cn("w-[520px]", touch ? "h-[max(340px,60dvh)]" : "h-[340px]"),
       )}
     >
       <div

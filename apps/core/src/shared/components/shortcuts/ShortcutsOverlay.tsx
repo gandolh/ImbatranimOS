@@ -29,15 +29,17 @@ export function ShortcutList() {
             {list.map((s, i) => (
               <div
                 key={s.id}
-                className={`flex items-baseline justify-between gap-3 px-3 py-1.5 ${
+                className={`flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 px-3 py-1.5 ${
                   i > 0 ? "border-outline-variant border-t" : ""
                 }`}
               >
-                <div className="min-w-0">
+                <div className="min-w-0 flex-auto">
                   <div className="font-ui text-on-surface text-control">{s.description}</div>
-                  {s.note && <div className="font-ui text-on-surface-variant text-label mt-0.5">{s.note}</div>}
+                  {s.note && (
+                    <div className="font-ui text-on-surface-variant text-label mt-0.5 w-0 min-w-full">{s.note}</div>
+                  )}
                 </div>
-                <span className="font-ui text-on-surface-variant text-label flex shrink-0 flex-wrap items-baseline justify-end gap-x-1.5 gap-y-1">
+                <span className="font-ui text-on-surface-variant text-label flex max-w-full shrink-0 flex-wrap items-baseline gap-x-1.5 gap-y-1">
                   {bindingsOfShortcut(s).map((keys, k) => (
                     <span key={keys} className="flex items-baseline gap-1.5">
                       {k > 0 && "or"}

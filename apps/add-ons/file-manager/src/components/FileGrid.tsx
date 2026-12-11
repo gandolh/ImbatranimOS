@@ -80,7 +80,7 @@ export function FileGrid({
                   )}
                   data-col={col}
                 >
-                  {getFileIcon(entry, 32)}
+                  {getFileIcon(entry, 32, isSelected)}
                   {isRenaming ? (
                     <input
                       autoFocus

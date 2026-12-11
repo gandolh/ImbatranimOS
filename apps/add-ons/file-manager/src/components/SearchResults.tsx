@@ -142,7 +142,7 @@ export function SearchResults({
                     selected ? "bg-primary-container text-on-primary-container" : "hover:bg-surface-container",
                   )}
                 >
-                  <span className="shrink-0">{getFileIcon({ ...hit, size: 0, modifiedAt: "" }, 14)}</span>
+                  <span className="shrink-0">{getFileIcon({ ...hit, size: 0, modifiedAt: "" }, 14, selected)}</span>
                   <span className="font-content text-control truncate">{hit.name}</span>
                   <span
                     className={cn(

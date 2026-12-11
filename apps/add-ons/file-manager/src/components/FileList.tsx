@@ -244,7 +244,7 @@ const FileRow = memo(function FileRow({
         "apricot:bg-transparent apricot:hover:bg-transparent",
       )}
     >
-      <td className={cn("px-2 py-1", cellFill(isSelected))}>{getFileIcon(entry)}</td>
+      <td className={cn("px-2 py-1", cellFill(isSelected))}>{getFileIcon(entry, 16, isSelected)}</td>
       <td className={cn("px-2 py-1", cellFill(isSelected))}>
         {isRenaming ? <RenameInput value={renameValue} h={h} /> : <span className="select-none">{entry.name}</span>}
       </td>
@@ -322,7 +322,7 @@ const CompactRow = memo(function CompactRow({
         "apricot:bg-transparent apricot:hover:bg-transparent",
       )}
     >
-      <td className={cn("px-2 py-1", cellFill(isSelected))}>{getFileIcon(entry, 20)}</td>
+      <td className={cn("px-2 py-1", cellFill(isSelected))}>{getFileIcon(entry, 20, isSelected)}</td>
       <td className={cn("py-1 pr-2", cellFill(isSelected))}>
         {isRenaming ? (
           <RenameInput value={renameValue} h={h} />

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { ChevronRight, Folder, FolderOpen, HardDrive } from "lucide-react";
 import { cn } from "@imbatranim/ui";
 import { useDirectoryQuery } from "../queries/filesQueries";
+import { folderIconClass } from "../lib/entryPresentation";
 import type { FsEntry } from "../types";
 
 type FolderTreeProps = {
@@ -127,9 +128,9 @@ function TreeNode({ root, entry, depth, currentPath, onNavigate, roomy }: TreeNo
           )}
         >
           {open ? (
-            <FolderOpen size={14} strokeWidth={1.5} className="text-primary-container shrink-0" />
+            <FolderOpen size={14} strokeWidth={1.5} className={cn(folderIconClass(isActive), "shrink-0")} />
           ) : (
-            <Folder size={14} strokeWidth={1.5} className="text-primary-container shrink-0" />
+            <Folder size={14} strokeWidth={1.5} className={cn(folderIconClass(isActive), "shrink-0")} />
           )}
           <span className="truncate">{entry.name}</span>
         </button>

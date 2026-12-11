@@ -75,7 +75,7 @@ export function WorkspacePips() {
           const r = e.currentTarget.getBoundingClientRect();
           setMenuAt({ x: r.left, y: r.top });
         }}
-        className="focus-visible:ring-primary phone:flex relative mx-[2px] hidden h-[48px] w-[48px] shrink-0 items-center justify-center outline-none [-webkit-touch-callout:none] focus-visible:ring-2 focus-visible:ring-inset max-[380px]:w-[44px]"
+        className="focus-visible:ring-primary phone:flex phone:max-[380px]:w-[44px] relative mx-[2px] hidden h-[48px] w-[48px] shrink-0 items-center justify-center outline-none [-webkit-touch-callout:none] focus-visible:ring-2 focus-visible:ring-inset"
       >
         <span aria-hidden className="border-primary bg-primary-container rounded-control absolute inset-[7px] border" />
         <span className="text-on-primary-container text-subhead relative -mt-[4px] font-semibold tabular-nums">

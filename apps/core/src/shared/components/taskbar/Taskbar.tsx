@@ -176,7 +176,7 @@ export function Taskbar() {
           "hover:bg-surface-container-high",
           "focus-visible:ring-primary focus-visible:ring-2 focus-visible:ring-inset",
           "touch:h-[48px]",
-          "phone:h-[48px] phone:w-[48px] phone:justify-center phone:border-r-0 phone:px-0 max-[380px]:w-[44px]",
+          "phone:h-[48px] phone:w-[48px] phone:justify-center phone:border-r-0 phone:px-0 phone:max-[380px]:w-[44px]",
           startOpen && "bg-primary-container text-on-primary-container apricot:border apricot:border-primary",
         )}
       >
@@ -212,7 +212,7 @@ export function Taskbar() {
           "text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high",
           "focus-visible:ring-primary focus-visible:ring-2 focus-visible:ring-inset",
           "touch:h-[48px] touch:w-[44px] touch:px-0",
-          "phone:h-[48px] phone:w-[48px] phone:border-r-0 phone:px-0 max-[380px]:w-[44px]",
+          "phone:h-[48px] phone:w-[48px] phone:border-r-0 phone:px-0 phone:max-[380px]:w-[44px]",
         )}
       >
         <Search size={18} strokeWidth={1.75} className="phone:size-[20px] shrink-0" />
@@ -250,7 +250,7 @@ export function Taskbar() {
                 "apricot:h-[32px] apricot:pr-[12px] apricot:pl-[8px] apricot:font-semibold",
                 "focus-visible:ring-primary focus-visible:ring-2 focus-visible:ring-inset",
                 "touch:h-[48px]",
-                "phone:h-[48px] phone:w-[48px] phone:min-w-0 phone:justify-center phone:px-0 max-[380px]:w-[44px]",
+                "phone:h-[48px] phone:w-[48px] phone:min-w-0 phone:justify-center phone:px-0 phone:max-[380px]:w-[44px]",
                 wantsAttention
                   ? "bg-primary-container text-on-primary-container motion-safe:animate-[task-attention_700ms_ease-in-out_2]"
                   : isFocused

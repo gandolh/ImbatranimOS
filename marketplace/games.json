@@ -5,7 +5,7 @@
   "description": "Minesweeper and Solitaire, the two classic desktop games.",
   "source": {
     "repo": "https://github.com/gandolh/imbatranim-apps",
-    "ref": "58482b5dc317e055a1c760081ba870c66c21ab00"
+    "ref": "afd1bccdb85d75fb96e9ee0ed1a832c42d563f41"
   },
   "type": "static",
   "runtime": "native",
@@ -19,7 +19,7 @@
     {
       "id": "minesweeper",
       "name": "Minesweeper",
-      "description": "Flags, chords and best times \u2014 the classic",
+      "description": "Flags, chords and best times, the classic",
       "meta": ["game", "mines", "flags", "classic", "puzzle"],
       "entry": "minesweeper/app.mjs",
       "window": {
@@ -40,7 +40,7 @@
     {
       "id": "solitaire",
       "name": "Solitaire",
-      "description": "Klondike \u2014 draw 1 or 3, unlimited undo, auto-finish",
+      "description": "Klondike, draw 1 or 3, unlimited undo, auto-finish",
       "meta": ["game", "cards", "klondike", "classic", "patience"],
       "entry": "solitaire/app.mjs",
       "window": {

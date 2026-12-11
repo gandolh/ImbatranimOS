@@ -12,7 +12,7 @@ them into briefs, or fold them into a later brief that already touches the same 
 
 - **A selected folder's icon vanishes** at every width, in the File Manager's list and its tree: the icon is
   `text-primary-container` on a `bg-primary-container` row (`apps/add-ons/file-manager/src/lib/entryPresentation.tsx`,
-  `FolderTree.tsx`). This is a real contrast bug, not only a phone one.
+  `FolderTree.tsx`). This is a real contrast bug, not only a phone one. **Promoted to [brief 156](../briefs/todo/156-a-selected-folder-keeps-its-icon.md).**
 - **The shortcuts overlay's first row squeezes on a phone.** At 390 px, "Open the power menu" wraps to one word per
   line beside its three key badges, which run past the box (`ShortcutsOverlay.tsx`, `ShortcutList`). A row whose keys
   don't fit could put them under the description.

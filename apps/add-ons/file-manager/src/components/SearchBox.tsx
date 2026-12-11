@@ -2,6 +2,7 @@ import { Search, X, FileSearch, Loader2 } from "lucide-react";
 import { cn } from "@imbatranim/ui";
 import { Toggle, Tooltip } from "@imbatranim/ui";
 import { scopeLabel } from "../lib/searchPresentation";
+import { TOUCH_ONLY, useMedia } from "../hooks/useMedia";
 
 type SearchBoxProps = {
   value: string;
@@ -30,6 +31,7 @@ export function SearchBox({
   searching,
   inputRef,
 }: SearchBoxProps) {
+  const touch = useMedia(TOUCH_ONLY);
   const scope = scopeLabel(rootLabel, path);
   return (
     <div className="flex items-center gap-1">
@@ -76,6 +78,7 @@ export function SearchBox({
           className={cn(
             "focus-visible:ring-primary font-content text-on-surface text-control w-44 bg-transparent py-0.5 outline-none focus-visible:ring-2 focus-visible:ring-inset",
             "placeholder:text-on-surface-variant",
+            touch && "min-h-target",
             "[&::-webkit-search-cancel-button]:hidden",
           )}
         />
@@ -103,7 +106,8 @@ export function SearchBox({
           pressed={contentMode}
           onPressedChange={onToggleContentMode}
           className={cn(
-            "focus-visible:ring-primary rounded-control flex h-[22px] w-[22px] shrink-0 items-center justify-center border focus-visible:ring-2 focus-visible:ring-inset",
+            "focus-visible:ring-primary rounded-control flex shrink-0 items-center justify-center border focus-visible:ring-2 focus-visible:ring-inset",
+            touch ? "size-target" : "h-[22px] w-[22px]",
             contentMode
               ? "border-primary bg-primary-container text-on-primary-container"
               : "border-outline-variant text-on-surface-variant hover:text-on-surface",

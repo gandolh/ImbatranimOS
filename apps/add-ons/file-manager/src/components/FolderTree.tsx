@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ChevronRight, Folder, FolderOpen, HardDrive } from "lucide-react";
 import { cn } from "@imbatranim/ui";
 import { useDirectoryQuery } from "../queries/filesQueries";
@@ -97,10 +97,18 @@ function TreeNode({ root, entry, depth, currentPath, onNavigate, roomy }: TreeNo
   const isActive = currentPath === entry.path;
   const onActivePath = currentPath === entry.path || currentPath.startsWith(entry.path + "/");
   const open = expanded || onActivePath;
+  const rowRef = useRef<HTMLDivElement>(null);
+
+  // In the phone's Places sheet the open folder's row scrolls into view when it appears (instant, so reduced motion holds).
+  useEffect(() => {
+    if (roomy && isActive) rowRef.current?.scrollIntoView({ block: "nearest" });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   return (
     <div>
       <div
+        ref={rowRef}
         className={cn(
           "rounded-item flex items-center gap-0.5",
           isActive ? "bg-primary-container text-on-primary-container" : "text-on-surface hover:bg-surface-container",

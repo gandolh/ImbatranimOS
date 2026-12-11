@@ -6966,3 +6966,9 @@ See [briefs/done/158-the-shortcuts-overlay-row-and-the-touch-tablet-file-dialog.
 crumbs, search and its toggle are 44 px on touch; the Places sheet scrolls the open folder into view. New e2e failed
 first. Owner steps: push imbatranim-apps to afd1bcc, kit:sync from d14d7f5e if not done, then `server`.
 See [briefs/done/159-files-on-a-phone-keeps-crumbs-whole-and-touch-sized.md](briefs/done/159-files-on-a-phone-keeps-crumbs-whole-and-touch-sized.md).
+
+## [2026-12-11] brief 160 | The kit's form controls take the 44 px touch floor
+1.588.0, local commit, ready for deploy. `Input`, the `Select` trigger and Settings' Mode and Accent cards are 44 px on
+touch, and `Checkbox` has a 44x44 hit area around a 20 px box; mouse sizes unchanged. Four new tests failed first. Owner
+steps: push imbatranim-apps to afd1bcc, `kit:sync` to `37d1bbeb`, then `server`. See
+[briefs/done/160-the-kits-form-controls-take-the-touch-floor.md](briefs/done/160-the-kits-form-controls-take-the-touch-floor.md).

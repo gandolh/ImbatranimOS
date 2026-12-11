@@ -37,7 +37,7 @@ them into briefs, or fold them into a later brief that already touches the same 
 - **The kit's form controls stay under 44 px on touch** (brief 142 covered Button, Toggle and Tab): `Input` 23-29 px,
   `Select` triggers 32 px, `Checkbox` 13 px, Settings' radio cards 40 px. The controller ruled on 2026-12-09 that they
   take the same touch floor, through the same inline query in `packages/ui`.
-  Promoted to [brief 160](../briefs/todo/160-the-kits-form-controls-take-the-touch-floor.md).
+  Built as [brief 160](../briefs/done/160-the-kits-form-controls-take-the-touch-floor.md).
 - **Hand-rolled controls still small on touch** (seen by brief 142's builder): Calendar's Month, Week and Agenda
   (`Calendar.tsx`, 23 px), System Monitor's tabs (25 px) and its filter (`ProcessTable.tsx`, 16 px), the Code Editor's
   File, Edit and View (`MenuButton.tsx`, 25 px), Notepad's "start a new file" link (18 px), Snipping Tool's rows

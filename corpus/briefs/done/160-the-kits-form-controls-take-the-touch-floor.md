@@ -53,3 +53,22 @@ All settled, none open. The controller's calls (2026-12-09 ruling, 2026-12-11 sc
 - imbatranim-apps must be pushed to afd1bcc first (main pins it), then in imbatranim-apps `npm run kit:sync --
   <the imbatranimOS checkout> <this brief's code commit>` (it covers brief 157's d14d7f5e too), then
   `node cli.ts imbatranim-os server` from vps-deploy.
+
+## Outcome (2026-12-11, 1.587.0 to 1.588.0, ready for deploy)
+
+On a touch-only screen, spelled with brief 142's inline query, the kit's `Input` and `Select` trigger are at least 44 px
+tall, the `Checkbox` draws a 20 px box inside an invisible 44x44 hit area (a centred pseudo-element, so the layout does
+not move) and Settings' Mode and Accent cards are at least 44 px tall. Mouse sizes are unchanged. No prop changed, so
+`SHARED_KIT_VERSION` stays 1; imbatranim-apps syncs the kit to `37d1bbeb`.
+
+Four new tests (Input, Select, Checkbox, Settings' cards) failed on the old code and pass. Measured in the dev container
+in Apricot dark: at 390x844 `Input` 31.8 to 44, `Select` 31.8 to 44, `Checkbox` box 13 to 20 with a 44x44 hit area; the
+cards are 48 px under 600 px already, and at 768x1024 they went 40 to 44. At 1280x800 Settings is as before (cards 40,
+`Select` 27.8). Shots, read: `os-briefs-2026-12-08/kit-forms/` (`before`, `before768` and `after`, `after768`, `after2`
+at 390x844 and 768x1024; `after1280` desktop; `after2` is final for the checkbox).
+
+Not touched: Settings' "Find a file type" field (26.5 px on touch) is hand-rolled, so it stays under the todo's
+hand-rolled controls item.
+
+Owner steps: push imbatranim-apps to afd1bcc (main pins it); in imbatranim-apps `npm run kit:sync -- <the imbatranimOS
+checkout> 37d1bbeb` (covers brief 157's d14d7f5e); `node cli.ts imbatranim-os server` from vps-deploy.

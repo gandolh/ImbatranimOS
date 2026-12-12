@@ -22,7 +22,7 @@ In the running server: `multer` (uploads), `ws` (the browser, the marketplace ap
 |---|---|---|
 | root | 75 (2 critical, 25 high, 47 moderate, 1 low) | 2 |
 
-The After column was tested on a copy of each lockfile only. No install, test or image build has run with the new versions yet; that is this brief's job.
+The After column was tested on a copy of each lockfile. On 2026-12-12 that lockfile also went through an install, the typecheck, the tests and a build in a container on Node 26.15.0; Brief 171 has the result. No lint, no image build and no run on Node 24 yet; that is this brief's job.
 
 | Package | Now | To | Where | Why |
 |---|---|---|---|---|
@@ -71,6 +71,7 @@ All settled. None is open.
 - **The `glob` override reaches every tool in the repo**, Jest included. If a tool breaks on it, take the override out, record those findings as accepted (dev tools only), and go on.
 - **`cgmath` stays.** It is unmaintained, with no known fault, and `smithay` 0.7.0, still the newest, needs it.
 - **The Alpine, Rust and ISO bases stay:** all three are in support.
+- **Node 26 comes next, in Brief 171.** 24.24.0 is the safe stop on the way, and the fallback. Built in one run, the two need one image build, after Brief 171.
 - **If one new version breaks something a small change can't fix, leave that one at its old version**, finish the rest, and say so in the outcome and in a todo. Nothing here is worth a rewrite.
 - **Never `npm audit fix --force`.** What it offers here are downgrades.
 

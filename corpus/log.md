@@ -7022,3 +7022,7 @@ ca67db40. The Code Editor hands text files to Notepad, Calendar opens on Agenda,
 ## [2026-12-11] done | Brief 166: the touch shell
 
 f148281a. A phone shows one toast at a time; on any touch-only screen the four workspace pips fold into one button and windows open maximised, with Restore kept from 600 px up. See [the brief](briefs/done/166-the-touch-shell-one-toast-one-workspace-button-windows-maximised.md).
+
+## [2026-12-12] maintenance | The small-screen leftovers of briefs 143 to 153 close
+
+Their last open item, the task strip on a phone, became brief 168 the same day, so the todo is promoted.

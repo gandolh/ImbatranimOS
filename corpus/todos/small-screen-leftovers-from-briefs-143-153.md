@@ -1,11 +1,13 @@
 ---
 title: Small-screen leftovers the builder of briefs 143 to 153 saw and left alone
 created: 2026-12-10
-status: open
+status: promoted
 tags: [phone, touch, ui]
 ---
 
 # Small-screen leftovers the builder of briefs 143 to 153 saw and left alone
+
+**Promoted.** The last open item, the task strip, is [brief 168](../briefs/todo/168-the-windows-sheet-on-a-phone.md), filed 2026-12-12; a touch tablet got its room back in brief 166.
 
 Each was outside its brief's scope, or needs a call the brief did not give, so each was noted and left alone. Sort them
 into briefs, or fold them into a later brief that already touches the same file.

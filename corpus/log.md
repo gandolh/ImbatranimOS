@@ -7026,3 +7026,7 @@ f148281a. A phone shows one toast at a time; on any touch-only screen the four w
 ## [2026-12-12] maintenance | The small-screen leftovers of briefs 143 to 153 close
 
 Their last open item, the task strip on a phone, became brief 168 the same day, so the todo is promoted.
+
+## [2026-12-12] todo | Briefs 169 and 170 filed: the dependency audit
+
+The owner asked for an audit of every dependency, not only npm's, with upgrades where there is a known fault, the end of support or a fix we need. [169](briefs/todo/169-security-updates-uploads-live-connections-node-24-24-0-and-the-wayland-host.md): security updates: uploads, live connections, Node 24.24.0 and the Wayland host. [170](briefs/todo/170-the-linux-apps-move-to-nixos-26-11-before-26-05-ends.md): the Linux apps move to NixOS 26.11 before 26.05 ends. Nothing was installed or changed here.

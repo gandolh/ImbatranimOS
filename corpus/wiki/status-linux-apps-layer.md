@@ -1,6 +1,6 @@
 ---
-summary: The first Linux apps layer (briefs 01-06) as built, 2026-11-03 - Nix in the image with Firefox, the Wayland host, input and title bars, popups, the Linux apps pane, lifecycle and sleep - moved unchanged out of status.md to keep it under its line cap. Branch, sizes and what each brief proved. Later: 89 (2026-11-17, fixed 2026-11-19), a playing video as VP8, JPEG when the tab can't decode it.
-updated: 2026-11-23
+summary: The first Linux apps layer (briefs 01-06) as built, 2026-11-03 - Nix in the image with Firefox, the Wayland host, input and title bars, popups, the Linux apps pane, lifecycle and sleep - moved unchanged out of status.md to keep it under its line cap. Branch, sizes and what each brief proved. Later: 89 (2026-11-17, fixed 2026-11-19), a playing video as VP8, JPEG when the tab can't decode it. On 2026-12-14 (brief 170) the pin moved to NixOS 26.11.
+updated: 2026-12-14
 ---
 
 > Moved here unchanged from [status.md](status.md) on 2026-11-06.
@@ -58,3 +58,13 @@ frames on the one CPU; an encoder thread wasn't built, since one queue on one CP
 ([research-host-encoder-thread.md](research-host-encoder-thread.md)).
 Since brief 116 (2026-11-23), Settings → Linux apps → "Show stream stats" draws each frame's rectangles by
 encoding and the last second's fps, kB/s, shares and decode time over every Linux window.
+
+## Later: NixOS 26.11 (2026-12-14)
+
+Brief 170 (0f6e67ec, 1.630.0, ready for deploy) moved the pin to `nixos-26.11.2320.ff8c1669a92f` before 26.05's end of
+support on 2026-12-31: Firefox 159.0 to 162.0, GIMP 3.0.8 to 3.2.8, LibreOffice 25.8.5.2 to 26.8.3.1, Xwayland
+24.1.14 to 24.1.15. Each opened, took the keyboard, opened and saved a file and closed in the dev container; Firefox and
+Writer together use 0.5% more memory. Moving three installed apps through Settings → Updates took 8 min 24 s and
+1,488 MiB, with Nix at 754 MiB RSS and `/nix` at twice the apps' size until Free space. A new image's pin never
+rebuilds installed apps, since boot never downloads: they stay on the old release until an Update or Upgrade from
+Settings ([the brief](../briefs/done/170-the-linux-apps-move-to-nixos-26-11-before-26-05-ends.md)).

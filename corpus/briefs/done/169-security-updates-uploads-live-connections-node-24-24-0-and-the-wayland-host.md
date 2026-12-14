@@ -108,3 +108,55 @@ All settled. None is open.
 - The controller's image build passes, its container answers its health check, and `node --version` in it says v24.24.0.
 - The outcome names the owner step: deploy `imbatranim-os` and its docs.
 - `bash corpus/lint.sh` is clean.
+
+## Outcome (2026-12-14)
+
+Built in 6b98c83b (house-style 1.9.0), 8970c693 (the npm updates), 69eb405e (serde_json) and 0a9b1d2d (Node
+24.24.0), versions 1.617.0 to 1.620.0. Ready for deploy.
+
+- **house-style 1.9.0**, with `eslint` 10.17.0 and `typescript-eslint` 8.75.0. The newer lint and check-base-ui's
+  rule 18 found nothing.
+- **The versions** are as the table says: `@nestjs/platform-express` 11.2.12 with `multer` 2.5.0, `ws` 8.23.2,
+  `better-sqlite3` 13.2.0 (SQLite 3.54.1), `@types/better-sqlite3` 9.6.0, `serde_json` 1.0.157. No source file
+  changed for a new version's types or lint.
+- **Install scripts:** `better-sqlite3` 13 still has a `binding.gyp`, so npm counts an implicit `node-gyp rebuild`.
+  It is denied (`"better-sqlite3": false`); the old `better-sqlite3@12.11.1` approval is gone. `npm ci` passes with
+  `strict-allow-scripts=true`, and the binding loads from `prebuilds/`.
+- **The image strip:** better-sqlite3 13 keeps its binaries as files (`prebuilds/linuxmusl-x64.node`), not folders,
+  and the `proddeps` strip deleted everything under `prebuilds/` but the `linux-x64` folders, so the image would have
+  started with no binding. The keep list names that file now, in `infrastructure/Dockerfile` and in
+  `iso/scripts/build-payload.sh`, which strips the same way (a file this brief didn't list).
+- **`npm audit` (root, the only lockfile): 75 on 2026-12-12, 66 after the house-style step, 4 at the end**, not 2.
+  The `typedoc > minimatch ^11` override is left out: typedoc 0.28.20 calls minimatch's `matchOne`, which minimatch
+  11 made private, so the API reference build would fail. `minimatch` and `typedoc` (moderate) stay beside `dompurify`
+  and `monaco-editor`; all four are accepted in [decisions-house-style.md](../../wiki/decisions-house-style.md), and
+  [the typedoc todo](../../todos/typedoc-keeps-minimatch-10.md) has the way out. The `glob` override held: Jest, the
+  Nest build, knip and the docs build all ran on glob 14.
+- **Node 24.24.0** in the Dockerfile's four stages, `.nvmrc`, `docs/getting-started.md` and `iso/README.md`. The three
+  wiki pages that name 24.22.1 (`research-mise-vs-nix.md`, `research-deploy-infrastructure.md`,
+  `research-performance-sweep-4.md`) are dated research and keep it. No page says bookworm.
+
+**The walk, in the dev container** (Node 24.22.1, the tree synced at 8970c693, the new Wayland host copied in):
+
+- Uploads: a 200 MB file was refused with 413 at the 100 MiB cap (`FILES_MAX_UPLOAD_BYTES`, the same in production)
+  after 1 s, and its temp file was gone; a 90 MiB upload cut off by the client at 45 MiB left no temp file and the
+  health check answered in 17 ms; a third, 90 MiB, was stored and read back with the same sha256. The backend's RSS
+  went 131 MiB, 195 at the peak, 135 five and thirty seconds later.
+- A Linux app: the dev profile has no Nix launchers, so `foot &` in the Terminal. Its window opened on the new host,
+  took the keys (a `touch`, and a `>` typed with Shift held), closed with Close, and foot exited.
+- The Browser loaded https://example.com through its proxy (the window took the page's title).
+- A marketplace app: the Office suite installed from its descriptor, its server started on a lease, and its
+  `dwg-to-dxf` socket answered through the desktop's proxy (`not-dwg` for text, `unreadable` with the version for a
+  bad DWG), closing with 1000.
+
+**Tests in the full check** (the count Brief 171 compares with): backend 1178 in 84 suites, its e2e 226 in 20; core
+975 in 92 files; ui 161 in 24; notepad 156 in 10; repl-interpreter 148 in 12; file-manager 137 in 15; calculator 106
+in 5; image-viewer 92 in 9; calendar 87 in 5; clock 67 in 6; media-player 67 in 5; code-editor 33 in 4;
+snipping-tool 28 in 4; paint 24 in 3; sticky-notes 21 in 2; system-monitor 17 in 1; logs 14 in 2; browser 8 in 2.
+3545 in all. The Wayland host: 113 (110 unit, 3 integration).
+
+**Checks run:** `npm ci` (exit 0), `npm run check` (exit 0), the docs build (exit 0, no broken link), `npm ls`
+(exit 0), `npm audit` (4), `cargo build --release --locked` and `cargo test` in `rust:1.97-alpine` (exit 0).
+**Checks skipped:** the image build, its health check and `node --version` in it: the controller's step. Node
+24.24.0 is not installed here, so everything local ran on 24.22.1. **Owner steps:** from the vps-deploy checkout,
+`node cli.ts imbatranim-os all`, once for Briefs 169, 171 and 170 together, after the image build.

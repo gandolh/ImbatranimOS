@@ -1,6 +1,6 @@
 ---
-summary: The house style, formatted and checked (2026-11-11) — Prettier at 120 on the vendored house-style copy, one root ESLint config with the NestJS backend as a carve-out, one web tsconfig base, the check and check:fast gate, and what was rejected or left as a dated warning.
-updated: 2026-11-11
+summary: The house style, formatted and checked (2026-11-11) — Prettier at 120 on the vendored house-style copy, one root ESLint config with the NestJS backend as a carve-out, one web tsconfig base, the check and check:fast gate, and what was rejected or left as a dated warning; plus the four `npm audit` findings left open on 2026-12-14 (DOMPurify inside Monaco, typedoc's minimatch 10).
+updated: 2026-12-14
 ---
 
 # Decisions: the house style (2026-11-11)
@@ -37,3 +37,20 @@ revisit and a `log.md` entry.
   in the same change (accepted in `knip.config.js` with a note).
 - **Temporary warnings, each dated in its config:** `n/no-process-env` in the backend source (46 reads in 18 files),
   dependency-cruiser's `no-circular` (57 cycles in core and the backend).
+
+## 2026-12-14 — Four `npm audit` findings stay open
+
+Brief 169 took the root `npm audit` from 75 findings to 4. The four have no fix that is worth taking today:
+
+- **`dompurify` 3.4.15 inside `monaco-editor` 0.57.0** (one high, one low). The newest Monaco, 0.58.0, carries
+  3.4.17, which is still inside the advisories' range, so moving it would change nothing. The faults need
+  DOMPurify's `SAFE_FOR_TEMPLATES` or `IN_PLACE`, which Monaco doesn't turn on. Rejected: overriding Monaco's
+  DOMPurify to 3.5 (Monaco pins 3.4.x exactly, and a copy past its pin is one the editor was never tested with);
+  `npm audit fix --force` (it offers Monaco 0.58.0, which fixes nothing).
+- **`minimatch` 10.2.6 and `typedoc` 0.28.20** (two moderate). typedoc, the newest, calls minimatch's `matchOne`,
+  which minimatch 11 made private, so the `typedoc > minimatch ^11` override would break the API reference build
+  (`mini.matchOne is not a function`, as Atrium found). typedoc
+  reads only this repo's entry points at docs-build time, and `eslint-plugin-import-x`, which shares that copy, only
+  the lint's own patterns: neither ever sees a pattern from outside. Rejected: `npm audit fix --force` (it offers
+  typedoc 0.23.25, a downgrade). The way out is in
+  [the typedoc todo](../todos/typedoc-keeps-minimatch-10.md).

@@ -7029,8 +7029,12 @@ Their last open item, the task strip on a phone, became brief 168 the same day, 
 
 ## [2026-12-12] todo | Briefs 169 and 170 filed: the dependency audit
 
-The owner asked for an audit of every dependency, not only npm's, with upgrades where there is a known fault, the end of support or a fix we need. [169](briefs/todo/169-security-updates-uploads-live-connections-node-24-24-0-and-the-wayland-host.md): security updates: uploads, live connections, Node 24.24.0 and the Wayland host. [170](briefs/todo/170-the-linux-apps-move-to-nixos-26-11-before-26-05-ends.md): the Linux apps move to NixOS 26.11 before 26.05 ends. Nothing was installed or changed here.
+The owner asked for an audit of every dependency, not only npm's, with upgrades where there is a known fault, the end of support or a fix we need. [169](briefs/done/169-security-updates-uploads-live-connections-node-24-24-0-and-the-wayland-host.md): security updates: uploads, live connections, Node 24.24.0 and the Wayland host. [170](briefs/todo/170-the-linux-apps-move-to-nixos-26-11-before-26-05-ends.md): the Linux apps move to NixOS 26.11 before 26.05 ends. Nothing was installed or changed here.
 
 ## [2026-12-12] todo | Brief 171 filed: Node 26.15.0 and npm 11.21.3
 
 The owner asked to move every repo to Node 26, and npm with it. [Brief 171](briefs/todo/171-node-26-15-0-and-npm-11-21-3-in-the-image-and-locally.md) has the files and the versions; it comes after Brief 169. npm 11.21.3 comes with Node 26, and npm 12 waits for Node 27. In a trial run in a container, 321 web tests failed over Node's own `localStorage`; the brief has the cure. The trial also found a file that an unpack can leave open, which Node 26 makes an error; the brief closes it. No code or version changed here.
+
+## [2026-12-14] done | Brief 169: security updates, uploads, live connections, Node 24.24.0 and the Wayland host
+
+6b98c83b, 8970c693, 69eb405e, 0a9b1d2d. house-style 1.9.0; `multer` 2.5.0 through `@nestjs/platform-express` 11.2.12, `ws` 8.23.2, `better-sqlite3` 13.2.0 with its install script denied, `serde_json` 1.0.157 in the Wayland host, Node 24.24.0 in the image. The image strip now keeps better-sqlite3's `linuxmusl-x64.node`. `npm audit` went from 75 to 4: typedoc 0.28.20 can't take minimatch 11, so `minimatch` and `typedoc` stay beside `dompurify` and `monaco-editor`, all four accepted in [wiki/decisions-house-style.md](wiki/decisions-house-style.md), with [a todo](todos/typedoc-keeps-minimatch-10.md) for the way out. Ready for deploy, once with Briefs 171 and 170. See [the brief](briefs/done/169-security-updates-uploads-live-connections-node-24-24-0-and-the-wayland-host.md).

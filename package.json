@@ -1,6 +1,6 @@
 {
   "name": "imbatranimos",
-  "version": "1.617.0",
+  "version": "1.618.0",
   "private": true,
   "license": "AGPL-3.0-only",
   "packageManager": "npm@11.19.1",
@@ -54,13 +54,13 @@
     "typescript-eslint": "8.75.0"
   },
   "allowScripts": {
-    "better-sqlite3@12.11.1": true,
     "node-pty@1.1.0": true,
     "@mercuryworkshop/scramjet": false,
     "@swc/core": false,
     "bufferutil": false,
     "core-js": false,
-    "unrs-resolver": false
+    "unrs-resolver": false,
+    "better-sqlite3": false
   },
   "overrides": {
     "@docusaurus/core": {
@@ -68,8 +68,14 @@
     },
     "serialize-javascript": "^7.0.5",
     "sockjs": {
-      "uuid": "^11.1.1"
+      "uuid": "^11.1.1",
+      "websocket-driver": "^0.8.3"
     },
-    "postcss-selector-parser": "^7.1.6"
+    "postcss-selector-parser": "^7.1.6",
+    "css-what": "^8.1.0",
+    "glob": "^14.0.9",
+    "@compodoc/compodoc": {
+      "i18next": "26.7.2"
+    }
   }
 }

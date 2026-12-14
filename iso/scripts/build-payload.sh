@@ -56,7 +56,7 @@ done
 find "$PROD/node_modules" -type d -name prebuilds | while read -r pb; do
 	for d in "$pb"/*; do
 		case "$(basename "$d")" in
-			linux-x64|linux-x64-musl) : ;;
+			linux-x64|linux-x64-musl|linuxmusl-x64.node) : ;;
 			*) rm -rf "$d" ;;
 		esac
 	done

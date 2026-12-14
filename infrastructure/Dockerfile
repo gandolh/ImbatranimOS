@@ -60,13 +60,11 @@ RUN --mount=type=cache,target=/root/.npm,sharing=locked npm ci --omit=dev --work
 # Strip native build intermediates now that the .node binaries are compiled:
 # object files, gyp obj.target dirs, and the C sources for node-pty +
 # better-sqlite3 (~60MB). Hoisting puts everything in /app/node_modules.
-# Each native module's build/ keeps only the binary the runtime loads:
-# better-sqlite3's prebuilt download leaves just that, but its source build
-# (prebuild-install failing, as under heavy load) also leaves the generated
-# sqlite sources, sqlite3.a, test_extension.node, .deps and makefiles, ~13MB
-# that grew the image with no change of its own. node-pty has no Linux
-# prebuilds, so it always compiles and always left its makefiles. A build/
-# without its binary fails the build here rather than at run time.
+# Each native module's build/ keeps only the binary the runtime loads.
+# better-sqlite3 (13 on) ships its binaries in prebuilds/ and has no build/
+# unless someone compiles it. node-pty has no Linux prebuilds, so it always
+# compiles and always left its makefiles. A build/ without its binary fails
+# the build here rather than at run time.
 # Also drop:
 #   - what no runtime reads, 23 of the tree's 49 MB and 4,800 of its 10,000
 #     files, the layer 57 to 30 MB (2026-11-23): type
@@ -77,8 +75,9 @@ RUN --mount=type=cache,target=/root/.npm,sharing=locked npm ci --omit=dev --work
 #   - typescript: backend's devDep leaks in via the workspace tree (~23MB) even
 #     with --omit=dev; the runtime never needs the compiler. rm -rf is a no-op
 #     when it is absent, so this is self-guarding.
-#   - foreign-arch node-pty prebuilds (win32-*, darwin-*): ~58MB of dead weight
-#     on Linux/musl. Keep only linux-x64 (the musl build lives there too). This
+#   - foreign-arch prebuilds (win32-*, darwin-*): ~58MB of dead weight
+#     on Linux/musl. Keep only node-pty's linux-x64 (the musl build lives there
+#     too) and better-sqlite3's linuxmusl-x64.node, a file, not a folder. This
 #     mirrors iso/scripts/build-payload.sh so both pipelines strip identically.
 RUN cd node_modules \
  && find . -name '*.o' -delete \
@@ -94,7 +93,7 @@ RUN cd node_modules \
  && find . -type d -name prebuilds | while read -r pb; do \
       for d in "$pb"/*; do \
         case "$(basename "$d")" in \
-          linux-x64|linux-x64-musl) : ;; \
+          linux-x64|linux-x64-musl|linuxmusl-x64.node) : ;; \
           *) rm -rf "$d" ;; \
         esac; \
       done; \
@@ -133,7 +132,7 @@ FROM ${PROD_DEPS} AS proddeps-out
 
 FROM ${RUNTIME_BASE} AS prod
 LABEL org.opencontainers.image.title="ImbatranimOS" \
-      org.opencontainers.image.version="1.617.0"
+      org.opencontainers.image.version="1.618.0"
 WORKDIR /app
 COPY --chown=imbatranim:imbatranim --from=proddeps-out /app/node_modules ./node_modules
 COPY --chown=imbatranim:imbatranim --from=proddeps-out /app/apps/backend/node_modules ./apps/backend/node_modules
@@ -156,7 +155,7 @@ ENV NODE_ENV=production \
     NOTES_DIR=/home/imbatranim/notes \
     CONFIGS_DIR=/home/imbatranim/.imbatranim/configs \
     MARKETPLACE_DIR=/app/marketplace \
-    IMAGE_VERSION=1.617.0
+    IMAGE_VERSION=1.618.0
 VOLUME /home/imbatranim
 VOLUME /nix
 EXPOSE 8080

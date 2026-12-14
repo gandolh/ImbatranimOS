@@ -865,8 +865,9 @@ export class ArchiveService {
     let created = false;
     let ok = false;
     let handle: fs.FileHandle | undefined;
+    let writer: fs.FileHandle | undefined;
     try {
-      const writer = await diskFull(() => fs.open(staged, "wx"));
+      writer = await diskFull(() => fs.open(staged, "wx"));
       const out = writer.createWriteStream();
       created = true;
       handle = await fs.open(staged, "r");
@@ -892,6 +893,7 @@ export class ArchiveService {
       };
     } finally {
       if (created) await fs.rm(staged, { force: true });
+      await writer?.close().catch(() => undefined);
       await handle?.close().catch(() => undefined);
       if (!ok && made !== undefined) await removeMade(folderAbs, made);
     }

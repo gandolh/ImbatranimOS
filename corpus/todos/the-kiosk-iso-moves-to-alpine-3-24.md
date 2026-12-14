@@ -9,8 +9,8 @@ tags: [iso, dependencies]
 
 The kiosk ISO (`iso/`) still builds on Alpine 3.22, and its notes used to call 3.22's `nodejs-current` "the Node 24
 series". Read from Alpine's index on 2026-12-12, it is Node 23.11.1, a version with no support, below the root
-`package.json` engines floor (`node >=26` since Brief 171) and behind the image's `node:26.15.0-alpine`. Its Chromium
-is 142. Alpine 3.24 has Node 26.13.1 and Chromium 158.
+`package.json` engines floor (`node >=26` since Brief 171) and behind the image's `node:26.15.0-alpine3.24`. Its
+Chromium is 142. Alpine 3.24 has Node 26.13.1 and Chromium 158.
 
 Nobody builds the ISO now, so Brief 171 corrected the notes and left the move here. It has to happen before anyone
 builds the ISO again: an ISO built on 3.22 compiles the native addons for, and boots, a Node the repo doesn't support.

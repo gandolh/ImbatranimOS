@@ -154,7 +154,7 @@ reported ~1 GB storage / ~1 GB idle RAM).
   with no LTS pulled in. On `v3.22` that package is Node 23.11.1 (read from
   Alpine's index on 2026-12-12): a version with no support, below the root
   `package.json` engines floor (`node >=26`) and behind the Docker image's
-  `node:26.15.0-alpine`. Alpine 3.24 has Node 26.13.1, and the ISO moves there
+  `node:26.15.0-alpine3.24`. Alpine 3.24 has Node 26.13.1, and the ISO moves there
   before anyone builds it again
   ([the todo](../corpus/todos/the-kiosk-iso-moves-to-alpine-3-24.md)).
 - aports pinned via `ISO_APORTS_SHA` (an exact commit, for byte-reproducible

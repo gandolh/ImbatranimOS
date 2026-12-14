@@ -5,7 +5,7 @@ ARG WAYLAND_HOST=wayland-host-bin
 ARG BUILD_DEPS=deps
 ARG PROD_DEPS=proddeps-bin
 
-FROM node:26.15.0-alpine AS manifests
+FROM node:26.15.0-alpine3.24 AS manifests
 WORKDIR /m
 COPY package.json package-lock.json ./
 COPY apps/backend/package.json ./apps/backend/
@@ -24,7 +24,7 @@ COPY --parents packages/*/package.json ./
 COPY scripts/normalise-manifests.mjs /tmp/
 RUN node /tmp/normalise-manifests.mjs /m
 
-FROM node:26.15.0-alpine AS deps
+FROM node:26.15.0-alpine3.24 AS deps
 RUN apk add --no-cache python3 make g++
 WORKDIR /app
 COPY --from=manifests /m/ ./
@@ -39,7 +39,7 @@ ARG VITE_API_URL=/api
 RUN --mount=type=cache,target=/app/.turbo/cache,sharing=locked \
     VITE_BASE=$VITE_BASE VITE_API_URL=$VITE_API_URL npx turbo build
 
-FROM rust:1.97-alpine AS wayland-host
+FROM rust:1.97-alpine3.24 AS wayland-host
 RUN apk add --no-cache musl-dev libxkbcommon-dev pkgconf cmake make libvpx-dev
 WORKDIR /src
 COPY apps/wayland-host/Cargo.toml apps/wayland-host/Cargo.lock apps/wayland-host/build.rs ./
@@ -52,7 +52,7 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry,sharing=locked \
     cargo build --release --locked \
  && mkdir -p /out && cp target/release/imbatranim-wayland-host /out/
 
-FROM node:26.15.0-alpine AS proddeps
+FROM node:26.15.0-alpine3.24 AS proddeps
 RUN apk add --no-cache python3 make g++
 WORKDIR /app
 COPY --from=manifests /m/ ./
@@ -103,7 +103,7 @@ RUN cd node_modules \
  && find . -type d -name .github -prune -exec rm -rf {} + \
  && mkdir -p /app/apps/backend/node_modules
 
-FROM node:26.15.0-alpine AS runtime-base
+FROM node:26.15.0-alpine3.24 AS runtime-base
 RUN apk add --no-cache git libxkbcommon libvpx tini dbus shared-mime-info bash \
     && rm -f /usr/libexec/dbus-daemon-launch-helper
 RUN deluser node 2>/dev/null || true; delgroup node 2>/dev/null || true; \
@@ -132,7 +132,7 @@ FROM ${PROD_DEPS} AS proddeps-out
 
 FROM ${RUNTIME_BASE} AS prod
 LABEL org.opencontainers.image.title="ImbatranimOS" \
-      org.opencontainers.image.version="1.627.0"
+      org.opencontainers.image.version="1.628.0"
 WORKDIR /app
 COPY --chown=imbatranim:imbatranim --from=proddeps-out /app/node_modules ./node_modules
 COPY --chown=imbatranim:imbatranim --from=proddeps-out /app/apps/backend/node_modules ./apps/backend/node_modules
@@ -155,7 +155,7 @@ ENV NODE_ENV=production \
     NOTES_DIR=/home/imbatranim/notes \
     CONFIGS_DIR=/home/imbatranim/.imbatranim/configs \
     MARKETPLACE_DIR=/app/marketplace \
-    IMAGE_VERSION=1.627.0
+    IMAGE_VERSION=1.628.0
 VOLUME /home/imbatranim
 VOLUME /nix
 EXPOSE 8080

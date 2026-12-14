@@ -8,9 +8,9 @@ paths:
 - Read [PROTOCOL.md](../../apps/wayland-host/PROTOCOL.md) and
   [status-linux-apps-layer.md](../../corpus/wiki/status-linux-apps-layer.md) before you change it; the calls are in
   [decisions-linux-apps.md](../../corpus/wiki/decisions-linux-apps.md) and the two pages after it.
-- **Build and test in the builder image**, the Dockerfile's `wayland-host` stage (`rust:1.97-alpine`, musl), not a
+- **Build and test in the builder image**, the Dockerfile's `wayland-host` stage (`rust:1.97-alpine3.24`, musl), not a
   laptop's toolchain: from the repo root,
-  `docker run --rm -v "$PWD/apps/wayland-host:/src" -w /src -e RUSTFLAGS="-C target-feature=-crt-static" rust:1.97-alpine sh -c 'apk add --no-cache musl-dev libxkbcommon-dev pkgconf cmake make libvpx-dev && cargo test --locked'`.
+  `docker run --rm -v "$PWD/apps/wayland-host:/src" -w /src -e RUSTFLAGS="-C target-feature=-crt-static" rust:1.97-alpine3.24 sh -c 'apk add --no-cache musl-dev libxkbcommon-dev pkgconf cmake make libvpx-dev && cargo test --locked'`.
   One test file: `cargo test --locked --test <name>`; the end-to-end tests in `tests/` drive the built binary with
   a hand-written Wayland client. `npm run check` doesn't touch the host.
 - **The dev container is `infrastructure-dev-1`**, reused, never a second one: a change under `apps/wayland-host`

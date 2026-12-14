@@ -89,3 +89,64 @@ All settled. None is open.
 - `grep -rn 'Node 24 series' iso` finds nothing, and the ISO todo exists.
 - The outcome names the owner step: deploy `imbatranim-os`, once for this and Brief 169 together.
 - `bash corpus/lint.sh` is clean.
+
+## Outcome (2026-12-14)
+
+Built in afa66479 (`extractLone`), 6c484b58 (the Vitest flag), 44b5b684 (the versions), b3cf24bf (the ISO todo),
+fdf9da84 (the ISO notes), a93cedf2 (the docs) and a1cc20b4 (the Alpine 3.24 pin), versions 1.622.0 to 1.628.0. Ready
+for deploy.
+
+- **The versions** are as the table says, with one change to the image's tag: `.nvmrc` 26.15.0; the Dockerfile's
+  four Node stages `node:26.15.0-alpine3.24`, not `node:26.15.0-alpine`; `engines` `node >=26` and `npm >=11.21.3`;
+  `packageManager` `npm@11.21.3`; `@types/node` 26.6.12 in the backend and the desktop. npm nests that copy in both
+  workspaces and keeps 24.13.3 at the top for the packages that pull it in themselves. `nvm exec` at the root runs
+  Node 26.15.0 with npm 11.21.3. No source file changed for Node 26 or its types.
+- **The pin, found at the dev image build:** `node:26.15.0-alpine` is Alpine 3.25, where `apk add nix` fails:
+  nix 2.31.5-r3 needs `liblowdown.so.4`, and 3.25's lowdown 3.2.1 provides no such soname. The image stays on Alpine
+  3.24, as before. The Wayland host links libvpx and libxkbcommon dynamically, so its build stage takes
+  `rust:1.97-alpine3.24` too, and `.claude/rules/wayland-host.md` tests in the same image. `iso/README.md` and the ISO
+  todo name the pinned tag.
+- **`localStorage`:** `--no-experimental-webstorage` in `apps/core/vitest.config.ts` and
+  `apps/add-ons/repl-interpreter/vitest.config.ts`. Notepad's, the Code Editor's and Files' tests print Node's
+  warning about it and pass, so they don't get the flag.
+- **`extractLone`** declares `writer` beside `handle` and closes it in the same `finally`. No test changed. The
+  failure it fixes was seen in the 2026-12-12 trial; this run didn't run the spec without the fix.
+- **The ISO** notes say 3.22's `nodejs-current` is Node 23.11.1, with no support and below the engines floor;
+  [the todo](../../todos/the-kiosk-iso-moves-to-alpine-3-24.md) moves the ISO to Alpine 3.24 before its next build.
+  `grep -rn 'Node 24 series' iso` finds nothing.
+- **The docs:** `docs/getting-started.md` names Node 26.15.0 and npm 11.21.3; `docs/images/shots.md` points to
+  `.nvmrc` instead of a version. The wiki pages that name Node 24 are dated measurements and keep it.
+- **bufferutil:** on Node 26, `ws` 8.23.2 masks frames with Node's own `http.websocketMask` and
+  `websocketUnmask` and never loads `bufferutil`. The walk shows the live connections hold; it doesn't exercise that
+  package, which stays as `@mercuryworkshop/wisp-js` declares it.
+
+**The check, in the rebuilt dev container** (Node 26.15.0, npm 11.21.3, Alpine 3.24.4; the tree synced at a1cc20b4):
+`npm run check` exit 0. The dev image can't run the gate as built, so the run had four adjustments, all inside the
+container and none in the repo:
+
+- the dev service's variables (`PORT`, `BROWSER_PROXY_PORT`, the data paths) unset and a scratch `HOME`: with them,
+  the e2e app took port 3002 from the running dev server;
+- `xz` and GNU `tar` from Alpine's packages in a scratch folder at the front of `PATH`: four specs make their
+  fixtures with `xz -c` and `tar -P`, which BusyBox lacks;
+- a scratch git repository in `/app` for dependency-cruiser's `--cache`;
+- a writable `node_modules/.cache` and `node_modules/.tmp` in `apps/core`.
+
+The tests, the same count as Brief 169: backend 1178 in 84 suites, its e2e 226 in 20; core 975 in 92 files; ui 161
+in 24; notepad 156 in 10; repl-interpreter 148 in 12; file-manager 137 in 15; calculator 106 in 5; image-viewer 92 in
+9; calendar 87 in 5; clock 67 in 6; media-player 67 in 5; code-editor 33 in 4; snipping-tool 28 in 4; paint 24 in 3;
+sticky-notes 21 in 2; system-monitor 17 in 1; logs 14 in 2; browser 8 in 2. 3545 in all. No `Closing file
+descriptor` and no `FileHandle` line in any of the runs' output. In the container, node-pty, better-sqlite3 (SQLite
+3.54.1, from `prebuilds/`) and bufferutil load.
+
+**The walk, in the same container:** a Terminal opened and a typed `touch` made the file as `imbatranim`; a 76-character
+command pasted in one piece ran and its output came back; a loop printed a line every 5 s for 65 s. The desktop's three
+sockets (Vite's, `/api/wayland`, `/api/pty`) stayed open the whole minute with no reconnect, and the backend logged no
+error.
+
+**`npm audit`:** 4, the four Brief 169 accepted.
+
+**Checks run:** `npm install --ignore-scripts` and `npm ci` on Node 26.15.0 (exit 0), `check:fast` after each step
+(exit 0), `npm run check` in the dev container (exit 0), the walk, `npm audit` (4), `bash corpus/lint.sh` (exit 0).
+**Checks skipped:** the production image build, its health check, `node --version` in it and the better-sqlite3
+`linuxmusl-x64.node` check: the controller's step. **Owner steps:** from the vps-deploy checkout,
+`node cli.ts imbatranim-os all`, once for Briefs 169, 171 and 170 together, after the image build.

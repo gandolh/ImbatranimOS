@@ -148,12 +148,15 @@ reported ~1 GB storage / ~1 GB idle RAM).
 - `nob.h` vendored at **v3.10.0** (commit `c54fde9`).
 - Toolbox base **`alpine:3.22`**; runtime packages from the `v3.22` main +
   community repos.
-- **Node 24**: both the build toolbox and the shipped appliance use
-  `nodejs-current` (the Node 24 series on `v3.22`, from the community repo), not
-  Alpine's main `nodejs` (22.x). This matches the Docker image's
-  `node:24.24.0-alpine` and the root `package.json` engines floor
-  (`node >=24.14.1`); `nodejs-current` `provides` `nodejs`, so `npm` resolves
-  against it with no LTS pulled in.
+- **Node**: both the build toolbox and the shipped appliance use
+  `nodejs-current` from the `v3.22` community repo, not Alpine's main `nodejs`
+  (22.x); `nodejs-current` `provides` `nodejs`, so `npm` resolves against it
+  with no LTS pulled in. On `v3.22` that package is Node 23.11.1 (read from
+  Alpine's index on 2026-12-12): a version with no support, below the root
+  `package.json` engines floor (`node >=26`) and behind the Docker image's
+  `node:26.15.0-alpine`. Alpine 3.24 has Node 26.13.1, and the ISO moves there
+  before anyone builds it again
+  ([the todo](../corpus/todos/the-kiosk-iso-moves-to-alpine-3-24.md)).
 - aports pinned via `ISO_APORTS_SHA` (an exact commit, for byte-reproducible
   builds) with `ISO_APORTS_REF` (default branch `3.22-stable`) as the moving
   fallback. Each build writes `out/imbatranimos-<version>.manifest.txt`

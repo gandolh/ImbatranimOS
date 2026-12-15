@@ -7,12 +7,12 @@ tags: [phone, touch, ui]
 
 # Small-screen leftovers the builder of briefs 143 to 153 saw and left alone
 
-**Promoted.** The last open item, the task strip, is [brief 168](../briefs/todo/168-the-windows-sheet-on-a-phone.md), filed 2026-12-12; a touch tablet got its room back in brief 166.
+**Promoted.** The last open item, the task strip, is [brief 168](../briefs/done/168-the-windows-sheet-on-a-phone.md), filed 2026-12-12; a touch tablet got its room back in brief 166.
 
 Each was outside its brief's scope, or needs a call the brief did not give, so each was noted and left alone. Sort them
 into briefs, or fold them into a later brief that already touches the same file.
 
-- **The task strip is narrower than one task at 360 and 768** (brief 145). With four windows the strip is 35 px at
+- **Promoted to [brief 168](../briefs/done/168-the-windows-sheet-on-a-phone.md).** **The task strip is narrower than one task at 360 and 768** (brief 145). With four windows the strip is 35 px at
   360x640 (a phone task is 48 px) and 36 to 43 px at 768x1024 (a tablet task is 81 to 110 px, its title shown), so the
   focused task is centred but never whole. On the touch tablet the four 44 px workspace pips (brief 141) and the tray's
   CPU and memory figures take the room. The owner's call 1 in

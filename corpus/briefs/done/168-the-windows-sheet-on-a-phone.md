@@ -71,3 +71,14 @@ All settled, none open.
 ## Owner steps
 
 - Deploy imbatranim-os, then on the Android phone open three apps, switch between them from the sheet and close one.
+
+## Outcome (2026-12-15)
+
+Built in 437216ee and 7ce674c4 (1.645.0, 1.646.0); ready for deploy with `node cli.ts imbatranim-os server`, together with 172, 174 and 175.
+
+- `WindowsButton.tsx` (the count, the attention marker, the layer the sheet rises in) and `WindowsSheet.tsx` beside `Taskbar.tsx`; `taskWords.ts` holds the progress words the task button's label and the sheet's rows share. `Taskbar.tsx` swaps the strip for the button when `useTouchOnly()` and the `PHONE` media query both hold.
+- The count and the list cover the active workspace, as the strip did. A row shows "minimised" and the progress in words, not the bar.
+- A window that asks before it closes (Terminal with a command running) puts its question in the window, under the sheet's backdrop; closing it from the sheet now closes the sheet (`pendingCloses`), so the question can be answered. Seen in a 390x844 touch walk, visible and minimised, before and after.
+- Tests: core 975 to 986 (button 3, sheet 6, taskbar gating 2), 3548 to 3559 in all; `e2e/windowsSheet.spec.ts` (390 touch: no strip, 3 then switch then close then 2; 768 touch and 390 mouse: strip, no button). `taskbarWidth.spec.ts` now measures the windows button instead of a task button.
+- Dev container gate: exit 0; host `npm run lint` exit 0 (the container still has minimatch 10). Screenshots at 390x844 light and dark, 768x1024 and 1280x800 were read and kept in the run's scratch folder, not in git.
+- Gone on a phone: the task long-press menu (move to workspace, maximise); the Windows sheet has no menu yet.

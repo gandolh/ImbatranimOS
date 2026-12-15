@@ -7074,3 +7074,7 @@ Promoted from the todo of 2026-12-14. typedoc 0.28.20 run on minimatch 11.0.13 a
 ## [2026-12-15] done | Brief 175: the docs site drops TypeDoc
 
 typedoc, `ref:core` and `typedoc.json` are gone, and the docs pages and README name Compodoc alone; the generated core reference at `/reference/core/` no longer exists. `npm update minimatch` moved `eslint-plugin-import-x` to minimatch 11 on its own (no override), and `npm audit` lists only DOMPurify inside Monaco. Built in ca76e446 (1.640.0). One shared gate for 172, 174 and 175 passed in the dev container: 3548 tests, against 3545 (172's three). vps-deploy's stack description still says TypeDoc: the controller edits it. Ready for deploy with `node cli.ts imbatranim-os server`. See [the brief](briefs/done/175-the-docs-site-drops-typedoc.md).
+
+## [2026-12-15] done | Brief 168: the windows sheet on a phone
+
+On a phone (touch-only and under 600 px) a windows button with the open-window count replaces the task strip and opens a bottom sheet listing the windows, most recently focused first: a tap focuses (restoring if minimised), the 44 px close goes through the window's own close path, and a window that asks before closing closes the sheet so its question shows. A touch tablet and a narrow mouse window keep the strip. Built in 437216ee and 7ce674c4 (1.645.0, 1.646.0); core tests 975 to 986, 3548 to 3559 in all. Ready for deploy with `node cli.ts imbatranim-os server`, together with 172, 174 and 175. See [the brief](briefs/done/168-the-windows-sheet-on-a-phone.md).

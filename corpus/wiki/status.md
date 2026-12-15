@@ -20,6 +20,8 @@ restarted at 01 on 2026-11-02 (see [log.md](../log.md), "Briefs reset").
 - **Touch screens** (2026-12-11, briefs 166 and 167, 1.609.0, ready for deploy). A phone shows one toast at a time; a
   touch-only screen of any width has the one workspace button and opens windows maximised. On a phone the Code Editor
   hands files of 1 MiB or less to Notepad and Calendar opens on Agenda; folder icons reach 4.8:1 in all four looks.
+  On a phone a windows button with the open-window count replaces the task strip and opens the windows sheet
+  ([brief 168](../briefs/done/168-the-windows-sheet-on-a-phone.md), 2026-12-15, 1.646.0, ready for deploy).
 - **Identity** (2026-10-07). One sign-in, the machine's own, everywhere: a
   single owner claims the machine on first visit, gated by `SETUP_TOKEN` where
   it is set (the deploy requires one); scrypt hashes, an `imb_session` cookie

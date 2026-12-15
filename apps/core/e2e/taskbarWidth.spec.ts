@@ -16,7 +16,7 @@ test("the taskbar buttons are 48 px wide on a phone and 44 px at 380 px and unde
   const buttons = [
     taskbar.getByRole("button", { name: "Start", exact: true }),
     taskbar.getByRole("button", { name: "Search", exact: true }),
-    taskbar.locator("[data-task-id]").first(),
+    taskbar.getByRole("button", { name: /^Windows, \d+ open/ }),
     taskbar.getByRole("button", { name: /^Notifications/ }),
     taskbar.getByRole("button", { name: /^Workspace \d of \d/ }),
   ];

@@ -167,7 +167,12 @@ describe("a task button's progress and request for attention", () => {
 describe("Taskbar while the phone's keyboard is up", () => {
   it("hides itself, and shows again once the field loses focus", async () => {
     const touchOnly = window.matchMedia;
-    window.matchMedia = ((query: string) => ({ matches: true, media: query })) as unknown as typeof window.matchMedia;
+    window.matchMedia = ((query: string) => ({
+      matches: true,
+      media: query,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    })) as unknown as typeof window.matchMedia;
     const height = window.innerHeight;
     const stop = startKeyboardWatch();
     const field = document.createElement("input");
@@ -273,5 +278,42 @@ describe("the task strip keeps the focused task in view", () => {
     expect(strip?.className).toContain(
       "[mask-image:linear-gradient(to_right,black_max(calc(100%-16px),85%),transparent)]",
     );
+  });
+});
+
+describe("the task strip and the windows button", () => {
+  const stripOrButton = () => ({
+    strip: container.querySelector("[data-task-strip]") !== null,
+    button: container.querySelector("[data-windows-button]") !== null,
+  });
+
+  const draw = (matches: Record<string, boolean>) => {
+    act(() => root.unmount());
+    window.matchMedia = ((query: string) => ({
+      matches: matches[query] ?? false,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    })) as unknown as typeof window.matchMedia;
+    root = createRoot(container);
+    act(() => root.render(<Taskbar />));
+  };
+
+  afterEach(() => {
+    delete (window as { matchMedia?: unknown }).matchMedia;
+  });
+
+  const TOUCH = "(hover: none) and (pointer: coarse)";
+  const NARROW = "(max-width: 599px)";
+
+  it("swaps the strip for the button on a screen that is touch-only and narrow", () => {
+    draw({ [TOUCH]: true, [NARROW]: true });
+    expect(stripOrButton()).toEqual({ strip: false, button: true });
+  });
+
+  it("keeps the strip on a touch tablet and on a narrow window with a mouse", () => {
+    draw({ [TOUCH]: true });
+    expect(stripOrButton()).toEqual({ strip: true, button: false });
+    draw({ [NARROW]: true });
+    expect(stripOrButton()).toEqual({ strip: true, button: false });
   });
 });

@@ -73,7 +73,7 @@ Built in f247e16d (1.638.0). Ready for deploy.
 - **The pane**, in the dev container on the kept Nix volume (NixOS 26.11 apps): Settings, Linux apps, Installed shows
   firefox 162.0, gimp 3.2.8 and libreoffice 26.8.3.1 (a headless Chromium, read from the screenshot and the rows'
   text; `/api/linux-apps/installed` returns the same).
-- **The gate** ran once for 172, 174 and 175, after the last code commit (e76d0603), in the dev container: see Brief
+- **The gate** ran once for 172, 174 and 175, after the last code commit (ca76e446), in the dev container: see Brief
   175's outcome for the counts. Exit 0.
 - **Owner step:** from the vps-deploy checkout, `node cli.ts imbatranim-os server`, once for 172, 174 and 175 together
   (and 173 when it lands), after the image build.

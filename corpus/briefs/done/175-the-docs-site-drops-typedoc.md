@@ -87,7 +87,7 @@ All settled. None is open.
 
 ## Outcome (2026-12-15)
 
-Built in e76d0603 (1.640.0). Ready for deploy.
+Built in ca76e446 (1.640.0). Ready for deploy.
 
 - **typedoc out:** `npm uninstall typedoc --workspace apps/docs` (typedoc and its shiki, markdown-it and linkify
   dependencies leave the lockfile; nothing else vanished), `ref:core` and `typedoc.json` deleted, `ref` runs

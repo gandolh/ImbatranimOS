@@ -84,3 +84,38 @@ All settled. None is open.
 - The outcome names the owner step: `node cli.ts imbatranim-os server` (the image carries the docs), and vps-deploy's
   stack description line.
 - `bash corpus/lint.sh` is clean.
+
+## Outcome (2026-12-15)
+
+Built in e76d0603 (1.640.0). Ready for deploy.
+
+- **typedoc out:** `npm uninstall typedoc --workspace apps/docs` (typedoc and its shiki, markdown-it and linkify
+  dependencies leave the lockfile; nothing else vanished), `ref:core` and `typedoc.json` deleted, `ref` runs
+  `ref:backend` alone, the sidebar link, the reference page's card, description and "Kept honest" sentence, the
+  patterns and stack pages, the landing card and the docs README name Compodoc alone. `turbo.json` listed
+  `typedoc.json` as a docs-task input; that entry went too.
+- **minimatch:** after the uninstall, `npm update minimatch` moved `eslint-plugin-import-x` to 11.0.13 by itself, so
+  no override was needed and the root `package.json` has none. `npm ls minimatch` shows 3.1.5 (jest's side) and
+  11.0.13, no 10.x. `npm audit`: 2 (dompurify, monaco-editor). The lint, the one thing that loads that copy, ran on the
+  host against the new tree: exit 0.
+- **The docs build** (`npm run docs --workspace apps/docs`, on the host): exit 0; `dist/reference/backend/` exists and
+  `dist/reference/core/` doesn't. A first build still had a core reference: it came from ignored leftovers
+  (`static/reference/core/`, `dist/`) of earlier builds, not from the code. They were deleted and the build rerun.
+- **The grep** (step 3) finds only history: this brief and its todo, `index.md`'s summary line of the house-style page
+  (generated), and the decision page's dated entry.
+- **Corpus:** `decisions-house-style.md` says typedoc was dropped on 2026-12-15 and the summary says two findings;
+  `status.md`'s dependency line says 75 to 4, then 2.
+- **vps-deploy's stack description** ("Docker container + TypeDoc/Compodoc docs", `stacks/imbatranim-os.ts:18`) is
+  another repo's line and is the controller's to edit.
+
+**The shared gate** (one run for 172, 174 and 175, after this brief's commit, in the kept dev container with the
+Brief 171 adjustments): `npm run check` exit 0: typecheck, lint, format:check, check:conventions and test. Tests,
+before to after: backend 1178 to 1181 in 84 suites (Brief 172's three); backend e2e 226 in 20; core 975 in 92 files;
+ui 161 in 24; notepad 156 in 10; repl-interpreter 148 in 12; file-manager 137 in 15; calculator 106 in 5;
+image-viewer 92 in 9; calendar 87 in 5; clock 67 in 6; media-player 67 in 5; code-editor 33 in 4; snipping-tool 28 in
+4; paint 24 in 3; sticky-notes 21 in 2; system-monitor 17 in 1; logs 14 in 2; browser 8 in 2. Web 2141 in 201, 3548
+in all, against 3545. The container's own lint ran on its older node_modules (minimatch 10), hence the host lint run.
+
+- **Owner step:** from the vps-deploy checkout, `node cli.ts imbatranim-os server` (the image carries the docs), once
+  for 172, 174 and 175 together (and 173 when it lands), after the image build.
+

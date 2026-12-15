@@ -7061,7 +7061,7 @@ After the decision above, the owner chose to remove `iso/` rather than keep it a
 
 ## [2026-12-15] todo | Brief 175 filed: the docs site drops TypeDoc
 
-Promoted from the todo of 2026-12-14. typedoc 0.28.20 run on minimatch 11.0.13 against this repo's settings failed the same day (`mini.matchOne is not a function`: its own glob calls it on every subfolder), no minimatch 10.x has the fixes, and nothing more widely used replaces it. Asked, the owner chose to drop typedoc and the core reference (rejected: waiting for a typedoc release); the backend reference (Compodoc) stays. With typedoc gone, `eslint-plugin-import-x`'s minimatch moves to 11, and `npm audit` lists only DOMPurify inside Monaco. See [the brief](briefs/todo/175-the-docs-site-drops-typedoc.md).
+Promoted from the todo of 2026-12-14. typedoc 0.28.20 run on minimatch 11.0.13 against this repo's settings failed the same day (`mini.matchOne is not a function`: its own glob calls it on every subfolder), no minimatch 10.x has the fixes, and nothing more widely used replaces it. Asked, the owner chose to drop typedoc and the core reference (rejected: waiting for a typedoc release); the backend reference (Compodoc) stays. With typedoc gone, `eslint-plugin-import-x`'s minimatch moves to 11, and `npm audit` lists only DOMPurify inside Monaco. See [the brief](briefs/done/175-the-docs-site-drops-typedoc.md).
 
 ## [2026-12-15] done | Brief 172: the Linux apps pane reads every app's version
 
@@ -7070,3 +7070,7 @@ Promoted from the todo of 2026-12-14. typedoc 0.28.20 run on minimatch 11.0.13 a
 ## [2026-12-15] done | Brief 174: the kiosk ISO and its notes go
 
 `iso/` is deleted with its two ignore entries. The docs, the Dockerfile comment, four code comments, the kit's comment and the Alt+Tab shortcut note no longer name the kiosk or the server ISO, and getting-started has a short "Where it runs". The routing table and `status.md` stopped pointing at `iso/` too. Built in ab9594c9 (1.639.0); dated history keeps its words. Ready for deploy with `node cli.ts imbatranim-os server`, together with 172 and 175. See [the brief](briefs/done/174-the-kiosk-iso-and-its-notes-go.md).
+
+## [2026-12-15] done | Brief 175: the docs site drops TypeDoc
+
+typedoc, `ref:core` and `typedoc.json` are gone, and the docs pages and README name Compodoc alone; the generated core reference at `/reference/core/` no longer exists. `npm update minimatch` moved `eslint-plugin-import-x` to minimatch 11 on its own (no override), and `npm audit` lists only DOMPurify inside Monaco. Built in e76d0603 (1.640.0). One shared gate for 172, 174 and 175 passed in the dev container: 3548 tests, against 3545 (172's three). vps-deploy's stack description still says TypeDoc: the controller edits it. Ready for deploy with `node cli.ts imbatranim-os server`. See [the brief](briefs/done/175-the-docs-site-drops-typedoc.md).

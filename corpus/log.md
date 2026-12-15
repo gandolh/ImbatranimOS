@@ -7057,7 +7057,7 @@ Asked whether to move the kiosk ISO to Alpine 3.24 now, the owner answered that 
 
 ## [2026-12-15] todo | Brief 174 filed: the kiosk ISO and its notes go
 
-After the decision above, the owner chose to remove `iso/` rather than keep it as a record. [Brief 174](briefs/todo/174-the-kiosk-iso-and-its-notes-go.md) deletes the folder and its two ignore entries, rewords the docs, the Dockerfile comment, four code comments and the Alt+Tab shortcut note that name the kiosk, and adds a short "Where it runs" to the getting-started guide. Deploys with `node cli.ts imbatranim-os server`.
+After the decision above, the owner chose to remove `iso/` rather than keep it as a record. [Brief 174](briefs/done/174-the-kiosk-iso-and-its-notes-go.md) deletes the folder and its two ignore entries, rewords the docs, the Dockerfile comment, four code comments and the Alt+Tab shortcut note that name the kiosk, and adds a short "Where it runs" to the getting-started guide. Deploys with `node cli.ts imbatranim-os server`.
 
 ## [2026-12-15] todo | Brief 175 filed: the docs site drops TypeDoc
 
@@ -7066,3 +7066,7 @@ Promoted from the todo of 2026-12-14. typedoc 0.28.20 run on minimatch 11.0.13 a
 ## [2026-12-15] done | Brief 172: the Linux apps pane reads every app's version
 
 `parseProfileList` now reads every store path of a profile element, drops the hash and an output suffix and prefers the package's own path, so GIMP (`-man` first) and LibreOffice (`-wrapped`) show a version like Firefox. Built in f247e16d (1.638.0), three spec cases (backend 1178 to 1181). Settings → Linux apps in the dev container shows firefox 162.0, gimp 3.2.8, libreoffice 26.8.3.1. Ready for deploy with `node cli.ts imbatranim-os server`, together with 174 and 175. See [the brief](briefs/done/172-the-linux-apps-pane-reads-every-apps-version.md).
+
+## [2026-12-15] done | Brief 174: the kiosk ISO and its notes go
+
+`iso/` is deleted with its two ignore entries. The docs, the Dockerfile comment, four code comments, the kit's comment and the Alt+Tab shortcut note no longer name the kiosk or the server ISO, and getting-started has a short "Where it runs". The routing table and `status.md` stopped pointing at `iso/` too. Built in ab9594c9 (1.639.0); dated history keeps its words. Ready for deploy with `node cli.ts imbatranim-os server`, together with 172 and 175. See [the brief](briefs/done/174-the-kiosk-iso-and-its-notes-go.md).

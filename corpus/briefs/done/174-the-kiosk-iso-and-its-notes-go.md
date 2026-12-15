@@ -75,3 +75,23 @@ All settled. None is open.
 - The outcome names the owner step: `node cli.ts imbatranim-os server`, since the shortcut note is in the desktop. It can
   wait for the next deploy of this stack.
 - `bash corpus/lint.sh` is clean.
+
+## Outcome (2026-12-15)
+
+Built in ab9594c9 (1.639.0). Ready for deploy.
+
+- `git rm -r iso` (14 files) and every row of the table: the two ignore entries and the `.prettierignore` comment,
+  `CLAUDE.md`, the README's layout row, `docs/README.md`, `docs/getting-started.md` (the sign-in line and a new
+  "Where it runs" section), `docs/backup.md`, `infrastructure/README.md`, the Dockerfile sentence, the Alt+Tab note
+  (`AltTabSwitcher.tsx`, both lines), the four "no host shell" comments and the kit's comment (`SHARED_KIT_VERSION`
+  unchanged). No code changed.
+- **Corpus, beyond the table:** `corpus/routing.md` still listed `iso/` in its "skip" columns and had an "ISO / kiosk"
+  row (removed), and `status.md`'s dependency line said the kiosk ISO was unsupported (now: gone). Dated history
+  (`decisions-iso-era.md`, the old status and build records, past log entries) is as it was.
+- **The grep** (the Context's, without `':!iso'`) finds one line outside `corpus/`: the new "Where it runs" sentence
+  in `docs/getting-started.md`, which the brief's decisions ask to say "the kiosk and the bootable ISO are gone".
+- **Tests:** the same count as before (this brief changes no test). The shared gate's counts are in Brief 175's
+  outcome.
+- **Owner step:** from the vps-deploy checkout, `node cli.ts imbatranim-os server` (the shortcut note is in the
+  desktop), once for 172, 174 and 175 together (and 173 when it lands).
+

@@ -1,6 +1,6 @@
 ---
 title: How the reference is generated
-description: Code-derived API docs — Compodoc for the backend, TypeDoc for the core surface — regenerated on every build.
+description: Code-derived API docs — Compodoc for the backend — regenerated on every build.
 ---
 
 import { Card, CardGrid } from '@site/src/components/Cards'
@@ -13,11 +13,6 @@ import { Card, CardGrid } from '@site/src/components/Cards'
 
     [Open →](pathname:///reference/backend/)
   </Card>
-  <Card title="Core — TypeDoc">
-    Every export crossing the `@imbatranim/core` barrel. `SystemHandle` will appear here automatically.
-
-    [Open →](pathname:///reference/core/)
-  </Card>
 </CardGrid>
 
 ## Regenerate
@@ -28,7 +23,7 @@ npm run docs      # from repo root — turbo: sync corpus + generate reference +
 
 :::note[Kept honest]
 
-TypeDoc flags every undocumented `@imbatranim/core` export as a build warning (flip `treatWarningsAsErrors` in `typedoc.json` to hard-fail). Compodoc runs `--coverageTest 35`; ratchet it up as coverage climbs.
+Compodoc runs `--coverageTest 35`; ratchet it up as coverage climbs.
 
 :::
 

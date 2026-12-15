@@ -15,8 +15,6 @@ and neither is typed twice:
 - **Reference** (API shape) is **generated from the TypeScript**:
   - **Compodoc** documents `apps/backend`: NestJS modules, controllers, routes,
     the DI graph and a coverage report, in `static/reference/backend/`.
-  - **TypeDoc** documents the `@imbatranim/core` public barrel
-    (`apps/core/src/index.ts`) in `static/reference/core/`.
 
 The hand-written pages are MDX: the landing page is `src/pages/index.mdx` (no
 sidebar), and the rest are in `docs/`. Their components (`Hero`, `Card` and
@@ -32,7 +30,7 @@ the full pipeline through Turborepo:
 ```bash
 npm run sync-corpus   # corpus/ -> docs/wiki/
 npm run diagrams      # diagrams/*.json -> static/diagrams/ (archify; skipped if absent)
-npm run ref           # TypeDoc (core) + Compodoc (backend) -> static/reference/
+npm run ref           # Compodoc (backend) -> static/reference/
 npm run start         # sync + diagrams + the Docusaurus dev server
 npm run docs          # sync + diagrams + ref + docusaurus build -> dist/
 npm run typecheck     # tsc over the config and components
@@ -52,9 +50,6 @@ python3 -m http.server 4323 --directory /tmp/serve   # http://localhost:4323/imb
 
 ## Keeping the reference from rotting
 
-- **TypeDoc** runs with `validation.notDocumented`, so every undocumented public
-  export of `@imbatranim/core` prints a build **warning**. To make it a hard
-  gate, set `"treatWarningsAsErrors": true` in `typedoc.json`.
 - **Compodoc** fails the build under 35% documentation coverage
   (`ref:backend:gate`). Compodoc exits as soon as a coverage test passes, before
   it writes any HTML, so the gate is its own run and `ref:backend` generates the

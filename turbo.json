@@ -26,7 +26,6 @@
         "scripts/**",
         "docusaurus.config.ts",
         "sidebars.ts",
-        "typedoc.json",
         "../core/src/**",
         "../backend/src/**",
         "../../corpus/**"

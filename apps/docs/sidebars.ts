@@ -63,7 +63,6 @@ const sidebars: SidebarsConfig = {
       items: [
         { type: "doc", id: "reference", label: "How the reference is generated" },
         { type: "link", label: "Backend (Compodoc) ↗", href: "pathname:///reference/backend/" },
-        { type: "link", label: "Core surface (TypeDoc) ↗", href: "pathname:///reference/core/" },
       ],
     },
   ],

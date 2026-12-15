@@ -1,11 +1,13 @@
 ---
 title: Updates rebuilds the apps a newer image pin left behind
 created: 2026-12-14
-status: open
+status: promoted
 tags: [linux-apps, nix, updates]
 ---
 
 # Updates rebuilds the apps a newer image pin left behind
+
+Promoted 2026-12-15 to [brief 173](../briefs/todo/173-updates-rebuilds-the-apps-a-newer-image-pin-left-behind.md).
 
 Brief 170 moved the image's nixpkgs pin from NixOS 26.05 to 26.11 and found a gap. When a new image's pin is newer
 than the one the installed apps were built from, the image's pin wins at the next start, but boot never downloads, so

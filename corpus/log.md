@@ -7058,3 +7058,7 @@ Asked whether to move the kiosk ISO to Alpine 3.24 now, the owner answered that 
 ## [2026-12-15] todo | Brief 174 filed: the kiosk ISO and its notes go
 
 After the decision above, the owner chose to remove `iso/` rather than keep it as a record. [Brief 174](briefs/todo/174-the-kiosk-iso-and-its-notes-go.md) deletes the folder and its two ignore entries, rewords the docs, the Dockerfile comment, four code comments and the Alt+Tab shortcut note that name the kiosk, and adds a short "Where it runs" to the getting-started guide. Deploys with `node cli.ts imbatranim-os all`.
+
+## [2026-12-15] todo | Brief 175 filed: the docs site drops TypeDoc
+
+Promoted from the todo of 2026-12-14. typedoc 0.28.20 run on minimatch 11.0.13 against this repo's settings failed the same day (`mini.matchOne is not a function`: its own glob calls it on every subfolder), no minimatch 10.x has the fixes, and nothing more widely used replaces it. Asked, the owner chose to drop typedoc and the core reference (rejected: waiting for a typedoc release); the backend reference (Compodoc) stays. With typedoc gone, `eslint-plugin-import-x`'s minimatch moves to 11, and `npm audit` lists only DOMPurify inside Monaco. See [the brief](briefs/todo/175-the-docs-site-drops-typedoc.md).

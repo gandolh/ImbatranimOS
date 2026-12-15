@@ -1,11 +1,13 @@
 ---
 title: typedoc keeps minimatch 10
 created: 2026-12-14
-status: open
+status: promoted
 tags: [dependencies, docs]
 ---
 
 # typedoc keeps minimatch 10
+
+Promoted 2026-12-15 to [brief 175](../briefs/todo/175-the-docs-site-drops-typedoc.md): the owner chose to drop typedoc.
 
 Brief 169 meant to lift `typedoc`'s `minimatch` to ^11.0.12 with an override, for GHSA-g3hv-75wg-m249 and
 GHSA-c859-jr93-m5j4. typedoc 0.28.20, the newest, calls `minimatch`'s `matchOne` (in its `dist/node-utils.js`), which

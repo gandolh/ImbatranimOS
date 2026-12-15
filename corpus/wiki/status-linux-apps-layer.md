@@ -67,4 +67,4 @@ support on 2026-12-31: Firefox 159.0 to 162.0, GIMP 3.0.8 to 3.2.8, LibreOffice 
 Writer together use 0.5% more memory. Moving three installed apps through Settings → Updates took 8 min 24 s and
 1,488 MiB, with Nix at 754 MiB RSS and `/nix` at twice the apps' size until Free space. A new image's pin never
 rebuilds installed apps, since boot never downloads: they stay on the old release until an Update or Upgrade from
-Settings ([the brief](../briefs/done/170-the-linux-apps-move-to-nixos-26-11-before-26-05-ends.md)).
+Settings ([the brief](../briefs/done/170-the-linux-apps-move-to-nixos-26-11-before-26-05-ends.md)). The pane reads an app's version from every store path, so GIMP and LibreOffice show one too (2026-12-15, [brief 172](../briefs/done/172-the-linux-apps-pane-reads-every-apps-version.md)).

@@ -58,3 +58,23 @@ All settled. None is open.
 - The outcome names the owner step: `node cli.ts imbatranim-os server` (the image carries the backend). It can go out
   with Brief 173.
 - `bash corpus/lint.sh` is clean.
+
+## Outcome (2026-12-15)
+
+Built in f247e16d (1.638.0). Ready for deploy.
+
+- `parseProfileList` reads every store path of an element through a small helper, `versionOfStorePaths`: it drops the
+  store hash and a known output suffix (`-man`, `-wrapped`, `-bin`, `-dev`, `-doc`, `-lib`, `-out`), takes the version
+  with `-(\d[^-]*)$`, returns the first path with no suffix (the package itself), else the first path that yields a
+  version. An element with no versioned path still shows none.
+- Three spec cases in `linux-apps.service.spec.ts`: GIMP (`-man` first, then the package), LibreOffice (`-wrapped`
+  alone), Firefox plus an element whose paths carry no version and one with no paths. Backend tests 1178 before, 1181
+  after.
+- **The pane**, in the dev container on the kept Nix volume (NixOS 26.11 apps): Settings, Linux apps, Installed shows
+  firefox 162.0, gimp 3.2.8 and libreoffice 26.8.3.1 (a headless Chromium, read from the screenshot and the rows'
+  text; `/api/linux-apps/installed` returns the same).
+- **The gate** ran once for 172, 174 and 175, after the last code commit (e76d0603), in the dev container: see Brief
+  175's outcome for the counts. Exit 0.
+- **Owner step:** from the vps-deploy checkout, `node cli.ts imbatranim-os server`, once for 172, 174 and 175 together
+  (and 173 when it lands), after the image build.
+

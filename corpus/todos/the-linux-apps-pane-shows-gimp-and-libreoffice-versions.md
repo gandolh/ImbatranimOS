@@ -7,7 +7,7 @@ tags: [linux-apps, nix]
 
 # The Linux apps pane shows GIMP's and LibreOffice's versions
 
-Promoted 2026-12-15 to [brief 172](../briefs/todo/172-the-linux-apps-pane-reads-every-apps-version.md).
+Promoted 2026-12-15 to [brief 172](../briefs/done/172-the-linux-apps-pane-reads-every-apps-version.md).
 
 The pane shows no version for GIMP or LibreOffice. `parseProfileList` in `linux-apps.service.ts` reads the version
 from the first store path of each profile element. For these two apps that path is an extra output or a wrapper,

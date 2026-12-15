@@ -7049,7 +7049,7 @@ afa66479, 6c484b58, 44b5b684, b3cf24bf, fdf9da84, a93cedf2, a1cc20b4. Node 26.15
 
 ## [2026-12-15] todo | Briefs 172 and 173 filed: every app's version, and a rebuild after a newer image pin
 
-Promoted from the two todos of Brief 170's walk. [Brief 172](briefs/todo/172-the-linux-apps-pane-reads-every-apps-version.md) reads the version from every store path of a profile element, so GIMP and LibreOffice show theirs. [Brief 173](briefs/todo/173-updates-rebuilds-the-apps-a-newer-image-pin-left-behind.md) adds a Rebuild offer to Settings → Updates when the installed apps were built from an older commit than the current pin, asks for the Linux apps to be closed first, re-slots a stale Upgrade of the current release as the Update, and stops the README naming releases. Both deploy with `node cli.ts imbatranim-os server`.
+Promoted from the two todos of Brief 170's walk. [Brief 172](briefs/done/172-the-linux-apps-pane-reads-every-apps-version.md) reads the version from every store path of a profile element, so GIMP and LibreOffice show theirs. [Brief 173](briefs/todo/173-updates-rebuilds-the-apps-a-newer-image-pin-left-behind.md) adds a Rebuild offer to Settings → Updates when the installed apps were built from an older commit than the current pin, asks for the Linux apps to be closed first, re-slots a stale Upgrade of the current release as the Update, and stops the README naming releases. Both deploy with `node cli.ts imbatranim-os server`.
 
 ## [2026-12-15] decision | No ISO: imbatranimOS is a server on a host OS
 
@@ -7062,3 +7062,7 @@ After the decision above, the owner chose to remove `iso/` rather than keep it a
 ## [2026-12-15] todo | Brief 175 filed: the docs site drops TypeDoc
 
 Promoted from the todo of 2026-12-14. typedoc 0.28.20 run on minimatch 11.0.13 against this repo's settings failed the same day (`mini.matchOne is not a function`: its own glob calls it on every subfolder), no minimatch 10.x has the fixes, and nothing more widely used replaces it. Asked, the owner chose to drop typedoc and the core reference (rejected: waiting for a typedoc release); the backend reference (Compodoc) stays. With typedoc gone, `eslint-plugin-import-x`'s minimatch moves to 11, and `npm audit` lists only DOMPurify inside Monaco. See [the brief](briefs/todo/175-the-docs-site-drops-typedoc.md).
+
+## [2026-12-15] done | Brief 172: the Linux apps pane reads every app's version
+
+`parseProfileList` now reads every store path of a profile element, drops the hash and an output suffix and prefers the package's own path, so GIMP (`-man` first) and LibreOffice (`-wrapped`) show a version like Firefox. Built in f247e16d (1.638.0), three spec cases (backend 1178 to 1181). Settings → Linux apps in the dev container shows firefox 162.0, gimp 3.2.8, libreoffice 26.8.3.1. Ready for deploy with `node cli.ts imbatranim-os server`, together with 174 and 175. See [the brief](briefs/done/172-the-linux-apps-pane-reads-every-apps-version.md).

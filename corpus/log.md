@@ -7050,3 +7050,7 @@ afa66479, 6c484b58, 44b5b684, b3cf24bf, fdf9da84, a93cedf2, a1cc20b4. Node 26.15
 ## [2026-12-15] todo | Briefs 172 and 173 filed: every app's version, and a rebuild after a newer image pin
 
 Promoted from the two todos of Brief 170's walk. [Brief 172](briefs/todo/172-the-linux-apps-pane-reads-every-apps-version.md) reads the version from every store path of a profile element, so GIMP and LibreOffice show theirs. [Brief 173](briefs/todo/173-updates-rebuilds-the-apps-a-newer-image-pin-left-behind.md) adds a Rebuild offer to Settings → Updates when the installed apps were built from an older commit than the current pin, asks for the Linux apps to be closed first, re-slots a stale Upgrade of the current release as the Update, and stops the README naming releases. Both deploy with `node cli.ts imbatranim-os all`.
+
+## [2026-12-15] decision | No ISO: imbatranimOS is a server on a host OS
+
+Asked whether to move the kiosk ISO to Alpine 3.24 now, the owner answered that the kiosk is no longer supported. imbatranimOS is a server installed on an existing OS, in a container for now (natively later), under an unprivileged system user, with its own app suite as today; its frontend is a browser on another device or on the host itself. This revisits the 2026-10-04 entry that turned the ISO into a server installer: no ISO is planned at all. Recorded in [decisions-estate-era.md](wiki/decisions-estate-era.md); the todo [the-kiosk-iso-moves-to-alpine-3-24](todos/the-kiosk-iso-moves-to-alpine-3-24.md) is dropped.

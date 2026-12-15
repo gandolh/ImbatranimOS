@@ -61,8 +61,8 @@ Locked during the first real human QA pass of the desktop:
   across all 25 workspaces) + Dockerfile `LABEL`/`IMAGE_VERSION` + ISO init;
   the About panel reads it at runtime. "Tag v1.0" in the v1 release work (2026-10-07) is void.
 - ~~**Kiosk ISO deferred until the OS is feature-complete**~~ **Superseded
-  2026-10-04:** the kiosk is dropped; the ISO is a LAN server OS
-  ([decisions-estate-era.md](decisions-estate-era.md)).
+  2026-10-04:** the kiosk is dropped; since 2026-12-15 there is no ISO at all, imbatranimOS
+  is a server on a host OS ([decisions-estate-era.md](decisions-estate-era.md)).
 - **Code-editor VS-Code-style File menu** (open / open-recent) → **v1.\***,
   post-1.0. Not a 1.0 blocker.
 - **SEC-9 acted on**: CSP `connect-src` tightened to `'self'` (dropped the

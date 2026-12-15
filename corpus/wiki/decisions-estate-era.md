@@ -1,6 +1,6 @@
 ---
-summary: Decisions since imbatranimOS joined the Ward estate (2026-09-06) — identity (Ward from 2026-09-06, then the machine's own sign-in everywhere from the move off Ward (2026-10-07), 2026-10-07, with the shared origin an accepted risk), the ISO as a LAN server OS instead of a kiosk (deferred; work stays in Docker), the owner's 2026-10-04 answers on the v1 release, the proxied browser, the marketplace, three built-ahead fixes and old backups, the proxied browser's build calls (proxy on its own origin, the strict egress stance, the encrypted profile). The marketplace install's marketplace calls are in decisions-marketplace.md.
-updated: 2026-11-02
+summary: Decisions since imbatranimOS joined the Ward estate (2026-09-06) — identity (Ward from 2026-09-06, then the machine's own sign-in everywhere from the move off Ward (2026-10-07), 2026-10-07, with the shared origin an accepted risk), no ISO since 2026-12-15 (a server on a host OS, in a container for now; the kiosk unsupported, the 2026-10-04 server ISO dropped), the owner's 2026-10-04 answers on the v1 release, the proxied browser, the marketplace, three built-ahead fixes and old backups, the proxied browser's build calls (proxy on its own origin, the strict egress stance, the encrypted profile). The marketplace install's marketplace calls are in decisions-marketplace.md.
+updated: 2026-12-15
 ---
 
 # Decisions of the estate era
@@ -41,31 +41,20 @@ The standalone and dev identity work (2026-10-04) found this move only in `log.m
       another repo.
   - Cost, accepted: two sign-in paths to maintain and review.
   - The friend-run bar stands again. The identity docs tell the truth work (2026-10-04) writes the docs from this.
-- **The kiosk is dropped. The ISO is a server OS** (supersedes "Kiosk ISO
-  deferred" in decisions.md and the kiosk half of the alpine kiosk iso work (2026-07-17)).
-  - It is a plain Alpine Linux image with the web server's packages
-    pre-installed. It boots straight into serving imbatranimOS.
-  - People reach it from other machines on the internal network over
-    **HTTPS**. There is no local display, no Chromium and no kiosk session, so
-    the `--no-sandbox` todo is moot.
-  - It signs people in with the local sign-in above.
-  - **It installs to disk** (owner, 2026-10-04). The ISO is an installer:
-    on the console it asks which disk to use, wipes it, and installs Alpine
-    plus ImbatranimOS as an ordinary system that then boots from disk.
-    Rejected: running from RAM with a separate data partition, and RAM-only
-    (data lost on every reboot, a demo, not a server).
-  - **HTTPS from Caddy's internal CA.** Caddy issues and renews its own
-    certificate. Browsers warn until its root is trusted once, and the
-    console says how to get it. Rejected: a per-machine self-signed
-    certificate (nothing to trust once for all devices), and bring-your-own
-    (nothing works until you do).
-  - **Found by its IP, shown on the console.** No mDNS. The console shows
-    the address and URL at boot, and the router lists it too.
-  - **Not built yet** (owner, 2026-10-04): "for now, we'll keep it only in
-    docker containers for the development and we'll work with it in the
-    docker container." Development and day-to-day use stay in the Docker
-    container (`npm run dev`, the compose dev profile). The three choices
-    above are the plan for when the ISO brief is written.
+- ~~**The kiosk is dropped. The ISO is a server OS**~~ (2026-10-04) **Superseded 2026-12-15** by the
+  entry below. The plan was an Alpine installer ISO that wiped a disk and served imbatranimOS over HTTPS
+  from Caddy's internal CA, found by its IP on the console, with the local sign-in; it was never built.
+- **No ISO: imbatranimOS is a server on a host OS** (owner, 2026-12-15, revisiting the entry above).
+  - It installs on an existing operating system: in a container, preferred for now, or natively later.
+  - It runs under an unprivileged system user (the invariant: `imbatranim`, no sudo), and keeps its own
+    app suite as it is today.
+  - Its frontend is a browser somewhere else: another device with internet access, or the host's own
+    browser, where imbatranimOS works as an extension of an OS you already use (a Linux distribution,
+    say).
+  - Not supported: the kiosk (a bootable image with a fullscreen browser). Not planned: any bootable
+    ISO, the server installer above included.
+  - Rejected: the 2026-10-04 server installer ISO, and the kiosk. Why: the owner wants imbatranimOS
+    reached from the devices and systems people already have, not to replace their operating system.
 - **v1.0.0 is declared as is (owner, 2026-10-07).** The friend-run bar and a
   real VPS deploy are no longer v1 gates, and the v1 release work (2026-10-07) is closed. The version
   stays 1.0.0 in `package.json` and the Dockerfile, with no git tag (the

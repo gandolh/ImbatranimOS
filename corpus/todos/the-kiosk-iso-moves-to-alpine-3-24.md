@@ -1,11 +1,14 @@
 ---
 title: The kiosk ISO moves to Alpine 3.24
 created: 2026-12-14
-status: open
+status: dropped
 tags: [iso, dependencies]
 ---
 
 # The kiosk ISO moves to Alpine 3.24
+
+Dropped 2026-12-15: the owner no longer supports the kiosk, and no ISO is planned; imbatranimOS is a server on a
+host OS ([decisions-estate-era.md](../wiki/decisions-estate-era.md)).
 
 The kiosk ISO (`iso/`) still builds on Alpine 3.22, and its notes used to call 3.22's `nodejs-current` "the Node 24
 series". Read from Alpine's index on 2026-12-12, it is Node 23.11.1, a version with no support, below the root

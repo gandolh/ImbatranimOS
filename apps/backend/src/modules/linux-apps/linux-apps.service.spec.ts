@@ -443,4 +443,41 @@ describe("reading the profile's list", () => {
     ]);
     expect(parseProfileList("not json")).toEqual([]);
   });
+
+  it("reads the version from the package's own path when an output comes first", () => {
+    const json = JSON.stringify({
+      elements: {
+        gimp: {
+          attrPath: "legacyPackages.x86_64-linux.gimp",
+          originalUrl: "flake:nixpkgs",
+          storePaths: ["/nix/store/aaaa-gimp-3.0.8-man", "/nix/store/bbbb-gimp-3.0.8"],
+        },
+      },
+    });
+    expect(parseProfileList(json)[0].version).toBe("3.0.8");
+  });
+
+  it("reads the version of a wrapper that is the element's only path", () => {
+    const json = JSON.stringify({
+      elements: {
+        libreoffice: {
+          attrPath: "legacyPackages.x86_64-linux.libreoffice",
+          storePaths: ["/nix/store/cccc-libreoffice-25.8.5.2-wrapped"],
+        },
+      },
+    });
+    expect(parseProfileList(json)[0].version).toBe("25.8.5.2");
+  });
+
+  it("keeps Firefox's version, and shows none when no path carries one", () => {
+    const json = JSON.stringify({
+      elements: {
+        firefox: { storePaths: ["/nix/store/dddd-firefox-159.0", "/nix/store/eeee-firefox-159.0-man"] },
+        "some-tool": { storePaths: ["/nix/store/ffff-some-tool-man", "/nix/store/gggg-some-tool"] },
+        empty: { storePaths: [] },
+      },
+    });
+    const byName = Object.fromEntries(parseProfileList(json).map((a) => [a.name, a.version]));
+    expect(byName).toEqual({ firefox: "159.0", "some-tool": "", empty: "" });
+  });
 });

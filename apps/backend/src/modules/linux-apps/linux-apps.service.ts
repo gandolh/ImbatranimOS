@@ -820,6 +820,27 @@ function appendLog(job: Job, text: string): void {
   if (job.log.length > LOG_MAX) job.log = job.log.slice(job.log.length - LOG_MAX);
 }
 
+const OUTPUT_SUFFIX = /-(man|wrapped|bin|dev|doc|lib|out)$/;
+
+/**
+ * An element's first store path can be an extra output or a wrapper
+ * (`gimp-3.0.8-man`, `libreoffice-25.8.5.2-wrapped`), so every path is read.
+ * The path that is the package itself (no output suffix) wins; else the first
+ * path that yields a version.
+ */
+function versionOfStorePaths(paths: string[]): string {
+  let fallback = "";
+  for (const path of paths) {
+    const name = basename(path).replace(/^[^-]*-/, "");
+    const bare = name.replace(OUTPUT_SUFFIX, "");
+    const version = /-(\d[^-]*)$/.exec(bare)?.[1] ?? "";
+    if (!version) continue;
+    if (bare === name) return version;
+    fallback ||= version;
+  }
+  return fallback;
+}
+
 /**
  * `nix profile list --json`: `{"elements": {"<name>": {"attrPath",
  * "storePaths", ...}}}` (Nix 2.31). Elements without an attribute path
@@ -843,8 +864,8 @@ export function parseProfileList(json: string): InstalledApp[] {
     };
     const attrPath = typeof e.attrPath === "string" ? e.attrPath : "";
     const attr = attrPath.replace(/^(legacyPackages|packages)\.[^.]+\./, "") || name;
-    const store = Array.isArray(e.storePaths) && typeof e.storePaths[0] === "string" ? e.storePaths[0] : "";
-    const version = /-(\d[^-]*)$/.exec(basename(store))?.[1] ?? "";
+    const paths = Array.isArray(e.storePaths) ? e.storePaths.filter((p): p is string => typeof p === "string") : [];
+    const version = versionOfStorePaths(paths);
     out.push({
       name,
       attr,

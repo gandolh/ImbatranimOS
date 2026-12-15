@@ -55,6 +55,6 @@ All settled. None is open.
 
 - The new spec cases pass, and `npm run check` exits 0.
 - The pane in the dev container shows a version for GIMP, LibreOffice and Firefox.
-- The outcome names the owner step: `node cli.ts imbatranim-os all` (the image carries the backend). It can go out
+- The outcome names the owner step: `node cli.ts imbatranim-os server` (the image carries the backend). It can go out
   with Brief 173.
 - `bash corpus/lint.sh` is clean.

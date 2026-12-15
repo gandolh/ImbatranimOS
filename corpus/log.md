@@ -7049,7 +7049,7 @@ afa66479, 6c484b58, 44b5b684, b3cf24bf, fdf9da84, a93cedf2, a1cc20b4. Node 26.15
 
 ## [2026-12-15] todo | Briefs 172 and 173 filed: every app's version, and a rebuild after a newer image pin
 
-Promoted from the two todos of Brief 170's walk. [Brief 172](briefs/todo/172-the-linux-apps-pane-reads-every-apps-version.md) reads the version from every store path of a profile element, so GIMP and LibreOffice show theirs. [Brief 173](briefs/todo/173-updates-rebuilds-the-apps-a-newer-image-pin-left-behind.md) adds a Rebuild offer to Settings → Updates when the installed apps were built from an older commit than the current pin, asks for the Linux apps to be closed first, re-slots a stale Upgrade of the current release as the Update, and stops the README naming releases. Both deploy with `node cli.ts imbatranim-os all`.
+Promoted from the two todos of Brief 170's walk. [Brief 172](briefs/todo/172-the-linux-apps-pane-reads-every-apps-version.md) reads the version from every store path of a profile element, so GIMP and LibreOffice show theirs. [Brief 173](briefs/todo/173-updates-rebuilds-the-apps-a-newer-image-pin-left-behind.md) adds a Rebuild offer to Settings → Updates when the installed apps were built from an older commit than the current pin, asks for the Linux apps to be closed first, re-slots a stale Upgrade of the current release as the Update, and stops the README naming releases. Both deploy with `node cli.ts imbatranim-os server`.
 
 ## [2026-12-15] decision | No ISO: imbatranimOS is a server on a host OS
 
@@ -7057,7 +7057,7 @@ Asked whether to move the kiosk ISO to Alpine 3.24 now, the owner answered that 
 
 ## [2026-12-15] todo | Brief 174 filed: the kiosk ISO and its notes go
 
-After the decision above, the owner chose to remove `iso/` rather than keep it as a record. [Brief 174](briefs/todo/174-the-kiosk-iso-and-its-notes-go.md) deletes the folder and its two ignore entries, rewords the docs, the Dockerfile comment, four code comments and the Alt+Tab shortcut note that name the kiosk, and adds a short "Where it runs" to the getting-started guide. Deploys with `node cli.ts imbatranim-os all`.
+After the decision above, the owner chose to remove `iso/` rather than keep it as a record. [Brief 174](briefs/todo/174-the-kiosk-iso-and-its-notes-go.md) deletes the folder and its two ignore entries, rewords the docs, the Dockerfile comment, four code comments and the Alt+Tab shortcut note that name the kiosk, and adds a short "Where it runs" to the getting-started guide. Deploys with `node cli.ts imbatranim-os server`.
 
 ## [2026-12-15] todo | Brief 175 filed: the docs site drops TypeDoc
 

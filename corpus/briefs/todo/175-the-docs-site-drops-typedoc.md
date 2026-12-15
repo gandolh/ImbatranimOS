@@ -81,6 +81,6 @@ All settled. None is open.
 - `npm audit` lists only `dompurify` and `monaco-editor`, and `npm ls minimatch` lists no 10.x.
 - Step 3's grep finds nothing current; step 4's build has the backend reference and no core reference.
 - `npm run check` exits 0 with the same test count as before.
-- The outcome names the owner step: `node cli.ts imbatranim-os all` (the image carries the docs), and vps-deploy's
+- The outcome names the owner step: `node cli.ts imbatranim-os server` (the image carries the docs), and vps-deploy's
   stack description line.
 - `bash corpus/lint.sh` is clean.

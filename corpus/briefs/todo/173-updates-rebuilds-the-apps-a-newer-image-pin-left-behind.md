@@ -24,9 +24,10 @@ On the 2026-12-14 walk, an image pin of 26.11.2099 over 26.05-built apps read "3
 went from 159 to 162. After a deploy that moves the pin, a desktop can keep an unsupported Firefox with nothing in
 the UI saying so. Under the container's 1 GiB cap, Nix peaked at 754 MiB during that rebuild.
 
-Each element of `nix profile list --json` carries a locked `url` (`github:NixOS/nixpkgs/<commit>`) beside
+Each element of `nix profile list --json` should carry a locked `url` (`github:NixOS/nixpkgs/<commit>`) beside
 `originalUrl` (`flake:nixpkgs`); `parseProfileList` reads only the second today. That locked commit says which pin
-an installed app was built from.
+an installed app was built from. Not yet seen in this repo's container (it was stopped when this brief was filed):
+step 1 checks it first.
 
 ## Decisions
 
@@ -68,25 +69,29 @@ All settled. None is open.
 
 ## What to do
 
-1. Keep each profile element's locked commit in `parseProfileList` (from `url`), with spec cases.
-2. In the updates service: compute the `rebuild` offer, run it through the existing rebuild step, and re-slot a
+1. In the dev container, run the command `installed()` runs (`nix profile list --json`, with the service's Nix
+   environment) and check that each nixpkgs element carries the commit it was built from, and under which key. If no
+   element carries it, stop and report: the offer needs another source for that commit, and that is the owner's
+   call.
+2. Keep each profile element's locked commit in `parseProfileList`, with spec cases built from step 1's real output.
+3. In the updates service: compute the `rebuild` offer, run it through the existing rebuild step, and re-slot a
    stored Upgrade of the current release, with spec cases for each (apps on an older commit, apps on the current
    one, a mixed profile, the stale Upgrade).
-3. In the pane: the Rebuild row and its dialog, the dialog sentence in all three, and the summary line.
-4. The README line.
-5. Walk it in the dev container on the kept Nix volume, from a live desktop tab: carry the 26.05 pin into the
+4. In the pane: the Rebuild row and its dialog, the dialog sentence in all three, and the summary line.
+5. The README line.
+6. Walk it in the dev container on the kept Nix volume, from a live desktop tab: carry the 26.05 pin into the
    registry the way Brief 170's walk did, install or keep two apps built on it, put the image pin on 26.11, restart.
    Updates shows Rebuild with the real version changes (Firefox 159 → 162). Close the apps, run it, and check the
    offer is gone and the pane shows the new versions. Note how long it took and Nix's peak memory. Then put the dev
    container back on its own pin.
-6. `npm run version:bump -- --stage` before each commit.
+7. `npm run version:bump -- --stage` before each commit.
 
 ## Acceptance
 
 - `npm run check` exits 0, with the new spec cases.
-- Step 5's walk: the offer appears with the installed-to-current versions, runs, and disappears; peak memory and
+- Step 1's finding, and step 6's walk: the offer appears with the installed-to-current versions, runs, and disappears; peak memory and
   time in the outcome.
 - A desktop whose apps are on the current pin sees no Rebuild offer.
-- The controller's image build passes. The outcome names the owner step: `node cli.ts imbatranim-os all`, with
+- The controller's image build passes. The outcome names the owner step: `node cli.ts imbatranim-os server`, with
   Brief 172.
 - `bash corpus/lint.sh` is clean.

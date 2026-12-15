@@ -15,16 +15,19 @@ browser on another device or on the host itself
 remove the `iso/` folder rather than keep it as a record; git history keeps the old build.
 
 `iso/` holds 14 files that build the old kiosk ISO on Alpine 3.22, whose Node (23.11.1) is unsupported. Outside it,
-these name it or the kiosk (`git grep -n -I -E '(^|[^a-z])iso/|kiosk' -- ':!corpus' ':!iso'`, 2026-12-15):
+these name it, the kiosk or the server ISO (`git grep -n -I -i -E 'kiosk|server iso|iso build|(^|[^a-z])iso/' -- ':!corpus' ':!iso' ':!vendor' ':!apps/wayland-host/vendor'`, 2026-12-15). Dates written as ISO strings, and the docs site's "ISO era" history pages, are not about it:
 
 | Where | What it says today | To |
 |---|---|---|
 | `.prettierignore:18`, `eslint.config.mjs:24` | ignore `iso/` | the entries go |
+| `.prettierignore:15` | the comment "…, the Nix image setup and the ISO build are not TypeScript" | without the ISO build |
 | `CLAUDE.md:29` | "`apps/wayland-host`, `infrastructure/nix` and `iso/` are not TypeScript" | without `iso/` |
 | `README.md:71` | the `iso/` row of the layout table | the row goes |
 | `docs/README.md:17` | a link to `iso/README.md` | the line goes |
 | `docs/getting-started.md:47` | "standalone, behind a reverse proxy on a shared domain, and on the server ISO" | without the ISO |
 | `docs/getting-started.md:93-95` | the section "The server ISO (planned)" | a short section "Where it runs", below |
+| `docs/backup.md:18` | "It works everywhere, including the server ISO and a hosted instance" | without the server ISO |
+| `infrastructure/README.md:162` | "… deploy and the server ISO all use it" | without the server ISO |
 | `infrastructure/Dockerfile:81` | "This mirrors iso/scripts/build-payload.sh so both pipelines strip identically." | the sentence goes |
 | `apps/core/src/shared/components/switcher/AltTabSwitcher.tsx:53, :60` | the shortcut note "The host OS or browser may intercept this outside the kiosk", shown to people | "The host OS or browser may intercept this" |
 | `apps/backend/src/db/db.service.ts:240`, `apps/backend/src/modules/backup/backup.service.ts:118`, `apps/backend/src/modules/logs/log.service.ts:49`, `apps/core/src/modules/settings/BackupSettings.tsx:44` | comments giving "on the kiosk ISO, with no host shell" as a reason | the reason without the kiosk: someone who reaches the OS only through a browser has no host shell |
@@ -61,14 +64,14 @@ All settled. None is open.
 ## What to do
 
 1. `git rm -r iso` and the table's edits.
-2. Run the grep again: it finds nothing outside `corpus/`.
+2. Run the Context's grep again: it finds nothing outside `corpus/`.
 3. `npm run check`.
 4. `npm run version:bump -- --stage` before the commit.
 
 ## Acceptance
 
-- `iso/` is gone, and `git grep -n -I -E '(^|[^a-z])iso/|kiosk' -- ':!corpus'` finds nothing.
+- `iso/` is gone, and the Context's grep (without the `':!iso'` part) finds nothing.
 - `npm run check` exits 0 with the same test count as before.
-- The outcome names the owner step: `node cli.ts imbatranim-os all`, since the shortcut note is in the desktop. It can
+- The outcome names the owner step: `node cli.ts imbatranim-os server`, since the shortcut note is in the desktop. It can
   wait for the next deploy of this stack.
 - `bash corpus/lint.sh` is clean.

@@ -7054,3 +7054,7 @@ Promoted from the two todos of Brief 170's walk. [Brief 172](briefs/todo/172-the
 ## [2026-12-15] decision | No ISO: imbatranimOS is a server on a host OS
 
 Asked whether to move the kiosk ISO to Alpine 3.24 now, the owner answered that the kiosk is no longer supported. imbatranimOS is a server installed on an existing OS, in a container for now (natively later), under an unprivileged system user, with its own app suite as today; its frontend is a browser on another device or on the host itself. This revisits the 2026-10-04 entry that turned the ISO into a server installer: no ISO is planned at all. Recorded in [decisions-estate-era.md](wiki/decisions-estate-era.md); the todo [the-kiosk-iso-moves-to-alpine-3-24](todos/the-kiosk-iso-moves-to-alpine-3-24.md) is dropped.
+
+## [2026-12-15] todo | Brief 174 filed: the kiosk ISO and its notes go
+
+After the decision above, the owner chose to remove `iso/` rather than keep it as a record. [Brief 174](briefs/todo/174-the-kiosk-iso-and-its-notes-go.md) deletes the folder and its two ignore entries, rewords the docs, the Dockerfile comment, four code comments and the Alt+Tab shortcut note that name the kiosk, and adds a short "Where it runs" to the getting-started guide. Deploys with `node cli.ts imbatranim-os all`.

@@ -21,7 +21,6 @@ export default [
       "apps/backend/src/modules/browser/static/**",
       "apps/wayland-host/**",
       "infrastructure/**",
-      "iso/**",
       "marketplace/**",
     ],
   }),

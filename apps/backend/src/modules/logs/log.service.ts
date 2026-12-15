@@ -46,7 +46,7 @@ export interface LogQuery {
  *
  * `/var/log` is empty and nothing runs there: `entrypoint.sh` execs node as PID
  * 1, so Nest's logger goes to stdout and only `docker logs` ever sees it. From
- * inside the OS — and on the kiosk ISO, where there is no host shell at all —
+ * inside the OS — and for someone who reaches it only through a browser, with no host shell at all —
  * "was anyone trying to log in as me last week?" was unanswerable.
  *
  * **This is an audit log with deliberate call sites, not a mirror of stdout.**

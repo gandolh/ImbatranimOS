@@ -68,7 +68,6 @@ For development, the tests and the dev container's sign-in, see [docs/getting-st
 | `packages/` | `@imbatranim/ui`, the kit apps are built with |
 | `infrastructure/` | Dockerfile, compose file, Caddy example, HTTPS and sign-in notes |
 | `marketplace/` | The catalog of installable apps |
-| `iso/` | The older kiosk ISO build; a server ISO is deferred |
 | `corpus/` | The project wiki: decisions, status, work specs |
 
 ## Docs

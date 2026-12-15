@@ -115,7 +115,7 @@ interface PendingUpload {
  * Back up and restore the home volume from inside the OS.
  *
  * The only backup path the product used to offer was a host `docker run` in the
- * README — impossible for anyone on the kiosk ISO, who has no host shell, and for
+ * README — impossible for anyone who reaches the OS only through a browser and has no host shell, and for
  * anyone handed a running instance without docker access. This makes it a
  * feature of the OS instead.
  *

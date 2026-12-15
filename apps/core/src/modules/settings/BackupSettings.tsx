@@ -41,7 +41,7 @@ function errMessage(err: unknown, fallback: string): string {
  * Settings → Backup.
  *
  * The only backup the product used to offer was a `docker run` in the README —
- * useless to anyone on the kiosk ISO or handed a running instance, which is to
+ * useless to anyone who reaches the OS only through a browser or handed a running instance, which is to
  * say useless to two of its own audiences.
  *
  * **The download is a plain browser navigation, not a fetch.** Reading the

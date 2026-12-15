@@ -50,14 +50,14 @@ export function AltTabSwitcher() {
       keys: "alt+tab",
       description: "Switch windows (hold Alt, Tab to advance, release to commit)",
       scope: "Window management",
-      note: "The host OS or browser may intercept this outside the kiosk",
+      note: "The host OS or browser may intercept this",
     },
     {
       id: "window.switcher-back",
       keys: "alt+shift+tab",
       description: "Switch windows backwards",
       scope: "Window management",
-      note: "The host OS or browser may intercept this outside the kiosk",
+      note: "The host OS or browser may intercept this",
     },
   ]);
 

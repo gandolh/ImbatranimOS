@@ -237,9 +237,9 @@ export class DbService implements OnModuleInit, OnModuleDestroy {
    * A failed migration is STATE, not a crash.
    *
    * Throwing out of `onModuleInit` gives a restart-looping container with no
-   * UI — and on the kiosk ISO no host shell to read why, which is the system log's
-   * founding rationale. So boot continues, the flag makes every API request
-   * answer an honest 503, and the reason is recorded where it can be read.
+   * UI — and, for someone who reaches the OS only through a browser, no host shell
+   * to read why, which is the system log's founding rationale. So boot continues,
+   * the flag makes every API request answer an honest 503, and the reason is recorded where it can be read.
    */
   private reportMigrationFailure(toVersion: number, name: string, err: unknown): void {
     const code = (err as { code?: string } | undefined)?.code ?? "unknown";

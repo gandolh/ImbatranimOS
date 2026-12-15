@@ -79,11 +79,10 @@ name.
 
 | Task type | READ | SKIP | SKILLS |
 |---|---|---|---|
-| add-on feature | the brief · [ui-conventions.md](wiki/ui-conventions.md) · [glossary.md](wiki/glossary.md) · the target `apps/add-ons/<app>/` · `packages/ui/src/system.ts` | other add-ons · `apps/backend/` unless a new route is needed · `iso/` | `corpus-flow`, `ui-test-plans` if user-visible |
-| core / shell change | the brief · [os-layering.md](wiki/os-layering.md) · `apps/core/src/` (`contract.ts`, `manifest.ts`, `shared/`) · `packages/ui/src/system.ts` | `apps/add-ons/*` internals · `iso/` · `apps/docs/` | `corpus-flow` |
-| backend / API | the brief · `apps/backend/src/modules/<module>/` · `auth/` guards + `ws-auth.ts` · the module's `*.spec.ts` | all frontend · `iso/` | `corpus-flow`, `code-review` (auth-adjacent diffs) |
+| add-on feature | the brief · [ui-conventions.md](wiki/ui-conventions.md) · [glossary.md](wiki/glossary.md) · the target `apps/add-ons/<app>/` · `packages/ui/src/system.ts` | other add-ons · `apps/backend/` unless a new route is needed | `corpus-flow`, `ui-test-plans` if user-visible |
+| core / shell change | the brief · [os-layering.md](wiki/os-layering.md) · `apps/core/src/` (`contract.ts`, `manifest.ts`, `shared/`) · `packages/ui/src/system.ts` | `apps/add-ons/*` internals · `apps/docs/` | `corpus-flow` |
+| backend / API | the brief · `apps/backend/src/modules/<module>/` · `auth/` guards + `ws-auth.ts` · the module's `*.spec.ts` | all frontend | `corpus-flow`, `code-review` (auth-adjacent diffs) |
 | container / infra | the brief · `infrastructure/` (Dockerfile, compose, Caddyfile.example) · root `package.json` + `turbo.json` | app source · `corpus/briefs/` | `bootstrap-vps-deploy` for a VPS target |
-| ISO / kiosk | the brief · `iso/` (`build.c`, `scripts/`, `README.md`) | everything in `apps/` and `packages/` | — |
 | docs site | the brief · `apps/docs/` (`docusaurus.config.ts`, `sidebars.ts`, `scripts/sync-corpus.mjs`, `docs/`, `src/pages/`) | the OS source · `corpus/briefs/` | `corpus-docs-site`, `writing-guidelines` |
 | any | [corpus/index.md](index.md) → ≤3 wiki pages by `summary:` triage | `briefs/` and `todos/` wholesale · `node_modules/` · `dist/` · `.turbo/` · `apps/docs/dist/` | — |
 

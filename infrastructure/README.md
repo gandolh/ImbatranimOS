@@ -159,7 +159,7 @@ exist.
 
 One sign-in, the machine's own (the only one since 2026-10-07, in
 the estate too). A standalone run, a friend's install, the production
-deploy and the server ISO all use it.
+deploy all use it.
 
 - **A single owner**, stored in SQLite (`local_owner`), with the password
   hashed with **scrypt** (`node:crypto`, so no native module). No default

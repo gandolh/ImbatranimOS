@@ -15,8 +15,8 @@
  * That affected all three PDF surfaces of the time (`pdf-viewer`, `norpdf`,
  * `packages/pdfcore-engine`, all in imbatranim-office's PDF since the PDF viewer's retirement),
  * and the kit still hands it to kit apps (`sharedKit.ts`). Requiring the
- * newest Chrome is not an option for an OS that ships its own kiosk browser and
- * is meant to be reachable from any machine.
+ * newest Chrome is not an option for an OS meant to be opened from any machine's
+ * browser.
  *
  * ## Why a polyfill rather than pinning pdf.js back
  *

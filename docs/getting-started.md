@@ -44,7 +44,7 @@ If other people can reach the machine before you claim it, start it with `SETUP_
 
 **Cover screen** in the Start menu hides the desktop while you step away. It is not a lock: anyone at the machine can uncover it. To end the session, use **Log off**.
 
-This sign-in is the only one in every setup: standalone, behind a reverse proxy on a shared domain, and on the server ISO.
+This sign-in is the only one in every setup: standalone, behind a reverse proxy on a shared domain.
 
 ## Put it on the internet
 
@@ -90,6 +90,6 @@ The browser checks are Playwright, run by hand against the dev container on <htt
 
 To add an app to the desktop, see [adding-an-app.md](adding-an-app.md).
 
-## The server ISO (planned)
+## Where it runs
 
-Docker is the supported way to run ImbatranimOS. The bootable ISO is changing direction: instead of a kiosk with a fullscreen browser, it will be a plain Alpine Linux server image with ImbatranimOS installed, reached from other machines on your network over HTTPS and the same sign-in. That work is deferred. The [`iso/`](../iso/README.md) folder still builds the earlier kiosk variant.
+ImbatranimOS is a server you run on an operating system you already have, in a container (Docker is the supported way today). You open it from a browser, on another device or on the same machine. The kiosk and the bootable ISO are gone (2026-12-15).

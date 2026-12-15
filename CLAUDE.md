@@ -26,7 +26,7 @@ A real Linux desktop in the browser: a React desktop (`apps/core`), a UI kit (`p
 - The backend is TypeScript 5.9 with decorators; the rest is TypeScript 6. Lint runs once at the root with typed rules.
 - `apps/docs` (Docusaurus) is outside lint, knip and the house rules; `vendor/house-style/` is a generated copy that
   `npm run house-style:sync` refreshes. Never edit it.
-- `apps/wayland-host`, `infrastructure/nix` and `iso/` are not TypeScript and no check here touches them.
+- `apps/wayland-host` and `infrastructure/nix` are not TypeScript and no check here touches them.
 - `packages/ui` is vendored by imbatranim-apps; its props are a contract.
 
 ## Hard rules

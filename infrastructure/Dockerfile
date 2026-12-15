@@ -77,8 +77,7 @@ RUN --mount=type=cache,target=/root/.npm,sharing=locked npm ci --omit=dev --work
 #     when it is absent, so this is self-guarding.
 #   - foreign-arch prebuilds (win32-*, darwin-*): ~58MB of dead weight
 #     on Linux/musl. Keep only node-pty's linux-x64 (the musl build lives there
-#     too) and better-sqlite3's linuxmusl-x64.node, a file, not a folder. This
-#     mirrors iso/scripts/build-payload.sh so both pipelines strip identically.
+#     too) and better-sqlite3's linuxmusl-x64.node, a file, not a folder.
 RUN cd node_modules \
  && find . -name '*.o' -delete \
  && find . -type d -name obj.target -prune -exec rm -rf {} + \
@@ -132,7 +131,7 @@ FROM ${PROD_DEPS} AS proddeps-out
 
 FROM ${RUNTIME_BASE} AS prod
 LABEL org.opencontainers.image.title="ImbatranimOS" \
-      org.opencontainers.image.version="1.638.0"
+      org.opencontainers.image.version="1.639.0"
 WORKDIR /app
 COPY --chown=imbatranim:imbatranim --from=proddeps-out /app/node_modules ./node_modules
 COPY --chown=imbatranim:imbatranim --from=proddeps-out /app/apps/backend/node_modules ./apps/backend/node_modules
@@ -155,7 +154,7 @@ ENV NODE_ENV=production \
     NOTES_DIR=/home/imbatranim/notes \
     CONFIGS_DIR=/home/imbatranim/.imbatranim/configs \
     MARKETPLACE_DIR=/app/marketplace \
-    IMAGE_VERSION=1.638.0
+    IMAGE_VERSION=1.639.0
 VOLUME /home/imbatranim
 VOLUME /nix
 EXPOSE 8080

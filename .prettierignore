@@ -12,10 +12,9 @@ dist/
 .docusaurus/
 coverage/
 
-# The Rust host, the Nix image setup and the ISO build are not TypeScript and have their own tools.
+# The Rust host and the Nix image setup are not TypeScript and have their own tools.
 apps/wayland-host/
 /infrastructure/
-/iso/
 
 # Generated docs reference and the marketplace manifests, which are written by tools.
 apps/docs/static/reference/

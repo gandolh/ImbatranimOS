@@ -102,6 +102,14 @@ describe("the windows sheet", () => {
     expect(onOpenChange).not.toHaveBeenCalled();
   });
 
+  it("closes the sheet when a window asks before it closes, so the question is not under the backdrop", async () => {
+    await show();
+    useWindowStore.getState().registerCloseGuard("a", () => new Promise<boolean>(() => undefined));
+    press(document.body.querySelector('[aria-label="Close Window a"]'));
+    expect(useWindowStore.getState().pendingCloses.has("a")).toBe(true);
+    expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(false);
+  });
+
   it("says so when no window is open", async () => {
     useWindowStore.setState({ windows: [] });
     await show();

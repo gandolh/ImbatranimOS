@@ -56,6 +56,12 @@ export function WindowsSheet({ open, onOpenChange, layer }: WindowsSheetProps) {
     focusIntoWindowSoon(id);
   }
 
+  // A window that asks before it closes puts its question in the window; the sheet's backdrop would sit over it.
+  function close(id: string) {
+    closeWindow(id);
+    if (useWindowStore.getState().pendingCloses.has(id)) onOpenChange(false);
+  }
+
   return (
     <BottomSheet open={open} onOpenChange={onOpenChange} title="Windows" container={layer}>
       {windows.length === 0 ? (
@@ -94,7 +100,7 @@ export function WindowsSheet({ open, onOpenChange, layer }: WindowsSheetProps) {
                 </button>
                 <button
                   type="button"
-                  onClick={() => closeWindow(win.id)}
+                  onClick={() => close(win.id)}
                   aria-label={`Close ${win.title}`}
                   className="text-on-surface-variant hover:bg-surface-container-high rounded-control focus-visible:ring-primary text-index flex h-[44px] w-[44px] shrink-0 cursor-pointer items-center justify-center self-center outline-none focus-visible:ring-2 focus-visible:ring-inset"
                 >

@@ -265,9 +265,9 @@ nix profile add nixpkgs#firefox    # `nix profile install` is the older name
   their old commit until the next Update.
 - **Updates.** Settings → Updates moves the pin without a new image. Check
   asks `channels.nixos.org` for the newest snapshot of the release, and of
-  the next release (26.05, then 26.11), and lists the installed apps whose
-  versions change. Update or Upgrade writes the new commit into the user
-  flake registry, `$NIX_CONFIG_HOME/registry.json` on the Nix volume (Nix
+  the next release, and lists the installed apps whose versions change.
+  Update or Upgrade writes the new commit into the user flake registry,
+  `$NIX_CONFIG_HOME/registry.json` on the Nix volume (Nix
   reads it before the image's), downloads that snapshot's package list, and
   rebuilds every installed app and Xwayland on it with `nix profile upgrade`.
   The previous pin's profile generation stays for Go back, which rolls the
@@ -275,8 +275,12 @@ nix profile add nixpkgs#firefox    # `nix profile install` is the older name
   `nix store gc`, so two pins are kept, never three. The record is
   `/nix/var/imbatranim/linux-apps/pins.json`, beside the package lists. An
   image whose pin is at least as new as the moved one wins at boot: the
-  registry entry and Go back are dropped. Only the buttons reach the
-  network; boot never does. Free space deletes the generation Go back needs.
+  registry entry and Go back are dropped. When installed apps were built from
+  another commit than the current pin (each profile element's locked `url`
+  names it), Rebuild runs the same `nix profile upgrade` onto the current pin,
+  moves nothing, and deletes the builds it replaced; Go back's generation
+  stays. Only the buttons reach the network; boot never does.
+  Free space deletes the generation Go back needs.
 - **Building the image needs the network**: `releases.nixos.org`,
   `github.com` and `cache.nixos.org`, besides the Alpine and npm mirrors.
 - **No build sandbox, and no building.** [`nix/nix.conf`](./nix/nix.conf)

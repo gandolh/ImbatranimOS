@@ -29,6 +29,16 @@ const B = {
   snapshot: "nixos-26.05.13627.c56a87d8e41c",
   commit: "c56a87d8e41ce69bd2af57eb35dcc117a9dfca33",
 };
+const R = {
+  release: "nixos-26.11",
+  snapshot: "nixos-26.11.2320.ff8c1669a92f",
+  commit: "ff8c1669a92f2e940794464130164ea73ed8c9a6",
+};
+const S = {
+  release: "nixos-26.11",
+  snapshot: "nixos-26.11.2400.0123456789ab",
+  commit: "0123456789ab" + "c".repeat(28),
+};
 
 let container: HTMLDivElement;
 let root: Root;
@@ -41,6 +51,7 @@ beforeEach(() => {
     current: { ...A, fromImage: true },
     previous: null,
     checkedAt: null,
+    rebuild: null,
     update: null,
     upgrade: null,
   };
@@ -75,6 +86,12 @@ async function render() {
 }
 
 const button = (label: string) => [...container.querySelectorAll("button")].find((b) => b.textContent === label);
+const dialog = () => document.querySelector('[role="alertdialog"]');
+const dialogButton = (label: string) =>
+  [...(dialog()?.querySelectorAll("button") ?? [])].find((b) => b.textContent === label);
+const offerTitles = () =>
+  [...container.querySelectorAll("[data-linux-offer]")].map((o) => o.querySelector("p")?.textContent);
+const CLOSE_FIRST = "Close your Linux apps before you start: the rebuild needs the memory they use.";
 
 describe("Settings → Updates", () => {
   it("shows the release, and checks on the button", async () => {
@@ -117,6 +134,72 @@ describe("Settings → Updates", () => {
     expect(container.querySelector(`[data-linux-previous="${B.snapshot}"]`)).not.toBeNull();
     expect(button("Go back")).toBeDefined();
     expect(container.textContent).toContain("keep running their old build");
+  });
+
+  it("offers a rebuild when the apps were built on another pin, and runs it after asking to close them", async () => {
+    updates = {
+      ...(updates as object),
+      current: { ...R, fromImage: true },
+      checkedAt: Date.now(),
+      rebuild: { ...R, changes: [{ name: "firefox", from: "159.0", to: "162.0" }], missing: [], rebuilt: 2 },
+    };
+    await render();
+    expect(container.querySelector("[data-linux-updates-state]")?.textContent).toBe("Updates are available");
+    expect(offerTitles()).toEqual(["Rebuild on NixOS 26.11, build 2320 (ff8c1669)"]);
+    const card = container.querySelector(`[data-linux-offer="${R.snapshot}"]`);
+    expect(card?.textContent?.match(/build 2320/g)).toHaveLength(1);
+    expect(card?.querySelector('[data-linux-change="firefox"]')?.textContent).toBe("firefox159.0162.0");
+    expect(card?.textContent).toContain("2 other apps rebuilt with fixes");
+
+    await act(async () => button("Rebuild")!.click());
+    expect(dialog()?.textContent).toContain("Rebuild Linux apps?");
+    expect(dialog()?.textContent).toContain(
+      "Every installed Linux app is rebuilt on NixOS 26.11, build 2320 (ff8c1669).",
+    );
+    expect(dialog()?.textContent).toContain(CLOSE_FIRST);
+    expect(dialog()?.textContent).not.toContain("go back");
+    expect(post).not.toHaveBeenCalled();
+    await act(async () => dialogButton("Rebuild")!.click());
+    expect(post).toHaveBeenCalledWith("/linux-apps/updates/move", {
+      kind: "rebuild",
+      commit: R.commit,
+      session: expect.any(String),
+    });
+  });
+
+  it("puts the rebuild before an update and an upgrade, and asks for the apps closed before each", async () => {
+    updates = {
+      ...(updates as object),
+      current: { ...R, fromImage: true },
+      checkedAt: Date.now(),
+      rebuild: { ...R, changes: [{ name: "firefox", from: "159.0", to: "162.0" }], missing: [], rebuilt: 0 },
+      update: { ...S, changes: [], missing: [], rebuilt: 1 },
+      upgrade: {
+        release: "nixos-27.05",
+        snapshot: `nixos-27.05.10.${"e".repeat(12)}`,
+        commit: "e".repeat(40),
+        changes: [],
+        missing: [],
+        rebuilt: 1,
+      },
+    };
+    await render();
+    expect(offerTitles()).toEqual([
+      "Rebuild on NixOS 26.11, build 2320 (ff8c1669)",
+      "Fixes for NixOS 26.11",
+      "Upgrade to NixOS 27.05",
+    ]);
+    for (const [action, confirmLabel] of [
+      ["Update", "Update"],
+      ["Upgrade", "Upgrade"],
+    ]) {
+      await act(async () => button(action)!.click());
+      expect(dialog()?.textContent).toContain(CLOSE_FIRST);
+      expect(dialog()?.textContent).toContain("You can go back afterwards.");
+      await act(async () => dialogButton("Cancel")!.click());
+      expect(dialogButton(confirmLabel)).toBeUndefined();
+    }
+    expect(post).not.toHaveBeenCalled();
   });
 
   it("says so when the machine has no Linux apps", async () => {

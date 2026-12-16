@@ -18,6 +18,7 @@ type Updates = {
   current: (PinView & { fromImage: boolean }) | null;
   previous: PinView | null;
   checkedAt: number | null;
+  rebuild: Offer | null;
   update: Offer | null;
   upgrade: Offer | null;
 };
@@ -56,7 +57,9 @@ function jobTitle(job: Job): string {
           ? "Going back"
           : job.action === "upgrade"
             ? "The upgrade"
-            : "The update";
+            : job.action === "rebuild"
+              ? "The rebuild"
+              : "The update";
     return `${what} failed${job.error ? `: ${job.error}` : ""}`;
   }
   if (job.state === "done")
@@ -64,7 +67,9 @@ function jobTitle(job: Job): string {
       ? "Checked for updates"
       : job.action === "go-back"
         ? `Back on ${job.target}`
-        : `Now on ${job.target}`;
+        : job.action === "rebuild"
+          ? `Rebuilt on ${job.target}`
+          : `Now on ${job.target}`;
   return job.phase ?? "Working…";
 }
 
@@ -74,12 +79,15 @@ function OfferCard({
   action,
   disabled,
   onTake,
+  pinInTitle = false,
 }: {
   title: string;
   offer: Offer;
   action: string;
   disabled: boolean;
   onTake: () => void;
+  /** The title names the release and build already, so the line under it would repeat them. */
+  pinInTitle?: boolean;
 }) {
   return (
     <div
@@ -90,9 +98,11 @@ function OfferCard({
         <Download size={18} strokeWidth={1.75} className="text-primary mt-0.5 shrink-0" />
         <div className="min-w-0 flex-1">
           <p className="text-on-surface text-body font-semibold">{title}</p>
-          <p className="text-on-surface-variant text-control">
-            {releaseName(offer.release)}, {buildName(offer)}
-          </p>
+          {!pinInTitle && (
+            <p className="text-on-surface-variant text-control">
+              {releaseName(offer.release)}, {buildName(offer)}
+            </p>
+          )}
         </div>
         <Button variant="primary" size="sm" disabled={disabled} onClick={onTake}>
           {action}
@@ -128,7 +138,9 @@ function OfferCard({
  * Settings → Updates: the release Linux apps install from, a check against
  * NixOS's channels, fixes on this release and a newer release offered
  * separately, and Go back to the release before. Everything moves together:
- * the pin and every installed app.
+ * the pin and every installed app. When a newer image's pin left the
+ * installed apps on an older build, Rebuild comes first: it rebuilds them on
+ * the current pin and moves nothing.
  */
 export function UpdatesSettings() {
   const qc = useQueryClient();
@@ -181,11 +193,16 @@ export function UpdatesSettings() {
     }
   };
 
-  const take = async (kind: "update" | "upgrade", offer: Offer) => {
+  const take = async (kind: "update" | "upgrade" | "rebuild", offer: Offer) => {
     const ok = await confirm({
-      title: kind === "update" ? "Update Linux apps?" : `Upgrade to ${releaseName(offer.release)}?`,
-      message: `Every installed Linux app is rebuilt on ${releaseName(offer.release)}, ${buildName(offer)}. That downloads them again and can take a while. Apps that are open keep running their old build until you close and reopen them. You can go back afterwards.`,
-      confirmLabel: kind === "update" ? "Update" : "Upgrade",
+      title:
+        kind === "update"
+          ? "Update Linux apps?"
+          : kind === "rebuild"
+            ? "Rebuild Linux apps?"
+            : `Upgrade to ${releaseName(offer.release)}?`,
+      message: `Every installed Linux app is rebuilt on ${releaseName(offer.release)}, ${buildName(offer)}. That downloads them again and can take a while. Close your Linux apps before you start: the rebuild needs the memory they use. Apps that are open keep running their old build until you close and reopen them.${kind === "rebuild" ? "" : " You can go back afterwards."}`,
+      confirmLabel: kind === "update" ? "Update" : kind === "rebuild" ? "Rebuild" : "Upgrade",
     });
     if (ok)
       await start("/linux-apps/updates/move", {
@@ -215,7 +232,7 @@ export function UpdatesSettings() {
     );
   }
   const current = data.current;
-  const offers = !!(data.update || data.upgrade);
+  const offers = !!(data.rebuild || data.update || data.upgrade);
   const checking = running && job.data?.action === "check";
   const moving = running && ours && !checking;
 
@@ -258,6 +275,16 @@ export function UpdatesSettings() {
         </Button>
       </div>
 
+      {data.rebuild && (
+        <OfferCard
+          title={`Rebuild on ${releaseName(data.rebuild.release)}, ${buildName(data.rebuild)}`}
+          offer={data.rebuild}
+          action="Rebuild"
+          disabled={running}
+          pinInTitle
+          onTake={() => void take("rebuild", required(data.rebuild, "the rebuild"))}
+        />
+      )}
       {data.update && (
         <OfferCard
           title={`Fixes for ${releaseName(data.update.release)}`}

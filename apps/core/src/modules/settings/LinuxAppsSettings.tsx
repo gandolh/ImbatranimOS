@@ -20,7 +20,7 @@ type Result = { attr: string; pname: string; version: string; description: strin
 type Installed = { name: string; attr: string; version: string };
 type Job = {
   id: number;
-  action: "install" | "remove" | "free-space" | "check" | "update" | "upgrade" | "go-back";
+  action: "install" | "remove" | "free-space" | "check" | "update" | "upgrade" | "rebuild" | "go-back";
   target: string;
   state: "running" | "done" | "failed";
   log: string;

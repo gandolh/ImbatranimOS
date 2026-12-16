@@ -61,6 +61,8 @@ export interface InstalledApp {
   version: string;
   /** Installed from `nixpkgs#…`, so it follows the pin when the pin moves. */
   nixpkgs: boolean;
+  /** The nixpkgs commit it was built from (the element's locked `url`), or null when the element doesn't say. */
+  commit: string | null;
 }
 
 export type JobAction = "install" | "remove" | "free-space" | "check" | "update" | "upgrade" | "go-back";
@@ -841,9 +843,13 @@ function versionOfStorePaths(paths: string[]): string {
   return fallback;
 }
 
+const LOCKED_NIXPKGS = /^github:NixOS\/nixpkgs\/([0-9a-f]{40})(?:[?#]|$)/;
+
 /**
  * `nix profile list --json`: `{"elements": {"<name>": {"attrPath",
- * "storePaths", ...}}}` (Nix 2.31). Elements without an attribute path
+ * "originalUrl", "url", "storePaths", ...}}}` (Nix 2.31). `url` is the
+ * locked flake, `github:NixOS/nixpkgs/<commit>?narHash=…`, so it names the
+ * commit an app was built from. Elements without an attribute path
  * (installed from a store path) are listed under their name.
  */
 export function parseProfileList(json: string): InstalledApp[] {
@@ -861,6 +867,7 @@ export function parseProfileList(json: string): InstalledApp[] {
       attrPath?: unknown;
       storePaths?: unknown;
       originalUrl?: unknown;
+      url?: unknown;
     };
     const attrPath = typeof e.attrPath === "string" ? e.attrPath : "";
     const attr = attrPath.replace(/^(legacyPackages|packages)\.[^.]+\./, "") || name;
@@ -871,6 +878,7 @@ export function parseProfileList(json: string): InstalledApp[] {
       attr,
       version,
       nixpkgs: e.originalUrl === "flake:nixpkgs",
+      commit: (typeof e.url === "string" && LOCKED_NIXPKGS.exec(e.url)?.[1]) || null,
     });
   }
   return out.sort((a, b) => a.name.localeCompare(b.name));

@@ -438,8 +438,9 @@ describe("reading the profile's list", () => {
         attr: "CuboCore.corefm",
         version: "5.0.0",
         nixpkgs: false,
+        commit: null,
       },
-      { name: "firefox", attr: "firefox", version: "159.0", nixpkgs: true },
+      { name: "firefox", attr: "firefox", version: "159.0", nixpkgs: true, commit: null },
     ]);
     expect(parseProfileList("not json")).toEqual([]);
   });
@@ -479,5 +480,57 @@ describe("reading the profile's list", () => {
     });
     const byName = Object.fromEntries(parseProfileList(json).map((a) => [a.name, a.version]));
     expect(byName).toEqual({ firefox: "159.0", "some-tool": "", empty: "" });
+  });
+
+  it("keeps the commit each app was built from, from its locked url", () => {
+    // As `nix profile list --json` printed it in the dev container (Nix 2.31.5), 2026-12-16.
+    const url =
+      "github:NixOS/nixpkgs/ff8c1669a92f2e940794464130164ea73ed8c9a6?narHash=sha256-8pBgmprtVWV3hA7J31K7NwHl9W8G9B27mjrBEAHa/yM%3D";
+    const json = JSON.stringify({
+      elements: {
+        firefox: {
+          active: true,
+          attrPath: "legacyPackages.x86_64-linux.firefox",
+          originalUrl: "flake:nixpkgs",
+          outputs: null,
+          priority: 4,
+          storePaths: ["/nix/store/14gnnns8a8m8pfjwdy182ijwz46jf28x-firefox-162.0"],
+          url,
+        },
+        gimp: {
+          active: true,
+          attrPath: "legacyPackages.x86_64-linux.gimp",
+          originalUrl: "flake:nixpkgs",
+          outputs: null,
+          priority: 5,
+          storePaths: [
+            "/nix/store/93af5b083rpvnh1z20jh7rs6qx4m1dl9-gimp-3.2.8-man",
+            "/nix/store/y0r3hxpj8z5wsrbhz9l6518w84kv1jb6-gimp-3.2.8",
+          ],
+          url: "github:NixOS/nixpkgs/7dcdd87373d72e7a2173e4db02e20d3d7f495cfd",
+        },
+        hello: {
+          attrPath: "packages.x86_64-linux.hello",
+          originalUrl: "github:someone/flake",
+          storePaths: ["/nix/store/hhhh-hello-2.12"],
+          url: "github:someone/flake/ff8c1669a92f2e940794464130164ea73ed8c9a6",
+        },
+        short: {
+          originalUrl: "flake:nixpkgs",
+          storePaths: ["/nix/store/iiii-short-1.0"],
+          url: "github:NixOS/nixpkgs/ff8c1669a92f",
+        },
+        unlocked: { originalUrl: "flake:nixpkgs", storePaths: ["/nix/store/jjjj-unlocked-1.0"] },
+      },
+      version: 3,
+    });
+    const byName = Object.fromEntries(parseProfileList(json).map((a) => [a.name, a.commit]));
+    expect(byName).toEqual({
+      firefox: "ff8c1669a92f2e940794464130164ea73ed8c9a6",
+      gimp: "7dcdd87373d72e7a2173e4db02e20d3d7f495cfd",
+      hello: null,
+      short: null,
+      unlocked: null,
+    });
   });
 });

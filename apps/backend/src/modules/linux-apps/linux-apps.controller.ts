@@ -54,11 +54,16 @@ export class LinuxAppsController {
     return this.updates.check();
   }
 
-  /** POST /api/linux-apps/updates/move { kind, commit, session } → Update or Upgrade, as a job. */
+  /**
+   * POST /api/linux-apps/updates/move { kind, commit, session } → Update,
+   * Upgrade or Rebuild, as a job.
+   */
   @Post("updates/move")
   @HttpCode(HttpStatus.ACCEPTED)
   moveTo(@Body() body: MoveDto) {
-    return this.updates.move(body.kind, body.commit, body.session);
+    return body.kind === "rebuild"
+      ? this.updates.rebuild(body.commit, body.session)
+      : this.updates.move(body.kind, body.commit, body.session);
   }
 
   /** POST /api/linux-apps/updates/go-back { session } → the previous pin and its apps, as a job. */

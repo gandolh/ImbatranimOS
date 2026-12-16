@@ -8,7 +8,7 @@ import { childEnv } from "../../child-env";
 import { downloadRaw, downloadSnapshotIndex, newestSnapshot, type Download, type Fetch } from "./channel";
 import { currentGeneration, deleteGenerationsExcept, hasGeneration } from "./generations";
 import { pinIndexDir, pinStateFile, xwaylandBinary, type LinuxAppsPaths } from "./linux-apps.paths";
-import { LinuxAppsService, type Job, type JobSteps, type PinsNow } from "./linux-apps.service";
+import { LinuxAppsService, type InstalledApp, type Job, type JobSteps, type PinsNow } from "./linux-apps.service";
 import {
   compareSnapshots,
   diffVersions,
@@ -17,6 +17,7 @@ import {
   writePinState,
   type KeptPin,
   type Pin,
+  type PinState,
   type VersionDiff,
 } from "./pins";
 
@@ -30,7 +31,7 @@ export interface PinView {
   commit: string;
 }
 
-/** A newer pin a check found, and what moving to it does to the installed apps. */
+/** A pin to rebuild the installed apps on, and what that does to them. */
 export interface Offer extends PinView, VersionDiff {}
 
 export interface UpdatesStatus {
@@ -40,6 +41,8 @@ export interface UpdatesStatus {
   /** The pin Go back returns to, while its apps are still on disk. */
   previous: PinView | null;
   checkedAt: number | null;
+  /** The current pin, for installed apps built from another commit (a newer image's pin left them behind). */
+  rebuild: Offer | null;
   /** A newer snapshot of the current release: fixes. */
   update: Offer | null;
   /** A newer release, which the owner takes when they choose. */
@@ -55,9 +58,28 @@ function flakeRef(commit: string): string {
 }
 
 /**
+ * What the last check found that is newer than `current`. A newer release
+ * the desktop has reached since (a newer image moved the pin onto it) is
+ * offered as the Update, the newer of it and any stored one, never as an
+ * Upgrade to the release it is on.
+ */
+function offered(state: PinState, current: Pin): { update: Pin | null; upgrade: Pin | null } {
+  const newer = (pin: Pin | null) => (pin && compareSnapshots(pin.snapshot, current.snapshot) > 0 ? pin : null);
+  let update = newer(state.update);
+  let upgrade = newer(state.upgrade);
+  if (upgrade?.release === current.release) {
+    if (!update || compareSnapshots(upgrade.snapshot, update.snapshot) > 0) update = upgrade;
+    upgrade = null;
+  }
+  return { update, upgrade };
+}
+
+/**
  * Settings → Updates for Linux apps: Check asks the release's channel (and
  * the next release's) for a newer snapshot; Update or Upgrade moves the pin
- * and rebuilds every installed app on it; Go back returns to the pin before.
+ * and rebuilds every installed app on it; Rebuild rebuilds the apps a newer
+ * image's pin left on an older commit, moving nothing; Go back returns to
+ * the pin before.
  *
  * The pin moves in the user flake registry ($NIX_CONFIG_HOME/registry.json,
  * on the /nix volume), which Nix reads before the image's system registry,
@@ -131,44 +153,74 @@ export class LinuxAppUpdatesService implements OnModuleInit {
         current: null,
         previous: null,
         checkedAt: null,
+        rebuild: null,
         update: null,
         upgrade: null,
       };
-    const newer = (pin: Pin | null) => (pin && compareSnapshots(pin.snapshot, current.snapshot) > 0 ? pin : null);
+    const installed = await this.installedFromNixpkgs();
     const prev = pins.state.previous;
-    const update = newer(pins.state.update);
-    const upgrade = newer(pins.state.upgrade);
+    const { update, upgrade } = offered(pins.state, current);
     return {
       available: true,
       current: { ...view(current), fromImage: pins.fromImage },
       previous: prev && (await this.restorable(pins, prev)) ? view(prev) : null,
       checkedAt: pins.state.checkedAt,
-      update: update && (await this.offer(current, update)),
-      upgrade: upgrade && (await this.offer(current, upgrade)),
+      rebuild: await this.rebuildOffer(current, installed),
+      update: update && (await this.offer(current, update, installed)),
+      upgrade: upgrade && (await this.offer(current, upgrade, installed)),
     };
   }
 
+  private async installedFromNixpkgs(): Promise<InstalledApp[]> {
+    return (await this.apps.installed()).filter((a) => a.nixpkgs);
+  }
+
   /** The installed apps' versions on `from` and on `to`; null when `to`'s list is gone. */
-  private async offer(from: Pin, to: Pin): Promise<Offer | null> {
-    const installed = (await this.apps.installed()).filter((a) => a.nixpkgs);
+  private async offer(from: Pin, to: Pin, installed: InstalledApp[]): Promise<Offer | null> {
     const key = [from.commit, to.commit, ...installed.map((a) => `${a.name}=${a.attr}@${a.version}`)].join("|");
-    let diff = this.diffs.get(key);
-    if (!diff) {
-      const attrs = new Set(installed.map((a) => a.attr));
-      try {
-        diff = diffVersions(
-          installed,
-          rowsByAttr(await this.apps.rowsFor(from.commit), attrs),
-          rowsByAttr(await this.apps.rowsFor(to.commit), attrs),
-        );
-      } catch (err) {
-        this.logger.warn(`Comparing ${from.snapshot} with ${to.snapshot} failed: ${(err as Error).message}`);
-        return null;
-      }
-      if (this.diffs.size >= 4) this.diffs.clear();
-      this.diffs.set(key, diff);
+    const attrs = new Set(installed.map((a) => a.attr));
+    const diff = await this.diff(key, `Comparing ${from.snapshot} with ${to.snapshot}`, async () =>
+      diffVersions(
+        installed,
+        rowsByAttr(await this.apps.rowsFor(from.commit), attrs),
+        rowsByAttr(await this.apps.rowsFor(to.commit), attrs),
+      ),
+    );
+    return diff && { ...view(to), ...diff };
+  }
+
+  /**
+   * Rebuild, when installed apps were built from another commit than the
+   * current pin's: each one's version now (its store path) against the
+   * version in the current pin's list. An app the list doesn't have can't
+   * be rebuilt, so on its own it offers nothing. Null when every app is on
+   * the current pin.
+   */
+  private async rebuildOffer(current: Pin, installed: InstalledApp[]): Promise<Offer | null> {
+    const behind = installed.filter((a) => a.commit !== null && a.commit !== current.commit);
+    if (!behind.length) return null;
+    const key = ["rebuild", current.commit, ...behind.map((a) => `${a.name}=${a.attr}@${a.version}@${a.commit}`)];
+    const attrs = new Set(behind.map((a) => a.attr));
+    const diff = await this.diff(key.join("|"), `Comparing the installed apps with ${current.snapshot}`, async () =>
+      diffVersions(behind, new Map(), rowsByAttr(await this.apps.rowsFor(current.commit), attrs)),
+    );
+    return diff && diff.missing.length < behind.length ? { ...view(current), ...diff } : null;
+  }
+
+  /** A diff worked out once per `key`; null, with a warning, when a list can't be read. */
+  private async diff(key: string, what: string, work: () => Promise<VersionDiff>): Promise<VersionDiff | null> {
+    const known = this.diffs.get(key);
+    if (known) return known;
+    let diff: VersionDiff;
+    try {
+      diff = await work();
+    } catch (err) {
+      this.logger.warn(`${what} failed: ${(err as Error).message}`);
+      return null;
     }
-    return { ...view(to), ...diff };
+    if (this.diffs.size >= 4) this.diffs.clear();
+    this.diffs.set(key, diff);
+    return diff;
   }
 
   /** Check for updates: the newest snapshot of this release, and any newer release. */
@@ -244,20 +296,74 @@ export class LinuxAppUpdatesService implements OnModuleInit {
 
   /** After a failed move: the registry and the profiles as they were. */
   private async undo(steps: JobSteps, leaving: KeptPin, image: Pin | null): Promise<void> {
-    const p = required(this.paths, "the Linux apps paths");
     steps.phase("Putting things back as they were");
     try {
       await this.pointAt(steps, leaving, image);
-      for (const [profile, gen] of [
-        [p.profile, leaving.generation],
-        [p.xwaylandProfile, leaving.xwaylandGeneration],
-      ] as const) {
-        const now = await currentGeneration(profile);
-        if (gen !== null && now && now.current !== gen)
-          await steps.run("nix", ["profile", "rollback", "--profile", profile, "--to", String(gen)]);
-      }
+      await this.rollBack(steps, leaving);
     } catch (err) {
       steps.log(`Not everything went back: ${(err as Error).message}\n`);
+    }
+  }
+
+  /** The profiles back on the generations `kept` holds. */
+  private async rollBack(steps: JobSteps, kept: KeptPin): Promise<void> {
+    const p = required(this.paths, "the Linux apps paths");
+    for (const [profile, gen] of [
+      [p.profile, kept.generation],
+      [p.xwaylandProfile, kept.xwaylandGeneration],
+    ] as const) {
+      const now = await currentGeneration(profile);
+      if (gen !== null && now && now.current !== gen)
+        await steps.run("nix", ["profile", "rollback", "--profile", profile, "--to", String(gen)]);
+    }
+  }
+
+  /** The installed apps a rebuild on `pin` takes: those its list has. The others are logged and stay. */
+  private async rebuildPlan(steps: JobSteps, pin: Pin): Promise<{ names: string[]; impure: boolean }> {
+    const installed = await this.installedFromNixpkgs();
+    const rows = rowsByAttr(await this.apps.rowsFor(pin.commit), new Set(installed.map((a) => a.attr)));
+    const moving = installed.filter((a) => rows.has(a.attr));
+    for (const a of installed)
+      if (!rows.has(a.attr)) steps.log(`${a.name} isn't in ${pin.snapshot}'s list, so it stays as it is.\n`);
+    return {
+      names: moving.map((a) => a.name),
+      impure: moving.some((a) => required(rows.get(a.attr), a.attr)[4] === 1),
+    };
+  }
+
+  /** The rebuild Update, Upgrade and Rebuild share: `nix profile upgrade` of the planned apps, then of Xwayland. */
+  private async rebuildApps(steps: JobSteps, pin: Pin, plan: { names: string[]; impure: boolean }): Promise<void> {
+    const p = required(this.paths, "the Linux apps paths");
+    if (plan.names.length) {
+      steps.phase(
+        `Rebuilding ${plan.names.length === 1 ? "your app" : `your ${plan.names.length} apps`} on ${pin.snapshot}`,
+      );
+      await steps.run("nix", ["profile", "upgrade", ...(plan.impure ? ["--impure"] : []), ...plan.names]);
+    }
+    if (existsSync(xwaylandBinary(p))) {
+      steps.phase("Rebuilding Xwayland");
+      await steps.run("nix", ["profile", "upgrade", "--profile", p.xwaylandProfile, "--all"]);
+    }
+  }
+
+  /**
+   * Every profile generation but the current one and `keep`'s, then a
+   * garbage collection. A failure here leaves the job done: Free space
+   * finishes it.
+   */
+  private async deleteOlder(steps: JobSteps, phase: string, keep: KeptPin | null): Promise<void> {
+    const p = required(this.paths, "the Linux apps paths");
+    steps.phase(phase);
+    const kept = (n: number | null | undefined) => (typeof n === "number" ? [n] : []);
+    try {
+      const gone = [
+        ...(await deleteGenerationsExcept(p.profile, kept(keep?.generation))),
+        ...(await deleteGenerationsExcept(p.xwaylandProfile, kept(keep?.xwaylandGeneration))),
+      ];
+      if (gone.length) steps.log(`Deleted ${gone.length} older generation${gone.length === 1 ? "" : "s"}.\n`);
+      await steps.run("nix", ["store", "gc"]);
+    } catch (err) {
+      steps.log(`The clean-up stopped (${(err as Error).message}); Free space finishes it.\n`);
     }
   }
 
@@ -272,39 +378,17 @@ export class LinuxAppUpdatesService implements OnModuleInit {
     const p = this.paths;
     const pins = await this.apps.pins();
     const from = pins?.effective;
-    const target = pins?.state[kind];
-    if (
-      !p ||
-      !pins ||
-      !from ||
-      !target ||
-      target.commit !== commit ||
-      compareSnapshots(target.snapshot, from.snapshot) <= 0
-    )
+    const target = pins && from ? offered(pins.state, from)[kind] : null;
+    if (!p || !pins || !from || !target || target.commit !== commit)
       throw new ConflictException("That update is no longer on offer. Check for updates again.");
     return this.apps.runJob(kind, target.snapshot, async (steps) => {
       await this.fetchList(steps, target);
-      const installed = (await this.apps.installed()).filter((a) => a.nixpkgs);
-      const rows = rowsByAttr(await this.apps.rowsFor(target.commit), new Set(installed.map((a) => a.attr)));
-      const moving = installed.filter((a) => rows.has(a.attr));
-      for (const a of installed)
-        if (!rows.has(a.attr)) steps.log(`${a.name} isn't in ${target.snapshot}'s list, so it stays as it is.\n`);
+      const plan = await this.rebuildPlan(steps, target);
       const leaving = await this.keep(from);
       steps.phase(`Moving the pin to ${target.snapshot}`);
       await steps.run("nix", ["registry", "add", "nixpkgs", flakeRef(target.commit)]);
       try {
-        if (moving.length) {
-          steps.phase(
-            `Rebuilding ${moving.length === 1 ? "your app" : `your ${moving.length} apps`} on ${target.snapshot}`,
-          );
-          const args = ["profile", "upgrade"];
-          if (moving.some((a) => required(rows.get(a.attr), a.attr)[4] === 1)) args.push("--impure");
-          await steps.run("nix", [...args, ...moving.map((a) => a.name)]);
-        }
-        if (existsSync(xwaylandBinary(p))) {
-          steps.phase("Rebuilding Xwayland");
-          await steps.run("nix", ["profile", "upgrade", "--profile", p.xwaylandProfile, "--all"]);
-        }
+        await this.rebuildApps(steps, target, plan);
       } catch (err) {
         await this.undo(steps, leaving, pins.image);
         throw err;
@@ -318,21 +402,41 @@ export class LinuxAppUpdatesService implements OnModuleInit {
         upgrade: kind === "upgrade" ? null : state.upgrade,
       });
       this.apps.invalidateIndex();
-      steps.phase("Deleting older releases");
-      try {
-        const gone = [
-          ...(await deleteGenerationsExcept(p.profile, leaving.generation === null ? [] : [leaving.generation])),
-          ...(await deleteGenerationsExcept(
-            p.xwaylandProfile,
-            leaving.xwaylandGeneration === null ? [] : [leaving.xwaylandGeneration],
-          )),
-        ];
-        if (gone.length) steps.log(`Deleted ${gone.length} older generation${gone.length === 1 ? "" : "s"}.\n`);
-        await steps.run("nix", ["store", "gc"]);
-      } catch (err) {
-        steps.log(`The clean-up stopped (${(err as Error).message}); Free space finishes it.\n`);
-      }
+      await this.deleteOlder(steps, "Deleting older releases", leaving);
       await this.apps.pruneIndexes();
+    });
+  }
+
+  /**
+   * Rebuild: the installed apps a newer image's pin left on another commit
+   * are rebuilt on the pin the desktop already has, with the step Update
+   * runs. Nothing moves: the registry and `pins.json` stay, and so does the
+   * generation Go back returns to. The builds it replaced go.
+   */
+  async rebuild(commit: string, session: unknown): Promise<Job> {
+    this.apps.requireSession(session);
+    this.apps.requireNoJob();
+    const pins = await this.apps.pins();
+    const current = pins?.effective;
+    if (
+      !this.paths ||
+      !current ||
+      current.commit !== commit ||
+      !(await this.rebuildOffer(current, await this.installedFromNixpkgs()))
+    )
+      throw new ConflictException("That update is no longer on offer. Check for updates again.");
+    return this.apps.runJob("rebuild", current.snapshot, async (steps) => {
+      const plan = await this.rebuildPlan(steps, current);
+      const before = await this.keep(current);
+      try {
+        await this.rebuildApps(steps, current, plan);
+      } catch (err) {
+        steps.phase("Putting things back as they were");
+        await this.rollBack(steps, before).catch((e: Error) => steps.log(`Not everything went back: ${e.message}\n`));
+        throw err;
+      }
+      const state = required(await this.apps.pins(), "the pins").state;
+      await this.deleteOlder(steps, "Deleting the old builds", state.previous);
     });
   }
 

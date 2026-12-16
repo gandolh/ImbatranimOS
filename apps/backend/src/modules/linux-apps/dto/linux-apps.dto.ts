@@ -23,9 +23,9 @@ export class RemoveDto extends SessionDto {
 }
 
 export class MoveDto extends SessionDto {
-  /** A newer snapshot of this release, or a newer release. */
-  @IsIn(["update", "upgrade"])
-  kind!: "update" | "upgrade";
+  /** A newer snapshot of this release, a newer release, or the current pin for apps built on another. */
+  @IsIn(["update", "upgrade", "rebuild"])
+  kind!: "update" | "upgrade" | "rebuild";
 
   /** The commit the last check offered; anything else is refused. */
   @IsString()

@@ -65,7 +65,7 @@ export interface InstalledApp {
   commit: string | null;
 }
 
-export type JobAction = "install" | "remove" | "free-space" | "check" | "update" | "upgrade" | "go-back";
+export type JobAction = "install" | "remove" | "free-space" | "check" | "update" | "upgrade" | "rebuild" | "go-back";
 
 export interface Job {
   id: number;

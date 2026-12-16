@@ -58,6 +58,23 @@ const U: Pin = {
   snapshot: `nixos-26.11.10.${"e".repeat(12)}`,
   commit: "e".repeat(40),
 };
+const V: Pin = {
+  release: "nixos-26.11",
+  snapshot: `nixos-26.11.5.${"f".repeat(12)}`,
+  commit: "f".repeat(40),
+};
+const X: Pin = {
+  release: "nixos-26.11",
+  snapshot: `nixos-26.11.8.${"8".repeat(12)}`,
+  commit: "8".repeat(40),
+};
+const W: Pin = {
+  release: "nixos-26.11",
+  snapshot: `nixos-26.11.20.${"9".repeat(12)}`,
+  commit: "9".repeat(40),
+};
+/** A commit older than every pin here, with no list on the machine. */
+const OLD = "0".repeat(40);
 
 function packageList(versions: Record<string, string>): Buffer {
   const packages = Object.fromEntries(
@@ -74,12 +91,21 @@ function packageList(versions: Record<string, string>): Buffer {
   return brotliCompressSync(Buffer.from(JSON.stringify({ packages, version: 2 })));
 }
 
-const LISTS: Record<string, Buffer> = {
-  [A.commit]: packageList({ firefox: "159.0", xterm: "410" }),
-  [B.commit]: packageList({ firefox: "159.0.1", xterm: "410" }),
-  [C.commit]: packageList({ firefox: "159.0.2", xterm: "411" }),
-  [U.commit]: packageList({ firefox: "160.0", xterm: "412" }),
+const VERSIONS: Record<string, Record<string, string>> = {
+  [A.commit]: { firefox: "159.0", xterm: "410" },
+  [B.commit]: { firefox: "159.0.1", xterm: "410" },
+  [C.commit]: { firefox: "159.0.2", xterm: "411" },
+  [U.commit]: { firefox: "160.0", xterm: "412" },
+  [V.commit]: { firefox: "160.0", xterm: "411" },
+  [X.commit]: { firefox: "160.0", xterm: "411" },
+  [W.commit]: { firefox: "160.1", xterm: "412" },
 };
+const LISTS: Record<string, Buffer> = Object.fromEntries(
+  Object.entries(VERSIONS).map(([commit, versions]) => [commit, packageList(versions)]),
+);
+
+/** A profile element as Nix built it: the commit its lock names, and the version in its store path. */
+type Built = { commit: string | null; version: string };
 
 function machine() {
   const root = mkdtempSync(join(tmpdir(), "linux-updates-"));
@@ -127,6 +153,8 @@ describe("LinuxAppUpdatesService", () => {
   let registry: string | null;
   let channels: Record<string, Pin>;
   let failing: RegExp | null;
+  /** The user profile's elements in each generation. */
+  let profileAt: Record<number, Record<string, Built>>;
 
   const generationOf = (name: string) => Number(/-(\d+)-link$/.exec(readlinkSync(join(m.profiles, name)))?.[1]);
   const generations = (name: string) =>
@@ -144,12 +172,33 @@ describe("LinuxAppUpdatesService", () => {
 
   const commands = () =>
     mockSpawn.mock.calls.map((c) => [c[0], ...(c[1] as string[])].join(" ").replaceAll(m.root, "<root>"));
+  /** What `nixpkgs` resolves to: the user registry's entry, else the image's pin. */
+  const resolvedCommit = () =>
+    registry?.split("/").pop() ?? /NIXPKGS_COMMIT=(\w+)/.exec(readFileSync(m.paths.pinFile, "utf8"))?.[1] ?? "";
+  /** A new image with its own pin and list, then a start: the service's memory is new and reconcile runs. */
+  const imageOn = async (pin: Pin) => {
+    writeFileSync(
+      m.paths.pinFile,
+      `NIXPKGS_RELEASE=${pin.release}\nNIXPKGS_SNAPSHOT=${pin.snapshot}\nNIXPKGS_COMMIT=${pin.commit}\n`,
+    );
+    writeFileSync(join(m.paths.indexDir, "git-revision"), pin.commit + "\n");
+    writeFileSync(join(m.paths.indexDir, "packages.json.br"), LISTS[pin.commit]);
+    apps.invalidateIndex();
+    await updates.reconcile();
+  };
+  const pinsFile = () => readFileSync(join(m.paths.cacheDir, "pins.json"), "utf8");
 
   beforeEach(() => {
     m = machine();
     registry = null;
     failing = null;
     channels = { "nixos-26.05": B };
+    profileAt = {
+      1: {
+        firefox: { commit: A.commit, version: "159.0" },
+        xterm: { commit: A.commit, version: "410" },
+      },
+    };
     mockSpawn.mockImplementation((cmd: unknown, a: unknown) => {
       const args = a as string[];
       const line = [cmd, ...args].join(" ");
@@ -158,7 +207,21 @@ describe("LinuxAppUpdatesService", () => {
       const name = at >= 0 && args[at + 1] === m.paths.xwaylandProfile ? "imbatranim-xwayland" : "profile";
       if (args[0] === "registry" && args[1] === "add") registry = args[3];
       if (args[0] === "registry" && args[1] === "remove") registry = null;
-      if (args[0] === "profile" && args[1] === "upgrade") setGeneration(name, Math.max(...generations(name)) + 1);
+      if (args[0] === "profile" && args[1] === "upgrade") {
+        const before = name === "profile" ? profileAt[generationOf("profile")] : null;
+        const next = Math.max(...generations(name)) + 1;
+        setGeneration(name, next);
+        if (before) {
+          const commit = resolvedCommit();
+          const named = args.slice(2).filter((x) => !x.startsWith("--"));
+          profileAt[next] = Object.fromEntries(
+            Object.entries(before).map(([n, b]) => [
+              n,
+              named.includes(n) ? { commit, version: VERSIONS[commit]?.[n] ?? b.version } : b,
+            ]),
+          );
+        }
+      }
       if (args[0] === "profile" && args[1] === "rollback") setGeneration(name, Number(args[args.indexOf("--to") + 1]));
       return finishing(0);
     });
@@ -168,12 +231,13 @@ describe("LinuxAppUpdatesService", () => {
         return Promise.resolve({
           stdout: JSON.stringify({
             elements: Object.fromEntries(
-              ["firefox", "xterm"].map((n) => [
+              Object.entries(profileAt[generationOf("profile")] ?? {}).map(([n, b]) => [
                 n,
                 {
                   attrPath: `legacyPackages.x86_64-linux.${n}`,
                   originalUrl: "flake:nixpkgs",
-                  storePaths: [`/nix/store/abc-${n}-1`],
+                  storePaths: [`/nix/store/abc-${n}-${b.version}`],
+                  ...(b.commit ? { url: `github:NixOS/nixpkgs/${b.commit}?narHash=sha256-x` } : {}),
                 },
               ]),
             ),
@@ -360,6 +424,155 @@ describe("LinuxAppUpdatesService", () => {
     unlinkSync(join(m.profiles, "profile-1-link"));
     expect((await updates.status()).previous).toBeNull();
     await expect(updates.goBack(SESSION)).rejects.toThrow(/no earlier release/);
+  });
+
+  it("offers a rebuild onto a newer image's pin, from the installed versions, and runs it moving nothing", async () => {
+    await check();
+    await imageOn(U);
+    const pinsBefore = pinsFile();
+    let status = await updates.status();
+    expect(status.current).toEqual({ ...U, fromImage: true });
+    expect(status.update).toBeNull();
+    expect(status.rebuild).toEqual({
+      ...U,
+      changes: [
+        { name: "firefox", from: "159.0", to: "160.0" },
+        { name: "xterm", from: "410", to: "412" },
+      ],
+      missing: [],
+      rebuilt: 0,
+    });
+    await updates.rebuild(U.commit, SESSION);
+    const job = await settled();
+    expect(job).toMatchObject({ action: "rebuild", target: U.snapshot, state: "done", error: null });
+    expect(commands()).toEqual(["nix profile upgrade firefox xterm", "nix store gc"]);
+    expect(registry).toBeNull();
+    expect(pinsFile()).toBe(pinsBefore);
+    expect(generations("profile")).toEqual([2]);
+    status = await updates.status();
+    expect(status.rebuild).toBeNull();
+    expect(status.current).toEqual({ ...U, fromImage: true });
+    expect((await apps.installed()).map((a) => `${a.name} ${a.version}`)).toEqual(["firefox 160.0", "xterm 412"]);
+  });
+
+  it("offers no rebuild while every app is on the current pin, and runs one only for that pin", async () => {
+    expect((await updates.status()).rebuild).toBeNull();
+    await expect(updates.rebuild(A.commit, SESSION)).rejects.toThrow(/no longer on offer/);
+    await imageOn(U);
+    await expect(updates.rebuild(A.commit, SESSION)).rejects.toThrow(/no longer on offer/);
+    await expect(updates.rebuild(U.commit, "zzzzzzzzzzzzzzzz")).rejects.toThrow(/session/);
+    expect(mockSpawn).not.toHaveBeenCalled();
+  });
+
+  it("lists only the apps built on another commit, and rebuilds them all", async () => {
+    profileAt[1] = {
+      firefox: { commit: A.commit, version: "159.0" },
+      xterm: { commit: OLD, version: "409" },
+    };
+    expect((await updates.status()).rebuild).toEqual({
+      ...A,
+      changes: [{ name: "xterm", from: "409", to: "410" }],
+      missing: [],
+      rebuilt: 0,
+    });
+    await updates.rebuild(A.commit, SESSION);
+    expect((await settled()).state).toBe("done");
+    expect(commands()).toEqual(["nix profile upgrade firefox xterm", "nix store gc"]);
+    expect((await updates.status()).rebuild).toBeNull();
+  });
+
+  it("offers nothing for an app on another commit the list doesn't have, or one whose commit is unknown", async () => {
+    profileAt[1] = {
+      firefox: { commit: A.commit, version: "159.0" },
+      oldtool: { commit: OLD, version: "1.0" },
+      xterm: { commit: null, version: "409" },
+    };
+    expect((await updates.status()).rebuild).toBeNull();
+    profileAt[1].xterm = { commit: OLD, version: "409" };
+    expect((await updates.status()).rebuild).toEqual({
+      ...A,
+      changes: [{ name: "xterm", from: "409", to: "410" }],
+      missing: ["oldtool"],
+      rebuilt: 0,
+    });
+  });
+
+  it("keeps the generation Go back returns to when it rebuilds", async () => {
+    await check();
+    await update(B);
+    await updates.goBack(SESSION);
+    await settled();
+    await imageOn(C);
+    const pinsBefore = pinsFile();
+    expect((await updates.status()).rebuild?.changes).toEqual([
+      { name: "firefox", from: "159.0", to: "159.0.2" },
+      { name: "xterm", from: "410", to: "411" },
+    ]);
+    mockSpawn.mockClear();
+    await updates.rebuild(C.commit, SESSION);
+    expect((await settled()).state).toBe("done");
+    expect(commands()).toEqual(["nix profile upgrade firefox xterm", "nix store gc"]);
+    expect(generations("profile")).toEqual([2, 3]);
+    expect(pinsFile()).toBe(pinsBefore);
+  });
+
+  it("puts the apps back, and leaves the registry alone, when a rebuild fails", async () => {
+    mkdirSync(join(m.root, "store-imbatranim-xwayland-1", "bin"), { recursive: true });
+    writeFileSync(join(m.root, "store-imbatranim-xwayland-1", "bin", "Xwayland"), "");
+    symlinkSync(join(m.root, "store-imbatranim-xwayland-1"), join(m.profiles, "imbatranim-xwayland-1-link"));
+    symlinkSync("imbatranim-xwayland-1-link", join(m.profiles, "imbatranim-xwayland"));
+    await imageOn(U);
+    failing = /imbatranim-xwayland --all/;
+    await updates.rebuild(U.commit, SESSION);
+    expect((await settled()).state).toBe("failed");
+    expect(commands()).toEqual([
+      "nix profile upgrade firefox xterm",
+      "nix profile upgrade --profile <root>/state/profiles/imbatranim-xwayland --all",
+      "nix profile rollback --profile <root>/state/profile --to 1",
+    ]);
+    expect(generationOf("profile")).toBe(1);
+    expect((await updates.status()).rebuild?.snapshot).toBe(U.snapshot);
+  });
+
+  it("offers a found release the desktop has since reached as the Update, and moves to it", async () => {
+    channels["nixos-26.11"] = U;
+    await check();
+    await imageOn(V);
+    let status = await updates.status();
+    expect(status.current).toEqual({ ...V, fromImage: true });
+    expect(status.update).toEqual({
+      ...U,
+      changes: [{ name: "xterm", from: "411", to: "412" }],
+      missing: [],
+      rebuilt: 1,
+    });
+    expect(status.upgrade).toBeNull();
+    expect((await update(U)).state).toBe("done");
+    expect(registry).toBe(`github:NixOS/nixpkgs/${U.commit}`);
+    status = await updates.status();
+    expect(status.current).toEqual({ ...U, fromImage: false });
+    expect(status.update).toBeNull();
+    expect(status.upgrade).toBeNull();
+    expect(status.rebuild).toBeNull();
+  });
+
+  it("offers the newer of a stored Update and a reached Upgrade", async () => {
+    await imageOn(V);
+    for (const pin of [U, X, W]) {
+      mkdirSync(join(m.paths.cacheDir, "pins", pin.commit), { recursive: true });
+      writeFileSync(join(m.paths.cacheDir, "pins", pin.commit, "packages.json.br"), LISTS[pin.commit]);
+    }
+    const stored = (update: Pin) =>
+      writeFileSync(
+        join(m.paths.cacheDir, "pins.json"),
+        JSON.stringify({ current: null, previous: null, checkedAt: 1, update, upgrade: U }),
+      );
+    stored(W);
+    let status = await updates.status();
+    expect([status.update?.snapshot, status.upgrade]).toEqual([W.snapshot, null]);
+    stored(X);
+    status = await updates.status();
+    expect([status.update?.snapshot, status.upgrade]).toEqual([U.snapshot, null]);
   });
 
   it("lets an image with a newer pin win over the moved one", async () => {

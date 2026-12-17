@@ -94,16 +94,16 @@
   --k-icon-sky: #a7c7e7;
   --k-icon-sky-on: #376891;
   --k-icon-sky-mid: #6f97bc;
-  --k-icon-sky-deep: var(--k-icon-sky-on);
   --k-icon-rose-pastel: #eea6b5;
   --k-icon-butter-pastel: #f3d27a;
+  --k-icon-sage: #a9c9a4;
+  --k-icon-sage-deep: #4e6c48;
   --k-icon-sage-pastel: #a9c9a4;
   --k-icon-ink: #33241b;
   --k-icon-ink-on: #fffdf9;
   --k-icon-ink-mid: #9a7a64;
   --k-icon-paper: #fffdf9;
   --k-icon-paper-on: #33241b;
-  --k-icon-paper-mid: #f4e6d7;
 
   color-scheme: light;
 }
@@ -157,16 +157,16 @@
   --k-icon-sky: #2c4866;
   --k-icon-sky-on: #d5e6f7;
   --k-icon-sky-mid: #7fa6cc;
-  --k-icon-sky-deep: #376891;
   --k-icon-rose-pastel: #eea6b5;
   --k-icon-butter-pastel: #f3d27a;
+  --k-icon-sage: #2f4430;
+  --k-icon-sage-deep: #4e6c48;
   --k-icon-sage-pastel: #a9c9a4;
   --k-icon-ink: #4e3f35;
   --k-icon-ink-on: #f4e6d7;
   --k-icon-ink-mid: #937a69;
   --k-icon-paper: #efe3d6;
   --k-icon-paper-on: #33241b;
-  --k-icon-paper-mid: #d9c6b3;
 
   color-scheme: dark;
 }
@@ -200,16 +200,16 @@
   --k-icon-sky: #1f5fd6;
   --k-icon-sky-on: #ffffff;
   --k-icon-sky-mid: #8fb0ec;
-  --k-icon-sky-deep: var(--k-icon-sky);
   --k-icon-rose-pastel: #e06474;
   --k-icon-butter-pastel: #e96036;
+  --k-icon-sage: #0f7a40;
+  --k-icon-sage-deep: var(--k-icon-sage);
   --k-icon-sage-pastel: #14a154;
   --k-icon-ink: #3a3a3f;
   --k-icon-ink-on: #f2f2ef;
   --k-icon-ink-mid: #6c6c74;
   --k-icon-paper: #f2f2ef;
   --k-icon-paper-on: #16161a;
-  --k-icon-paper-mid: #d1d1cc;
 
   color-scheme: dark;
 }
@@ -243,16 +243,16 @@
   --k-icon-sky: #1f5fd6;
   --k-icon-sky-on: #ffffff;
   --k-icon-sky-mid: #8fb0ec;
-  --k-icon-sky-deep: var(--k-icon-sky);
   --k-icon-rose-pastel: #c0263a;
   --k-icon-butter-pastel: #d24317;
+  --k-icon-sage: #0f7a40;
+  --k-icon-sage-deep: var(--k-icon-sage);
   --k-icon-sage-pastel: #0f7a40;
   --k-icon-ink: #16161a;
   --k-icon-ink-on: #ffffff;
   --k-icon-ink-mid: #86868b;
   --k-icon-paper: #ffffff;
   --k-icon-paper-on: #16161a;
-  --k-icon-paper-mid: #e7e7e3;
 
   color-scheme: light;
 }

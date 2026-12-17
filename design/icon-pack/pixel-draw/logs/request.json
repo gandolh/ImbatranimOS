@@ -1,0 +1,39 @@
+{
+ "subject": "Logs: a sky-blue scroll, unrolled, with rows of short ink dashes like log lines",
+ "size": 32,
+ "kind": "icon",
+ "frames": [
+  "icon"
+ ],
+ "walk_cycle": false,
+ "palette": {
+  "name": "fixed",
+  "limit": 14,
+  "colors": [
+   "#F2A97E",
+   "#A04B23",
+   "#EEA6B5",
+   "#B23656",
+   "#F3D27A",
+   "#7F5F1B",
+   "#A9C9A4",
+   "#4E6C48",
+   "#A7C7E7",
+   "#376891",
+   "#FFFDF9",
+   "#F4E6D7",
+   "#9A7A64",
+   "#33241B"
+  ]
+ },
+ "candidates": 2,
+ "effort": "high",
+ "answer_format": "chargrid",
+ "batch": false,
+ "max_tokens": 32000,
+ "pick": "vision",
+ "style": "a flat desktop app icon from one icon pack: one bold, simple object seen from the front, two or three flat tones per part, light from the top left, soft rounded corners, no outline, no text or letters, no gradient, centred with a 2 px margin; it must read at 16 px",
+ "motion": null,
+ "poses": {},
+ "duration_ms": 150
+}

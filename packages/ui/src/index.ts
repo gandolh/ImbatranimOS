@@ -21,6 +21,8 @@ export { FileConflictDialog, type FileConflictDialogProps } from "./components/F
 export { ContextMenu, type ContextMenuItem } from "./components/ContextMenu";
 export { PromptDialog, usePrompt, type PromptOptions } from "./components/PromptDialog";
 
+export { FileManagerIcon, LogsIcon, NotepadIcon, TerminalIcon } from "./appIcons";
+
 export { useVirtualList } from "./hooks/useVirtualList";
 export type { VirtualList } from "./hooks/useVirtualList";
 export { useLongPress, type LongPressHandlers, type LongPressOptions, type LongPressPoint } from "./hooks/useLongPress";

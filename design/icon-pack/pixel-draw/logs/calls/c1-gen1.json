@@ -1,0 +1,102 @@
+{
+ "id": "c1-gen1",
+ "purpose": "generate",
+ "candidate": "c1",
+ "outcome": "reply",
+ "mode": "subscription",
+ "auth_source": "claude-login",
+ "model": "claude-opus-5-5",
+ "effort": "high",
+ "max_tokens": 32000,
+ "request_id": null,
+ "message_id": "msg_011Ci7Bx3X4ErrVbC8yX43E2",
+ "batch_id": null,
+ "stop_reason": "end_turn",
+ "stop_details": null,
+ "usage": {
+  "input_tokens": 2,
+  "cache_creation_input_tokens": 1904,
+  "cache_read_input_tokens": 1006,
+  "output_tokens": 3310,
+  "output_tokens_details": {
+   "thinking_tokens": 2624
+  },
+  "server_tool_use": {
+   "web_search_requests": 0,
+   "web_fetch_requests": 0
+  },
+  "service_tier": "standard",
+  "cache_creation": {
+   "ephemeral_1h_input_tokens": 1904,
+   "ephemeral_5m_input_tokens": 0
+  },
+  "inference_geo": "global",
+  "iterations": [
+   {
+    "input_tokens": 2,
+    "output_tokens": 3310,
+    "cache_read_input_tokens": 1006,
+    "cache_creation_input_tokens": 1904,
+    "cache_creation": {
+     "ephemeral_5m_input_tokens": 0,
+     "ephemeral_1h_input_tokens": 1904
+    },
+    "type": "message"
+   }
+  ],
+  "speed": "standard",
+  "fallback_credit": null
+ },
+ "thinking_tokens": 2624,
+ "cost_usd": 0.0,
+ "seconds": 28.729,
+ "finished_at": "2026-12-17T11:06:27+00:00",
+ "body_sha256": "489c9602f8511d43278d0ebab6aa47886f17c1dd0765b97536cc7183dfcd8dd8",
+ "prompt": "Draw: Logs: a sky-blue scroll, unrolled, with rows of short ink dashes like log lines\nCanvas: exactly 32x32 pixels per frame.\nPalette: use only these 14 colors and transparent, no others: #F2A97E #A04B23 #EEA6B5 #B23656 #F3D27A #7F5F1B #A9C9A4 #4E6C48 #A7C7E7 #376891 #FFFDF9 #F4E6D7 #9A7A64 #33241B.\nBackground: transparent.\nSafe area: draw the icon about the size of the central 26x26 pixels - rows 4-29 and columns 4-29, counting rows and columns from 1 - inside a 3-pixel margin on every side. That is a target for its average size, not a wall: when a pose or a detail needs the room (a raised weapon, a long blade, an effect, a wide stance), it may reach past the safe area into the margin, up to the canvas edge. Keep the four corner pixels transparent.\nStyle: a flat desktop app icon from one icon pack: one bold, simple object seen from the front, two or three flat tones per part, light from the top left, soft rounded corners, no outline, no text or letters, no gradient, centred with a 2 px margin; it must read at 16 px\n\nOutput format: exactly one fenced code block tagged `pixels`, and nothing after it:\n```pixels\nPALETTE\n. transparent\na #RRGGBB\nb #RRGGBB\n...\nFRAME <frame name>\n<32 lines, each exactly 32 characters>\n...\nEND\n```\n- Each palette line is one key character and one #RRGGBB color. Keys are single characters from a-z, A-Z, 0-9; `.` is always transparent and is never redefined.\n- Each frame is exactly 32 lines of exactly 32 characters, every character a palette key, with no spaces.\n- Frames in this order: icon. Write `FRAME <name>` before each frame and `END` once after the last frame.",
+ "reply": {
+  "text": "```pixels\nPALETTE\n. transparent\nb #A7C7E7\nd #376891\nw #FFFDF9\nk #33241B\nFRAME icon\n................................\n................................\n................................\n.....wwwwwwwwwwwwwwwwwwwwww.....\n....wbbbbbbbbbbbbbbbbbbbbbbb....\n....bbbbbbbbbbbbbbbbbbbbbbbd....\n....bbbbbbbbbbbbbbbbbbbbbbbd....\n.....dddddddddddddddddddddd.....\n......wbbbbbbbbbbbbbbbbbbd......\n......wbbbbbbbbbbbbbbbbbbd......\n......wbbddbkkkkkbkkkkbbbd......\n......wbbbbbbbbbbbbbbbbbbd......\n......wbbbbbbbbbbbbbbbbbbd......\n......wbbddbkkkbkkkkkkkbbd......\n......wbbbbbbbbbbbbbbbbbbd......\n......wbbbbbbbbbbbbbbbbbbd......\n......wbbddbkkkkkkbkkbbbbd......\n......wbbbbbbbbbbbbbbbbbbd......\n......wbbbbbbbbbbbbbbbbbbd......\n......wbbddbkkkkbkkkkkbbbd......\n......wbbbbbbbbbbbbbbbbbbd......\n......wbbbbbbbbbbbbbbbbbbd......\n......wbbddbkkkkkkkbbbbbbd......\n......wbbbbbbbbbbbbbbbbbbd......\n.....wwwwwwwwwwwwwwwwwwwwww.....\n....wbbbbbbbbbbbbbbbbbbbbbbb....\n....bbbbbbbbbbbbbbbbbbbbbbbd....\n....bbbbbbbbbbbbbbbbbbbbbbbd....\n.....dddddddddddddddddddddd.....\n................................\n................................\n................................\nEND\n```",
+  "thinking": "",
+  "stop_reason": "end_turn",
+  "usage": {
+   "input_tokens": 2,
+   "cache_creation_input_tokens": 1904,
+   "cache_read_input_tokens": 1006,
+   "output_tokens": 3310,
+   "output_tokens_details": {
+    "thinking_tokens": 2624
+   },
+   "server_tool_use": {
+    "web_search_requests": 0,
+    "web_fetch_requests": 0
+   },
+   "service_tier": "standard",
+   "cache_creation": {
+    "ephemeral_1h_input_tokens": 1904,
+    "ephemeral_5m_input_tokens": 0
+   },
+   "inference_geo": "global",
+   "iterations": [
+    {
+     "input_tokens": 2,
+     "output_tokens": 3310,
+     "cache_read_input_tokens": 1006,
+     "cache_creation_input_tokens": 1904,
+     "cache_creation": {
+      "ephemeral_5m_input_tokens": 0,
+      "ephemeral_1h_input_tokens": 1904
+     },
+     "type": "message"
+    }
+   ],
+   "speed": "standard",
+   "fallback_credit": null
+  },
+  "model": "claude-opus-5-5",
+  "message_id": "msg_011Ci7Bx3X4ErrVbC8yX43E2",
+  "stop_details": null,
+  "request_id": null,
+  "batch_id": null,
+  "mode": "subscription",
+  "seconds": 28.729
+ }
+}

@@ -1,7 +1,10 @@
 /// <reference types="node" />
 import { readFileSync } from "fs";
 import { join } from "path";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { FileManagerIcon, LogsIcon, NotepadIcon, TerminalIcon } from "@imbatranim/ui";
 import { ACCENT_PRESETS, MODE_PREFERENCES, resolveMode, type Mode, type ThemeId } from "./shared/store/appearanceStore";
 
 const indexCss = readFileSync(join(__dirname, "index.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
@@ -184,6 +187,28 @@ describe("every theme and mode", () => {
           expect(contrast(k["on-surface"], k.desk), "on-surface on desk").toBeGreaterThanOrEqual(AA);
           expect(contrast(k["on-surface-variant"], k.desk), "on-surface-variant on desk").toBeGreaterThanOrEqual(AA);
         });
+      });
+    }
+  }
+});
+
+const PACK_TOKENS = [
+  ...new Set(
+    [FileManagerIcon, LogsIcon, NotepadIcon, TerminalIcon].flatMap((Icon) =>
+      [...renderToStaticMarkup(createElement(Icon, { size: 24 })).matchAll(/var\(--k-(icon-[a-z-]+)\)/g)].map(
+        (m) => m[1],
+      ),
+    ),
+  ),
+];
+
+describe("the app icon pack", () => {
+  for (const theme of THEMES) {
+    for (const mode of MODES) {
+      it(`has a colour for every token it paints with in ${theme} ${mode}`, () => {
+        const k = tokens(theme, mode);
+        expect(PACK_TOKENS.length).toBeGreaterThan(0);
+        for (const t of PACK_TOKENS) expect(k[t], `--k-${t}`).toMatch(/^#[0-9a-f]{6}$/);
       });
     }
   }

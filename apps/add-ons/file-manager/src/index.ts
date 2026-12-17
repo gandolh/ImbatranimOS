@@ -1,5 +1,5 @@
 import { lazy } from "react";
-import { FolderOpen } from "lucide-react";
+import { FileManagerIcon } from "@imbatranim/ui";
 import type { AddonManifest } from "@imbatranim/core";
 
 export const manifest: AddonManifest = {
@@ -7,7 +7,7 @@ export const manifest: AddonManifest = {
   name: "File Manager",
   description: "Browse and manage files",
   meta: ["files", "explorer", "browser", "folder", "upload"],
-  icon: FolderOpen,
+  icon: FileManagerIcon,
   component: lazy(() => import("./FileManager").then((m) => ({ default: m.FileManager }))),
   opens: ["zip", "tar", "gz", "tgz", "bz2", "tbz2", "tbz", "xz", "txz"],
   multiInstance: true,

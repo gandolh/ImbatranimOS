@@ -1,5 +1,5 @@
 import { lazy } from "react";
-import { FileText } from "lucide-react";
+import { NotepadIcon } from "@imbatranim/ui";
 import type { AddonManifest } from "@imbatranim/core";
 
 export const manifest: AddonManifest = {
@@ -7,7 +7,7 @@ export const manifest: AddonManifest = {
   name: "Notepad",
   description: "Edit text and Markdown, with a live preview",
   meta: ["editor", "markdown", "md", "text", "write", "preview", "docs"],
-  icon: FileText,
+  icon: NotepadIcon,
   component: lazy(() => import("./Notepad").then((m) => ({ default: m.Notepad }))),
   opens: ["txt", "log", "md", "markdown"],
   readsOpenedFolder: true,

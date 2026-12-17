@@ -17,6 +17,15 @@ The art folder for [brief 131](../../corpus/briefs/todo/131-an-icon-pack-for-the
   theme's own tokens (`--k-on-surface`, `--color-primary`, the tile's surface and shadow), so they match the OS.
 - `pixel-draw/<app>/`: the sprite-gen runs, one folder per app, as sprite-gen wrote them. The only change is
   `report.json`'s `out_dir`, which held the absolute checkout path and is now relative to this folder.
+- `sheets/study-batch-1.png` (2026-12-17, step 3) at DPR 2, and `study-batch-1-dpr1.png`, the same sheet at DPR 1:
+  sprite-gen's four picks at 1x and 4x, then in each of the four looks today's glyph (16 px, and 20 px on today's
+  desktop tile) beside the SVG at 12, 13, 14, 15 and 16 px, at 20 px on the desktop's 40 px tile over the default
+  wallpaper, at 22 px on Start's 52 px tile and at 48 px to show the drawing. The last row in each look is the other way
+  for Notepad, a page on a sky tile, drawn only for the sheet. Drawn by a scratch page in the dev desktop that imports
+  the desktop's stylesheet and the kit's icons, so every colour is the theme's own token.
+- `sheets/desktop-batch-1-1280x800-apricot-light.png` (DPR 1) and `desktop-batch-1-390x844-apricot-dark.png` (a phone
+  at DPR 2.625): the dev desktop with the four in place on their own tiles, among today's glyphs. The files on it are
+  the dev container's made-up test files.
 
 ## Batch 1 (2026-12-17)
 
@@ -60,8 +69,37 @@ hue. All four are on a 24-unit grid with a full-bleed tile (corner 6) and the dr
   roller. The rows are cut out in the tile's colour: three rows of a dot and a dash, where the pixel study had four,
   since three still part at 16 px.
 
+## Measured (batch 1)
+
+The main shape on its tile is at 3:1 or more in every look: File Manager's front 3.05 (Apricot light) to 7.96 (Apricot
+dark), Terminal's chevron 3.33 (Classic dark) to 7.63, Notepad's lines 11.80 to 18.04, Logs' scroll 3.37 to 7.41.
+
+A tile against the ground behind it, as the brief's step 5 test will measure it, is short of 1.5:1 in places. The
+grounds below are the default wallpaper's three sky stops (top, middle, bottom), the Plain wallpaper and the Soft dots
+wallpaper's surface; Classic's is its surface, under the Dots wallpaper.
+
+| Look | Tile | Sky top | Sky middle | Sky bottom | Plain | Soft dots |
+|---|---|---|---|---|---|---|
+| Apricot light | apricot `#f2a97e` | 1.66 | 1.43 | 1.20 | 1.53 | 1.78 |
+| Apricot light | sky `#a7c7e7` | 1.49 | 1.28 | 1.08 | 1.37 | 1.60 |
+| Apricot light | paper `#fffdf9` | 1.16 | 1.35 | 1.60 | 1.26 | 1.08 |
+| Apricot light | ink `#33241b` | 12.65 | 10.90 | 9.16 | 11.64 | 13.56 |
+| Apricot dark | apricot `#5e3725` | 1.61 | 1.37 | 1.15 | 1.24 | 1.75 |
+| Apricot dark | sky `#2c4866` | 1.75 | 1.49 | 1.25 | 1.35 | 1.90 |
+| Apricot dark | ink `#4e3f35` | 1.64 | 1.40 | 1.17 | 1.27 | 1.78 |
+| Apricot dark | paper `#efe3d6` | 13.06 | 11.12 | 9.35 | 10.09 | 14.17 |
+
+Classic: Signal Orange 4.15 (light) and 4.21 (dark), Cobalt 5.16 and 3.39, ink 16.24 and 1.72, paper 1.11 (light,
+white on the light surface) and 17.32.
+
+The brief's Apricot light pastels can't reach 1.5:1 on the lower half of the default sky, and butter (batch 2) tops out
+at 1.34 on every ground. The dark tiles were picked to clear the sky's top and the surface: the sky and ink tiles are
+lighter than the accent picker's dark shades. Which ground the step 5 test measures, or whether the light tiles deepen,
+is the owner's call at the look stop.
+
 ## Where it stands
 
 1. Today's sheet: done.
 2. Batch 1 (File Manager, Terminal, Notepad, Logs): run and redrawn.
-3. The study sheet and the owner's look approval, then batch 2 and the rest of the brief.
+3. The study sheet and the desktop shots: done, waiting for the owner's look approval. Then batch 2 and the rest of the
+   brief.

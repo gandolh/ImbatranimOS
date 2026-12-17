@@ -2,6 +2,8 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { FileManagerIcon } from "@imbatranim/ui";
+import type { AppConfig } from "../../../contract";
 import { DesktopIcon } from "./DesktopIcon";
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -19,17 +21,17 @@ function stubTouchOnly(touchOnly: boolean) {
   }));
 }
 
-function render() {
+function render({ icon = Icon, selected = false }: { icon?: AppConfig["icon"]; selected?: boolean } = {}) {
   act(() =>
     root.render(
       <DesktopIcon
         label="Notepad"
-        icon={Icon}
+        icon={icon}
         onOpen={onOpen}
         position={{ x: 0, y: 0 }}
         onPositionChange={() => {}}
         bounds={{ width: 400, height: 600 }}
-        selected={false}
+        selected={selected}
         onSelect={onSelect}
         onContextMenu={onContextMenu}
       />,
@@ -87,5 +89,15 @@ describe("DesktopIcon with a mouse", () => {
     act(() => void el.dispatchEvent(new MouseEvent("dblclick", { bubbles: true })));
     expect(onOpen).toHaveBeenCalledTimes(1);
     expect(el.className).not.toContain("touch-pan-y");
+  });
+});
+
+describe("DesktopIcon's tile", () => {
+  it("takes a pack icon's own colour, and keeps it when the icon is selected", () => {
+    stubTouchOnly(false);
+    for (const selected of [false, true]) {
+      const tile = render({ icon: FileManagerIcon, selected }).querySelector("svg")?.parentElement;
+      expect(tile?.style.backgroundColor, selected ? "selected" : "at rest").toBe("var(--k-icon-apricot)");
+    }
   });
 });

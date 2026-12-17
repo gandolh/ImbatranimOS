@@ -33,7 +33,11 @@ export type AppConfig = {
   name: string;
   description: string;
   meta: string[];
-  icon: ComponentType<{ size?: number; strokeWidth?: number; className?: string }>;
+  /**
+   * A built-in app's icon comes from the kit's icon pack and names its tile colour in `tile` (a `--k-icon-*` token),
+   * which the desktop's tile takes. A lucide glyph has none.
+   */
+  icon: ComponentType<{ size?: number; strokeWidth?: number; className?: string }> & { tile?: string };
   component: ComponentType<{ windowId: string }> | LazyExoticComponent<ComponentType<{ windowId: string }>>;
   multiInstance: boolean;
   defaultSize: { width: number; height: number };

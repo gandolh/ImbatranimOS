@@ -36,6 +36,22 @@ type DesktopIconProps = {
   onDropOn?: (pagePoint: { x: number; y: number }) => boolean;
 };
 
+const RAISED =
+  "border-transparent shadow-(--k-shadow-tile) [[data-os-theme=classic]_&]:border-outline-variant [[data-os-theme=classic]_&]:shadow-none";
+
+/**
+ * A pack icon brings its own colour, so its tile takes that fill at rest and when selected, and a selection draws the
+ * accent edge outside it. A lucide glyph keeps the white tile, which turns to the accent container when selected.
+ */
+function tileLook(packIcon: boolean, selected: boolean): string {
+  if (packIcon) return cn(RAISED, selected && "outline-primary outline-2 outline-offset-2");
+  if (selected) return "border-primary bg-primary-container text-on-primary-container";
+  return cn(
+    RAISED,
+    "bg-surface-bright text-primary [[data-os-theme=classic]_&]:bg-surface-container-low [[data-os-theme=classic]_&]:text-on-surface",
+  );
+}
+
 export function DesktopIcon({
   label,
   icon: Icon,
@@ -114,10 +130,9 @@ export function DesktopIcon({
         className={cn(
           "rounded-tile flex h-[40px] w-[40px] shrink-0 items-center justify-center border",
           dropTarget && "ring-primary ring-2",
-          selected
-            ? "border-primary bg-primary-container text-on-primary-container"
-            : "bg-surface-bright text-primary [[data-os-theme=classic]_&]:border-outline-variant [[data-os-theme=classic]_&]:bg-surface-container-low [[data-os-theme=classic]_&]:text-on-surface border-transparent shadow-(--k-shadow-tile) [[data-os-theme=classic]_&]:shadow-none",
+          tileLook(Icon.tile !== undefined, selected),
         )}
+        style={Icon.tile === undefined ? undefined : { backgroundColor: Icon.tile }}
       >
         <Icon size={20} strokeWidth={1.75} className="text-current" />
       </div>

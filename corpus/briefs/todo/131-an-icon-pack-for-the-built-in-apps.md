@@ -223,3 +223,20 @@ Step 1 is done: today's sheet is `design/icon-pack/sheets/today-<look>.png` in t
 says how it was drawn. Step 2 waits on the owner's batch 1 run (the commands above); sprite-gen isn't in the cloud
 session that did step 1, and the runs are the owner's to make. The board was not reachable from that session, so the
 ticket was not moved.
+
+## Progress (2026-12-17)
+
+Steps 2 and 3 are done, and the brief stops at the look. Batch 1 ran on the owner's login from this machine in
+2 min 38 s (44, 38, 38 and 38 s). The four are in the kit (`packages/ui/src/appIcons/`, c0b2c261) with their tokens in
+all four looks, and on the desktop (efa8e8c4): their manifests point at them, and the desktop's 40 px tile takes a pack
+icon's colour. Start's tiles, the tint removal and the contrast thresholds are still step 5's. The study sheet and the
+two desktop shots are in `design/icon-pack/sheets/` (`study-batch-1*.png`, `desktop-batch-1-*.png`), and the README
+lists the redraw changes and the measured contrast.
+
+For the owner at the look stop:
+
+- the look of the four;
+- Notepad on a paper tile, as built, or on a sky tile (the sheet's last row in each look);
+- the brief's light pastels reach 1.5:1 against the default wallpaper only near its top: which ground the step 5 test
+  measures, or deeper light tiles;
+- Classic keeps the pack's rounded tiles at 12 to 16 px, or squares them.

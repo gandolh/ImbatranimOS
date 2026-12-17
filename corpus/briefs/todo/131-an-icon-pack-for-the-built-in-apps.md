@@ -229,14 +229,20 @@ ticket was not moved.
 Steps 2 and 3 are done, and the brief stops at the look. Batch 1 ran on the owner's login from this machine in
 2 min 38 s (44, 38, 38 and 38 s). The four are in the kit (`packages/ui/src/appIcons/`, c0b2c261) with their tokens in
 all four looks, and on the desktop (efa8e8c4): their manifests point at them, and the desktop's 40 px tile takes a pack
-icon's colour. Start's tiles, the tint removal and the contrast thresholds are still step 5's. The study sheet and the
-two desktop shots are in `design/icon-pack/sheets/` (`study-batch-1*.png`, `desktop-batch-1-*.png`), and the README
-lists the redraw changes and the measured contrast.
+icon's colour. Terminal and Notepad were then redrawn inside the 2-unit margin, and Notepad moved to a sage tile
+(d1b27bb8). Start's tiles, the tint removal and the contrast thresholds are still step 5's. The study sheet and the two
+desktop shots are in `design/icon-pack/sheets/` (`study-batch-1*.png`, `desktop-batch-1-*.png`), and the README lists
+the redraw changes and the measured contrast.
 
 For the owner at the look stop:
 
 - the look of the four;
-- Notepad on a paper tile, as built, or on a sky tile (the sheet's last row in each look);
+- Notepad as a paper page on a sage tile, as built, or the page as the tile itself in paper (the sheet's last row in
+  each look). The prompt's cream page and sky binding leave paper or sky: paper is under 1.5:1 on every light ground,
+  and sky read too close to Logs in Apricot dark and Classic. Calendar's cream page in batch 2 meets the same choice;
+- Notepad's page on the sage tile is 1.79:1 in Apricot light, under the 3:1 for a main shape; its ink lines (14.67)
+  and rings (3.25 on the tile) carry it there;
 - the brief's light pastels reach 1.5:1 against the default wallpaper only near its top: which ground the step 5 test
   measures, or deeper light tiles;
+- Terminal's dark tile in Apricot dark sits close to today's dark glyph tiles, so it stands out the least of the four;
 - Classic keeps the pack's rounded tiles at 12 to 16 px, or squares them.

@@ -69,3 +69,47 @@ All settled. None is open.
 - `bash corpus/lint.sh` is clean.
 - The outcome names the owner step: `node cli.ts imbatranim-os server` from vps-deploy (the web build ships in the
   image).
+
+## Outcome (2026-12-20)
+
+Done in `44d5b62` (1.662.0), ready for deploy. `brief-board` isn't installed in the cloud session this was built in,
+so the board wasn't updated.
+
+- **One hook builds the menu.** `useTaskMenu()` in `taskMenu.ts` returns the `TaskbarContextMenu` props for a window
+  and a `done(outcome)` callback: `"forward"` for maximise, restore and a launcher action, `"stays"` for move,
+  minimise and close, `"dismissed"` when the menu closes on its own. `Taskbar.tsx` uses it with no change in
+  behaviour; its tests pass unchanged. `TaskbarContextMenu.tsx` is unchanged.
+- **The sheet's two ways in.** Each row gets a ⋮ button between the row and Close (44 by 44, "More for <title>",
+  `aria-haspopup="menu"`, `aria-expanded`), which opens the menu at its bottom-left corner, and a long-press, which
+  opens it at the finger and cancels the row's click. The long-press is the kit's `useLongPress` on the list, finding
+  the row by `data-window-press`.
+- **What closes the sheet.** `"forward"` closes it; `"stays"` closes it only when the window is being closed and the
+  sheet would otherwise lose it under the close animation (`pendingCloses`).
+- **Found while testing:** moving a window from the menu also switches the desktop to that workspace (the store's
+  `moveWindowToWorkspace`), so the sheet then lists that workspace's windows. The test asserts that.
+- **Outside the brief's list:** `WindowsButton.test.tsx` waited a fixed five ticks for the lazy sheet, which became
+  too few once the sheet imported the menu; it now polls with `vi.waitFor`. No assertion changed.
+
+Tests: `WindowsSheet.test.tsx` has 4 new (the ⋮ button opens the menu; a long-press opens it and the lift doesn't
+focus the window; close and move keep the sheet open and the list follows; maximise closes the sheet). The taskbar
+folder's 69 pass.
+
+**Browser check:** there was no dev container, so Vite's dev server ran with `VITE_API_URL=/api` and Playwright
+answered `/api` with mock values: a signed-in owner, the look under test in the prefs, no old data, and empty lists for
+everything else. Pixel 7 (412 by 839, touch) and 360 by 800, Apricot light and Classic dark, with Calculator, Clock
+and Calendar open:
+
+- every row's title shows in full (rows 284 px wide at 412, 232 px at 360; nothing cut);
+- the menu opened from the last row's ⋮ sits inside the screen at both widths (it opens upwards, 249 px tall);
+- it lists the window's name, Move to workspace 1-4, Restore, Minimise and Close;
+- a touch held for 700 ms on a row opens it, and the sheet stays open.
+
+The screenshots (`apricot-light-sheet.png`, `apricot-light-menu.png`, `classic-dark-sheet.png`,
+`classic-dark-menu.png`, the long-press shots and the `360-` set) were read and kept in the session's scratch folder,
+not in git. A Linux app's launcher actions weren't seen: the mock had no Linux apps.
+
+**Checks run:** the taskbar tests while working; `npm run check` once at the end (exit 0, 3607 tests; brief 176's
+outcome has the `tar` note); `bash corpus/lint.sh` (exit 0).
+
+**Owner step:** from the vps-deploy checkout, `node cli.ts imbatranim-os server` (the web build ships in the image),
+together with brief 176.

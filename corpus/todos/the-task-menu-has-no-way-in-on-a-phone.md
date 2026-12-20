@@ -7,7 +7,7 @@ tags: [touch, taskbar]
 
 # The task menu has no way in on a phone
 
-Promoted 2026-12-20 to [brief 177](../briefs/todo/177-the-windows-sheet-opens-the-task-menu.md): the owner chose both ways in, a ⋮ button per row and a long-press.
+Promoted 2026-12-20 to [brief 177](../briefs/done/177-the-windows-sheet-opens-the-task-menu.md): the owner chose both ways in, a ⋮ button per row and a long-press.
 
 Since brief 168 (2026-12-15) a phone shows a windows button and the windows sheet instead of the task strip. The
 strip's long-press menu (move to another workspace, maximise, the Linux launcher's actions) hung off a task button, so

@@ -7,7 +7,7 @@ tags: [linux-apps, updates]
 
 # The Update and Upgrade rows read "from" off the installed versions
 
-Promoted 2026-12-20 to [brief 176](../briefs/todo/176-update-and-upgrade-count-from-the-installed-versions.md): one source for "from" (the installed version), the job titles in the pane's words, and the Rebuild deletes a generation Go back can't use.
+Promoted 2026-12-20 to [brief 176](../briefs/done/176-update-and-upgrade-count-from-the-installed-versions.md): one source for "from" (the installed version), the job titles in the pane's words, and the Rebuild deletes a generation Go back can't use.
 
 Seen while building [brief 173](../briefs/done/173-updates-rebuilds-the-apps-a-newer-image-pin-left-behind.md).
 

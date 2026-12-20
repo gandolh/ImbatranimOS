@@ -1,6 +1,6 @@
 ---
-summary: On touch-only screens the desktop follows phone and tablet conventions (2026-12-11, the owner's answers to the phone and small-screen walk): one workspace button on a touch tablet, windows opened maximised with the restore button kept, and on a phone one toast at a time. The desktop layout is unchanged; a revisit of the 2026-11-13 phone taskbar approval for one point. On a phone the windows button and sheet replace the task strip (owner, 2026-12-11 grill).
-updated: 2026-12-11
+summary: On touch-only screens the desktop follows phone and tablet conventions (2026-12-11, the owner's answers to the phone and small-screen walk): one workspace button on a touch tablet, windows opened maximised with the restore button kept, and on a phone one toast at a time. The desktop layout is unchanged; a revisit of the 2026-11-13 phone taskbar approval for one point. On a phone the windows button and sheet replace the task strip (owner, 2026-12-11 grill), and each sheet row opens the task menu from a ⋮ button or a long-press (owner, 2026-12-20).
+updated: 2026-12-20
 ---
 
 # Decisions: touch screens follow the touch platforms (2026-12-11)
@@ -43,3 +43,9 @@ Rejected:
 
 **Why:** the phone platforms the owner knows have no task strip, and a switcher that is always in the same place is
 easier to learn than one that appears with the third window.
+
+_2026-12-20_ — Each row of the windows sheet opens the task strip's menu two ways, the owner's call in the backlog
+grill of 2026-12-20: a ⋮ button between the row and its close button, and a long-press on the row. Both open the same
+`TaskbarContextMenu`, built by one hook the strip and the sheet share. Close, minimise and move keep the sheet open;
+maximise, restore and a launcher action close it, as a tap on the row does. Rejected: the button alone, the long-press
+alone. Built in [brief 177](../briefs/done/177-the-windows-sheet-opens-the-task-menu.md).

@@ -1,6 +1,6 @@
 ---
 summary: Dated snapshot (2026-11-06) of imbatranimOS, per area; brief 88 (2026-11-13) built the estate redesign, "Start, opened wide", ready for deploy — identity is the machine's own single-owner sign-in (Ward dropped 2026-10-07), the desktop shell and its keyboard focus (fixed 2026-10-27/28), the add-ons and the system-handle seam, the Marketplace (URL installs, suites, kit apps) and the office apps moved to imbatranim-office (2026-10-28), the proxied Browser, the docs site; the two themes, Apricot by default and Classic (built 2026-11-03, not deployed); the Linux apps layer (briefs 01-06, built on its own branch and merged 2026-11-03, not deployed; detail in status-linux-apps-layer.md); 45-47 done 2026-11-06 (the phone's keyboard types into a Linux app, ready for test; Open with offers Linux apps; Linux apps follow the mode and accent, both ready for deploy); briefs 22-30 and 32 and 34-36 built 2026-11-03/04 on branch claude/tender-franklin-h8lc35 (PR 2, merged: the dev image, five fixes, startIn and on-demand servers for kit apps (kit 1.2.0), a turbo cap, four Linux apps follow-ups); 33 done 2026-11-06 (Linux windows sharp on HiDPI screens, ready for deploy; the scale capped at 2 the same day); 39 done 2026-11-06 (Linux apps' sound in the tab, the host as each session's sound server, ready for deploy); 40 done 2026-11-06 (a tray volume and mute over all sound, kit 1.3.0, ready for deploy); 43 done 2026-11-06 (Settings → Updates for Linux apps, the pin moved at runtime with Go back, ready for test); 31 done 2026-11-05 (X11 apps through Xwayland, which comes with the first app that speaks X11); the theme follow-ups 16-21 are done; briefs 37-44 written 2026-11-04 from the last open todos, 37, 38, 41, 42 and 44 done 2026-11-05 (production's own Compose profile; a crashed desktop layer hides itself; plain-text copy and paste with Linux apps; a session bus with notifications; the VPS cap's numbers and Linux apps first under it); what the owner owes and where the history lives.
-updated: 2026-12-16
+updated: 2026-12-20
 ---
 
 # Status — 2026-11-03
@@ -21,7 +21,7 @@ restarted at 01 on 2026-11-02 (see [log.md](../log.md), "Briefs reset").
   touch-only screen of any width has the one workspace button and opens windows maximised. On a phone the Code Editor
   hands files of 1 MiB or less to Notepad and Calendar opens on Agenda; folder icons reach 4.8:1 in all four looks.
   On a phone a windows button with the open-window count replaces the task strip and opens the windows sheet
-  ([brief 168](../briefs/done/168-the-windows-sheet-on-a-phone.md), 2026-12-15, 1.646.0, ready for deploy).
+  ([brief 168](../briefs/done/168-the-windows-sheet-on-a-phone.md), 2026-12-15, 1.646.0, ready for deploy). Each row of the sheet opens the task menu, from a ⋮ button or a long-press ([brief 177](../briefs/done/177-the-windows-sheet-opens-the-task-menu.md), 2026-12-20, 1.662.0, ready for deploy).
 - **Identity** (2026-10-07). One sign-in, the machine's own, everywhere: a
   single owner claims the machine on first visit, gated by `SETUP_TOKEN` where
   it is set (the deploy requires one); scrypt hashes, an `imb_session` cookie

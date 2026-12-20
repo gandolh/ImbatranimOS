@@ -7085,8 +7085,16 @@ On a phone (touch-only and under 600 px) a windows button with the open-window c
 
 ## [2026-12-20] todo | Brief 176 filed: Update and Upgrade count from the installed versions
 
-Promoted from the todo of 2026-12-16 in the backlog grill of 2026-12-20. Update and Upgrade take "from" off each installed app's version, as Rebuild does, so all three offers count the same way; the done-job titles read "NixOS 26.11, build 2320 (…)" as the pane does; the Rebuild's clean-up keeps the previous pin's generations only while Go back can use them. See [the brief](briefs/todo/176-update-and-upgrade-count-from-the-installed-versions.md).
+Promoted from the todo of 2026-12-16 in the backlog grill of 2026-12-20. Update and Upgrade take "from" off each installed app's version, as Rebuild does, so all three offers count the same way; the done-job titles read "NixOS 26.11, build 2320 (…)" as the pane does; the Rebuild's clean-up keeps the previous pin's generations only while Go back can use them. See [the brief](briefs/done/176-update-and-upgrade-count-from-the-installed-versions.md).
 
 ## [2026-12-20] todo | Brief 177 filed: the windows sheet opens the task menu
 
-Promoted from the todo of 2026-12-15 in the backlog grill of 2026-12-20. Asked how a phone reaches the task menu, the owner chose both ways in: a ⋮ button on each windows sheet row and a long-press on the row (rejected: either one alone). Both open the strip's `TaskbarContextMenu`, built from one helper the strip and the sheet share. See [the brief](briefs/todo/177-the-windows-sheet-opens-the-task-menu.md).
+Promoted from the todo of 2026-12-15 in the backlog grill of 2026-12-20. Asked how a phone reaches the task menu, the owner chose both ways in: a ⋮ button on each windows sheet row and a long-press on the row (rejected: either one alone). Both open the strip's `TaskbarContextMenu`, built from one helper the strip and the sheet share. See [the brief](briefs/done/177-the-windows-sheet-opens-the-task-menu.md).
+
+## [2026-12-20] done | Brief 176: Update and Upgrade count from the installed versions
+
+Update and Upgrade list each Linux app from its installed version, as Rebuild does, so an app an older pin built shows the whole change it will get. A finished job's title reads "Rebuilt on NixOS 26.11, build 2320 (c56a87d8)" (and Back on, Now on) through the new `snapshotName()`. The Rebuild deletes the previous pin's generation when Go back can't use it. Built in `c4f6d92` (1.661.0); tests +8. No dev container in this session, so no Updates screenshot; the tests cover the rows and titles. Ready for deploy with `node cli.ts imbatranim-os server`, together with 177. See [the brief](briefs/done/176-update-and-upgrade-count-from-the-installed-versions.md).
+
+## [2026-12-20] done | Brief 177: the windows sheet opens the task menu
+
+Each windows sheet row opens the task strip's menu from a ⋮ button or a long-press, through one `useTaskMenu()` hook the strip shares. Close, minimise and move keep the sheet open; maximise, restore and a launcher action close it. Moving a window also switches the desktop to that workspace, so the sheet follows. Built in `44d5b62` (1.662.0); tests +4. Checked at Pixel 7 and 360 by 800 in Apricot light and Classic dark on Vite's dev server with a mocked `/api`: titles in full, the menu on screen from the last row. Ready for deploy with `node cli.ts imbatranim-os server`, together with 176. See [the brief](briefs/done/177-the-windows-sheet-opens-the-task-menu.md).

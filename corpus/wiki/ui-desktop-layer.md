@@ -1,6 +1,6 @@
 ---
 summary: Rules 47 and 48 of the house UI style, split out of ui-conventions.md on 2026-11-03 with their numbers kept — an app paints outside its window only through `desktopLayer` (mounted always, pointer-events opt-in, above the icons and below every window), and a desktop object is clamped on commit, can leave the desktop without being deleted, and persists once on release; also the Start menu's layout and the command sources it shares with the palette (added 2026-11-06; rewritten 2026-11-13 for brief 88's two-pane Start and phone sheet), and the desktop icons' grid and the phone taskbar (2026-11-13), touch: tap, long press and the installable desktop (2026-12-04), the Desktop folder: icons are ~/Desktop's launchers, folders and files (2026-12-04), and the shared New submenu, Rename and Move to Trash on the desktop (2026-12-04).
-updated: 2026-12-10
+updated: 2026-12-20
 ---
 
 # UI conventions: painting on the desktop
@@ -76,6 +76,9 @@ screen's width and the rest run on below, where the icon layer scrolls; no
 label sits under the taskbar. The phone taskbar is 56 px with 48 px targets:
 icons only, the clock always in view, and the four workspace pips folded into
 one button (the number over four dots) that opens them as a menu.
+Since 2026-12-20 a built-in app's icon is its own tile from the kit's icon
+pack, drawn at the tile's full 40 px with the selection outside it
+([decisions-themes.md](decisions-themes.md)); a glyph keeps the white tile.
 
 ## Touch: tap, long press, install (2026-12-04)
 

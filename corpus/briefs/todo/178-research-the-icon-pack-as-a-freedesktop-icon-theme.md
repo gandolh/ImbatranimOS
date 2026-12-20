@@ -1,6 +1,6 @@
 # Brief 178: Research the icon pack as a freedesktop icon theme, and community themes in its place
 
-**Depends on:** [brief 131](131-an-icon-pack-for-the-built-in-apps.md) for the pack's drawings and its
+**Depends on:** [brief 131](../done/131-an-icon-pack-for-the-built-in-apps.md) for the pack's drawings and its
 [DESIGN.md](../../../design/icon-pack/DESIGN.md), which this research packages. **Runs after:** 131.
 
 **Builder:** Opus: research across two specs, several themes and three parts of the OS, ending in a recommendation

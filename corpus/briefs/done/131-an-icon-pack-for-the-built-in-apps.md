@@ -192,13 +192,14 @@ run settings "Settings: a warm grey gear with a cream centre"
 
 ## Acceptance
 
-- [ ] The owner approved the first four icons' look before batch 2.
-- [ ] All 17 built-in apps draw their pack icon everywhere an app icon is drawn, and no built-in manifest names a lucide
+- [x] The owner approved the first four icons' look before batch 2. (They turned batch 1 down, and approved all 17
+      redrawn to DESIGN.md instead; see the outcome.)
+- [x] All 17 built-in apps draw their pack icon everywhere an app icon is drawn, and no built-in manifest names a lucide
       glyph.
-- [ ] No two apps share both a hue and a silhouette, as checked on the full sheet; each icon reads at 12 px.
-- [ ] The icons recolour with the theme and mode, not with the accent; the contrast test covers them in all four looks.
-- [ ] `design/icon-pack/` holds the run folders with no absolute path, the sheets and the README.
-- [ ] `npm run check` exits 0; `bash corpus/lint.sh` passes; `SHARED_KIT_VERSION` stays 1, and the outcome names the
+- [x] No two apps share both a hue and a silhouette, as checked on the full sheet; each icon reads at 12 px.
+- [x] The icons recolour with the theme and mode, not with the accent; the contrast test covers them in all four looks.
+- [x] `design/icon-pack/` holds the run folders with no absolute path, the sheets and the README.
+- [x] `npm run check` exits 0; `bash corpus/lint.sh` passes; `SHARED_KIT_VERSION` stays 1, and the outcome names the
       kit commit imbatranim-apps should sync to.
 
 ## Owner steps
@@ -278,3 +279,59 @@ For the owner at the look stop:
 - Classic's tiles are square, like its other tiles.
 
 On approval, step 5's contrast test takes the DESIGN.md's floors in place of 1.5:1 for the tile on the ground.
+
+## Outcome (2026-12-20)
+
+Done in `ae1c31a` (1.666.0), ready for deploy. The art and its rules are in `36f23cb` (1.664.0). imbatranim-apps
+syncs the kit to `ae1c31a`. Built in a cloud session where `brief-board` isn't installed, so the board wasn't updated.
+Owner minutes are not recorded (2026-12-11).
+
+- **The owner's approval**, 2026-12-20, shown the 17 drawn to [DESIGN.md](../../../design/icon-pack/DESIGN.md) on
+  their sheets: "Approve the icon look". That takes the mid-tone tiles over the pastel answer of 2026-12-02, and
+  Classic's square tiles. Batch 2's sprite-gen runs were not made: the other thirteen were already drawn to the rules.
+- **The kit** has a component for each of the 17 in `packages/ui/src/appIcons/`, ported from
+  `design/icon-pack/tools/pack.mjs`, each with its tile as a `tile` property. The svg rounds its own corner with
+  `border-radius: var(--k-icon-corner, 25%)` (0 in Classic), since an `rx` can't follow the theme. The exports are
+  additive, so `SHARED_KIT_VERSION` stays 1. Each source file is 1.41 KB or less. Minified with React external, the
+  module grew from 2,992 B (batch 1's four) to 11,118 B: the pack adds 8.1 KB to the kit's chunk, 1.0 KB gzipped.
+- **The manifests:** all 17 name their pack icon (Terminal is the REPL add-on's, Diff is the Code Editor's second
+  manifest, Settings is core's), and none names a lucide glyph.
+- **The tokens:** each of the four blocks in `index.css` holds `--k-icon-corner`, `--k-icon-paper`, `--k-icon-screen`
+  and a tile, `-deep` and `-pastel` for apricot, rose, butter, sage, sky and graphite. Batch 1's `-on`, `-mid` and
+  ink tokens are gone.
+- **The host:** the desktop and Start draw a pack icon as the tile itself, at 40 px on the desktop, 28 px in Start's
+  rows and 52 px (48 on a phone) in its pins, keeping the raised shadow in Apricot and the outline in Classic. A
+  selected desktop icon takes an accent outline outside the tile. A glyph (a folder, a file, a catalog app) keeps the
+  white tile. The taskbar and the title bar needed no change: the pack paints its own fills, so their tint doesn't
+  reach it. Classic's title bar shows its focus square in place of an icon, as before.
+- **The contrast test** (`contrast.test.ts`) finds the pack's icons in the kit and holds DESIGN.md's floors in all
+  four looks, in place of step 5's 1.5:1 on the ground. The tile is at 3:1 on every surface, paper and screen at 3:1 on
+  the tile, a deep mark on paper and a pastel mark on a screen at 4.5:1, and paper on a screen at 4.5:1. A pastel rose
+  tile put in as a check failed it. The wallpaper is reported in DESIGN.md, not tested, for the reasons given there.
+- **Hue swaps** from the first assignment in the commands above, made so that each hue has about three apps and a
+  hue's apps have different silhouettes: Calculator sage to butter, Code Editor sky to sage, Diff sage and rose to sky,
+  Image Viewer to rose, Snipping Tool rose to apricot, and Notepad sky to sage (batch 1). Terminal's ink and Settings'
+  warm grey became graphite. In Classic, rose and apricot were 16° apart and were moved apart; every neighbouring pair is now 28° or more.
+- **The after shots** are in `design/icon-pack/sheets/after-*.png`: the desktop at 1280x800 Apricot light and Classic
+  dark and 390x844 Apricot dark, and Start at 1280x800 Apricot light and 390x844 Apricot dark. Each shows the taskbar.
+  They are the dev desktop with made-up launchers, drawn with the API mocked.
+- **The records:** the README, a revisit in [decisions-themes.md](../../wiki/decisions-themes.md), a line under ruling
+  2 in the critique file, a pointer in [ui-desktop-layer.md](../../wiki/ui-desktop-layer.md), and a line in
+  [status.md](../../wiki/status.md). [Brief 178](../todo/178-research-the-icon-pack-as-a-freedesktop-icon-theme.md)
+  researches the pack as a freedesktop icon theme.
+
+Tests: the kit's `appIcons.test.tsx` has the 17 and a new one: an icon draws nothing else in its tile's colour. The
+corner test reads the svg's style. `DesktopIcon.test.tsx` checks the pack icon at 40 px with the outline only when
+selected. `contrast.test.ts` has three new tests per look.
+
+**Checks run:** each test file while working, `node design/icon-pack/tools/audit.mjs` (exit 0), and `npm run check`
+once after the last change (exit 0, 3695 tests). The dev desktop in Chromium in all four looks, with each look
+showing 17 pack tiles on the desktop. `bash corpus/lint.sh` (exit 0).
+
+**Checks skipped:** Safari on an iPhone, for the svg's rounded corner. The owner's check.
+
+**Owner steps:**
+
+- from the vps-deploy checkout, `node cli.ts imbatranim-os server`;
+- `kit:sync` in imbatranim-apps to `ae1c31a`, when convenient;
+- the svg's rounded corner on an iPhone.

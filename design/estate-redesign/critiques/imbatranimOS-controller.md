@@ -4,6 +4,7 @@ They override the critic (`imbatranimOS.md`) where they differ. Everything else 
 
 1. **The phone desktop:** an 88 px icon stride under 600 px, rows counted from the measured height, and the desktop scrolls vertically past that; no label under the taskbar at 390 or 360.
 2. **App icons (a technical call, not an owner question):** the built OS keeps the icons it shows today (the Linux apps' own icons, the web apps' own glyphs). On the board, each app gets its own distinct stand-in glyph (no two apps share one); a Note sticky says these are stand-ins and the build keeps today's icons. Re-tag the sticky that calls "never brand art" a ruling: it is the direction file's note.
+   *Overridden 2026-12-20 for the 17 built-in apps* by the owner's icon pack, [brief 131](../../../corpus/briefs/done/131-an-icon-pack-for-the-built-in-apps.md); the Linux apps and the catalog's apps keep their own icons.
 3. **Settings cards:** the edge drawn in an `::after` overlay so it sits over the preview, and the chosen card gets a 2 px accent ring as well as the check. Same rule in the board's `.dc.html` files.
 4. **The phone foot band:** take the critic's fix (`Signed in` at 12/16 beside the tile, buttons sized to their content), measured at 360 with nothing cut.
 5. **Dark:** the accent swatches show the pastel in both modes; every floating layer's body (Start, Settings, windows) uses `container-low` in dark, so a window is lighter than the wall, never a hole. Update the tokens and the map; re-run contrast.

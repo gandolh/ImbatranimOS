@@ -246,3 +246,35 @@ For the owner at the look stop:
   measures, or deeper light tiles;
 - Terminal's dark tile in Apricot dark sits close to today's dark glyph tiles, so it stands out the least of the four;
 - Classic keeps the pack's rounded tiles at 12 to 16 px, or squares them.
+
+## Progress (2026-12-20)
+
+The owner, shown batch 1's four in a gallery: "I feel like the presented ones are too different from each other and
+they leak personality. … From the ones above i like the terminal one because it looks very intuitively. I do like the
+idea from filemanager and notes, but they lack contrast with background in some places." The owner asked for research
+in Unix communities and designers' writing, a DESIGN.md for the icons, and the icons drawn to it.
+
+- The research is [research-app-icons.md](../../wiki/research-app-icons.md).
+- The rules are [design/icon-pack/DESIGN.md](../../../design/icon-pack/DESIGN.md). Every icon is three layers:
+  - a tile in the app's hue, at one tone per look;
+  - one figure, in paper or as a dark screen;
+  - marks in one colour on the figure.
+
+  The floors are 3:1 for the tile on every surface, 3:1 for the figure on the tile and 4.5:1 for the marks on the
+  figure.
+- All 17 are drawn to it in `design/icon-pack/tools/pack.mjs`. `audit.mjs` measures the floors against `index.css`'s
+  token blocks, and every pair passes in all four looks. `sheet.mjs` draws the sheets: `pack-v2-<look>.png`,
+  `pack-v2-pixels-dpr1.png`, and `compare-batch-1-v2.png` for batch 1 beside the redraw.
+- Nothing in the kit or on the desktop changed: batch 1's four stay wired as they were until the look is approved. No
+  sprite-gen run was made; brief-board isn't installed in this session, so the ticket wasn't moved.
+
+For the owner at the look stop:
+
+- the look of all 17;
+- each tile moves from the app's pastel (the owner's answer of 2026-12-02) to a mid tone of the same hue, because a
+  pastel tile can't reach 3:1 on a light surface;
+- batch 2's sprite-gen runs are no longer needed if the sheet is approved, since the other 13 are already drawn;
+- butter reads as ochre at this tone;
+- Classic's tiles are square, like its other tiles.
+
+On approval, step 5's contrast test takes the DESIGN.md's floors in place of 1.5:1 for the tile on the ground.

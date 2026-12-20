@@ -497,13 +497,14 @@ describe("LinuxAppUpdatesService", () => {
     });
   });
 
-  it("keeps the generation Go back returns to when it rebuilds", async () => {
+  it("deletes the previous pin's generation when it rebuilds onto an image newer than that pin", async () => {
     await check();
     await update(B);
     await updates.goBack(SESSION);
     await settled();
     await imageOn(C);
     const pinsBefore = pinsFile();
+    expect((await updates.status()).previous).toBeNull();
     expect((await updates.status()).rebuild?.changes).toEqual([
       { name: "firefox", from: "159.0", to: "159.0.2" },
       { name: "xterm", from: "410", to: "411" },
@@ -512,8 +513,46 @@ describe("LinuxAppUpdatesService", () => {
     await updates.rebuild(C.commit, SESSION);
     expect((await settled()).state).toBe("done");
     expect(commands()).toEqual(["nix profile upgrade firefox xterm", "nix store gc"]);
-    expect(generations("profile")).toEqual([2, 3]);
+    expect(generations("profile")).toEqual([3]);
     expect(pinsFile()).toBe(pinsBefore);
+  });
+
+  it("keeps the generation Go back returns to when it rebuilds and Go back can still use it", async () => {
+    await check();
+    await update(B);
+    profileAt[2] = { ...profileAt[2], xterm: { commit: OLD, version: "409" } };
+    expect((await updates.status()).previous).toEqual(A);
+    expect((await updates.status()).rebuild?.changes).toEqual([{ name: "xterm", from: "409", to: "410" }]);
+    mockSpawn.mockClear();
+    await updates.rebuild(B.commit, SESSION);
+    expect((await settled()).state).toBe("done");
+    expect(commands()).toEqual(["nix profile upgrade firefox xterm", "nix store gc"]);
+    expect(generations("profile")).toEqual([1, 3]);
+    expect((await updates.status()).previous).toEqual(A);
+  });
+
+  it("counts Update and Upgrade from the installed versions, as the Rebuild does", async () => {
+    channels["nixos-26.11"] = U;
+    profileAt[1] = {
+      firefox: { commit: A.commit, version: "159.0" },
+      xterm: { commit: OLD, version: "409" },
+    };
+    await check();
+    const status = await updates.status();
+    expect(status.update).toEqual({
+      ...B,
+      changes: [
+        { name: "firefox", from: "159.0", to: "159.0.1" },
+        { name: "xterm", from: "409", to: "410" },
+      ],
+      missing: [],
+      rebuilt: 0,
+    });
+    expect(status.upgrade?.changes).toEqual([
+      { name: "firefox", from: "159.0", to: "160.0" },
+      { name: "xterm", from: "409", to: "412" },
+    ]);
+    expect(status.rebuild?.changes).toEqual([{ name: "xterm", from: "409", to: "410" }]);
   });
 
   it("puts the apps back, and leaves the registry alone, when a rebuild fails", async () => {
@@ -542,9 +581,12 @@ describe("LinuxAppUpdatesService", () => {
     expect(status.current).toEqual({ ...V, fromImage: true });
     expect(status.update).toEqual({
       ...U,
-      changes: [{ name: "xterm", from: "411", to: "412" }],
+      changes: [
+        { name: "firefox", from: "159.0", to: "160.0" },
+        { name: "xterm", from: "410", to: "412" },
+      ],
       missing: [],
-      rebuilt: 1,
+      rebuilt: 0,
     });
     expect(status.upgrade).toBeNull();
     expect((await update(U)).state).toBe("done");

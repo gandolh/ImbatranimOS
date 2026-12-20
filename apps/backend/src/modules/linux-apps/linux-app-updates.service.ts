@@ -175,16 +175,16 @@ export class LinuxAppUpdatesService implements OnModuleInit {
     return (await this.apps.installed()).filter((a) => a.nixpkgs);
   }
 
-  /** The installed apps' versions on `from` and on `to`; null when `to`'s list is gone. */
+  /**
+   * The installed apps' versions now (their store paths) against `to`'s, as
+   * the Rebuild counts them, so an app built on an older pin shows the whole
+   * change it will get. Null when `to`'s list is gone.
+   */
   private async offer(from: Pin, to: Pin, installed: InstalledApp[]): Promise<Offer | null> {
     const key = [from.commit, to.commit, ...installed.map((a) => `${a.name}=${a.attr}@${a.version}`)].join("|");
     const attrs = new Set(installed.map((a) => a.attr));
     const diff = await this.diff(key, `Comparing ${from.snapshot} with ${to.snapshot}`, async () =>
-      diffVersions(
-        installed,
-        rowsByAttr(await this.apps.rowsFor(from.commit), attrs),
-        rowsByAttr(await this.apps.rowsFor(to.commit), attrs),
-      ),
+      diffVersions(installed, new Map(), rowsByAttr(await this.apps.rowsFor(to.commit), attrs)),
     );
     return diff && { ...view(to), ...diff };
   }
@@ -411,7 +411,9 @@ export class LinuxAppUpdatesService implements OnModuleInit {
    * Rebuild: the installed apps a newer image's pin left on another commit
    * are rebuilt on the pin the desktop already has, with the step Update
    * runs. Nothing moves: the registry and `pins.json` stay, and so does the
-   * generation Go back returns to. The builds it replaced go.
+   * generation Go back returns to while Go back can use it; when the image's
+   * pin is newer than the previous one, that generation goes with the builds
+   * it replaced.
    */
   async rebuild(commit: string, session: unknown): Promise<Job> {
     this.apps.requireSession(session);
@@ -435,8 +437,10 @@ export class LinuxAppUpdatesService implements OnModuleInit {
         await this.rollBack(steps, before).catch((e: Error) => steps.log(`Not everything went back: ${e.message}\n`));
         throw err;
       }
-      const state = required(await this.apps.pins(), "the pins").state;
-      await this.deleteOlder(steps, "Deleting the old builds", state.previous);
+      const after = required(await this.apps.pins(), "the pins");
+      const previous = after.state.previous;
+      const keep = previous && (await this.restorable(after, previous)) ? previous : null;
+      await this.deleteOlder(steps, "Deleting the old builds", keep);
     });
   }
 

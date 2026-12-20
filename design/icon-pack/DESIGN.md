@@ -5,7 +5,7 @@ description: >
   The icon pack for the 17 built-in apps. Every icon is the same three layers: a tile in the app's hue, one object in
   paper or as a dark screen, and marks in one colour on that object. The hue and the object tell the apps apart; the
   construction, the tone and the strokes keep them one family.
-status: draft, waiting for the owner's look approval (brief 131, 2026-12-20)
+status: approved by the owner on 2026-12-20, with the tiles at mid tones; in the kit and the OS since then (brief 131)
 source: tools/pack.mjs (drawings and tokens), tools/audit.mjs (contrast), tools/sheet.mjs (sheets)
 grid:
   canvas: 24
@@ -233,7 +233,7 @@ screens (graphite, sage, sky), and the two discs, Clock (butter) and Browser (sk
 
 ## The host
 
-How the OS should draw the pack, for brief 131's step 5:
+How the OS draws the pack (`DesktopIcon`, `StartMenu`, the title bar and the taskbar):
 
 - Draw the icon as the tile itself, at the tile's size, not a small icon on a host tile of another colour.
 - Don't tint it: the taskbar, title bar and Start stop colouring the glyph.
@@ -294,13 +294,15 @@ Then look at the sheets for what the numbers can't show:
 
 - **Brief 131's 2026-12-02 answer said each tile is the app's pastel.** These rules keep "the tile takes the app's
   colour" but move the tile from the pastel to a mid tone, because a pastel tile can't reach 3:1 on a light surface.
-  The owner approves or reverses this at the look stop.
+  The owner approved the mid tones on 2026-12-20.
 - **Butter reads as ochre or mustard** at this tone. Yellow can't stay bright at a luminance that clears 3:1 on light
   surfaces.
 - **The wallpaper is not held to 3:1.** See Colours. A user's own wallpaper image can't be held to anything.
-- **The tile's corner** uses the CSS `rx` property with the attribute as fallback. Chromium and Firefox follow it;
-  Safari on iPhone must be checked at step 5, and if it ignores it, the kit picks the corner from the theme instead.
+- **The tile's corner** is CSS on the svg, `border-radius: var(--k-icon-corner)` (25% in Apricot, 0 in Classic), not
+  `rx` on the tile, because an attribute can't follow the theme. Checked in Chromium; Safari on an iPhone is the
+  owner's check.
 - **Marks are lost at 12 px** by design. The hue and the silhouette carry the icon there.
-- **The token names change.** Batch 1's `--k-icon-<hue>-on` and `-mid` go; the pack uses `--k-icon-<hue>`, `-deep`,
-  `-pastel`, `--k-icon-paper`, `--k-icon-screen`, and graphite replaces ink as the neutral tile.
+- **The token names changed.** Batch 1's `--k-icon-<hue>-on` and `-mid` are gone; `apps/core/src/index.css` holds
+  `--k-icon-<hue>`, `-deep`, `-pastel`, `--k-icon-paper`, `--k-icon-screen` and `--k-icon-corner`, and graphite
+  replaces ink as the neutral tile. `apps/core/src/contrast.test.ts` holds the floors above in all four looks.
 - **The Linux apps and the catalog's apps** keep their own icons, as brief 131 says.

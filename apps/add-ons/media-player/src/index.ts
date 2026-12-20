@@ -1,5 +1,5 @@
 import { lazy } from "react";
-import { PlayCircle } from "lucide-react";
+import { MediaPlayerIcon } from "@imbatranim/ui";
 import type { AddonManifest } from "@imbatranim/core";
 
 export const manifest: AddonManifest = {
@@ -7,7 +7,7 @@ export const manifest: AddonManifest = {
   name: "Media Player",
   description: "Play audio and video files with a folder playlist",
   meta: ["music", "video", "audio", "play", "player", "mp3", "mp4", "playlist", "queue"],
-  icon: PlayCircle,
+  icon: MediaPlayerIcon,
   component: lazy(() => import("./MediaPlayer").then((m) => ({ default: m.MediaPlayer }))),
   opens: ["mp3", "wav", "ogg", "oga", "flac", "m4a", "aac", "opus", "mp4", "webm", "ogv", "mov", "m4v", "mkv"],
   readsOpenedFolder: true,

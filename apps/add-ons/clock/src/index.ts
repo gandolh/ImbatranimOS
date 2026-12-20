@@ -1,5 +1,5 @@
 import { lazy } from "react";
-import { Clock as ClockIcon } from "lucide-react";
+import { ClockIcon } from "@imbatranim/ui";
 import type { AddonManifest } from "@imbatranim/core";
 import { ClockBackground } from "./ClockBackground";
 import { ClockWidget } from "./ClockWidget";

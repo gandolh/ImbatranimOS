@@ -15,6 +15,7 @@ import { openApp } from "../../intents/openApp";
 import { launchLinuxApp, linuxLauncherActions } from "../../../modules/linux-windows/launchers";
 import { addToDesktop, useHasLauncher } from "../desktop/desktopFolder";
 import { notify } from "../../store/notificationStore";
+import { PACK_TILE, isPackIcon } from "../../lib/packIcon";
 
 const NAV = "[data-start-nav]";
 
@@ -39,6 +40,18 @@ const entryClass = cn(
 
 const ROW_TILE =
   "rounded-item bg-surface-bright text-on-surface apricot:text-primary flex h-[28px] w-[28px] shrink-0 items-center justify-center shadow-(--k-shadow-tile)";
+
+/** A row's 28 px tile. A pack icon is the tile itself; a lucide glyph, or no icon at all, sits on the white tile. */
+function RowTile({ icon: Icon, className }: { icon?: AppConfig["icon"]; className?: string }) {
+  if (Icon && isPackIcon(Icon)) {
+    return (
+      <span className={cn(PACK_TILE, className)}>
+        <Icon size={28} className="block" />
+      </span>
+    );
+  }
+  return <span className={cn(ROW_TILE, className)}>{Icon && <Icon size={16} strokeWidth={1.75} />}</span>;
+}
 
 const GROUP_LABEL = "text-on-surface-variant text-label font-semibold";
 
@@ -291,7 +304,7 @@ export function StartMenu({ onClose, onOpenApp, anchorRef }: StartMenuProps) {
                   onClick={() => openResult(item)}
                   className={cn(entryClass, "flex w-full items-start gap-2 p-[8px]")}
                 >
-                  <span className={ROW_TILE}>{Icon && <Icon size={16} strokeWidth={1.75} />}</span>
+                  <RowTile icon={Icon} />
                   <span className="flex min-w-0 flex-col">
                     <span className="text-on-surface text-control font-semibold">{item.label}</span>
                     <span className="text-on-surface-variant text-label break-words">
@@ -332,9 +345,15 @@ export function StartMenu({ onClose, onOpenApp, anchorRef }: StartMenuProps) {
                           "rounded-control phone:gap-1 flex flex-col items-center gap-2 px-1 py-[4px] text-center",
                         )}
                       >
-                        <span className="rounded-tile bg-surface-bright text-on-surface apricot:text-primary phone:h-[48px] phone:w-[48px] flex h-[52px] w-[52px] items-center justify-center shadow-(--k-shadow-tile)">
-                          <Icon size={22} strokeWidth={1.75} />
-                        </span>
+                        {isPackIcon(Icon) ? (
+                          <span className={PACK_TILE}>
+                            <Icon size={52} className="phone:size-[48px] block" />
+                          </span>
+                        ) : (
+                          <span className="rounded-tile bg-surface-bright text-on-surface apricot:text-primary phone:h-[48px] phone:w-[48px] flex h-[52px] w-[52px] items-center justify-center shadow-(--k-shadow-tile)">
+                            <Icon size={22} strokeWidth={1.75} />
+                          </span>
+                        )}
                         <span className="text-on-surface text-control pointer-coarse:text-label w-full break-words">
                           {app.name}
                         </span>
@@ -404,9 +423,7 @@ export function StartMenu({ onClose, onOpenApp, anchorRef }: StartMenuProps) {
                           "phone:min-h-[48px] mx-[8px] flex w-[calc(100%-16px)] items-start gap-2 p-[8px]",
                         )}
                       >
-                        <span className={cn(ROW_TILE, "mt-px")}>
-                          <Icon size={16} strokeWidth={1.75} />
-                        </span>
+                        <RowTile icon={Icon} className="mt-px" />
                         <span className="flex min-w-0 flex-col">
                           <span className="text-on-surface text-control phone:text-subhead font-semibold">
                             {app.name}

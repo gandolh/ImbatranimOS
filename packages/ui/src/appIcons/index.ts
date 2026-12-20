@@ -1,4 +1,17 @@
+export { BrowserIcon } from "./BrowserIcon";
+export { CalculatorIcon } from "./CalculatorIcon";
+export { CalendarIcon } from "./CalendarIcon";
+export { ClockIcon } from "./ClockIcon";
+export { CodeEditorIcon } from "./CodeEditorIcon";
+export { DiffIcon } from "./DiffIcon";
 export { FileManagerIcon } from "./FileManagerIcon";
+export { ImageViewerIcon } from "./ImageViewerIcon";
 export { LogsIcon } from "./LogsIcon";
+export { MediaPlayerIcon } from "./MediaPlayerIcon";
 export { NotepadIcon } from "./NotepadIcon";
+export { PaintIcon } from "./PaintIcon";
+export { SettingsIcon } from "./SettingsIcon";
+export { SnippingToolIcon } from "./SnippingToolIcon";
+export { StickyNotesIcon } from "./StickyNotesIcon";
+export { SystemMonitorIcon } from "./SystemMonitorIcon";
 export { TerminalIcon } from "./TerminalIcon";

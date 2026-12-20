@@ -1,5 +1,5 @@
 import { lazy } from "react";
-import { Image } from "lucide-react";
+import { ImageViewerIcon } from "@imbatranim/ui";
 import type { AddonManifest } from "@imbatranim/core";
 
 export const manifest: AddonManifest = {
@@ -7,7 +7,7 @@ export const manifest: AddonManifest = {
   name: "Image Viewer",
   description: "View images with zoom, rotate, and folder navigation",
   meta: ["image", "photo", "picture", "view", "zoom", "rotate", "png", "jpg", "gif", "svg"],
-  icon: Image,
+  icon: ImageViewerIcon,
   component: lazy(() => import("./ImageViewer").then((m) => ({ default: m.ImageViewer }))),
   opens: ["png", "jpg", "jpeg", "gif", "webp", "bmp", "svg", "avif", "ico"],
   readsOpenedFolder: true,

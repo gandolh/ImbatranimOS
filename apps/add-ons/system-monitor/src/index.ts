@@ -1,5 +1,5 @@
 import { lazy } from "react";
-import { Activity } from "lucide-react";
+import { SystemMonitorIcon } from "@imbatranim/ui";
 import type { AddonManifest } from "@imbatranim/core";
 
 export const manifest: AddonManifest = {
@@ -7,7 +7,7 @@ export const manifest: AddonManifest = {
   name: "System Monitor",
   description: "Live CPU, memory, disk, and process stats",
   meta: ["cpu", "ram", "memory", "disk", "processes", "htop", "monitor", "activity"],
-  icon: Activity,
+  icon: SystemMonitorIcon,
   component: lazy(() => import("./SystemMonitor").then((m) => ({ default: m.SystemMonitor }))),
   multiInstance: false,
   defaultSize: { width: 560, height: 480 },

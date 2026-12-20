@@ -1,5 +1,5 @@
 import { lazy } from "react";
-import { Calendar as CalendarIcon } from "lucide-react";
+import { CalendarIcon } from "@imbatranim/ui";
 import type { AddonManifest } from "@imbatranim/core";
 import { CalendarBackground } from "./CalendarBackground";
 

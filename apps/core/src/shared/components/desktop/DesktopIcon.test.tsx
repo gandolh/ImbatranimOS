@@ -93,11 +93,15 @@ describe("DesktopIcon with a mouse", () => {
 });
 
 describe("DesktopIcon's tile", () => {
-  it("takes a pack icon's own colour, and keeps it when the icon is selected", () => {
+  it("is a pack icon drawn at the tile's full size, at rest and when selected, with the selection outside it", () => {
     stubTouchOnly(false);
     for (const selected of [false, true]) {
-      const tile = render({ icon: FileManagerIcon, selected }).querySelector("svg")?.parentElement;
-      expect(tile?.style.backgroundColor, selected ? "selected" : "at rest").toBe("var(--k-icon-apricot)");
+      const svg = render({ icon: FileManagerIcon, selected }).querySelector("svg");
+      const label = selected ? "selected" : "at rest";
+      expect(svg?.getAttribute("width"), label).toBe("40");
+      expect(svg?.firstElementChild?.getAttribute("fill"), label).toBe(FileManagerIcon.tile);
+      expect(svg?.parentElement?.className.includes("outline-primary"), label).toBe(selected);
+      expect(svg?.parentElement?.className, label).not.toContain("bg-");
     }
   });
 });

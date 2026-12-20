@@ -1,10 +1,10 @@
 /// <reference types="node" />
 import { readFileSync } from "fs";
 import { join } from "path";
-import { createElement } from "react";
+import { createElement, type ComponentType } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { FileManagerIcon, LogsIcon, NotepadIcon, TerminalIcon } from "@imbatranim/ui";
+import * as Kit from "@imbatranim/ui";
 import { ACCENT_PRESETS, MODE_PREFERENCES, resolveMode, type Mode, type ThemeId } from "./shared/store/appearanceStore";
 
 const indexCss = readFileSync(join(__dirname, "index.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
@@ -192,23 +192,64 @@ describe("every theme and mode", () => {
   }
 });
 
-const PACK_TOKENS = [
-  ...new Set(
-    [FileManagerIcon, LogsIcon, NotepadIcon, TerminalIcon].flatMap((Icon) =>
-      [...renderToStaticMarkup(createElement(Icon, { size: 24 })).matchAll(/var\(--k-(icon-[a-z-]+)\)/g)].map(
-        (m) => m[1],
-      ),
-    ),
-  ),
-];
+type PackIcon = ComponentType<{ size?: number }> & { tile: string };
+
+const PACK_ICONS = (Object.values(Kit) as unknown[]).filter(
+  (v): v is PackIcon => typeof v === "function" && typeof (v as { tile?: unknown }).tile === "string",
+);
+
+/** The `--k-icon-*` tokens an icon paints with, without the `--k-` prefix. */
+function paints(Icon: PackIcon): string[] {
+  return [...renderToStaticMarkup(createElement(Icon, { size: 24 })).matchAll(/var\(--k-(icon-[a-z-]+)\)/g)].map(
+    (m) => m[1],
+  );
+}
+
+const PACK_TOKENS = [...new Set(PACK_ICONS.flatMap(paints))];
+
+/** The floors in design/icon-pack/DESIGN.md: the tile on every surface, the figure on the tile, a mark on the figure. */
+const TILE_ON_SURFACE = 3;
+const FIGURE_ON_TILE = 3;
 
 describe("the app icon pack", () => {
+  it("has the 17 built-in apps' icons", () => {
+    expect(PACK_ICONS).toHaveLength(17);
+  });
+
   for (const theme of THEMES) {
     for (const mode of MODES) {
       it(`has a colour for every token it paints with in ${theme} ${mode}`, () => {
         const k = tokens(theme, mode);
         expect(PACK_TOKENS.length).toBeGreaterThan(0);
         for (const t of PACK_TOKENS) expect(k[t], `--k-${t}`).toMatch(/^#[0-9a-f]{6}$/);
+      });
+
+      it(`clears the pack's contrast floors in ${theme} ${mode}`, () => {
+        const k = tokens(theme, mode);
+        for (const Icon of PACK_ICONS) {
+          const used = new Set(paints(Icon));
+          const tile = k[Icon.tile.replace(/^var\(--k-(.+)\)$/, "$1")];
+          for (const s of SURFACES) {
+            expect(contrast(tile, k[s]), `${Icon.name}'s tile on ${s}`).toBeGreaterThanOrEqual(TILE_ON_SURFACE);
+          }
+          for (const figure of ["icon-paper", "icon-screen"].filter((t) => used.has(t))) {
+            expect(contrast(k[figure], tile), `${Icon.name}'s ${figure} on its tile`).toBeGreaterThanOrEqual(
+              FIGURE_ON_TILE,
+            );
+          }
+          for (const t of used) {
+            if (t.endsWith("-deep"))
+              expect(contrast(k[t], k["icon-paper"]), `${Icon.name}'s ${t}`).toBeGreaterThanOrEqual(AA);
+            if (t.endsWith("-pastel"))
+              expect(contrast(k[t], k["icon-screen"]), `${Icon.name}'s ${t}`).toBeGreaterThanOrEqual(AA);
+          }
+          if (used.has("icon-screen") && used.has("icon-paper")) {
+            expect(
+              contrast(k["icon-paper"], k["icon-screen"]),
+              `${Icon.name}'s paper on its screen`,
+            ).toBeGreaterThanOrEqual(AA);
+          }
+        }
       });
     }
   }

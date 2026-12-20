@@ -3,6 +3,7 @@ import { m } from "framer-motion";
 import { cn, useLongPress } from "@imbatranim/ui";
 import type { AppConfig } from "../../../contract";
 import { isTouchOnly } from "../../lib/touchOnly";
+import { PACK_TILE, isPackIcon } from "../../lib/packIcon";
 import { ICON_HEIGHT, ICON_WIDTH, clampToDesktop } from "./layoutIcons";
 
 type DesktopIconProps = {
@@ -40,13 +41,22 @@ const RAISED =
   "border-transparent shadow-(--k-shadow-tile) [[data-os-theme=classic]_&]:border-outline-variant [[data-os-theme=classic]_&]:shadow-none";
 
 /**
- * A pack icon brings its own colour, so its tile takes that fill at rest and when selected, and a selection draws the
- * accent edge outside it. A lucide glyph keeps the white tile, which turns to the accent container when selected.
+ * A pack icon is the tile, drawn at the tile's size in its own colour, with Classic's outline around it as a ring.
+ * A selection draws the accent edge outside it. A lucide glyph keeps the white tile, which turns to the accent
+ * container when selected.
  */
 function tileLook(packIcon: boolean, selected: boolean): string {
-  if (packIcon) return cn(RAISED, selected && "outline-primary outline-2 outline-offset-2");
-  if (selected) return "border-primary bg-primary-container text-on-primary-container";
+  if (packIcon) {
+    return cn(
+      PACK_TILE,
+      "[[data-os-theme=classic]_&]:ring-outline-variant [[data-os-theme=classic]_&]:ring-1",
+      selected && "outline-primary outline-2 outline-offset-2",
+    );
+  }
+  const tile = "rounded-tile items-center justify-center border";
+  if (selected) return cn(tile, "border-primary bg-primary-container text-on-primary-container");
   return cn(
+    tile,
     RAISED,
     "bg-surface-bright text-primary [[data-os-theme=classic]_&]:bg-surface-container-low [[data-os-theme=classic]_&]:text-on-surface",
   );
@@ -128,13 +138,16 @@ export function DesktopIcon({
     >
       <div
         className={cn(
-          "rounded-tile flex h-[40px] w-[40px] shrink-0 items-center justify-center border",
+          "flex h-[40px] w-[40px] shrink-0",
           dropTarget && "ring-primary ring-2",
-          tileLook(Icon.tile !== undefined, selected),
+          tileLook(isPackIcon(Icon), selected),
         )}
-        style={Icon.tile === undefined ? undefined : { backgroundColor: Icon.tile }}
       >
-        <Icon size={20} strokeWidth={1.75} className="text-current" />
+        {isPackIcon(Icon) ? (
+          <Icon size={40} className="block" />
+        ) : (
+          <Icon size={20} strokeWidth={1.75} className="text-current" />
+        )}
       </div>
 
       <span className="relative max-w-[80px]">

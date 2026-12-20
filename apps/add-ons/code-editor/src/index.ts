@@ -1,5 +1,5 @@
 import { lazy } from "react";
-import { Code2, FileDiff } from "lucide-react";
+import { CodeEditorIcon, DiffIcon } from "@imbatranim/ui";
 import type { AddonManifest } from "@imbatranim/core";
 
 export const manifest: AddonManifest = {
@@ -7,7 +7,7 @@ export const manifest: AddonManifest = {
   name: "Code Editor",
   description: "Edit source files with syntax highlighting, tabs, and find/replace",
   meta: ["code", "editor", "monaco", "source", "syntax", "ide", "develop", "programming"],
-  icon: Code2,
+  icon: CodeEditorIcon,
   component: lazy(() => import("./CodeEditor").then((m) => ({ default: m.CodeEditor }))),
   opens: [
     "json",
@@ -44,7 +44,7 @@ export const diffManifest: AddonManifest = {
   name: "Diff",
   description: "Compare two files side by side, edit and save the right one",
   meta: ["diff", "compare", "merge", "changes", "delta", "side by side"],
-  icon: FileDiff,
+  icon: DiffIcon,
   component: lazy(() => import("./DiffTool").then((m) => ({ default: m.DiffTool }))),
   multiInstance: true,
   defaultSize: { width: 960, height: 620 },

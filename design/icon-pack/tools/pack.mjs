@@ -260,15 +260,15 @@ export const ICONS = [
 
 // One icon as a standalone SVG. `parts` picks what is drawn: "all", or "figure" for the silhouette check.
 export function svg(icon, { size = 24, parts = "all" } = {}) {
-  const tile = `<rect width="24" height="24" rx="6" style="rx:var(--k-icon-radius,6px)" fill="${v(icon.hue)}"/>`;
+  const tile = `<rect width="24" height="24" fill="${v(icon.hue)}"/>`;
   const body = icon.figure() + (parts === "all" ? icon.detail(icon.hue) : "");
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="${size}" height="${size}" aria-hidden="true">${tile}${body}</svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="${size}" height="${size}" style="border-radius:var(--k-icon-corner,25%)" aria-hidden="true">${tile}${body}</svg>`;
 }
 
 // The tokens of one look as CSS custom properties.
 export function tokenCss(look) {
   const t = LOOKS[look];
-  const lines = [`--k-icon-paper: ${t.paper};`, `--k-icon-screen: ${t.screen};`, `--k-icon-radius: ${t.radius}px;`];
+  const lines = [`--k-icon-paper: ${t.paper};`, `--k-icon-screen: ${t.screen};`, `--k-icon-corner: ${t.radius ? "25%" : "0"};`];
   for (const h of HUES) {
     const c = t.hues[h];
     lines.push(`--k-icon-${h}: ${c.tile};`, `--k-icon-${h}-deep: ${c.deep};`, `--k-icon-${h}-pastel: ${c.pastel};`);

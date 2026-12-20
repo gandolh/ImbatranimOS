@@ -10,7 +10,7 @@ import { Logo } from "../brand/Logo";
 import { Tray } from "./Tray";
 import { WorkspacePips } from "./WorkspacePips";
 import { TaskbarContextMenu } from "./TaskbarContextMenu";
-import { launchLinuxApp, linuxLauncherActions } from "../../../modules/linux-windows/launchers";
+import { useTaskMenu } from "./taskMenu";
 import { focusIntoWindowSoon } from "../window/focusIntoWindow";
 import { lazyPart } from "../lazyPart";
 import { useKeyboardUp } from "../../lib/keyboardUp";
@@ -83,11 +83,7 @@ function useTaskStrip(focusedId: string | null, taskCount: number, shown: boolea
 export function Taskbar() {
   const showWindow = useWindowStore((s) => s.showWindow);
   const hideWindow = useWindowStore((s) => s.hideWindow);
-  const maximizeWindow = useWindowStore((s) => s.maximizeWindow);
-  const restoreWindow = useWindowStore((s) => s.restoreWindow);
   const focusWindow = useWindowStore((s) => s.focusWindow);
-  const closeWindow = useWindowStore((s) => s.closeWindow);
-  const moveWindowToWorkspace = useWindowStore((s) => s.moveWindowToWorkspace);
   const activeWorkspace = useWindowStore((s) => s.activeWorkspace);
   const openPalette = usePaletteStore((s) => s.openPalette);
 
@@ -139,6 +135,7 @@ export function Taskbar() {
   const { stripRef, mask: stripMask } = useTaskStrip(focusedId, visibleWindows.length, !phone);
 
   const menuWindow = menu ? allTasks.find((w) => w.id === menu.id) : undefined;
+  const taskMenu = useTaskMenu();
 
   function launchApp(appId: string) {
     openApp(appId);
@@ -306,37 +303,7 @@ export function Taskbar() {
         <TaskbarContextMenu
           x={menu.x}
           y={menu.y}
-          windowTitle={menuWindow.title}
-          appActions={linuxLauncherActions(menuWindow.appId).map((a) => ({
-            label: a.name,
-            onSelect: () => {
-              void launchLinuxApp(menuWindow.appId, a.id);
-              setMenu(null);
-            },
-          }))}
-          currentWorkspace={menuWindow.workspaceId}
-          isMaximized={menuWindow.isMaximized}
-          onMoveToWorkspace={(id: WorkspaceId) => {
-            moveWindowToWorkspace(menu.id, id);
-            setMenu(null);
-          }}
-          onToggleMaximize={() => {
-            if (menuWindow.isMaximized) {
-              restoreWindow(menu.id);
-            } else {
-              maximizeWindow(menu.id);
-            }
-            setMenu(null);
-          }}
-          onMinimize={() => {
-            hideWindow(menu.id);
-            setMenu(null);
-          }}
-          onClose={() => {
-            closeWindow(menu.id);
-            setMenu(null);
-          }}
-          onDismiss={() => setMenu(null)}
+          {...taskMenu({ ...menuWindow, id: menu.id, appId: menuWindow.appId ?? "" }, () => setMenu(null))}
         />
       )}
     </div>

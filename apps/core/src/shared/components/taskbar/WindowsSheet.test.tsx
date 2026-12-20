@@ -33,6 +33,9 @@ let onOpenChange: Mock<(open: boolean) => void>;
 
 const rows = () => [...document.body.querySelectorAll<HTMLElement>("[data-window-row]")];
 const rowIds = () => rows().map((r) => r.dataset.windowRow);
+const menuItem = (label: string) =>
+  [...document.body.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((i) => i.textContent === label);
+const menuItems = () => [...document.body.querySelectorAll('[role="menuitem"]')].map((i) => i.textContent);
 const press = (el: Element | null | undefined) => {
   if (!el) throw new Error("nothing to press");
   act(() => {
@@ -55,6 +58,7 @@ beforeEach(() => {
     activeWorkspace: 1,
     nextZIndex: 10,
     closeGuards: {},
+    pendingCloses: new Set<string>(),
   });
   host = document.createElement("div");
   document.body.append(host);
@@ -107,6 +111,62 @@ describe("the windows sheet", () => {
     useWindowStore.getState().registerCloseGuard("a", () => new Promise<boolean>(() => undefined));
     press(document.body.querySelector('[aria-label="Close Window a"]'));
     expect(useWindowStore.getState().pendingCloses.has("a")).toBe(true);
+    expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(false);
+  });
+
+  it("opens the window's task menu from its ⋮ button", async () => {
+    await show();
+    const more = document.body.querySelector<HTMLElement>('[aria-label="More for Window b"]');
+    expect(more?.getAttribute("aria-haspopup")).toBe("menu");
+    expect(more?.getAttribute("aria-expanded")).toBe("false");
+    await act(async () => more?.click());
+    const menu = document.body.querySelector('[role="menu"]');
+    expect(menu?.getAttribute("aria-label")).toBe("Actions for Window b");
+    expect(menu?.textContent).toContain("Window b");
+    expect(menuItems()).toEqual(expect.arrayContaining(["Maximise", "Minimise", "Close"]));
+    expect(more?.getAttribute("aria-expanded")).toBe("true");
+    expect(onOpenChange).not.toHaveBeenCalled();
+  });
+
+  it("opens the task menu on a long press on a row, and the lift doesn't focus the window", async () => {
+    vi.useFakeTimers();
+    try {
+      await show();
+      const row = rows()[2]?.querySelector<HTMLElement>("[data-window-press]");
+      const down = new MouseEvent("pointerdown", { bubbles: true, clientX: 40, clientY: 200 });
+      Object.defineProperty(down, "pointerType", { value: "touch" });
+      act(() => void row?.dispatchEvent(down));
+      act(() => void vi.advanceTimersByTime(500));
+      expect(document.body.querySelector('[role="menu"]')?.getAttribute("aria-label")).toBe("Actions for Window a");
+      act(() => void row?.click());
+      expect(useWindowStore.getState().windows.find((w) => w.id === "a")?.zIndex).toBe(1);
+      expect(focusIntoWindowSoon).not.toHaveBeenCalled();
+      expect(onOpenChange).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("keeps the sheet open when the menu closes or moves a window, and the list follows", async () => {
+    await show();
+    await act(async () => document.body.querySelector<HTMLElement>('[aria-label="More for Window b"]')?.click());
+    await act(async () => menuItem("Close")?.click());
+    expect(useWindowStore.getState().windows.some((w) => w.id === "b")).toBe(false);
+    expect(rowIds()).toEqual(["c", "a"]);
+
+    await act(async () => document.body.querySelector<HTMLElement>('[aria-label="More for Window a"]')?.click());
+    await act(async () => document.body.querySelector<HTMLElement>('[aria-label="Move to workspace 3"]')?.click());
+    expect(useWindowStore.getState().windows.find((w) => w.id === "a")?.workspaceId).toBe(3);
+    expect(useWindowStore.getState().activeWorkspace).toBe(3);
+    expect(rowIds()).toEqual(["a"]);
+    expect(onOpenChange).not.toHaveBeenCalled();
+  });
+
+  it("closes the sheet when the menu maximises a window", async () => {
+    await show();
+    await act(async () => document.body.querySelector<HTMLElement>('[aria-label="More for Window a"]')?.click());
+    await act(async () => menuItem("Maximise")?.click());
+    expect(useWindowStore.getState().windows.find((w) => w.id === "a")?.isMaximized).toBe(true);
     expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(false);
   });
 

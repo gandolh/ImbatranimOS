@@ -18,5 +18,6 @@ portal service, so GTK 4 doesn't ask the OS's settings portal). Qt 6 needs `XDG_
 `[Icons] Theme=`; check what else the KDE platform theme then changes before choosing it.
 
 The work: the backend writes the theme name to those files when the look or mode changes, and the Linux app
-environment gets `GSETTINGS_BACKEND=keyfile`. Check with real apps, one of each toolkit, under the host. Another way to
+environment gets `GSETTINGS_BACKEND=keyfile` (which moves every GSettings key those apps use into the keyfile, not
+only `icon-theme`). Check with real apps, one of each toolkit, under the host. Another way to
 weigh: serve `org.gnome.desktop.interface icon-theme` from the settings portal and add the portal's D-Bus service file.

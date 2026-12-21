@@ -23,9 +23,10 @@ A theme is a folder named for the theme in a base directory: `$HOME/.icons`, the
 
 Lookup: an exact size in the theme, else its closest; a name found in a theme ends the search even at a worse size.
 Then the parents, `hicolor` (every app's own icon, at least a 48 px PNG) and the unthemed folders; png, svg, xpm, SVG
-optional. The pseudocode has two slips GTK and Qt don't make: Threshold distance uses `Size ± Threshold` (it writes
-`MinSize`, `MaxSize`, `iconsize*iconsize`), and scale counts in the exact match only. Names are lowercase ASCII, `-`
-between levels: base desktop apps take the spec's generic names, others their executable or reverse-DNS id.
+optional. The pseudocode's Threshold distance has two slips GTK and Qt don't make: it returns from `MinSize` and
+`MaxSize` where `Size ∓ Threshold` is meant, and writes `iconsize*iconsize` for `iconsize*iconscale`. Names are
+lowercase ASCII, `-` between levels: base desktop apps take the spec's generic names, others their executable or
+reverse-DNS id.
 
 ## 2. The names
 
@@ -141,7 +142,7 @@ closures; the rest link parents into their own `share/icons`. Papirus's `propaga
 | Way | Cost | Fit |
 |---|---|---|
 | Baked into the image | Papirus +1 GB, Fluent +35 MB, our three themes 25 KB | Ours only. "Lightweight is identity" rules out a community theme in every image |
-| A nixpkgs package in the profile, through the Linux apps machinery | Its closure, shared with apps (Papirus: 526 MB on top of Firefox); removed by GC | Recommended: on demand, from the pin; Nix and the cache carry the licence notices |
+| A nixpkgs package in the profile, through the Linux apps machinery | Its closure, shared with apps (Papirus: 526 MB on top of Firefox); removed by GC | Recommended: on demand, from the pin; the OS redistributes nothing, the machine fetches from the cache |
 | An archive unpacked into `~/.local/share/icons` | The theme alone (Papirus 149 MB unpacked), no closure | Allowed too: the user's own files, same lookup, same checks |
 
 ## 7. What a theme reaches
@@ -185,8 +186,8 @@ Open questions for the owner, on the board ticket:
 - Under a community theme, do Paint, Diff and Code Editor borrow KolourPaint's, Meld's and Builder's icons, take the
   category icon, or keep our drawing?
 - Which themes Settings offers (Papirus, Fluent, WhiteSur …), and whether the fallback is the category icon or our pack.
-- Ship or download: all ten licences allow redistribution with their notices, and GPL-3.0 art can join the OS's
-  AGPL-3.0; Papirus's README says its logos stay their trademark holders'. The research recommends download.
+- Ship or download: on my reading, not a lawyer's, all ten licences allow redistribution with their notices and GPL-3.0
+  art can join the AGPL-3.0 OS; Papirus's README says its logos stay their trademark holders'. Recommended: download.
 
 ## Sources, and how far each was read
 

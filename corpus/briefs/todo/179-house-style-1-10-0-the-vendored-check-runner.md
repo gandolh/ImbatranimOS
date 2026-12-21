@@ -2,7 +2,7 @@
 
 **Depends on:** my-personal-skills task 76 (house-style 1.10.0).
 
-**Builder:** Sonnet: a sync, two script lines and one deleted copy.
+**Builder:** Sonnet: a sync, one script line and one deleted copy.
 
 **Before you start:** run `brief-board guide`.
 
@@ -15,10 +15,8 @@ House-style ships the gate scripts every repo copied: `vendor/house-style/bin/ch
 from 1.10.0. Repos that synced later versions skipped 1.4.0's switch, so most still call their own copies.
 
 imbatranimOS on 2026-12-21: house-style 1.9.0 in `vendor/house-style/`;
-`check` calls its own `scripts/check.mjs`, an older copy of the runner (without the `+` groups that run steps
-side by side).
-
-`scripts/check.mjs` is house-style's runner byte for byte (house-style took it from here in 1.4.0), so pointing `check` at the vendored copy changes nothing it does.
+`check` calls its own `scripts/check.mjs`, which is house-style's runner byte for byte, so pointing `check` at the
+vendored copy changes nothing it does.
 
 `scripts/check-fast.mjs` stays: it runs a turbo typecheck of the changed packages before ESLint, which the shared script doesn't.
 

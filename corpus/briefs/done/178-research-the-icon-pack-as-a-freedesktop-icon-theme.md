@@ -141,3 +141,30 @@ The research answers the open questions below. None of them is settled yet.
   icon-packs compatible".
 - Asked 2026-12-20 (owner): "in the research brief, our icon pack should have same format as unix style". Recorded
   as the first decision above.
+
+## Outcome (2026-12-21)
+
+Done in `95857c30` (1.668.0) and `b516f8ff` (1.669.0), research only, nothing to deploy. The page is
+[research-linux-icon-themes.md](../../wiki/research-linux-icon-themes.md); the sheet is
+`design/icon-pack/sheets/theme-lookup-2026-12-21.png`. The board ticket is Done with the owner's three questions on it.
+
+- **Our pack** fits the spec as one static theme per look generated from `pack.mjs` (Classic dark links Classic):
+  `index.theme`, `scalable/apps`, spec names plus role aliases as symlinks, 25 KB. `var()` fills (only the fallback
+  shows in a file renderer) and GTK's symbolic icons (one-colour blobs) were measured and rejected.
+- **The survey** measured ten nixpkgs themes at the pin `ff8c1669` through the binary cache, nothing installed in the
+  dev store. Papirus, Tela, Numix Circle, Fluent and WhiteSur carry 14 of 17 built-ins by role name, 17 by borrowing
+  KolourPaint's, Meld's and Builder's icons, and all 17 Linux app entries. Papirus's closure is 1 GB, Fluent's 35 MB,
+  WhiteSur's 49 MB. Adwaita 51 has no colour app icons.
+- **Run, not only read**: GTK 3.24.52 from the dev store mounted read-only, in throwaway containers rather than
+  `infrastructure-dev-1`: lookups of every name, `gtk-update-icon-cache` build and validate, and a PyGObject probe on
+  a session of the OS's own Wayland host with a fake backend, no session bus and no portal. Firefox itself was not
+  run. GTK 4.24.1 and Qt 6.12.1 were read from source.
+- **The sheet** shows Papirus (GPL-3.0) and Breeze (LGPL-3.0-or-later) icons beside ours, rendered from the pin's
+  packages for comparison.
+- **Follow-ups**: five todos, [the pack ships as a freedesktop icon theme](../../todos/the-pack-ships-as-a-freedesktop-icon-theme.md),
+  [Linux apps follow the desktop's icon theme](../../todos/linux-apps-follow-the-desktops-icon-theme.md),
+  [the backend looks icons up through a theme](../../todos/the-backend-looks-icons-up-through-a-theme.md),
+  [Settings offers community icon themes](../../todos/settings-offers-community-icon-themes.md) and
+  [Files draws places and file types from the icon theme](../../todos/files-draws-places-and-file-types-from-the-icon-theme.md).
+- **Open with the owner** (board questions): what Paint, Diff and Code Editor show under a community theme; which
+  themes Settings offers and the fallback; download from nixpkgs or ship in the image.

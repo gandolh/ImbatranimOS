@@ -6657,7 +6657,7 @@ Firefox's sources:
 - full screen with Chromium's keyboard lock passes Ctrl+W and Alt+Tab through;
 - the power button never reaches a page on any of the owner's devices, so a power dialog opens on Ctrl+Alt+End instead.
 
-[131](briefs/todo/131-an-icon-pack-for-the-built-in-apps.md) uses sprite-gen's `pixel-draw` as a design study (owner
+[131](briefs/done/131-an-icon-pack-for-the-built-in-apps.md) uses sprite-gen's `pixel-draw` as a design study (owner
 runs, an approval stop after four icons) and ships SVG icons in per-theme tokens. Pixel art can't stay crisp at the
 seven sizes the OS draws icons at, from 12 to 22 px. It overrides the 2026-11-13 ruling that kept today's icons. Also
 repointed one stale link in `backlog-2026-07-31.md` (`useElementSize` moved to the kit).
@@ -7085,8 +7085,28 @@ On a phone (touch-only and under 600 px) a windows button with the open-window c
 
 ## [2026-12-20] todo | Brief 176 filed: Update and Upgrade count from the installed versions
 
-Promoted from the todo of 2026-12-16 in the backlog grill of 2026-12-20. Update and Upgrade take "from" off each installed app's version, as Rebuild does, so all three offers count the same way; the done-job titles read "NixOS 26.11, build 2320 (…)" as the pane does; the Rebuild's clean-up keeps the previous pin's generations only while Go back can use them. See [the brief](briefs/todo/176-update-and-upgrade-count-from-the-installed-versions.md).
+Promoted from the todo of 2026-12-16 in the backlog grill of 2026-12-20. Update and Upgrade take "from" off each installed app's version, as Rebuild does, so all three offers count the same way; the done-job titles read "NixOS 26.11, build 2320 (…)" as the pane does; the Rebuild's clean-up keeps the previous pin's generations only while Go back can use them. See [the brief](briefs/done/176-update-and-upgrade-count-from-the-installed-versions.md).
 
 ## [2026-12-20] todo | Brief 177 filed: the windows sheet opens the task menu
 
-Promoted from the todo of 2026-12-15 in the backlog grill of 2026-12-20. Asked how a phone reaches the task menu, the owner chose both ways in: a ⋮ button on each windows sheet row and a long-press on the row (rejected: either one alone). Both open the strip's `TaskbarContextMenu`, built from one helper the strip and the sheet share. See [the brief](briefs/todo/177-the-windows-sheet-opens-the-task-menu.md).
+Promoted from the todo of 2026-12-15 in the backlog grill of 2026-12-20. Asked how a phone reaches the task menu, the owner chose both ways in: a ⋮ button on each windows sheet row and a long-press on the row (rejected: either one alone). Both open the strip's `TaskbarContextMenu`, built from one helper the strip and the sheet share. See [the brief](briefs/done/177-the-windows-sheet-opens-the-task-menu.md).
+
+## [2026-12-20] done | Brief 176: Update and Upgrade count from the installed versions
+
+Update and Upgrade list each Linux app from its installed version, as Rebuild does, so an app an older pin built shows the whole change it will get. A finished job's title reads "Rebuilt on NixOS 26.11, build 2320 (c56a87d8)" (and Back on, Now on) through the new `snapshotName()`. The Rebuild deletes the previous pin's generation when Go back can't use it. Built in `c4f6d92` (1.661.0); tests +8. No dev container in this session, so no Updates screenshot; the tests cover the rows and titles. Ready for deploy with `node cli.ts imbatranim-os server`, together with 177. See [the brief](briefs/done/176-update-and-upgrade-count-from-the-installed-versions.md).
+
+## [2026-12-20] done | Brief 177: the windows sheet opens the task menu
+
+Each windows sheet row opens the task strip's menu from a ⋮ button or a long-press, through one `useTaskMenu()` hook the strip shares. Close, minimise and move keep the sheet open; maximise, restore and a launcher action close it. Moving a window also switches the desktop to that workspace, so the sheet follows. Built in `44d5b62` (1.662.0); tests +4. Checked at Pixel 7 and 360 by 800 in Apricot light and Classic dark on Vite's dev server with a mocked `/api`: titles in full, the menu on screen from the last row. Ready for deploy with `node cli.ts imbatranim-os server`, together with 176. See [the brief](briefs/done/177-the-windows-sheet-opens-the-task-menu.md).
+
+## [2026-12-20] research | Brief 131: app icon practice, a DESIGN.md and the 17 icons drawn to it
+
+The owner found batch 1's four icons too different from each other, with too much personality and too little contrast in places. They liked Terminal and the ideas behind File Manager and Notepad. Sources from GNOME, KDE, Papirus, Yaru, elementary, Haiku, Tango, the Windows 7 guide, Microsoft, Apple, Material, WCAG and NN/g agree: one construction for the whole set, with the object, the silhouette and the hue varying per app. Those findings are in [research-app-icons.md](wiki/research-app-icons.md). `design/icon-pack/DESIGN.md` sets the construction: a tile at one tone per look, one paper or screen figure, and marks in one colour on the figure. It also sets contrast floors (3:1, 3:1, 4.5:1) that every look passes. All 17 icons are drawn to it in `design/icon-pack/tools/`, with sheets in four looks. The tiles move from the pastels to mid tones of the same hues. The kit and the desktop are unchanged until the owner approves the look. See [the brief](briefs/done/131-an-icon-pack-for-the-built-in-apps.md).
+
+## [2026-12-20] todo | Brief 178 filed: research the icon pack as a freedesktop icon theme
+
+The owner asked for research on how existing Linux community icon themes could work in the OS, and settled that the OS's own pack takes the same format as a Unix icon theme (an `index.theme`, the spec's directories, standard names), so the two can stand in for each other. The brief asks how a static theme keeps the pack's theme-and-mode colouring, which community themes fit (licence, store size, coverage), how the backend and the web app would look icons up and draw untrusted SVGs safely, and how far a theme reaches: launchers, Files, and inside Linux apps' windows. Research only. See [the brief](briefs/todo/178-research-the-icon-pack-as-a-freedesktop-icon-theme.md).
+
+## [2026-12-20] done | Brief 131: the built-in apps' icon pack
+
+The owner approved the look of the 17 icons drawn to `design/icon-pack/DESIGN.md`, with the tiles at mid tones rather than the pastels of their 2026-12-02 answer. The kit now has a component for each app, and every built-in manifest names its own. The four theme blocks in `index.css` carry the pack's tokens. The desktop and Start draw each icon as its own tile, with the selection outside it, and the contrast test holds DESIGN.md's floors in all four looks. The pack adds 8.1 KB to the kit's chunk (1.0 KB gzipped). Built in `ae1c31a` (1.666.0); imbatranim-apps syncs the kit to it. [decisions-themes.md](wiki/decisions-themes.md) records the revisit, which overrides the 2026-11-13 ruling 2. The iPhone corner check and the deploy are the owner's. See [the brief](briefs/done/131-an-icon-pack-for-the-built-in-apps.md).

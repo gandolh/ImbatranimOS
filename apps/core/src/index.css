@@ -83,27 +83,31 @@
   --k-wall-star: #ffffff;
   --k-wall-star-opacity: 0;
   --k-desk: var(--k-surface-container);
-  /* The app icon pack (packages/ui/src/appIcons): each app's tile in its hue, `-on` the main shape drawn on that
-     tile, `-mid` a second tone on it, `-pastel` the hue on a dark tile, `-deep` the hue on paper. Ink and paper keep
-     their own colours in both modes: a screen stays dark and a page stays light. The icons follow the theme and the
-     mode, never the accent. */
-  --k-icon-apricot: #f2a97e;
-  --k-icon-apricot-on: #a04b23;
-  --k-icon-apricot-mid: #6e2e12;
-  --k-icon-apricot-pastel: var(--k-icon-apricot);
-  --k-icon-sky: #a7c7e7;
-  --k-icon-sky-on: #376891;
-  --k-icon-sky-mid: #6f97bc;
+  /* The app icon pack (packages/ui/src/appIcons, rules in design/icon-pack/DESIGN.md): each app's tile in its hue,
+     every tile at one tone; `-deep` the hue's marks on paper, `-pastel` its marks on a screen. Paper and screen keep
+     their colours in both modes: a page stays light and a screen stays dark. The icons follow the theme and the mode,
+     never the accent. */
+  --k-icon-corner: 25%;
+  --k-icon-paper: #fffdf9;
+  --k-icon-screen: #1a120e;
+  --k-icon-apricot: #a14b23;
+  --k-icon-apricot-deep: #a14b23;
+  --k-icon-apricot-pastel: #f2a97e;
+  --k-icon-rose: #b23656;
+  --k-icon-rose-deep: #b23656;
   --k-icon-rose-pastel: #eea6b5;
+  --k-icon-butter: #7f5f1a;
+  --k-icon-butter-deep: #7f5f1a;
   --k-icon-butter-pastel: #f3d27a;
-  --k-icon-sage: #a9c9a4;
+  --k-icon-sage: #4e6c48;
   --k-icon-sage-deep: #4e6c48;
   --k-icon-sage-pastel: #a9c9a4;
-  --k-icon-ink: #33241b;
-  --k-icon-ink-on: #fffdf9;
-  --k-icon-ink-mid: #9a7a64;
-  --k-icon-paper: #fffdf9;
-  --k-icon-paper-on: #33241b;
+  --k-icon-sky: #376890;
+  --k-icon-sky-deep: #376890;
+  --k-icon-sky-pastel: #a7c7e7;
+  --k-icon-graphite: #726156;
+  --k-icon-graphite-deep: #726156;
+  --k-icon-graphite-pastel: #f2a97e;
 
   color-scheme: light;
 }
@@ -150,23 +154,27 @@
   --k-wall-star: #f7e6d6;
   --k-wall-star-opacity: 0.9;
   --k-desk: var(--k-surface-container-lowest);
-  --k-icon-apricot: #5e3725;
-  --k-icon-apricot-on: #ffdcc7;
-  --k-icon-apricot-mid: #b8714b;
+  --k-icon-corner: 25%;
+  --k-icon-paper: #fffdf9;
+  --k-icon-screen: #1a120e;
+  --k-icon-apricot: #ca7049;
+  --k-icon-apricot-deep: #a14b23;
   --k-icon-apricot-pastel: #f2a97e;
-  --k-icon-sky: #2c4866;
-  --k-icon-sky-on: #d5e6f7;
-  --k-icon-sky-mid: #7fa6cc;
+  --k-icon-rose: #dd5d79;
+  --k-icon-rose-deep: #b23656;
   --k-icon-rose-pastel: #eea6b5;
+  --k-icon-butter: #a48342;
+  --k-icon-butter-deep: #7f5f1a;
   --k-icon-butter-pastel: #f3d27a;
-  --k-icon-sage: #2f4430;
+  --k-icon-sage: #71906b;
   --k-icon-sage-deep: #4e6c48;
   --k-icon-sage-pastel: #a9c9a4;
-  --k-icon-ink: #4e3f35;
-  --k-icon-ink-on: #f4e6d7;
-  --k-icon-ink-mid: #937a69;
-  --k-icon-paper: #efe3d6;
-  --k-icon-paper-on: #33241b;
+  --k-icon-sky: #5b8db8;
+  --k-icon-sky-deep: #376890;
+  --k-icon-sky-pastel: #a7c7e7;
+  --k-icon-graphite: #978579;
+  --k-icon-graphite-deep: #726156;
+  --k-icon-graphite-pastel: #f2a97e;
 
   color-scheme: dark;
 }
@@ -193,23 +201,27 @@
   --k-font-ui: "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
   --k-font-display: "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
   --k-desk: var(--k-surface-container-lowest);
-  --k-icon-apricot: #d24317;
-  --k-icon-apricot-on: #ffffff;
-  --k-icon-apricot-mid: #eb9a7f;
-  --k-icon-apricot-pastel: #e96036;
-  --k-icon-sky: #1f5fd6;
-  --k-icon-sky-on: #ffffff;
-  --k-icon-sky-mid: #8fb0ec;
-  --k-icon-rose-pastel: #e06474;
-  --k-icon-butter-pastel: #e96036;
-  --k-icon-sage: #0f7a40;
-  --k-icon-sage-deep: var(--k-icon-sage);
-  --k-icon-sage-pastel: #14a154;
-  --k-icon-ink: #3a3a3f;
-  --k-icon-ink-on: #f2f2ef;
-  --k-icon-ink-mid: #6c6c74;
-  --k-icon-paper: #f2f2ef;
-  --k-icon-paper-on: #16161a;
+  --k-icon-corner: 0;
+  --k-icon-paper: #ffffff;
+  --k-icon-screen: #16161a;
+  --k-icon-apricot: #ca5500;
+  --k-icon-apricot-deep: #b13e00;
+  --k-icon-apricot-pastel: #f9812d;
+  --k-icon-rose: #dc3c53;
+  --k-icon-rose-deep: #c21e3f;
+  --k-icon-rose-pastel: #ff7785;
+  --k-icon-butter: #967500;
+  --k-icon-butter-deep: #805f00;
+  --k-icon-butter-pastel: #c19e30;
+  --k-icon-sage: #208a4c;
+  --k-icon-sage-deep: #007437;
+  --k-icon-sage-pastel: #52b574;
+  --k-icon-sky: #3373ec;
+  --k-icon-sky-deep: #1d5dd4;
+  --k-icon-sky-pastel: #60a4ff;
+  --k-icon-graphite: #787980;
+  --k-icon-graphite-deep: #63646b;
+  --k-icon-graphite-pastel: #f9812d;
 
   color-scheme: dark;
 }
@@ -236,23 +248,27 @@
   --k-font-ui: "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
   --k-font-display: "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
   --k-desk: var(--k-surface-container);
-  --k-icon-apricot: #d24317;
-  --k-icon-apricot-on: #ffffff;
-  --k-icon-apricot-mid: #eb9a7f;
-  --k-icon-apricot-pastel: var(--k-icon-apricot);
-  --k-icon-sky: #1f5fd6;
-  --k-icon-sky-on: #ffffff;
-  --k-icon-sky-mid: #8fb0ec;
-  --k-icon-rose-pastel: #c0263a;
-  --k-icon-butter-pastel: #d24317;
-  --k-icon-sage: #0f7a40;
-  --k-icon-sage-deep: var(--k-icon-sage);
-  --k-icon-sage-pastel: #0f7a40;
-  --k-icon-ink: #16161a;
-  --k-icon-ink-on: #ffffff;
-  --k-icon-ink-mid: #86868b;
+  --k-icon-corner: 0;
   --k-icon-paper: #ffffff;
-  --k-icon-paper-on: #16161a;
+  --k-icon-screen: #16161a;
+  --k-icon-apricot: #ca5500;
+  --k-icon-apricot-deep: #b13e00;
+  --k-icon-apricot-pastel: #f9812d;
+  --k-icon-rose: #dc3c53;
+  --k-icon-rose-deep: #c21e3f;
+  --k-icon-rose-pastel: #ff7785;
+  --k-icon-butter: #967500;
+  --k-icon-butter-deep: #805f00;
+  --k-icon-butter-pastel: #c19e30;
+  --k-icon-sage: #208a4c;
+  --k-icon-sage-deep: #007437;
+  --k-icon-sage-pastel: #52b574;
+  --k-icon-sky: #3373ec;
+  --k-icon-sky-deep: #1d5dd4;
+  --k-icon-sky-pastel: #60a4ff;
+  --k-icon-graphite: #787980;
+  --k-icon-graphite-deep: #63646b;
+  --k-icon-graphite-pastel: #f9812d;
 
   color-scheme: light;
 }

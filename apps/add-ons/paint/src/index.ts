@@ -1,5 +1,5 @@
 import { lazy } from "react";
-import { Palette } from "lucide-react";
+import { PaintIcon } from "@imbatranim/ui";
 import type { AddonManifest } from "@imbatranim/core";
 
 export const manifest: AddonManifest = {
@@ -7,7 +7,7 @@ export const manifest: AddonManifest = {
   name: "Paint",
   description: "Draw, annotate and edit images: pencil to crop, PNG and JPEG",
   meta: ["paint", "draw", "image", "editor", "canvas", "crop", "bitmap", "sketch"],
-  icon: Palette,
+  icon: PaintIcon,
   component: lazy(() => import("./Paint").then((m) => ({ default: m.Paint }))),
   multiInstance: true,
   defaultSize: { width: 900, height: 640 },

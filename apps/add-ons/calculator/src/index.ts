@@ -1,5 +1,5 @@
 import { lazy } from "react";
-import { Calculator as CalculatorIcon } from "lucide-react";
+import { CalculatorIcon } from "@imbatranim/ui";
 import type { AddonManifest } from "@imbatranim/core";
 
 export const manifest: AddonManifest = {

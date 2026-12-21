@@ -6,7 +6,7 @@ import { Button, desktopSessionId, useConfirm, useWindowVisible } from "@imbatra
 import { useRefetchOnShow } from "./refetchOnShow";
 import { api } from "../../lib/axios";
 import { reloadLinuxLaunchers } from "../linux-windows/launchers";
-import { UPDATE_ACTIONS, buildName, releaseName, type PinView } from "./updates";
+import { UPDATE_ACTIONS, buildName, releaseName, snapshotName, type PinView } from "./updates";
 
 type Offer = PinView & {
   changes: { name: string; from: string; to: string }[];
@@ -66,10 +66,10 @@ function jobTitle(job: Job): string {
     return job.action === "check"
       ? "Checked for updates"
       : job.action === "go-back"
-        ? `Back on ${job.target}`
+        ? `Back on ${snapshotName(job.target)}`
         : job.action === "rebuild"
-          ? `Rebuilt on ${job.target}`
-          : `Now on ${job.target}`;
+          ? `Rebuilt on ${snapshotName(job.target)}`
+          : `Now on ${snapshotName(job.target)}`;
   return job.phase ?? "Working…";
 }
 

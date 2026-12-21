@@ -2,19 +2,21 @@ import { AppIconSvg, type AppIconProps } from "./AppIconSvg";
 
 const TILE = "var(--k-icon-sky)";
 
-/** An unrolled scroll with rows of log lines. */
+/** A screen with three rows of output, each a dot and a line. */
 export function LogsIcon({ size, className }: AppIconProps) {
   return (
     <AppIconSvg size={size} className={className} tile={TILE}>
-      <rect x="6" y="5" width="12" height="14" fill="var(--k-icon-sky-on)" />
-      <rect x="4" y="3" width="16" height="3.5" rx="1.75" fill="var(--k-icon-sky-on)" />
-      <rect x="4" y="17.5" width="16" height="3.5" rx="1.75" fill="var(--k-icon-sky-on)" />
-      <path d="M5.75 4.25h12.5M5.75 18.75h12.5" stroke="var(--k-icon-sky-mid)" strokeWidth="1" strokeLinecap="round" />
+      <rect x="3" y="5" width="18" height="14" rx="2" fill="var(--k-icon-screen)" />
+      <circle cx="6.75" cy="8.75" r="1.1" fill="var(--k-icon-sky-pastel)" />
+      <circle cx="6.75" cy="12" r="1.1" fill="var(--k-icon-sky-pastel)" />
+      <circle cx="6.75" cy="15.25" r="1.1" fill="var(--k-icon-sky-pastel)" />
       <path
-        d="M8.25 9h.5M10.75 9h5M8.25 12h.5M10.75 12h3.5M8.25 15h.5M10.75 15h5"
-        stroke={TILE}
+        d="M9.5 8.75H17.5M9.5 12H15.5M9.5 15.25H16.75"
+        fill="none"
+        stroke="var(--k-icon-paper)"
         strokeWidth="1.5"
         strokeLinecap="round"
+        strokeLinejoin="round"
       />
     </AppIconSvg>
   );

@@ -5,6 +5,8 @@ export default {
   ignore: [
     ...preset.ignore,
     "apps/docs/**",
+    // Art tooling for the design folders (brief 131), run by hand and never imported by the OS.
+    "design/**",
     "apps/core/src/lib/dayjs.ts",
     "apps/core/src/shared/components/ui/PromptDialog.tsx",
     "apps/core/src/shared/components/window/index.ts",

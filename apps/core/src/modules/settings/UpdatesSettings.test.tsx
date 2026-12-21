@@ -202,6 +202,23 @@ describe("Settings → Updates", () => {
     expect(post).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ["go-back", A.snapshot, "Back on NixOS 26.05, build 13446 (7dcdd873)"],
+    ["rebuild", R.snapshot, "Rebuilt on NixOS 26.11, build 2320 (ff8c1669)"],
+    ["update", B.snapshot, "Now on NixOS 26.05, build 13627 (c56a87d8)"],
+    ["upgrade", S.snapshot, "Now on NixOS 26.11, build 2400 (01234567)"],
+  ])("titles a finished %s in the section's words", async (action, target, title) => {
+    const job = { id: 7, action, target, state: "done", phase: null, log: "", error: null };
+    get.mockImplementation((path: string) =>
+      Promise.resolve({ data: path === "/linux-apps/updates" ? updates : { job } }),
+    );
+    await render();
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 0));
+    });
+    expect(container.querySelector('[data-linux-update-job="done"]')?.textContent).toBe(title);
+  });
+
   it("says so when the machine has no Linux apps", async () => {
     updates = { ...(updates as object), available: false, current: null };
     await render();

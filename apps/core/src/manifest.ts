@@ -1,5 +1,5 @@
 import { lazy } from "react";
-import { Settings as SettingsIcon } from "lucide-react";
+import { SettingsIcon } from "@imbatranim/ui";
 import { manifest as stickyNotes } from "@imbatranim/sticky-notes";
 import { manifest as browser } from "@imbatranim/browser";
 import { manifest as notepad } from "@imbatranim/notepad";

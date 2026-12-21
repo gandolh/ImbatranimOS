@@ -81,3 +81,37 @@ All settled. None is open.
 - `bash corpus/lint.sh` is clean.
 - The outcome names the owner step: `node cli.ts imbatranim-os server` from vps-deploy (the backend and the web build
   ship in the image).
+
+## Outcome (2026-12-20)
+
+Done in `c4f6d92` (1.661.0), ready for deploy. Built in a cloud session with no Docker, so the dev container's
+page wasn't opened, and `brief-board` isn't installed there, so the board wasn't updated.
+
+- **"From" is the installed version in all three offers.** `offer()` calls `diffVersions(installed, new Map(), …)`, as
+  `rebuildOffer` does, so an app an older pin built is listed from the version it has. The `from` pin stays in the
+  cache key and the "Comparing … with …" line. `rowsFor` keeps its other callers (the `to` rows, the Rebuild, the
+  index warm-up and the pane), so it stays in the service.
+- **The Rebuild's clean-up** reads the pins after the rebuild and passes `previous` to `deleteOlder` only when
+  `restorable()` says Go back can use it; otherwise `null`, and the previous pin's generation goes with the other old
+  builds. `state.previous` is left as it is.
+- **The done titles** use `snapshotName()`, new in `updates.ts` beside `releaseName` and `buildName`: "Back on",
+  "Rebuilt on" and "Now on NixOS 26.11, build 2320 (c56a87d8)". A snapshot it can't parse is shown as it is.
+
+Tests: the updates service spec has 19 (2 new: Update and Upgrade count from the installed versions; the Rebuild
+keeps the previous generation while Go back can use it). The test that kept the generation is now the one where the
+previous pin is older than the image's, and expects it deleted. The found-release test asserted "from" off the pin's
+list, so its rows changed to the installed versions (firefox 159.0 → 160.0, xterm 410 → 412), as the brief allows.
+Core: `updates.test.ts` (2, new) and the three done titles plus the Update one in `UpdatesSettings.test.tsx` (4, one
+`it.each`).
+
+**Checks run:** each test file while working; `npm run check` once after brief 177's last change (exit 0; 3607
+tests: backend 1192 and its e2e 226, core 1003, the other workspaces 1186). This session's `tar` is a wrapper that
+saves an escaping link as a plain file, so the three hostile-archive tests in `archive.service.spec.ts` and
+`backup.brief80.spec.ts` failed until `/usr/bin` came first on `PATH`; with GNU tar they pass. Nothing in this brief
+touches them. `bash corpus/lint.sh` (exit 0).
+
+**Checks skipped:** the dev container's Settings → Updates after a Check, and its screenshot. The tests cover the rows
+and the titles.
+
+**Owner step:** from the vps-deploy checkout, `node cli.ts imbatranim-os server` (the backend and the web build ship
+in the image), together with brief 177.

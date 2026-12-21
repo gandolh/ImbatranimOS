@@ -71,10 +71,12 @@ describe("the windows button", () => {
     await act(async () => {
       button()?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
     });
-    await act(async () => {
-      for (let i = 0; i < 5; i++) await new Promise((r) => setTimeout(r, 0));
+    await vi.waitFor(async () => {
+      await act(async () => {
+        await new Promise((r) => setTimeout(r, 0));
+      });
+      expect(document.body.textContent).toContain("No windows are open.");
     });
-    expect(document.body.textContent).toContain("No windows are open.");
   });
 
   it("carries the attention marker while another window than the focused one asks for it", async () => {

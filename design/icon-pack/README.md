@@ -1,8 +1,12 @@
 # The built-in apps' icon pack (brief 131)
 
-The art folder for [brief 131](../../corpus/briefs/todo/131-an-icon-pack-for-the-built-in-apps.md): sprite-gen's
+The art folder for [brief 131](../../corpus/briefs/done/131-an-icon-pack-for-the-built-in-apps.md): sprite-gen's
 `pixel-draw` designs each app's icon as a study, and the shipped icons are SVGs redrawn from the chosen studies, in
 `packages/ui/src/appIcons/`. Outside Prettier and the deploy mirror.
+
+Since 2026-12-20 the pack is drawn to [DESIGN.md](DESIGN.md), the rules every icon follows, after the owner found batch
+1's four too different from each other. The 17 drawings and their tokens are in `tools/pack.mjs`, and the kit's
+components are ported from it; the sections below on batch 1 are its history.
 
 ## Versions
 
@@ -27,6 +31,22 @@ The art folder for [brief 131](../../corpus/briefs/todo/131-an-icon-pack-for-the
   at DPR 2.625): the dev desktop with the four in place on their own tiles, among today's glyphs. The files on it are
   the dev container's made-up test files.
 
+- `tools/` (2026-12-20): `pack.mjs` holds the 17 drawings and the tokens of the four looks, `audit.mjs` measures
+  DESIGN.md's contrast floors against `apps/core/src/index.css` and exits 1 on a failure, and `sheet.mjs` draws the
+  sheets with the repo's Playwright. `grounds.mjs` reads the surfaces and the wallpaper colours from `index.css`.
+  How to run them is in DESIGN.md, under Checks.
+- `sheets/pack-v2-<look>.png` (2026-12-20, DPR 2): the 17 drawn to DESIGN.md at 12, 14, 16 and 22 px on the surfaces
+  that size sits on, at 40 px on the desktop's ground with its shadow or outline (in Apricot, on the wallpaper's sky
+  and on its darkest hill), at 48 px, and as silhouettes only at 16 and 40 px. `pack-v2-pixels-dpr1.png`: all 17 at 16
+  and 12 px in the four looks at DPR 1. Drawn by `tools/sheet.mjs`.
+- `sheets/after-<screen>-<size>-<look>.png` (2026-12-20, step 7, the "after"): the dev desktop with all 17 in place,
+  each showing the taskbar. The desktop at 1280x800 in Apricot light and Classic dark and at 390x844 in Apricot dark,
+  and Start open at 1280x800 in Apricot light and 390x844 in Apricot dark. 1280x800 is at DPR 1 and 390x844 at DPR
+  2.625. The launchers are made up and the API is mocked.
+- `sheets/compare-batch-1-v2.png` (2026-12-20, DPR 2): batch 1's four from the kit beside the same four drawn to
+  DESIGN.md, at 96, 40 (on the desktop ground) and 16 px (on the taskbar's surface), in the four looks. Drawn by a
+  scratch page that reads the kit's components and `tools/pack.mjs`.
+
 ## Batch 1 (2026-12-17)
 
 Run from the repo root with the brief's four commands, one after the other. Each run drew two candidates at 32 px and
@@ -41,9 +61,10 @@ let sprite-gen's vision pick choose; every run exited 0 with both candidates shi
 
 The batch took 2 min 38 s in all.
 
-## The tokens
+## The tokens (batch 1)
 
-Every colour is a `--k-icon-*` token in each theme-and-mode block of `apps/core/src/index.css`, so the pack follows
+DESIGN.md replaced these on 2026-12-20: `index.css` now holds `--k-icon-<hue>`, `-deep`, `-pastel`,
+`--k-icon-paper`, `--k-icon-screen` and `--k-icon-corner`. As built for batch 1: every colour is a `--k-icon-*` token in each theme-and-mode block of `apps/core/src/index.css`, so the pack follows
 the theme and the mode and never the accent. Per hue, as far as batch 1 needs it: the tile (`--k-icon-apricot`), the
 main shape on that tile (`-on`), a second tone on it (`-mid`), the hue as a bright mark on a dark tile (`-pastel`) and
 the hue as a dark mark on paper (`-deep`). Batch 1 paints with apricot, sky, sage, ink and paper, and with rose, butter
@@ -52,7 +73,7 @@ page stays light. Apricot light uses the brief's palette; Apricot dark puts each
 shape; Classic fills the tiles with its own colours (apricot is Signal Orange, sky is Cobalt, sage is Emerald) and
 draws in white and greys.
 
-## Changes made in the redraw
+## Changes made in batch 1's redraw
 
 The pixel studies were drawn with no tile behind them, so each object changes its tones to sit on a tile of its own
 hue. All four are on a 24-unit grid with a full-bleed tile (corner 6) and the drawing inside a 2-unit margin.
@@ -113,5 +134,11 @@ light tiles deepen, is the owner's call at the look stop.
 
 1. Today's sheet: done.
 2. Batch 1 (File Manager, Terminal, Notepad, Logs): run and redrawn.
-3. The study sheet and the desktop shots: done, waiting for the owner's look approval. Then batch 2 and the rest of the
-   brief.
+3. The study sheet and the desktop shots: done. The owner's answer of 2026-12-20 asked for one family and more
+   contrast.
+4. DESIGN.md, and all 17 drawn to it with their sheets (2026-12-20): approved by the owner the same day. Batch 2's
+   sprite-gen runs were not made, since the 13 were already drawn.
+5. Wired in (2026-12-20): the 17 are in the kit (`packages/ui/src/appIcons/`), every manifest names its own, the
+   tokens are in `index.css`, the desktop and Start draw each as its own tile, and `contrast.test.ts` holds
+   DESIGN.md's floors. The after shots are in `sheets/`. The brief is closed; its outcome lists the bytes and the hue
+   swaps.

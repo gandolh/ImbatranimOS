@@ -7236,3 +7236,24 @@ and the tab. The page orders the steps: measure again, faster colour conversion,
 then compatibility and running without Docker; then our own codec or cache, each only when a number calls for it.
 Nothing is decided or filed yet. [research-rendering-plan.md](wiki/research-rendering-plan.md),
 [sources](wiki/research-rendering-plan-sources.md).
+
+## [2026-12-22] briefs | 201 to 207, the rendering plan
+
+Filed from [the rendering plan](wiki/research-rendering-plan.md), at the owner's word:
+
+- [Brief 201](briefs/todo/201-where-a-linux-windows-frame-spends-its-time.md), Where a Linux window's frame spends its
+  time: measure every stage again, since the old numbers are from before November's speedups.
+- [Brief 202](briefs/todo/202-video-colours-are-converted-faster.md), Video colours are converted faster: a third of a
+  video frame's encoding is one slow loop.
+- [Brief 203](briefs/todo/203-the-window-you-type-in-goes-first.md), The window you type in goes first: typing no longer
+  waits behind a video in another window. Built only if 201's number asks for it.
+- [Brief 204](briefs/todo/204-a-trial-of-video-encoding-on-the-graphics-chip.md), A trial of video encoding on the
+  graphics chip: a script the owner runs once; nothing goes into the OS.
+- [Brief 205](briefs/todo/205-linux-apps-start-on-wayland.md), Linux apps start on Wayland: Chromium, VS Code and SDL
+  games stop going through X11.
+- [Brief 206](briefs/todo/206-the-host-listens-to-what-apps-already-say.md), The host listens to what apps already say:
+  video starts sooner, the screen stays on during a film, and a cropped video shows right.
+- [Brief 207](briefs/todo/207-imbatranimos-runs-without-docker.md), imbatranimOS runs without Docker: a systemd service on
+  Debian and Ubuntu, listening on the machine itself only.
+
+This commit also carries the version step that the research commit before it (04f50835) left out.

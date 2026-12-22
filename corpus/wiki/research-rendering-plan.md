@@ -1,5 +1,5 @@
 ---
-summary: Research (2026-12-22) on how to organise rendering for the whole OS, asked after LinuxServer's Webtop 4.1 and Selkies posts. Wayland is not the overhead (about 96 bytes of messages a frame; the pixels stay in shared memory), so it stays as the contract with apps and our own work goes into the frame protocol to the tab, which already exists. The OS's own apps keep costing the server nothing to draw. Order - measure again, faster colour conversion, small windows first, VP8 on the GPU; then app compatibility and running without Docker; then a tile cache or our own codec, each only when a number calls for it. Nothing here is built or decided.
+summary: Research (2026-12-22) on how to organise rendering for the whole OS, asked after LinuxServer's Webtop 4.1 and Selkies posts. Wayland is not the overhead (about 96 bytes of messages a frame; the pixels stay in shared memory), so it stays as the contract with apps and our own work goes into the frame protocol to the tab, which already exists. The OS's own apps keep costing the server nothing to draw. Order - measure again, faster colour conversion, small windows first, VP8 on the GPU; then app compatibility and running without Docker; then a tile cache or our own codec, each only when a number calls for it. Steps 1 to 6 and 8 are briefs 201 to 207 (filed 2026-12-22); nothing is built.
 updated: 2026-12-22
 ---
 
@@ -13,6 +13,9 @@ The owner's order: performance first, then compatibility with software the Linux
 again through our own implementations. Sources and what wasn't read:
 [research-rendering-plan-sources.md](research-rendering-plan-sources.md). Nothing was run for this page: the machine
 was busy, so a benchmark would have measured the other work. Every number below is an earlier one of ours, or quoted.
+
+**Filed the same day**, at the owner's word: steps 1 to 6 are briefs 201 to 206, in order, and step 8 is brief 207. Step 7
+and phase 3 have no brief; each waits for the number or the trial named beside it.
 
 ## Three kinds of picture, cheapest first
 

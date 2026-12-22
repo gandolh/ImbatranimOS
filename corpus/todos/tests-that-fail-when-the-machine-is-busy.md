@@ -1,11 +1,13 @@
 ---
 title: Some tests fail when the machine is busy
 created: 2026-12-22
-status: open
+status: promoted
 tags: [tests, backend]
 ---
 
 # Some tests fail when the machine is busy
+
+Promoted to [brief 187](../briefs/todo/187-tests-that-hold-on-a-busy-machine.md) on 2026-12-22.
 
 Brief 179's `npm run check` failed four times on a loaded laptop, on a different set of tests each time, then passed in
 one run on a quiet one. Nothing was wrong with the code. These tests lean on fixed waits or on Jest's 5 s default:

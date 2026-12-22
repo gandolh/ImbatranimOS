@@ -1,0 +1,52 @@
+# Brief 188: Exports nobody uses go
+
+**Depends on:** none.
+
+**Builder:** Sonnet: deletions with a check after each.
+
+**Before you start:** run `brief-board guide`.
+
+Filed 2026-12-22 by an improvements sweep over the estate's repos. The code was read again before filing. Line numbers
+are from that day.
+
+## Context
+
+Eleven exported names appear nowhere but in their own file, four of them Notepad's old file queries. They go.
+
+Found on 2026-12-22 by listing every export and searching the repo for its name, tests included:
+
+- `apps/add-ons/file-manager/src/lib/openWith.ts`: `resolveOpen`
+- `apps/add-ons/media-player/src/hooks/useTrackDurations.ts`: `MAX_PROBES`
+- `apps/add-ons/notepad/src/lib/notepadRoot.ts`: `NOTEPAD_ROOTS`
+- `apps/add-ons/notepad/src/lib/formatActions.ts`: `FormatDescriptor`
+- `apps/add-ons/notepad/src/queries/notepadQueries.ts`: `useNotesQuery`, `useCreateFileMutation`,
+  `useDeleteFileMutation`, `useDeleteDirectoryMutation`
+- `apps/backend/src/modules/linux-apps/dbus/notifications.ts`: `CLOSED_EXPIRED`
+- `apps/backend/src/modules/prefs/dto/prefs.dto.ts`: `MAX_PREF_KEYS`
+- `apps/core/src/lib/prefs.ts`: `prefsCacheForTest`
+
+## Decisions
+
+All settled. None is open.
+
+- **Delete the code, or only the word `export`** where the same file uses the name.
+- **A constant that names one value of a standard's list** (`CLOSED_EXPIRED`) stays if the others beside it are used.
+- **The backend's routes stay**, also those only the old queries called. The outcome note lists them.
+
+## Files you OWN
+
+- The files above
+
+## Files you must NOT touch
+
+- `packages/`
+
+## What to do
+
+1. For each name, search this repo and imbatranim-apps again, then delete.
+2. Follow what becomes unused because of it, one level down.
+
+## Acceptance
+
+- None of the names is left, except where the file itself uses it.
+- `npm run check` exits 0. Nothing to deploy on its own.

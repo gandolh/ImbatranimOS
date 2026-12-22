@@ -7138,3 +7138,25 @@ My-personal-skills read this repo for code whose steps can happen in more than o
 ## [2026-12-22] maintenance | The README and docs match what a fresh install does
 
 Six of the seven places that presentation-sites 47's trial run of 2026-12-18 found wrong. The clone line carries the real public address (the owner's choice: the command has to run as printed). "From anywhere" and the LAN lines now say the compose file publishes on `127.0.0.1` only, and what to change. The image is 338 MB and uses 121 MiB at rest, the Terminal's prompt is bash's, and Hollow is in the README's list. The phone caption's "three-column grid" stays: it describes the picture above it, which was taken on a shorter screen.
+
+## [2026-12-22] todo | Briefs 181 to 188 filed: an improvements sweep
+
+Agents read this repo on 2026-12-22 for faults, dead code and structure, and each finding was read again in the code
+before it became a brief. Nothing was built.
+
+- [Brief 181](briefs/todo/181-restoring-a-backup-keeps-what-came-after-it.md), Restoring a backup keeps what came
+  after it: a restore deleted newer files, the Trash, the browser's key and the installed apps.
+- [Brief 182](briefs/todo/182-git-works-in-a-folder-inside-a-repository.md), Git works in a folder inside a
+  repository: stage, discard and diff failed when a subfolder was opened.
+- [Brief 183](briefs/todo/183-two-windows-share-one-app-server.md), Two windows share one app server: two requests at
+  once started two servers, and one never stopped.
+- [Brief 184](briefs/todo/184-a-restored-file-keeps-its-extension.md), A restored file keeps its extension:
+  `photo.png` came back as `photo.png-restored-1`.
+- [Brief 185](briefs/todo/185-a-file-named-with-a-dash-can-be-compressed.md), A file named with a dash can be
+  compressed: tar read the name as an option.
+- [Brief 186](briefs/todo/186-the-backend-has-no-import-cycles.md), The backend has no import cycles: six files in a
+  knot come apart, and the check is an error outside core.
+- [Brief 187](briefs/todo/187-tests-that-hold-on-a-busy-machine.md), Tests that hold on a busy machine: from the todo
+  of the same day.
+- [Brief 188](briefs/todo/188-exports-nobody-uses-go.md), Exports nobody uses go: eleven names that appear in no other
+  place.

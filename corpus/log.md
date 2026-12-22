@@ -7227,3 +7227,12 @@ restore takes what a backup holds, one at a time, and the Backup page says what 
 starts when `notes` is a link to something that is gone. [Brief 194](briefs/done/194-a-backup-of-an-ordinary-home-restores.md). Two todos came out
 of it: [a read-only folder makes a restore fail](todos/a-read-only-folder-makes-a-restore-fail.md) and
 [four loose ends of a restore](todos/four-loose-ends-of-a-restore.md).
+
+## [2026-12-22] research | A plan for rendering
+
+The owner asked how to organise rendering for the whole OS, after LinuxServer's posts on Webtop and Selkies. Wayland
+is not the overhead, so apps keep talking to it, and our own work goes into the frame protocol between the Wayland host
+and the tab. The page orders the steps: measure again, faster colour conversion, small windows first, VP8 on a GPU;
+then compatibility and running without Docker; then our own codec or cache, each only when a number calls for it.
+Nothing is decided or filed yet. [research-rendering-plan.md](wiki/research-rendering-plan.md),
+[sources](wiki/research-rendering-plan-sources.md).

@@ -11,7 +11,8 @@ are from that day.
 
 ## Context
 
-A file may be called `-notes.txt`, and Files can put it into a `.tar.gz` like any other.
+A file may be called `-notes.txt`, and the backend can put it into a `.tar.gz` like any other. No screen asks for one
+today: Files always makes a zip (`apps/add-ons/file-manager/src/FileManager.tsx:643`), so this is about the route only.
 
 `apps/backend/src/modules/archive/archive.service.ts:1218` gives the names to `tar` right after its options, so a name
 that starts with a dash is read as one. Run on 2026-12-22 with GNU tar: exit 2 without `--` and a good archive with

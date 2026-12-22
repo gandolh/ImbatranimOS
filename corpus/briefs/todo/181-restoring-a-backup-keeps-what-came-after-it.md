@@ -22,6 +22,10 @@ the backup doesn't hold is gone:
 - **The browser's profile key and the installed apps' builds,** under `.imbatranim`, also kept out of the backup.
   Without the key the restored cookies can't be read, on the very machine they came from.
 
+Two more things on the same path. When the undo of a failed restore fails too, line 467 still deletes the folder
+that holds the only copy of the old files. And the paragraph above the button ends with "you stay signed in", though a
+restore ends every session, as the notice after it and `docs/backup.md` say.
+
 A missing app build after a restore on a new machine is known and handled. Losing them on the same machine isn't. Read
 in the code, not run. `backup.brief154.spec.ts` writes a file "created since", but checks it only for a restore that
 fails.
@@ -38,6 +42,11 @@ All settled. None is open.
 - **If a folder's place is now a file,** the old entry goes to the Trash.
 - **Each move back is a rename on the same disk.** If one fails, the restore still counts as done, the old tree stays
   in its folder, and the answer and the log name that folder. Nothing is deleted that wasn't moved or replaced.
+- **The old tree is deleted only when nothing in it is needed:** after a restore that worked and moved everything back,
+  or after an undo in which every step worked. Otherwise it stays, and the answer and the log name it.
+- **A backend that starts and finds such a folder** (`.imbatranim-rollback-…`) writes its name to the log and leaves it.
+  A leftover `.imbatranim-restore-…` is deleted.
+- **The paragraph says that you sign in again afterwards**, with the password from the backup.
 - **The dialog says:** "Files the backup contains go back to how they were. Files you have created since stay."
 
 ## Files you OWN
@@ -54,11 +63,13 @@ All settled. None is open.
 1. Write the spec on a real temporary home: a newer file in a restored folder, a newer folder, a Trash entry, the
    profile key, an app build, a changed file, and a leftover `-wal`.
 2. Add the walk between the database step and the delete.
-3. Test a failing rename in the middle.
+3. Test a failing rename in the middle, and an undo whose second step fails.
+4. Correct the paragraph.
 
 ## Acceptance
 
 - After a restore the first five are in place, the changed file is the backup's, and no old database file is beside
   the new one.
+- After an undo that failed, the old files are still on the disk and the answer says where.
 - `backup.brief80.spec` and `backup.brief154.spec` pass unchanged.
 - `npm run check` exits 0. **Owner:** deploy step `all`. Don't restore a backup before that.

@@ -7179,3 +7179,28 @@ The owner answered the open questions and approved writing this down. Nothing wa
 ## [2026-12-22] done | Brief 189: the backend finds an icon in a Linux icon theme
 
 `GET /api/linux-apps/icon-themes` lists the installed themes and `theme-icon` answers the first icon of a list of names; the launcher list and icon take a theme too (1.678.0, ready for deploy). Fluent and WhiteSur each find 14 of the 17 built-in apps. Nothing on the screen changes yet. The two theme packages clash in one Nix profile, which brief 191 needs a ruling on. See [the brief](briefs/done/189-the-backend-finds-an-icon-in-a-theme.md).
+
+## [2026-12-22] todo | Briefs 194 to 200 filed: a deeper improvements sweep
+
+An agent read this repo and ran it on made-up data, and each finding was checked again in the code before it became a
+brief. Nothing was built.
+
+- [Brief 194](briefs/todo/194-a-backup-of-an-ordinary-home-restores.md), A backup of an ordinary home restores: a home
+  with links, two-named files or more than 10,000 files can be restored from its own backup.
+- [Brief 195](briefs/todo/195-two-deletes-at-once-both-reach-the-trash.md), Two deletes at once both reach the Trash:
+  deleting several files at once can't lose one of them any more.
+- [Brief 196](briefs/todo/196-a-sticky-note-keeps-what-you-type.md), A sticky note keeps what you type: a note open
+  twice, a failed save and a closed tab no longer lose typed text.
+- [Brief 197](briefs/todo/197-a-name-with-a-percent-sign-means-that-file.md), A name with a percent sign means that
+  file: a file called docs%2Fplan.txt or \notes.md is that file, and deleting it no longer deletes another one.
+- [Brief 198](briefs/todo/198-unsaved-text-is-never-dropped-without-a-question.md), Unsaved text is never dropped
+  without a question: Notepad's back arrow, a reload, a closed tab and Back now ask before unsaved text goes.
+- [Brief 199](briefs/todo/199-settings-are-read-before-the-desktop-opens.md), Settings are read before the desktop
+  opens: a failed first read of the settings is tried again, so the next change no longer replaces them with defaults.
+- [Brief 200](briefs/todo/200-editors-dont-damage-text-they-cant-read.md), The editors don't damage text they can't
+  read: old Romanian text files and Windows scripts survive being opened and saved.
+
+Corrected the same day: 181 (the old files stay when an undo fails, and the page no longer says that you stay signed
+in), 183 (Linux apps have the same gap), 184, 185 (no screen asks for a `.tar.gz`), 188 (two source files hold a raw NUL
+byte). Brief 191 now gives each theme package its own priority in the install job, and says that the app icons are the
+same in light and dark. Brief 193 adds a size and a kind to the route from brief 189.

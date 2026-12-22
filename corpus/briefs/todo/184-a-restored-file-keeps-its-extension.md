@@ -22,13 +22,13 @@ Files names a copy.
 
 All settled. None is open.
 
-- **Use `numberedName`,** so the file comes back as `photo (2).png`. Move the function to a shared file if the import
-  would make a cycle.
+- **Use `numberedName`,** so the file comes back as `photo (2).png`. The function moves to a small file of its own. The
+  Trash shouldn't load the whole archive service for one name.
 - **Nothing is ever overwritten**, as today.
 
 ## Files you OWN
 
-- `apps/backend/src/modules/files/trash.service.ts` and its spec; `numberedName`'s file if it moves
+- `apps/backend/src/modules/files/trash.service.ts` and its spec, `numberedName` and its importers
 
 ## Files you must NOT touch
 

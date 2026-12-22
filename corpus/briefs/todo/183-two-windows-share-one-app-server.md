@@ -20,6 +20,10 @@ process is in no list: it doesn't count towards the limit, and neither closing t
 ends it. Its window's lease is unknown to the second entry, so each renewal makes a new lease that nobody gives back.
 Read in the code; the existing spec only asks one after the other.
 
+Linux apps have the same gap. `install` and `remove` in `apps/backend/src/modules/linux-apps/linux-apps.service.ts` ask
+`requireNoJob`, wait for the package list, and then call `runJob`, which asks nothing. Two installs in the same moment
+both run, and the second hides the first.
+
 ## Decisions
 
 All settled. None is open.
@@ -29,10 +33,13 @@ All settled. None is open.
 - **If the start fails, the entry goes** and both requests get the error.
 - **`stop` during a start** ends the process as soon as it exists.
 - **Leases, the limit, crash and restart stay as they are.**
+- **`runJob` asks `requireNoJob` itself**, in the same step in which it writes the job. The earlier question stays, so a
+  refusal is as quick as today.
 
 ## Files you OWN
 
 - `apps/backend/src/modules/marketplace/marketplace-servers.service.ts` and its spec
+- `runJob` in `apps/backend/src/modules/linux-apps/linux-apps.service.ts`, and its spec
 
 ## Files you must NOT touch
 
@@ -42,9 +49,11 @@ All settled. None is open.
 
 1. Write three specs: two requests together, a stop during a start, a start that fails for two.
 2. Reserve the entry.
+3. Write a spec with two installs started together, and add the question to `runJob`.
 
 ## Acceptance
 
 - Two requests together start one process and get two leases that both can be given back. After both, the process
   ends.
+- Of two installs started together one runs and the other gets 409.
 - `npm run check` exits 0. Deploy step: the owner's.

@@ -25,10 +25,15 @@ Found on 2026-12-22 by listing every export and searching the repo for its name,
 - `apps/backend/src/modules/prefs/dto/prefs.dto.ts`: `MAX_PREF_KEYS`
 - `apps/core/src/lib/prefs.ts`: `prefsCacheForTest`
 
+Two files hide from such a search. `useTrackDurations.ts:35` and `packages/ui/src/hooks/systemHooks.tsx:163,177` hold a
+raw NUL byte between the quotes of `join("…")`, so git and most search tools take them for binary files, and a change in
+them shows no diff.
+
 ## Decisions
 
 All settled. None is open.
 
+- **First write the NUL byte as `"\0"`** in both files. The text at run time is the same. Then search.
 - **Delete the code, or only the word `export`** where the same file uses the name.
 - **A constant that names one value of a standard's list** (`CLOSED_EXPIRED`) stays if the others beside it are used.
 - **The backend's routes stay**, also those only the old queries called. The outcome note lists them.
@@ -39,12 +44,13 @@ All settled. None is open.
 
 ## Files you must NOT touch
 
-- `packages/`
+- `packages/`, apart from the two lines in `systemHooks.tsx`
 
 ## What to do
 
-1. For each name, search this repo and imbatranim-apps again, then delete.
-2. Follow what becomes unused because of it, one level down.
+1. Replace the raw bytes. `git diff --stat` then counts lines for both files.
+2. For each name, search this repo and imbatranim-apps again, then delete.
+3. Follow what becomes unused because of it, one level down.
 
 ## Acceptance
 

@@ -46,7 +46,7 @@ function unescapeValue(v: string): string {
   );
 }
 
-function groups(text: string): Map<string, Group> {
+export function groups(text: string): Map<string, Group> {
   const out = new Map<string, Group>();
   let current: Group | null = null;
   for (const raw of text.split(/\r?\n/)) {

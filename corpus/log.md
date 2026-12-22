@@ -7165,7 +7165,7 @@ before it became a brief. Nothing was built.
 
 The owner answered the open questions and approved writing this down. Nothing was built.
 
-- [Brief 189](briefs/todo/189-the-backend-finds-an-icon-in-a-theme.md), The backend finds an icon in a theme: the
+- [Brief 189](briefs/done/189-the-backend-finds-an-icon-in-a-theme.md), The backend finds an icon in a theme: the
   lookup the desktop, Settings and Files will all ask.
 - [Brief 190](briefs/todo/190-our-icons-ship-as-a-linux-icon-theme.md), Our icons ship as a Linux icon theme: four
   small theme folders in the image, so Linux apps can use our drawings.
@@ -7175,3 +7175,7 @@ The owner answered the open questions and approved writing this down. Nothing wa
   the others draw the icon theme the desktop has.
 - [Brief 193](briefs/todo/193-files-takes-its-icons-from-the-theme.md), Files takes its folder and file icons from the
   theme: folders and file types follow Fluent or WhiteSur, in Files and on the desktop.
+
+## [2026-12-22] done | Brief 189: the backend finds an icon in a Linux icon theme
+
+`GET /api/linux-apps/icon-themes` lists the installed themes and `theme-icon` answers the first icon of a list of names; the launcher list and icon take a theme too (1.678.0, ready for deploy). Fluent and WhiteSur each find 14 of the 17 built-in apps. Nothing on the screen changes yet. The two theme packages clash in one Nix profile, which brief 191 needs a ruling on. See [the brief](briefs/done/189-the-backend-finds-an-icon-in-a-theme.md).

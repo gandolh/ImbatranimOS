@@ -1,9 +1,9 @@
 import { Body, Controller, Get, HttpCode, HttpStatus, Param, Post, Query, Res } from "@nestjs/common";
 import type { Response } from "express";
-import { createReadStream } from "fs";
+import { pipeline } from "stream";
 import { InstallDto, LaunchDto, MoveDto, RemoveDto, SessionDto } from "./dto/linux-apps.dto";
 import { LinuxAppUpdatesService } from "./linux-app-updates.service";
-import { LinuxAppsService, parseLanguages } from "./linux-apps.service";
+import { LinuxAppsService, parseLanguages, type OpenIcon } from "./linux-apps.service";
 
 /**
  * `/api/linux-apps`: the Linux apps pane and Start's Linux entries. Behind
@@ -105,29 +105,38 @@ export class LinuxAppsController {
   }
 
   /**
-   * GET /api/linux-apps/launchers?languages=ro-RO,ro → Start's Linux entries,
-   * named in the first of the browser's languages each one has.
+   * GET /api/linux-apps/launchers?languages=ro-RO,ro&theme=Fluent → Start's
+   * Linux entries, named in the first of the browser's languages each one
+   * has. `theme` counts an icon of that theme as the entry's.
    */
   @Get("launchers")
-  launchers(@Query("languages") languages?: string) {
-    return this.apps.launchers(parseLanguages(languages));
+  launchers(@Query("languages") languages?: string, @Query("theme") theme?: string) {
+    return this.apps.launchers(parseLanguages(languages), theme);
   }
 
   /**
-   * GET /api/linux-apps/launchers/:id/icon → the entry's icon. An SVG gets a
-   * policy that runs nothing, so opening it by its URL is as harmless as
-   * showing it in an <img>.
+   * GET /api/linux-apps/launchers/:id/icon?theme=Fluent → the entry's icon in
+   * that theme, or its own when the theme has none or none is named.
    */
   @Get("launchers/:id/icon")
-  async icon(@Param("id") id: string, @Res() res: Response): Promise<void> {
-    const { path, type } = await this.apps.icon(id);
-    res.setHeader("Content-Type", type);
-    res.setHeader("X-Content-Type-Options", "nosniff");
-    res.setHeader("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; sandbox");
-    res.setHeader("Cache-Control", "private, max-age=300");
-    createReadStream(path)
-      .on("error", () => res.status(404).end())
-      .pipe(res);
+  async icon(@Param("id") id: string, @Res() res: Response, @Query("theme") theme?: string): Promise<void> {
+    sendIcon(res, await this.apps.icon(id, theme));
+  }
+
+  /** GET /api/linux-apps/icon-themes → `[{ id: "Fluent-dark", name: "Fluent dark" }]`, the installed ones. */
+  @Get("icon-themes")
+  iconThemes() {
+    return this.apps.themes();
+  }
+
+  /**
+   * GET /api/linux-apps/theme-icon?theme=Fluent&names=web-browser,internet-web-browser
+   * → the first of these icons the theme or its parents have, or a 404. Never
+   * an installed app's own icon.
+   */
+  @Get("theme-icon")
+  async themeIcon(@Res() res: Response, @Query("theme") theme?: string, @Query("names") names?: string): Promise<void> {
+    sendIcon(res, await this.apps.themeIcon(theme, names));
   }
 
   /**
@@ -153,5 +162,23 @@ export class LinuxAppsController {
   @Post("launchers/:id/actions/:action/launch")
   launchAction(@Param("id") id: string, @Param("action") action: string, @Body() body: SessionDto) {
     return this.apps.launch(id, body.session, action);
+  }
+}
+
+/**
+ * Answers with an icon's file, and closes it. An SVG gets a policy that runs
+ * nothing, so opening it by its URL is as harmless as showing it in an <img>.
+ */
+function sendIcon(res: Response, { file, type }: OpenIcon): void {
+  res.setHeader("Content-Type", type);
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; sandbox");
+  res.setHeader("Cache-Control", "private, max-age=300");
+  const content = file.createReadStream();
+  try {
+    pipeline(content, res, () => undefined);
+  } catch {
+    // The browser left before the answer. A file nobody closes would stop Node when its memory is reclaimed.
+    content.destroy();
   }
 }

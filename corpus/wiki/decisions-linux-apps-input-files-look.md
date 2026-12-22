@@ -1,6 +1,6 @@
 ---
-summary: Linux apps calls made while building briefs 45-49 (2026-11-06) - cursor images and the X11 clipboard bridge (48), a notification click via a source and an activation registry (49), the host speaks text-input-v3 itself and the phone's hidden input focuses on tap, launchers carry file types and launch takes a home-jailed file, shared-mime-info joins the image, and the backend serves the Settings portal as a second bus service.
-updated: 2026-11-09
+summary: Linux apps calls made while building briefs 45-49 (2026-11-06) - cursor images and the X11 clipboard bridge (48), a notification click via a source and an activation registry (49), the host speaks text-input-v3 itself and the phone's hidden input focuses on tap, launchers carry file types and launch takes a home-jailed file, shared-mime-info joins the image, the backend serves the Settings portal as a second bus service, and the lookup of an icon in a Linux icon theme (2026-12-22).
+updated: 2026-12-22
 ---
 
 # Decisions: Linux apps' input, files and look (2026-11-06)
@@ -114,3 +114,30 @@ path hooks in there rather than forking the toast. Buttons ("Reply",
 - *Consequence*: an `app_name` that isn't the app id raises nothing, and an app
   can name another's window (the user's own click); stale history rows with a
   `source` look clickable and do nothing; the toast's × doesn't signal the app.
+
+## Icons from a Linux icon theme: looked up per request, `hicolor` only for Linux apps
+_2026-12-22_ — Brief 189. `linux-apps/icon-themes.ts` finds an icon in the
+themes of the profile's `share/icons` and of `~/.local/share/icons`, the user's
+first, as the Icon Theme Specification does: the theme with every name asked,
+then its parents. The desktop names the theme in each request and the backend
+keeps no choice. The rules a caller sees:
+- A name the theme and its parents lack is a 404 (owner). The lookup for our
+  own apps and for file types never reads `hicolor`; a Linux app gets the
+  theme's icon, else the one it has without a theme.
+- One size, 128 px, for every request: the desktop scales it down, and a theme
+  of PNGs stays sharp on a phone's screen.
+- An icon's real path has to be in the store or in the user's icon folder. The
+  check runs again on the open file (`/proc/self/fd`), so a link swapped in
+  between serves nothing. `~/.local/share/icons` itself may not be a link.
+- An answer about the store is kept until its theme's store path changes; one
+  about the user's folder for five seconds, the specification's rule.
+Rejected: a size in the request (Fluent and WhiteSur answer with the same SVG
+from 32 px up, and a cache by theme and name stays small); a listing of each
+theme (WhiteSur has 44,620 files and links).
+**Why**: a theme is someone else's files, and this desktop can be reached from
+the internet.
+- *Consequence*: a name is looked up in every kind of folder. `application-pdf` finds
+  an app's icon in both themes, because their app folders come first.
+- *Consequence*: the Fluent and WhiteSur packages both carry
+  `hicolor/index.theme`, so `nix profile add` refuses the second one unless it
+  gets another `--priority`.

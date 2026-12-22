@@ -6,7 +6,13 @@ import { join } from "path";
 import { brotliCompressSync } from "zlib";
 import type { WaylandGateway } from "../wayland/wayland.gateway";
 import { SessionApps } from "../wayland/session-apps";
-import { LinuxAppsService, parseLanguages, parseProfileList, resolveFileInHome } from "./linux-apps.service";
+import {
+  LinuxAppsService,
+  parseLanguages,
+  parseProfileList,
+  resolveFileInHome,
+  type OpenIcon,
+} from "./linux-apps.service";
 
 const mockSpawn = jest.fn<ChildProcess, unknown[]>();
 const mockRun = jest.fn((...args: unknown[]) => {
@@ -36,6 +42,16 @@ function finishing(code: number): ChildProcess {
   });
   setImmediate(() => child.emit("close", code, null));
   return child as unknown as ChildProcess;
+}
+
+/** An icon's type and content; closes its file. */
+async function read(icon: Promise<OpenIcon>): Promise<{ type: string; body: string }> {
+  const { file, type } = await icon;
+  try {
+    return { type, body: await file.readFile("utf8") };
+  } finally {
+    await file.close();
+  }
 }
 
 const SESSION = "abcdefghijklmnop";
@@ -178,8 +194,52 @@ describe("LinuxAppsService", () => {
         opens: [],
       },
     ]);
-    expect((await apps.icon("firefox")).type).toBe("image/png");
+    expect(await read(apps.icon("firefox"))).toEqual({ type: "image/png", body: "png" });
     await expect(apps.icon("../../etc/passwd")).rejects.toThrow(/No icon/);
+  });
+
+  describe("with the desktop's icon theme", () => {
+    beforeEach(() => {
+      const share = join(m.paths.profile, "share");
+      const apps = join(share, "icons", "Flat", "128", "apps");
+      mkdirSync(apps, { recursive: true });
+      writeFileSync(
+        join(share, "icons", "Flat", "index.theme"),
+        "[Icon Theme]\nName=Flat\nInherits=hicolor\nDirectories=128/apps\n[128/apps]\nSize=128\n",
+      );
+      writeFileSync(join(apps, "firefox.svg"), "<svg/>");
+      writeFileSync(join(apps, "iconless.svg"), "<svg/>");
+      for (const [id, icon] of [
+        ["iconless", "iconless"],
+        ["own", "own"],
+      ])
+        writeFileSync(
+          join(share, "applications", `${id}.desktop`),
+          `[Desktop Entry]\nType=Application\nName=${id}\nExec=${id}\nIcon=${icon}\n`,
+        );
+      writeFileSync(join(share, "icons", "hicolor", "128x128", "apps", "own.png"), "own");
+    });
+
+    it("gives a Linux app the theme's icon, and its own when the theme has none", async () => {
+      expect(await read(apps.icon("firefox", "Flat"))).toEqual({ type: "image/svg+xml", body: "<svg/>" });
+      expect(await read(apps.icon("own", "Flat"))).toEqual({ type: "image/png", body: "own" });
+      expect(await read(apps.icon("firefox", "NotInstalled"))).toEqual({ type: "image/png", body: "png" });
+      expect(await read(apps.icon("firefox"))).toEqual({ type: "image/png", body: "png" });
+    });
+
+    it("says an entry has an icon when only the theme has one for it", async () => {
+      const withIcon = async (theme?: string) =>
+        (await apps.launchers([], theme)).filter((l) => l.hasIcon).map((l) => l.id);
+      expect(await withIcon("Flat")).toEqual(["firefox", "iconless", "own"]);
+      expect(await withIcon()).toEqual(["firefox", "own"]);
+    });
+
+    it("never answers for the desktop's own apps with an installed app's icon", async () => {
+      expect(await read(apps.themeIcon("Flat", "no-such-icon,firefox"))).toMatchObject({ body: "<svg/>" });
+      await expect(apps.themeIcon("Flat", "own")).rejects.toThrow(/No icon/);
+      await expect(apps.themeIcon("hicolor", "own")).rejects.toThrow(/No icon/);
+      await expect(apps.themeIcon("Flat", undefined)).rejects.toThrow(/No icon/);
+    });
   });
 
   it("starts a launcher's Exec, field codes removed, in its own group, for the session", async () => {

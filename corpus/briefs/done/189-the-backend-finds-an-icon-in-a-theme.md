@@ -67,3 +67,44 @@ All settled. None is open.
 - Without a theme, the launcher icons are byte for byte what they were.
 - Both routes refuse a request with no session.
 - `npm run check` exits 0.
+
+## Outcome (2026-12-22)
+
+Done in the commit ending in "(brief 189)", 1.678.0. Ready for deploy.
+
+- **The lookup** is `linux-apps/icon-themes.ts`, as the specification has it, with the two corrections. It asks every
+  theme for 128 px. The rules and their reasons are in
+  [the decisions page](../../wiki/decisions-linux-apps-input-files-look.md).
+- **`GET /api/linux-apps/icon-themes`** answers `[{ "id": "Fluent-dark", "name": "Fluent dark" }, …]`; `id` is the
+  folder, which the other routes take as `theme`.
+- **`GET /api/linux-apps/theme-icon?theme=Fluent&names=web-browser,internet-web-browser`** answers the first icon found,
+  at most 20 names, or a 404 `No icon`. A malformed name or theme is a 404 too. The theme is in the query because a
+  proxy can refuse a path that starts with a dot, and a theme's folder may.
+- **`/launchers` and `/launchers/:id/icon`** take `theme`. With an unknown one they answer as without.
+- **The gap between the check and the read:** the file is opened first, then its real path is read from the open file
+  (`/proc/self/fd`), and the same open file is what gets sent. A spec swaps a folder for a link in between.
+- **Found on the way:** on Node 26 an open file that nobody closes stops the whole backend when its memory is
+  reclaimed. A browser that left early did that once in the dev container. The route now closes the file, a spec
+  holds it, and 480 cut requests left none open.
+- **Bounds beyond the brief's:** 16 themes in one lookup, 1,000 folders from one `index.theme`, 200 themes listed.
+- **Outside the brief's list:** `groups` in `desktop-entry.ts` is exported, so `index.theme` has the same reader. The
+  launcher spec reads the icon's content now, because `icon()` returns an open file.
+
+**With the real themes in the dev container:** Fluent, WhiteSur and their light and dark variants each find 14 of 17,
+13 by our file name and the Snipping Tool by its alias `accessories-screenshot`; Paint, Diff and Code Editor get 404.
+All 21 folder and file names are there. In WhiteSur, on a busy laptop, a first lookup took about 5 ms, one that finds
+nothing 32 to 50 ms, and a kept answer about 1 ms. The launcher icons without a theme have the same bytes and headers
+as before.
+
+**For the next briefs:**
+
+- `nix profile add` refuses the second theme: both packages carry `hicolor/index.theme`. One of them needs another
+  `--priority`, and the install job gives none. Brief 191 may not touch the backend, so it needs a ruling first.
+- The light and dark variants draw all 14 app icons from the same files.
+- A `+` in a name has to be sent as `%2B`.
+- `application-pdf` finds an app's icon in both themes, whose app folders come before their file types (brief 193).
+
+**Checks run:** `npm run check` in the dev container (exit 0; the backend's tests went from 1192 to 1223, its e2e stayed
+at 226), each rule of the lookup broken once to see its spec fail, `bash corpus/lint.sh` (exit 0). **Checks skipped:**
+the image build and its health check, the controller's step. **Owner step:** from the vps-deploy checkout,
+`node cli.ts imbatranim-os server`.

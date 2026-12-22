@@ -9,6 +9,7 @@ import {
 } from "@nestjs/common";
 import { execFile, spawn, type ChildProcess } from "child_process";
 import { existsSync, promises as fs } from "fs";
+import type { FileHandle } from "fs/promises";
 import { homedir } from "os";
 import { basename, extname, join, resolve, sep } from "path";
 import { promisify } from "util";
@@ -20,6 +21,7 @@ import { closureSpeaksX11 } from "./xwayland";
 import { WaylandGateway } from "../wayland/wayland.gateway";
 import { SessionApps } from "../wayland/session-apps";
 import { execArgv, execTakesFile, parseDesktopEntry, pickLocalized } from "./desktop-entry";
+import { IconThemes, type IconTheme } from "./icon-themes";
 import { claimsOf, loadGlobs, type MimeGlobs } from "./mime-globs";
 import {
   linuxAppsPaths,
@@ -122,6 +124,12 @@ export interface Launcher {
   opens: string[];
 }
 
+/** An icon's file, open. Whoever takes it closes it. */
+export interface OpenIcon {
+  file: FileHandle;
+  type: string;
+}
+
 /** Where a launch's file may be: the Files roots, resolved as Files resolves them. */
 export type FileRoot = "home" | "notes";
 
@@ -169,6 +177,9 @@ export function parseLanguages(raw: unknown): string[] {
     .slice(0, 10);
 }
 
+/** At most this many names in one icon request; the desktop asks for a name and its few aliases. */
+const ICON_NAMES_MAX = 20;
+
 const ICON_DIRS = [
   "scalable",
   "512x512",
@@ -213,6 +224,10 @@ export class LinuxAppsService implements OnModuleDestroy {
 
   /** Out-of-memory kills in the container, to tell why an app died. */
   private readonly oomKills = new OomKills();
+
+  private readonly iconThemes = new IconThemes(
+    () => this.paths && { profile: this.paths.profile, store: this.paths.store, home: homedir() },
+  );
 
   constructor(
     private readonly wayland: WaylandGateway,
@@ -643,9 +658,10 @@ export class LinuxAppsService implements OnModuleDestroy {
   /**
    * Start's Linux entries, named in the first of `languages` (the browser's,
    * which the desktop sends) that each entry has. An action whose `Exec`
-   * names no program is left out, as an entry is.
+   * names no program is left out, as an entry is. `theme` is the icon theme
+   * the desktop shows, which can hold an icon for an entry that brings none.
    */
-  async launchers(languages: readonly string[] = []): Promise<Launcher[]> {
+  async launchers(languages: readonly string[] = [], theme?: string): Promise<Launcher[]> {
     const dir = this.applicationsDir();
     if (!dir) return [];
     const files = await fs.readdir(dir).catch(() => [] as string[]);
@@ -661,7 +677,7 @@ export class LinuxAppsService implements OnModuleDestroy {
         id,
         name: pickLocalized(entry.name, entry.names, languages),
         comment: pickLocalized(entry.comment, entry.comments, languages),
-        hasIcon: (await this.iconFile(entry.icon)) !== null,
+        hasIcon: (await this.launcherIcon(entry.icon, theme)) !== null,
         actions: entry.actions
           .filter((a) => execArgv(a.exec))
           .map((a) => ({
@@ -734,14 +750,37 @@ export class LinuxAppsService implements OnModuleDestroy {
     return null;
   }
 
-  async icon(id: string): Promise<{ path: string; type: string }> {
+  /** A Linux app's icon: from the theme and its parents when they have one, else the app's own. */
+  private async launcherIcon(icon: string, theme: string | undefined): Promise<string | null> {
+    const themed = theme === undefined ? null : await this.iconThemes.find(theme, [icon]);
+    return themed ?? this.iconFile(icon);
+  }
+
+  /** A launcher's icon, from the icon theme `theme` when it has one. */
+  async icon(id: string, theme?: string): Promise<OpenIcon> {
     const entry = await this.entry(id);
-    const path = entry ? await this.iconFile(entry.icon) : null;
-    if (!path) throw new NotFoundException("No icon");
-    return {
-      path,
-      type: path.endsWith(".svg") ? "image/svg+xml" : "image/png",
-    };
+    return this.openIcon(entry ? await this.launcherIcon(entry.icon, theme) : null);
+  }
+
+  /** The icon themes in the profile and in the user's own folder. */
+  themes(): Promise<IconTheme[]> {
+    return this.iconThemes.list();
+  }
+
+  /**
+   * The first icon of `names` (`web-browser,internet-web-browser`) in a theme
+   * or its parents, for the desktop's own apps and for file types. Never an
+   * installed app's own icon: a name the theme lacks is not found.
+   */
+  async themeIcon(theme: unknown, names: unknown): Promise<OpenIcon> {
+    const wanted = typeof names === "string" ? names.split(",").slice(0, ICON_NAMES_MAX) : [];
+    return this.openIcon(await this.iconThemes.find(theme, wanted));
+  }
+
+  private async openIcon(path: string | null): Promise<OpenIcon> {
+    const file = path && (await this.iconThemes.open(path));
+    if (!file) throw new NotFoundException("No icon");
+    return { file, type: path.endsWith(".svg") ? "image/svg+xml" : "image/png" };
   }
 
   /**

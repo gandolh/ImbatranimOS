@@ -7130,3 +7130,7 @@ Brief 179's gate exited 0 in one run on a quiet machine. The tests that failed u
 ## [2026-12-22] security | Vite 8.3.8
 
 From 8.3.5; core's range is `^8.3.8`. GHSA-p4f5-76q4-ffq7 (critical): a dev server reachable from the network could be made to run code. `npm run dev` listens on every address, so this repo was open to it while the dev container ran. The dev image was rebuilt and serves the desktop on 8.3.8; the full `npm run check` passes in it in one run, and so does core's build. Nothing deploys: the image that ships holds no Vite.
+
+## [2026-12-22] todo | Brief 180 filed: a checked model of app installs and terminal sessions, and charts of the main flows
+
+My-personal-skills read this repo for code whose steps can happen in more than one order. What qualifies: installing and removing an app and terminal sessions. The reading left one suspicion, none run yet. The brief also asks for `docs/user-flows.md` and takes house-style 1.11.0. See [the brief](briefs/todo/180-a-checked-model-of-app-installs-and-terminal-sessions.md).

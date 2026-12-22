@@ -1,6 +1,6 @@
 ---
-summary: Two themes ship. Apricot (cream and peach, pastel accents, rounded corners, Figtree) is the default, and Classic (today's black and white with crimson) stays selectable in Settings. Light is the default mode, there is no glass, and a machine with saved settings moves to Apricot light once on upgrade. Settled with the owner 2026-11-02 in the grill on brief 07, revisiting the locked identity; the layout is unchanged. On 2026-11-03 Apricot's rounding was extended to list rows and in-window boxes, and selection keeps a deep border while today stays strong. Revisited 2026-11-13 (brief 88, the estate redesign board): Start becomes a two-pane 704 px menu and a phone sheet, Solway joins as Apricot's display face, and dark selection is a deep container with a pastel edge. Revisited 2026-11-19 (brief 91): Classic's accents are lifted in dark only, keeping their hue, to read as text and as a ring. On 2026-12-20 (brief 131) each built-in app got its own icon, a tile in its hue from the kit's icon pack.
-updated: 2026-12-20
+summary: Two themes ship. Apricot (cream and peach, pastel accents, rounded corners, Figtree) is the default, and Classic (today's black and white with crimson) stays selectable in Settings. Light is the default mode, there is no glass, and a machine with saved settings moves to Apricot light once on upgrade. Settled with the owner 2026-11-02 in the grill on brief 07, revisiting the locked identity; the layout is unchanged. On 2026-11-03 Apricot's rounding was extended to list rows and in-window boxes, and selection keeps a deep border while today stays strong. Revisited 2026-11-13 (brief 88, the estate redesign board): Start becomes a two-pane 704 px menu and a phone sheet, Solway joins as Apricot's display face, and dark selection is a deep container with a pastel edge. Revisited 2026-11-19 (brief 91): Classic's accents are lifted in dark only, keeping their hue, to read as text and as a ring. The app icons' decisions are in decisions-app-icons.md.
+updated: 2026-12-22
 ---
 
 # Decisions: themes (2026-11-02)
@@ -188,16 +188,4 @@ people remember which group installed it. Groups stay a Marketplace idea,
 the unit you install. Built in the todo
 [start-gets-search-pins-and-an-a-to-z-list](../todos/start-gets-search-pins-and-an-a-to-z-list.md).
 
-## Each built-in app has its own icon
-_2026-12-20_ — The 17 built-in apps draw icons from one pack in the kit
-(`packages/ui/src/appIcons/`), drawn to `design/icon-pack/DESIGN.md`: a tile
-in the app's hue, one paper or screen figure, and marks on it. The hues are
-Apricot's five accents and a graphite, as `--k-icon-*` tokens per theme and
-mode, never the picked accent; Classic fills them with its own colours. This
-overrides the 2026-11-13 redesign's ruling 2 (the OS keeps today's glyphs).
-The owner approved the look on 2026-12-20 with the tiles at mid tones, which
-revisits their 2026-12-02 answer of a pastel tile. Rejected: pastel tiles;
-batch 1's four as drawn ("too different from each other"). **Why**: a pastel
-tile can't reach 3:1 on a light surface, and the icon guides agree on one
-construction for a set ([research-app-icons.md](research-app-icons.md)).
-Built by [brief 131](../briefs/done/131-an-icon-pack-for-the-built-in-apps.md).
+The app icons have their own page, [decisions-app-icons.md](decisions-app-icons.md).

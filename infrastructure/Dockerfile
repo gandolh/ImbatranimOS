@@ -52,6 +52,14 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry,sharing=locked \
     cargo build --release --locked \
  && mkdir -p /out && cp target/release/imbatranim-wayland-host /out/
 
+# The app icons as Linux icon themes, one per look, so programs outside the desktop can draw them. The generator reads
+# one file of drawings, the only thing .dockerignore lets out of design/.
+FROM node:26.15.0-alpine3.24 AS icon-themes
+WORKDIR /src
+COPY scripts/icon-themes.mjs ./scripts/
+COPY design/icon-pack/tools/pack.mjs ./design/icon-pack/tools/
+RUN node scripts/icon-themes.mjs /out
+
 FROM node:26.15.0-alpine3.24 AS proddeps
 RUN apk add --no-cache python3 make g++
 WORKDIR /app
@@ -131,13 +139,14 @@ FROM ${PROD_DEPS} AS proddeps-out
 
 FROM ${RUNTIME_BASE} AS prod
 LABEL org.opencontainers.image.title="ImbatranimOS" \
-      org.opencontainers.image.version="1.679.0"
+      org.opencontainers.image.version="1.680.0"
 WORKDIR /app
 COPY --chown=imbatranim:imbatranim --from=proddeps-out /app/node_modules ./node_modules
 COPY --chown=imbatranim:imbatranim --from=proddeps-out /app/apps/backend/node_modules ./apps/backend/node_modules
 COPY --chown=imbatranim:imbatranim --from=builder /app/apps/backend/dist ./apps/backend/dist
 COPY --chown=imbatranim:imbatranim --from=builder /app/apps/core/dist ./public
 COPY --from=wayland-host-out /out/imbatranim-wayland-host /usr/local/bin/imbatranim-wayland-host
+COPY --from=icon-themes /out /usr/local/share/icons
 COPY --chown=imbatranim:imbatranim package.json ./
 COPY --chown=imbatranim:imbatranim apps/backend/package.json ./apps/backend/
 COPY marketplace ./marketplace
@@ -154,7 +163,7 @@ ENV NODE_ENV=production \
     NOTES_DIR=/home/imbatranim/notes \
     CONFIGS_DIR=/home/imbatranim/.imbatranim/configs \
     MARKETPLACE_DIR=/app/marketplace \
-    IMAGE_VERSION=1.679.0
+    IMAGE_VERSION=1.680.0
 VOLUME /home/imbatranim
 VOLUME /nix
 EXPOSE 8080
@@ -174,6 +183,7 @@ RUN apk add --no-cache python3 make g++ foot font-dejavu gtk+3.0-demo
 WORKDIR /app
 COPY --from=deps /app ./
 COPY --from=wayland-host /out/imbatranim-wayland-host /usr/local/bin/imbatranim-wayland-host
+COPY --from=icon-themes /out /usr/local/share/icons
 COPY infrastructure/entrypoint.sh /entrypoint.sh
 RUN chmod 0755 /entrypoint.sh \
  && install -d -o imbatranim -g imbatranim /home/imbatranim /app/.turbo \
@@ -188,6 +198,8 @@ COPY --chown=imbatranim:imbatranim apps ./apps
 # nothing in the container.
 COPY --chown=imbatranim:imbatranim packages ./packages
 COPY --chown=imbatranim:imbatranim marketplace ./marketplace
+# The kit's test compares its icons with these drawings.
+COPY --chown=imbatranim:imbatranim design/icon-pack/tools/pack.mjs ./design/icon-pack/tools/
 USER imbatranim
 ENV PORT=3001 \
     FRONTEND_URL=http://localhost:5173 \

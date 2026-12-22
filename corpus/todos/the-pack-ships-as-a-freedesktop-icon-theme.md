@@ -7,7 +7,7 @@ tags: [icons, design, linux-apps]
 
 # The pack ships as a freedesktop icon theme
 
-Promoted to [brief 190](../briefs/todo/190-our-icons-ship-as-a-linux-icon-theme.md) on 2026-12-22.
+Promoted to [brief 190](../briefs/done/190-our-icons-ship-as-a-linux-icon-theme.md) on 2026-12-22.
 
 From [brief 178's research](../wiki/research-linux-icon-themes.md), section 3 and the first recommendation.
 

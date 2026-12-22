@@ -7167,7 +7167,7 @@ The owner answered the open questions and approved writing this down. Nothing wa
 
 - [Brief 189](briefs/done/189-the-backend-finds-an-icon-in-a-theme.md), The backend finds an icon in a theme: the
   lookup the desktop, Settings and Files will all ask.
-- [Brief 190](briefs/todo/190-our-icons-ship-as-a-linux-icon-theme.md), Our icons ship as a Linux icon theme: four
+- [Brief 190](briefs/done/190-our-icons-ship-as-a-linux-icon-theme.md), Our icons ship as a Linux icon theme: four
   small theme folders in the image, so Linux apps can use our drawings.
 - [Brief 191](briefs/todo/191-settings-offers-fluent-and-whitesur-icons.md), Settings offers Fluent and WhiteSur
   icons: an Icons row in Appearance, with our own set, Fluent and WhiteSur.
@@ -7204,3 +7204,9 @@ Corrected the same day: 181 (the old files stay when an undo fails, and the page
 in), 183 (Linux apps have the same gap), 184, 185 (no screen asks for a `.tar.gz`), 188 (two source files hold a raw NUL
 byte). Brief 191 now gives each theme package its own priority in the install job, and says that the app icons are the
 same in light and dark. Brief 193 adds a size and a kind to the route from brief 189.
+
+## [2026-12-22] done | Brief 190: our icons ship as a Linux icon theme
+
+The image build writes the 17 app icons as four icon themes, one per look, into `/usr/local/share/icons`, and a test
+holds the kit's components to the same drawings, which matched (1.680.0, ready for deploy). The built
+image grew by 50 KB. [Brief 190](briefs/done/190-our-icons-ship-as-a-linux-icon-theme.md).

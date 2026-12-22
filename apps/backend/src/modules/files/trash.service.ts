@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, NotFoundException, Optional } from "@nestjs/common";
+import { BadRequestException, ConflictException, Injectable, NotFoundException, Optional } from "@nestjs/common";
 import { basename, dirname, join, relative, sep } from "path";
 import { lstatSync, readFileSync } from "fs";
 import * as fs from "fs/promises";
@@ -46,6 +46,35 @@ function formatTrashDate(d: Date): string {
   );
 }
 
+/**
+ * The Trash's two folders, made when they are missing. A link in the place of one is
+ * refused: what lies behind it isn't the Trash's to list, to fill or to empty.
+ */
+export async function trashDirs(files: FilesService): Promise<{ filesDir: string; infoDir: string }> {
+  const { rootDir, abs } = await files.resolveSafe("home", TRASH_DIR);
+  const filesDir = join(abs, "files");
+  const infoDir = join(abs, "info");
+  for (const dir of [abs, filesDir, infoDir]) {
+    const before = await fs.lstat(dir).catch(() => null);
+    if (before === null) await fs.mkdir(dir, { recursive: true });
+    else if (!before.isDirectory()) {
+      const place = relative(rootDir, dir);
+      throw new ConflictException(`The Trash can't be used: ${place} in the home folder is a link or a file`);
+    }
+  }
+  return { filesDir, infoDir };
+}
+
+/** An entry's info, or null when there is none or it isn't a plain file. */
+function readInfo(infoDir: string, id: string): string | null {
+  const path = join(infoDir, `${id}.trashinfo`);
+  try {
+    return lstatSync(path).isFile() ? readFileSync(path, "utf8") : null;
+  } catch {
+    return null;
+  }
+}
+
 @Injectable()
 export class TrashService {
   constructor(
@@ -59,15 +88,6 @@ export class TrashService {
    */
   private encodePath(p: string): string {
     return p.split("/").map(encodeURIComponent).join("/");
-  }
-
-  private async trashDirs(): Promise<{ filesDir: string; infoDir: string }> {
-    const { abs } = await this.files.resolveSafe("home", TRASH_DIR);
-    const filesDir = join(abs, "files");
-    const infoDir = join(abs, "info");
-    await fs.mkdir(filesDir, { recursive: true });
-    await fs.mkdir(infoDir, { recursive: true });
-    return { filesDir, infoDir };
   }
 
   /**
@@ -124,7 +144,7 @@ export class TrashService {
       throw new NotFoundException("Not found");
     }
 
-    const { filesDir, infoDir } = await this.trashDirs();
+    const { filesDir, infoDir } = await trashDirs(this.files);
     const id = await this.uniqueName(filesDir, basename(abs));
 
     const info =
@@ -143,18 +163,14 @@ export class TrashService {
   }
 
   async list(): Promise<TrashEntry[]> {
-    const { filesDir, infoDir } = await this.trashDirs();
+    const { filesDir, infoDir } = await trashDirs(this.files);
     const names = await fs.readdir(filesDir).catch(() => [] as string[]);
     const out: TrashEntry[] = [];
 
     for (const [i, id] of names.entries()) {
       if (i > 0 && i % ITEMS_PER_TURN === 0) await new Promise<void>((done) => setImmediate(done));
-      let raw: string;
-      try {
-        raw = readFileSync(join(infoDir, `${id}.trashinfo`), "utf8");
-      } catch {
-        continue;
-      }
+      const raw = readInfo(infoDir, id);
+      if (raw === null) continue;
       const pathLine = /^Path=(.*)$/m.exec(raw)?.[1] ?? "";
       const dateLine = /^DeletionDate=(.*)$/m.exec(raw)?.[1] ?? "";
       let originalPath: string;
@@ -181,15 +197,11 @@ export class TrashService {
 
   async restore(id: string): Promise<{ path: string }> {
     this.assertPlainId(id);
-    const { filesDir, infoDir } = await this.trashDirs();
+    const { filesDir, infoDir } = await trashDirs(this.files);
 
     const infoPath = join(infoDir, `${id}.trashinfo`);
-    let raw: string;
-    try {
-      raw = await fs.readFile(infoPath, "utf8");
-    } catch {
-      throw new NotFoundException("No such trash entry");
-    }
+    const raw = readInfo(infoDir, id);
+    if (raw === null) throw new NotFoundException("No such trash entry");
     const pathLine = /^Path=(.*)$/m.exec(raw)?.[1] ?? "";
     let original: string;
     try {
@@ -231,8 +243,8 @@ export class TrashService {
 
   async remove(id: string): Promise<void> {
     this.assertPlainId(id);
-    const { infoDir } = await this.trashDirs();
-    const original = await this.originalPathOf(infoDir, id);
+    const { infoDir } = await trashDirs(this.files);
+    const original = this.originalPathOf(infoDir, id);
     const { abs } = await this.files.resolveSafe("home", [TRASH_DIR.split(sep).join("/"), "files", id].join("/"));
     await fs.rm(abs, { recursive: true, force: true });
     await fs.rm(join(infoDir, `${id}.trashinfo`), { force: true });
@@ -242,7 +254,7 @@ export class TrashService {
   }
 
   async empty(): Promise<{ removed: number }> {
-    const { filesDir, infoDir } = await this.trashDirs();
+    const { filesDir, infoDir } = await trashDirs(this.files);
     const names = await fs.readdir(filesDir).catch(() => [] as string[]);
     for (const name of names) {
       await fs.rm(join(filesDir, name), { recursive: true, force: true });
@@ -258,17 +270,14 @@ export class TrashService {
   }
 
   /** The path an item had before it was trashed, or null if unknowable. */
-  private async originalPathOf(infoDir: string, id: string): Promise<string | null> {
+  private originalPathOf(infoDir: string, id: string): string | null {
+    const raw = readInfo(infoDir, id);
+    if (raw === null) return null;
+    const pathLine = /^Path=(.*)$/m.exec(raw)?.[1] ?? "";
     try {
-      const raw = await fs.readFile(join(infoDir, `${id}.trashinfo`), "utf8");
-      const pathLine = /^Path=(.*)$/m.exec(raw)?.[1] ?? "";
-      try {
-        return decodeURIComponent(pathLine);
-      } catch {
-        return pathLine || null;
-      }
+      return decodeURIComponent(pathLine);
     } catch {
-      return null;
+      return pathLine || null;
     }
   }
 }

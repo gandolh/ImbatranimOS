@@ -21,6 +21,7 @@ import { basename, dirname, join, posix, relative, sep } from "path";
 import { randomUUID } from "crypto";
 import { openZipEntry, readZipDirectory, ZipFormatError } from "./zip-reader";
 import { DEFLATE_LEVEL, ZipWriter } from "./zip-writer";
+import { entrySegments, readTarListing, refuseUnsafeEntries } from "./tar-listing";
 import { FilesService } from "../files/files.service";
 import { childEnv } from "../../child-env";
 import type {
@@ -594,7 +595,8 @@ export class ArchiveService {
    * TAR / TAR.GZ via the image's real `tar` binary (array args, never a shell).
    * Defence in depth:
    *   (a) list members first (`tar -t`); reject absolute names, `..` segments,
-   *       or any name that fails the resolveSafe jail — BEFORE extracting.
+   *       any name that fails the resolveSafe jail, and any that could lead
+   *       through a link of the archive's own — BEFORE extracting.
    *   (b) extract into a FRESH jailed temp dir (never `--absolute-names`, always
    *       `--no-same-owner`).
    *   (c) walk the extracted tree: reject any symlink whose target escapes the
@@ -640,11 +642,17 @@ export class ArchiveService {
    * Splitting the method is real reuse — a second copy of a traversal check is a
    * second place for it to rot.
    *
-   * `maxTotalBytes` overrides the zip-bomb cap. The default 512 MB is right for an
-   * archive a user found somewhere; it is the wrong bound for restoring a whole
-   * home volume, where the honest limit is how much disk is actually free. Only
-   * the *resource* bound moves — traversal, symlink, hardlink, entry-count and
-   * `--no-same-owner` are unchanged.
+   * The defaults are Extract's, right for an archive a user found somewhere. A
+   * restore of a whole home passes its own `maxTotalBytes` (the free disk),
+   * `maxEntries`, `timeoutMs` and `keepLinks`.
+   *
+   * With `keepLinks` a link comes back as a link, wherever it points: a home holds
+   * links to system files and to files that are gone. It is never followed. So the
+   * names are checked as text, not against what lies in the home today, and a file
+   * with several names passes when all of them are in the tree.
+   *
+   * What `tar` writes stays in the staging folder because of the names alone, checked
+   * before it starts: {@link refuseUnsafeEntries}.
    */
   async stageTarExtraction(opts: {
     root: string;
@@ -656,24 +664,23 @@ export class ArchiveService {
     flavour: TarFlavour;
     only?: Set<string>;
     maxTotalBytes?: number;
+    maxEntries?: number;
+    timeoutMs?: number;
+    keepLinks?: boolean;
   }): Promise<{ stagingAbs: string; members: string[]; totalBytes: number }> {
-    const { root, destVirtual, tmpVirtual, archiveAbs, flavour, only } = opts;
+    const { root, destVirtual, tmpVirtual, archiveAbs, flavour, only, keepLinks = false } = opts;
+    const maxEntries = opts.maxEntries ?? MAX_ENTRIES();
+    const timeout = opts.timeoutMs ?? TAR_TIMEOUT_MS;
     const flag = this.tarFlag(flavour);
-    const listArgs = [`-t${flag}f`, archiveAbs];
-    const { stdout } = await execFileAsync("tar", listArgs, {
-      timeout: TAR_TIMEOUT_MS,
-      env: childEnv(),
+    const { lines, entries } = await readTarListing(archiveAbs, flag, {
+      timeout,
       maxBuffer: TAR_MAX_BUFFER,
+      maxEntries,
     });
-    const members = stdout.split("\n").filter((l) => l.length > 0);
+    const members = lines.filter((l) => l.length > 0);
 
-    if (members.length > MAX_ENTRIES()) {
-      throw new PayloadTooLargeException(`Archive has too many entries (max ${MAX_ENTRIES()})`);
-    }
-
-    for (const member of members) {
-      await this.resolveEntry(root, destVirtual, "", member);
-    }
+    if (!keepLinks) for (const member of members) await this.resolveEntry(root, destVirtual, "", member);
+    refuseUnsafeEntries(entries, maxEntries);
     if (only) {
       const declared = new Set(members);
       for (const wanted of only) {
@@ -696,11 +703,15 @@ export class ArchiveService {
         ...(only ? ["--", ...members.filter((m) => only.has(m))] : []),
       ];
       await execFileAsync("tar", extractArgs, {
-        timeout: TAR_TIMEOUT_MS,
+        timeout,
         env: childEnv(),
       });
 
-      const totalBytes = await this.verifyExtractedTree(stagingAbs, opts.maxTotalBytes);
+      const totalBytes = await this.verifyExtractedTree(stagingAbs, {
+        maxTotalBytes: opts.maxTotalBytes ?? MAX_TOTAL_BYTES(),
+        maxEntries,
+        keepLinks,
+      });
       return { stagingAbs, members, totalBytes };
     } catch (err) {
       await fs.rm(stagingAbs, { recursive: true, force: true });
@@ -710,19 +721,38 @@ export class ArchiveService {
 
   /**
    * Recursively walk `rootAbs` (an already-extracted temp tree). Rejects any
-   * symlink whose realpath escapes `rootAbs`, and enforces the total-bytes cap
-   * against the real on-disk sizes. Returns the total bytes.
+   * symlink whose realpath escapes `rootAbs`, unless links are kept as they are,
+   * and enforces the total-bytes cap against the real on-disk sizes. Returns the
+   * total bytes.
    */
-  private async verifyExtractedTree(rootAbs: string, maxTotalBytes = MAX_TOTAL_BYTES()): Promise<number> {
+  private async verifyExtractedTree(
+    rootAbs: string,
+    { maxTotalBytes, maxEntries, keepLinks }: { maxTotalBytes: number; maxEntries: number; keepLinks: boolean },
+  ): Promise<number> {
     const realRoot = await fs.realpath(rootAbs);
+    /** For each file with several names, how many are still to be found in the tree. */
+    const namesLeft = new Map<string, bigint>();
     let total = 0;
     let count = 0;
+    const addBytes = (size: number): void => {
+      total += size;
+      if (total >= maxTotalBytes) {
+        throw new PayloadTooLargeException(`Archive uncompresses past the size cap (max ${maxTotalBytes} bytes)`);
+      }
+    };
     const walk = async (absDir: string): Promise<void> => {
       const dirents = await fs.readdir(absDir, { withFileTypes: true });
       for (const d of dirents) {
         const abs = join(absDir, d.name);
-        if (++count > MAX_ENTRIES()) {
-          throw new PayloadTooLargeException(`Archive has too many entries (max ${MAX_ENTRIES()})`);
+        if (++count > maxEntries) {
+          throw new PayloadTooLargeException(`Archive has too many entries (max ${maxEntries})`);
+        }
+        if (keepLinks && !d.isDirectory()) {
+          const st = await fs.lstat(abs, { bigint: true });
+          const file = `${st.dev}:${st.ino}`;
+          if (st.isFile() && !namesLeft.has(file)) addBytes(Number(st.size));
+          if (st.nlink > 1n) namesLeft.set(file, (namesLeft.get(file) ?? st.nlink) - 1n);
+          continue;
         }
         if (d.isSymbolicLink()) {
           let realTarget: string;
@@ -746,14 +776,14 @@ export class ArchiveService {
               "Refusing hardlink entry in archive (shares an inode outside the extraction directory)",
             );
           }
-          total += st.size;
-          if (total >= maxTotalBytes) {
-            throw new PayloadTooLargeException(`Archive uncompresses past the size cap (max ${maxTotalBytes} bytes)`);
-          }
+          addBytes(st.size);
         }
       }
     };
     await walk(rootAbs);
+    if ([...namesLeft.values()].some((left) => left !== 0n)) {
+      throw new BadRequestException("Refusing hardlink entry in archive (the file has another name outside it)");
+    }
     return total;
   }
 
@@ -1236,22 +1266,8 @@ export class ArchiveService {
    * the lexical + realpath containment jail. Returns the safe absolute path.
    */
   private async resolveEntry(root: string, destVirtual: string, _destAbs: string, entryName: string): Promise<string> {
-    const name = entryName.replace(/\/+$/, "");
-    if (name.length === 0) {
-      const { abs } = await this.files.resolveSafe(root, destVirtual);
-      return abs;
-    }
-    if (name.includes("\0")) {
-      throw new BadRequestException("Invalid entry name (NUL byte)");
-    }
-    if (/^([/\\]|[a-zA-Z]:)/.test(name)) {
-      throw new BadRequestException(`Refusing absolute archive entry: ${name}`);
-    }
-    const segs = name.split(/[/\\]+/);
-    if (segs.some((s) => s === "..")) {
-      throw new BadRequestException(`Refusing archive entry that escapes the destination: ${name}`);
-    }
-    const virtual = posix.join(destVirtual, ...segs);
+    const segs = entrySegments(entryName);
+    const virtual = segs.length === 0 ? destVirtual : posix.join(destVirtual, ...segs);
     const { abs } = await this.files.resolveSafe(root, virtual);
     return abs;
   }

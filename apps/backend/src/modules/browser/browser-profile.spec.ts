@@ -1,5 +1,5 @@
 import { BadRequestException } from "@nestjs/common";
-import { mkdtempSync, rmSync, statSync } from "fs";
+import { mkdtempSync, renameSync, rmSync, statSync, symlinkSync } from "fs";
 import { tmpdir } from "os";
 import { join } from "path";
 
@@ -61,6 +61,15 @@ describe("BrowserProfileService", () => {
     profile.write(JAR);
     dbs.db.prepare("UPDATE browser_profile SET blob = substr(blob, 1, length(blob) - 1) || x'00'").run();
     expect(profile.read().jar).toBeNull();
+  });
+
+  it("takes its key from a plain file only", () => {
+    profile.write(JAR);
+    const path = browserProfileKeyPath(dbs.path());
+    renameSync(path, join(dir, "moved.key"));
+    symlinkSync(join(dir, "moved.key"), path);
+
+    expect(new BrowserProfileService(dbs).read().jar).toBeNull();
   });
 
   it("reads as empty when the key is gone (a restore from another machine)", () => {

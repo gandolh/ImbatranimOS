@@ -24,19 +24,26 @@ Brief 179's `npm run check` failed four times that way, with other tests each ti
   password hashing or a real proxy inside the default 5 s.
 - `apps/core/src/shared/components/taskbar/WindowsButton.test.tsx`: failed once, cause unknown.
 
+Two more failed that way in brief 194's checks, and passed alone:
+
+- `apps/backend/src/modules/wayland/wayland.gateway.spec.ts`, "keeps a session through a reload…" and "ends the session
+  once the grace period runs out".
+- `apps/backend/src/modules/backup/backup.data-moves.spec.ts`, "writes the apps files from the restored tables and drops
+  them, with no restart": a whole restore inside the default 5 s.
+
 ## Decisions
 
 All settled. None is open.
 
 - **Wait for the thing, not for a time.** The test tells the server when to crash and waits for its new port. The bus
   test filters by member.
-- **A longer limit only where the work is real:** the hashing and the proxy, on those tests alone.
+- **A longer limit only where the work is real:** the hashing, the proxy and the restore, on those tests alone.
 - **No retries and no weaker assertion.**
 - **`WindowsButton`: up to an hour.** If the cause isn't found, the outcome note says what was tried.
 
 ## Files you OWN
 
-- The five test files
+- The seven test files
 
 ## Files you must NOT touch
 

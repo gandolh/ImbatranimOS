@@ -23,6 +23,7 @@ type RestorePreview = {
   entries: RestoreEntry[];
   fileCount: number;
   totalBytes: number;
+  neededBytes: number;
   freeBytes: number;
   fits: boolean;
 };
@@ -228,6 +229,10 @@ export function BackupSettings() {
               ImbatranimOS {preview.manifest.imageVersion} · {preview.fileCount} files ·{" "}
               {formatBytes(preview.totalBytes)} once extracted
             </p>
+            <p className="text-control mt-2">
+              A backup brings its own settings and the files that programs start with. Restore only one you made
+              yourself, or one from somebody you trust.
+            </p>
 
             <p className="font-ui text-on-surface-variant text-label mt-3 mb-1.5 font-semibold">
               These will be replaced
@@ -247,8 +252,8 @@ export function BackupSettings() {
               <div className="bg-error-container text-on-error-container text-control mt-3 flex items-start gap-2 p-2">
                 <AlertTriangle size={14} className="mt-px shrink-0" />
                 <span>
-                  This backup needs {formatBytes(preview.totalBytes)} but only {formatBytes(preview.freeBytes)} is free.
-                  Free some space first. The restore will refuse rather than fill the volume.
+                  This backup needs {formatBytes(preview.neededBytes)} but only {formatBytes(preview.freeBytes)} is
+                  free. Free some space first. The restore will refuse rather than fill the volume.
                 </span>
               </div>
             )}

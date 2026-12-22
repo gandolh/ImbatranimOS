@@ -129,6 +129,34 @@ describe("TrashService", () => {
     expect(await trash.list()).toHaveLength(0);
   });
 
+  it.each([
+    ["Trash", TRASH_DIR],
+    ["files", join(TRASH_DIR, "files")],
+    ["info", join(TRASH_DIR, "info")],
+  ])("lists, fills and empties nothing through a link in the place of %s", async (_, place) => {
+    const elsewhere = join(home, "elsewhere");
+    await fs.mkdir(join(elsewhere, "files"), { recursive: true });
+    await fs.writeFile(join(elsewhere, "mine.trashinfo"), "[Trash Info]\nPath=x\n");
+    await fs.mkdir(join(home, place, ".."), { recursive: true });
+    await fs.symlink(elsewhere, join(home, place));
+
+    await expect(trash.list()).rejects.toThrow(/The Trash can't be used/);
+    await expect(trash.empty()).rejects.toThrow(/The Trash can't be used/);
+    await expect(trash.trash("Documents/a.txt")).rejects.toThrow(/The Trash can't be used/);
+
+    expect((await fs.readdir(elsewhere)).sort()).toEqual(["files", "mine.trashinfo"]);
+    expect(await fs.readFile(join(home, "Documents", "a.txt"), "utf8")).toBe("hello\n");
+  });
+
+  it("reads an entry's info from a plain file only", async () => {
+    const { id } = await trash.trash("Documents/a.txt");
+    await fs.rename(infoPath(id), join(home, "real.trashinfo"));
+    await fs.symlink(join(home, "real.trashinfo"), infoPath(id));
+
+    expect(await trash.list()).toEqual([]);
+    await expect(trash.restore(id)).rejects.toThrow(NotFoundException);
+  });
+
   it("leaves no info file behind when the move fails", async () => {
     await expect(trash.trash("Documents/missing.txt")).rejects.toThrow(NotFoundException);
     const infos = await fs.readdir(join(home, TRASH_DIR, "info")).catch(() => [] as string[]);

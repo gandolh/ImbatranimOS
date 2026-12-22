@@ -1,6 +1,6 @@
 import { BadRequestException, Injectable, Logger } from "@nestjs/common";
 import { createCipheriv, createDecipheriv, randomBytes } from "crypto";
-import { mkdirSync, readFileSync, writeFileSync } from "fs";
+import { lstatSync, mkdirSync, readFileSync, writeFileSync } from "fs";
 import { dirname, join } from "path";
 
 import { DbService } from "../../db/db.service";
@@ -58,7 +58,7 @@ export class BrowserProfileService {
     }
     const path = this.keyPath();
     try {
-      const key = readFileSync(path);
+      const key = lstatSync(path).isFile() ? readFileSync(path) : Buffer.alloc(0);
       if (key.length === KEY_BYTES) {
         this.key = key;
         return key;

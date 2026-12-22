@@ -5,7 +5,9 @@ set -e
 : "${NOTES_DIR:=/home/imbatranim/notes}"
 : "${CONFIGS_DIR:=/home/imbatranim/.imbatranim/configs}"
 
-mkdir -p "$(dirname "$DB_PATH")" "$NOTES_DIR" "$CONFIGS_DIR"
+for dir in "$(dirname "$DB_PATH")" "$NOTES_DIR" "$CONFIGS_DIR"; do
+  mkdir -p "$dir" || echo "entrypoint: cannot make the folder $dir; starting without it" >&2
+done
 
 if [ -n "${XDG_RUNTIME_DIR:-}" ]; then
   mkdir -p "$XDG_RUNTIME_DIR" && chmod 0700 "$XDG_RUNTIME_DIR" ||

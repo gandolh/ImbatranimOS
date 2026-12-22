@@ -16,6 +16,7 @@ const preview = {
   entries: [{ name: "Documents", directory: true, replacesExisting: true }],
   fileCount: 1,
   totalBytes: 10,
+  neededBytes: 8202,
   freeBytes: 1000,
   fits: true,
 };
@@ -42,10 +43,14 @@ afterEach(async () => {
   vi.useRealTimers();
 });
 
-const restore = async () => {
+const choose = async () => {
   const file = container.querySelector<HTMLInputElement>('input[type="file"]')!;
   Object.defineProperty(file, "files", { value: [new File(["x"], "backup.tar.gz")] });
   await act(async () => file.dispatchEvent(new Event("change", { bubbles: true })));
+};
+
+const restore = async () => {
+  await choose();
   const word = container.querySelector<HTMLInputElement>("#restore-confirm")!;
   const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
   await act(async () => {
@@ -69,4 +74,11 @@ it("says only that the restore is complete when every file went back", async () 
   const said = await restore();
   expect(said.level).toBe("success");
   expect(said.body).toMatch(/taken with\.$/);
+});
+
+it("says what a backup brings with it before RESTORE is typed", async () => {
+  await choose();
+  const text = container.textContent ?? "";
+  expect(text).toContain("Restore only one you made yourself, or one from somebody you trust.");
+  expect(text.indexOf("Restore only one")).toBeLessThan(text.indexOf("Type RESTORE"));
 });

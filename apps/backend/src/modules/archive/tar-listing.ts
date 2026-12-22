@@ -1,0 +1,206 @@
+import { BadRequestException, PayloadTooLargeException } from "@nestjs/common";
+import { execFile } from "child_process";
+import { promisify } from "util";
+import { childEnv } from "../../child-env";
+
+const execFileAsync = promisify(execFile);
+
+export interface TarEntry {
+  /** As `tar` prints it. GNU's escapes a line break in it, busybox's doesn't. */
+  name: string;
+  kind: "folder" | "file" | "link" | "second name" | "other";
+  size: number;
+  /** What a link points to, or the name a second name stands for. */
+  target: string;
+}
+
+type Reading = Pick<TarEntry, "kind" | "size" | "target"> & { continues: boolean };
+
+const KINDS: Partial<Record<string, TarEntry["kind"]>> = { d: "folder", "-": "file", l: "link", h: "second name" };
+const TARGET = /^(?: -> | link to )([^]*)$/;
+/**
+ * The size and the time, which stand right before the name. GNU tar prints a time it can't
+ * write as a date as a bare number.
+ */
+const BEFORE_THE_NAME = /\s(\d+)(?:,\s*\d+)?\s+(?:[-+]?\d+-\d\d-\d\d\s+\d\d:\d\d(?::\d\d)?|-?\d+)$/;
+const LONGEST_BEFORE_THE_NAME = 80;
+/** A path has 4,096 bytes at most, and a line can hold two of them with every character escaped. */
+const LONGEST_LINE = 40_000;
+
+/**
+ * What an archive holds, from two listings by the program that unpacks it. The short one
+ * has the names and nothing else, so it says where in a line of the long one the name is:
+ * a name, an owner and a link's target may each look like the rest of a line.
+ */
+export async function readTarListing(
+  archiveAbs: string,
+  compression: string,
+  limits: { timeout: number; maxBuffer: number; maxEntries: number },
+): Promise<{ lines: string[]; entries: TarEntry[] }> {
+  const { maxEntries, ...options } = limits;
+  const list = async (flags: string): Promise<string[]> => {
+    const { stdout } = await execFileAsync("tar", [`-${flags}${compression}f`, archiveAbs], {
+      ...options,
+      env: childEnv(),
+    });
+    const lines = stdout.split("\n").slice(0, -1);
+    if (lines.some((line) => line.length > LONGEST_LINE)) {
+      throw new BadRequestException("Refusing an archive with a name that is too long for any file");
+    }
+    return lines;
+  };
+  const lines = await list("t");
+  if (lines.length > maxEntries) throw tooMany(maxEntries);
+  return { lines, entries: readEntries(lines, await list("tv")) };
+}
+
+function readEntries(names: string[], details: string[]): TarEntry[] {
+  // A line break in an owner or in a target adds a line to the long listing only.
+  if (names.length !== details.length) throw unreadable();
+  const entries: TarEntry[] = [];
+  for (const [i, name] of names.entries()) {
+    const last = entries.at(-1);
+    const readings = readingsOf(name, details[i], last);
+    if (readings.length !== 1) throw unreadable();
+    const [{ continues, ...entry }] = readings;
+    if (last && continues) Object.assign(last, entry, { name: `${last.name}\n${name}` });
+    else entries.push({ name, ...entry });
+  }
+  return entries;
+}
+
+/** Every way to read `line` as the one that ends with, or goes on with, `name`. */
+function readingsOf(name: string, line: string, last: TarEntry | undefined): Reading[] {
+  const readings: Reading[] = [];
+  const read = (rest: string, letter: string, size: number, continues: boolean): void => {
+    const target = TARGET.exec(rest)?.[1];
+    if (rest !== "" && target === undefined) return;
+    const kind = KINDS[letter] ?? "other";
+    readings.push({
+      kind: kind === "file" && target !== undefined ? "second name" : kind,
+      size,
+      target: target ?? "",
+      continues,
+    });
+  };
+  if (last && line.startsWith(name)) {
+    const letter = Object.keys(KINDS).find((key) => KINDS[key] === last.kind) ?? "";
+    read(line.slice(name.length), letter, last.size, true);
+  }
+  for (let at = line.indexOf(` ${name}`); at !== -1; at = line.indexOf(` ${name}`, at + 1)) {
+    const size = BEFORE_THE_NAME.exec(line.slice(Math.max(0, at - LONGEST_BEFORE_THE_NAME), at))?.[1];
+    if (size !== undefined) read(line.slice(at + 1 + name.length), line[0], Number(size), false);
+  }
+  return readings;
+}
+
+function unreadable(): BadRequestException {
+  return new BadRequestException("The archive's list of contents could not be read");
+}
+
+/**
+ * The parts of a member's name. Refuses an absolute name and one that climbs out with
+ * `..`, by the text alone: nothing on the disk is looked at.
+ */
+export function entrySegments(entryName: string): string[] {
+  let end = entryName.length;
+  while (entryName[end - 1] === "/") end--;
+  const name = entryName.slice(0, end);
+  if (name.length === 0) return [];
+  if (name.includes("\0")) {
+    throw new BadRequestException("Invalid entry name (NUL byte)");
+  }
+  if (/^([/\\]|[a-zA-Z]:)/.test(name)) {
+    throw new BadRequestException(`Refusing absolute archive entry: ${name}`);
+  }
+  const segs = name.split(/[/\\]+/);
+  if (segs.some((s) => s === "..")) {
+    throw new BadRequestException(`Refusing archive entry that escapes the destination: ${name}`);
+  }
+  return segs;
+}
+
+/**
+ * The path a name means: `./a//b/./c/` is `a/b/c`. Empty for the archive's own root. One
+ * that starts at the disk's root keeps its slash, so it is never taken for one inside.
+ */
+export function entryPath(name: string): string {
+  const path = name
+    .split("/")
+    .filter((part) => part !== "" && part !== ".")
+    .join("/");
+  return path !== "" && name.startsWith("/") ? `/${path}` : path;
+}
+
+/** A file or a folder that unpacking makes. `entry` is null for a folder no entry names. */
+interface Place {
+  entry: "file" | "link" | "other" | null;
+  /** What a link is and where it leads. */
+  link: string;
+  inside: Map<string, Place> | null;
+}
+
+/**
+ * Refuse names that could make `tar` write through a link of the archive's own, and more
+ * files and folders than `maxEntries`, with the folders `tar` makes by itself. Returns how
+ * many there will be.
+ *
+ * A link must not share its path with another entry, and nothing may lie below a link. A
+ * second name for a link is a link too. `tar` writes none of these for a folder it packs;
+ * the same link twice is a folder packed twice.
+ */
+export function refuseUnsafeEntries(entries: readonly TarEntry[], maxEntries: number): number {
+  const root: Place = { entry: "other", link: "", inside: null };
+  let made = 0;
+  const find = (path: string): Place | undefined => {
+    let place: Place | undefined = root;
+    for (const part of path.split("/")) place = place?.inside?.get(part);
+    return place;
+  };
+  const make = (path: string): Place => {
+    let place = root;
+    for (const part of path.split("/")) {
+      if (place.entry === "link") throw insideALink(path);
+      place.inside ??= new Map<string, Place>();
+      let next = place.inside.get(part);
+      if (!next) {
+        if (++made > maxEntries) throw tooMany(maxEntries);
+        next = { entry: null, link: "", inside: null };
+        place.inside.set(part, next);
+      }
+      place = next;
+    }
+    return place;
+  };
+  for (const { name, kind, target } of entries) {
+    entrySegments(name);
+    const path = entryPath(name);
+    if (path === "") {
+      if (kind === "folder") continue;
+      throw new BadRequestException("Refusing an archive that has something else in the place of its own folder");
+    }
+    const first = kind === "second name" ? find(entryPath(target)) : undefined;
+    const place = make(path);
+    // How GNU tar writes what it packs a second time.
+    if (first === place && place.entry !== null) continue;
+    const link = kind === "link" || (kind === "second name" && first?.entry !== "file") ? `${kind} ${target}` : "";
+    if (link === "" ? place.entry === "link" : place.entry !== null && place.link !== link) {
+      throw new BadRequestException(`Refusing an archive that has ${path} both as a link and as something else`);
+    }
+    if (link !== "") {
+      if (place.inside) throw insideALink(`${path}/${String([...place.inside.keys()][0])}`);
+      Object.assign(place, { entry: "link", link });
+    } else if (place.entry !== "file") {
+      place.entry = kind === "file" || kind === "second name" ? "file" : "other";
+    }
+  }
+  return made;
+}
+
+function insideALink(path: string): BadRequestException {
+  return new BadRequestException(`Refusing an archive entry inside a link: ${path}`);
+}
+
+function tooMany(maxEntries: number): PayloadTooLargeException {
+  return new PayloadTooLargeException(`Archive has too many entries (max ${maxEntries})`);
+}

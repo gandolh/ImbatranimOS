@@ -27,6 +27,7 @@ import { MarketplaceServers, type ServerSpec } from "./marketplace-servers.servi
 import { PendingInspections } from "./pending-inspections";
 import { fetchArchive, unpackArchive } from "./prebuilt";
 import { readManifestJson, manifestVersion } from "./manifest-file";
+import { namesOwnBuild } from "./installed-build";
 import { NATIVE_MANIFEST_VERSION, parseNativeManifest } from "./native-manifest";
 import { isAppId, recordedBuild, recordedKitApp } from "./recorded-build";
 import { runStep } from "./run-step";
@@ -358,6 +359,11 @@ export class MarketplaceService implements OnModuleInit {
     return join(this.appsDir(), `${id}@${buildId}`);
   }
 
+  /** The app's folder in the live build. Null for a row that names no build an install wrote. */
+  private installedRoot(row: InstalledRow): string | null {
+    return namesOwnBuild(row) ? join(this.buildDir(row.id, row.build_id), row.root) : null;
+  }
+
   private logPath(id: string): string {
     return join(this.appsDir(), `${id}.log`);
   }
@@ -443,7 +449,8 @@ export class MarketplaceService implements OnModuleInit {
         verified: isVerified(verified, { ...url.source, commit }),
       };
     }
-    const recorded = row ? recordedBuild(row) : null;
+    const root = row ? this.installedRoot(row) : null;
+    const recorded = row && root !== null ? recordedBuild(row) : null;
     for (const a of d.apps) {
       let installed: MarketplaceApp["installed"] = null;
       const built = recorded?.entries.get(a.id);
@@ -459,14 +466,8 @@ export class MarketplaceService implements OnModuleInit {
           }),
           missing:
             built === undefined ||
-            !(await exists(
-              join(
-                this.buildDir(d.id, row.build_id),
-                row.root,
-                required(recorded, "the recorded build").output,
-                built.entry,
-              ),
-            )),
+            root === null ||
+            !(await exists(join(root, required(recorded, "the recorded build").output, built.entry))),
         };
       }
       out.push({
@@ -525,13 +526,12 @@ export class MarketplaceService implements OnModuleInit {
   /**
    * The directory an installed row's files are served from: a version 2
    * build's `output`, otherwise its entry's directory (see `InstalledRow`).
+   * A 404 for a row that names no build an install wrote.
    */
   servedRoot(row: InstalledRow): string {
-    return join(
-      this.buildDir(row.id, row.build_id),
-      row.root,
-      row.entries != null ? row.entry : posix.dirname(row.entry),
-    );
+    const root = this.installedRoot(row);
+    if (root === null) throw new NotFoundException();
+    return join(root, row.entries != null ? row.entry : posix.dirname(row.entry));
   }
 
   /**
@@ -562,7 +562,8 @@ export class MarketplaceService implements OnModuleInit {
     if (this.jobs.has(id) && this.jobs.get(id)?.state !== "failed") {
       throw new ConflictException(`${d.name} is being installed`);
     }
-    const cwd = join(this.buildDir(id, row.build_id), row.root);
+    const cwd = this.installedRoot(row);
+    if (cwd === null) throw new ConflictException(`${d.name} has no build here. Reinstall it`);
     return {
       command: d.server.command,
       cwd,

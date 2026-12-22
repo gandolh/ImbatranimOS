@@ -19,13 +19,15 @@ Use **Settings → Backup**. It works everywhere, including a hosted instance, w
 
 - **Download backup** streams the home folder as `imbatranim-home-YYYY-MM-DD.tar.gz`. The database goes in as a consistent `VACUUM INTO` snapshot rather than a hot copy. The Trash, installed marketplace apps and the Browser's encryption key stay behind; after a restore, the Marketplace pane offers to reinstall the apps whose build is missing.
 - **Linux apps** installed with Nix are never in a backup. They live outside the home folder, in their own `/nix` volume (`infrastructure_imbatranim-nix` with Compose), and Nix keeps its profiles and caches there too. After restoring onto a new machine, install them again.
-- **Choose a backup file…** reads an archive, shows its date and which folders it would replace, and applies it only after you type `RESTORE`.
+- **Choose a backup file…** reads an archive, shows its date and which folders it would replace, and applies it only after you type `RESTORE`. It reads a backup of up to 200,000 files and folders. A backup brings its own settings and the files that programs start with, so restore only one you made yourself, or one from somebody you trust.
+- **One at a time:** while a backup or a restore runs, a second one is refused.
 
 What a restore does with your files:
 
 - **A file the backup contains** goes back to how it was, also when you changed it since.
 - **Everything else stays where it is:** files and folders you made since, the Trash, and on the same machine the Browser's encryption key and the builds of your marketplace apps.
 - **A folder whose place is a file in the backup** goes to the Trash.
+- **Links come back as links,** also one to a system file or to a file that is gone. The restore never follows them. A file with two names, as a local `git clone` makes, keeps both.
 - **When something can't be put back,** the old files stay in a folder named `.imbatranim-rollback-…` in your home. The message after the restore names it, and so does the Logs app. Take out what you need, then delete the folder. The system never deletes it by itself.
 
 A restore signs you out, because the backup brings its own password with it. Sign in with the password the backup was taken with.

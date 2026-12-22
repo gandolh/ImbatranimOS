@@ -266,16 +266,28 @@ export class AppDataService {
   /**
    * Remove apps' folders of the given kinds, with their modes: uninstalling
    * an app always takes its cache, and the rest when the owner asks.
-   * A folder that is a link loses the link only.
+   * A folder that is a link loses the link only. With a link in the place of a
+   * folder above it nothing is removed: what lies there isn't the app's.
    */
   async removeFolders(appIds: readonly string[], kinds: readonly DataKind[] = DATA_KINDS): Promise<void> {
     for (const appId of appIds) {
       for (const kind of kinds) {
         const folder = this.folder(appId, kind);
         await this.inTurn(folder, async () => {
+          await this.refuseLinkedParents(folder);
           await fs.rm(folder, { recursive: true, force: true });
           this.modes.remove(folder);
         });
+      }
+    }
+  }
+
+  private async refuseLinkedParents(folder: string): Promise<void> {
+    const home = homeRoot();
+    for (let at = dirname(folder); at !== home && within(home, at); at = dirname(at)) {
+      const stat = await this.lstat(at);
+      if (stat && !stat.isDirectory()) {
+        throw new ConflictException(`${relative(home, at)} in the home folder is a link, and nothing is removed there`);
       }
     }
   }

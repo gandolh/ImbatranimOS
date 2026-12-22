@@ -416,6 +416,24 @@ describe("AppDataService", () => {
       }
     });
 
+    it.each([".local", ".local/share", ".local/share/imbatranim"])(
+      "removes nothing when %s above it is a link",
+      async (place) => {
+        await data.removeFolders(["hollow"]);
+        await fs.rm(join(home, place), { recursive: true, force: true });
+        const mine = join(home, "mine");
+        const inside = join(mine, ".local/share/imbatranim".slice(place.length), "hollow");
+        await fs.mkdir(inside, { recursive: true });
+        await fs.writeFile(join(inside, "letter.txt"), "mine");
+        await fs.mkdir(join(home, place, ".."), { recursive: true });
+        await fs.symlink(mine, join(home, place));
+
+        await expect(data.removeFolders(["hollow"], ["data"])).rejects.toThrow(/is a link/);
+
+        expect(await fs.readFile(join(inside, "letter.txt"), "utf8")).toBe("mine");
+      },
+    );
+
     it("removes a folder that is a link without following it", async () => {
       await fs.writeFile(join(outside, "keep.txt"), "keep");
       await data.removeFolders(["hollow"]);

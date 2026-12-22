@@ -45,10 +45,12 @@ export interface RestorePreview {
   manifest: BackupManifest;
   entries: RestoreEntry[];
   fileCount: number;
-  /** Sum of the member sizes tar declares, i.e. what will land on disk. */
+  /** Sum of the member sizes tar declares. */
   totalBytes: number;
+  /** What `totalBytes` may take on the disk, which stores whole blocks. */
+  neededBytes: number;
   freeBytes: number;
-  /** False when `totalBytes` will not fit; `apply` refuses in that case. */
+  /** False when `neededBytes` will not fit; `apply` refuses in that case. */
   fits: boolean;
 }
 

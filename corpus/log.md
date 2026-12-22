@@ -7185,7 +7185,7 @@ The owner answered the open questions and approved writing this down. Nothing wa
 An agent read this repo and ran it on made-up data, and each finding was checked again in the code before it became a
 brief. Nothing was built.
 
-- [Brief 194](briefs/todo/194-a-backup-of-an-ordinary-home-restores.md), A backup of an ordinary home restores: a home
+- [Brief 194](briefs/done/194-a-backup-of-an-ordinary-home-restores.md), A backup of an ordinary home restores: a home
   with links, two-named files or more than 10,000 files can be restored from its own backup.
 - [Brief 195](briefs/todo/195-two-deletes-at-once-both-reach-the-trash.md), Two deletes at once both reach the Trash:
   deleting several files at once can't lose one of them any more.
@@ -7217,3 +7217,13 @@ A restore puts back what only the old folders have: files made since, the Trash,
 apps' builds (1.681.0, ready for deploy). The old files are deleted only once nothing in them is needed. Otherwise they
 stay in `.imbatranim-rollback-…`, and the answer and Logs name it. Don't restore a backup on a deployed machine before
 this is out. [Brief 181](briefs/done/181-restoring-a-backup-keeps-what-came-after-it.md).
+
+## [2026-12-22] done | Brief 194: a backup of an ordinary home restores
+
+A home with more than 10,000 files, a link to a system file or to a missing one, or a file with two names can be restored
+from its own backup (from 1.682.0; the full check is still to run). Links come back as links and are never followed. The preview, the restore
+and Extract share one reading of what an archive holds (`archive/tar-listing.ts`) and one rule for the names in it. A
+restore takes what a backup holds, one at a time, and the Backup page says what a backup brings with it. The container
+starts when `notes` is a link to something that is gone. [Brief 194](briefs/done/194-a-backup-of-an-ordinary-home-restores.md). Two todos came out
+of it: [a read-only folder makes a restore fail](todos/a-read-only-folder-makes-a-restore-fail.md) and
+[four loose ends of a restore](todos/four-loose-ends-of-a-restore.md).

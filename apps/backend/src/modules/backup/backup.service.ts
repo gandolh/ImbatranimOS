@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ConflictException,
+  HttpException,
   Injectable,
   InternalServerErrorException,
   Logger,
@@ -12,18 +13,20 @@ import { execFile, spawn } from "child_process";
 import { randomUUID } from "crypto";
 import { promises as fs } from "fs";
 import { tmpdir } from "os";
-import { basename, join, relative, sep } from "path";
+import { basename, dirname, isAbsolute, join, relative, sep } from "path";
 import type { Readable } from "stream";
 import { promisify } from "util";
 import Database from "better-sqlite3";
 import { DbService, LEDGER_VERSION } from "../../db/db.service";
 import { browserProfileKeyPath } from "../browser/browser-profile.service";
+import { dropForeignBuilds } from "../marketplace/installed-build";
 import { marketplaceAppsDir } from "../marketplace/marketplace.service";
 import { KIND_DIRS, VENDOR_DIR } from "../app-data/app-data.paths";
 import { DataMovesService } from "../app-data/data-moves.service";
 import { FilesService } from "../files/files.service";
-import { TRASH_DIR } from "../files/trash.service";
-import { ArchiveService, parseTarListLine } from "../archive/archive.service";
+import { TRASH_DIR, trashDirs } from "../files/trash.service";
+import { ArchiveService } from "../archive/archive.service";
+import { entryPath, readTarListing, refuseUnsafeEntries, type TarEntry } from "../archive/tar-listing";
 import { LogService } from "../logs/log.service";
 import { LocalIdentityService } from "../local-identity/local-identity.service";
 import { childEnv } from "../../child-env";
@@ -34,38 +37,28 @@ const execFileAsync = promisify(execFile);
 const TAR_TIMEOUT_MS = Number(process.env.BACKUP_TAR_TIMEOUT_MS) || 120_000;
 const TAR_MAX_BUFFER = Number(process.env.BACKUP_TAR_MAX_BUFFER) || 32 * 1024 * 1024;
 const MAX_MEMBERS = Number(process.env.BACKUP_MAX_MEMBERS) || 200_000;
+const RESTORE_TAR_TIMEOUT_MS = 10 * 60 * 1000;
 const UPLOAD_TTL_MS = 30 * 60 * 1000;
 const MAX_PENDING_UPLOADS = 3;
+const MAX_MANIFEST_BYTES = 1024 * 1024;
+/** What the disk may use for a file or a folder beyond its bytes. */
+const BLOCK_BYTES = 4096;
 const FREE_SPACE_MARGIN_BYTES = Number(process.env.BACKUP_FREE_MARGIN_BYTES) || 64 * 1024 * 1024;
 
-const STAGING_REL = join(".imbatranim", "backup-staging");
+const SYSTEM_REL = ".imbatranim";
+const STAGING_REL = join(SYSTEM_REL, "backup-staging");
 const MANIFEST_MEMBER = `${STAGING_REL}/manifest.json`;
 const DB_SNAPSHOT_MEMBER = `${STAGING_REL}/db.sqlite`;
+const SIDECAR_SUFFIXES = ["-wal", "-shm", "-journal"];
 
 const RESTORE_STAGING_PREFIX = ".imbatranim-restore-";
 const RESTORE_ROLLBACK_PREFIX = ".imbatranim-rollback-";
 
 const whereKept = (folder: string) => `They are in ${folder}, in your home folder.`;
 
-/**
- * Strip the leading `./` tar puts on member names.
- *
- * Both tars that matter here store `./notes/a.txt` rather than `notes/a.txt` —
- * busybox's `strip_unsafe_prefix` removes a leading `/` and any `../`, but
- * deliberately not `./` — so this is normalisation for robustness against a
- * hand-rolled tarball, not a workaround for a divergence.
- */
-export function normaliseMember(name: string): string {
-  let out = name.replace(/^\.\//, "");
-  while (out.startsWith("./")) out = out.slice(2);
-  return out;
-}
-
 /** The first path segment of a member name, or '' for the archive root itself. */
 export function topLevelOf(member: string): string {
-  const normalised = normaliseMember(member).replace(/\/+$/, "");
-  if (normalised === "" || normalised === ".") return "";
-  return normalised.split("/")[0];
+  return entryPath(member).split("/")[0];
 }
 
 /**
@@ -95,23 +88,50 @@ export function validateManifest(value: unknown): BackupManifest {
   if (createdAt === "" || Number.isNaN(Date.parse(createdAt))) {
     throw new BadRequestException("That backup has no usable creation date");
   }
+  if (typeof m.database === "string" && m.database !== "" && m.database !== DB_SNAPSHOT_MEMBER) {
+    throw new BadRequestException("That backup cannot be restored: it names another database than a backup holds");
+  }
   return {
     product: "ImbatranimOS",
     manifestVersion: 1,
     createdAt,
     imageVersion: typeof m.imageVersion === "string" ? m.imageVersion : "unknown",
     home: typeof m.home === "string" ? m.home : "",
-    database: typeof m.database === "string" && m.database !== "" ? m.database : DB_SNAPSHOT_MEMBER,
+    database: DB_SNAPSHOT_MEMBER,
     excluded: Array.isArray(m.excluded) ? m.excluded.filter((e): e is string => typeof e === "string") : [],
   };
+}
+
+/** `a/b/c` as `a`, `a/b` and `a/b/c`. */
+function stepsDownTo(rel: string): string[] {
+  const parts = rel.split("/");
+  return parts.map((_, i) => parts.slice(0, i + 1).join("/"));
+}
+
+export interface RestoreResult {
+  restored: string[];
+  createdAt: string;
+  totalBytes: number;
+  keptIn?: string;
 }
 
 interface PendingUpload {
   tarballPath: string;
   manifest: BackupManifest;
-  members: { name: string; size: number; directory: boolean }[];
   totalBytes: number;
+  neededBytes: number;
   at: number;
+}
+
+/** `abs` as a path in the home. Null when it is the home itself or lies elsewhere. */
+function pathInHome(home: string, abs: string): string | null {
+  const rel = relative(home, abs);
+  return rel === "" || rel === ".." || rel.startsWith(`..${sep}`) || isAbsolute(rel) ? null : rel;
+}
+
+/** Whether `path` is `place` or lies below it. */
+function isAt(place: string, path: string): boolean {
+  return path === place || path.startsWith(`${place}/`);
 }
 
 /**
@@ -130,8 +150,11 @@ interface PendingUpload {
 @Injectable()
 export class BackupService implements OnApplicationBootstrap {
   private readonly logger = new Logger(BackupService.name);
-  /** One backup at a time: they share a fixed staging path inside the home. */
-  private backupInFlight = false;
+  /**
+   * One backup or restore at a time. Backups share a fixed staging path inside the home, and
+   * a restore moves the home's folders away under whoever reads them.
+   */
+  private running: "backup" | "restore" | null = null;
   private readonly pending = new Map<string, PendingUpload>();
 
   constructor(
@@ -157,6 +180,11 @@ export class BackupService implements OnApplicationBootstrap {
     }
   }
 
+  private begin(work: "backup" | "restore"): void {
+    if (this.running) throw new ConflictException(`A ${this.running} is already running`);
+    this.running = work;
+  }
+
   private async homeRoot(): Promise<string> {
     const { rootDir } = await this.files.resolveSafe("home", "");
     return rootDir;
@@ -164,9 +192,9 @@ export class BackupService implements OnApplicationBootstrap {
 
   /** The live database's files as paths in the home. None when it is kept elsewhere. */
   private databaseFiles(home: string): string[] {
-    const dbRel = relative(home, this.db.path());
-    if (dbRel === "" || dbRel.startsWith("..") || dbRel.startsWith(sep)) return [];
-    return ["", "-wal", "-shm", "-journal"].map((suffix) => `${dbRel}${suffix}`);
+    const dbRel = pathInHome(home, this.db.path());
+    if (dbRel === null) return [];
+    return ["", ...SIDECAR_SUFFIXES].map((suffix) => `${dbRel}${suffix}`);
   }
 
   /**
@@ -250,23 +278,23 @@ export class BackupService implements OnApplicationBootstrap {
     done: Promise<void>;
     dispose: () => Promise<void>;
   }> {
-    if (this.backupInFlight) {
-      throw new ConflictException("A backup is already running");
-    }
-    this.backupInFlight = true;
-
-    const home = await this.homeRoot();
-    const stagingAbs = join(home, STAGING_REL);
+    this.begin("backup");
+    let stagingAbs = "";
     let disposed = false;
 
     const dispose = async (): Promise<void> => {
       if (disposed) return;
       disposed = true;
-      this.backupInFlight = false;
-      await fs.rm(stagingAbs, { recursive: true, force: true });
+      try {
+        if (stagingAbs !== "") await fs.rm(stagingAbs, { recursive: true, force: true });
+      } finally {
+        this.running = null;
+      }
     };
 
     try {
+      const home = await this.homeRoot();
+      stagingAbs = join(home, STAGING_REL);
       // The snapshot and the manifest have to live inside the directory tar is
       // told to change into, because only ONE `-C` is honoured: busybox parses
       // `-C` as a single-valued option and calls `xchdir` once, after option
@@ -348,15 +376,20 @@ export class BackupService implements OnApplicationBootstrap {
   async inspect(tarballPath: string): Promise<RestorePreview> {
     this.sweepUploads();
     try {
+      const home = await this.homeRoot();
       const listing = await this.listTarball(tarballPath);
       const manifest = await this.readManifest(tarballPath, listing.members);
+      if (!listing.members.some((m) => entryPath(m.name) === DB_SNAPSHOT_MEMBER)) {
+        throw new BadRequestException("That backup carries no database snapshot and cannot be restored");
+      }
+      this.refuseUnlessListedReal(listing.members, DB_SNAPSHOT_MEMBER);
+      this.refuseListedPlaces(listing.members, home);
 
-      const home = await this.homeRoot();
       const seen = new Map<string, RestoreEntry>();
       for (const member of listing.members) {
         const top = topLevelOf(member.name);
         if (top === "" || seen.has(top)) continue;
-        const isDir = member.directory || normaliseMember(member.name).includes("/");
+        const isDir = member.kind === "folder" || entryPath(member.name).includes("/");
         seen.set(top, {
           name: top,
           directory: isDir,
@@ -369,8 +402,8 @@ export class BackupService implements OnApplicationBootstrap {
       this.pending.set(id, {
         tarballPath,
         manifest,
-        members: listing.members,
         totalBytes: listing.totalBytes,
+        neededBytes: listing.neededBytes,
         at: Date.now(),
       });
       this.capUploads();
@@ -379,10 +412,11 @@ export class BackupService implements OnApplicationBootstrap {
         id,
         manifest,
         entries: [...seen.values()].sort((a, b) => a.name.localeCompare(b.name)),
-        fileCount: listing.members.filter((m) => !m.directory).length,
+        fileCount: listing.members.filter((m) => m.kind !== "folder").length,
         totalBytes: listing.totalBytes,
+        neededBytes: listing.neededBytes,
         freeBytes: free,
-        fits: listing.totalBytes + FREE_SPACE_MARGIN_BYTES <= free,
+        fits: listing.neededBytes + FREE_SPACE_MARGIN_BYTES <= free,
       };
     } catch (err) {
       await fs.rm(tarballPath, { force: true });
@@ -403,12 +437,16 @@ export class BackupService implements OnApplicationBootstrap {
    * backup doesn't hold went back to its place, or every step of the undo
    * worked. Otherwise it stays, and `keptIn` or the error names its folder.
    */
-  async apply(id: string): Promise<{
-    restored: string[];
-    createdAt: string;
-    totalBytes: number;
-    keptIn?: string;
-  }> {
+  async apply(id: string): Promise<RestoreResult> {
+    this.begin("restore");
+    try {
+      return await this.applyUpload(id);
+    } finally {
+      this.running = null;
+    }
+  }
+
+  private async applyUpload(id: string): Promise<RestoreResult> {
     const upload = this.pending.get(id);
     if (!upload) {
       throw new NotFoundException("That upload has expired. Choose the backup file again");
@@ -416,10 +454,10 @@ export class BackupService implements OnApplicationBootstrap {
     this.pending.delete(id);
 
     const free = await this.freeBytes();
-    if (upload.totalBytes + FREE_SPACE_MARGIN_BYTES > free) {
+    if (upload.neededBytes + FREE_SPACE_MARGIN_BYTES > free) {
       await fs.rm(upload.tarballPath, { force: true });
       throw new PayloadTooLargeException(
-        `This backup needs ${upload.totalBytes} bytes but only ${free} are free. ` + "Free some space and try again.",
+        `This backup needs ${upload.neededBytes} bytes but only ${free} are free. ` + "Free some space and try again.",
       );
     }
 
@@ -438,7 +476,10 @@ export class BackupService implements OnApplicationBootstrap {
         tmpVirtual: stagingVirtual,
         archiveAbs: upload.tarballPath,
         flavour: "targz",
-        maxTotalBytes: Math.max(free - FREE_SPACE_MARGIN_BYTES, 1),
+        maxTotalBytes: Math.max(free - FREE_SPACE_MARGIN_BYTES - (upload.neededBytes - upload.totalBytes), 1),
+        maxEntries: MAX_MEMBERS,
+        timeoutMs: RESTORE_TAR_TIMEOUT_MS,
+        keepLinks: true,
       });
       stagingAbs = staged.stagingAbs;
 
@@ -447,11 +488,8 @@ export class BackupService implements OnApplicationBootstrap {
         throw new BadRequestException("That backup contains nothing to restore");
       }
 
-      const snapshotStaged = join(stagingAbs, normaliseMember(upload.manifest.database));
-      if (!(await this.exists(snapshotStaged))) {
-        throw new BadRequestException("That backup carries no database snapshot and cannot be restored");
-      }
-      this.validateSnapshot(snapshotStaged);
+      await this.refuseStagedPlaces(stagingAbs, home);
+      this.validateSnapshot(join(stagingAbs, DB_SNAPSHOT_MEMBER));
 
       await fs.mkdir(rollbackAbs, { recursive: true });
       const undo: (() => Promise<void>)[] = [];
@@ -460,7 +498,7 @@ export class BackupService implements OnApplicationBootstrap {
       try {
         await this.swapIn(home, stagingAbs, rollbackAbs, names, undo);
         swapped = true;
-        await this.installDatabase(home, upload.manifest);
+        await this.installDatabase(home);
       } catch (err) {
         oldTreeNeeded = !(await this.runUndo(undo));
         if (swapped) {
@@ -607,17 +645,15 @@ export class BackupService implements OnApplicationBootstrap {
    * restoring it from the Trash would bring that folder back.
    */
   private async trashOld(oldAbs: string, rel: string): Promise<void> {
-    const { abs: trashAbs } = await this.files.resolveSafe("home", TRASH_DIR);
+    const { filesDir, infoDir } = await trashDirs(this.files);
     const id = `${basename(rel)}-${randomUUID().slice(0, 8)}`;
-    const infoAbs = join(trashAbs, "info", `${id}.trashinfo`);
-    await fs.mkdir(join(trashAbs, "files"), { recursive: true });
-    await fs.mkdir(join(trashAbs, "info"), { recursive: true });
+    const infoAbs = join(infoDir, `${id}.trashinfo`);
     const now = new Date();
     const localTime = new Date(now.getTime() - now.getTimezoneOffset() * 60_000).toISOString().slice(0, 19);
     const place = rel.split(sep).map(encodeURIComponent).join("/");
     await fs.writeFile(infoAbs, `[Trash Info]\nPath=${place}\nDeletionDate=${localTime}\n`, { flag: "wx" });
     try {
-      await fs.rename(oldAbs, join(trashAbs, "files", id));
+      await fs.rename(oldAbs, join(filesDir, id));
     } catch (err) {
       await fs.rm(infoAbs, { force: true });
       throw err;
@@ -683,14 +719,24 @@ export class BackupService implements OnApplicationBootstrap {
    * *backup's* owner and password, and its session table carries
    * the backup's sessions: so every session ends, and the next sign-in is with
    * the restored password.
+   *
+   * An installed app comes back as its row alone, because no backup holds the builds. The
+   * Store shows such an app as missing its build and installs it again. A row that names no
+   * build an install wrote goes: the paths made of it could lie anywhere.
    */
-  private async installDatabase(home: string, manifest: BackupManifest): Promise<void> {
-    const snapshotAbs = join(home, normaliseMember(manifest.database));
+  private async installDatabase(home: string): Promise<void> {
+    const snapshotAbs = join(home, DB_SNAPSHOT_MEMBER);
     if (!(await this.exists(snapshotAbs))) {
       throw new InternalServerErrorException("The restored archive carried no database snapshot");
     }
     this.db.replaceWith(snapshotAbs);
     this.localIdentity.revokeAll();
+    const dropped = dropForeignBuilds(this.db.db);
+    if (dropped.length > 0) {
+      this.logs.record("warn", "backup.apps-dropped", "The backup listed apps with no usable build record", {
+        apps: dropped.slice(0, 20),
+      });
+    }
     await fs.rm(join(home, STAGING_REL), { recursive: true, force: true });
   }
 
@@ -698,45 +744,152 @@ export class BackupService implements OnApplicationBootstrap {
    * List an uploaded tarball with sizes, so the free-space check is an exact
    * figure rather than a guess about how well gzip did.
    */
-  private async listTarball(tarballPath: string): Promise<{
-    members: { name: string; size: number; directory: boolean }[];
-    totalBytes: number;
-  }> {
-    let stdout: string;
+  private async listTarball(
+    tarballPath: string,
+  ): Promise<{ members: TarEntry[]; totalBytes: number; neededBytes: number }> {
+    let members: TarEntry[];
     try {
-      ({ stdout } = await execFileAsync("tar", ["-tzvf", tarballPath], {
+      ({ entries: members } = await readTarListing(tarballPath, "z", {
         timeout: TAR_TIMEOUT_MS,
         maxBuffer: TAR_MAX_BUFFER,
+        maxEntries: MAX_MEMBERS,
       }));
-    } catch {
+    } catch (err) {
+      if (err instanceof HttpException) throw err;
       throw new BadRequestException("That file could not be read as a .tar.gz archive");
     }
-    const lines = stdout.split("\n").filter((l) => l.trim().length > 0);
-    if (lines.length > MAX_MEMBERS) {
-      throw new PayloadTooLargeException(`That archive declares too many entries (max ${MAX_MEMBERS})`);
+    const made = refuseUnsafeEntries(members, MAX_MEMBERS);
+    const paths = new Set(members.map((m) => entryPath(m.name)));
+    for (const { name, kind, target } of members) {
+      if (kind === "second name" && !paths.has(entryPath(target))) {
+        throw new BadRequestException(`That backup has a second name for a file it doesn't hold: ${name}`);
+      }
     }
-    let totalBytes = 0;
-    const members = lines.map((line) => {
-      const entry = parseTarListLine(line);
-      const size = entry.size ?? 0;
-      if (!entry.directory) totalBytes += size;
-      return { name: entry.name, size, directory: entry.directory };
-    });
-    return { members, totalBytes };
+    const totalBytes = members.reduce((sum, m) => sum + m.size, 0);
+    return { members, totalBytes, neededBytes: totalBytes + made * BLOCK_BYTES };
+  }
+
+  /** Refuse a link, or anything else that isn't a plain file in plain folders, at a path the restore reads. */
+  private refuseUnlessListedReal(members: TarEntry[], rel: string): void {
+    const steps = stepsDownTo(rel);
+    for (const member of members) {
+      const step = steps.indexOf(entryPath(member.name));
+      if (step === -1) continue;
+      if (member.kind !== (step === steps.length - 1 ? "file" : "folder")) throw this.notReal(steps[step]);
+    }
+  }
+
+  /** {@link refuseUnlessListedReal} on the disk, after `tar`: what is really there decides. */
+  private async refuseUnlessReal(rootAbs: string, rel: string): Promise<void> {
+    const steps = stepsDownTo(rel);
+    for (const [i, step] of steps.entries()) {
+      const stat = await fs.lstat(join(rootAbs, step)).catch(() => null);
+      if (!(i === steps.length - 1 ? stat?.isFile() : stat?.isDirectory())) throw this.notReal(step);
+    }
+  }
+
+  /**
+   * What every backup leaves out: the Trash, the Browser's key, the installed apps' builds and
+   * what SQLite keeps beside a database. The system reads, runs or deletes what lies there.
+   */
+  private leftOut(home: string): string[] {
+    const dbPath = this.db.path();
+    return [
+      TRASH_DIR,
+      ...[browserProfileKeyPath(dbPath), marketplaceAppsDir(dbPath)].flatMap((abs) => pathInHome(home, abs) ?? []),
+      ...SIDECAR_SUFFIXES.map((suffix) => `${DB_SNAPSHOT_MEMBER}${suffix}`),
+      ...this.databaseFiles(home).slice(1),
+    ];
+  }
+
+  /** The folders the system keeps its own files in. A database right in the home has none of its own. */
+  private systemFolders(home: string): string[] {
+    const dbFolder = pathInHome(home, dirname(this.db.path()));
+    return [...new Set([SYSTEM_REL, ...(dbFolder === null ? [] : [dbFolder])])];
+  }
+
+  /** Refuse what no backup holds, and anything but plain files and folders where the system keeps its own. */
+  private refuseListedPlaces(members: TarEntry[], home: string): void {
+    const leftOut = this.leftOut(home);
+    const folders = this.systemFolders(home);
+    for (const { name, kind, target } of members) {
+      const path = entryPath(name);
+      if (leftOut.some((place) => isAt(place, path))) throw this.neverInABackup(path);
+      if (kind === "file" || kind === "folder") continue;
+      const named = kind === "second name" ? [path, entryPath(target)] : [path];
+      if (folders.some((folder) => named.some((one) => isAt(folder, one)))) {
+        throw this.notReal(path);
+      }
+    }
+    const [live] = this.databaseFiles(home);
+    if (live !== undefined) this.refuseUnlessListedReal(members, live);
+  }
+
+  /** {@link refuseListedPlaces} on the disk, after `tar`. */
+  private async refuseStagedPlaces(stagingAbs: string, home: string): Promise<void> {
+    for (const place of this.leftOut(home)) {
+      const { found } = await this.stagedAt(stagingAbs, place);
+      if (found) throw this.neverInABackup(place);
+    }
+    for (const folder of this.systemFolders(home)) {
+      const { found, linked } = await this.stagedAt(stagingAbs, folder);
+      if (linked !== null) throw this.notReal(linked);
+      if (found) await this.refuseUnlessPlain(stagingAbs, folder);
+    }
+    const [live] = this.databaseFiles(home);
+    if (live !== undefined && (await this.stagedAt(stagingAbs, live)).found) {
+      await this.refuseUnlessReal(stagingAbs, live);
+    }
+  }
+
+  /**
+   * Whether something lies at `rel` in the staged tree. The way there never goes through a
+   * link: `linked` names the step that isn't a folder, `rel` itself included.
+   */
+  private async stagedAt(stagingAbs: string, rel: string): Promise<{ found: boolean; linked: string | null }> {
+    for (const step of stepsDownTo(rel)) {
+      const stat = await fs.lstat(join(stagingAbs, step)).catch(() => null);
+      if (!stat) return { found: false, linked: null };
+      if (!stat.isDirectory()) return { found: step === rel, linked: step };
+    }
+    return { found: true, linked: null };
+  }
+
+  private async refuseUnlessPlain(stagingAbs: string, folder: string): Promise<void> {
+    for (const name of await fs.readdir(join(stagingAbs, folder))) {
+      const path = `${folder}/${name}`;
+      const stat = await fs.lstat(join(stagingAbs, path));
+      if (stat.isDirectory()) await this.refuseUnlessPlain(stagingAbs, path);
+      else if (!stat.isFile() || stat.nlink !== 1) throw this.notReal(path);
+    }
+  }
+
+  private neverInABackup(path: string): BadRequestException {
+    return new BadRequestException(`That backup cannot be restored: it has ${path}, which every backup leaves out`);
+  }
+
+  private notReal(path: string): BadRequestException {
+    return new BadRequestException(`That backup cannot be restored: its ${path} is a link or is damaged`);
   }
 
   /** Extract only the manifest, and refuse anything that is not one of ours. */
-  private async readManifest(tarballPath: string, members: { name: string }[]): Promise<BackupManifest> {
-    const match = members.find((m) => normaliseMember(m.name) === MANIFEST_MEMBER);
-    if (!match) {
+  private async readManifest(tarballPath: string, members: TarEntry[]): Promise<BackupManifest> {
+    const found = members.filter((m) => entryPath(m.name) === MANIFEST_MEMBER);
+    if (found.length === 0) {
       throw new BadRequestException("That file is not an ImbatranimOS backup. It has no backup manifest");
     }
+    if (found.reduce((sum, m) => sum + m.size, 0) > MAX_MANIFEST_BYTES) {
+      throw new PayloadTooLargeException("That backup cannot be restored: its manifest is too large");
+    }
+    this.refuseUnlessListedReal(members, MANIFEST_MEMBER);
     const tmpDir = await fs.mkdtemp(join(tmpdir(), "imbatranim-manifest-"));
     try {
-      await execFileAsync("tar", ["-xzf", tarballPath, "-C", tmpDir, "--no-same-owner", "--", match.name], {
+      await execFileAsync("tar", ["-xzf", tarballPath, "-C", tmpDir, "--no-same-owner", "--", found[0].name], {
         timeout: TAR_TIMEOUT_MS,
+        env: childEnv(),
       });
-      const raw = await fs.readFile(join(tmpDir, normaliseMember(match.name)), "utf8");
+      await this.refuseUnlessReal(tmpDir, MANIFEST_MEMBER);
+      const raw = await fs.readFile(join(tmpDir, MANIFEST_MEMBER), "utf8");
       let parsed: unknown;
       try {
         parsed = JSON.parse(raw);

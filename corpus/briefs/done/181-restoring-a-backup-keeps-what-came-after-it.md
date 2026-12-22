@@ -101,7 +101,7 @@ Trash, the key and a build were in place after a restore. A read-only folder mad
 answer, Logs and the next start named the folder that kept it. A read-only folder at the top of the home made the
 restore fail, and everything was put back.
 
-**Left for [brief 194](../todo/194-a-backup-of-an-ordinary-home-restores.md):** the names in the archive are checked
+**Left for [brief 194](194-a-backup-of-an-ordinary-home-restores.md):** the names in the archive are checked
 against the home, not the staging folder. When a folder of the backup that holds files is a file in the home today, the
 restore stops before it moves anything, with a bare "Internal server error" (`ENOTDIR`).
 

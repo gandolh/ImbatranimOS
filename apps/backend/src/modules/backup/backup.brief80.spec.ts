@@ -11,7 +11,8 @@ import { DbService } from "../../db/db.service";
 import type { DataMovesService } from "../app-data/data-moves.service";
 import { LogService } from "../logs/log.service";
 import { makeLocalIdentity } from "../identity/testing";
-import { BACKUP_METADATA, BackupService, normaliseMember, topLevelOf, validateManifest } from "./backup.service";
+import { entryPath as normaliseMember } from "../archive/tar-listing";
+import { BACKUP_METADATA, BackupService, topLevelOf, validateManifest } from "./backup.service";
 import { BackupController } from "./backup.controller";
 
 const execFileAsync = promisify(execFile);
@@ -363,19 +364,26 @@ describe("BackupService", () => {
       const declared = await members(evil);
       expect(declared).toContain("../ESCAPED.txt");
 
-      const preview = await service.inspect(evil);
-      await expect(service.apply(preview.id)).rejects.toThrow(/escapes|Refusing/i);
+      await expect(service.inspect(evil)).rejects.toThrow(/escapes|Refusing/i);
       expect(await exists(join(home, "..", "ESCAPED.txt"))).toBe(false);
       expect(await exists(join(home, "ESCAPED.txt"))).toBe(false);
     });
 
-    it("refuses a symlink pointing at /etc, and never follows it", async () => {
+    it("brings a symlink pointing at /etc back as a link, and never follows it", async () => {
+      const elsewhere = join(outside, "elsewhere");
+      await fs.mkdir(elsewhere);
+      await fs.writeFile(join(elsewhere, "untouched.txt"), "x".repeat(1000));
       const evil = await craft("symlink", async (dir) => {
         await fs.symlink("/etc", join(dir, "etc-link"));
+        await fs.symlink(elsewhere, join(dir, "Documents"));
       });
       const preview = await service.inspect(evil);
-      await expect(service.apply(preview.id)).rejects.toThrow(/symlink|escapes/i);
-      expect(await exists(join(home, "etc-link"))).toBe(false);
+      await service.apply(preview.id);
+
+      expect(await fs.readlink(join(home, "etc-link"))).toBe("/etc");
+      expect(await fs.readlink(join(home, "Documents"))).toBe(elsewhere);
+      expect(await fs.readdir(elsewhere)).toEqual(["untouched.txt"]);
+      expect(await fs.readFile(join(elsewhere, "untouched.txt"), "utf8")).toBe("x".repeat(1000));
       expect(await fs.readFile(join(home, "top-level.txt"), "utf8")).toBe("hello");
     });
 

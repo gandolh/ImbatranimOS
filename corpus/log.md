@@ -7122,3 +7122,7 @@ Research only, nothing to deploy: [research-linux-icon-themes.md](wiki/research-
 ## [2026-12-22] done | Brief 179: house-style 1.10.0, the vendored check runner
 
 `npm run check` calls `vendor/house-style/bin/check.mjs` and the repo's identical copy is gone, in `c7e679f2` (1.671.0); nothing deploys. In the dev container every step but `test` passed in each of three full runs; the tests failed on load, a different set each time, and passed when rerun (3694 of 3695 one task at a time, the last file then alone). See [the brief](briefs/done/179-house-style-1-10-0-the-vendored-check-runner.md).
+
+## [2026-12-22] todo | Tests that fail when the machine is busy
+
+Brief 179's gate exited 0 in one run on a quiet machine. The tests that failed under load are captured in [a todo](todos/tests-that-fail-when-the-machine-is-busy.md).

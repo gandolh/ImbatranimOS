@@ -88,6 +88,9 @@ The `test` step alone with `--testTimeout=60000` failed too (load 41). The same 
 --continue`) passed 3694 of 3695: backend 1192, its e2e 226, ui 264, core 1007 of 1008, the add-ons 1005. The one failure,
 in `WindowsButton.test.tsx`, was a file that passed 3 of 3 twice when run alone. No test or config changed.
 
+A later run the same day, on a quiet machine, exited 0: all five steps, backend 1192 and its e2e 226. The tests that
+failed under load are in [a todo](../../todos/tests-that-fail-when-the-machine-is-busy.md).
+
 **Checks run:** the above; `npm run check:fast` with one add-on file changed and then restored (exit 0);
 `bash corpus/lint.sh` (exit 0). The container had the four adjustments of brief 171, none in the repo, and one `npm ci`
 (its `node_modules` was behind the lockfile).

@@ -1,0 +1,25 @@
+---
+title: Some tests fail when the machine is busy
+created: 2026-12-22
+status: open
+tags: [tests, backend]
+---
+
+# Some tests fail when the machine is busy
+
+Brief 179's `npm run check` failed four times on a loaded laptop, on a different set of tests each time, then passed in
+one run on a quiet one. Nothing was wrong with the code. These tests lean on fixed waits or on Jest's 5 s default:
+
+- `apps/backend/src/modules/marketplace/marketplace-servers.spec.ts`, "restarts a crashed server": the server exits
+  300 ms after it starts listening, which can come before the readiness check, and the test then waits a fixed 2.5 s
+  for the restart. Let the test tell the server when to crash, and wait for the new port.
+- `apps/backend/src/modules/linux-apps/dbus/bus.integration.spec.ts`, the `SettingChanged` test: the listener also
+  hears the bus's own `NameAcquired`. Filter the signals by member.
+- `apps/backend/test/local-identity.e2e-spec.ts` ("slows down a guesser", "changing the password keeps this session")
+  and `apps/backend/test/browser.e2e-spec.ts`: real password hashing or a real proxy inside the 5 s default. Give those
+  tests a timeout that fits their work.
+- `apps/core/src/shared/components/taskbar/WindowsButton.test.tsx`: failed once in a serial run, never alone. Find out
+  what it waits for.
+
+Done when the backend's `test` and `test:e2e` pass three times in a row with the CPU kept busy by another job, and no
+assertion got weaker.

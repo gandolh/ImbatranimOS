@@ -7134,3 +7134,7 @@ From 8.3.5; core's range is `^8.3.8`. GHSA-p4f5-76q4-ffq7 (critical): a dev serv
 ## [2026-12-22] todo | Brief 180 filed: a checked model of app installs and terminal sessions, and charts of the main flows
 
 My-personal-skills read this repo for code whose steps can happen in more than one order. What qualifies: installing and removing an app and terminal sessions. The reading left one suspicion, none run yet. The brief also asks for `docs/user-flows.md` and takes house-style 1.11.0. See [the brief](briefs/todo/180-a-checked-model-of-app-installs-and-terminal-sessions.md).
+
+## [2026-12-22] maintenance | The README and docs match what a fresh install does
+
+Six of the seven places that presentation-sites 47's trial run of 2026-12-18 found wrong. The clone line carries the real public address (the owner's choice: the command has to run as printed). "From anywhere" and the LAN lines now say the compose file publishes on `127.0.0.1` only, and what to change. The image is 338 MB and uses 121 MiB at rest, the Terminal's prompt is bash's, and Hollow is in the README's list. The phone caption's "three-column grid" stays: it describes the picture above it, which was taken on a shorter screen.

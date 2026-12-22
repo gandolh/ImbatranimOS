@@ -122,8 +122,10 @@ app.** Rationale:
   unprivileged `imbatranim` user (no sudo, invariant of the project).
 - Caddy does automatic Let's Encrypt certs + renewal in ~4 lines and is the
   natural front door for an internet-exposed box.
-- The app stays plain-HTTP internally, so **LAN / localhost use needs no TLS
-  at all** — you just open `http://<host>:8080`.
+- The app stays plain-HTTP internally, so **use on `localhost` needs no TLS
+  at all**: you open `http://localhost:8080`. The compose file publishes on
+  `127.0.0.1` only, so another device reaches it only after you drop that
+  prefix or put a proxy in front.
 
 Built-in TLS was considered and rejected: it would drag a cert lifecycle and
 either a root-capable bind or extra capabilities into the runtime image, for
@@ -144,8 +146,8 @@ container (same Docker network) or at `localhost:8080`.
 
 ### Behind an HTTPS proxy
 
-The app defaults to **plain-HTTP-safe** settings so LAN use works with zero
-config, and nothing needs switching when a TLS proxy fronts it: the local
+The app defaults to **plain-HTTP-safe** settings, so it works on `localhost`
+as it is, and nothing needs switching when a TLS proxy fronts it: the local
 session cookie is marked `Secure` whenever the proxy reports the browser used
 HTTPS (`X-Forwarded-Proto`). `COOKIE_SECURE` and `SESSION_TTL_HOURS` no longer
 exist.
@@ -291,8 +293,9 @@ nix profile add nixpkgs#firefox    # `nix profile install` is the older name
   needed again, so `keep-derivations = false` lets a garbage collection
   remove them too.
 - **What it costs** (measured 2026-11-03 at `nixos-26.05.13446.7dcdd87373d7`).
-  The prod image is 488 MB against main's 393 MB: Nix and its libraries,
-  the base profile (15 MB) and the package index (9.4 MB) are most of it.
+  Nix added 95 MB to the prod image: Nix and its libraries, the base profile
+  (15 MB) and the package index (9.4 MB) are most of that. The whole image is
+  338 MB today (measured 2026-12-18).
   Firefox 159 is a 446 MiB download that unpacks to 1.4 GiB in `/nix`, and
   the first install also unpacks the pinned nixpkgs source (470 MB), which
   `nix store gc` removes again. Plan the Nix volume's disk for that.
@@ -348,6 +351,9 @@ Firefox from the Nix store; memory from the container's cgroup v2
 | One Firefox window, idle | 1.16 GiB | 590 MiB | 391 MiB | about 1% |
 | Firefox playing a 480p WebM, uncapped | 1.2 GiB | 619 MiB | 401 MiB | about 42% |
 | The same under the cap below | 621 MiB | 489 MiB | 100 MiB | about 45% of the cap |
+
+At rest the image of 2026-12-18 uses less: 121 MiB of `memory.current`,
+measured the same way.
 
 Uncapped, the kernel keeps file cache it has no reason to give back; under
 the cap it gives it back, the video keeps playing and the cgroup records no

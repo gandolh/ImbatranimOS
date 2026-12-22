@@ -1,6 +1,6 @@
 # ImbatranimOS
 
-A small Linux computer whose screen is a browser tab. One Docker container runs Alpine Linux with a real shell, real files and real processes, and you use it through a Windows-style desktop in any browser, on a computer or a phone. It is for anyone with Docker who wants a personal machine they can open from anywhere.
+A small Linux computer whose screen is a browser tab. One Docker container runs Alpine Linux with a real shell, real files and real processes, and you use it through a Windows-style desktop in any browser, on a computer or a phone. It is for anyone with Docker who wants a small computer of their own in a tab. It opens only on the computer that runs it until you publish it to your network or put a proxy in front ([docs/getting-started.md](docs/getting-started.md#where-it-runs)).
 
 <p align="center">
   <img src="docs/images/desktop.gif" width="100%" alt="The ImbatranimOS desktop in its default theme, Apricot, over a sunset-hills wallpaper: Start opens wide, with every app from A to Z on the left and pinned apps and three recent files on the right; a Terminal opens and runs whoami, which prints imbatranim, and ls, which lists the home folder; then File Manager and System Monitor open from their desktop icons and each window is dragged into place">
@@ -17,7 +17,7 @@ The name is a joke: *îmbătrânim* is Romanian for "we're getting old".
 - Keeps the desktop in `~/Desktop`: its icons are launchers, folders and files you can open, drag into a folder, rename or move to the Trash. Four workspaces switch with Ctrl+1 to 4.
 - Shows the container's real CPU, memory, disk and processes in System Monitor.
 - Comes with 16 apps besides Settings: Notepad, a Monaco code editor, a diff tool, Paint and more. The Browser app fetches pages from the machine, not from the browser you are sitting at.
-- Installs more from the reviewed catalog in [`marketplace/`](marketplace/README.md): Docs, Sheets, Slides, a PDF reader and a 2D CAD app come with Office, Minesweeper and Solitaire with Games, Todo and Bookmarks with Accessories, and Git and a REST client with Developer. Any GitHub repository can install an app too, once the app is verified or you trust it.
+- Installs more from the reviewed catalog in [`marketplace/`](marketplace/README.md): Docs, Sheets, Slides, a PDF reader and a 2D CAD app come with Office, Minesweeper and Solitaire with Games, Todo and Bookmarks with Accessories, and Git and a REST client with Developer. Hollow, a simulation of a small town, is an entry of its own. Any GitHub repository can install an app too, once the app is verified or you trust it.
 - Runs Linux desktop programs such as Firefox in ordinary windows. You install them with Nix from Settings → Linux apps, without sudo; a Wayland host in the container draws them and the tab shows the pixels.
 - Fits a phone: below 600 px wide the taskbar is 56 px tall with 48 px touch targets, windows open maximized and Start becomes a full-screen sheet.
 
@@ -47,7 +47,7 @@ A NestJS server inside the container serves the React desktop and the API on one
 Requires Docker with Compose. Everything is built from this repository; there is no published image.
 
 ```bash
-git clone https://github.com/<owner>/ImbatranimOS.git
+git clone https://github.com/gandolh/ImbatranimOS.git
 cd ImbatranimOS
 docker compose -f infrastructure/docker-compose.yml up imbatranimos
 ```

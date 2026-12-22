@@ -10,7 +10,7 @@ How to run ImbatranimOS, claim it on the first visit, and work on the code.
 ## Run it with Docker
 
 ```bash
-git clone https://github.com/<owner>/ImbatranimOS.git
+git clone https://github.com/gandolh/ImbatranimOS.git
 cd ImbatranimOS
 docker compose -f infrastructure/docker-compose.yml up imbatranimos
 ```
@@ -92,4 +92,4 @@ To add an app to the desktop, see [adding-an-app.md](adding-an-app.md).
 
 ## Where it runs
 
-ImbatranimOS is a server you run on an operating system you already have, in a container (Docker is the supported way today). You open it from a browser, on another device or on the same machine. The kiosk and the bootable ISO are gone (2026-12-15).
+ImbatranimOS is a server you run on an operating system you already have, in a container (Docker is the supported way today). You open it from a browser on the same machine: the compose file publishes its ports on `127.0.0.1` only. To open it from another device, drop the `127.0.0.1:` prefixes in `infrastructure/docker-compose.yml`, which puts plain HTTP on your network, or put an HTTPS proxy in front ([infrastructure/README.md](../infrastructure/README.md)). The Browser app needs HTTPS anywhere but `localhost`. The kiosk and the bootable ISO are gone (2026-12-15).

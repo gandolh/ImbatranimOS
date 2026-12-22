@@ -43,7 +43,7 @@ The 2026-12-06 and 2026-11-16 images come from a host run: on 2026-11-16 the wor
 - The desktop: `VITE_API_URL=/api PORT=6160 npx vite --port 6161 --strictPort` in `apps/core`. Vite's proxy reads `PORT` to find the API.
 - The first visit claimed the machine as `Developer`, with a random password from an environment variable, and saved the session with Playwright's `storageState`.
 
-The shell is the host's `/bin/sh` (dash), so the prompt is `$ ` where the Alpine container shows `~ $ `, and `sudo` is left out of the Terminal shot because the host has one.
+The shell is the host's `/bin/sh` (dash), so the prompt is `$ ` where the Alpine container shows bash's `imbatranim@<container id>:~$ `, and `sudo` is left out of the Terminal shot because the host has one.
 
 On 2026-10-31, `desktop.gif` and `marketplace.webp` were taken the same way without the namespace, by a host user named `imbatranim`.
 

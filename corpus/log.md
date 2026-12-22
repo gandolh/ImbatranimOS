@@ -7160,3 +7160,18 @@ before it became a brief. Nothing was built.
   of the same day.
 - [Brief 188](briefs/todo/188-exports-nobody-uses-go.md), Exports nobody uses go: eleven names that appear in no other
   place.
+
+## [2026-12-22] todo | Briefs 189 to 193 filed: from the owner's answers of the same day
+
+The owner answered the open questions and approved writing this down. Nothing was built.
+
+- [Brief 189](briefs/todo/189-the-backend-finds-an-icon-in-a-theme.md), The backend finds an icon in a theme: the
+  lookup the desktop, Settings and Files will all ask.
+- [Brief 190](briefs/todo/190-our-icons-ship-as-a-linux-icon-theme.md), Our icons ship as a Linux icon theme: four
+  small theme folders in the image, so Linux apps can use our drawings.
+- [Brief 191](briefs/todo/191-settings-offers-fluent-and-whitesur-icons.md), Settings offers Fluent and WhiteSur
+  icons: an Icons row in Appearance, with our own set, Fluent and WhiteSur.
+- [Brief 192](briefs/todo/192-linux-apps-use-the-desktops-icons.md), Linux apps use the desktop's icons: Firefox and
+  the others draw the icon theme the desktop has.
+- [Brief 193](briefs/todo/193-files-takes-its-icons-from-the-theme.md), Files takes its folder and file icons from the
+  theme: folders and file types follow Fluent or WhiteSur, in Files and on the desktop.

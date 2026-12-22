@@ -1,11 +1,13 @@
 ---
 title: Files draws places and file types from the icon theme
 created: 2026-12-21
-status: open
+status: promoted
 tags: [icons, files]
 ---
 
 # Files draws places and file types from the icon theme
+
+Promoted to [brief 193](../briefs/todo/193-files-takes-its-icons-from-the-theme.md) on 2026-12-22.
 
 From [brief 178's research](../wiki/research-linux-icon-themes.md), section 7. Needs
 [the backend looks icons up through a theme](the-backend-looks-icons-up-through-a-theme.md).

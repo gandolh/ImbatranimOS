@@ -1,11 +1,13 @@
 ---
 title: Settings offers community icon themes
 created: 2026-12-21
-status: open
+status: promoted
 tags: [icons, settings, linux-apps]
 ---
 
 # Settings offers community icon themes
+
+Promoted to [brief 191](../briefs/todo/191-settings-offers-fluent-and-whitesur-icons.md) on 2026-12-22.
 
 From [brief 178's research](../wiki/research-linux-icon-themes.md), sections 5, 6 and 8. Needs
 [the backend looks icons up through a theme](the-backend-looks-icons-up-through-a-theme.md).

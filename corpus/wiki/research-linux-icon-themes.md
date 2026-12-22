@@ -1,6 +1,6 @@
 ---
 summary: Brief 178's research (2026-12-21) on the app icon pack as a freedesktop icon theme and community themes in its place. The two specs in one screen, a layout for our pack (three static themes generated from pack.mjs, spec names plus aliases), a survey of ten nixpkgs themes measured at the OS's pin (licence, store size, coverage of the 17 built-ins and 17 Linux app entries), safe lookup and drawing of untrusted SVGs, and how GTK 3, GTK 4 and Qt 6 under the Wayland host pick a theme (GTK 3 tried). Ends in a recommendation and five follow-up todos.
-updated: 2026-12-21
+updated: 2026-12-22
 ---
 
 # The icon pack as a freedesktop icon theme, and community themes (2026-12-21)
@@ -181,13 +181,12 @@ Appearance gets an Icons row: "ImbatranimOS" (follows the look and mode) or an i
 | Community themes are opt-in, from nixpkgs on demand, never in the image. Fluent and WhiteSur cover what Papirus covers at 35 to 49 MB against its 1 GB closure; which to offer is the owner's call | [Settings offers community icon themes](../todos/settings-offers-community-icon-themes.md) |
 | Files' places and file types come later, from a community theme or new drawings. Catalog apps keep lucide | [Files draws places and file types from the icon theme](../todos/files-draws-places-and-file-types-from-the-icon-theme.md) |
 
-Open questions for the owner, on the board ticket:
+The owner's answers, 2026-12-22, built by briefs 189 to 193:
 
-- Under a community theme, do Paint, Diff and Code Editor borrow KolourPaint's, Meld's and Builder's icons, take the
-  category icon, or keep our drawing?
-- Which themes Settings offers (Papirus, Fluent, WhiteSur …), and whether the fallback is the category icon or our pack.
-- Ship or download: on my reading, not a lawyer's, all ten licences allow redistribution with their notices and GPL-3.0
-  art can join the AGPL-3.0 OS; Papirus's README says its logos stay their trademark holders'. Recommended: download.
+- Settings offers Fluent and WhiteSur next to our own set. Papirus was turned down for its 1 GB.
+- A built-in app the theme has no icon for keeps our own drawing, never the category's or a similar app's icon. Paint,
+  Diff and Code Editor always do. This replaces section 8's order for built-ins.
+- Themes download from nixpkgs on demand and never ship in the image.
 
 ## Sources, and how far each was read
 

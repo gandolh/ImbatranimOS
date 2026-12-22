@@ -1,11 +1,13 @@
 ---
 title: The backend looks icons up through a theme
 created: 2026-12-21
-status: open
+status: promoted
 tags: [icons, backend, security, linux-apps]
 ---
 
 # The backend looks icons up through a theme
+
+Promoted to [brief 189](../briefs/todo/189-the-backend-finds-an-icon-in-a-theme.md) on 2026-12-22.
 
 From [brief 178's research](../wiki/research-linux-icon-themes.md), section 4.
 

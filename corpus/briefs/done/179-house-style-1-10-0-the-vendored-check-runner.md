@@ -67,3 +67,29 @@ All settled. None is open.
 ## Owner decisions
 
 - 2026-12-21, owner: write all the briefs. A brief per repo replaces the plan to let the next sweep carry the switch.
+
+## Outcome (2026-12-22, done)
+
+house-style 1.10.0 is vendored (`house-style:sync -- --check` exit 0), `npm run check` calls
+`vendor/house-style/bin/check.mjs` with the same five steps, and the repo's copy is gone (it was still byte for byte the
+same). Built in `c7e679f2` (1.671.0). Step 3 had nothing to do: only the `check` script named the deleted file. The fast
+check, and knip's `scripts/*` entry with it, stay. The sync reports TypeScript pins in `apps/backend` and `apps/docs` that
+differ from house-style's; unchanged.
+
+**`npm run check` never exited 0 in one run.** It ran three times in the dev container on a loaded laptop (load average up
+to 26, then 41 on a later test run). `typecheck`, `lint`, `format:check` and `check:conventions` passed each time; `test`
+failed each time, on a different set:
+
+1. `bus.integration.spec.ts`: the listener also received the bus's `NameAcquired`. The spec passed 3 of 3 alone.
+2. `marketplace-servers.spec.ts`, "restarts a crashed server": the server exited before it was ready.
+3. That spec again, and 5 s timeouts in the Browser proxy and local sign-in e2e specs.
+
+The `test` step alone with `--testTimeout=60000` failed too (load 41). The same tasks one at a time (`--concurrency=1
+--continue`) passed 3694 of 3695: backend 1192, its e2e 226, ui 264, core 1007 of 1008, the add-ons 1005. The one failure,
+in `WindowsButton.test.tsx`, was a file that passed 3 of 3 twice when run alone. No test or config changed.
+
+**Checks run:** the above; `npm run check:fast` with one add-on file changed and then restored (exit 0);
+`bash corpus/lint.sh` (exit 0). The container had the four adjustments of brief 171, none in the repo, and one `npm ci`
+(its `node_modules` was behind the lockfile).
+
+**Owner step:** none. Rerun `npm run check` when the machine is quiet.

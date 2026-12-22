@@ -7118,3 +7118,7 @@ Our pack fits the Icon Theme Specification as one static theme per look (Apricot
 ## [2026-12-21] done | Brief 178: research the icon pack as a freedesktop icon theme
 
 Research only, nothing to deploy: [research-linux-icon-themes.md](wiki/research-linux-icon-themes.md) and the sheet `design/icon-pack/sheets/theme-lookup-2026-12-21.png`, in `95857c30` and `b516f8ff` (1.669.0). Five todos carry the follow-ups: the pack as three static themes, Linux apps following the theme through a GSettings keyfile and the toolkits' settings files, the backend's lookup through a theme with the untrusted-SVG rules, Settings offering community themes from nixpkgs, and Files' places and file types. Three taste calls wait on the board ticket: what Paint, Diff and Code Editor show under a community theme, which themes to offer and the fallback, and download or ship. See [the brief](briefs/done/178-research-the-icon-pack-as-a-freedesktop-icon-theme.md).
+
+## [2026-12-22] done | Brief 179: house-style 1.10.0, the vendored check runner
+
+`npm run check` calls `vendor/house-style/bin/check.mjs` and the repo's identical copy is gone, in `c7e679f2` (1.671.0); nothing deploys. In the dev container every step but `test` passed in each of three full runs; the tests failed on load, a different set each time, and passed when rerun (3694 of 3695 one task at a time, the last file then alone). See [the brief](briefs/done/179-house-style-1-10-0-the-vendored-check-runner.md).

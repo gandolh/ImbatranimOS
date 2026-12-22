@@ -7144,7 +7144,7 @@ Six of the seven places that presentation-sites 47's trial run of 2026-12-18 fou
 Agents read this repo on 2026-12-22 for faults, dead code and structure, and each finding was read again in the code
 before it became a brief. Nothing was built.
 
-- [Brief 181](briefs/todo/181-restoring-a-backup-keeps-what-came-after-it.md), Restoring a backup keeps what came
+- [Brief 181](briefs/done/181-restoring-a-backup-keeps-what-came-after-it.md), Restoring a backup keeps what came
   after it: a restore deleted newer files, the Trash, the browser's key and the installed apps.
 - [Brief 182](briefs/todo/182-git-works-in-a-folder-inside-a-repository.md), Git works in a folder inside a
   repository: stage, discard and diff failed when a subfolder was opened.
@@ -7210,3 +7210,10 @@ same in light and dark. Brief 193 adds a size and a kind to the route from brief
 The image build writes the 17 app icons as four icon themes, one per look, into `/usr/local/share/icons`, and a test
 holds the kit's components to the same drawings, which matched (1.680.0, ready for deploy). The built
 image grew by 50 KB. [Brief 190](briefs/done/190-our-icons-ship-as-a-linux-icon-theme.md).
+
+## [2026-12-22] done | Brief 181: restoring a backup keeps what came after it
+
+A restore puts back what only the old folders have: files made since, the Trash, the Browser's key and the installed
+apps' builds (1.681.0, ready for deploy). The old files are deleted only once nothing in them is needed. Otherwise they
+stay in `.imbatranim-rollback-…`, and the answer and Logs name it. Don't restore a backup on a deployed machine before
+this is out. [Brief 181](briefs/done/181-restoring-a-backup-keeps-what-came-after-it.md).

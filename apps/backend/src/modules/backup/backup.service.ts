@@ -5,13 +5,14 @@ import {
   InternalServerErrorException,
   Logger,
   NotFoundException,
+  OnApplicationBootstrap,
   PayloadTooLargeException,
 } from "@nestjs/common";
 import { execFile, spawn } from "child_process";
 import { randomUUID } from "crypto";
 import { promises as fs } from "fs";
 import { tmpdir } from "os";
-import { join, relative, sep } from "path";
+import { basename, join, relative, sep } from "path";
 import type { Readable } from "stream";
 import { promisify } from "util";
 import Database from "better-sqlite3";
@@ -43,6 +44,8 @@ const DB_SNAPSHOT_MEMBER = `${STAGING_REL}/db.sqlite`;
 
 const RESTORE_STAGING_PREFIX = ".imbatranim-restore-";
 const RESTORE_ROLLBACK_PREFIX = ".imbatranim-rollback-";
+
+const whereKept = (folder: string) => `They are in ${folder}, in your home folder.`;
 
 /**
  * Strip the leading `./` tar puts on member names.
@@ -125,7 +128,7 @@ interface PendingUpload {
  * near full.
  */
 @Injectable()
-export class BackupService {
+export class BackupService implements OnApplicationBootstrap {
   private readonly logger = new Logger(BackupService.name);
   /** One backup at a time: they share a fixed staging path inside the home. */
   private backupInFlight = false;
@@ -140,9 +143,30 @@ export class BackupService {
     private readonly moves: DataMovesService,
   ) {}
 
+  /**
+   * Clear up after a restore that a stop cut short. The staged copy holds only what
+   * the archive does. The files it had moved aside may be the only copy, so they stay.
+   */
+  async onApplicationBootstrap(): Promise<void> {
+    const home = await this.homeRoot();
+    for (const name of await fs.readdir(home).catch(() => [] as string[])) {
+      if (name.startsWith(RESTORE_STAGING_PREFIX)) await this.discard(join(home, name));
+      if (name.startsWith(RESTORE_ROLLBACK_PREFIX)) {
+        this.reportKept(name, `An earlier restore left files behind. ${whereKept(name)}`);
+      }
+    }
+  }
+
   private async homeRoot(): Promise<string> {
     const { rootDir } = await this.files.resolveSafe("home", "");
     return rootDir;
+  }
+
+  /** The live database's files as paths in the home. None when it is kept elsewhere. */
+  private databaseFiles(home: string): string[] {
+    const dbRel = relative(home, this.db.path());
+    if (dbRel === "" || dbRel.startsWith("..") || dbRel.startsWith(sep)) return [];
+    return ["", "-wal", "-shm", "-journal"].map((suffix) => `${dbRel}${suffix}`);
   }
 
   /**
@@ -165,12 +189,8 @@ export class BackupService {
       `./${RESTORE_ROLLBACK_PREFIX}*`,
       "./.archive-tmp-*",
       `./${KIND_DIRS.cache}/${VENDOR_DIR}`,
+      ...this.databaseFiles(home).map((rel) => `./${rel.split(sep).join("/")}`),
     ];
-    const dbRel = relative(home, this.db.path());
-    if (dbRel !== "" && !dbRel.startsWith("..") && !dbRel.startsWith(sep)) {
-      const posixRel = dbRel.split(sep).join("/");
-      patterns.push(`./${posixRel}`, `./${posixRel}-wal`, `./${posixRel}-shm`, `./${posixRel}-journal`);
-    }
     const keyRel = relative(home, browserProfileKeyPath(this.db.path()));
     if (!keyRel.startsWith("..") && !keyRel.startsWith(sep)) {
       patterns.push(`./${keyRel.split(sep).join("/")}`);
@@ -378,11 +398,16 @@ export class BackupService {
    * inverse. A failure part-way therefore rolls back to the tree the user started
    * with, rather than leaving a home directory that is half one backup and half
    * another.
+   *
+   * The old tree is deleted only once nothing in it is needed: everything the
+   * backup doesn't hold went back to its place, or every step of the undo
+   * worked. Otherwise it stays, and `keptIn` or the error names its folder.
    */
   async apply(id: string): Promise<{
     restored: string[];
     createdAt: string;
     totalBytes: number;
+    keptIn?: string;
   }> {
     const upload = this.pending.get(id);
     if (!upload) {
@@ -401,8 +426,10 @@ export class BackupService {
     const home = await this.homeRoot();
     const token = randomUUID();
     const stagingVirtual = `${RESTORE_STAGING_PREFIX}${token}`;
-    const rollbackAbs = join(home, `${RESTORE_ROLLBACK_PREFIX}${token}`);
+    const rollbackName = `${RESTORE_ROLLBACK_PREFIX}${token}`;
+    const rollbackAbs = join(home, rollbackName);
     let stagingAbs = "";
+    let oldTreeNeeded = false;
 
     try {
       const staged = await this.archive.stageTarExtraction({
@@ -427,24 +454,37 @@ export class BackupService {
       this.validateSnapshot(snapshotStaged);
 
       await fs.mkdir(rollbackAbs, { recursive: true });
-      const { restored, undo } = await this.swapIn(home, stagingAbs, rollbackAbs, names);
-
+      const undo: (() => Promise<void>)[] = [];
+      let swapped = false;
+      oldTreeNeeded = true;
       try {
+        await this.swapIn(home, stagingAbs, rollbackAbs, names, undo);
+        swapped = true;
         await this.installDatabase(home, upload.manifest);
       } catch (err) {
-        await this.runUndo(undo);
-        try {
-          this.db.reopen();
-        } catch (reopenErr) {
-          this.logger.error(`Restore rollback could not reopen the database: ${String(reopenErr)}`);
+        oldTreeNeeded = !(await this.runUndo(undo));
+        if (swapped) {
+          try {
+            this.db.reopen();
+          } catch (reopenErr) {
+            this.logger.error(`Restore rollback could not reopen the database: ${String(reopenErr)}`);
+          }
         }
         throw err;
       }
 
+      oldTreeNeeded = !(await this.putBackNewer(home, rollbackAbs));
+
       this.logs.record("warn", "backup.restored", "The home directory was restored from a backup", {
         from: upload.manifest.createdAt,
-        entries: restored.length,
+        entries: names.length,
       });
+      if (oldTreeNeeded) {
+        this.reportKept(
+          rollbackName,
+          `The restore is done, but some newer files could not go back. ${whereKept(rollbackName)}`,
+        );
+      }
 
       try {
         await this.moves.run();
@@ -453,23 +493,41 @@ export class BackupService {
       }
 
       return {
-        restored,
+        restored: names,
         createdAt: upload.manifest.createdAt,
         totalBytes: upload.totalBytes,
+        ...(oldTreeNeeded ? { keptIn: rollbackName } : {}),
       };
     } catch (err) {
-      throw this.translateDiskFull(err);
+      if (!oldTreeNeeded) throw this.translateDiskFull(err);
+      this.logger.error(`The restore failed: ${String(err)}`);
+      const message = `The restore failed, and some of your files could not go back. ${whereKept(rollbackName)}`;
+      this.reportKept(rollbackName, message);
+      throw new InternalServerErrorException(message);
     } finally {
       await fs.rm(upload.tarballPath, { force: true });
-      if (stagingAbs !== "") {
-        await fs.rm(stagingAbs, { recursive: true, force: true });
-      }
-      await fs.rm(rollbackAbs, { recursive: true, force: true });
+      if (stagingAbs !== "") await this.discard(stagingAbs);
+      if (!oldTreeNeeded) await this.discard(rollbackAbs);
+    }
+  }
+
+  private reportKept(folder: string, message: string): void {
+    this.logger.warn(message);
+    this.logs.record("warn", "backup.old-files-kept", message, { folder });
+  }
+
+  /** Delete a folder a restore made. Failing to is logged, never the restore's answer. */
+  private async discard(abs: string): Promise<void> {
+    try {
+      await fs.rm(abs, { recursive: true, force: true });
+    } catch (err) {
+      this.logger.warn(`Could not delete ${basename(abs)}: ${String(err)}`);
     }
   }
 
   /**
-   * Move each staged top-level entry into place, remembering the inverse.
+   * Move each staged top-level entry into place, pushing the inverse of every
+   * rename onto `undo` as it happens, so a failure part-way can be undone too.
    *
    * Only the names the backup declares are touched. A file the user created
    * *after* the backup and that the backup knows nothing about is left alone —
@@ -482,25 +540,86 @@ export class BackupService {
     stagingAbs: string,
     rollbackAbs: string,
     names: string[],
-  ): Promise<{ restored: string[]; undo: (() => Promise<void>)[] }> {
-    const undo: (() => Promise<void>)[] = [];
-    const restored: string[] = [];
-    try {
-      for (const name of names) {
-        const live = join(home, name);
-        if (await this.exists(live)) {
-          const parked = join(rollbackAbs, name);
-          await fs.rename(live, parked);
-          undo.push(() => fs.rename(parked, live));
-        }
-        const staged = join(stagingAbs, name);
-        await fs.rename(staged, live);
-        undo.push(() => fs.rename(live, staged));
-        restored.push(name);
+    undo: (() => Promise<void>)[],
+  ): Promise<void> {
+    for (const name of names) {
+      const live = join(home, name);
+      if (await this.exists(live)) {
+        const parked = join(rollbackAbs, name);
+        await fs.rename(live, parked);
+        undo.push(() => fs.rename(parked, live));
       }
-      return { restored, undo };
+      const staged = join(stagingAbs, name);
+      await fs.rename(staged, live);
+      undo.push(() => fs.rename(live, staged));
+    }
+  }
+
+  /**
+   * Put back what only the old tree has: what was made since the backup, and what
+   * a backup leaves out (the Trash, the browser's key, the installed apps' builds).
+   * True when nothing in the old tree is needed any more.
+   *
+   * Never put back: the old database's files, which would damage the restored one,
+   * and an old backup staging folder, whose place the backup's own took.
+   *
+   * A folder where the backup has a file, or a file where it has a folder, was
+   * made since, and has no place left: it goes to the Trash. That waits for the
+   * end, when the old Trash is back.
+   */
+  private async putBackNewer(home: string, rollbackAbs: string): Promise<boolean> {
+    const replaced = new Set([...this.databaseFiles(home), STAGING_REL]);
+    const displaced: string[] = [];
+    let complete = true;
+    const attempt = async (rel: string, step: () => Promise<void>): Promise<void> => {
+      try {
+        await step();
+      } catch (err) {
+        complete = false;
+        this.logger.error(`Could not put ${rel || "the old files"} back after the restore: ${String(err)}`);
+      }
+    };
+    const walk = async (dir: string): Promise<void> => {
+      const restored = new Map(
+        (await fs.readdir(join(home, dir), { withFileTypes: true })).map((entry) => [entry.name, entry.isDirectory()]),
+      );
+      for (const old of await fs.readdir(join(rollbackAbs, dir), { withFileTypes: true })) {
+        const rel = join(dir, old.name);
+        if (replaced.has(rel)) continue;
+        const restoredIsFolder = restored.get(old.name);
+        if (restoredIsFolder === undefined) {
+          await attempt(rel, () => fs.rename(join(rollbackAbs, rel), join(home, rel)));
+        } else if (restoredIsFolder !== old.isDirectory()) {
+          displaced.push(rel);
+        } else if (restoredIsFolder) {
+          await attempt(rel, () => walk(rel));
+        }
+      }
+    };
+    await attempt("", () => walk(""));
+    for (const rel of displaced) await attempt(rel, () => this.trashOld(join(rollbackAbs, rel), rel));
+    return complete;
+  }
+
+  /**
+   * Move an old entry to the Trash as if it had been deleted from `rel`, its place
+   * in the home. `TrashService.trash` would record the folder it lies in now, and
+   * restoring it from the Trash would bring that folder back.
+   */
+  private async trashOld(oldAbs: string, rel: string): Promise<void> {
+    const { abs: trashAbs } = await this.files.resolveSafe("home", TRASH_DIR);
+    const id = `${basename(rel)}-${randomUUID().slice(0, 8)}`;
+    const infoAbs = join(trashAbs, "info", `${id}.trashinfo`);
+    await fs.mkdir(join(trashAbs, "files"), { recursive: true });
+    await fs.mkdir(join(trashAbs, "info"), { recursive: true });
+    const now = new Date();
+    const localTime = new Date(now.getTime() - now.getTimezoneOffset() * 60_000).toISOString().slice(0, 19);
+    const place = rel.split(sep).map(encodeURIComponent).join("/");
+    await fs.writeFile(infoAbs, `[Trash Info]\nPath=${place}\nDeletionDate=${localTime}\n`, { flag: "wx" });
+    try {
+      await fs.rename(oldAbs, join(trashAbs, "files", id));
     } catch (err) {
-      await this.runUndo(undo);
+      await fs.rm(infoAbs, { force: true });
       throw err;
     }
   }
@@ -508,16 +627,19 @@ export class BackupService {
   /**
    * Undo a swap in reverse. Each step is the exact inverse of a rename that
    * already succeeded, on the same filesystem, so the recovery cannot itself
-   * run out of space or cross a device boundary.
+   * run out of space or cross a device boundary. True when every step worked.
    */
-  private async runUndo(undo: (() => Promise<void>)[]): Promise<void> {
+  private async runUndo(undo: (() => Promise<void>)[]): Promise<boolean> {
+    let complete = true;
     for (const step of [...undo].reverse()) {
       try {
         await step();
       } catch (rollbackErr) {
+        complete = false;
         this.logger.error(`Restore rollback step failed: ${String(rollbackErr)}`);
       }
     }
+    return complete;
   }
 
   /**

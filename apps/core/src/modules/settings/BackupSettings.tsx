@@ -124,11 +124,16 @@ export function BackupSettings() {
     setApplying(true);
     setError(null);
     try {
-      await api.post("/backup/restore/apply", { id: preview.id, confirm: CONFIRM_WORD });
+      const { data } = await api.post<{ keptIn?: string }>("/backup/restore/apply", {
+        id: preview.id,
+        confirm: CONFIRM_WORD,
+      });
       notify({
         title: "Restore complete",
-        body: "The folders from the backup are back in place. The desktop reloads; sign in with the password the backup was taken with.",
-        level: "success",
+        body: `The folders from the backup are back in place. The desktop reloads; sign in with the password the backup was taken with.${
+          data.keptIn ? ` Some newer files could not go back. They are in ${data.keptIn}, in your home folder.` : ""
+        }`,
+        level: data.keptIn ? "warning" : "success",
         appId: "settings",
       });
       window.setTimeout(() => window.location.reload(), 1500);
@@ -183,8 +188,8 @@ export function BackupSettings() {
       <div>
         <p className="font-ui text-on-surface-variant text-label mb-3 font-semibold">Restore</p>
         <p className="text-on-surface-variant text-control mb-4 max-w-prose">
-          Replaces the folders the backup contains. Anything you have created since is left alone. The desktop reloads
-          afterwards to pick up the restored settings; you stay signed in.
+          Files the backup contains go back to how they were. Files you have created since stay. The desktop reloads
+          afterwards, and you sign in again with the password from the backup.
         </p>
 
         <input

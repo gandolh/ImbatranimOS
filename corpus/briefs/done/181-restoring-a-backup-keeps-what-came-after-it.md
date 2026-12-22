@@ -73,3 +73,38 @@ All settled. None is open.
 - After an undo that failed, the old files are still on the disk and the answer says where.
 - `backup.brief80.spec` and `backup.brief154.spec` pass unchanged.
 - `npm run check` exits 0. **Owner:** deploy step `all`. Don't restore a backup before that.
+
+## Outcome (2026-12-22)
+
+Done in the commit ending in "(brief 181)", 1.681.0. Ready for deploy.
+
+- **The walk** (`putBackNewer`) runs right after the database step and before the apps' data moves, so a newer app file
+  is back before the moves look for it. It compares the old tree with the restored one a folder at a time and never
+  goes through a link. The old database's four files stay out, with the paths `excludePatterns` uses, and so does an
+  old `backup-staging` folder, whose place the backup's own took.
+- **The Trash** gets an old folder whose place is now a file, and an old file whose place is now a folder: that file was
+  made since, too. The record holds the place it had in the home. `TrashService.trash` would have recorded the
+  `.imbatranim-rollback-…` folder, so the restore writes the entry itself, and the spec reads and restores it through
+  `TrashService`.
+- **The old tree** goes only after a full walk or a full undo. Otherwise the answer has `keptIn`, or the 500 names the
+  folder, and Logs has `backup.old-files-kept`. A folder that can't be deleted at the end is logged and no longer turns a
+  finished restore into a 500.
+- **At start** the leftovers of a restore are handled as decided.
+- **In Settings** the paragraph is the decided one. Beyond the brief: the notification after the restore names the
+  `keptIn` folder, because nothing else on the screen shows the answer. It has a test.
+- **Tests:** `backup.keeps-newer.spec.ts` (7), one more in `backup.data-moves.spec.ts`, `BackupSettings.test.tsx` (2).
+  Each rule of the restore was broken once to see a spec fail. `backup.brief80.spec` and `backup.brief154.spec` pass
+  unchanged.
+
+**On a throwaway home in the dev container,** a real backend over HTTP with the image's own `tar`: the newer files, the
+Trash, the key and a build were in place after a restore. A read-only folder made since couldn't go back, and the
+answer, Logs and the next start named the folder that kept it. A read-only folder at the top of the home made the
+restore fail, and everything was put back.
+
+**Left for [brief 194](../todo/194-a-backup-of-an-ordinary-home-restores.md):** the names in the archive are checked
+against the home, not the staging folder. When a folder of the backup that holds files is a file in the home today, the
+restore stops before it moves anything, with a bare "Internal server error" (`ENOTDIR`).
+
+**Checks run:** `npm run check` in the dev container (exit 0; the backend's tests went from 1223 to 1231, its e2e stayed
+at 226), `bash corpus/lint.sh` (exit 0). **Checks skipped:** the image build, the controller's step. **Owner step:** from
+the vps-deploy checkout, `node cli.ts imbatranim-os all`. Don't restore a backup before that.

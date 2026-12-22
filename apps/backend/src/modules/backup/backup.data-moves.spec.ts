@@ -154,6 +154,24 @@ describe("BackupService — a restore runs the data moves", () => {
     expect(record).toHaveBeenCalledWith("warn", "app-data.move.set-aside", expect.any(String), expect.anything());
   });
 
+  it("puts a newer app file back before the moves run, so the restored tables don't replace it", async () => {
+    seed();
+    await fs.mkdir(join(home, ".local", "share", "imbatranim"), { recursive: true });
+    const tarball = await takeBackup();
+    await fs.mkdir(join(todoFile(), ".."), { recursive: true });
+    await fs.writeFile(todoFile(), '{"todos":["newer"]}\n');
+
+    const preview = await service.inspect(tarball);
+    await service.apply(preview.id);
+
+    expect(await fs.readFile(todoFile(), "utf8")).toBe('{"todos":["newer"]}\n');
+    const aside = db.db
+      .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE 'todos_premove_%'")
+      .all() as { name: string }[];
+    expect(aside).toHaveLength(1);
+    expect(db.db.prepare(`SELECT text FROM ${aside[0].name}`).all()).toEqual([{ text: "restored todo" }]);
+  });
+
   it("reports a successful restore even when the moves throw", async () => {
     seed();
     const tarball = await takeBackup();

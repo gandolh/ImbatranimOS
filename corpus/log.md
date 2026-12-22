@@ -7126,3 +7126,7 @@ Research only, nothing to deploy: [research-linux-icon-themes.md](wiki/research-
 ## [2026-12-22] todo | Tests that fail when the machine is busy
 
 Brief 179's gate exited 0 in one run on a quiet machine. The tests that failed under load are captured in [a todo](todos/tests-that-fail-when-the-machine-is-busy.md).
+
+## [2026-12-22] security | Vite 8.3.8
+
+From 8.3.5; core's range is `^8.3.8`. GHSA-p4f5-76q4-ffq7 (critical): a dev server reachable from the network could be made to run code. `npm run dev` listens on every address, so this repo was open to it while the dev container ran. The dev image was rebuilt and serves the desktop on 8.3.8; the full `npm run check` passes in it in one run, and so does core's build. Nothing deploys: the image that ships holds no Vite.

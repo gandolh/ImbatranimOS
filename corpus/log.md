@@ -7333,3 +7333,10 @@ From [the weight and reach research](wiki/research-weight-and-reach.md), after t
   [227](briefs/todo/227-share-from-android-into-files.md): Android's Share list.
 
 Order: 216, 217, 218, then 219. 221 after 201 and 203, then 223. The emulator waits for the owner's word.
+
+## [2026-12-23] bench | the graphics chip trial is built, and waits for a chip (brief 204)
+
+`scripts/bench/gpu-vp8/` is a throwaway image and a script that encode the bench clip with libvpx and with VA-API, and
+print one block to paste back. Only the libvpx half ran, on a busy machine. The method, the numbers and the commands are
+on [research-video-encoding-on-the-graphics-chip.md](wiki/research-video-encoding-on-the-graphics-chip.md). Whether the
+bar was met isn't known until the owner's run.

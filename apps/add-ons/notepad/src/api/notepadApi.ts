@@ -1,6 +1,7 @@
 import { FileConflictError, type SystemHttp } from "@imbatranim/ui";
 import type { NoteEntry, NoteFile } from "../types";
 import type { NotepadRoot } from "../lib/notepadRoot";
+import { fromBoxText, lineEndingOf, toBoxText, type LineEnding } from "../lib/lineEndings";
 
 export async function fetchNotes(http: SystemHttp, root: NotepadRoot, path: string = ""): Promise<NoteEntry[]> {
   const res = await http.get<NoteEntry[]>("/files", { params: { root, path } });
@@ -8,10 +9,18 @@ export async function fetchNotes(http: SystemHttp, root: NotepadRoot, path: stri
 }
 
 export async function readFile(http: SystemHttp, root: NotepadRoot, path: string): Promise<NoteFile> {
-  const res = await http.get<{ path: string; content: string; version?: string }>("/files/content", {
+  const res = await http.get<{ path: string; content: string; version?: string; utf8?: boolean }>("/files/content", {
     params: { root, path },
   });
-  return { path: res.data.path, content: res.data.content, version: res.data.version ?? null };
+  const { content } = res.data;
+  return {
+    path: res.data.path,
+    content: toBoxText(content),
+    version: res.data.version ?? null,
+    // An older server does not say, and it is taken to be text.
+    utf8: res.data.utf8 ?? true,
+    eol: lineEndingOf(content),
+  };
 }
 
 export async function createFile(
@@ -21,7 +30,7 @@ export async function createFile(
   content: string = "",
 ): Promise<NoteFile> {
   const res = await http.put<NoteEntry>("/files/content", { root, path, content });
-  return { path: res.data.path, content, version: res.data.version ?? null };
+  return { path: res.data.path, content, version: res.data.version ?? null, utf8: true, eol: "\n" };
 }
 
 export async function updateFile(
@@ -29,11 +38,13 @@ export async function updateFile(
   root: NotepadRoot,
   path: string,
   content: string,
+  eol: LineEnding,
   expected?: string,
 ): Promise<NoteFile> {
   try {
-    const res = await http.put<NoteEntry>("/files/content", { root, path, content, expected });
-    return { path: res.data.path, content, version: res.data.version ?? null };
+    const onDisk = fromBoxText(content, eol);
+    const res = await http.put<NoteEntry>("/files/content", { root, path, content: onDisk, expected });
+    return { path: res.data.path, content, version: res.data.version ?? null, utf8: true, eol };
   } catch (err) {
     const response = (err as { response?: { status?: number; data?: { current?: unknown } } }).response;
     if (response?.status === 409) {

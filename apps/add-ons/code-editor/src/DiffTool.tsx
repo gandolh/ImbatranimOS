@@ -17,13 +17,19 @@ import {
 import "./monacoSetup";
 import { useOsMonacoTheme } from "./lib/useOsMonacoTheme";
 import { languageForPath } from "./language";
+import { NotUtf8Line } from "./components/NotUtf8Line";
+import { BOM, decodeText } from "./lib/decodeText";
 
 const MAX_DIFF_BYTES = 5 * 1024 * 1024;
 
 type Side = {
   root: string;
   path: string;
+  /** Without the byte order mark, which Monaco would not keep. */
   text: string;
+  bom: boolean;
+  /** False when the file's bytes are not UTF-8 text, and saving it would damage it. */
+  utf8: boolean;
   label?: string;
 };
 
@@ -36,7 +42,6 @@ type DiffIntent = {
   leftLabel?: string;
 };
 
-const decoder = new TextDecoder();
 const encoder = new TextEncoder();
 
 function looksBinary(bytes: Uint8Array): boolean {
@@ -76,7 +81,9 @@ export function DiffTool({ windowId: _windowId }: { windowId: string }) {
           });
           return;
         }
-        const side: Side = { root, path, text: decoder.decode(bytes) };
+        const { text, utf8 } = decodeText(bytes);
+        const bom = text.startsWith(BOM);
+        const side: Side = { root, path, text: bom ? text.slice(1) : text, bom, utf8 };
         if (which === "left") setLeft(side);
         else {
           setRight(side);
@@ -104,6 +111,8 @@ export function DiffTool({ windowId: _windowId }: { windowId: string }) {
         root: "",
         path: intent.leftLabel ?? "HEAD",
         text: intent.leftText,
+        bom: false,
+        utf8: true,
         label: intent.leftLabel ?? "HEAD",
       });
     } else if (intent?.leftPath && intent.leftRoot) void loadSide("left", intent.leftRoot, intent.leftPath);
@@ -127,12 +136,21 @@ export function DiffTool({ windowId: _windowId }: { windowId: string }) {
     [openFile, loadSide],
   );
 
+  const readOnly = right?.utf8 === false;
+  // Monaco evens out mixed line breaks, which looks like a change to a side nobody can change.
+  const unsaved = dirty && !readOnly;
+
   const save = useCallback(async () => {
     const editor = editorRef.current;
-    if (!editor || !right) return;
+    if (!editor || !right || !right.utf8) return;
     const text = editor.getModifiedEditor().getValue();
     try {
-      await system.fs.upload(right.root, right.path, encoder.encode(text), fileName(right.path));
+      await system.fs.upload(
+        right.root,
+        right.path,
+        encoder.encode(right.bom ? BOM + text : text),
+        fileName(right.path),
+      );
       savedTextRef.current = text;
       setRight((r) => (r ? { ...r, text } : r));
       setDirty(false);
@@ -147,7 +165,7 @@ export function DiffTool({ windowId: _windowId }: { windowId: string }) {
   }, [right, system]);
 
   useSaveHotkey(() => void save());
-  const unsavedDialog = useUnsavedGuard(dirty, right ? fileName(right.path) : "Diff", save);
+  const unsavedDialog = useUnsavedGuard(unsaved, right ? fileName(right.path) : "Diff", save);
 
   const theme = useOsMonacoTheme();
 
@@ -155,13 +173,13 @@ export function DiffTool({ windowId: _windowId }: { windowId: string }) {
     () => ({
       renderSideBySide: sideBySide,
       wordWrap: wordWrap ? "on" : "off",
-      readOnly: false,
+      readOnly,
       originalEditable: false,
       minimap: { enabled: false },
       automaticLayout: true,
       scrollBeyondLastLine: false,
     }),
-    [sideBySide, wordWrap],
+    [sideBySide, wordWrap, readOnly],
   );
 
   const handleMount = useCallback((editor: monaco.editor.IStandaloneDiffEditor) => {
@@ -184,7 +202,7 @@ export function DiffTool({ windowId: _windowId }: { windowId: string }) {
         <Button size="sm" variant="ghost" className="max-w-56" onClick={() => void pick("right")}>
           <FileDiff size={12} />
           <span className="min-w-0 truncate">
-            {right ? fileName(right.path) + (dirty ? " •" : "") : "Choose right file…"}
+            {right ? fileName(right.path) + (unsaved ? " •" : "") : "Choose right file…"}
           </span>
         </Button>
         <div className="flex-1" />
@@ -209,11 +227,13 @@ export function DiffTool({ windowId: _windowId }: { windowId: string }) {
             <WrapText size={13} />
           </Toggle>
         </Tooltip>
-        <Button size="sm" variant="primary" disabled={!dirty} onClick={() => void save()}>
+        <Button size="sm" variant="primary" disabled={!unsaved} onClick={() => void save()}>
           <Save size={12} />
           Save right
         </Button>
       </div>
+
+      {(left?.utf8 === false || readOnly) && <NotUtf8Line />}
 
       <div className="relative min-h-0 flex-1">
         {ready ? (

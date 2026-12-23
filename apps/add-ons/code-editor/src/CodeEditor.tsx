@@ -25,6 +25,8 @@ import { useOsMonacoTheme } from "./lib/useOsMonacoTheme";
 import { languageForPath } from "./language";
 import { MenuButton } from "./components/MenuButton";
 import { SearchPanel } from "./components/SearchPanel";
+import { NotUtf8Line } from "./components/NotUtf8Line";
+import { BOM, decodeText } from "./lib/decodeText";
 import { FONT_SIZES, useEditorPrefs } from "./lib/editorPrefs";
 import { isTouchPhone, NOTEPAD_MAX_BYTES } from "./lib/touchPhone";
 import { claimTabSession, forgetTabSession, saveTabSession } from "./lib/tabSession";
@@ -41,9 +43,10 @@ type Tab = {
   path: string | null;
   name: string;
   language: string;
+  /** False when the file's bytes are not UTF-8 text: the tab is then read-only. */
+  utf8: boolean;
 };
 
-const decoder = new TextDecoder();
 const encoder = new TextEncoder();
 
 function tabId(root: string, path: string): string {
@@ -97,6 +100,7 @@ export function CodeEditor({ windowId }: { windowId: string }) {
 
   const activeTab = tabs.find((t) => t.id === activeId) ?? null;
   const activeName = activeTab?.name ?? "";
+  const readOnly = activeTab?.utf8 === false;
   const anyDirty = dirtyIds.size > 0;
 
   const theme = useOsMonacoTheme();
@@ -112,8 +116,9 @@ export function CodeEditor({ windowId }: { windowId: string }) {
       scrollBeyondLastLine: false,
       smoothScrolling: true,
       tabSize: 2,
+      readOnly,
     }),
-    [prefs.fontSize, prefs.minimap, prefs.wordWrap],
+    [prefs.fontSize, prefs.minimap, prefs.wordWrap, readOnly],
   );
 
   const recomputeDirty = useCallback((id: string) => {
@@ -240,7 +245,8 @@ export function CodeEditor({ windowId }: { windowId: string }) {
             handedOver = true;
             continue;
           }
-          pendingContentRef.current.set(t.id, decoder.decode(bytes));
+          const { text, utf8 } = decodeText(bytes);
+          pendingContentRef.current.set(t.id, text);
           diskVersionRef.current.set(t.id, version);
           const tab: Tab = {
             id: t.id,
@@ -248,6 +254,7 @@ export function CodeEditor({ windowId }: { windowId: string }) {
             path: t.path,
             name: fileName(t.path, "untitled"),
             language: languageForPath(t.path),
+            utf8,
           };
           setTabs((prev) => (prev.some((x) => x.id === tab.id) ? prev : [...prev, tab]));
           setActiveId(t.id);
@@ -327,7 +334,7 @@ export function CodeEditor({ windowId }: { windowId: string }) {
           await editorRef.current.getAction("editor.action.formatDocument")?.run();
         }
         const uploadedVersion = model.getAlternativeVersionId();
-        const text = model.getValue();
+        const text = model.getValue(undefined, true);
         const target = tabId(root, path);
         const upload = (expected?: string) => system.fs.upload(root, path, encoder.encode(text), name, { expected });
         let written: { version: string | null };
@@ -339,11 +346,18 @@ export function CodeEditor({ windowId }: { windowId: string }) {
           if (choice === "cancel") return false;
           if (choice === "reload") {
             const fresh = await system.fs.readWithVersion(root, path);
-            model.pushEditOperations(
-              [],
-              [{ range: model.getFullModelRange(), text: decoder.decode(fresh.bytes) }],
-              () => null,
-            );
+            const { text: onDisk, utf8 } = decodeText(fresh.bytes);
+            const marked = onDisk.startsWith(BOM);
+            // A model's byte order mark is set with its whole value; an edit, which can be undone, leaves it.
+            if (marked !== model.getValue(undefined, true).startsWith(BOM)) model.setValue(onDisk);
+            else {
+              model.pushEditOperations(
+                [],
+                [{ range: model.getFullModelRange(), text: marked ? onDisk.slice(1) : onDisk }],
+                () => null,
+              );
+            }
+            setTabs((prev) => prev.map((t) => (t.id === id ? { ...t, utf8 } : t)));
             diskVersionRef.current.set(id, fresh.version);
             savedVersionRef.current.set(id, model.getAlternativeVersionId());
             recomputeDirty(id);
@@ -373,7 +387,7 @@ export function CodeEditor({ windowId }: { windowId: string }) {
 
   const handleSaveAs = useCallback(async () => {
     const tab = tabs.find((t) => t.id === activeId);
-    if (!tab || saving) return;
+    if (!tab || !tab.utf8 || saving) return;
     const choice = await saveFile({ title: "Save as", suggestedName: tab.name });
     if (!choice) return;
 
@@ -389,7 +403,7 @@ export function CodeEditor({ windowId }: { windowId: string }) {
 
     const oldId = tab.id;
     const model = modelsRef.current.get(oldId);
-    const value = model?.getValue() ?? "";
+    const value = model?.getValue(undefined, true) ?? "";
     const editor = editorRef.current;
     const viewState = editor?.saveViewState() ?? null;
     if (editor && model && editor.getModel() === model) editor.setModel(null);
@@ -416,6 +430,7 @@ export function CodeEditor({ windowId }: { windowId: string }) {
               path: choice.path,
               name,
               language: languageForPath(choice.path),
+              utf8: true,
             }
           : t,
       ),
@@ -431,7 +446,7 @@ export function CodeEditor({ windowId }: { windowId: string }) {
 
   const handleSave = useCallback(async () => {
     const tab = tabs.find((t) => t.id === activeId);
-    if (!tab || saving) return;
+    if (!tab || !tab.utf8 || saving) return;
     if (tab.root === null || tab.path === null) {
       await handleSaveAs();
       return;
@@ -492,7 +507,7 @@ export function CodeEditor({ windowId }: { windowId: string }) {
     pendingContentRef.current.set(id, "");
     openedIdsRef.current.add(id);
     setError(null);
-    setTabs((prev) => [...prev, { id, root: null, path: null, name, language: languageForPath(name) }]);
+    setTabs((prev) => [...prev, { id, root: null, path: null, name, language: languageForPath(name), utf8: true }]);
     setActiveId(id);
   }, [prompt]);
 
@@ -600,12 +615,12 @@ export function CodeEditor({ windowId }: { windowId: string }) {
             {
               label: "Save",
               hint: "Ctrl+S",
-              disabled: !activeTab || saving,
+              disabled: !activeTab || saving || readOnly,
               onSelect: () => void handleSave(),
             },
             {
               label: "Save As…",
-              disabled: !activeTab || saving,
+              disabled: !activeTab || saving || readOnly,
               onSelect: () => void handleSaveAs(),
             },
             { type: "separator" },
@@ -629,7 +644,7 @@ export function CodeEditor({ windowId }: { windowId: string }) {
             {
               label: "Format document",
               hint: "Shift+Alt+F",
-              disabled: !activeTab,
+              disabled: !activeTab || readOnly,
               onSelect: formatNow,
             },
           ]}
@@ -733,6 +748,8 @@ export function CodeEditor({ windowId }: { windowId: string }) {
           </TabsList>
         </Tabs>
       )}
+
+      {readOnly && <NotUtf8Line />}
 
       <div className="relative min-h-0 flex-1">
         <Editor

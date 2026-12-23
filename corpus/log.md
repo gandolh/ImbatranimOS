@@ -7197,7 +7197,7 @@ brief. Nothing was built.
   without a question: Notepad's back arrow, a reload, a closed tab and Back now ask before unsaved text goes.
 - [Brief 199](briefs/todo/199-settings-are-read-before-the-desktop-opens.md), Settings are read before the desktop
   opens: a failed first read of the settings is tried again, so the next change no longer replaces them with defaults.
-- [Brief 200](briefs/todo/200-editors-dont-damage-text-they-cant-read.md), The editors don't damage text they can't
+- [Brief 200](briefs/done/200-editors-dont-damage-text-they-cant-read.md), The editors don't damage text they can't
   read: old Romanian text files and Windows scripts survive being opened and saved.
 
 Corrected the same day: 181 (the old files stay when an undo fails, and the page no longer says that you stay signed
@@ -7358,3 +7358,8 @@ A note longer than the server's 10,000 characters was sent again every 15 second
 "Too long to save (10,000 characters at most)" and send nothing until the text is short enough. Nothing is cut off. An
 answer that refuses the text (400, 413) is not tried again until the text changes. A repair after brief 196, with no
 brief of its own. Ready for deploy.
+
+## [2026-12-23] editors | a text they can't read is not damaged (brief 200)
+
+A file that isn't UTF-8 opens read-only in Notepad, Code Editor and Diff, and Notepad keeps Windows line breaks.
+Outcome in [the brief](briefs/done/200-editors-dont-damage-text-they-cant-read.md). Ready for deploy.

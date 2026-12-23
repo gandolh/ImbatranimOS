@@ -10,6 +10,7 @@ import {
 } from "@nestjs/common";
 import { join, resolve, relative, basename, dirname, sep } from "path";
 import * as fs from "fs/promises";
+import { isUtf8 } from "buffer";
 import { constants as fsConstants, createReadStream, lstatSync, readFileSync, statSync } from "fs";
 import type { Dirent, Stats } from "fs";
 import * as os from "os";
@@ -699,7 +700,7 @@ export class FilesService {
     root: string,
     virtualPath: string,
     who: AppIdentity | null = null,
-  ): Promise<{ path: string; content: string; version: string }> {
+  ): Promise<{ path: string; content: string; version: string; utf8: boolean }> {
     const { abs } = await this.check(who, "read", root, virtualPath);
     if (!(await this.exists(abs))) throw new NotFoundException("File not found");
     const stat = await fs.stat(abs);
@@ -709,8 +710,9 @@ export class FilesService {
         `File is too large to open as text (max ${MAX_TEXT_FILE_BYTES} bytes); download it instead`,
       );
     }
-    const content = await fs.readFile(abs, "utf-8");
-    return { path: virtualPath, content, version: versionOf(stat) };
+    const bytes = await fs.readFile(abs);
+    // Decoding puts a replacement character where the bytes are not UTF-8, so an editor must not save that back.
+    return { path: virtualPath, content: bytes.toString("utf-8"), version: versionOf(stat), utf8: isUtf8(bytes) };
   }
 
   /**

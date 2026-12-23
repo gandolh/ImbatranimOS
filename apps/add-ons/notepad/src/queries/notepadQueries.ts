@@ -11,6 +11,7 @@ import {
   updateFile,
 } from "../api/notepadApi";
 import type { NotepadRoot } from "../lib/notepadRoot";
+import type { LineEnding } from "../lib/lineEndings";
 
 export function useNotesQuery(root: NotepadRoot, path: string = "") {
   const system = useSystem();
@@ -60,13 +61,15 @@ export function useUpdateFileMutation() {
       root,
       path,
       content,
+      eol,
       expected,
     }: {
       root: NotepadRoot;
       path: string;
       content: string;
+      eol: LineEnding;
       expected?: string;
-    }) => updateFile(system.http, root, path, content, expected),
+    }) => updateFile(system.http, root, path, content, eol, expected),
     onSuccess: (data, variables) => {
       queryClient.setQueryData(["notes", "file", variables.root, data.path], data);
     },

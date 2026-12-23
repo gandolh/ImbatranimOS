@@ -10,6 +10,7 @@ export function FindBar({
   onToggleCase,
   showReplace,
   onToggleReplace,
+  readOnly,
   matchCount,
   currentMatch,
   onNext,
@@ -27,6 +28,8 @@ export function FindBar({
   onToggleCase: () => void;
   showReplace: boolean;
   onToggleReplace: () => void;
+  /** Nothing may be replaced. */
+  readOnly: boolean;
   matchCount: number;
   currentMatch: number;
   onNext: () => void;
@@ -104,6 +107,7 @@ export function FindBar({
           pressed={showReplace}
           onPressedChange={onToggleReplace}
           aria-label="Toggle replace"
+          disabled={readOnly}
           render={<Button variant={showReplace ? "selected" : "ghost"} size="sm" className="h-5 w-5 p-0" />}
         >
           <Replace size={11} />

@@ -34,6 +34,8 @@ import { caretLineOf, IMAGE_EXTENSIONS } from "../lib/editorText";
 import { baseName, linkTarget } from "../lib/linkTarget";
 import { parseHeadings } from "../lib/outline";
 import { toggleTaskAtLine } from "../lib/markdownMarkers";
+import type { LineEnding } from "../lib/lineEndings";
+import type { NoteFile } from "../types";
 import {
   assetDir,
   dirOf,
@@ -70,6 +72,9 @@ export function NoteEditor({ windowId, doc, onBack }: { windowId: string; doc: O
   const [content, setContent] = useState("");
   const [savedContent, setSavedContent] = useState("");
   const [savedVersion, setSavedVersion] = useState<string | null>(null);
+  const [format, setFormat] = useState<{ eol: LineEnding; utf8: boolean }>({ eol: "\n", utf8: true });
+  // Saving the text of a file that is not UTF-8 would damage it, so nothing may change it here.
+  const readOnly = !format.utf8;
   const markdown = isMarkdownFile(path);
   const [mode, setMode] = useState<ViewMode>(() => defaultViewMode(path));
   const { settings, update, dragRatio, commitRatio } = useMarkdownView();
@@ -98,17 +103,17 @@ export function NoteEditor({ windowId, doc, onBack }: { windowId: string; doc: O
 
   const [loadedKey, setLoadedKey] = useState<string | null>(null);
   const key = `${root}:${path}`;
-  if (file && (loadedKey !== key || savedContent !== file.content)) {
-    if (loadedKey !== key) {
-      setLoadedKey(key);
-      setContent(file.content);
-      setSavedContent(file.content);
-      setSavedVersion(file.version);
-    } else if (savedContent !== file.content && content === savedContent) {
-      setContent(file.content);
-      setSavedContent(file.content);
-      setSavedVersion(file.version);
-    }
+  const load = useCallback((from: NoteFile) => {
+    setContent(from.content);
+    setSavedContent(from.content);
+    setSavedVersion(from.version);
+    setFormat({ eol: from.eol, utf8: from.utf8 });
+  }, []);
+  const changedOnDisk =
+    file !== undefined && (savedContent !== file.content || format.eol !== file.eol || format.utf8 !== file.utf8);
+  if (file && (loadedKey !== key || (changedOnDisk && content === savedContent))) {
+    setLoadedKey(key);
+    load(file);
   }
 
   const dirty = content !== savedContent;
@@ -133,7 +138,7 @@ export function NoteEditor({ windowId, doc, onBack }: { windowId: string; doc: O
         path: choice.path,
       } as const;
       try {
-        const written = await updateMutation.mutateAsync({ ...placed, content: snapshot });
+        const written = await updateMutation.mutateAsync({ ...placed, content: snapshot, eol: format.eol });
         setSavedContent(snapshot);
         setSavedVersion(written.version);
         useNotepadStore.getState().setEditor(windowId, placed);
@@ -144,7 +149,7 @@ export function NoteEditor({ windowId, doc, onBack }: { windowId: string; doc: O
       }
     }
     const write = async (expected: string | undefined) => {
-      const written = await updateMutation.mutateAsync({ root, path, content: snapshot, expected });
+      const written = await updateMutation.mutateAsync({ root, path, content: snapshot, eol: format.eol, expected });
       setSavedContent(snapshot);
       setSavedVersion(written.version);
     };
@@ -158,11 +163,7 @@ export function NoteEditor({ windowId, doc, onBack }: { windowId: string; doc: O
         if (choice === "overwrite") await write(undefined);
         if (choice === "reload") {
           const { data: fresh } = await refetch({ throwOnError: true });
-          if (fresh) {
-            setContent(fresh.content);
-            setSavedContent(fresh.content);
-            setSavedVersion(fresh.version);
-          }
+          if (fresh) load(fresh);
         }
       }
       return true;
@@ -170,7 +171,21 @@ export function NoteEditor({ windowId, doc, onBack }: { windowId: string; doc: O
       setError(reportFileFailure(system, "save", err, { noun: "note", name }));
       return false;
     }
-  }, [dirty, updateMutation, content, root, path, system, savedVersion, askConflict, refetch, doc.isNew, windowId]);
+  }, [
+    dirty,
+    updateMutation,
+    content,
+    root,
+    path,
+    system,
+    savedVersion,
+    askConflict,
+    refetch,
+    doc.isNew,
+    windowId,
+    format.eol,
+    load,
+  ]);
 
   const saveOnly = useCallback(async () => {
     await save();
@@ -220,31 +235,35 @@ export function NoteEditor({ windowId, doc, onBack }: { windowId: string; doc: O
     [matches, current, matchIndex, caret, select],
   );
 
-  const applyEdit = useCallback((nextText: string, caretTo: number, caretEnd = caretTo) => {
-    const el = textRef.current;
-    if (!el) {
-      setContent(nextText);
-      setCaret(caretTo);
-      return;
-    }
-    const edit = minimalEdit(el.value, nextText);
-    el.focus();
-    el.setSelectionRange(edit.start, edit.end);
-    const handled = (() => {
-      try {
-        return edit.insert === ""
-          ? document.execCommand("delete")
-          : document.execCommand("insertText", false, edit.insert);
-      } catch {
-        return false;
+  const applyEdit = useCallback(
+    (nextText: string, caretTo: number, caretEnd = caretTo) => {
+      if (readOnly) return;
+      const el = textRef.current;
+      if (!el) {
+        setContent(nextText);
+        setCaret(caretTo);
+        return;
       }
-    })();
-    if (!handled) setContent(nextText);
-    requestAnimationFrame(() => {
-      el.setSelectionRange(caretTo, caretEnd);
-      setCaret(caretTo);
-    });
-  }, []);
+      const edit = minimalEdit(el.value, nextText);
+      el.focus();
+      el.setSelectionRange(edit.start, edit.end);
+      const handled = (() => {
+        try {
+          return edit.insert === ""
+            ? document.execCommand("delete")
+            : document.execCommand("insertText", false, edit.insert);
+        } catch {
+          return false;
+        }
+      })();
+      if (!handled) setContent(nextText);
+      requestAnimationFrame(() => {
+        el.setSelectionRange(caretTo, caretEnd);
+        setCaret(caretTo);
+      });
+    },
+    [readOnly],
+  );
 
   const docDir = dirOf(path);
   const showEditor = mode === "edit" || mode === "split";
@@ -633,7 +652,8 @@ export function NoteEditor({ windowId, doc, onBack }: { windowId: string; doc: O
             setCaseSensitive((v) => !v);
             setMatchIndex(0);
           }}
-          showReplace={showReplace}
+          showReplace={showReplace && !readOnly}
+          readOnly={readOnly}
           onToggleReplace={() => setShowReplace((v) => !v)}
           matchCount={matches.length}
           currentMatch={matches.length === 0 ? 0 : matchIndex + 1}
@@ -656,12 +676,20 @@ export function NoteEditor({ windowId, doc, onBack }: { windowId: string; doc: O
         </div>
       )}
 
+      {readOnly && (
+        <div className="border-outline-variant bg-surface-container-low border-b px-3 py-1">
+          <span className="font-ui text-on-surface text-label">
+            This file isn't UTF-8 text. You can read it here, but saving would damage it.
+          </span>
+        </div>
+      )}
+
       {markdown && showEditor && (
         <FormatToolbar
           onApply={applyFormatting}
           onInsertImage={() => void insertExistingImage()}
           imageBusy={imageBusy}
-          disabled={!editorEl}
+          disabled={!editorEl || readOnly}
         />
       )}
 
@@ -685,6 +713,7 @@ export function NoteEditor({ windowId, doc, onBack }: { windowId: string; doc: O
               wrap ? "whitespace-pre-wrap" : "overflow-x-auto whitespace-pre",
             )}
             value={content}
+            readOnly={readOnly}
             onChange={(e) => {
               setContent(e.target.value);
               setCaret(e.target.selectionStart);
@@ -701,7 +730,7 @@ export function NoteEditor({ windowId, doc, onBack }: { windowId: string; doc: O
             onClick={syncCaret}
             onSelect={syncCaret}
             onPaste={(e) => {
-              if (!markdown) return;
+              if (!markdown || readOnly) return;
               const image = [...e.clipboardData.items].find((item) => item.type.startsWith("image/"));
               const file = image?.getAsFile();
               if (!file) return;
@@ -716,7 +745,7 @@ export function NoteEditor({ windowId, doc, onBack }: { windowId: string; doc: O
               const file = [...e.dataTransfer.files].find((f) => f.type.startsWith("image/"));
               if (!file) return;
               e.preventDefault();
-              void attachImageFile(file);
+              if (!readOnly) void attachImageFile(file);
             }}
             placeholder="Type here. Ctrl+S saves, Ctrl+F finds."
             spellCheck={false}

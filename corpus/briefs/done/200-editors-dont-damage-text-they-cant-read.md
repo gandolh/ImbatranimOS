@@ -62,3 +62,27 @@ All settled. None is open.
 - The windows-1250 file has the same bytes after opening, trying to type and Ctrl+S, in all three editors.
 - `run.bat` differs after a save only in the letter that was typed.
 - `npm run check` exits 0. Deploy step: `all`, the owner's.
+
+## Outcome (2026-12-23)
+
+Built in the commit ending `(brief 200)`, ready for deploy.
+
+- **The backend says it.** `GET /api/files/content` carries `utf8`, from the bytes. A backend without the field counts
+  as true. `readFile` reads a whole file or refuses it, so no character is ever cut in two.
+- **Read-only** in Notepad, Code Editor and Diff, under the brief's line. Save, "Save as", Replace, formatting, task
+  ticks, pasted and dropped images are off, so there is never unsaved text and nothing asks on closing. Diff also turns
+  read-only when the right side is such a file, since it can save that side.
+- **A reload from disk** of a file that has stopped being UTF-8 turns the editor read-only.
+- **Line endings.** Notepad's box holds Unix ones and saving writes the file's majority ending. Find and the status bar
+  now count in the same text the box holds.
+- **Byte order mark.** Code Editor asks Monaco for the text with it. Diff keeps it beside the text, because the diff
+  view rewrites a side's content when its prop changes.
+
+**Checked in Chromium** at 1280x800 against a second backend and Vite in the dev container, with a scratch account: the
+windows-1250 file kept its bytes in all three editors after typing, paste, undo and Ctrl+S, and closing asked nothing.
+`run.bat` differed in the typed letter only. A Python file kept its byte order mark. Drag and drop onto an editor and a
+phone were not tried.
+
+**Checks:** 1 new backend test, 7 in Notepad and 7 in Code Editor and Diff failed before the change.
+
+**Owner step:** from the vps-deploy checkout, `node cli.ts imbatranim-os all`.

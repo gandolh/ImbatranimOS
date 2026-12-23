@@ -44,6 +44,20 @@ describe("FilesService (jail + real filesystem)", () => {
       expect(listing.map((e) => e.name).sort()).toEqual(["readme.txt"]);
     });
 
+    it("says whether the bytes of a file are UTF-8 text", async () => {
+      // "Rețetă" in windows-1250.
+      await fs.writeFile(join(jail, "old.srt"), Buffer.from([0x52, 0x65, 0xfe, 0x65, 0x74, 0xe3]));
+      await fs.writeFile(join(jail, "new.srt"), "\ufeffRețetă în șir\r\n");
+      await fs.writeFile(join(jail, "empty.txt"), "");
+
+      expect((await service.readFile("home", "old.srt")).utf8).toBe(false);
+      expect(await service.readFile("home", "new.srt")).toMatchObject({
+        utf8: true,
+        content: "\ufeffRețetă în șir\r\n",
+      });
+      expect((await service.readFile("home", "empty.txt")).utf8).toBe(true);
+    });
+
     it("addresses a real file whose name contains a percent-escape literal", async () => {
       await service.createFile("home", "a%2Bb.txt", "plus");
       await service.createFile("home", "report%20v2.txt", "space");

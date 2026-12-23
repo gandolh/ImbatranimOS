@@ -14,7 +14,7 @@ globalThis.ResizeObserver ??= class {
   disconnect() {}
 };
 
-type Disk = { content: string; version: string };
+type Disk = { content: string; version: string; utf8?: boolean };
 
 let container: HTMLDivElement;
 let root: Root;
@@ -122,8 +122,8 @@ beforeEach(() => {
   listing = async () => [];
   upload = vi.fn(async () => ({ version: "v-new" }));
   pickSave = vi.fn(async () => null);
-  put = vi.fn(async (_url: string, body: { content: string }) => ({
-    data: { path: "notes.txt", version: `saved-${body.content}` },
+  put = vi.fn(async (_url: string, body: { path: string; content: string }) => ({
+    data: { path: body.path, version: `saved-${body.content}` },
     status: 200,
     headers: {},
   }));
@@ -374,5 +374,126 @@ describe("attaching an image to a note", () => {
     expect(pickSave).toHaveBeenCalledTimes(1);
     expect(upload).toHaveBeenCalledTimes(1);
     expect(textarea().value).not.toContain("![image]");
+  });
+});
+
+const NOT_UTF8 = "This file isn't UTF-8 text. You can read it here, but saving would damage it.";
+
+const press = (init: KeyboardEventInit, on: EventTarget = window) =>
+  act(async () => {
+    on.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, cancelable: true, ...init }));
+  });
+
+const leavingAsks = () => {
+  const event = new Event("beforeunload", { cancelable: true });
+  window.dispatchEvent(event);
+  return event.defaultPrevented;
+};
+
+const written = () => (put.mock.calls.at(-1)![1] as { content: string }).content;
+
+describe("a file that is not UTF-8", () => {
+  // What a windows-1250 "Rețetă" reads as.
+  const broken = { content: "Re\ufffdet\ufffd\r\n- [ ] one", version: "v1", utf8: false };
+
+  it("is shown read-only under a line that says so, and Ctrl+S writes nothing", async () => {
+    disk = broken;
+    await mount();
+    expect(container.textContent).toContain(NOT_UTF8);
+    expect(textarea().readOnly).toBe(true);
+    expect(textarea().value).toBe("Re\ufffdet\ufffd\n- [ ] one");
+    expect(button("Save").disabled).toBe(true);
+    await press({ key: "s", ctrlKey: true });
+    await settle();
+    expect(put).not.toHaveBeenCalled();
+    expect(leavingAsks()).toBe(false);
+  });
+
+  it("closes with no question", async () => {
+    const onBack = vi.fn();
+    disk = broken;
+    await mount("notes.txt", onBack);
+    await act(async () => {
+      container.querySelector<HTMLButtonElement>('[title="Close this file"]')!.click();
+    });
+    expect(onBack).toHaveBeenCalledTimes(1);
+  });
+
+  it("finds but does not replace", async () => {
+    disk = broken;
+    await mount();
+    await press({ key: "h", ctrlKey: true }, textarea());
+    expect(container.querySelector('[aria-label="Find"]')).not.toBeNull();
+    expect(container.querySelector('[aria-label="Replace with"]')).toBeNull();
+    expect(container.querySelector<HTMLButtonElement>('[aria-label="Toggle replace"]')!.disabled).toBe(true);
+  });
+
+  it("takes no formatting, task tick or pasted image in a Markdown file", async () => {
+    listing = async () => [];
+    disk = broken;
+    await mount("docs/note.md");
+    const bold = () => container.querySelector<HTMLButtonElement>('[aria-label="Bold"]')!;
+    expect(bold().disabled).toBe(true);
+    expect(container.querySelector<HTMLButtonElement>('[aria-label="Insert image"]')!.disabled).toBe(true);
+    await press({ key: "b", ctrlKey: true }, textarea());
+    await act(async () => {
+      await vi.waitFor(() => expect(container.querySelector('input[type="checkbox"]')).not.toBeNull());
+      container.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click();
+    });
+    const event = new Event("paste", { bubbles: true, cancelable: true });
+    const file = { name: "a.png", type: "image/png", arrayBuffer: async () => new ArrayBuffer(4) };
+    Object.defineProperty(event, "clipboardData", { value: { items: [{ type: "image/png", getAsFile: () => file }] } });
+    await act(async () => void textarea().dispatchEvent(event));
+    await settle();
+    expect(upload).not.toHaveBeenCalled();
+    expect(textarea().value).toBe("Re\ufffdet\ufffd\n- [ ] one");
+  });
+
+  it("is what a reload from disk shows when the file has turned into one", async () => {
+    await saveOverExternalChange();
+    disk = { ...broken, version: "v3" };
+    await click("Reload from disk");
+    expect(textarea().readOnly).toBe(true);
+    expect(container.textContent).toContain(NOT_UTF8);
+  });
+});
+
+describe("the line endings and the byte order mark", () => {
+  async function save(on: string, typed: string) {
+    disk = { content: on, version: "v1", utf8: true };
+    await mount("run.bat");
+    expect(button("Save").disabled).toBe(true);
+    type(typed);
+    await click("Save");
+    return written();
+  }
+
+  it("keeps Windows line breaks", async () => {
+    expect(await save("@echo off\r\necho a\r\n", "@echo off\necho b\n")).toBe("@echo off\r\necho b\r\n");
+    expect(textarea().value).toBe("@echo off\necho b\n");
+    expect(button("Save").disabled).toBe(true);
+  });
+
+  it("writes Windows ones when most are", async () => {
+    expect(await save("a\r\nb\r\nc\nd", "a\nb\nc\nD")).toBe("a\r\nb\r\nc\r\nD");
+  });
+
+  it("writes Unix ones when most are", async () => {
+    expect(await save("a\nb\nc\r\nd", "a\nb\nc\nD")).toBe("a\nb\nc\nD");
+  });
+
+  it("keeps a byte order mark and Romanian letters", async () => {
+    expect(await save("\ufeffșir\r\n", "\ufeffșiruri\n")).toBe("\ufeffșiruri\r\n");
+  });
+
+  it("follows a file whose line breaks changed on disk", async () => {
+    disk = { content: "a\r\nb", version: "v1", utf8: true };
+    await mount("run.bat");
+    disk = { content: "a\nb", version: "v2", utf8: true };
+    await act(async () => void (await queryClient.invalidateQueries()));
+    await settle();
+    type("a\nB");
+    await click("Save");
+    expect(put.mock.calls[0][1]).toMatchObject({ content: "a\nB", expected: "v2" });
   });
 });

@@ -11,11 +11,18 @@ class FakeModel {
   private alt = 1;
   private listeners = new Set<() => void>();
   private value: string;
+  private bom: string;
   constructor(value: string) {
-    this.value = value;
+    // As Monaco does: a byte order mark is kept beside the text, and given back only on request.
+    this.bom = value.startsWith("\ufeff") ? "\ufeff" : "";
+    this.value = value.slice(this.bom.length);
   }
-  getValue() {
-    return this.value;
+  getValue(_eol?: number, preserveBOM?: boolean) {
+    return (preserveBOM ? this.bom : "") + this.value;
+  }
+  setValue(text: string) {
+    this.bom = text.startsWith("\ufeff") ? "\ufeff" : "";
+    this.edit(text.slice(this.bom.length));
   }
   getAlternativeVersionId() {
     return this.alt;
@@ -43,11 +50,21 @@ class FakeModel {
 }
 
 const models: FakeModel[] = [];
+let readOnly = false;
 
 vi.mock("./monacoSetup", () => ({}));
 vi.mock("./lib/useOsMonacoTheme", () => ({ useOsMonacoTheme: () => "vs" }));
 vi.mock("@monaco-editor/react", () => ({
-  default: function FakeEditor({ onMount }: { onMount: (e: unknown, m: unknown) => void }) {
+  default: function FakeEditor({
+    onMount,
+    options,
+  }: {
+    onMount: (e: unknown, m: unknown) => void;
+    options: { readOnly?: boolean };
+  }) {
+    useEffect(() => {
+      readOnly = options.readOnly === true;
+    });
     useEffect(() => {
       let model: FakeModel | null = null;
       const editor = {
@@ -82,7 +99,8 @@ const { resetTabSessionClaim, saveTabSession } = await import("./lib/tabSession"
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
 
-type Disk = { content: string; version: string };
+/** Text is written to the disk as UTF-8; bytes stand for a file in another encoding. */
+type Disk = { content: string | number[]; version: string };
 
 let container: HTMLDivElement;
 let root: Root;
@@ -97,7 +115,7 @@ function makeSystem(): SystemHandle {
     windowId: "w1",
     fs: {
       readWithVersion: async () => ({
-        bytes: encoder.encode(disk.content).buffer,
+        bytes: (typeof disk.content === "string" ? encoder.encode(disk.content) : new Uint8Array(disk.content)).buffer,
         version: disk.version,
       }),
       upload,
@@ -179,6 +197,7 @@ beforeEach(() => {
   resetTabSessionClaim();
   resetOpenedFilesForTest();
   models.length = 0;
+  readOnly = false;
   container = document.createElement("div");
   document.body.appendChild(container);
   root = createRoot(container);
@@ -297,5 +316,65 @@ describe("opening a file on a phone", () => {
     expect(openApp).not.toHaveBeenCalled();
     expect(notify).not.toHaveBeenCalled();
     expect(models).toHaveLength(1);
+  });
+});
+
+describe("a file that is not UTF-8", () => {
+  const NOT_UTF8 = "This file isn't UTF-8 text. You can read it here, but saving would damage it.";
+  // "Rețetă" in windows-1250.
+  const broken = [0x52, 0x65, 0xfe, 0x65, 0x74, 0xe3];
+
+  const ctrlS = async () => {
+    await act(async () => {
+      window.dispatchEvent(new KeyboardEvent("keydown", { key: "s", ctrlKey: true, cancelable: true }));
+    });
+    await settle();
+  };
+
+  it("is shown read-only under a line that says so, and is never written", async () => {
+    disk = { content: broken, version: "v1" };
+    await mount();
+    expect(container.textContent).toContain(NOT_UTF8);
+    expect(readOnly).toBe(true);
+    expect(button("Save").disabled).toBe(true);
+    await ctrlS();
+    expect(upload).not.toHaveBeenCalled();
+  });
+
+  it("is not what an empty file or a UTF-8 one is", async () => {
+    disk = { content: "", version: "v1" };
+    await mount();
+    expect(container.textContent).not.toContain(NOT_UTF8);
+    expect(readOnly).toBe(false);
+  });
+
+  it("is what a reload from disk shows when the file has turned into one", async () => {
+    await saveOverExternalChange();
+    disk = { content: broken, version: "v3" };
+    await click("Reload from disk");
+    expect(readOnly).toBe(true);
+    expect(container.textContent).toContain(NOT_UTF8);
+    expect(button("Save").disabled).toBe(true);
+  });
+});
+
+describe("a byte order mark", () => {
+  const bytes = () => [...(upload.mock.calls.at(-1)![2] as Uint8Array)];
+
+  it("is still at the start after a save", async () => {
+    disk = { content: [0xef, 0xbb, 0xbf, 0x61], version: "v1" };
+    await mount();
+    type("b");
+    await click("Save");
+    expect(bytes()).toEqual([0xef, 0xbb, 0xbf, 0x62]);
+  });
+
+  it("goes and comes with a reload from disk", async () => {
+    await saveOverExternalChange();
+    disk = { content: [0xef, 0xbb, 0xbf, 0x63], version: "v3" };
+    await click("Reload from disk");
+    type("d");
+    await click("Save");
+    expect(bytes()).toEqual([0xef, 0xbb, 0xbf, 0x64]);
   });
 });

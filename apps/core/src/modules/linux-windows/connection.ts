@@ -8,7 +8,7 @@ import {
   useWindowStore,
 } from "../../shared/store/windowStore";
 import { useAuthStore } from "../auth/store/authStore";
-import { useLinuxAppsPrefs } from "./keyboardLayout";
+import { useLinuxAppsPrefs } from "../../shared/store/keyboardLayout";
 import { LINUX_APP_PREFIX, linuxWindowChrome } from "./kind";
 import { decodableVideoCodecs, OPTIONAL_ENCODINGS, paintFrame, parseFrame, VideoStreams } from "./frames";
 import { streamStats, useStreamStatsSwitch } from "./streamStats";

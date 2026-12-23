@@ -2,6 +2,7 @@ import { useAssociationStore } from "../registry/associations";
 import { useAddonStore } from "./addonStore";
 import { useAppearanceStore, applyAppearance } from "./appearanceStore";
 import { useDesktopStore } from "./desktopStore";
+import { useLinuxAppsPrefs } from "./keyboardLayout";
 import { migrateRetiredAppIds } from "./retiredApps";
 import { useSoundStore } from "./soundStore";
 import { useStartPinsStore } from "./startPinsStore";
@@ -34,6 +35,7 @@ export async function rehydrateDotfileStores(): Promise<void> {
     useStartupStore.persist.rehydrate(),
     useSoundStore.persist.rehydrate(),
     useStartPinsStore.persist.rehydrate(),
+    useLinuxAppsPrefs.persist.rehydrate(),
   ]);
   migrateRetiredAppIds();
   applyAppearance(useAppearanceStore.getState());

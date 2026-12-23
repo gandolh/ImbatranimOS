@@ -7195,7 +7195,7 @@ brief. Nothing was built.
   file: a file called docs%2Fplan.txt or \notes.md is that file, and deleting it no longer deletes another one.
 - [Brief 198](briefs/done/198-unsaved-text-is-never-dropped-without-a-question.md), Unsaved text is never dropped
   without a question: Notepad's back arrow, a reload, a closed tab and Back now ask before unsaved text goes.
-- [Brief 199](briefs/todo/199-settings-are-read-before-the-desktop-opens.md), Settings are read before the desktop
+- [Brief 199](briefs/done/199-settings-are-read-before-the-desktop-opens.md), Settings are read before the desktop
   opens: a failed first read of the settings is tried again, so the next change no longer replaces them with defaults.
 - [Brief 200](briefs/done/200-editors-dont-damage-text-they-cant-read.md), The editors don't damage text they can't
   read: old Romanian text files and Windows scripts survive being opened and saved.
@@ -7363,3 +7363,9 @@ brief of its own. Ready for deploy.
 
 A file that isn't UTF-8 opens read-only in Notepad, Code Editor and Diff, and Notepad keeps Windows line breaks.
 Outcome in [the brief](briefs/done/200-editors-dont-damage-text-they-cant-read.md). Ready for deploy.
+
+## [2026-12-23] desktop | settings are read before the desktop opens (brief 199)
+
+A failed read no longer opens the desktop on defaults that the next change would save over the real settings. The
+start-up screen waits, tries again and says so. Outcome in
+[the brief](briefs/done/199-settings-are-read-before-the-desktop-opens.md). Ready for deploy.

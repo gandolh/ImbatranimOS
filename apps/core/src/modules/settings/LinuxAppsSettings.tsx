@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button, Checkbox, Input, Select, desktopSessionId, useConfirm, useWindowVisible } from "@imbatranim/ui";
 import { useRefetchOnShow } from "./refetchOnShow";
-import { KEYBOARD_LAYOUTS, useLinuxAppsPrefs, type KeyboardLayoutId } from "../linux-windows/keyboardLayout";
+import { KEYBOARD_LAYOUTS, useLinuxAppsPrefs, type KeyboardLayoutId } from "../../shared/store/keyboardLayout";
 import { api } from "../../lib/axios";
 import { reloadLinuxLaunchers } from "../linux-windows/launchers";
 import { UPDATE_ACTIONS } from "./updates";

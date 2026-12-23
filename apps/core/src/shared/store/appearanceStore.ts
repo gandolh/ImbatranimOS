@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
-import { prefsStorage } from "../../lib/prefs";
+import { readFirstStorage } from "../../lib/prefs";
 
 /** The set of values the desktop is drawn with. Two ship; Apricot is the default. */
 export type ThemeId = "apricot" | "classic";
@@ -230,7 +230,7 @@ export const useAppearanceStore = create<AppearanceStore>()(
     }),
     {
       name: "imbatranimos:appearance",
-      storage: createJSONStorage(() => prefsStorage),
+      storage: createJSONStorage(() => readFirstStorage),
       version: 1,
       migrate: (saved) => readAppearance(saved),
       merge: (saved, current) => (saved === undefined ? current : { ...current, ...readAppearance(saved) }),

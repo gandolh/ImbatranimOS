@@ -1,10 +1,15 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useAuthStore } from "./store/authStore";
 import { flushPrefs, flushPrefsKeepalive, hydratePrefs } from "../../lib/prefs";
 import { rehydrateDotfileStores } from "../../shared/store/dotfiles";
 import { checkOldDataAtSignIn } from "../../shared/store/oldDataStore";
 import { AuthShell } from "./AuthShell";
 import { ScreenCover, SignedOutScreen } from "./SessionScreens";
+import { SUBMIT } from "./LocalScreens";
+import { Button } from "../../shared/components/ui";
+
+/** The waits between reads of the settings; the last one repeats. */
+const RETRY_DELAYS_MS = [1000, 2000, 4000, 8000];
 
 /**
  * Gates the entire desktop, in two regimes:
@@ -24,7 +29,8 @@ import { ScreenCover, SignedOutScreen } from "./SessionScreens";
  *
  * It is also where the dotfiles are hydrated: `/api/prefs` is behind
  * the session guard, so the transition into `authenticated` is the one moment
- * hydration is both necessary and possible.
+ * hydration is both necessary and possible. The desktop waits for that read:
+ * opened on defaults, its next change would write them over the real settings.
  */
 export function AuthGate({ children }: { children: ReactNode }) {
   const ready = useAuthStore((s) => s.ready);
@@ -36,6 +42,8 @@ export function AuthGate({ children }: { children: ReactNode }) {
   const unlock = useAuthStore((s) => s.unlock);
 
   const [prefsReady, setPrefsReady] = useState(false);
+  const [failures, setFailures] = useState(0);
+  const tryNow = useRef<() => void>(() => undefined);
 
   useEffect(() => {
     void refresh();
@@ -44,16 +52,40 @@ export function AuthGate({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!authenticated) return;
     let cancelled = false;
+    // True during a read, and from the one that works on: there is nothing left to try.
+    let reading = false;
+    let failed = 0;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const read = () => {
+      if (reading) return;
+      reading = true;
+      clearTimeout(timer);
+      void hydratePrefs().then(
+        async () => {
+          await rehydrateDotfileStores();
+          if (cancelled) return;
+          window.removeEventListener("online", read);
+          setPrefsReady(true);
+          void checkOldDataAtSignIn();
+        },
+        () => {
+          if (cancelled) return;
+          reading = false;
+          failed += 1;
+          setFailures(failed);
+          timer = setTimeout(read, RETRY_DELAYS_MS[Math.min(failed, RETRY_DELAYS_MS.length) - 1]);
+        },
+      );
+    };
+    tryNow.current = read;
+    window.addEventListener("online", read);
     flushPrefs();
-    void hydratePrefs()
-      .then(() => rehydrateDotfileStores())
-      .then(() => {
-        if (cancelled) return;
-        setPrefsReady(true);
-        void checkOldDataAtSignIn();
-      });
+    read();
     return () => {
       cancelled = true;
+      clearTimeout(timer);
+      window.removeEventListener("online", read);
+      setFailures(0);
     };
   }, [authenticated]);
 
@@ -83,13 +115,22 @@ export function AuthGate({ children }: { children: ReactNode }) {
       </AuthShell>
     );
   }
-  if (!authenticated && !everAuthenticated) {
+  // Until the desktop has been there, there is nothing to keep under a cover.
+  if (!authenticated && (!everAuthenticated || !prefsReady)) {
     return <SignedOutScreen />;
   }
   if (!prefsReady) {
+    const stuck = failures >= 2;
     return (
-      <AuthShell title="Starting up…" subtitle="Reading your settings.">
-        {null}
+      <AuthShell
+        title="Starting up…"
+        subtitle={stuck ? "Your settings didn't load. Trying again…" : "Reading your settings."}
+      >
+        {stuck ? (
+          <Button variant="primary" className={SUBMIT} onClick={() => tryNow.current()}>
+            Try now
+          </Button>
+        ) : null}
       </AuthShell>
     );
   }

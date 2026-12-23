@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
-import { prefsStorage } from "../../lib/prefs";
+import { readFirstStorage } from "../../lib/prefs";
 import { useAppearanceStore, type ThemeId } from "./appearanceStore";
 
 export type ClassicWallpaper = "dots" | "grid" | "linen";
@@ -68,7 +68,7 @@ export const useWallpaperStore = create<WallpaperStore>()(
     }),
     {
       name: "wallpaper-storage",
-      storage: createJSONStorage(() => prefsStorage),
+      storage: createJSONStorage(() => readFirstStorage),
       version: 1,
       migrate: (saved) => readWallpapers(saved),
       merge: (saved, current) => (saved === undefined ? current : { ...current, ...readWallpapers(saved) }),

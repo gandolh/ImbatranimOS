@@ -3,6 +3,8 @@ import { api } from "./axios";
 import { useNotificationStore } from "../shared/store/notificationStore";
 
 const WRITE_DEBOUNCE_MS = 400;
+/** A read that takes longer counts as failed. */
+const READ_TIMEOUT_MS = 10_000;
 
 const RETRY_BASE_MS = 5_000;
 const RETRY_MAX_MS = 60_000;
@@ -75,7 +77,9 @@ export function prefsHydrated(): boolean {
  *
  * Call **after** authentication — the route is guarded, and calling it from the
  * lock screen would be a guaranteed 401 on every boot. Idempotent and
- * de-duplicated, so two callers racing at startup make one request.
+ * de-duplicated, so two callers racing at startup make one request. Rejects when
+ * the server could not be read: the mirror is then no more than it was, and the
+ * caller tries again.
  *
  * A key the server does not know keeps its local value **and is pushed up**:
  * that is the migration for anyone who configured this machine before dotfiles
@@ -87,7 +91,7 @@ export function hydratePrefs(): Promise<void> {
   if (hydrated) return Promise.resolve();
   if (hydrating) return hydrating;
   hydrating = api
-    .get<Record<string, string>>("/prefs")
+    .get<Record<string, string>>("/prefs", { timeout: READ_TIMEOUT_MS })
     .then((res) => {
       const server = res.data ?? {};
       const toSeed: { key: string; value: string }[] = [];
@@ -105,9 +109,6 @@ export function hydratePrefs(): Promise<void> {
       if (toSeed.length > 0) {
         void api.put("/prefs", { entries: toSeed }).catch(() => undefined);
       }
-    })
-    .catch(() => {
-      hydrated = false;
     })
     .finally(() => {
       hydrating = null;
@@ -262,6 +263,21 @@ export const prefsStorage: StateStorage = {
       /* nothing to do */
     }
     void api.delete(`/prefs/${encodeURIComponent(name)}`).catch(() => undefined);
+  },
+};
+
+/**
+ * {@link prefsStorage} for a store that migrates older copies. Such a store
+ * writes as it loads, which is before the server has been read, and that write
+ * would put this browser's old copy over the server's, so until a read has
+ * worked the write stays in this browser.
+ */
+export const readFirstStorage: StateStorage = {
+  getItem: (name) => prefsStorage.getItem(name),
+  removeItem: (name) => prefsStorage.removeItem(name),
+  setItem: (name, value) => {
+    void prefsStorage.setItem(name, value);
+    if (!hydrated) pendingWrites.delete(name);
   },
 };
 

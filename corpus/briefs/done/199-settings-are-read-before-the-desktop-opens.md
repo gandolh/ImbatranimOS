@@ -64,3 +64,25 @@ All settled. None is open.
   the owner's.
 - In a new browser the first Linux app gets the layout from Settings.
 - `npm run check` exits 0. Deploy step: `all`, the owner's.
+
+## Outcome (2026-12-23)
+
+Built in the commit ending `(brief 199)`, ready for deploy.
+
+- **The desktop waits.** `hydratePrefs` rejects when the read fails, and `AuthGate` tries again after 1, 2, 4 and then
+  every 8 seconds, at once on "online", with one timer. From the second failure it shows the brief's words and "Try
+  now". A 401 before the desktop has been there shows sign-in and stops the tries.
+- **A time limit.** The app's requests had none. The read of the settings has one of 10 seconds.
+- **Linux apps** read their keyboard layout again with the other stores; the store is in `shared/store/`.
+- **One thing more than the brief.** The appearance and wallpaper stores migrate an older local copy as they load, and
+  that queued a write to the server before any read. They now go through `readFirstStorage`, which keeps such a write in
+  the browser until a read has worked.
+
+**Checked in Chromium** at 390x844 and 1280x800, light and dark, against a second backend and Vite in the dev
+container, with the reads answered 502 in the browser: the screen says so, no `PUT` left before a read worked, and Start
+showed the pins the server held.
+
+**Checks:** the 12 new or changed tests failed before the change. One test of `prefs.ts` expected a failed read to
+resolve; it now expects a rejection, as the brief decides.
+
+**Owner step:** from the vps-deploy checkout, `node cli.ts imbatranim-os all`.

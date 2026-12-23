@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useLinuxAppsPrefs } from "./keyboardLayout";
-import { LinuxWindowsConnection } from "./connection";
+import { LinuxWindowsConnection } from "../../modules/linux-windows/connection";
 import { prefsStorage } from "../../lib/prefs";
 
 class FakeSocket {

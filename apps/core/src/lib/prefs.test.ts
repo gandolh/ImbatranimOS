@@ -91,14 +91,29 @@ describe("hydration", () => {
     expect(get).toHaveBeenCalledTimes(1);
   });
 
-  it("keeps running on the local mirror when the server is unreachable", async () => {
+  it("rejects when the server cannot be read, and keeps the local mirror", async () => {
     localStorage.setItem("wallpaper-storage", '{"state":{"wallpaper":"grid"}}');
     get.mockRejectedValue(new Error("offline"));
     const { hydratePrefs, readPref, prefsHydrated } = await freshModule();
 
-    await expect(hydratePrefs()).resolves.toBeUndefined();
+    await expect(hydratePrefs()).rejects.toThrow("offline");
     expect(readPref("wallpaper-storage")).toBe('{"state":{"wallpaper":"grid"}}');
     expect(prefsHydrated()).toBe(false);
+  });
+});
+
+describe("an older local copy, before any read", () => {
+  // A store whose version moved writes what it migrated back to its storage as it loads.
+  it.each([
+    ["imbatranimos:appearance", "../shared/store/appearanceStore"],
+    ["wallpaper-storage", "../shared/store/wallpaperStore"],
+  ])("is not written to the server (%s)", async (key, store) => {
+    vi.useFakeTimers();
+    localStorage.setItem(key, '{"state":{},"version":0}');
+    await freshModule();
+    await import(store);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(put).not.toHaveBeenCalled();
   });
 });
 

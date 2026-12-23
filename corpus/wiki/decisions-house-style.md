@@ -1,6 +1,6 @@
 ---
-summary: The house style, formatted and checked (2026-11-11) — Prettier at 120 on the vendored house-style copy, one root ESLint config with the NestJS backend as a carve-out, one web tsconfig base, the check and check:fast gate, and what was rejected or left as a dated warning; plus the two `npm audit` findings left open on 2026-12-15 (DOMPurify inside Monaco; typedoc and its minimatch 10 dropped that day).
-updated: 2026-12-14
+summary: The house style, formatted and checked (2026-11-11) — Prettier at 120 on the vendored house-style copy, one root ESLint config with the NestJS backend as a carve-out, one web tsconfig base, the check and check:fast gate, and what was rejected or left as a dated warning; plus what `npm audit` was left to say, and why its silence on DOMPurify since 2026-12-23 doesn't mean that Monaco runs a newer copy.
+updated: 2026-12-23
 ---
 
 # Decisions: the house style (2026-11-11)
@@ -51,3 +51,16 @@ Brief 169 took the root `npm audit` from 75 findings to 4. The four have no fix 
   minimatch's `matchOne`, which minimatch 11 made private, so no override could work. On the owner's call typedoc was
   dropped from the docs site (the generated core reference with it), and minimatch re-resolved to 11 for
   `eslint-plugin-import-x`.
+
+## 2026-12-23 — Monaco's DOMPurify is overridden, and its own copy stays
+
+[Brief 237](../briefs/done/237-the-app-groups-move-to-the-apps-newest-commit-and-three-advisories-close.md) revisits the
+first point above: `overrides` gives `monaco-editor` a `dompurify` of `^3.5.0`, and `npm audit` no longer names it.
+
+**The override changes the npm package only, and Monaco doesn't load that one.** `monaco-editor` 0.57.0 carries a copy of
+its own, `esm/vs/base/browser/dompurify/dompurify.js`, and `domSanitize.js` beside it imports that file. The page still
+loads DOMPurify 3.4.15, seen in the running Code Editor.
+
+The seven advisories against 3.4.15 can't be reached there. Each needs `IN_PLACE`, `SAFE_FOR_TEMPLATES` or
+`PARSER_MEDIA_TYPE`, and Monaco's `domSanitize.js` sets none of them. So the audit is quiet now also when a new advisory
+appears that Monaco's copy has: on a Monaco update, read the version in that file.

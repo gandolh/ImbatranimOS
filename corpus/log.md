@@ -7467,6 +7467,18 @@ front of the desktop has the keys, also for Delete. Outcome, with the places whe
 Filed by the brief run's controller after its check of briefs 230 and 231. The pins and the lockfile were read; nothing
 was installed or run.
 
-- [Brief 237](briefs/todo/237-the-app-groups-move-to-the-apps-newest-commit-and-three-advisories-close.md), The app
+- [Brief 237](briefs/done/237-the-app-groups-move-to-the-apps-newest-commit-and-three-advisories-close.md), The app
   groups move to the apps' newest commit, and three advisories close: the four groups pin imbatranim-apps `3d8f109`, so
   Sheets, PDF and Bookmarks stop losing what a person typed, and axios, dompurify and parse5 leave `npm audit`.
+
+## [2026-12-23] marketplace, dependencies | the app groups move to imbatranim-apps `3d8f109`, and three advisories close (brief 237)
+
+Sheets, PDF and Bookmarks from the Marketplace keep what a person typed. A group installed before offers an Update and
+keeps its files. Office's `server.install` stays, which the apps repo's template lacks.
+
+axios is 1.23.0 and parse5 8.1.1; no dependant of parse5 broke. The override that takes `dompurify` to 3.5.2 quiets
+`npm audit` and changes nothing that runs, because Monaco loads a copy of its own, 3.4.15
+([decisions-house-style.md](wiki/decisions-house-style.md)). `npm audit --omit=dev` still names `domutils` (high; the docs
+site, and Scramjet in the backend) and `semver` (moderate; the docs site), neither listed here before. Outcome, with the trial
+line by line, in
+[the brief](briefs/done/237-the-app-groups-move-to-the-apps-newest-commit-and-three-advisories-close.md). Ready for deploy.

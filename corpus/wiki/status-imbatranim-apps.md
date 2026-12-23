@@ -1,6 +1,6 @@
 ---
-summary: Dated status (2026-11-09) of the imbatranim-apps plan, briefs 63-76 - which are built and where (63 rename, 64 Games, 65 Notepad, 66 Files archives, 67 WebAssembly, 68 app identity, 72 Start, 73 chooser link, 74 native URL apps, 71 kit app hooks, 75 Accessories with the one-time data move, 76 Developer with Git GUI's recents as folder recents), what the owner still owes, and what is open. Plan and brief table in research-imbatranim-apps.md.
-updated: 2026-11-09
+summary: Dated status (2026-11-09, the pin 2026-12-23) of the imbatranim-apps plan, briefs 63-76 - which are built and where (63 rename, 64 Games, 65 Notepad, 66 Files archives, 67 WebAssembly, 68 app identity, 72 Start, 73 chooser link, 74 native URL apps, 71 kit app hooks, 75 Accessories with the one-time data move, 76 Developer with Git GUI's recents as folder recents), what the owner still owes, and what is open. Plan and brief table in research-imbatranim-apps.md.
+updated: 2026-12-23
 ---
 
 # Status: the imbatranim-apps plan
@@ -66,4 +66,8 @@ Each outcome is in `briefs/done/`.
   deploy): installed apps bring a background service and palette sources
   ([decisions](decisions-kit-app-hooks.md)); walked with the hooks fixture
   (nine steps PASS). Not measured: sign-in with and without a hook app.
+- **The pin** (2026-12-23, [brief 237](../briefs/done/237-the-app-groups-move-to-the-apps-newest-commit-and-three-advisories-close.md),
+  ready for deploy): all four groups and `verified.json` name imbatranim-apps `3d8f109`. An older install shows "An
+  update is available" with an Update button and keeps its files. Each catalog file is its template with the pin, but
+  for Office's `server.install`: that line lives here only, since 2026-11-24, and copying the template would drop it.
 - Open: 69 and 70 are not covered here; see their briefs and the log.

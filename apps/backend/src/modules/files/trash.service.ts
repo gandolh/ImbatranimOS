@@ -66,12 +66,12 @@ export async function trashDirs(files: FilesService): Promise<{ filesDir: string
   return { filesDir, infoDir };
 }
 
-/** Whether anything, a dangling link included, has this path. */
 /** Whether `rel` leads up, out of the folder it starts in. A name may begin with two dots, such as `..foo`. */
 function climbsOut(rel: string): boolean {
   return rel === ".." || rel.startsWith(`..${sep}`);
 }
 
+/** Whether anything, a dangling link included, has this path. */
 async function exists(path: string): Promise<boolean> {
   try {
     await fs.lstat(path);

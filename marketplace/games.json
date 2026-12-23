@@ -5,7 +5,7 @@
   "description": "Minesweeper and Solitaire, the two classic desktop games.",
   "source": {
     "repo": "https://github.com/gandolh/imbatranim-apps",
-    "ref": "afd1bccdb85d75fb96e9ee0ed1a832c42d563f41"
+    "ref": "3d8f109a2dceabea80ef8adf0fa8efaff73375eb"
   },
   "type": "static",
   "runtime": "native",

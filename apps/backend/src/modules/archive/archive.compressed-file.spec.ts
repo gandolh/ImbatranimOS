@@ -99,6 +99,20 @@ describe("ArchiveService — a lone compressed file", () => {
     });
   });
 
+  it.each(["a\\b.txt", "..\\x", "\\notes.md"])("%s.gz lands beside itself, and no folder is made", async (name) => {
+    for (const folder of ["", "docs/"]) {
+      await fs.writeFile(join(jail, `${folder}${name}.gz`), COMPRESS.gz(text));
+
+      const res = await service.extract("home", `${folder}${name}.gz`);
+
+      expect(res.dest).toBe(`${folder}${name}`);
+      expect(await fs.readFile(join(jail, folder, name))).toEqual(text);
+    }
+    expect(await docs()).toEqual([name, `${name}.gz`]);
+    expect((await fs.readdir(jail)).sort()).toEqual([name, `${name}.gz`, "docs"].sort());
+    expect(await fs.readdir(outside)).toEqual([]);
+  });
+
   it("reads the format from the content, not the suffix", async () => {
     await fs.writeFile(join(jail, "docs/odd.txt.gz"), COMPRESS.xz(text));
     const res = await service.extract("home", "docs/odd.txt.gz");

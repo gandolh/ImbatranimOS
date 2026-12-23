@@ -154,6 +154,27 @@ export function decodeEntryName(bytes: Uint8Array, utf8Flag: boolean): { name: s
   }
 }
 
+/**
+ * The path that a zip entry's name stands for, in the list and on the disk alike.
+ *
+ * Some programs on Windows put backslashes between the folders, against the format's rules. So in a name from there
+ * without any `/` they are slashes, which is Info-ZIP's rule too. In every other name a backslash is a letter. A path
+ * that is absolute on Windows is refused here; {@link entrySegments} checks what comes out as it does any name.
+ */
+function zipEntryPath(name: string, madeOnWindows: boolean): string {
+  if (!madeOnWindows) return name;
+  const path = name.includes("/") ? name : name.replaceAll("\\", "/");
+  if (/^[a-z]:/i.test(path) || (path !== name && path.startsWith("/"))) {
+    throw new BadRequestException(`Refusing absolute archive entry: ${name}`);
+  }
+  return path;
+}
+
+const refusal = (name: string, err: unknown): ArchiveListing["refused"][number] => ({
+  name,
+  reason: err instanceof Error ? err.message : "refused",
+});
+
 /** DOS date/time (as stored in a zip central directory) to an ISO string. */
 export function dosDateToIso(dosDate: number, dosTime: number): string | null {
   if (dosDate === 0) return null;
@@ -337,16 +358,13 @@ export class ArchiveService {
     const raw = format === "zip" ? await this.listZip(archiveAbs) : await this.listTar(archiveAbs, format);
 
     const entries: ArchiveEntry[] = [];
-    const refused: { name: string; reason: string }[] = [];
+    const refused = [...raw.refused];
     for (const entry of raw.entries) {
       try {
         await this.resolveEntry(root, destVirtual, "", entry.name);
         entries.push(entry);
       } catch (err) {
-        refused.push({
-          name: entry.name,
-          reason: err instanceof Error ? err.message : "refused",
-        });
+        refused.push(refusal(entry.name, err));
       }
     }
 
@@ -369,6 +387,7 @@ export class ArchiveService {
    */
   private async listZip(archiveAbs: string): Promise<{
     entries: ArchiveEntry[];
+    refused: ArchiveListing["refused"];
     encrypted: boolean;
     truncated: boolean;
   }> {
@@ -383,20 +402,26 @@ export class ArchiveService {
     const total = directory.entries.length;
 
     const entries: ArchiveEntry[] = [];
+    const refused: ArchiveListing["refused"] = [];
     let encrypted = false;
     for (const e of directory.entries) {
       if ((e.flags & 0x1) !== 0) encrypted = true;
       const { name, repaired } = decodeEntryName(e.nameBytes, (e.flags & 0x800) !== 0);
-      entries.push({
-        name,
-        size: e.size,
-        compressedSize: e.compressedSizeIsZip64 ? null : e.compressedSize,
-        directory: name.endsWith("/"),
-        modified: dosDateToIso(e.dosDate, e.dosTime),
-        nameRepaired: repaired,
-      });
+      try {
+        const path = zipEntryPath(name, e.madeOnWindows);
+        entries.push({
+          name: path,
+          size: e.size,
+          compressedSize: e.compressedSizeIsZip64 ? null : e.compressedSize,
+          directory: path.endsWith("/"),
+          modified: dosDateToIso(e.dosDate, e.dosTime),
+          nameRepaired: repaired,
+        });
+      } catch (err) {
+        refused.push(refusal(name, err));
+      }
     }
-    return { entries, encrypted, truncated: declared > total };
+    return { entries, refused, encrypted, truncated: declared > total };
   }
 
   /**
@@ -411,6 +436,7 @@ export class ArchiveService {
     flavour: TarFlavour,
   ): Promise<{
     entries: ArchiveEntry[];
+    refused: ArchiveListing["refused"];
     encrypted: boolean;
     truncated: boolean;
   }> {
@@ -426,7 +452,7 @@ export class ArchiveService {
     for (const line of lines.slice(0, MAX_ENTRIES())) {
       entries.push(parseTarListLine(line));
     }
-    return { entries, encrypted: false, truncated };
+    return { entries, refused: [], encrypted: false, truncated };
   }
 
   async extract(root: string, path: string, dest?: string, entries?: string[]): Promise<ExtractResult> {
@@ -499,7 +525,7 @@ export class ArchiveService {
         throw new PayloadTooLargeException(`Archive uncompresses past the size cap (max ${totalCap} bytes)`);
       }
     }
-    const byName = new Map(directory.entries.map((e) => [e.name, e] as const));
+    const byName = new Map(directory.entries.map((e) => [zipEntryPath(e.name, e.madeOnWindows), e] as const));
     const names = [...byName.keys()];
 
     const absByName = new Map<string, string>();
@@ -870,7 +896,7 @@ export class ArchiveService {
       throw new BadRequestException(`That archive does not contain an entry named ${wanted ?? name}`);
     }
 
-    const parent = posix.dirname(path.replace(/\\/g, "/"));
+    const parent = posix.dirname(path);
     const folderVirtual = dest ?? (parent === "." ? "" : parent);
     const { abs: folderAbs } = await this.files.resolveSafe(root, folderVirtual);
     const made = await fs.mkdir(folderAbs, { recursive: true }).catch(() => undefined);

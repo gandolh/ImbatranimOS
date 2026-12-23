@@ -66,3 +66,45 @@ All settled. None is open.
   alone.
 - Every name that is refused today for climbing out of the folder is refused, apart from the tar names above.
 - `npm run check` exits 0. Deploy step: `server`, the owner's.
+
+## Outcome (2026-12-24)
+
+A backslash in a name goes into an archive and comes out of it. Only in a zip made on Windows does it part the folders,
+and only in a name that has no `/`.
+
+"Refused" means the whole archive, before one of its files is written.
+
+| Name | Before | Now, zip from Windows | Now, any other zip and a tar |
+|---|---|---|---|
+| `docs\plan.txt` | In a zip a file in `docs`, in a tar one file | A file in `docs` | One file |
+| `..\x`, `a\..\..\x`, `\x`, `\\server\share\x` | Refused | Refused | One file, inside |
+| `C:\x`, `C:x`, `C:/x` | Refused | Refused | Inside; `C:/x` is `x` in a folder `C:` |
+| `a/..\..\x`, `..\a/b`, `\a/b`, `a\../b` | Refused | Inside, the backslashes are letters | The same |
+| `../x`, `a/../../x`, `/x`, `..`, `a/..` | Refused | Refused | Refused |
+
+- **The fourth row is let through in a zip from Windows too.** The Acceptance frees only the names in a tar, but this
+  follows from the decision: in a name with a `/` a backslash is a letter, so no part of it is `..`. Info-ZIP's rule is
+  the same.
+- **busybox's tar takes `../` and a leading `/` off by itself**, before our check sees the name. So in the image `../x`
+  from a tar lands inside as `x`, as it did before. GNU tar shows the name as it is, and there it is refused.
+- **Where a zip was made.** The format's note (4.4.2) gives 0 to DOS, 10 to NTFS and 14 to VFAT. There 11 is a
+  mainframe, but Info-ZIP writes 11 for NTFS, so it counts as Windows. Every other number reads as Unix. A directory
+  that ends inside that field is refused as a corrupt zip.
+- **A name of backslashes alone**, from Windows, is still refused. Turned into slashes it would be `/`, which stands for
+  the folder itself and is let through.
+- **A restore of a backup** follows the tar rule too. Before, a home with a file named `..\up.txt` could be backed up and
+  not restored. Now it comes back, tried once with each tar program.
+
+**Tried in the running desktop.** A folder with `a\b.txt`, `\notes.md`, `C:x.txt` and `docs/plan.txt` was packed as a zip
+in Files and with `tar -czf` in the Terminal, and both were unpacked in Files: `diff -r` found nothing. `unzip -l` has the
+four names as they are, in busybox's and in Info-ZIP's. `a\b.txt.gz` became `a\b.txt` beside itself. A zip with 0 in that
+byte showed its folders, gave one chosen file alone, and then all of them. One with `..\climbed.txt`, `C:\drive.txt` and
+`\root.txt` was refused, and none of its files landed. That zip was made by a script, not by a program on Windows.
+
+**A test changed on purpose:** `backup.links.spec.ts` had `./a/..\..\climbed.txt` in a tar as a name to refuse. Now it is
+one file in `a`, and the spec checks that nothing climbs.
+
+**Checks:** 39 specs were seen to fail first. Each new rule was then broken once, and a spec failed each time; two gaps
+found that way have a spec now. `npm run check` and the backend's whole `test:e2e` exit 0.
+
+**Owner step:** from the vps-deploy checkout, `node cli.ts imbatranim-os server`.

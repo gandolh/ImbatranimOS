@@ -7,7 +7,7 @@ import { promisify } from "util";
 import { FilesService } from "../files/files.service";
 import { ArchiveService } from "./archive.service";
 import { refuseUnsafeEntries, type TarEntry } from "./tar-listing";
-import { type PackedEntry, tarball } from "./testing";
+import { filesBelow, type PackedEntry, tarball } from "./testing";
 
 const execFileAsync = promisify(execFile);
 
@@ -91,6 +91,43 @@ describe.each(PROGRAMS)("Extract — the names in a tar archive, with %s", (prog
 
     for (const name of names) expect(await fs.readFile(join(home, "out", name), "utf8")).toBe(name);
     expect(await fs.readlink(join(home, "out", "one -> two\nthree"))).toBe("a -> b");
+  });
+
+  /** What lies in the home after unpacking `name` three folders down, but for the archive and the program. */
+  const landed = async (name: string): Promise<string[]> => {
+    await fs.writeFile(join(home, "made.tar.gz"), tarball([file(name, "x")]));
+    await service.extract("home", "made.tar.gz", "some/where/out");
+    return (await filesBelow(home)).filter((path) => path !== "made.tar.gz" && path !== "bin/tar");
+  };
+
+  it.each([
+    "..\\x",
+    "a\\..\\..\\x",
+    "a/..\\..\\x",
+    "..\\a/x",
+    "\\x",
+    "\\",
+    "\\\\server\\share\\x",
+    "C:\\x",
+    "C:x",
+    "C:/x",
+  ])("takes %s as the letters it has, inside the folder", async (name) => {
+    expect(await landed(name)).toEqual([`some/where/out/${name}`]);
+  });
+
+  it.each(["../x", "a/../../x", "a\\/../../x", "/x", "//x"])("lets nothing out with %s", async (name) => {
+    if (program === "busybox tar") {
+      // busybox takes everything up to the last `../` off itself, and a leading slash, so the file lands inside.
+      expect(await landed(name)).toEqual(["some/where/out/x"]);
+    } else {
+      await expect(landed(name)).rejects.toThrow(/^Refusing (absolute archive entry|archive entry that escapes)/);
+      expect(await filesBelow(join(home, "some"))).toEqual(["where/out/"]);
+    }
+  });
+
+  it.each(["..", "./..", "a\\/.."])("refuses %s", async (name) => {
+    await expect(landed(name)).rejects.toThrow(/^Refusing archive entry that escapes/);
+    expect(await filesBelow(join(home, "some"))).toEqual(["where/out/"]);
   });
 
   it("takes a name spelled with empty and dot parts", async () => {

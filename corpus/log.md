@@ -7427,7 +7427,7 @@ the code, and the old encoding's table and a note's link were tried in Node. Not
   saves stays: in the Diff tool and in a new note's first save.
 - [Brief 234](briefs/done/234-saving-through-a-link-writes-the-file-behind-it.md), Saving through a link writes the
   file behind it: the link stays a link.
-- [Brief 235](briefs/todo/235-an-archive-keeps-a-backslash-in-a-name.md), An archive keeps a backslash in a name: only
+- [Brief 235](briefs/done/235-an-archive-keeps-a-backslash-in-a-name.md), An archive keeps a backslash in a name: only
   a zip made on Windows has its backslashes read as folders.
 - [Brief 236](briefs/done/236-files-says-what-is-wrong-with-a-name-or-a-place.md), Files says what is wrong with a name
   or a place: five small repairs, each with its own sentence.
@@ -7489,3 +7489,11 @@ Brief 237's override quieted `npm audit` and changed nothing that runs: Monaco l
 decision of 2026-12-14 had rejected that override, and it stands
 ([decisions-house-style.md](wiki/decisions-house-style.md)). `npm audit --omit=dev` names `dompurify` again, beside
 `domutils` and `semver`. axios 1.23.0 and parse5 8.1.1 stay.
+
+## [2026-12-24] files, archives | an archive keeps a backslash in a name (brief 235)
+
+A file named `a\b.txt`, `\notes.md` or `C:x.txt` goes into a zip or a tar and comes out under that name. A zip made on
+Windows with backslashes between its folders shows and unpacks them. A backup of a home with a file named `..\up.txt` can
+be restored, which failed before. Names that climb out with `..` or start at the root are refused as they were. Outcome,
+with a table of the names, in
+[the brief](briefs/done/235-an-archive-keeps-a-backslash-in-a-name.md). Ready for deploy.

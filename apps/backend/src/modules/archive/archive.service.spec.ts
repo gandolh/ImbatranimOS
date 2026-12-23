@@ -6,6 +6,7 @@ import * as os from "os";
 import { join } from "path";
 import { FilesService } from "../files/files.service";
 import { ArchiveService } from "./archive.service";
+import { filesBelow, zipFile } from "./testing";
 
 const execFileAsync = promisify(execFile);
 const tar = async (args: string[]): Promise<void> => {
@@ -122,6 +123,23 @@ describe("ArchiveService (zip-slip jail + resource caps)", () => {
     for (const name of names) expect(await fs.readFile(join(jail, "restored", name), "utf-8")).toBe(`in ${name}`);
   });
 
+  it.each(["zip", "targz"] as const)("a %s keeps a backslash and a drive letter in a name", async (format) => {
+    const names = ["C:/in.txt", "C:x.txt", "..\\up.txt", "\\notes.md", "a\\b.txt", "docs/plan.txt", "way\\in/c.txt"];
+    for (const name of names) {
+      await fs.mkdir(join(jail, "src", name, ".."), { recursive: true });
+      await fs.writeFile(join(jail, "src", name), `in ${name}`);
+    }
+
+    await service.compress("home", ["src"], "packed", format);
+    await fs.rename(join(jail, "packed"), join(jail, format === "zip" ? "packed.zip" : "packed.tgz"));
+    await service.extract("home", format === "zip" ? "packed.zip" : "packed.tgz", "restored");
+
+    expect(await filesBelow(join(jail, "restored"))).toEqual(names.map((name) => `src/${name}`).sort());
+    for (const name of names) {
+      expect(await fs.readFile(join(jail, "restored/src", name), "utf-8")).toBe(`in ${name}`);
+    }
+  });
+
   it("derives a sibling dest folder when none is given", async () => {
     await writeZip("archives/pack.zip", { "hello.txt": enc("hi") });
     const res = await service.extract("home", "archives/pack.zip");
@@ -220,4 +238,177 @@ describe("ArchiveService (zip-slip jail + resource caps)", () => {
   it("compress refuses a source outside the jail", async () => {
     await expect(service.compress("home", ["../../etc/passwd"], "out.zip", "zip")).rejects.toThrow(/traversal/i);
   });
+});
+
+describe("Extract — the names in a zip", () => {
+  /** The home lies two folders deep, so that a file beside it or above it is seen too. */
+  let top: string;
+  let service: ArchiveService;
+  const prevRoot = process.env.FILES_ROOT;
+  const HOME = "above/home";
+  const DEST = `${HOME}/in/dest`;
+
+  /** DOS, NTFS by the format's note, NTFS by Info-ZIP, VFAT. */
+  const WINDOWS = [0, 10, 11, 14];
+  /** Unix, OS/2's HPFS, the old Mac, today's Mac, one that stands for nothing. */
+  const ELSEWHERE = [3, 6, 7, 19, 255];
+
+  beforeEach(async () => {
+    top = await fs.mkdtemp(join(os.tmpdir(), "imb-zip-names-"));
+    await fs.mkdir(join(top, HOME), { recursive: true });
+    process.env.FILES_ROOT = join(top, HOME);
+    service = new ArchiveService(new FilesService());
+  });
+
+  afterEach(async () => {
+    process.env.FILES_ROOT = prevRoot;
+    await fs.rm(top, { recursive: true, force: true });
+  });
+
+  /** Unpacks a zip made on `madeOn`, and says what lies in the whole temporary folder then, but for the zip. */
+  const unpack = async (madeOn: number, files: [string, string][], only?: string[]): Promise<string[]> => {
+    await fs.writeFile(join(top, HOME, "made.zip"), zipFile(madeOn, files));
+    await service.extract("home", "made.zip", "in/dest", only);
+    return landed();
+  };
+  const landed = async (): Promise<string[]> => (await filesBelow(top)).filter((path) => path !== `${HOME}/made.zip`);
+  const list = async (): Promise<{ shown: [string, boolean][]; refused: string[] }> => {
+    const { entries, refused } = await service.list("home", "made.zip");
+    return { shown: entries.map((e) => [e.name, e.directory]), refused: refused.map((r) => r.name) };
+  };
+
+  it.each(WINDOWS)("made on Windows (%i): the backslashes between its folders make the folders", async (madeOn) => {
+    const files: [string, string][] = [
+      ["docs\\plan.txt", "the plan"],
+      ["docs\\old\\notes.txt", "the notes"],
+      ["top.txt", "at the top"],
+    ];
+
+    expect(await unpack(madeOn, files)).toEqual([
+      `${DEST}/docs/old/notes.txt`,
+      `${DEST}/docs/plan.txt`,
+      `${DEST}/top.txt`,
+    ]);
+    expect(await fs.readFile(join(top, DEST, "docs/plan.txt"), "utf-8")).toBe("the plan");
+  });
+
+  it.each(WINDOWS)("made on Windows (%i): the list has the folders too, and an empty one is made", async (madeOn) => {
+    const files: [string, string][] = [
+      ["docs\\plan.txt", "the plan"],
+      ["docs\\empty\\", ""],
+      ["docs\\old\\notes.txt", "the notes"],
+      ["top.txt", "at the top"],
+    ];
+
+    expect(await unpack(madeOn, files)).toContain(`${DEST}/docs/empty/`);
+    expect(await list()).toEqual({
+      shown: [
+        ["docs/plan.txt", false],
+        ["docs/empty/", true],
+        ["docs/old/notes.txt", false],
+        ["top.txt", false],
+      ],
+      refused: [],
+    });
+  });
+
+  it("takes one file out of such a zip by the name the list has for it", async () => {
+    const files: [string, string][] = [
+      ["docs\\plan.txt", "the plan"],
+      ["docs\\old\\notes.txt", "the notes"],
+    ];
+
+    expect(await unpack(0, files, ["docs/old/notes.txt"])).toEqual([`${DEST}/docs/old/notes.txt`]);
+    expect(await fs.readFile(join(top, DEST, "docs/old/notes.txt"), "utf-8")).toBe("the notes");
+  });
+
+  it.each(ELSEWHERE)("made elsewhere (%i): a backslash and a drive letter are letters of the name", async (madeOn) => {
+    const names = [
+      "..\\x",
+      "a\\..\\..\\x",
+      "\\x",
+      "C:\\x",
+      "\\\\server\\share\\x",
+      "C:x",
+      "\\",
+      "docs\\plan.txt",
+      "docs\\",
+    ];
+
+    const files = await unpack(
+      madeOn,
+      names.map((name) => [name, `in ${name}`]),
+    );
+
+    expect(files).toEqual(names.map((name) => `${DEST}/${name}`).sort());
+    for (const name of names) expect(await fs.readFile(join(top, DEST, name), "utf-8")).toBe(`in ${name}`);
+    expect(await list()).toEqual({ shown: names.map((name) => [name, false]), refused: [] });
+  });
+
+  it("made on Windows with a / in a name: that one keeps its backslashes, and stays inside", async () => {
+    const names = ["docs/a\\b.txt", "a/..\\..\\x", "\\a/b", "..\\a/b", "a\\../b"];
+
+    const files = await unpack(
+      0,
+      names.map((name) => [name, "x"]),
+    );
+
+    expect(files).toEqual(names.map((name) => `${DEST}/${name}`).sort());
+    expect((await list()).shown).toEqual(names.map((name) => [name, false]));
+  });
+
+  it.each([...WINDOWS, ...ELSEWHERE])(
+    "made on %i with an entry called /: that is the folder itself",
+    async (madeOn) => {
+      const files: [string, string][] = [
+        ["/", ""],
+        ["good.txt", "x"],
+      ];
+
+      expect(await unpack(madeOn, files)).toEqual([`${DEST}/good.txt`]);
+    },
+  );
+
+  /** What comes of a zip with a good file and `name` in it. */
+  const tryWith = async (madeOn: number, name: string) => {
+    const files: [string, string][] = [
+      ["good.txt", "x"],
+      [name, "x"],
+    ];
+    const said = await unpack(madeOn, files).then(() => "unpacked", String);
+    const { shown, refused } = await list();
+    return { said, landed: await landed(), shown, refused: refused.length };
+  };
+  const REFUSED = {
+    said: expect.stringMatching(
+      /: Refusing (absolute archive entry|archive entry that escapes the destination): /,
+    ) as string,
+    landed: [`${DEST}/`],
+    shown: [["good.txt", false]],
+    refused: 1,
+  };
+
+  it.each([
+    "..\\x",
+    "a\\..\\..\\x",
+    "a\\..",
+    "..\\",
+    "\\x",
+    "\\",
+    "\\\\server\\share\\x",
+    "C:\\x",
+    "c:\\x",
+    "C:x",
+    "C:",
+    "C:/x",
+  ])("made on Windows, a zip with %s is refused whole", async (name) => {
+    for (const madeOn of WINDOWS) expect(await tryWith(madeOn, name)).toEqual(REFUSED);
+  });
+
+  it.each(["../x", "a/../../x", "a/..", "..", "/x", "//server/share/x", "a\\/../../x", "/..\\x"])(
+    "wherever it was made, a zip with %s is refused whole",
+    async (name) => {
+      for (const madeOn of [...WINDOWS, ...ELSEWHERE]) expect(await tryWith(madeOn, name)).toEqual(REFUSED);
+    },
+  );
 });

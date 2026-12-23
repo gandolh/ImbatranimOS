@@ -1,4 +1,6 @@
-import { gzipSync } from "zlib";
+import * as fs from "fs/promises";
+import { join } from "path";
+import { crc32, gzipSync } from "zlib";
 
 export interface PackedEntry {
   name: string;
@@ -58,4 +60,52 @@ export function tarball(entries: PackedEntry[]): Buffer {
       : [block(entry)],
   );
   return gzipSync(Buffer.concat([...blocks, Buffer.alloc(1024)]));
+}
+
+/**
+ * A zip written by hand, its files stored as they are. `madeOn` is the upper byte of "version made by": 0 for DOS and
+ * Windows, 3 for Unix.
+ */
+export function zipFile(madeOn: number, files: [name: string, text: string][]): Buffer {
+  const locals: Buffer[] = [];
+  const directory: Buffer[] = [];
+  let at = 0;
+  for (const [name, text] of files) {
+    const content = Buffer.from(text);
+    // From "version needed" to the lengths, which the two headers have in common.
+    const common = Buffer.alloc(26);
+    common.writeUInt16LE(20, 0);
+    common.writeUInt16LE(0x0800, 2);
+    common.writeUInt32LE(crc32(content), 10);
+    common.writeUInt32LE(content.length, 14);
+    common.writeUInt32LE(content.length, 18);
+    common.writeUInt16LE(Buffer.byteLength(name), 22);
+    const place = Buffer.alloc(14);
+    place.writeUInt32LE(at, 10);
+    const local = Buffer.concat([Buffer.from("PK\x03\x04"), common, Buffer.from(name), content]);
+    locals.push(local);
+    directory.push(Buffer.from("PK\x01\x02"), Buffer.from([20, madeOn]), common, place, Buffer.from(name));
+    at += local.length;
+  }
+  const end = Buffer.alloc(22);
+  end.write("PK\x05\x06");
+  end.writeUInt16LE(files.length, 8);
+  end.writeUInt16LE(files.length, 10);
+  end.writeUInt32LE(Buffer.concat(directory).length, 12);
+  end.writeUInt32LE(at, 16);
+  return Buffer.concat([...locals, ...directory, end]);
+}
+
+/** Every file and link below `dir`, and every empty folder with a `/` at its end, by walking it: no link is followed. */
+export async function filesBelow(dir: string): Promise<string[]> {
+  const found: string[] = [];
+  for (const entry of await fs.readdir(dir, { withFileTypes: true })) {
+    if (!entry.isDirectory()) {
+      found.push(entry.name);
+      continue;
+    }
+    const inside = await filesBelow(join(dir, entry.name));
+    found.push(...(inside.length === 0 ? [`${entry.name}/`] : inside.map((path) => `${entry.name}/${path}`)));
+  }
+  return found.sort();
 }

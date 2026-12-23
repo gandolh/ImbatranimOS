@@ -99,8 +99,9 @@ function unreadable(): BadRequestException {
 }
 
 /**
- * The parts of a member's name. Refuses an absolute name and one that climbs out with
- * `..`, by the text alone: nothing on the disk is looked at.
+ * The parts of a member's name. Only `/` parts them: a backslash is a letter, as it is on
+ * the disk. Refuses an absolute name and one that climbs out with `..`, by the text alone:
+ * nothing on the disk is looked at.
  */
 export function entrySegments(entryName: string): string[] {
   let end = entryName.length;
@@ -110,10 +111,10 @@ export function entrySegments(entryName: string): string[] {
   if (name.includes("\0")) {
     throw new BadRequestException("Invalid entry name (NUL byte)");
   }
-  if (/^([/\\]|[a-zA-Z]:)/.test(name)) {
+  if (name.startsWith("/")) {
     throw new BadRequestException(`Refusing absolute archive entry: ${name}`);
   }
-  const segs = name.split(/[/\\]+/);
+  const segs = name.split(/\/+/);
   if (segs.some((s) => s === "..")) {
     throw new BadRequestException(`Refusing archive entry that escapes the destination: ${name}`);
   }

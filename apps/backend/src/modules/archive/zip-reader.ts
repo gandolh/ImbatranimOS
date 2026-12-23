@@ -8,6 +8,8 @@ export interface ZipEntry {
   name: string;
   /** The name as stored, for a listing that repairs legacy names its own way. */
   nameBytes: Buffer;
+  /** Made by a program for DOS or Windows, some of which put backslashes between the folders. */
+  madeOnWindows: boolean;
   flags: number;
   /** MS-DOS time and date, as stored. */
   dosTime: number;
@@ -20,6 +22,11 @@ export interface ZipEntry {
   localHeaderOffset: number;
 }
 
+/**
+ * The upper byte of "version made by", for DOS and Windows. The format's note (4.4.2) has 0 for DOS, 10 for NTFS and
+ * 14 for VFAT. Info-ZIP writes 11 for NTFS, which the note gives to a mainframe.
+ */
+const WINDOWS_HOSTS: ReadonlySet<number> = new Set([0, 10, 11, 14]);
 const MAX_DIRECTORY_BYTES = 64 * 1024 * 1024;
 
 /**
@@ -70,6 +77,7 @@ export async function readZipDirectory(
       entries.push({
         name: flags & 0x800 ? nameBytes.toString("utf8") : nameBytes.toString("latin1"),
         nameBytes: Buffer.from(nameBytes),
+        madeOnWindows: WINDOWS_HOSTS.has(directory.readUInt8(at + 5)),
         flags,
         dosTime: directory.readUInt16LE(at + 12),
         dosDate: directory.readUInt16LE(at + 14),

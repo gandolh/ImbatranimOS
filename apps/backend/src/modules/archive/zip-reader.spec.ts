@@ -1,6 +1,7 @@
 import { mkdtempSync, rmSync, writeFileSync } from "fs";
 import { tmpdir } from "os";
 import { join } from "path";
+import { zipFile } from "./testing";
 import { openZipEntry, readZipDirectory, ZipFormatError } from "./zip-reader";
 import { ZipWriter } from "./zip-writer";
 
@@ -40,5 +41,26 @@ describe("zip-reader", () => {
   it("refuses a file that is not a zip", async () => {
     writeFileSync(join(work, "no.zip"), "not a zip at all");
     await expect(readZipDirectory(join(work, "no.zip"), 100)).rejects.toBeInstanceOf(ZipFormatError);
+  });
+
+  it("says which entries were made on Windows, by the upper byte of the version that made them", async () => {
+    const windows: number[] = [];
+    for (let madeOn = 0; madeOn < 256; madeOn++) {
+      writeFileSync(join(work, "x.zip"), zipFile(madeOn, [["a.txt", "x"]]));
+      const { entries } = await readZipDirectory(join(work, "x.zip"), 100);
+      if (entries[0]?.madeOnWindows) windows.push(madeOn);
+    }
+    expect(windows).toEqual([0, 10, 11, 14]);
+  });
+
+  it("refuses a directory that is cut off between that field's two bytes", async () => {
+    const whole = zipFile(0, [["a.txt", "x"]]);
+    const cut = Buffer.concat([whole.subarray(0, whole.indexOf("PK\x01\x02") + 5), whole.subarray(-22)]);
+    cut.writeUInt32LE(5, cut.length - 10);
+    writeFileSync(join(work, "x.zip"), cut);
+
+    await expect(readZipDirectory(join(work, "x.zip"), 100)).rejects.toThrow(
+      new ZipFormatError("Corrupt zip central directory"),
+    );
   });
 });

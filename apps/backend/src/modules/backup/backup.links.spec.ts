@@ -501,18 +501,24 @@ describe.each(PROGRAMS)("BackupService — links and second names, with %s", (pr
     });
 
     it("can't climb out with a name, also when the preview didn't refuse it", async () => {
-      for (const name of ["./a/..\\..\\climbed.txt", "../climbed.txt"]) {
-        const path = await save([...own(), { ...manifest, name }]);
-        if (program === "busybox tar" && name.startsWith("../")) {
-          // busybox takes the `../` off itself, so the file lands inside.
-          const { stagingAbs } = await stage(path);
-          expect(await fs.readdir(stagingAbs)).toContain("climbed.txt");
-          await fs.rm(stagingAbs, { recursive: true });
-        } else {
-          await expect(stage(path)).rejects.toThrow(/escapes the destination/);
-        }
-        await nothingHappened();
+      const path = await save([...own(), { ...manifest, name: "../climbed.txt" }]);
+      if (program === "busybox tar") {
+        // busybox takes the `../` off itself, so the file lands inside.
+        const { stagingAbs } = await stage(path);
+        expect(await fs.readdir(stagingAbs)).toContain("climbed.txt");
+        await fs.rm(stagingAbs, { recursive: true });
+      } else {
+        await expect(stage(path)).rejects.toThrow(/escapes the destination/);
       }
+      await nothingHappened();
+    });
+
+    it("brings a backslash back as a letter of the name, which climbs nowhere", async () => {
+      const { stagingAbs } = await stage(await save([...own(), { ...manifest, name: "./a/..\\..\\climbed.txt" }]));
+
+      expect(await fs.readdir(join(stagingAbs, "a"))).toEqual(["..\\..\\climbed.txt"]);
+      await fs.rm(stagingAbs, { recursive: true });
+      await nothingHappened();
     });
 
     it.each(["../made.sqlite", "a\\b.sqlite", ".imbatranim/db.sqlite"])(

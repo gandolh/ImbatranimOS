@@ -7257,3 +7257,12 @@ Filed from [the rendering plan](wiki/research-rendering-plan.md), at the owner's
   Debian and Ubuntu, listening on the machine itself only.
 
 This commit also carries the version step that the research commit before it (04f50835) left out.
+
+## [2026-12-23] research | What we can take from Hyprland
+
+The owner asked whether Hyprland, a tiling Wayland compositor, has ideas for our window manager. Its looks and drawing
+code don't fit, but its rules for ordinary windows fill five gaps: a covered Linux window keeps streaming (on a phone,
+every one behind the front window), a hung app can't be closed, dialogs aren't tied to their app, a slow app opens on
+the wrong workspace and takes the keyboard, and full screen only maximises. Four more ideas are the owner's taste.
+Read from the code, not reproduced. Nothing is decided or filed yet. [research-hyprland.md](wiki/research-hyprland.md),
+[sources](wiki/research-hyprland-sources.md).

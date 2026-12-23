@@ -1,0 +1,61 @@
+---
+summary: The owner's calls of 2026-12-23 on persistence, memory, addresses and games - a desktop outlives its tab and the next tab continues it (revising 2026-08-06 and 2026-10-23), 2 GiB is for Linux apps while the OS itself stays under 256 MiB, serving stays one container behind a proxy with a second address such as Tailscale's kept possible, and no emulator yet but light games must stay possible.
+updated: 2026-12-23
+---
+
+# Decisions: sessions, weight, addresses and light games (2026-12-23)
+
+Answered by the owner after [the weight and reach research](research-weight-and-reach.md). Changing one needs an
+explicit revisit and a `log.md` entry. None of it is built when this is written.
+
+## A desktop outlives its tab
+_2026-12-23_. The owner: "I think we should have some persistence layer, as most as it is reasonable to implement it".
+Closing a tab leaves the desktop, and logging off ends it. It is kept for 24 hours. Terminal jobs run on, Linux apps
+freeze. The next tab continues the desktop that was left last, on any device. Apps come back with what was open, and
+unsaved text as a draft. Two tabs open together stay two desktops.
+
+It comes in four steps: [216](../briefs/todo/216-a-desktop-keeps-running-when-its-tab-goes.md) the processes,
+[217](../briefs/todo/217-the-next-tab-continues-your-desktop.md) the windows,
+[218](../briefs/todo/218-windows-come-back-with-what-was-open.md) their contents and
+[219](../briefs/blocked/219-your-desktop-moves-to-the-device-in-your-hand.md) the hand-over between two open devices,
+which waits for its drawing.
+
+Revises two calls: the window layout as one tab's own ([os-layering.md](os-layering.md), 2026-08-06), and "a Linux app
+lives with its tab" ([decisions-linux-apps.md](decisions-linux-apps.md), 2026-10-23).
+Rejected: one shared desktop for every tab, since two screens would fight over one arrangement again; programs that
+survive a restart of the server, which would need their memory written to disk; and asking at each new tab.
+**Why**: the desktop is used from a laptop and a phone, and a closed lid shouldn't end a build. The first rule
+protected a small server's memory. A frozen app costs only memory, and 24 hours bounds that.
+- *Consequence*: closing the tab no longer cleans up. Log off is now the way to end everything.
+- *Consequence*: the server holds a layout for each desktop, which the backup leaves out.
+
+## Two GiB are for the apps, not for the OS
+_2026-12-23_. The container may have 2 GiB so that Linux apps fit. The OS itself, meaning the backend, the Wayland
+host, the session buses and the sound server, stays under 96 MiB at rest, 160 MiB in use and 256 MiB after heavy work.
+The owner: "the core of the OS should try to avoid using 2gb of ram". The three numbers are the planner's, held by
+[brief 215](../briefs/todo/215-the-os-itself-stays-small.md).
+Rejected: a lower cap that keeps the OS honest by itself, because the kernel then ends the user's apps and not the OS.
+**Why**: a cap says what may be used and a budget says who may use it. It rested at about 48 MiB on that day, counted
+as anonymous memory like the three numbers.
+- *Consequence*: a new service in the backend is weighed against the budget. Work that needs a large library runs in a
+  short process of its own, as [brief 225](../briefs/todo/225-large-photo-folders-open-with-small-pictures.md) does.
+
+## Served as today, with room for a second address
+_2026-12-23_. A Docker container, its ports on the machine itself, and a proxy or tunnel in front of it. Nothing
+changes there for now. The OS learns to answer at a second address, so that a private network such as Tailscale can be
+added without touching the first ([brief 220](../briefs/todo/220-the-desktop-has-a-second-address.md)).
+Rejected for now: moving to Tailscale, or putting it in the image.
+**Why**: a tunnel costs 30 ms or more for each round trip even beside the machine, but it is what works from anywhere
+with nothing installed.
+- *Consequence*: the slow way stays the normal one, so work that hides delay counts more
+  ([221](../briefs/todo/221-the-tab-says-when-it-is-ready-for-the-next-frame.md),
+  [222](../briefs/todo/222-typed-letters-show-at-once-on-a-slow-link.md)).
+
+## No emulator yet, but light games must stay possible
+_2026-12-23_. The owner names the emulator when the time comes. Until then no brief for one. The desktop must stay
+able to run light games: no change to the Linux windows may rule out held keys, steady frames or sound in time.
+**Why**: games are a wish for later, and a wrong turn in the frame path would be expensive to undo.
+- *Consequence*: [brief 223](../briefs/todo/223-the-window-in-front-may-draw-60-times-a-second.md) plays one game that
+  draws in software and writes down what stops the others.
+- What the research found for that day, core licences included, is in
+  [research-weight-and-reach.md](research-weight-and-reach.md#kept-for-later-an-emulator).

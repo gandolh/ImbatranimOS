@@ -7294,3 +7294,27 @@ A backup of an ordinary home restores (1.682.0) is ready for deploy. Every test 
 replayed. Three that [brief 187](briefs/todo/187-tests-that-hold-on-a-busy-machine.md) lists for a busy machine failed
 beside other work and passed alone, so `npm run check` never ended with 0 as a whole. The outcome note names them with
 their times. [Brief 194](briefs/done/194-a-backup-of-an-ordinary-home-restores.md).
+
+## [2026-12-23] briefs | 215 to 227: weight, persistence, reach and everyday use
+
+From [the weight and reach research](wiki/research-weight-and-reach.md), after the owner's answers, which are in
+[decisions-sessions-and-weight.md](wiki/decisions-sessions-and-weight.md). Nothing is built.
+
+- **Weight.** [215](briefs/todo/215-the-os-itself-stays-small.md): the OS's own memory gets three limits and a script
+  that checks them. The container may have 2 GiB now, for Linux apps, so brief 207's `MemoryMax` follows.
+- **Persistence.** [216](briefs/todo/216-a-desktop-keeps-running-when-its-tab-goes.md): programs outlive the tab for 24
+  hours. [217](briefs/todo/217-the-next-tab-continues-your-desktop.md): the next tab, on any device, continues the
+  desktop. [218](briefs/todo/218-windows-come-back-with-what-was-open.md): apps come back with their files and unsaved
+  text. [219](briefs/blocked/219-your-desktop-moves-to-the-device-in-your-hand.md): a desktop that is open elsewhere
+  moves over. It waits for the owner's yes to its drawing.
+- **Reach.** [220](briefs/todo/220-the-desktop-has-a-second-address.md): a second address, such as Tailscale's, beside
+  the one served today. [221](briefs/todo/221-the-tab-says-when-it-is-ready-for-the-next-frame.md): the tab acks frames.
+  [222](briefs/todo/222-typed-letters-show-at-once-on-a-slow-link.md): typed letters show at once.
+  [223](briefs/todo/223-the-window-in-front-may-draw-60-times-a-second.md): up to 60 frames a second in front, tried
+  with a light game.
+- **Everyday use.** [224](briefs/todo/224-the-media-player-opens-mkv-films.md): MKV films.
+  [225](briefs/todo/225-large-photo-folders-open-with-small-pictures.md): thumbnails.
+  [226](briefs/todo/226-linux-apps-use-the-desktops-file-dialog.md): one file dialog.
+  [227](briefs/todo/227-share-from-android-into-files.md): Android's Share list.
+
+Order: 216, 217, 218, then 219. 221 after 201 and 203, then 223. The emulator waits for the owner's word.

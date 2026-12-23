@@ -37,7 +37,7 @@ All settled. None is open.
   to all addresses, so the container behaves as today.
 - **systemd is the wall** (planner): `NoNewPrivileges`, `ProtectSystem=strict` with only its home and `/nix` writable,
   `ProtectHome=tmpfs` with its own home bound back in, `PrivateTmp`, `PrivateDevices`, `ProtectProc=invisible`,
-  `MemoryMax=1G`, and no capabilities.
+  `MemoryMax=2G`, and no capabilities.
   The docs say plainly that this is thinner than the container.
 - **Linux apps are optional here.** Without Nix or the Wayland host the pane says what is missing. The installer
   doesn't install Nix; the docs link to it.

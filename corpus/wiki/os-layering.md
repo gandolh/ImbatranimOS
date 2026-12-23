@@ -123,8 +123,8 @@ so there is no server to read at the moment the value is needed.
 - **Session = ephemeral, per-tab window layout.** Pure-SSH: new tab =
   fresh desktop; close tab = its windows are gone; no server-side session
   persistence, no reattach/GC. This kills the shared-`localStorage` bug — each
-  tab holds its own session, nothing shared. (tmux-style
-  detach/reattach is explicitly a *possible future* brief, not v1.)
+  tab holds its own session, nothing shared. (Revised 2026-12-23, not built yet: a desktop
+  outlives its tab, [decisions-sessions-and-weight.md](decisions-sessions-and-weight.md).)
 - **User config = durable dotfiles.** Wallpaper, accent, desktop icon positions,
   pinned taskbar items are **not** session state — they're `$HOME` dotfiles:
   persisted server-side (SQLite in the home volume, which auth already owns) and

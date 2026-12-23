@@ -122,6 +122,8 @@ timer and a second setting.
   the cost of an idle app is its RAM, which the VPS's swap can take.
 - *Consequence*: a frozen app's network connections can drop while it sleeps,
   so it may need to reconnect when woken.
+- *Revisited 2026-12-23*: a Linux app will outlive its tab, frozen, for 24 hours
+  ([decisions-sessions-and-weight.md](decisions-sessions-and-weight.md)). Not built yet.
 - *Consequence*: each desktop session gets its own Wayland socket, and that
   tab's Terminal shells carry it in `WAYLAND_DISPLAY`. An app started from the
   Terminal therefore belongs to the tab whose shell started it and ends with

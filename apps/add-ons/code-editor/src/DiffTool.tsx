@@ -47,6 +47,13 @@ type DiffIntent = {
 
 const encoder = new TextEncoder();
 
+const discardQuestion = (name: string) => ({
+  title: "Unsaved changes",
+  message: `"${name}" has unsaved changes. Choose another file without saving?`,
+  confirmLabel: "Discard",
+  destructive: true,
+});
+
 function looksBinary(bytes: Uint8Array): boolean {
   const head = bytes.subarray(0, 8192);
   return head.includes(0);
@@ -61,18 +68,29 @@ export function DiffTool({ windowId: _windowId }: { windowId: string }) {
   const [wordWrap, setWordWrap] = useState(false);
   const [dirty, setDirty] = useState(false);
   const editorRef = useRef<monaco.editor.IStandaloneDiffEditor | null>(null);
-  /** The text on disk of the right file shown, which `load` names. */
-  const savedRef = useRef<{ load?: number; text: string }>({ text: "" });
+  /** The right file shown: its text on disk, and what a question about it needs. */
+  const savedRef = useRef<{ load?: number; text: string; name: string; utf8: boolean }>({
+    text: "",
+    name: "",
+    utf8: true,
+  });
   const loadsRef = useRef(0);
+  /** The last read begun for each side, and how many reads have not ended. */
+  const readsRef = useRef({ left: 0, right: 0, pending: 0 });
 
   const { openFile } = useFileDialog();
   const { confirm, confirmDialog } = useConfirm();
 
   const loadSide = useCallback(
-    async (which: "left" | "right", root: string, path: string) => {
+    /** `given` is the unsaved text that "Discard" was already answered for. */
+    async (which: "left" | "right", root: string, path: string, given?: string) => {
+      const read = ++readsRef.current[which];
+      const dropped = () => readsRef.current[which] !== read;
+      readsRef.current.pending += 1;
       setLoading(true);
       try {
         const bytes = new Uint8Array(await system.fs.read(root, path));
+        if (dropped()) return;
         if (bytes.byteLength > MAX_DIFF_BYTES) {
           reportFileRefusal(
             system,
@@ -87,23 +105,31 @@ export function DiffTool({ windowId: _windowId }: { windowId: string }) {
           });
           return;
         }
+        // Asked of the editor: what was typed during the read is not in this function's state.
+        const shown = which === "right" ? editorRef.current?.getModifiedEditor().getValue() : undefined;
+        const { name, text: onDisk, utf8: writable } = savedRef.current;
+        if (shown !== undefined && writable && shown !== onDisk && shown !== given) {
+          const discard = await confirm(discardQuestion(name));
+          if (!discard || dropped()) return;
+        }
         const { text, utf8 } = decodeText(bytes);
         const bom = text.startsWith(BOM);
         const side: Side = { root, path, text: bom ? text.slice(1) : text, bom, utf8, load: ++loadsRef.current };
         if (which === "left") setLeft(side);
         else {
           setRight(side);
-          savedRef.current = { load: side.load, text: side.text };
+          savedRef.current = { load: side.load, text: side.text, name: fileName(path), utf8 };
           setDirty(false);
         }
         system.fs.recordRecent(root, path);
       } catch (err) {
-        reportFileFailure(system, "open", err, { noun: "file", name: fileName(path) });
+        if (!dropped()) reportFileFailure(system, "open", err, { noun: "file", name: fileName(path) });
       } finally {
-        setLoading(false);
+        readsRef.current.pending -= 1;
+        setLoading(readsRef.current.pending > 0);
       }
     },
-    [system],
+    [system, confirm],
   );
 
   const consumedRef = useRef(false);
@@ -133,7 +159,7 @@ export function DiffTool({ windowId: _windowId }: { windowId: string }) {
     const model = modified?.getModel();
     if (!right || !modified || !model) return;
     model.setValue(right.text);
-    savedRef.current = { load: right.load, text: modified.getValue() };
+    savedRef.current = { ...savedRef.current, load: right.load, text: modified.getValue() };
     setDirty(false);
   }, [right]);
 
@@ -150,21 +176,15 @@ export function DiffTool({ windowId: _windowId }: { windowId: string }) {
 
   const pick = useCallback(
     async (which: "left" | "right") => {
-      if (
-        which === "right" &&
-        unsaved &&
-        !(await confirm({
-          title: "Unsaved changes",
-          message: `"${rightName}" has unsaved changes. Choose another file without saving?`,
-          confirmLabel: "Discard",
-          destructive: true,
-        }))
-      )
-        return;
+      let given: string | undefined;
+      if (which === "right" && unsaved) {
+        if (!(await confirm(discardQuestion(rightName)))) return;
+        given = editorRef.current?.getModifiedEditor().getValue();
+      }
       const choice = await openFile({
         title: which === "left" ? "Choose the left (original) file" : "Choose the right file",
       });
-      if (choice) void loadSide(which, choice.root, choice.path);
+      if (choice) void loadSide(which, choice.root, choice.path, given);
     },
     [openFile, loadSide, unsaved, confirm, rightName],
   );
@@ -182,7 +202,7 @@ export function DiffTool({ windowId: _windowId }: { windowId: string }) {
       );
       // Another right file may be shown by now, and more may be typed.
       if (savedRef.current.load === right.load) {
-        savedRef.current = { load: right.load, text };
+        savedRef.current = { ...savedRef.current, text };
         setDirty(editor.getModifiedEditor().getValue() !== text);
       }
       system.notify({
@@ -215,6 +235,8 @@ export function DiffTool({ windowId: _windowId }: { windowId: string }) {
 
   const handleMount = useCallback((editor: monaco.editor.IStandaloneDiffEditor) => {
     editorRef.current = editor;
+    // Monaco evens out mixed line breaks as it makes the model, which nobody typed.
+    savedRef.current = { ...savedRef.current, text: editor.getModifiedEditor().getValue() };
     editor.getModifiedEditor().onDidChangeModelContent(() => {
       setDirty(editor.getModifiedEditor().getValue() !== savedRef.current.text);
     });

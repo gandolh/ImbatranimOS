@@ -7423,7 +7423,7 @@ the code, and the old encoding's table and a note's link were tried in Node. Not
   clipboard: a paste into the same folder makes "name (2)", and Files' windows and the desktop share what was copied.
 - [Brief 232](briefs/todo/232-the-terminal-has-a-switch-for-screen-readers.md), The Terminal has a switch for screen
   readers: off at first, found in Start's search.
-- [Brief 233](briefs/todo/233-what-you-type-while-a-file-loads-or-saves-stays.md), What you type while a file loads or
+- [Brief 233](briefs/done/233-what-you-type-while-a-file-loads-or-saves-stays.md), What you type while a file loads or
   saves stays: in the Diff tool and in a new note's first save.
 - [Brief 234](briefs/done/234-saving-through-a-link-writes-the-file-behind-it.md), Saving through a link writes the
   file behind it: the link stays a link.
@@ -7504,3 +7504,9 @@ A zip name with ș or ț that lacks the UTF-8 flag shows right in the list and u
 chosen from a tar fails when its name has a backslash or a bracket. A refused archive leaves an empty folder. Files
 didn't show a file made in the Terminal until Refresh. All older than brief 235. In
 [the todo](todos/four-archive-faults-the-backslash-walk-found.md).
+
+## [2026-12-24] done | brief 233: what you type while a file loads or saves stays
+
+Diff asks again about text typed while it read the next file, and drops a read that a later one has passed. A new note
+whose first save ends after it was left no longer takes the window from the file opened since. Outcome in
+[the brief](briefs/done/233-what-you-type-while-a-file-loads-or-saves-stays.md). Ready for deploy.

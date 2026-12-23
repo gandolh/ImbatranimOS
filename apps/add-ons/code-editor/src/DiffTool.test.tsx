@@ -37,7 +37,8 @@ vi.mock("@monaco-editor/react", () => ({
       // As the real one does: a model for the first value, then an edit of that model.
       if (!loaded.current) {
         eol = eolOf(modified);
-        text = modified;
+        // Monaco evens mixed line breaks out as it makes the model.
+        text = inEol(modified, eol);
         loaded.current = true;
       } else if (inEol(modified, eol) !== text) {
         text = inEol(modified, eol);
@@ -74,21 +75,29 @@ let container: HTMLDivElement;
 let root: Root;
 let files: Record<string, number[]>;
 let upload: ReturnType<typeof vi.fn>;
+let notify: ReturnType<typeof vi.fn>;
+/** The reads of these paths wait until the test lets them go. */
+let held: Record<string, Promise<void>>;
+/** What the file dialog answers with, the next time it is asked. */
+let pickOpen: () => Promise<{ root: string; path: string }>;
 
 const settle = () => act(async () => new Promise((r) => setTimeout(r, 0)));
 
 async function mount() {
   const system = {
     fs: {
-      read: async (_root: string, path: string) => new Uint8Array(files[path]).buffer,
+      read: async (_root: string, path: string) => {
+        await held[path];
+        return new Uint8Array(files[path]).buffer;
+      },
       upload,
       recordRecent: vi.fn(),
-      pickOpen: async () => ({ root: "home", path: "other" }),
+      pickOpen: () => pickOpen(),
     },
     intents: {
       consume: () => ({ leftRoot: "home", leftPath: "left", rightRoot: "home", rightPath: "right" }),
     },
-    notify: vi.fn(),
+    notify,
     window: { setTitle: vi.fn(), onCloseRequest: () => () => undefined, isFocused: () => true },
     shortcuts: { register: () => () => undefined, document: () => () => undefined },
     on: () => () => undefined,
@@ -131,6 +140,9 @@ beforeEach(() => {
   upload = vi.fn(async () => ({ version: "v2" }));
   text = "";
   readOnly = false;
+  notify = vi.fn();
+  held = {};
+  pickOpen = async () => ({ root: "home", path: "other" });
 });
 
 afterEach(() => {
@@ -271,5 +283,141 @@ describe("text typed while a save is under way", () => {
     await ctrlS();
     expect(saved(1)).toEqual(["right", "typed more"]);
     expect(save().disabled).toBe(true);
+  });
+});
+
+/** Holds the reads of a path until they are let go, or made to fail. */
+const holdRead = (path: string) => {
+  let go!: () => void;
+  let fail!: (reason: Error) => void;
+  held[path] = new Promise<void>((resolve, reject) => {
+    go = resolve;
+    fail = reject;
+  });
+  return {
+    end: async () => {
+      go();
+      await settle();
+    },
+    fail: async () => {
+      fail(new Error("gone"));
+      await settle();
+    },
+  };
+};
+const choose = (path: string) => {
+  pickOpen = async () => ({ root: "home", path });
+};
+
+describe("a right side that is still being read", () => {
+  async function typeDuringTheRead() {
+    files.other = bytes("other");
+    await mount();
+    const read = holdRead("other");
+    await press("right");
+    await edit("typed meanwhile");
+    await read.end();
+  }
+
+  it("asks about text typed meanwhile, and Cancel keeps the old file and its text", async () => {
+    await typeDuringTheRead();
+    expect(asked()).toBe(true);
+    expect(document.body.textContent).toContain('"right" has unsaved changes. Choose another file without saving?');
+    await press("Cancel");
+    expect(text).toBe("typed meanwhile");
+    expect(button("right •")).toBeDefined();
+    expect(upload).not.toHaveBeenCalled();
+  });
+
+  it("shows the new file after Discard", async () => {
+    await typeDuringTheRead();
+    await press("Discard");
+    expect(text).toBe("other");
+    expect(button("other")).toBeDefined();
+    expect(save().disabled).toBe(true);
+  });
+
+  it("asks again when more is typed after Discard was answered at the button", async () => {
+    files.other = bytes("other");
+    await mount();
+    await edit("typed");
+    const read = holdRead("other");
+    await press("right •");
+    await press("Discard");
+    await edit("typed, then more");
+    await read.end();
+    await press("Cancel");
+    expect(text).toBe("typed, then more");
+  });
+
+  it("asks nothing for mixed line breaks that nobody typed", async () => {
+    files.right = bytes("a\r\nb\nc\r\n");
+    files.other = bytes("other");
+    // The editor comes after the right file is in, as the real one does.
+    const left = holdRead("left");
+    await mount();
+    await left.end();
+    await press("right");
+    expect(asked()).toBe(false);
+    expect(text).toBe("other");
+  });
+});
+
+describe("two files chosen one after the other", () => {
+  beforeEach(() => {
+    files.slow = bytes("slow");
+    files.fast = bytes("fast");
+  });
+
+  async function slowThenFast() {
+    await mount();
+    const slow = holdRead("slow");
+    choose("slow");
+    await press("right");
+    choose("fast");
+    await press("right");
+    return slow;
+  }
+
+  it("shows the second when the first one's read ends last", async () => {
+    const slow = await slowThenFast();
+    await slow.end();
+    expect(text).toBe("fast");
+    expect(button("fast")).toBeDefined();
+  });
+
+  it("says nothing when the dropped read fails", async () => {
+    const slow = await slowThenFast();
+    await slow.fail();
+    expect(notify).not.toHaveBeenCalled();
+    expect(text).toBe("fast");
+  });
+
+  it("stays on Loading files until the last read has ended", async () => {
+    holdRead("left");
+    holdRead("right");
+    await mount();
+    choose("fast");
+    await press("Choose right file…");
+    expect(container.textContent).toContain("Loading files…");
+  });
+
+  it("drops the first when the second is chosen while the first one's question is open", async () => {
+    await mount();
+    const slow = holdRead("slow");
+    choose("slow");
+    await press("right");
+    let chosen!: () => void;
+    pickOpen = () => new Promise((resolve) => (chosen = () => resolve({ root: "home", path: "fast" })));
+    await press("right");
+    await edit("typed");
+    await slow.end();
+    const late = holdRead("fast");
+    await act(async () => chosen());
+    await press("Discard");
+    expect(text).toBe("typed");
+    await late.end();
+    await press("Discard");
+    expect(text).toBe("fast");
   });
 });

@@ -151,6 +151,8 @@ export function NoteEditor({ windowId, doc, onBack }: { windowId: string; doc: O
           eol: format.eol,
           bom: format.bom,
         });
+        // The note was left during the save, and the window may show another file by now.
+        if (useNotepadStore.getState().editorMap[windowId] !== doc) return false;
         setSavedContent(snapshot);
         setSavedVersion(written.version);
         // The box holds this file already, with what was typed during the save.
@@ -196,7 +198,7 @@ export function NoteEditor({ windowId, doc, onBack }: { windowId: string; doc: O
     savedVersion,
     askConflict,
     refetch,
-    doc.isNew,
+    doc,
     windowId,
     format,
     readOnly,

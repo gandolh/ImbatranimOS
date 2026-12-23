@@ -56,3 +56,23 @@ All settled. None is open.
   open another file and type. The other file stays, with its text, and the new note is on the disk.
 - All tests that are in the two files today pass unchanged.
 - `npm run check` exits 0. Deploy step: `all`, the owner's.
+
+## Outcome (2026-12-24)
+
+Both faults were made to happen in a test first, then repaired.
+
+- **Diff asks again** when the right side has unsaved text as a read ends, with the question from the button. "Cancel"
+  keeps the old file and its text. A read that a later one has passed is dropped, and so is its failure.
+- **Text already given up is not asked about twice.** Read literally, "unsaved text when the read ends" would ask a second
+  time about the text "Discard" was just answered for, so the question comes only when the text differs from that.
+- **A file with mixed line breaks** reads as changed to the editor as soon as it is in it. The text the editor starts with
+  is now what counts as saved, so no question comes for breaks nobody typed.
+- **Notepad moves the window to the saved note only when it still shows that note.** The file is written either way.
+- The second comparison of the read's number, after the answer, is reached when a file is chosen in a dialog that was
+  open while the question came up. A test does that.
+
+**Tried in the running desktop**, with the save's request held back: a new note was saved, left with "Don't Save", another
+file was opened and typed into. After the save ended the window still showed that file with its text, and the new note was
+on the disk. Diff was not walked there; its cases are in `DiffTool.test.tsx`.
+
+The full check and the end-to-end tests run once, after brief 229. Deploy step: `all`, the owner's.

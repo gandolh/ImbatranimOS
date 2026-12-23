@@ -228,6 +228,44 @@ describe("the first save of a new note", () => {
   });
 });
 
+describe("a new note that is left during its first save", () => {
+  it("does not bring the window back from the file opened since", async () => {
+    pickSave = vi.fn(async () => ({ root: "home", path: "Documents/new.txt" }));
+    const answer = { data: { path: "Documents/new.txt", version: "v-first" }, status: 200, headers: {} };
+    let written!: () => void;
+    put.mockReturnValueOnce(new Promise((resolve) => (written = () => resolve(answer))));
+    useNotepadStore.getState().setEditor("w1", { root: "home", path: "untitled.txt", isNew: true });
+    const system = makeSystem();
+    function Window() {
+      const doc = useNotepadStore((s) => s.editorMap.w1);
+      const clear = useNotepadStore((s) => s.clearEditor);
+      return doc ? <NoteEditor windowId="w1" doc={doc} onBack={() => clear("w1")} /> : null;
+    }
+    await act(async () => {
+      root.render(
+        <QueryClientProvider client={queryClient}>
+          <SystemProvider system={system}>
+            <Window />
+          </SystemProvider>
+        </QueryClientProvider>,
+      );
+    });
+    await settle();
+    type("one");
+    await click("Save");
+    await act(async () => container.querySelector<HTMLButtonElement>('[title="Close this file"]')!.click());
+    await settle();
+    await click("Don't Save");
+    await act(async () => useNotepadStore.getState().setEditor("w1", { root: "home", path: "notes.txt" }));
+    await settle();
+    type("typed in the other");
+    await act(async () => written());
+    await settle();
+    expect(useNotepadStore.getState().editorMap.w1.path).toBe("notes.txt");
+    expect(textarea().value).toBe("typed in the other");
+  });
+});
+
 describe("the arrow that closes the file", () => {
   const onBack = vi.fn();
   const asking = () =>

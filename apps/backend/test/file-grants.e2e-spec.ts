@@ -3,7 +3,7 @@ process.env.DB_PATH = ":memory:";
 import { type INestApplication, ValidationPipe } from "@nestjs/common";
 import { Test, type TestingModule } from "@nestjs/testing";
 import { randomBytes, randomUUID } from "crypto";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readlinkSync, rmSync, symlinkSync, writeFileSync } from "fs";
 import type { Server } from "http";
 import { tmpdir } from "os";
 import { join } from "path";
@@ -131,6 +131,19 @@ describe("Files by grant (e2e)", () => {
     }
     await as(null).read("Documents/plan.txt").expect(200);
     await as(null).list("Documents").expect(200);
+  });
+
+  it("an app given a link saves the file behind it, again and again, and the link stays", async () => {
+    symlinkSync("sub/deep.txt", join(home, "Documents/link.txt"));
+    const hollow = await open("hollow");
+    await give(hollow, "Documents/link.txt").expect(204);
+    await as(hollow).write("Documents/link.txt", "first").expect(200);
+    expect(readFileSync(join(home, "Documents/sub/deep.txt"), "utf8")).toBe("first");
+    await as(hollow).write("Documents/link.txt", "second").expect(200);
+    await as(hollow).upload("Documents/link.txt", "third").expect(201);
+    expect(readFileSync(join(home, "Documents/sub/deep.txt"), "utf8")).toBe("third");
+    expect(readlinkSync(join(home, "Documents/link.txt"))).toBe("sub/deep.txt");
+    await as(hollow).write("Documents/other.txt", "no").expect(403);
   });
 
   it("a built-in reaches only what it is given: an opened file, a pick, its folder if it declares it", async () => {

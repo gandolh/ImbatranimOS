@@ -65,3 +65,34 @@ All settled. None is open.
   (`file-grants.e2e-spec.ts:448`) and the specs in `files.service.write.spec.ts` pass unchanged.
 - An archive made onto a link answers 400, and the link and its target are as before.
 - `npm run check` and the backend's `test:e2e` exit 0. Deploy step: `server`, the owner's.
+
+## Outcome (2026-12-23)
+
+A save through a link writes the file behind it, and the link stays a link. It holds for the user and for an app that was
+given the link, on the first save and on every one after it.
+
+| At the chosen name | A save or an upload | An archive |
+|---|---|---|
+| A link to a file | The file behind the link, in its own folder; the link stays | 400, the name is a link |
+| A link to a link to a file | The file at the end; both links stay | 400, the name is a link |
+| A link to a folder | 400, "Path is a directory" | 400, the name is a link |
+| A link to nothing, wherever it points | The link is replaced by the file | 400, the name is a link |
+| A link out of the home | 400, nothing is written | 400, nothing is written |
+| A name in a linked folder | Made in the folder behind the link | Made in the folder behind the link |
+
+- **Where a save waits.** Its temporary file lies beside the file that is written, never beside the link. A save that
+  fails half-way leaves none in either folder, and the file keeps its old text.
+- **The second look.** Before the rename, the real place of the folder is compared with the one that was checked. A folder
+  swapped for a link meanwhile answers 400, "The folder changed while writing".
+- **The answer** names the link, and its version is the file's, so the next save is let through. The file keeps its
+  permissions.
+- **Not reproduced:** a save through a linked folder. It landed in the right place before this brief too. Its spec stays,
+  as one of those for what must not change.
+- **An app that may only add files** keeps its own way, and it still refuses a linked folder.
+
+**Checks:** 21 specs were seen to fail first. Each new rule was then broken once, and a spec failed each time. In the
+running desktop, a text in Notepad, a script in the Code Editor and a picture in Paint were each opened through a link and
+saved twice: three links stayed, and the three files had both changes. The full gate and the whole e2e suite run once, at
+the end of [brief 236](../todo/236-files-says-what-is-wrong-with-a-name-or-a-place.md), over both.
+
+**Owner step:** from the vps-deploy checkout, `node cli.ts imbatranim-os all`.

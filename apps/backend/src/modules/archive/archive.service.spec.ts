@@ -67,6 +67,49 @@ describe("ArchiveService (zip-slip jail + resource caps)", () => {
     expect(await fs.readFile(join(jail, "restored/data/y.txt"), "utf-8")).toBe("yankee");
   });
 
+  describe.each(["zip", "targz"] as const)("a %s made onto a link", (format) => {
+    it.each([
+      ["to a file", "theirs.txt"],
+      ["to a folder", "src"],
+      ["to a link", "l"],
+      ["to nothing", "gone.zip"],
+      ["to nothing, outside the home", null],
+    ])("%s is refused, and the link and what is behind it stay", async (_what, inside) => {
+      const target = inside ?? join(outside, "gone.zip");
+      await fs.mkdir(join(jail, "src"));
+      await fs.writeFile(join(jail, "src/a.txt"), "alpha");
+      await fs.writeFile(join(jail, "theirs.txt"), "theirs");
+      await fs.symlink("theirs.txt", join(jail, "l"));
+      await fs.symlink(target, join(jail, "x.zip"));
+
+      await expect(service.compress("home", ["src"], "x.zip", format)).rejects.toMatchObject({
+        status: 400,
+        message: '"x.zip" is a link. Choose another name for the archive.',
+      });
+
+      expect(await fs.readlink(join(jail, "x.zip"))).toBe(target);
+      expect(await fs.readlink(join(jail, "l"))).toBe("theirs.txt");
+      expect(await fs.readFile(join(jail, "theirs.txt"), "utf-8")).toBe("theirs");
+      expect((await fs.readdir(jail)).sort()).toEqual(["l", "src", "theirs.txt", "x.zip"]);
+      expect(await fs.readdir(join(jail, "src"))).toEqual(["a.txt"]);
+      expect(await fs.readdir(outside)).toEqual([]);
+    });
+
+    it("to a file outside the home is refused as a way out, and one in a linked folder is made there", async () => {
+      await fs.writeFile(join(outside, "theirs.zip"), "theirs");
+      await fs.symlink(join(outside, "theirs.zip"), join(jail, "x.zip"));
+      await fs.writeFile(join(jail, "a.txt"), "alpha");
+      await expect(service.compress("home", ["a.txt"], "x.zip", format)).rejects.toThrow("Path traversal detected");
+      expect(await fs.readFile(join(outside, "theirs.zip"), "utf-8")).toBe("theirs");
+
+      await fs.mkdir(join(jail, "real"));
+      await fs.symlink("real", join(jail, "linked"));
+      await service.compress("home", ["a.txt"], "linked/x.zip", format);
+      expect(await fs.readdir(join(jail, "real"))).toEqual(["x.zip"]);
+      expect(await fs.readlink(join(jail, "linked"))).toBe("real");
+    });
+  });
+
   // A leading dash reads as an option, and GNU tar reads a backslash in a name as an escape.
   it("puts names tar could read as something else into a tar.gz, and gives them back", async () => {
     const names = ["-notes.txt", "--checkpoint=1", "a\\nb"];

@@ -1126,7 +1126,7 @@ export class ArchiveService {
   }
 
   /**
-   * Create an archive.
+   * Create an archive. It is never made onto a link, whose target it would land in.
    *
    * `ArchiveFormat` is `'zip' | 'targz'` and the DTO pins it with `@IsIn`, so
    * `.tar.xz` cannot be requested — which is correct rather than an oversight:
@@ -1141,6 +1141,9 @@ export class ArchiveService {
   async compress(root: string, paths: string[], dest: string, format: ArchiveFormat): Promise<CompressResult> {
     const { rootDir } = await this.files.resolveSafe(root, "");
     const { abs: destAbs } = await this.files.resolveSafe(root, dest);
+    if ((await fs.lstat(destAbs).catch(() => null))?.isSymbolicLink()) {
+      throw new BadRequestException(`"${basename(destAbs)}" is a link. Choose another name for the archive.`);
+    }
 
     const sources: { abs: string; rel: string }[] = [];
     for (const p of paths) {

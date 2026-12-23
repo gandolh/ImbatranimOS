@@ -727,15 +727,11 @@ export class FilesService {
     who: AppIdentity | null = null,
   ): Promise<FileEntry> {
     const located = await this.resolveSafe(root, virtualPath);
-    const { rootDir, abs } = located;
+    const { rootDir, abs, key } = located;
     const { record, exclusive } = await this.checkWrite(who, located, root, virtualPath);
-    await this.assertVersion(abs, expected);
-    await withDiskSpaceCheck(() => fs.mkdir(dirname(abs), { recursive: true }));
-    await this.writeAtomically(
-      abs,
-      (staged) => fs.writeFile(staged, content, "utf-8"),
-      exclusive ? located : undefined,
-    );
+    await this.assertVersion(key, expected);
+    await withDiskSpaceCheck(() => fs.mkdir(dirname(key), { recursive: true }));
+    await this.writeAtomically(located, (staged) => fs.writeFile(staged, content, "utf-8"), exclusive);
     record();
     return this.toEntry(rootDir, abs);
   }
@@ -763,14 +759,14 @@ export class FilesService {
   ): Promise<FileEntry> {
     try {
       const located = await this.resolveSafe(root, virtualPath);
-      const { rootDir, abs } = located;
+      const { rootDir, abs, key } = located;
       const { record, exclusive } = await this.checkWrite(who, located, root, virtualPath);
-      await this.assertVersion(abs, expected);
+      await this.assertVersion(key, expected);
       await withDiskSpaceCheck(async () => {
-        await fs.mkdir(dirname(abs), { recursive: true });
+        await fs.mkdir(dirname(key), { recursive: true });
       });
 
-      await this.writeAtomically(abs, (staged) => fs.copyFile(tmpPath, staged), exclusive ? located : undefined);
+      await this.writeAtomically(located, (staged) => fs.copyFile(tmpPath, staged), exclusive);
       record();
       return this.toEntry(rootDir, abs);
     } finally {
@@ -799,9 +795,11 @@ export class FilesService {
   }
 
   /**
-   * Write `abs` by staging beside it and renaming over it.
+   * Write the file at `located` by staging beside it and renaming over it, both at
+   * its `key`: a save through a link writes the file behind the link, and the link
+   * stays. A link whose target is gone has no file behind it, so it is replaced.
    *
-   * Writing straight onto `abs` (`fs.writeFile`, `copyFile`) TRUNCATES it before
+   * Writing straight onto the file (`fs.writeFile`, `copyFile`) TRUNCATES it before
    * writing, so a failure part-way through — a full disk, an OOM kill, a
    * container restart — left the user's file truncated and the original bytes
    * gone. Both save paths come through here: `writeFile` (`PUT /files/content`:
@@ -816,26 +814,31 @@ export class FilesService {
    * back to a copy. The cost: a save needs write permission on the directory,
    * not just the file.
    *
-   * `exclusive` (the located path it was checked as) places the staged file
-   * only if nothing is at `abs` by then: see {@link placeNew}.
+   * The folder must still be the one the path was checked as when the file is
+   * renamed: one swapped for a link meanwhile is refused.
+   *
+   * `exclusive` places the staged file only if nothing is there by then, and at the
+   * path as it was named: see {@link placeNew}.
    */
   private async writeAtomically(
-    abs: string,
+    located: Located,
     write: (stagedPath: string) => Promise<void>,
-    exclusive?: Located,
+    exclusive: boolean,
   ): Promise<void> {
-    const staged = stagedBeside(abs);
     if (exclusive) {
-      await this.placeNew(exclusive, (to) => write(to), staged);
+      await this.placeNew(located, write);
       return;
     }
+    const { rootDir, key } = located;
+    const staged = stagedBeside(key);
     try {
       await withDiskSpaceCheck(() => write(staged));
-      const previous = await fs.stat(abs).catch(() => null);
+      const previous = await fs.stat(key).catch(() => null);
       if (previous) {
         await fs.chmod(staged, previous.mode).catch(() => undefined);
       }
-      await withDiskSpaceCheck(() => fs.rename(staged, abs));
+      await this.parentAsChecked({ rootDir, abs: key, key });
+      await withDiskSpaceCheck(() => fs.rename(staged, key));
     } catch (err) {
       await fs.rm(staged, { force: true });
       throw err;

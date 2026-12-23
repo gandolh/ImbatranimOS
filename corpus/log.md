@@ -7351,3 +7351,10 @@ unsaved changes. A failed re-read no longer swaps the editor for an error screen
 
 The desktop note and the window share one draft, a failed save is tried again, and unsaved text leaves with the page.
 Outcome in [the brief](briefs/done/196-a-sticky-note-keeps-what-you-type.md). Ready for deploy.
+
+## [2026-12-23] sticky notes | a note over the limit is not sent
+
+A note longer than the server's 10,000 characters was sent again every 15 seconds and never saved. The editors now say
+"Too long to save (10,000 characters at most)" and send nothing until the text is short enough. Nothing is cut off. An
+answer that refuses the text (400, 413) is not tried again until the text changes. A repair after brief 196, with no
+brief of its own. Ready for deploy.

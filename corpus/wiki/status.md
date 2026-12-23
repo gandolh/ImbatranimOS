@@ -44,7 +44,7 @@ restarted at 01 on 2026-11-02 (see [log.md](../log.md), "Briefs reset").
   itself gives a window it raises the keyboard, whoever called it.
 - **Add-ons and the seam** (2026-08-06). Each app gets an injected `system`
   handle and imports nothing from core; per-window error boundaries; an
-  ephemeral session with durable dotfiles ([os-layering.md](os-layering.md)). Unsaved text in an editor asks before a reload or Back ([brief 198](../briefs/done/198-unsaved-text-is-never-dropped-without-a-question.md), 2026-12-23, ready for deploy), and a sticky note keeps what you type ([brief 196](../briefs/done/196-a-sticky-note-keeps-what-you-type.md)).
+  ephemeral session with durable dotfiles ([os-layering.md](os-layering.md)). Unsaved text in an editor asks before a reload or Back ([brief 198](../briefs/done/198-unsaved-text-is-never-dropped-without-a-question.md), 2026-12-23, ready for deploy), and a sticky note keeps what you type ([brief 196](../briefs/done/196-a-sticky-note-keeps-what-you-type.md)); over 10,000 characters it says so and waits.
 - **The Marketplace** (2026-10-06 to 2026-10-27). The in-repo catalog installs
   apps from other repos at pinned commits; any public GitHub repo with an
   `imbatranim.json` installs natively once verified or trusted (2026-11-09),

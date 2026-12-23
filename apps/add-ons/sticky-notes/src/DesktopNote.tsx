@@ -17,7 +17,7 @@ type DesktopNoteProps = {
 export function DesktopNote({ note, bounds, onPatch, onDelete }: DesktopNoteProps) {
   const [preview, setPreview] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
   const [paletteOpen, setPaletteOpen] = useState(false);
-  const { text, setText, failed } = useNoteText(note.id);
+  const { text, setText, unsaved } = useNoteText(note.id);
 
   const clamp = useCallback(
     (x: number, y: number, w: number, h: number) => clampNote({ x, y, w, h }, bounds),
@@ -139,7 +139,7 @@ export function DesktopNote({ note, bounds, onPatch, onDelete }: DesktopNoteProp
         className="font-content text-on-surface placeholder:text-on-surface-variant focus-visible:ring-primary text-control min-h-0 flex-1 resize-none bg-transparent p-1.5 outline-none focus-visible:ring-2 focus-visible:ring-inset"
       />
 
-      {failed && <span className="font-ui text-on-surface-variant text-label shrink-0 px-1.5">Not saved yet</span>}
+      {unsaved && <span className="font-ui text-on-surface-variant text-label shrink-0 px-1.5">{unsaved}</span>}
 
       <div
         {...resize.handlers}

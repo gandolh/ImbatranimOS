@@ -16,6 +16,18 @@ import type { StickyNote } from "./types";
 
 const SAVE_DEBOUNCE_MS = 800;
 const RETRY_DELAYS_MS = [2000, 4000, 8000, 15000];
+/** The server's limit on the content of a note. */
+const MAX_CONTENT = 10_000;
+/** Answers that say no to this text, however often it is sent. */
+const REFUSED = [400, 413];
+
+/** Counted as the server counts: a surrogate pair or a character with a variation selector is one. */
+function overLimit(text: string): boolean {
+  if (text.length <= MAX_CONTENT) return false;
+  const pairs = text.match(/[\uD800-\uDBFF][\uDC00-\uDFFF]/g)?.length ?? 0;
+  const selectors = text.match(/[^\uFE0F\uFE0E][\uFE0F\uFE0E]/g)?.length ?? 0;
+  return text.length - pairs - selectors > MAX_CONTENT;
+}
 
 type Draft = {
   text: string;
@@ -25,6 +37,8 @@ type Draft = {
   /** The text a `keepalive` request is carrying, if one is under way. */
   leaving: string | null;
   failures: number;
+  /** The text the server refused: it isn't sent again. */
+  refused: string | null;
   /** The note is being deleted: nothing is sent until that is known. */
   held: boolean;
 };
@@ -54,6 +68,9 @@ function wait(id: number, draft: Draft, ms: number): void {
   }, ms);
 }
 
+/** Sending it would only be refused. */
+const unsendable = (draft: Draft) => draft.text === draft.refused || overLimit(draft.text);
+
 /** The server has `sent`: the list takes it over, and the draft goes if nothing was typed since. */
 async function saved(id: number, draft: Draft, sent: string): Promise<void> {
   draft.failures = 0;
@@ -73,7 +90,7 @@ async function saved(id: number, draft: Draft, sent: string): Promise<void> {
 async function save(id: number): Promise<void> {
   const draft = drafts.get(id);
   const system = sender();
-  if (!draft || !system || draft.held || draft.saving || draft.leaving !== null) return;
+  if (!draft || !system || draft.held || draft.saving || draft.leaving !== null || unsendable(draft)) return;
   stopTimer(draft);
   const sent = draft.text;
   draft.saving = true;
@@ -89,9 +106,13 @@ async function save(id: number): Promise<void> {
     draft.failures += 1;
     if (draft.failures === 1) reportFailure(system, "save that note");
     // A note that no longer exists keeps its text on screen and is not tried again.
-    const gone = (err as { response?: { status?: number } }).response?.status === 404;
-    if (!gone && !draft.held && draft.timer === null) {
-      wait(id, draft, RETRY_DELAYS_MS[Math.min(draft.failures, RETRY_DELAYS_MS.length) - 1]);
+    const status = (err as { response?: { status?: number } }).response?.status ?? 0;
+    if (REFUSED.includes(status)) draft.refused = sent;
+    if (status !== 404 && !draft.held && draft.timer === null) {
+      // Typed since the refused one was sent, and its pause is already over.
+      if (draft.refused === sent && draft.text !== sent) void save(id);
+      else if (draft.refused !== sent)
+        wait(id, draft, RETRY_DELAYS_MS[Math.min(draft.failures, RETRY_DELAYS_MS.length) - 1]);
     }
     emit();
   }
@@ -108,7 +129,7 @@ function sendBeforeLeaving(): void {
   const base = (import.meta.env.VITE_API_URL as string | undefined) ?? "/api";
   for (const [id, draft] of drafts) {
     const sent = draft.text;
-    if (draft.leaving === sent) continue;
+    if (draft.leaving === sent || unsendable(draft)) continue;
     draft.leaving = sent;
     const done = () => {
       if (draft.leaving === sent) draft.leaving = null;
@@ -125,6 +146,7 @@ function sendBeforeLeaving(): void {
         // With an ordinary save also under way, the order they land in is unknown:
         // that save sends the latest text again when it answers.
         if (res.ok && !draft.saving && drafts.get(id) === draft) await saved(id, draft, sent);
+        if (REFUSED.includes(res.status)) draft.refused = sent;
         if (drafts.get(id) === draft && draft.timer === null) void save(id);
       },
       () => {
@@ -148,10 +170,11 @@ function type(id: number, text: string): void {
   watchPage();
   let draft = drafts.get(id);
   if (!draft) {
-    draft = { text, timer: null, saving: false, leaving: null, failures: 0, held: false };
+    draft = { text, timer: null, saving: false, leaving: null, failures: 0, refused: null, held: false };
     drafts.set(id, draft);
   }
   draft.text = text;
+  draft.refused = null;
   wait(id, draft, SAVE_DEBOUNCE_MS);
   emit();
 }
@@ -208,6 +231,8 @@ export function useNoteText(noteId: number, onSaved?: () => void) {
   const system = useSystem();
   const text = useSyncExternalStore(subscribe, () => drafts.get(noteId)?.text ?? listed(noteId));
   const failed = useSyncExternalStore(subscribe, () => (drafts.get(noteId)?.failures ?? 0) > 0);
+  const tooLong = useSyncExternalStore(subscribe, () => overLimit(drafts.get(noteId)?.text ?? ""));
+  const unsaved = tooLong ? "Too long to save (10,000 characters at most)" : failed ? "Not saved yet" : null;
 
   const onSavedRef = useRef(onSaved);
   useEffect(() => {
@@ -231,5 +256,5 @@ export function useNoteText(noteId: number, onSaved?: () => void) {
   }, [system, noteId]);
 
   const setText = useCallback((value: string) => type(noteId, value), [noteId]);
-  return { text, setText, failed };
+  return { text, setText, unsaved };
 }

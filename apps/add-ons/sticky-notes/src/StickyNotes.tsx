@@ -24,7 +24,7 @@ function NoteEditor({ noteId, windowId }: { noteId: number; windowId: string }) 
   const [savedAt, setSavedAt] = useState<number | null>(null);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const flashTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const { text, setText, failed } = useNoteText(noteId, () => {
+  const { text, setText, unsaved } = useNoteText(noteId, () => {
     setSavedAt(Date.now());
     if (flashTimer.current) clearTimeout(flashTimer.current);
     flashTimer.current = setTimeout(() => setSavedAt(null), SAVED_FLASH_MS);
@@ -36,7 +36,7 @@ function NoteEditor({ noteId, windowId }: { noteId: number; windowId: string }) 
     [],
   );
 
-  const showSaved = failed || savedAt !== null;
+  const showSaved = unsaved !== null || savedAt !== null;
 
   return (
     <div className="bg-surface-container-lowest flex h-full flex-col">
@@ -52,7 +52,7 @@ function NoteEditor({ noteId, windowId }: { noteId: number; windowId: string }) 
               showSaved ? "opacity-100" : "opacity-0",
             )}
           >
-            {failed ? "Not saved yet" : "Saved"}
+            {unsaved ?? "Saved"}
           </span>
           <Toggle
             aria-label="Change colour"

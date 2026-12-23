@@ -451,3 +451,75 @@ describe("other changes to a note with unsaved text", () => {
     expect(queryClient.getQueryData<StickyNote[]>(["sticky-notes"])![0].color).toBeNull();
   });
 });
+
+describe("a note over the server's limit of 10,000 characters", () => {
+  const TOO_LONG = "Too long to save (10,000 characters at most)";
+  const full = "x".repeat(10_000);
+
+  it("is not sent, says why under both editors, keeps everything, and saves once short enough", async () => {
+    await show({ desktop: true, window: true });
+    type("win", `${full}y`);
+    await pass(800 + 60_000);
+    expect(sent).toHaveLength(0);
+    expect(box("win").value).toHaveLength(10_001);
+    expect(says("win", TOO_LONG)).toBe(true);
+    expect(says("desk", TOO_LONG)).toBe(true);
+    expect(says("win", "Not saved yet")).toBe(false);
+    await hidePage();
+    expect(left()).toHaveLength(0);
+    type("win", full);
+    await pass(800);
+    expect(stored!.content).toBe(full);
+    expect(says("win", TOO_LONG)).toBe(false);
+    expect(says("desk", TOO_LONG)).toBe(false);
+  });
+
+  it("counts a character outside the basic plane once, as the server does", async () => {
+    await show({ desktop: false, window: true });
+    const text = "\u{1F600}".repeat(10_000);
+    type("win", text);
+    await pass(800);
+    expect(stored!.content).toBe(text);
+  });
+});
+
+describe("text the server refuses", () => {
+  for (const status of [400, 413]) {
+    it(`is not tried again after a ${status} until it changes`, async () => {
+      next.push(fails(status));
+      await show({ desktop: false, window: true });
+      type("win", "refused");
+      await pass(800 + 60_000);
+      expect(sent).toHaveLength(1);
+      expect(box("win").value).toBe("refused");
+      expect(says("win", "Not saved yet")).toBe(true);
+      await hidePage();
+      expect(left()).toHaveLength(0);
+      type("win", "accepted");
+      await pass(800);
+      expect(stored!.content).toBe("accepted");
+    });
+  }
+
+  it("sends what was typed while the refused save was under way", async () => {
+    const answer = held();
+    await show({ desktop: false, window: true });
+    type("win", "refused");
+    await pass(800);
+    type("win", "newer");
+    await pass(800);
+    await act(async () => answer(failed(400)));
+    await pass(10);
+    expect(stored!.content).toBe("newer");
+  });
+
+  it("is not sent again after the keepalive request is refused", async () => {
+    leaving.mockResolvedValue({ ok: false, status: 400 });
+    await show({ desktop: false, window: true });
+    type("win", "leaving");
+    await hidePage();
+    await pass(60_000);
+    expect(left()).toHaveLength(1);
+    expect(sent).toHaveLength(0);
+  });
+});

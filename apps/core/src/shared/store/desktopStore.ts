@@ -43,11 +43,32 @@ export function launcherFileName(appId: string): string {
   return `${appId.replace(/[:/]/g, "-")}${LAUNCHER_SUFFIX}`;
 }
 
+/**
+ * The fields of a saved value that can be used, each checked on its own: a damaged one is left out,
+ * and so is an icon whose place isn't two numbers. The desktop draws from these without a check.
+ */
+function readDesktop(saved: unknown): Partial<PersistedDesktop> {
+  const state = (saved ?? {}) as Record<keyof PersistedDesktop, unknown>;
+  const good: Partial<PersistedDesktop> = {};
+  if (typeof state.iconPositions === "object" && state.iconPositions !== null) {
+    good.iconPositions = {};
+    for (const [key, value] of Object.entries(state.iconPositions)) {
+      const { x, y, pinned } = (value ?? {}) as Record<keyof IconPosition, unknown>;
+      if (typeof x === "number" && typeof y === "number") good.iconPositions[key] = { x, y, pinned: pinned === true };
+    }
+  }
+  if (typeof state.seeded === "boolean") good.seeded = state.seeded;
+  if (Array.isArray(state.launched)) {
+    good.launched = state.launched.filter((id: unknown): id is string => typeof id === "string");
+  }
+  return good;
+}
+
 export function migrateDesktopStore(persisted: unknown, version: number): PersistedDesktop {
-  const state = (persisted ?? {}) as Partial<PersistedDesktop>;
+  const state = readDesktop(persisted);
   const iconPositions: Record<string, IconPosition> = {};
   for (const [key, pos] of Object.entries(state.iconPositions ?? {})) {
-    const pinned = version < 1 ? false : pos.pinned === true;
+    const pinned = version >= 1 && pos.pinned === true;
     const name = version < 2 && !key.endsWith(LAUNCHER_SUFFIX) ? launcherFileName(key) : key;
     if (iconPositions[name]?.pinned && !pinned) continue;
     iconPositions[name] = { x: pos.x, y: pos.y, pinned };
@@ -55,7 +76,7 @@ export function migrateDesktopStore(persisted: unknown, version: number): Persis
   return {
     iconPositions,
     seeded: version >= 2 && state.seeded === true,
-    launched: version >= 2 && Array.isArray(state.launched) ? state.launched : [],
+    launched: (version >= 2 && state.launched) || [],
   };
 }
 
@@ -134,13 +155,7 @@ export const useDesktopStore = create<DesktopStore>()(
       name: "desktop-storage",
       storage: createJSONStorage(() => desktopStorage),
       version: 2,
-      // A damaged saved value leaves the store as it is.
-      merge: (saved, current) => {
-        const positions = (saved as Partial<PersistedDesktop> | undefined)?.iconPositions;
-        return typeof positions === "object" && positions !== null
-          ? { ...current, ...(saved as Partial<PersistedDesktop>) }
-          : current;
-      },
+      merge: (saved, current) => ({ ...current, ...readDesktop(saved) }),
       partialize: (state): PersistedDesktop => ({
         iconPositions: state.iconPositions,
         seeded: state.seeded,

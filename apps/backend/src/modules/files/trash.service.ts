@@ -2,7 +2,7 @@ import { BadRequestException, ConflictException, Injectable, NotFoundException, 
 import { basename, dirname, join, relative, sep } from "path";
 import { lstatSync, readFileSync } from "fs";
 import * as fs from "fs/promises";
-import { FilesService } from "./files.service";
+import { FilesService, NO_HARD_LINKS } from "./files.service";
 import { numberedName } from "./numbered-name";
 import { LogService } from "../logs/log.service";
 
@@ -86,9 +86,14 @@ function readInfo(infoDir: string, id: string): string | null {
   }
 }
 
+/** Records that name no entry: "", "." and ".." are folders of the Trash itself. */
+const NO_ENTRY: ReadonlySet<string> = new Set([".trashinfo", "..trashinfo", "...trashinfo"]);
+
+const codeOf = (err: unknown): string | undefined => (err as NodeJS.ErrnoException).code;
+
 @Injectable()
 export class TrashService {
-  /** Names a delete, a removal or the emptying is working on. */
+  /** Names a delete, a restore, a removal or the emptying is working on. */
   private readonly busy = new Set<string>();
 
   constructor(
@@ -107,9 +112,8 @@ export class TrashService {
   /**
    * Reject an id that is anything other than a bare filename.
    *
-   * The id comes from the client and is used to build a path inside the trash
-   * directories, so `..`, a separator, or a NUL would otherwise be a way out.
-   * `resolveSafe` is applied on top of this; both layers are deliberate.
+   * The id comes from the client and is joined to the trash directories as it
+   * is, so `..`, a separator, or a NUL would otherwise be a way out.
    */
   private assertPlainId(id: string): void {
     if (
@@ -142,7 +146,10 @@ export class TrashService {
         await fs.writeFile(infoPath, info, { encoding: "utf8", flag: "wx" });
       } catch (err) {
         this.busy.delete(id);
-        if ((err as NodeJS.ErrnoException).code === "EEXIST") continue;
+        if (codeOf(err) === "EEXIST") continue;
+        if (codeOf(err) === "ENAMETOOLONG") {
+          throw new BadRequestException("The name is too long for the Trash. Rename it to something shorter first");
+        }
         throw err;
       }
       if (!(await exists(join(filesDir, id)))) return id;
@@ -219,11 +226,27 @@ export class TrashService {
     return out.sort((a, b) => b.deletedAt.localeCompare(a.deletedAt));
   }
 
+  /**
+   * Take an entry for `work`, so that no other call moves or deletes it, or removes its
+   * record, meanwhile. One that is taken already is on its way out.
+   */
+  private async withEntry<T>(id: string, work: () => Promise<T>): Promise<T> {
+    if (this.busy.has(id)) throw new NotFoundException("No such trash entry");
+    this.busy.add(id);
+    try {
+      return await work();
+    } finally {
+      this.busy.delete(id);
+    }
+  }
+
   async restore(id: string): Promise<{ path: string }> {
     this.assertPlainId(id);
     const { filesDir, infoDir } = await trashDirs(this.files);
+    return this.withEntry(id, () => this.bringBack(id, filesDir, infoDir));
+  }
 
-    const infoPath = join(infoDir, `${id}.trashinfo`);
+  private async bringBack(id: string, filesDir: string, infoDir: string): Promise<{ path: string }> {
     const raw = readInfo(infoDir, id);
     if (raw === null) throw new NotFoundException("No such trash entry");
     const pathLine = /^Path=(.*)$/m.exec(raw)?.[1] ?? "";
@@ -241,56 +264,66 @@ export class TrashService {
     }
 
     const source = join(filesDir, id);
-    try {
-      await fs.lstat(source);
-    } catch {
-      throw new NotFoundException("No such trash entry");
-    }
+    const entry = await fs.lstat(source).catch(() => null);
+    if (!entry) throw new NotFoundException("No such trash entry");
 
-    await fs.mkdir(dirname(target), { recursive: true });
-    const isFolder = (await fs.lstat(source)).isDirectory();
-    const dest = await this.claimPlace(target, isFolder);
+    const made: string[] = [];
+    for (let dir = dirname(target); !(await exists(dir)); dir = dirname(dir)) made.push(dir);
+    let dest: string;
     try {
-      await fs.rename(source, dest);
+      await fs.mkdir(dirname(target), { recursive: true });
+      dest = await this.place(source, target, entry.isDirectory());
     } catch (err) {
-      // Only what is still the empty claim goes: `rmdir` leaves a folder with anything in it.
-      await (isFolder ? fs.rmdir(dest) : fs.unlink(dest)).catch(() => undefined);
-      if ((err as NodeJS.ErrnoException).code === "ENOENT") throw new NotFoundException("No such trash entry");
+      for (const dir of made) await fs.rmdir(dir).catch(() => undefined);
+      if (codeOf(err) === "ENAMETOOLONG") {
+        throw new BadRequestException("Can't restore it: its name would be too long");
+      }
+      if (!(await exists(source))) throw new NotFoundException("No such trash entry");
       throw err;
     }
-    await fs.rm(infoPath, { force: true });
+    await fs.rm(join(infoDir, `${id}.trashinfo`), { force: true });
     return { path: relative(rootDir, dest).split(sep).join("/") };
   }
 
   /**
-   * Take the first free name from `target` on, by making an empty file or folder
-   * there that the move then replaces: a second restore can't pick the same one.
+   * Put `source` at the first free name from `target` on, and return that place. A file is
+   * linked in, which fails over anything at the name, and then leaves the Trash. A folder,
+   * or a file where there are no hard links, first takes the name with an empty one that
+   * the move then replaces. Either way two restores can't pick the same name.
    */
-  private async claimPlace(target: string, isFolder: boolean): Promise<string> {
-    for (let n = 1; ; n++) {
-      const dest = join(dirname(target), numberedName(basename(target), n));
+  private async place(source: string, target: string, isFolder: boolean): Promise<string> {
+    let linking = !isFolder;
+    for (let n = 1; ;) {
+      const dest = join(dirname(target), numberedName(basename(target), n, isFolder));
       try {
-        await (isFolder ? fs.mkdir(dest) : fs.writeFile(dest, "", { flag: "wx" }));
+        if (linking) await fs.link(source, dest);
+        else await (isFolder ? fs.mkdir(dest) : fs.writeFile(dest, "", { flag: "wx" }));
+      } catch (err) {
+        if (codeOf(err) === "EEXIST") n++;
+        else if (linking && NO_HARD_LINKS.has(codeOf(err) ?? "")) linking = false;
+        else throw err;
+        continue;
+      }
+      try {
+        await (linking ? fs.unlink(source) : fs.rename(source, dest));
         return dest;
       } catch (err) {
-        if ((err as NodeJS.ErrnoException).code !== "EEXIST") throw err;
+        // Only what was put there goes: `rmdir` leaves a folder with anything in it.
+        await (isFolder ? fs.rmdir(dest) : fs.unlink(dest)).catch(() => undefined);
+        throw err;
       }
     }
   }
 
   async remove(id: string): Promise<void> {
     this.assertPlainId(id);
-    const { infoDir } = await trashDirs(this.files);
-    const original = this.originalPathOf(infoDir, id);
-    const { abs } = await this.files.resolveSafe("home", [TRASH_DIR.split(sep).join("/"), "files", id].join("/"));
-    if (this.busy.has(id)) throw new NotFoundException("No such trash entry");
-    this.busy.add(id);
-    try {
-      await fs.rm(abs, { recursive: true, force: true });
+    const { filesDir, infoDir } = await trashDirs(this.files);
+    const original = await this.withEntry(id, async () => {
+      const path = this.originalPathOf(infoDir, id);
+      await fs.rm(join(filesDir, id), { recursive: true, force: true });
       await fs.rm(join(infoDir, `${id}.trashinfo`), { force: true });
-    } finally {
-      this.busy.delete(id);
-    }
+      return path;
+    });
     this.logs?.record("warn", "files.deleted", "A trashed item was deleted for good", {
       originalPath: original ?? `(unknown, trash id ${id})`,
     });
@@ -300,22 +333,26 @@ export class TrashService {
     const { filesDir, infoDir } = await trashDirs(this.files);
     const names = await fs.readdir(filesDir).catch(() => [] as string[]);
     const infos = await fs.readdir(infoDir).catch(() => [] as string[]);
+    const listed = new Set(names);
     // A record without a file is left over, unless a delete has not moved its file yet.
-    const records = infos.filter((info) => info.endsWith(".trashinfo"));
+    const records = infos.filter((info) => info.endsWith(".trashinfo") && !NO_ENTRY.has(info));
     const ids = new Set([...names, ...records.map((info) => info.slice(0, -".trashinfo".length))]);
     let removed = 0;
     for (const id of ids) {
       if (this.busy.has(id)) continue;
       this.busy.add(id);
       try {
-        if (await exists(join(filesDir, id))) removed++;
+        const there = await exists(join(filesDir, id));
+        // Its delete ended after the folder was read, so it is newer than this emptying.
+        if (there && !listed.has(id)) continue;
+        if (there) removed++;
         await fs.rm(join(filesDir, id), { recursive: true, force: true });
         await fs.rm(join(infoDir, `${id}.trashinfo`), { force: true });
       } finally {
         this.busy.delete(id);
       }
     }
-    for (const stray of infos.filter((info) => !info.endsWith(".trashinfo"))) {
+    for (const stray of infos.filter((info) => !info.endsWith(".trashinfo") || NO_ENTRY.has(info))) {
       await fs.rm(join(infoDir, stray), { recursive: true, force: true });
     }
     this.logs?.record("warn", "files.trash.emptied", "The Trash was emptied", {

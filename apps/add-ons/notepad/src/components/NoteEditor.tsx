@@ -153,6 +153,8 @@ export function NoteEditor({ windowId, doc, onBack }: { windowId: string; doc: O
         });
         setSavedContent(snapshot);
         setSavedVersion(written.version);
+        // The box holds this file already, with what was typed during the save.
+        setLoadedKey(`${placed.root}:${placed.path}`);
         useNotepadStore.getState().setEditor(windowId, placed);
         return true;
       } catch (err) {

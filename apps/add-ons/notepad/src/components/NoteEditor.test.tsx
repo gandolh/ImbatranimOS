@@ -5,6 +5,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { FileConflictError, queryClient, SystemProvider, type SystemHandle } from "@imbatranim/ui";
 import { NoteEditor } from "./NoteEditor";
+import { useNotepadStore } from "../store/notepadStore";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 Element.prototype.getAnimations ??= () => [];
@@ -184,6 +185,46 @@ describe("a save over a file that changed on disk", () => {
     type("two");
     await click("Save");
     expect(put.mock.calls[1][1]).toMatchObject({ content: "two", expected: "saved-one" });
+  });
+});
+
+describe("the first save of a new note", () => {
+  it("keeps what is typed while it is under way, as unsaved text of the file it made", async () => {
+    pickSave = vi.fn(async () => ({ root: "home", path: "Documents/new.txt" }));
+    const answer = { data: { path: "Documents/new.txt", version: "v-first" }, status: 200, headers: {} };
+    let written!: () => void;
+    put.mockReturnValueOnce(new Promise((resolve) => (written = () => resolve(answer))));
+    readFails = true;
+    useNotepadStore.getState().setEditor("w1", { root: "home", path: "untitled.txt", isNew: true });
+    const system = makeSystem();
+    function Opened() {
+      return <NoteEditor windowId="w1" doc={useNotepadStore((s) => s.editorMap.w1)} onBack={() => {}} />;
+    }
+    await act(async () => {
+      root.render(
+        <QueryClientProvider client={queryClient}>
+          <SystemProvider system={system}>
+            <Opened />
+          </SystemProvider>
+        </QueryClientProvider>,
+      );
+    });
+    await settle();
+    type("one");
+    await click("Save");
+    type("one two");
+    readFails = false;
+    disk = { content: "one", version: "v-first" };
+    await act(async () => written());
+    await settle();
+    expect(textarea().value).toBe("one two");
+    expect(button("Save").disabled).toBe(false);
+    await click("Save");
+    expect(put.mock.calls[1][1]).toMatchObject({
+      path: "Documents/new.txt",
+      content: "one two",
+      expected: "v-first",
+    });
   });
 });
 

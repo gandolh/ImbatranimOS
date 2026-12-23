@@ -8,6 +8,7 @@ import {
   fileName,
   reportFileFailure,
   reportFileRefusal,
+  useConfirm,
   useFileDialog,
   useSaveHotkey,
   useSystem,
@@ -31,7 +32,7 @@ type Side = {
   /** False when the file's bytes are not UTF-8 text, and saving it would damage it. */
   utf8: boolean;
   label?: string;
-  /** Counts the files chosen, so that a new one is told from a save of the one shown. */
+  /** Counts the files chosen, so that the one shown is told from one chosen since. */
   load?: number;
 };
 
@@ -60,10 +61,12 @@ export function DiffTool({ windowId: _windowId }: { windowId: string }) {
   const [wordWrap, setWordWrap] = useState(false);
   const [dirty, setDirty] = useState(false);
   const editorRef = useRef<monaco.editor.IStandaloneDiffEditor | null>(null);
-  const savedTextRef = useRef("");
+  /** The text on disk of the right file shown, which `load` names. */
+  const savedRef = useRef<{ load?: number; text: string }>({ text: "" });
   const loadsRef = useRef(0);
 
   const { openFile } = useFileDialog();
+  const { confirm, confirmDialog } = useConfirm();
 
   const loadSide = useCallback(
     async (which: "left" | "right", root: string, path: string) => {
@@ -90,7 +93,7 @@ export function DiffTool({ windowId: _windowId }: { windowId: string }) {
         if (which === "left") setLeft(side);
         else {
           setRight(side);
-          savedTextRef.current = side.text;
+          savedRef.current = { load: side.load, text: side.text };
           setDirty(false);
         }
         system.fs.recordRecent(root, path);
@@ -130,11 +133,9 @@ export function DiffTool({ windowId: _windowId }: { windowId: string }) {
     const model = modified?.getModel();
     if (!right || !modified || !model) return;
     model.setValue(right.text);
-    savedTextRef.current = modified.getValue();
+    savedRef.current = { load: right.load, text: modified.getValue() };
     setDirty(false);
-    // A save changes the text of the same file and must keep the undo history.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [right?.load]);
+  }, [right]);
 
   useEffect(() => {
     return () => {
@@ -142,19 +143,31 @@ export function DiffTool({ windowId: _windowId }: { windowId: string }) {
     };
   }, []);
 
+  const readOnly = right?.utf8 === false;
+  // Monaco evens out mixed line breaks, which looks like a change to a side nobody can change.
+  const unsaved = dirty && !readOnly;
+  const rightName = right ? fileName(right.path) : "";
+
   const pick = useCallback(
     async (which: "left" | "right") => {
+      if (
+        which === "right" &&
+        unsaved &&
+        !(await confirm({
+          title: "Unsaved changes",
+          message: `"${rightName}" has unsaved changes. Choose another file without saving?`,
+          confirmLabel: "Discard",
+          destructive: true,
+        }))
+      )
+        return;
       const choice = await openFile({
         title: which === "left" ? "Choose the left (original) file" : "Choose the right file",
       });
       if (choice) void loadSide(which, choice.root, choice.path);
     },
-    [openFile, loadSide],
+    [openFile, loadSide, unsaved, confirm, rightName],
   );
-
-  const readOnly = right?.utf8 === false;
-  // Monaco evens out mixed line breaks, which looks like a change to a side nobody can change.
-  const unsaved = dirty && !readOnly;
 
   const save = useCallback(async () => {
     const editor = editorRef.current;
@@ -167,9 +180,11 @@ export function DiffTool({ windowId: _windowId }: { windowId: string }) {
         encoder.encode(right.bom ? BOM + text : text),
         fileName(right.path),
       );
-      savedTextRef.current = text;
-      setRight((r) => (r ? { ...r, text } : r));
-      setDirty(false);
+      // Another right file may be shown by now, and more may be typed.
+      if (savedRef.current.load === right.load) {
+        savedRef.current = { load: right.load, text };
+        setDirty(editor.getModifiedEditor().getValue() !== text);
+      }
       system.notify({
         title: "Saved",
         body: fileName(right.path),
@@ -201,7 +216,7 @@ export function DiffTool({ windowId: _windowId }: { windowId: string }) {
   const handleMount = useCallback((editor: monaco.editor.IStandaloneDiffEditor) => {
     editorRef.current = editor;
     editor.getModifiedEditor().onDidChangeModelContent(() => {
-      setDirty(editor.getModifiedEditor().getValue() !== savedTextRef.current);
+      setDirty(editor.getModifiedEditor().getValue() !== savedRef.current.text);
     });
   }, []);
 
@@ -298,6 +313,7 @@ export function DiffTool({ windowId: _windowId }: { windowId: string }) {
       </div>
 
       {unsavedDialog}
+      {confirmDialog}
     </div>
   );
 }

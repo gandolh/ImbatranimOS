@@ -5,11 +5,20 @@ import { join } from "path";
 import { FilesService } from "./files.service";
 import { TRASH_DIR, TrashService } from "./trash.service";
 
-// The real functions, so that a test can hold a move half way.
+// The real functions, so that a test can hold one half way or have it fail.
 jest.mock("fs/promises", () => {
   const actual = jest.requireActual<typeof import("fs/promises")>("fs/promises");
-  return { ...actual, rename: jest.fn(actual.rename) };
+  return {
+    ...actual,
+    rename: jest.fn(actual.rename),
+    link: jest.fn(actual.link),
+    rm: jest.fn(actual.rm),
+    readdir: jest.fn(actual.readdir),
+  };
 });
+
+const actualFs = jest.requireActual<typeof import("fs/promises")>("fs/promises");
+const failure = (code: string) => Object.assign(new Error(code), { code });
 
 describe("TrashService", () => {
   let home: string;
@@ -70,18 +79,19 @@ describe("TrashService", () => {
     expect(await trash.list()).toHaveLength(2);
   });
 
-  /** Holds the next move until it is let go; `reached` answers when the move is asked for. */
-  function holdNextMove() {
-    const { rename } = jest.requireActual<typeof import("fs/promises")>("fs/promises");
+  /** Holds the next move, or the next removal, until it is let go; `reached` answers when it is asked for. */
+  function holdNext(what: "rename" | "rm") {
     let release!: () => void;
     let arrived!: () => void;
     const gate = new Promise<void>((resolve) => (release = resolve));
     const reached = new Promise<void>((resolve) => (arrived = resolve));
-    jest.mocked(fs.rename).mockImplementationOnce(async (from, to) => {
+    const held = async (go: () => Promise<void>) => {
       arrived();
       await gate;
-      await rename(from, to);
-    });
+      await go();
+    };
+    if (what === "rename") jest.mocked(fs.rename).mockImplementationOnce((a, b) => held(() => actualFs.rename(a, b)));
+    else jest.mocked(fs.rm).mockImplementationOnce((path, opts) => held(() => actualFs.rm(path, opts)));
     return { reached, release };
   }
 
@@ -119,7 +129,7 @@ describe("TrashService", () => {
   });
 
   it("does not list, or empty away, a delete that has not moved its file yet", async () => {
-    const move = holdNextMove();
+    const move = holdNext("rename");
     const pending = trash.trash("Documents/a.txt");
     await move.reached;
     expect(await trash.list()).toEqual([]);
@@ -129,6 +139,82 @@ describe("TrashService", () => {
     move.release();
     const { id } = await pending;
     expect((await trash.list()).map((e) => [e.id, e.originalPath])).toEqual([[id, "Documents/a.txt"]]);
+  });
+
+  it.each(["empty", "remove"] as const)("restores nothing of an entry that %s is deleting", async (how) => {
+    const { id } = await trash.trash("Documents/a.txt");
+    const deleting = holdNext("rm");
+    const pending = how === "empty" ? trash.empty() : trash.remove(id);
+    await deleting.reached;
+    await expect(trash.restore(id)).rejects.toThrow(NotFoundException);
+    deleting.release();
+    await pending;
+    expect(await fs.readdir(join(home, "Documents"))).toEqual([]);
+    expect(await trash.list()).toEqual([]);
+  });
+
+  it("keeps the record of a delete that takes the name of an entry being restored", async () => {
+    const { id } = await trash.trash("Documents/a.txt");
+    const last = holdNext("rm");
+    const restoring = trash.restore(id);
+    await last.reached;
+    await trash.empty();
+    await put("new/a.txt", "new");
+    await trash.trash("new/a.txt");
+    last.release();
+    await restoring;
+    expect(await contents()).toEqual(["new"]);
+  });
+
+  it("does not empty away a delete that ended while the emptying read the folders", async () => {
+    await trash.list();
+    jest.mocked(fs.readdir).mockImplementationOnce((async (dir: string) => {
+      const names = await actualFs.readdir(dir);
+      await trash.trash("Documents/a.txt");
+      return names;
+    }) as typeof fs.readdir);
+    expect((await trash.empty()).removed).toBe(0);
+    expect(await contents()).toEqual(["hello\n"]);
+  });
+
+  it.each([".trashinfo", "..trashinfo", "...trashinfo"])(
+    "keeps the Trash's own folders when it is emptied with a record named %s",
+    async (odd) => {
+      await trash.list();
+      await fs.writeFile(join(home, TRASH_DIR, "info", odd), "");
+      const move = holdNext("rename");
+      const pending = trash.trash("Documents/a.txt");
+      await move.reached;
+      expect((await trash.empty()).removed).toBe(0);
+      move.release();
+      await pending;
+      expect(await contents()).toEqual(["hello\n"]);
+      expect(await fs.readdir(join(home, TRASH_DIR, "info"))).toEqual(["a.txt.trashinfo"]);
+    },
+  );
+
+  it("deletes the entry named %2E%2E and nothing else", async () => {
+    await trash.trash("Documents/a.txt");
+    await fs.writeFile(filesPath("%2E%2E"), "x");
+    await fs.writeFile(infoPath("%2E%2E"), "[Trash Info]\nPath=%252E%252E\nDeletionDate=2026-01-01T00:00:00\n");
+    await trash.remove("%2E%2E");
+    expect((await trash.list()).map((e) => e.id)).toEqual(["a.txt"]);
+    await expect(fs.lstat(filesPath("%2E%2E"))).rejects.toThrow();
+  });
+
+  it("deletes a trashed link that points out of the home, and leaves its target", async () => {
+    const outside = await fs.mkdtemp(join(os.tmpdir(), "imb-outside-"));
+    try {
+      await fs.writeFile(join(outside, "theirs.txt"), "theirs");
+      await fs.symlink(outside, join(home, "out"));
+      const { id } = await trash.trash("out");
+      await trash.remove(id);
+      expect(await trash.list()).toEqual([]);
+      await expect(fs.lstat(filesPath(id))).rejects.toThrow();
+      expect(await fs.readFile(join(outside, "theirs.txt"), "utf8")).toBe("theirs");
+    } finally {
+      await fs.rm(outside, { recursive: true, force: true });
+    }
   });
 
   it("clears a record left without its file when emptied", async () => {
@@ -160,13 +246,76 @@ describe("TrashService", () => {
     expect(await fs.readFile(join(home, "Documents", name), "utf8")).toBe("newer");
   });
 
-  it("restores a folder beside a newer one with a number", async () => {
-    await put("folder/a.txt", "old");
-    const { id } = await trash.trash("folder");
-    await fs.mkdir(join(home, "folder"));
-    expect((await trash.restore(id)).path).toBe("folder (2)");
-    expect(await fs.readFile(join(home, "folder (2)", "a.txt"), "utf8")).toBe("old");
-    expect(await fs.readdir(join(home, "folder"))).toEqual([]);
+  it.each(["folder", "v1.2"])("restores the folder %s beside a newer one with a number at the end", async (name) => {
+    await put(`${name}/a.txt`, "old");
+    const { id } = await trash.trash(name);
+    await fs.mkdir(join(home, name));
+    expect((await trash.restore(id)).path).toBe(`${name} (2)`);
+    expect(await fs.readFile(join(home, `${name} (2)`, "a.txt"), "utf8")).toBe("old");
+    expect(await fs.readdir(join(home, name))).toEqual([]);
+  });
+
+  it("does not replace what another program writes at the place just before the file gets there", async () => {
+    const { id } = await trash.trash("Documents/a.txt");
+    jest.mocked(fs.link).mockImplementationOnce(async (from, to) => {
+      await fs.writeFile(to as string, "theirs");
+      await actualFs.link(from, to);
+    });
+    expect((await trash.restore(id)).path).toBe("Documents/a (2).txt");
+    expect(await fs.readFile(join(home, "Documents", "a.txt"), "utf8")).toBe("theirs");
+    expect(await fs.readFile(join(home, "Documents", "a (2).txt"), "utf8")).toBe("hello\n");
+    expect(await fs.readdir(join(home, TRASH_DIR, "files"))).toEqual([]);
+  });
+
+  it("restores beside a newer file where the file system has no hard links", async () => {
+    const { id } = await trash.trash("Documents/a.txt");
+    await put("Documents/a.txt", "newer");
+    jest.mocked(fs.link).mockRejectedValueOnce(failure("EPERM"));
+    expect((await trash.restore(id)).path).toBe("Documents/a (2).txt");
+    expect(await contents()).toEqual([]);
+    expect(await fs.readFile(join(home, "Documents", "a (2).txt"), "utf8")).toBe("hello\n");
+    expect(await fs.readFile(join(home, "Documents", "a.txt"), "utf8")).toBe("newer");
+  });
+
+  it("restores a link as the link it was, also when its target is gone", async () => {
+    await fs.symlink("nowhere", join(home, "Documents", "link"));
+    const { id } = await trash.trash("Documents/link");
+    await trash.restore(id);
+    expect(await fs.readlink(join(home, "Documents", "link"))).toBe("nowhere");
+  });
+
+  /** An entry another program put in the Trash, under a short name. */
+  async function foreignEntry(path: string) {
+    await trash.list();
+    await fs.writeFile(filesPath("x"), "long");
+    await fs.writeFile(infoPath("x"), `[Trash Info]\nPath=${path}\nDeletionDate=2026-01-01T00:00:00\n`);
+  }
+
+  it("says that a name is too long to be trashed, and leaves the file", async () => {
+    const name = "é".repeat(123); // 246 bytes, one more than leaves room for ".trashinfo"
+    await put(name, "x");
+    const refused = trash.trash(name);
+    await expect(refused).rejects.toThrow(BadRequestException);
+    await expect(refused).rejects.toThrow(/too long/);
+    expect(await fs.readFile(join(home, name), "utf8")).toBe("x");
+    expect(await fs.readdir(join(home, TRASH_DIR, "info"))).toEqual([]);
+  });
+
+  it("says that a name is too long to be restored with a number, and keeps the entry", async () => {
+    const name = "n".repeat(252);
+    await put(`Documents/${name}`, "newer");
+    await foreignEntry(`Documents/${name}`);
+    const refused = trash.restore("x");
+    await expect(refused).rejects.toThrow(BadRequestException);
+    await expect(refused).rejects.toThrow(/too long/);
+    expect(await contents()).toEqual(["long"]);
+  });
+
+  it("leaves none of the folders it made when a name is too long to be restored", async () => {
+    await foreignEntry(`gone/deep/${"n".repeat(256)}`);
+    await expect(trash.restore("x")).rejects.toThrow(/too long/);
+    expect((await fs.readdir(home)).sort()).toEqual([".local", "Documents"]);
+    expect(await contents()).toEqual(["long"]);
   });
 
   it.each([
@@ -193,6 +342,7 @@ describe("TrashService", () => {
 
   it("keeps the entry, and nothing at its old place, when a restore can't move it", async () => {
     const { id } = await trash.trash("Documents/a.txt");
+    jest.mocked(fs.link).mockRejectedValueOnce(failure("EXDEV"));
     jest.mocked(fs.rename).mockRejectedValueOnce(Object.assign(new Error("cross-device link"), { code: "EXDEV" }));
     await expect(trash.restore(id)).rejects.toThrow("cross-device link");
     expect(await fs.readdir(join(home, "Documents"))).toEqual([]);

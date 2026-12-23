@@ -53,7 +53,8 @@ function entryOf(name: string, path: string, stat: Stats, target: Stats | null):
   };
 }
 
-const NO_HARD_LINKS: ReadonlySet<string> = new Set(["EPERM", "ENOTSUP", "EOPNOTSUPP", "EXDEV"]);
+/** What `link` answers where hard links are not to be had. */
+export const NO_HARD_LINKS: ReadonlySet<string> = new Set(["EPERM", "ENOTSUP", "EOPNOTSUPP", "EXDEV"]);
 
 function nameTaken(current: string | null): ConflictException {
   return new ConflictException({

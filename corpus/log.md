@@ -7391,3 +7391,13 @@ Outcome in [the brief](briefs/done/184-a-restored-file-keeps-its-extension.md). 
 
 A name that starts with a dash is no longer read by `tar` as an option when a `.tar.gz` is made. Outcome in
 [the brief](briefs/done/185-a-file-named-with-a-dash-can-be-compressed.md). Ready for deploy.
+
+## [2026-12-23] files, editors and desktop | follow-ups of briefs 184, 195, 199 and 200
+
+The Trash works on an entry in one call at a time: a restore, a removal and an emptying no longer meet halfway, and a
+delete that ends while the Trash is being emptied stays in it. An entry is deleted under its own name, whatever is in
+the name, and a trashed link can be deleted wherever it points. A restored folder gets its number at the end
+(`v1.2 (2)`), and a name too long for the Trash or for a number says so. Diff asks before another right file takes the
+place of unsaved text, and keeps what is typed during a save, as Notepad does in the first save of a new note. Each
+field of the saved desktop is read on its own, so one wrong icon position loses only that position. A repair with no
+brief of its own. Ready for deploy.

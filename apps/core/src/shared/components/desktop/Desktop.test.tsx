@@ -14,6 +14,7 @@ const ctl = vi.hoisted(() => ({
   opened: [] as unknown[][],
   calls: [] as unknown[][],
   refuse: [] as string[],
+  prefs: null as Record<string, string> | null,
 }));
 
 vi.mock("../../registry/enabledApps", () => ({
@@ -39,6 +40,7 @@ vi.mock("../../../lib/axios", () => ({
       return Promise.resolve({ data: {} });
     }),
     get: vi.fn((url: string, opts?: { params?: { path?: string } }) => {
+      if (url === "/prefs" && ctl.prefs) return Promise.resolve({ data: ctl.prefs });
       if (url === "/files" && opts?.params?.path === "Templates") {
         if (ctl.templates === null)
           return Promise.reject(Object.assign(new Error("404"), { response: { status: 404 } }));
@@ -98,6 +100,8 @@ globalThis.ResizeObserver ??= class {
 const { Desktop } = await import("./Desktop");
 const { launcherText, useDesktopFolderStore } = await import("./desktopFolder");
 const { useDesktopStore } = await import("../../store/desktopStore");
+const { hydratePrefs, resetPrefsForTest } = await import("../../../lib/prefs");
+const { rehydrateDotfileStores } = await import("../../store/dotfiles");
 const { overlaps } = await import("./layoutIcons");
 
 const Icon = () => null;
@@ -138,6 +142,7 @@ beforeEach(() => {
   ctl.opened = [];
   ctl.calls = [];
   ctl.refuse = [];
+  ctl.prefs = null;
   consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
 });
 
@@ -222,6 +227,51 @@ describe("the Desktop folder on the desktop", () => {
     ctl.files = { "terminal.desktop": launcherText(app("terminal", "Terminal")) };
     await mount();
     expect(icon("Terminal")).toBeNull();
+  });
+});
+
+describe("a desktop whose saved settings are damaged", () => {
+  const pinned = { x: 648, y: 320, pinned: true };
+  const notepad = app("notepad", "Notepad");
+  const terminal = app("terminal", "Terminal");
+
+  async function openWith(state: unknown) {
+    ctl.apps = [notepad, terminal];
+    ctl.prefs = { "desktop-storage": JSON.stringify({ state, version: 2 }) };
+    await hydratePrefs();
+    await rehydrateDotfileStores();
+    await mount();
+    await act(async () => new Promise((r) => setTimeout(r, 0)));
+  }
+
+  afterEach(() => {
+    resetPrefsForTest();
+    localStorage.clear();
+  });
+
+  const both = { "notepad.desktop": launcherText(notepad), "terminal.desktop": launcherText(terminal) };
+
+  it("opens with the good icon where it was when another's position is null", async () => {
+    ctl.files = both;
+    const iconPositions = { "notepad.desktop": pinned, "terminal.desktop": null };
+    await openWith({ iconPositions, seeded: true, launched: ["notepad", "terminal"] });
+    expect(icon("Notepad")?.style.transform).toBe("translateX(648px) translateY(320px)");
+    expect(icon("Terminal")).not.toBeNull();
+  });
+
+  it("notes the launchers there are when what was launched is null", async () => {
+    ctl.files = both;
+    await openWith({ iconPositions: { "notepad.desktop": pinned }, seeded: true, launched: null });
+    expect(icon("Notepad")?.style.transform).toBe("translateX(648px) translateY(320px)");
+    expect(useDesktopStore.getState().launched).toEqual(["notepad", "terminal"]);
+  });
+
+  it("does not put a removed launcher back when the positions are damaged", async () => {
+    ctl.files = { "notepad.desktop": launcherText(notepad) };
+    await openWith({ iconPositions: null, seeded: true, launched: ["notepad", "terminal"] });
+    expect(icon("Notepad")).not.toBeNull();
+    expect(ctl.calls.filter(([, url]) => String(url).startsWith("/files"))).toEqual([]);
+    expect(useDesktopStore.getState()).toMatchObject({ seeded: true, launched: ["notepad", "terminal"] });
   });
 });
 

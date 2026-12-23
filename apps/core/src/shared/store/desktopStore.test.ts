@@ -125,6 +125,57 @@ describe("the desktop store's dotfile", () => {
   });
 });
 
+describe("a damaged saved desktop", () => {
+  const good = { x: 8, y: 200, pinned: true };
+  const read = async (state: unknown, version = 2) => {
+    writePref(KEY, JSON.stringify({ state, version }));
+    await useDesktopStore.persist.rehydrate();
+    const { iconPositions, seeded, launched } = useDesktopStore.getState();
+    return { iconPositions, seeded, launched };
+  };
+
+  beforeEach(() => {
+    localStorage.clear();
+    useDesktopStore.setState({ iconPositions: {}, seeded: false, launched: [] });
+  });
+
+  it.each([null, 7, {}, { x: 1 }, { x: "8", y: 8 }, { x: null, y: 8 }])(
+    "loses the icon position %j and keeps the others",
+    async (bad) => {
+      const state = { iconPositions: { "a.desktop": bad, "b.desktop": good }, seeded: true, launched: ["b"] };
+      expect(await read(state)).toEqual({ iconPositions: { "b.desktop": good }, seeded: true, launched: ["b"] });
+    },
+  );
+
+  it.each([null, "x", { 0: 1 }])("keeps what was launched when all positions are %j", async (bad) => {
+    expect(await read({ iconPositions: bad, seeded: true, launched: ["b"] })).toEqual({
+      iconPositions: {},
+      seeded: true,
+      launched: ["b"],
+    });
+  });
+
+  it.each([null, "b", { 0: "b" }])("keeps the positions when launched is %j", async (bad) => {
+    expect(await read({ iconPositions: { "b.desktop": good }, seeded: 1, launched: bad })).toEqual({
+      iconPositions: { "b.desktop": good },
+      seeded: false,
+      launched: [],
+    });
+  });
+
+  it("keeps the good positions of an older version too", async () => {
+    expect(await read({ iconPositions: { a: null, b: good } }, 1)).toEqual({
+      iconPositions: { "b.desktop": good },
+      seeded: false,
+      launched: [],
+    });
+  });
+
+  it.each([null, "x", undefined])("opens on the defaults when the whole state is %j", async (state) => {
+    expect(await read(state)).toEqual({ iconPositions: {}, seeded: false, launched: [] });
+  });
+});
+
 describe("noteLaunched", () => {
   beforeEach(() => {
     useDesktopStore.setState({ iconPositions: {}, seeded: false, launched: [] });

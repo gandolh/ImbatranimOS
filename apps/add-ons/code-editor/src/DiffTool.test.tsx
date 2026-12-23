@@ -178,18 +178,98 @@ describe("a byte order mark on the right", () => {
   });
 });
 
+const bytes = (value: string) => [...new TextEncoder().encode(value)];
+const button = (label: string) => [...document.querySelectorAll("button")].find((b) => b.textContent?.trim() === label);
+const press = async (label: string) => {
+  await act(async () => void button(label)!.click());
+  await settle();
+};
+const asked = () => document.body.textContent?.includes("Unsaved changes") === true;
+/** Holds the next save until it is let go. */
+const holdSave = () => {
+  let done!: () => void;
+  upload.mockReturnValueOnce(new Promise((resolve) => (done = () => resolve({ version: "v2" }))));
+  return async () => {
+    done();
+    await settle();
+  };
+};
+const saved = (call: number) => {
+  const [, path, data] = upload.mock.calls[call] as [string, string, Uint8Array];
+  return [path, new TextDecoder().decode(data)];
+};
+
 describe("another file chosen as the right side", () => {
   it("comes with its own line breaks, unchanged until something is typed", async () => {
-    files.right = [...new TextEncoder().encode("a\nb\n")];
-    files.other = [...new TextEncoder().encode("c\r\nd\r\n")];
+    files.right = bytes("a\nb\n");
+    files.other = bytes("c\r\nd\r\n");
     await mount();
-    const choose = [...container.querySelectorAll("button")].find((b) => b.textContent?.trim() === "right")!;
-    await act(async () => void choose.click());
-    await settle();
-    expect(choose.textContent?.trim()).toBe("other");
+    await press("right");
+    expect(button("other")).toBeDefined();
     expect(save().disabled).toBe(true);
     await edit(text.replace("d", "e"));
     await ctrlS();
-    expect(new TextDecoder().decode(upload.mock.calls[0][2] as Uint8Array)).toBe("c\r\ne\r\n");
+    expect(saved(0)).toEqual(["other", "c\r\ne\r\n"]);
+  });
+
+  it("asks before it takes the place of unsaved text, and Cancel keeps the text", async () => {
+    files.other = bytes("other");
+    await mount();
+    await edit("typed");
+    await press("right •");
+    expect(asked()).toBe(true);
+    await press("Cancel");
+    expect(text).toBe("typed");
+    expect(save().disabled).toBe(false);
+    await press("right •");
+    await press("Discard");
+    expect(text).toBe("other");
+    expect(save().disabled).toBe(true);
+  });
+
+  it("asks nothing when all is saved, or when the left side is chosen", async () => {
+    files.other = bytes("other");
+    await mount();
+    await edit("typed");
+    await press("left");
+    expect(asked()).toBe(false);
+    expect(text).toBe("typed");
+    await ctrlS();
+    await press("right");
+    expect(asked()).toBe(false);
+    expect(text).toBe("other");
+  });
+
+  it("keeps its own text when a save of the file before it ends later", async () => {
+    files.other = bytes("other");
+    await mount();
+    await edit("typed");
+    const saveEnds = holdSave();
+    await ctrlS();
+    await press("right •");
+    await press("Discard");
+    await saveEnds();
+    expect(text).toBe("other");
+    expect(save().disabled).toBe(true);
+    await edit("other, changed");
+    await ctrlS();
+    expect(saved(0)).toEqual(["right", "typed"]);
+    expect(saved(1)).toEqual(["other", "other, changed"]);
+  });
+});
+
+describe("text typed while a save is under way", () => {
+  it("stays, and counts as unsaved", async () => {
+    await mount();
+    await edit("typed");
+    const saveEnds = holdSave();
+    await ctrlS();
+    await edit("typed more");
+    await saveEnds();
+    expect(text).toBe("typed more");
+    expect(save().disabled).toBe(false);
+    await ctrlS();
+    expect(saved(1)).toEqual(["right", "typed more"]);
+    expect(save().disabled).toBe(true);
   });
 });

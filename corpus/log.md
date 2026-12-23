@@ -7152,7 +7152,7 @@ before it became a brief. Nothing was built.
   once started two servers, and one never stopped.
 - [Brief 184](briefs/done/184-a-restored-file-keeps-its-extension.md), A restored file keeps its extension:
   `photo.png` came back as `photo.png-restored-1`.
-- [Brief 185](briefs/todo/185-a-file-named-with-a-dash-can-be-compressed.md), A file named with a dash can be
+- [Brief 185](briefs/done/185-a-file-named-with-a-dash-can-be-compressed.md), A file named with a dash can be
   compressed: tar read the name as an option.
 - [Brief 186](briefs/todo/186-the-backend-has-no-import-cycles.md), The backend has no import cycles: six files in a
   knot come apart, and the check is an error outside core.
@@ -7386,3 +7386,8 @@ moves. Outcome in [the brief](briefs/done/195-two-deletes-at-once-both-reach-the
 
 A file restored beside a newer one of its name comes back as `photo (2).png`, and two restores at once keep both.
 Outcome in [the brief](briefs/done/184-a-restored-file-keeps-its-extension.md). Ready for deploy.
+
+## [2026-12-23] archive | a file named with a dash can be compressed (brief 185)
+
+A name that starts with a dash is no longer read by `tar` as an option when a `.tar.gz` is made. Outcome in
+[the brief](briefs/done/185-a-file-named-with-a-dash-can-be-compressed.md). Ready for deploy.

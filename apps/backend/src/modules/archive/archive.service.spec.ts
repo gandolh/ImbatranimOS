@@ -67,6 +67,18 @@ describe("ArchiveService (zip-slip jail + resource caps)", () => {
     expect(await fs.readFile(join(jail, "restored/data/y.txt"), "utf-8")).toBe("yankee");
   });
 
+  // A leading dash reads as an option, and GNU tar reads a backslash in a name as an escape.
+  it("puts names tar could read as something else into a tar.gz, and gives them back", async () => {
+    const names = ["-notes.txt", "--checkpoint=1", "a\\nb"];
+    for (const name of names) await fs.writeFile(join(jail, name), `in ${name}`);
+
+    await service.compress("home", names, "odd.tar.gz", "targz");
+    await service.extract("home", "odd.tar.gz", "restored");
+
+    expect((await fs.readdir(join(jail, "restored"))).sort()).toEqual([...names].sort());
+    for (const name of names) expect(await fs.readFile(join(jail, "restored", name), "utf-8")).toBe(`in ${name}`);
+  });
+
   it("derives a sibling dest folder when none is given", async () => {
     await writeZip("archives/pack.zip", { "hello.txt": enc("hi") });
     const res = await service.extract("home", "archives/pack.zip");

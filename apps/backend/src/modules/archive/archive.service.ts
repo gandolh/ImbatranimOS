@@ -1235,9 +1235,11 @@ export class ArchiveService {
     destAbs: string,
   ): Promise<CompressResult> {
     const rels = sources.map((s) => s.rel);
-    await execFileAsync("tar", ["-czf", destAbs, "-C", rootDir, "--no-same-owner", ...rels], {
+    // `--` keeps a name that starts with a dash from being read as an option. GNU tar also reads
+    // backslashes in a name as escapes unless told not to; busybox has no such option to take.
+    await execFileAsync("tar", ["-czf", destAbs, "-C", rootDir, "--no-same-owner", "--", ...rels], {
       timeout: TAR_TIMEOUT_MS,
-      env: childEnv(),
+      env: { ...childEnv(), TAR_OPTIONS: "--no-unquote" },
     });
     const { stdout } = await execFileAsync("tar", ["-tzf", destAbs], {
       timeout: TAR_TIMEOUT_MS,

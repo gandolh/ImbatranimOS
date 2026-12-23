@@ -1,12 +1,11 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useState } from "react";
 import { GripHorizontal, Palette, Trash2, X } from "lucide-react";
 import { Toggle, cn } from "@imbatranim/ui";
 import { COLOR_OPTIONS, COLOR_SWATCH, noteColorClass } from "./noteStyle";
 import { clampNote, fitToDesktop } from "./noteGeometry";
 import { usePointerDrag } from "./usePointerDrag";
+import { useNoteText } from "./useNoteText";
 import type { NoteColor, StickyNote, StickyNotePatch } from "./types";
-
-const SAVE_DEBOUNCE_MS = 800;
 
 type DesktopNoteProps = {
   note: StickyNote;
@@ -17,20 +16,8 @@ type DesktopNoteProps = {
 
 export function DesktopNote({ note, bounds, onPatch, onDelete }: DesktopNoteProps) {
   const [preview, setPreview] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
-  const [content, setContent] = useState(note.content);
   const [paletteOpen, setPaletteOpen] = useState(false);
-  const debounce = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const pending = useRef<string | null>(null);
-  const latest = useRef({ id: note.id, onPatch });
-  useEffect(() => {
-    latest.current = { id: note.id, onPatch };
-  });
-
-  const [prevContent, setPrevContent] = useState(note.content);
-  if (note.content !== prevContent) {
-    setPrevContent(note.content);
-    setContent(note.content);
-  }
+  const { text, setText, failed } = useNoteText(note.id);
 
   const clamp = useCallback(
     (x: number, y: number, w: number, h: number) => clampNote({ x, y, w, h }, bounds),
@@ -56,31 +43,6 @@ export function DesktopNote({ note, bounds, onPatch, onDelete }: DesktopNoteProp
       }
     },
   });
-
-  const handleContent = useCallback(
-    (value: string) => {
-      setContent(value);
-      pending.current = value;
-      if (debounce.current) clearTimeout(debounce.current);
-      debounce.current = setTimeout(() => {
-        debounce.current = null;
-        pending.current = null;
-        onPatch(note.id, { content: value });
-      }, SAVE_DEBOUNCE_MS);
-    },
-    [note.id, onPatch],
-  );
-
-  useEffect(
-    () => () => {
-      if (debounce.current) clearTimeout(debounce.current);
-      if (pending.current !== null) {
-        latest.current.onPatch(latest.current.id, { content: pending.current });
-        pending.current = null;
-      }
-    },
-    [],
-  );
 
   const box = preview ?? fitToDesktop({ x: note.x, y: note.y, w: note.width, h: note.height }, bounds);
   const busy = move.dragging || resize.dragging;
@@ -169,13 +131,15 @@ export function DesktopNote({ note, bounds, onPatch, onDelete }: DesktopNoteProp
       )}
 
       <textarea
-        value={content}
-        onChange={(e) => handleContent(e.target.value)}
+        value={text}
+        onChange={(e) => setText(e.target.value)}
         placeholder="Start typing…"
         spellCheck={false}
         aria-label="Note text"
         className="font-content text-on-surface placeholder:text-on-surface-variant focus-visible:ring-primary text-control min-h-0 flex-1 resize-none bg-transparent p-1.5 outline-none focus-visible:ring-2 focus-visible:ring-inset"
       />
+
+      {failed && <span className="font-ui text-on-surface-variant text-label shrink-0 px-1.5">Not saved yet</span>}
 
       <div
         {...resize.handlers}

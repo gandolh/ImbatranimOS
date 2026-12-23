@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import dayjs from "dayjs";
 import { ArrowLeft, Monitor, Palette, Plus, Search, Trash2, X } from "lucide-react";
 import { Button, ScrollArea, Toggle, cn, useConfirm } from "@imbatranim/ui";
@@ -9,10 +9,10 @@ import {
   useUpdateStickyNoteMutation,
 } from "./queries/stickyNotesQueries";
 import { useStickyNoteEditorStore } from "./stickyNoteEditorStore";
+import { useNoteText } from "./useNoteText";
 import { COLOR_OPTIONS, COLOR_SWATCH, notePreview } from "./noteStyle";
 import type { NoteColor, StickyNote } from "./types";
 
-const SAVE_DEBOUNCE_MS = 800;
 const SAVED_FLASH_MS = 1500;
 
 function NoteEditor({ noteId, windowId }: { noteId: number; windowId: string }) {
@@ -21,58 +21,22 @@ function NoteEditor({ noteId, windowId }: { noteId: number; windowId: string }) 
   const update = useUpdateStickyNoteMutation();
   const clearEditor = useStickyNoteEditorStore((s) => s.clearEditor);
 
-  const [content, setContent] = useState(note?.content ?? "");
   const [savedAt, setSavedAt] = useState<number | null>(null);
   const [paletteOpen, setPaletteOpen] = useState(false);
-  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const pending = useRef<string | null>(null);
-  const latest = useRef({ noteId, update });
-  useEffect(() => {
-    latest.current = { noteId, update };
+  const flashTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const { text, setText, failed } = useNoteText(noteId, () => {
+    setSavedAt(Date.now());
+    if (flashTimer.current) clearTimeout(flashTimer.current);
+    flashTimer.current = setTimeout(() => setSavedAt(null), SAVED_FLASH_MS);
   });
-
-  const [prevNoteId, setPrevNoteId] = useState(note?.id);
-  if (note && note.id !== prevNoteId) {
-    setPrevNoteId(note.id);
-    setContent(note.content);
-  }
-
-  const handleChange = useCallback(
-    (value: string) => {
-      setContent(value);
-      pending.current = value;
-      if (debounceRef.current) clearTimeout(debounceRef.current);
-      debounceRef.current = setTimeout(() => {
-        debounceRef.current = null;
-        pending.current = null;
-        update.mutate(
-          { id: noteId, patch: { content: value } },
-          {
-            onSuccess: () => {
-              setSavedAt(Date.now());
-              setTimeout(() => setSavedAt(null), SAVED_FLASH_MS);
-            },
-          },
-        );
-      }, SAVE_DEBOUNCE_MS);
+  useEffect(
+    () => () => {
+      if (flashTimer.current) clearTimeout(flashTimer.current);
     },
-    [noteId, update],
+    [],
   );
 
-  useEffect(() => {
-    return () => {
-      if (debounceRef.current) clearTimeout(debounceRef.current);
-      if (pending.current !== null) {
-        latest.current.update.mutate({
-          id: latest.current.noteId,
-          patch: { content: pending.current },
-        });
-        pending.current = null;
-      }
-    };
-  }, []);
-
-  const showSaved = savedAt !== null;
+  const showSaved = failed || savedAt !== null;
 
   return (
     <div className="bg-surface-container-lowest flex h-full flex-col">
@@ -88,7 +52,7 @@ function NoteEditor({ noteId, windowId }: { noteId: number; windowId: string }) 
               showSaved ? "opacity-100" : "opacity-0",
             )}
           >
-            Saved
+            {failed ? "Not saved yet" : "Saved"}
           </span>
           <Toggle
             aria-label="Change colour"
@@ -126,8 +90,8 @@ function NoteEditor({ noteId, windowId }: { noteId: number; windowId: string }) 
 
       <textarea
         className="font-content text-on-surface placeholder:text-on-surface-variant focus-visible:ring-primary text-subhead flex-1 resize-none bg-transparent p-3 outline-none focus-visible:ring-2 focus-visible:ring-inset"
-        value={content}
-        onChange={(e) => handleChange(e.target.value)}
+        value={text}
+        onChange={(e) => setText(e.target.value)}
         placeholder="Start typing…"
         spellCheck={false}
       />

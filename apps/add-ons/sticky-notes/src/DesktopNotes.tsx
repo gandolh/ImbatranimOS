@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useConfirm } from "@imbatranim/ui";
 import { DesktopNote } from "./DesktopNote";
+import { useNoteKeeper } from "./useNoteText";
 import {
   useDeleteStickyNoteMutation,
   useStickyNotesQuery,
@@ -9,6 +10,7 @@ import {
 import { notePreview } from "./noteStyle";
 
 export function DesktopNotes() {
+  useNoteKeeper();
   const { data: notes } = useStickyNotesQuery();
   const update = useUpdateStickyNoteMutation();
   const remove = useDeleteStickyNoteMutation();

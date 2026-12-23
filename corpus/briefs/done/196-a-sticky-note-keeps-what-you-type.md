@@ -62,3 +62,32 @@ All settled. None is open.
 - After a save that fails once, the paragraph is still in the box and reaches the server by itself.
 - A tab closed 0.3 seconds after the last letter has saved it.
 - `npm run check` exits 0. Deploy step: `all`, the owner's.
+
+## Outcome (2026-12-23)
+
+Built in the commit ending `(brief 196)`, ready for deploy.
+
+- **One draft per note, shared.** `useNoteText` keeps the draft outside React, so the desktop note and the window show
+  the same unsaved text and there is one writer. At most one save of a note is under way; what was typed meanwhile
+  goes after the answer.
+- **Retries** after 2, 4, 8 and then every 15 seconds, and 800 ms after the next letter. "Not saved yet" shows in the
+  window's bar and under a desktop note's text. Saves go through the desktop layer's handle, because a closed window's
+  stops working two seconds later.
+- **Leaving the page** sends each unsaved note with `keepalive`, whose bodies are limited to 64 KiB in all. A note the
+  server accepts (10,000 characters) fits on its own. When the browser refuses a request, the same text goes as an
+  ordinary one, which arrives only if the page lives on. A longer note is refused by the server, as before: it stays in
+  the box as "Not saved yet".
+- **A delete** holds the note's saving until it is answered. A save that gets 404 is not tried again.
+- **A colour, place or delete that fails** now takes back only itself. It used to put the whole list back, which would
+  have undone text saved since.
+
+**Checked in Chromium** at 390x844, as Android, and at 1280x800, against a second backend and Vite in the dev container:
+the three cases of the brief (a 502 was injected in the browser). A real phone was not used.
+
+The add-on's `package.json` now lists what its component tests need (`jsdom`, `react-dom`, `@types/react-dom`,
+`vitest`), as Notepad's does.
+
+**Checks:** of the 22 new tests, 15 failed on the old code. `npm run check:fast` and the Sticky Notes tests passed, and
+so did the full gate, run after this brief (its second run: the first stopped on the two undeclared test packages).
+
+**Owner step:** from the vps-deploy checkout, `node cli.ts imbatranim-os all`.

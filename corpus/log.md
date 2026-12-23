@@ -7189,7 +7189,7 @@ brief. Nothing was built.
   with links, two-named files or more than 10,000 files can be restored from its own backup.
 - [Brief 195](briefs/todo/195-two-deletes-at-once-both-reach-the-trash.md), Two deletes at once both reach the Trash:
   deleting several files at once can't lose one of them any more.
-- [Brief 196](briefs/todo/196-a-sticky-note-keeps-what-you-type.md), A sticky note keeps what you type: a note open
+- [Brief 196](briefs/done/196-a-sticky-note-keeps-what-you-type.md), A sticky note keeps what you type: a note open
   twice, a failed save and a closed tab no longer lose typed text.
 - [Brief 197](briefs/todo/197-a-name-with-a-percent-sign-means-that-file.md), A name with a percent sign means that
   file: a file called docs%2Fplan.txt or \notes.md is that file, and deleting it no longer deletes another one.
@@ -7346,3 +7346,8 @@ bar was met isn't known until the owner's run.
 Notepad's back arrow now asks as the close button does, and a reload, a closed tab or Back ask while any editor has
 unsaved changes. A failed re-read no longer swaps the editor for an error screen. Outcome in
 [the brief](briefs/done/198-unsaved-text-is-never-dropped-without-a-question.md). Ready for deploy.
+
+## [2026-12-23] sticky notes | a note keeps what you type (brief 196)
+
+The desktop note and the window share one draft, a failed save is tried again, and unsaved text leaves with the page.
+Outcome in [the brief](briefs/done/196-a-sticky-note-keeps-what-you-type.md). Ready for deploy.

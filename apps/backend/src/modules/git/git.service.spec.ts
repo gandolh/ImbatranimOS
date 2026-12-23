@@ -82,8 +82,16 @@ describe("GitService (real git in a jailed temp repo)", () => {
       await expect(service.status("home", "../../etc")).rejects.toThrow(/traversal/i);
     });
 
-    it("rejects percent-encoded traversal", async () => {
-      await expect(service.status("home", "%2e%2e/%2e%2e/etc")).rejects.toThrow(/traversal/i);
+    it("takes a percent-encoded path as a name, which is not there", async () => {
+      await expect(service.status("home", "%2e%2e/%2e%2e/etc")).rejects.toThrow(NotFoundException);
+    });
+
+    it("finds a repository in a folder with a percent sign or a backslash in its name", async () => {
+      for (const name of ["docs%2Frepo", "\\repo"]) {
+        await fs.mkdir(join(jail, name));
+        await service.exec(join(jail, name), ["init", "-q"]);
+        expect(await service.resolveRepo("home", name)).toBe(join(jail, name));
+      }
     });
 
     it("404s a directory that exists but is not a git work tree", async () => {

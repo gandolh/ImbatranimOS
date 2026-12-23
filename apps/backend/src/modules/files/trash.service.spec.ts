@@ -399,7 +399,7 @@ describe("TrashService", () => {
     await expect(trash.restore(id)).rejects.toThrow();
   });
 
-  it.each(["../x", "a/b", "a\\b", "..", ".", ""])("rejects the non-plain trash id %p", async (id) => {
+  it.each(["../x", "a/b", "a\0b", "..", ".", ""])("rejects the non-plain trash id %p", async (id) => {
     await expect(trash.restore(id)).rejects.toThrow(BadRequestException);
     await expect(trash.remove(id)).rejects.toThrow(BadRequestException);
   });

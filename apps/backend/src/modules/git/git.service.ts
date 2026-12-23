@@ -185,7 +185,7 @@ export class GitService {
   /**
    * Resolve a {root, path} pair to a jailed absolute directory and confirm it
    * is a git work-tree. The directory comes exclusively from
-   * `FilesService.resolveSafe` (percent-decode, NUL reject, lexical + symlink
+   * `FilesService.resolveSafe` (NUL reject, lexical + symlink
    * containment) — never a client absolute path. Non-repo / missing dir → 404.
    */
   async resolveRepo(root: string, path?: string): Promise<string> {

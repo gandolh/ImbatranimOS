@@ -101,5 +101,5 @@ export function normaliseDataPath(raw: unknown, allowRoot = false): string {
   return path;
 }
 
-/** The staged copy a write renames into place; never listed. */
-export const STAGED_NAME = /^\..+\.imbatranim-[0-9a-f-]{36}\.part$/;
+/** The staged copy a write renames into place; never listed. Its start is the file's name, which may hold a line break. */
+export const STAGED_NAME = /^\..+\.imbatranim-[0-9a-f-]{36}\.part$/s;

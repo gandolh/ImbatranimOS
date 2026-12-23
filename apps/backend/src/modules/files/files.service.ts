@@ -56,6 +56,15 @@ function entryOf(name: string, path: string, stat: Stats, target: Stats | null):
 /** What `link` answers where hard links are not to be had. */
 export const NO_HARD_LINKS: ReadonlySet<string> = new Set(["EPERM", "ENOTSUP", "EOPNOTSUPP", "EXDEV"]);
 
+/**
+ * Where the bytes of `abs` wait beside it until they are all there. A name may have 255 bytes, so only the
+ * first 40 characters of the file's go in. `STAGED_NAME` (app-data) tells such a file left by a crash.
+ */
+function stagedBeside(abs: string): string {
+  const start = [...basename(abs)].slice(0, 40).join("");
+  return join(dirname(abs), `.${start}.imbatranim-${randomUUID()}.part`);
+}
+
 function nameTaken(current: string | null): ConflictException {
   return new ConflictException({
     statusCode: 409,
@@ -200,49 +209,17 @@ export class FilesService {
   }
 
   /**
-   * Percent-decode a path defensively, unwrapping nested encoding of traversal
-   * (e.g. `%252e%252e` → `%2e%2e` → `..`) WITHOUT over-decoding benign literals.
-   *
-   * Express already decodes query params once, so most input arrives decoded.
-   * The old version decoded up to 6× unconditionally, which meant a real file
-   * named `a%2Bb.txt` became `a+b.txt` (unaddressable) and `report%20v2.txt`
-   * silently became `report v2.txt`. The fix keeps unwrapping only while a pass
-   * actually REVEALS a new traversal-significant character (a path separator, a
-   * `..` segment, or a NUL); the moment a pass introduces none of those, it is
-   * decoding a legitimate literal, so we stop and keep the pre-decode form.
-   *
-   * Traversal safety is unchanged: encoded `..`/separators still unwrap all the
-   * way to their dangerous form, where {@link resolveSafe}'s jail rejects them.
+   * The path a caller named, under a root and not above it. The name is taken as it is: a route has decoded
+   * it once, so a `%` or a backslash in it is a letter of the file's name. Only leading slashes are cut, so
+   * that an absolute path starts at the root too.
    */
-  private fullyDecode(input: string): string {
-    let prev = input;
-    for (let i = 0; i < 6; i++) {
-      let next: string;
-      try {
-        next = decodeURIComponent(prev);
-      } catch {
-        return prev;
-      }
-      if (next === prev) return next;
-      if (!this.revealsTraversalChar(prev, next)) return prev;
-      prev = next;
+  private lexical(rootDir: string, virtualPath: string): string {
+    if (virtualPath.includes("\0")) throw new BadRequestException("Invalid path");
+    const abs = resolve(rootDir, virtualPath.replace(/^\/+/, ""));
+    if (abs !== rootDir && !abs.startsWith(rootDir + sep)) {
+      throw new BadRequestException("Path traversal detected");
     }
-    return prev;
-  }
-
-  /**
-   * True when `after` contains a traversal-significant character (a path
-   * separator, a `..` path segment, or a NUL) that `before` did not — i.e. this
-   * decode pass unwrapped something that matters to the jail.
-   */
-  private revealsTraversalChar(before: string, after: string): boolean {
-    const dotdot = /(?:^|[/\\])\.\.(?:[/\\]|$)/;
-    const sep = /[/\\]/;
-    return (
-      (sep.test(after) && !sep.test(before)) ||
-      (dotdot.test(after) && !dotdot.test(before)) ||
-      (after.includes("\0") && !before.includes("\0"))
-    );
+    return abs;
   }
 
   /**
@@ -272,27 +249,17 @@ export class FilesService {
    * Resolve a root-relative virtual path to an absolute, jailed host path.
    *
    * Defence in depth:
-   *  1. Full percent-decode, so encoded traversal (%2e%2e, %252e) can't slip
-   *     past — Express already decodes query strings once; this catches nested
-   *     encoding and direct service calls.
-   *  2. Reject NUL bytes.
-   *  3. Strip leading slashes/backslashes so the path is always root-relative
+   *  1. Reject NUL bytes.
+   *  2. Strip leading slashes so the path is always root-relative
    *     (an absolute input can never re-root the resolve).
-   *  4. Lexical jail: the resolved path must equal the root or sit under
+   *  3. Lexical jail: the resolved path must equal the root or sit under
    *     `root + sep` — kills `../` escapes.
-   *  5. Symlink jail: realpath both the root and the target (or its nearest
+   *  4. Symlink jail: realpath both the root and the target (or its nearest
    *     existing ancestor) and re-verify containment — kills symlink escapes.
    */
   async resolveSafe(root: string, virtualPath = ""): Promise<Located> {
     const rootDir = this.getRootDir(root);
-    let vp = this.fullyDecode(virtualPath ?? "");
-    if (vp.includes("\0")) throw new BadRequestException("Invalid path");
-    vp = vp.replace(/^[/\\]+/, "");
-    const abs = resolve(rootDir, vp);
-
-    if (abs !== rootDir && !abs.startsWith(rootDir + sep)) {
-      throw new BadRequestException("Path traversal detected");
-    }
+    const abs = this.lexical(rootDir, virtualPath);
 
     const realRoot = await this.realpathAllowingMissing(rootDir);
     const realTarget = await this.realpathAllowingMissing(abs);
@@ -311,20 +278,13 @@ export class FilesService {
    * broken link (its target ENOENTs) reads as "not found" (404) and a link
    * pointing out of the jail reads as an escape (400). Both mean the UI can
    * never remove such a link. Operations that act on the link ITSELF
-   * (delete/trash) resolve through this instead: the parent chain must still sit
+   * (delete/trash/rename) resolve through this instead: the parent chain must still sit
    * inside the jail (symlink-proof), but the leaf is taken lexically so it can
    * be `lstat`/`unlink`ed as the link it is, never its target.
    */
   async resolveSafeNoFollow(root: string, virtualPath = ""): Promise<Located> {
     const rootDir = this.getRootDir(root);
-    let vp = this.fullyDecode(virtualPath ?? "");
-    if (vp.includes("\0")) throw new BadRequestException("Invalid path");
-    vp = vp.replace(/^[/\\]+/, "");
-    const abs = resolve(rootDir, vp);
-
-    if (abs !== rootDir && !abs.startsWith(rootDir + sep)) {
-      throw new BadRequestException("Path traversal detected");
-    }
+    const abs = this.lexical(rootDir, virtualPath);
     if (abs === rootDir) return { rootDir, abs, key: rootDir };
 
     const realRoot = await this.realpathAllowingMissing(rootDir);
@@ -467,6 +427,11 @@ export class FilesService {
     } catch {
       return false;
     }
+  }
+
+  /** What is at `p` itself: a link whose target is gone counts, unlike in {@link exists}. */
+  private async entryAt(p: string): Promise<Stats | null> {
+    return fs.lstat(p).catch(() => null);
   }
 
   private async toEntry(rootDir: string, absPath: string): Promise<FileEntry> {
@@ -859,7 +824,7 @@ export class FilesService {
     write: (stagedPath: string) => Promise<void>,
     exclusive?: Located,
   ): Promise<void> {
-    const staged = join(dirname(abs), `.${basename(abs)}.imbatranim-${randomUUID()}.part`);
+    const staged = stagedBeside(abs);
     if (exclusive) {
       await this.placeNew(exclusive, (to) => write(to), staged);
       return;
@@ -892,7 +857,7 @@ export class FilesService {
   private async placeNew(
     located: Located,
     write: (stagedPath: string) => Promise<void>,
-    staged = join(dirname(located.abs), `.${basename(located.abs)}.imbatranim-${randomUUID()}.part`),
+    staged = stagedBeside(located.abs),
   ): Promise<void> {
     const { abs } = located;
     const parent = await fs.lstat(dirname(abs));
@@ -961,11 +926,11 @@ export class FilesService {
     if (this.addOnly(who, keyTo) !== null) {
       throw addOnlyRefusal(required(who, "the app"), { root, path: to });
     }
-    if (!(await this.exists(absFrom))) throw new NotFoundException("Source not found");
+    if (!(await this.entryAt(absFrom))) throw new NotFoundException("Source not found");
     if (absTo === absFrom || absTo.startsWith(absFrom + sep)) {
       throw new BadRequestException("Cannot move a folder into itself");
     }
-    if (await this.exists(absTo)) throw new BadRequestException("Destination already exists");
+    if (await this.entryAt(absTo)) throw new BadRequestException("Destination already exists");
     await withDiskSpaceCheck(async () => {
       await fs.mkdir(dirname(absTo), { recursive: true });
       await fs.rename(absFrom, absTo);
@@ -1027,15 +992,12 @@ export class FilesService {
   }
 
   async delete(root: string, virtualPath: string, who: AppIdentity | null = null): Promise<void> {
-    const { abs, key } = await this.check(who, "delete", root, virtualPath, {
+    const { rootDir, abs, key } = await this.check(who, "delete", root, virtualPath, {
       follow: false,
     });
-    let stat: Stats;
-    try {
-      stat = await fs.lstat(abs);
-    } catch {
-      throw new NotFoundException("Not found");
-    }
+    if (abs === rootDir) throw new BadRequestException("The root folder can't be deleted");
+    const stat = await this.entryAt(abs);
+    if (!stat) throw new NotFoundException("Not found");
     if (stat.isSymbolicLink()) {
       await fs.unlink(abs);
     } else if (stat.isDirectory()) {

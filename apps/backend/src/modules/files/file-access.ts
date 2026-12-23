@@ -87,7 +87,7 @@ export class FileAccess {
  * move into it, a folder copied into it.
  */
 export function addOnlyRefusal(app: AppIdentity, shown: Shown): Error {
-  const where = `${shown.root}:${shown.path.replace(/^[/\\]+/, "")}`;
+  const where = `${shown.root}:${shown.path.replace(/^\/+/, "")}`;
   return new ForbiddenException({
     statusCode: 403,
     error: "Forbidden",
@@ -99,7 +99,7 @@ export function addOnlyRefusal(app: AppIdentity, shown: Shown): Error {
 }
 
 function refusal(app: AppIdentity, op: ModeOp, shown: Shown): Error {
-  const where = `${shown.root}:${shown.path.replace(/^[/\\]+/, "")}`;
+  const where = `${shown.root}:${shown.path.replace(/^\/+/, "")}`;
   return new ForbiddenException({
     statusCode: 403,
     error: "Forbidden",

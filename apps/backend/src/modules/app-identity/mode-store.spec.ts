@@ -200,6 +200,30 @@ describe("ModeStore", () => {
     expect(() => store.move(`${DATA}/new`, `${DATA}/new/inner`)).toThrow(/inside itself/);
   });
 
+  // SQLite counts an emoji as one character, JavaScript as two; % and _ would be patterns to LIKE.
+  it.each([
+    ["🎉 party", "🎉 party 2"],
+    ["🎉🎉", "🎉🎉🎉"],
+    ["100%", "100a"],
+    ["a_b", "axb"],
+  ])("renames and deletes the folder %s with what is in it, and leaves %s alone", (name, neighbour) => {
+    const row = (path: string) => store.stat(`${DATA}/${path}`)?.owner ?? null;
+    for (const folder of [name, neighbour]) {
+      store.create(docs, `${DATA}/${folder}`, "directory");
+      store.create(docs, `${DATA}/${folder}/🎂.txt`, "file");
+      store.create(docs, `${DATA}/${folder}/in/deep.txt`, "file");
+    }
+
+    store.move(`${DATA}/${name}`, `${DATA}/later`);
+    expect(["", "/🎂.txt", "/in/deep.txt"].map((p) => row(`later${p}`))).toEqual(Array(3).fill("office-docs"));
+    expect(["", "/🎂.txt", "/in/deep.txt"].map((p) => row(`${name}${p}`))).toEqual([null, null, null]);
+
+    store.move(`${DATA}/later`, `${DATA}/${name}`);
+    store.remove(`${DATA}/${name}`);
+    expect(["", "/🎂.txt", "/in/deep.txt"].map((p) => row(`${name}${p}`))).toEqual([null, null, null]);
+    expect(["", "/🎂.txt", "/in/deep.txt"].map((p) => row(`${neighbour}${p}`))).toEqual(Array(3).fill("office-docs"));
+  });
+
   it("the user making something outside a setgid folder leaves no row", () => {
     store.create(docs, `${HOME}/report.txt`, "file");
     expect(store.create(null, `${HOME}/report.txt`, "file")).toEqual(IMPLIED_FILE);

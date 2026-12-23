@@ -99,13 +99,16 @@ export class ModeStore {
     return entry;
   }
 
-  /** Forget a path and everything under it, as deleting it does. */
+  /**
+   * Forget a path and everything under it, as deleting it does. SQLite measures the
+   * path: it counts an emoji as one character, JavaScript as two.
+   */
   remove(path: string): void {
     const key = modeKey(path);
     const under = key === "/" ? "/" : `${key}/`;
     this.dbs.db
-      .prepare("DELETE FROM file_modes WHERE path = ? OR substr(path, 1, ?) = ?")
-      .run(key, under.length, under);
+      .prepare("DELETE FROM file_modes WHERE path = ? OR substr(path, 1, length(?)) = ?")
+      .run(key, under, under);
   }
 
   /**
@@ -124,10 +127,10 @@ export class ModeStore {
       this.remove(dst);
       this.dbs.db
         .prepare(
-          `UPDATE file_modes SET path = ? || substr(path, ?), updated_at = ?
-           WHERE path = ? OR substr(path, 1, ?) = ?`,
+          `UPDATE file_modes SET path = ? || substr(path, length(?) + 1), updated_at = ?
+           WHERE path = ? OR substr(path, 1, length(?)) = ?`,
         )
-        .run(dst, src.length + 1, Date.now(), src, under.length, under);
+        .run(dst, src, Date.now(), src, under, under);
     })();
   }
 

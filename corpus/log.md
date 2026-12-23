@@ -7191,7 +7191,7 @@ brief. Nothing was built.
   deleting several files at once can't lose one of them any more.
 - [Brief 196](briefs/done/196-a-sticky-note-keeps-what-you-type.md), A sticky note keeps what you type: a note open
   twice, a failed save and a closed tab no longer lose typed text.
-- [Brief 197](briefs/todo/197-a-name-with-a-percent-sign-means-that-file.md), A name with a percent sign means that
+- [Brief 197](briefs/done/197-a-name-with-a-percent-sign-means-that-file.md), A name with a percent sign means that
   file: a file called docs%2Fplan.txt or \notes.md is that file, and deleting it no longer deletes another one.
 - [Brief 198](briefs/done/198-unsaved-text-is-never-dropped-without-a-question.md), Unsaved text is never dropped
   without a question: Notepad's back arrow, a reload, a closed tab and Back now ask before unsaved text goes.
@@ -7401,3 +7401,9 @@ the name, and a trashed link can be deleted wherever it points. A restored folde
 place of unsaved text, and keeps what is typed during a save, as Notepad does in the first save of a new note. Each
 field of the saved desktop is read on its own, so one wrong icon position loses only that position. A repair with no
 brief of its own. Ready for deploy.
+
+## [2026-12-23] files | a name with a percent sign means that file (brief 197)
+
+`docs%2Fplan.txt` and `\notes.md` can be opened, saved, renamed and deleted, and the file next to them stays as it is.
+Outcome, with every way a path comes in, in
+[the brief](briefs/done/197-a-name-with-a-percent-sign-means-that-file.md). Ready for deploy.

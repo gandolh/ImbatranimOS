@@ -222,9 +222,9 @@ function noop(): void {
   // intentionally empty
 }
 
+/** The name for a client that doesn't read `filename*`: a header holds plain ASCII, and a quote or a backslash would end or escape it. */
 function sanitizeHeaderFilename(name: string): string {
-  // eslint-disable-next-line no-control-regex
-  return name.replace(/["\\\x00-\x1f]/g, "_");
+  return name.replace(/[^\x20-\x7e]|["\\]/gu, "_");
 }
 
 function parseRangeHeader(

@@ -1,4 +1,4 @@
-import { ConflictException } from "@nestjs/common";
+import { BadRequestException, ConflictException } from "@nestjs/common";
 import { FilesService } from "./files.service";
 import * as fs from "fs/promises";
 import * as os from "os";
@@ -119,9 +119,12 @@ describe("FilesService (jail + real filesystem)", () => {
       expect(abs).toBe(join(jail, "etc/passwd"));
     });
 
-    it("refuses percent-encoded traversal (%2e%2e)", async () => {
-      await expect(service.resolveSafe("home", "%2e%2e/%2e%2e/etc/passwd")).rejects.toThrow(/traversal/i);
-      await expect(service.resolveSafe("home", "%2e%2e%2f%2e%2e%2fetc%2fpasswd")).rejects.toThrow(/traversal/i);
+    it("takes %2e%2e and %2f as the letters of a name in the home", async () => {
+      const { abs } = await service.resolveSafe("home", "%2e%2e/%2e%2e/etc/passwd");
+      expect(abs).toBe(join(jail, "%2e%2e/%2e%2e/etc/passwd"));
+      const flat = await service.resolveSafe("home", "%2e%2e%2f%2e%2e%2fetc%2fpasswd");
+      expect(flat.abs).toBe(join(jail, "%2e%2e%2f%2e%2e%2fetc%2fpasswd"));
+      await expect(service.readFile("home", "%2e%2e/%2e%2e/etc/passwd")).rejects.toThrow(/not found/i);
     });
 
     it("treats double-encoded %252e as a safe in-jail literal (no over-decode)", async () => {
@@ -167,10 +170,88 @@ describe("FilesService (jail + real filesystem)", () => {
       expect(abs.startsWith(jail)).toBe(true);
     });
 
-    it("strips a leading backslash run so it cannot re-root", async () => {
+    it("takes leading backslashes as letters of the name, which cannot re-root", async () => {
       const { abs } = await service.resolveSafe("home", "\\\\etc\\passwd");
-      expect(abs.startsWith(jail)).toBe(true);
+      expect(abs).toBe(`${jail}/\\\\etc\\passwd`);
     });
+
+    // Where each path leads in the home, when a link at its end is followed and when it is not.
+    it.each<[path: string, followed: string | null, itself: string | null]>([
+      ["../../etc/passwd", null, null],
+      ["/../../etc/passwd", null, null],
+      ["in/../../x", null, null],
+      ["..", null, null],
+      ["../", null, null],
+      ["a\0/../../x", null, null],
+      ["out/secret.txt", null, null],
+      ["out/new.txt", null, null],
+      ["out", null, "out"],
+      ["out-again", null, "out-again"],
+      ["out-again/secret.txt", null, null],
+      ["gone", "gone", "gone"],
+      ["..%2f..%2fetc%2fpasswd", "..%2f..%2fetc%2fpasswd", "..%2f..%2fetc%2fpasswd"],
+      ["%2e%2e/", "%2e%2e", "%2e%2e"],
+      ["..\\..\\", "..\\..\\", "..\\..\\"],
+      ["/etc/passwd", "etc/passwd", "etc/passwd"],
+      ["//etc/passwd", "etc/passwd", "etc/passwd"],
+      ["in/../mine.txt", "mine.txt", "mine.txt"],
+      ["", "", ""],
+      [".", "", ""],
+      ["./", "", ""],
+      ["///", "", ""],
+    ])("%j stays in the home or is refused", async (path, followed, itself) => {
+      await fs.symlink(outside, join(jail, "out"));
+      await fs.symlink("out", join(jail, "out-again"));
+      await fs.symlink("nowhere", join(jail, "gone"));
+      const lead = (at: Promise<{ abs: string; key: string }>) =>
+        at.then(
+          ({ abs, key }) => {
+            expect(key).toBe(abs);
+            return abs;
+          },
+          (err: unknown) => {
+            expect(err).toBeInstanceOf(BadRequestException);
+            return null;
+          },
+        );
+      const inHome = (rel: string | null) => rel && join(jail, rel);
+      expect(await lead(service.resolveSafe("home", path))).toBe(followed === "" ? jail : inHome(followed));
+      expect(await lead(service.resolveSafeNoFollow("home", path))).toBe(itself === "" ? jail : inHome(itself));
+    });
+  });
+
+  describe("renaming a link", () => {
+    beforeEach(async () => {
+      await fs.mkdir(join(jail, "folder"));
+      await fs.writeFile(join(jail, "folder", "a.txt"), "inside");
+      await fs.writeFile(join(outside, "secret.txt"), "outside");
+    });
+
+    it.each([
+      ["a folder", () => "folder"],
+      ["outside the home", () => outside],
+      ["gone", () => "nowhere"],
+    ])("acts on the link when its target is %s, and leaves the target", async (_, target) => {
+      const to = target();
+      await fs.symlink(to, join(jail, "link"));
+      expect(await service.move("home", "link", "renamed")).toMatchObject({ name: "renamed", isSymlink: true });
+      expect((await fs.readdir(jail)).sort()).toEqual(["folder", "renamed"]);
+      expect(await fs.readlink(join(jail, "renamed"))).toBe(to);
+      expect(await fs.readdir(join(jail, "folder"))).toEqual(["a.txt"]);
+      expect(await fs.readdir(outside)).toEqual(["secret.txt"]);
+    });
+
+    it("does not replace a link whose target is gone", async () => {
+      await fs.symlink("nowhere", join(jail, "link"));
+      await expect(service.move("home", "folder/a.txt", "link")).rejects.toThrow(/already exists/i);
+      expect(await fs.readlink(join(jail, "link"))).toBe("nowhere");
+      expect(await fs.readFile(join(jail, "folder", "a.txt"), "utf-8")).toBe("inside");
+    });
+  });
+
+  it.each(["", ".", "./", "/", "///"])("refuses to delete the root folder itself, named %j", async (path) => {
+    await expect(service.delete("home", path)).rejects.toThrow(BadRequestException);
+    expect(await fs.readdir(jail)).toEqual([]);
   });
 
   describe("delete acts on the link itself (never the target)", () => {

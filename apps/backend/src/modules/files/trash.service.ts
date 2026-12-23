@@ -116,15 +116,7 @@ export class TrashService {
    * is, so `..`, a separator, or a NUL would otherwise be a way out.
    */
   private assertPlainId(id: string): void {
-    if (
-      !id ||
-      id === "." ||
-      id === ".." ||
-      id.includes("/") ||
-      id.includes("\\") ||
-      id.includes("\0") ||
-      basename(id) !== id
-    ) {
+    if (!id || id === "." || id === ".." || id.includes("/") || id.includes("\0") || basename(id) !== id) {
       throw new BadRequestException("Invalid trash id");
     }
   }

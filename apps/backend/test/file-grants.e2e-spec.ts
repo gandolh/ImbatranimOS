@@ -124,6 +124,7 @@ describe("Files by grant (e2e)", () => {
       expect(codeOf(res)).toBe(FILE_NOT_GRANTED);
       expect(messageOf(res)).toContain("home:Documents/plan.txt");
       expect(messageOf(res)).not.toContain(home);
+      expect(messageOf(await as(who).read("\\plan.txt").expect(403))).toContain("home:\\plan.txt");
       await as(who).list("Documents").expect(403);
       await as(who).write("Documents/plan.txt", "x").expect(403);
       await as(who).upload("Documents/new.txt", "x").expect(403);

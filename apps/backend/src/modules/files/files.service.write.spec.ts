@@ -1,5 +1,5 @@
 import * as os from "os";
-import { join } from "path";
+import { basename, join } from "path";
 import { ConflictException, ServiceUnavailableException } from "@nestjs/common";
 
 jest.mock("fs/promises", () => {
@@ -14,6 +14,7 @@ jest.mock("fs/promises", () => {
 import * as fs from "fs/promises";
 import type { FileAccess } from "./file-access";
 import { FilesService } from "./files.service";
+import { STAGED_NAME } from "../app-data/app-data.paths";
 
 const actual = jest.requireActual<typeof import("fs/promises")>("fs/promises");
 const writeFile = fs.writeFile as unknown as jest.Mock;
@@ -52,6 +53,42 @@ describe("FilesService.writeFile when the disk fills mid-save", () => {
 
     expect(await actual.readFile(join(jail, "notes.txt"), "utf-8")).toBe("the only copy");
     expect(await actual.readdir(jail)).toEqual(["notes.txt"]);
+  });
+});
+
+describe("the name a save waits under", () => {
+  let jail: string;
+  const prevEnv = process.env.FILES_ROOT;
+
+  beforeEach(async () => {
+    jail = await actual.mkdtemp(join(os.tmpdir(), "imb-staged-"));
+    process.env.FILES_ROOT = jail;
+    writeFile.mockClear();
+  });
+
+  afterEach(async () => {
+    process.env.FILES_ROOT = prevEnv;
+    await actual.rm(jail, { recursive: true, force: true });
+  });
+
+  it.each([
+    ["notes.txt", ".notes.txt."],
+    ["n".repeat(204), `.${"n".repeat(40)}.`],
+    ["é".repeat(125) + ".text", `.${"é".repeat(40)}.`], // 255 bytes, the most a name may have
+    ["a" + "🎉".repeat(63), `.a${"🎉".repeat(39)}.`], // 253 bytes; cut by code units it would end in half an emoji
+    ["two\nlines.txt", ".two\nlines.txt."],
+    ["100%.txt", ".100%.txt."],
+  ])("is short, whole and known as one for %j", async (name, start) => {
+    const service = new FilesService();
+    await service.writeFile("home", name, "first");
+    await service.writeFile("home", name, "second");
+    expect(await actual.readdir(jail)).toEqual([name]);
+    expect(await actual.readFile(join(jail, name), "utf-8")).toBe("second");
+
+    const staged = basename((writeFile.mock.calls as [string][])[0][0]);
+    expect(staged.startsWith(`${start}imbatranim-`)).toBe(true);
+    expect(Buffer.from(staged).toString("utf-8")).toBe(staged);
+    expect(staged).toMatch(STAGED_NAME);
   });
 });
 

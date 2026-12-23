@@ -1,5 +1,5 @@
 ---
-summary: Research (2026-12-23) on what our window manager and Wayland host can take from Hyprland, a tiling Wayland compositor. Its looks and GPU work don't fit; its window rules do. Five gaps in our Linux windows are worth a brief each - a covered window keeps streaming (every window behind the front one on a phone), a hung app can't be closed, dialogs open as strangers, a slow app opens on the wrong workspace and takes the keyboard, and full screen only maximizes. Four more are the owner's taste. Nothing is filed or built.
+summary: Research (2026-12-23) on what our window manager and Wayland host can take from Hyprland, a tiling Wayland compositor. Its looks and GPU work don't fit; its window rules do. Five gaps in our Linux windows are worth a brief each - a covered window keeps streaming (every window behind the front one on a phone), a hung app can't be closed, dialogs open as strangers, a slow app opens on the wrong workspace and takes the keyboard, and full screen only maximizes. Four more are the owner's taste. Filed the same day as briefs 208 to 214, two of the four taste ideas among them; nothing is built.
 updated: 2026-12-23
 ---
 
@@ -8,6 +8,10 @@ updated: 2026-12-23
 **We learned** that Hyprland's looks need a graphics chip and break our "no glass" rule, but its rules for ordinary
 windows (hung, covered, dialog, full screen) fill five real gaps in ours. **You should** build those five as small
 briefs, starting with the covered window, and leave tiling, effects and plugins alone.
+
+**Filed the same day**, at the owner's word: the five gaps are briefs 208 to 212, in this page's order, and two of the taste
+ideas are 213 (windows remember their size and place) and 214 (snapped windows share their edge). Where a brief differs
+from this page, the brief is right: it was written with the code open.
 
 The question was about [Hyprland](https://github.com/hyprwm/Hyprland) and the desktops its README shows. The code was
 read, not run. No measurement was made for this page. Files, commits and what wasn't read:

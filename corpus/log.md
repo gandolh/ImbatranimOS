@@ -7266,3 +7266,24 @@ every one behind the front window), a hung app can't be closed, dialogs aren't t
 the wrong workspace and takes the keyboard, and full screen only maximises. Four more ideas are the owner's taste.
 Read from the code, not reproduced. Nothing is decided or filed yet. [research-hyprland.md](wiki/research-hyprland.md),
 [sources](wiki/research-hyprland-sources.md).
+
+## [2026-12-23] briefs | 208 to 214, from Hyprland
+
+Filed from [the Hyprland research](wiki/research-hyprland.md), at the owner's word. Nothing is built.
+
+- [Brief 208](briefs/todo/208-a-covered-linux-window-goes-quiet.md), A covered Linux window goes quiet: no pictures are
+  sent for a window nobody can see, which on a phone is every window but the front one.
+- [Brief 209](briefs/todo/209-a-linux-app-that-hangs-can-be-closed.md), A Linux app that hangs can be closed: × on an app
+  that doesn't answer for 5 s brings a question with Force quit.
+- [Brief 210](briefs/todo/210-a-dialog-stays-with-its-window.md), A dialog stays with its window: centred over it, never
+  behind it, and with one taskbar button for both.
+- [Brief 211](briefs/todo/211-an-app-opens-where-you-started-it.md), An app opens where you started it: on that workspace,
+  and without taking the keyboard from someone who is typing.
+- [Brief 212](briefs/todo/212-full-screen-is-full-screen.md), Full screen is full screen: no title bar and no taskbar, and
+  the app is told that it got it.
+- [Brief 213](briefs/todo/213-windows-remember-their-size-and-place.md), Windows remember their size and place, per app
+  and per browser. The random step at opening goes.
+- [Brief 214](briefs/todo/214-snapped-windows-share-their-edge.md), Snapped windows share their edge: dragging it resizes
+  both sides.
+
+They change the same files, so they go one at a time: 209 to 212 not beside 202, 203 or 206, and 208 not beside 206.

@@ -327,8 +327,8 @@ describe("opening a file on a phone", () => {
 
 describe("a file that is not UTF-8", () => {
   const NOT_UTF8 = "This file isn't UTF-8 text. You can read it here, but saving would damage it.";
-  // "Rețetă" in windows-1250.
-  const broken = [0x52, 0x65, 0xfe, 0x65, 0x74, 0xe3];
+  // Not UTF-8, and with a NUL: a program's file.
+  const broken = [0x52, 0x65, 0xfe, 0x65, 0x74, 0xe3, 0x00];
 
   const ctrlS = async () => {
     await act(async () => {
@@ -392,5 +392,60 @@ describe("a byte order mark", () => {
     type("a\r\nB");
     await click("Save");
     expect(decoder.decode(new Uint8Array(bytes()))).toBe("a\r\nB");
+  });
+});
+
+// "Maşână ţi câine" and a Windows line break, byte by byte in windows-1250.
+const OLD = [0x4d, 0x61, 0xba, 0xe2, 0x6e, 0xe3, 0x20, 0xfe, 0x69, 0x20, 0x63, 0xe2, 0x69, 0x6e, 0x65, 0x0d, 0x0a];
+// " și Î": the ș is typed with a comma and written as the cedilla letter the encoding has.
+const ADDED = [0x20, 0xba, 0x69, 0x20, 0xce];
+const NOTICE = "Saved as UTF-8: this file's old encoding has no “日”.";
+
+describe("an old windows-1250 file", () => {
+  const written = (call: number) => [...(upload.mock.calls[call][2] as Uint8Array)];
+  const open = async () => {
+    disk = { content: OLD, version: "v1" };
+    await mount();
+  };
+
+  it("opens as text and is not written while nothing changed", async () => {
+    await open();
+    expect(model().getValue()).toBe("Maşână ţi câine\r\n");
+    expect(readOnly).toBe(false);
+    await act(async () => {
+      window.dispatchEvent(new KeyboardEvent("keydown", { key: "s", ctrlKey: true, cancelable: true }));
+    });
+    await settle();
+    expect(upload).not.toHaveBeenCalled();
+  });
+
+  it("is saved with its old bytes and the new ones in the same encoding", async () => {
+    await open();
+    type("Maşână ţi câine\r\n și Î");
+    await click("Save");
+    expect(written(0)).toEqual([...OLD, ...ADDED]);
+    expect(model().getValue()).toBe("Maşână ţi câine\r\n şi Î");
+    expect(button("Save").disabled).toBe(true);
+  });
+
+  it("turns into UTF-8 for a character it lacks, says which, and stays UTF-8", async () => {
+    await open();
+    type("Maşână日");
+    await click("Save");
+    expect(written(0)).toEqual([...encoder.encode("Maşână日")]);
+    expect(notify).toHaveBeenCalledWith(expect.objectContaining({ body: NOTICE }));
+    type("Maşână ș");
+    await click("Save");
+    expect(written(1)).toEqual([...encoder.encode("Maşână ș")]);
+  });
+
+  it("is what a reload from disk brings, and is saved as one after it", async () => {
+    await saveOverExternalChange();
+    disk = { content: OLD, version: "v3" };
+    await click("Reload from disk");
+    upload.mockClear();
+    type("ă");
+    await click("Save");
+    expect(written(0)).toEqual([0xe3]);
   });
 });

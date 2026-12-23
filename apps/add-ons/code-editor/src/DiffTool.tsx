@@ -14,12 +14,17 @@ import {
   useSystem,
   Toggle,
   useUnsavedGuard,
+  BOM,
+  decodeFileText,
+  encodeFileText,
+  savedAsUtf8Notice,
+  toOldLetters,
+  type FileEncoding,
 } from "@imbatranim/ui";
 import "./monacoSetup";
 import { useOsMonacoTheme } from "./lib/useOsMonacoTheme";
 import { languageForPath } from "./language";
 import { NotUtf8Line } from "./components/NotUtf8Line";
-import { BOM, decodeText } from "./lib/decodeText";
 
 const MAX_DIFF_BYTES = 5 * 1024 * 1024;
 
@@ -29,8 +34,8 @@ type Side = {
   /** Without the byte order mark, which Monaco would not keep. */
   text: string;
   bom: boolean;
-  /** False when the file's bytes are not UTF-8 text, and saving it would damage it. */
-  utf8: boolean;
+  /** How the bytes on disk are read and written; null for a file that must not be saved. */
+  encoding: FileEncoding | null;
   label?: string;
   /** Counts the files chosen, so that the one shown is told from one chosen since. */
   load?: number;
@@ -44,8 +49,6 @@ type DiffIntent = {
   leftText?: string;
   leftLabel?: string;
 };
-
-const encoder = new TextEncoder();
 
 const discardQuestion = (name: string) => ({
   title: "Unsaved changes",
@@ -69,10 +72,10 @@ export function DiffTool({ windowId: _windowId }: { windowId: string }) {
   const [dirty, setDirty] = useState(false);
   const editorRef = useRef<monaco.editor.IStandaloneDiffEditor | null>(null);
   /** The right file shown: its text on disk, and what a question about it needs. */
-  const savedRef = useRef<{ load?: number; text: string; name: string; utf8: boolean }>({
+  const savedRef = useRef<{ load?: number; text: string; name: string; encoding: FileEncoding | null }>({
     text: "",
     name: "",
-    utf8: true,
+    encoding: "utf-8",
   });
   const loadsRef = useRef(0);
   /** The last read begun for each side, and how many reads have not ended. */
@@ -107,18 +110,18 @@ export function DiffTool({ windowId: _windowId }: { windowId: string }) {
         }
         // Asked of the editor: what was typed during the read is not in this function's state.
         const shown = which === "right" ? editorRef.current?.getModifiedEditor().getValue() : undefined;
-        const { name, text: onDisk, utf8: writable } = savedRef.current;
-        if (shown !== undefined && writable && shown !== onDisk && shown !== given) {
+        const { name, text: onDisk, encoding: before } = savedRef.current;
+        if (shown !== undefined && before !== null && shown !== onDisk && shown !== given) {
           const discard = await confirm(discardQuestion(name));
           if (!discard || dropped()) return;
         }
-        const { text, utf8 } = decodeText(bytes);
+        const { text, encoding } = decodeFileText(bytes);
         const bom = text.startsWith(BOM);
-        const side: Side = { root, path, text: bom ? text.slice(1) : text, bom, utf8, load: ++loadsRef.current };
+        const side: Side = { root, path, text: bom ? text.slice(1) : text, bom, encoding, load: ++loadsRef.current };
         if (which === "left") setLeft(side);
         else {
           setRight(side);
-          savedRef.current = { load: side.load, text: side.text, name: fileName(path), utf8 };
+          savedRef.current = { load: side.load, text: side.text, name: fileName(path), encoding };
           setDirty(false);
         }
         system.fs.recordRecent(root, path);
@@ -144,7 +147,7 @@ export function DiffTool({ windowId: _windowId }: { windowId: string }) {
         path: intent.leftLabel ?? "HEAD",
         text: intent.leftText,
         bom: false,
-        utf8: true,
+        encoding: "utf-8",
         label: intent.leftLabel ?? "HEAD",
       });
     } else if (intent?.leftPath && intent.leftRoot) void loadSide("left", intent.leftRoot, intent.leftPath);
@@ -169,7 +172,7 @@ export function DiffTool({ windowId: _windowId }: { windowId: string }) {
     };
   }, []);
 
-  const readOnly = right?.utf8 === false;
+  const readOnly = right?.encoding === null;
   // Monaco evens out mixed line breaks, which looks like a change to a side nobody can change.
   const unsaved = dirty && !readOnly;
   const rightName = right ? fileName(right.path) : "";
@@ -191,25 +194,34 @@ export function DiffTool({ windowId: _windowId }: { windowId: string }) {
 
   const save = useCallback(async () => {
     const editor = editorRef.current;
-    if (!editor || !right || !right.utf8) return;
-    const text = editor.getModifiedEditor().getValue();
+    if (!editor || !right || right.encoding === null) return;
+    const modified = editor.getModifiedEditor();
+    const text = modified.getValue();
+    // The file may have turned into UTF-8 at an earlier save.
+    const current = savedRef.current;
+    const encoding = (current.load === right.load ? current.encoding : null) ?? right.encoding;
+    // Monaco evens out mixed line breaks, so an old file that nobody changed is not written.
+    if (encoding === "windows-1250" && current.load === right.load && text === current.text) return;
+    const out = encodeFileText(right.bom ? BOM + text : text, encoding);
     try {
-      await system.fs.upload(
-        right.root,
-        right.path,
-        encoder.encode(right.bom ? BOM + text : text),
-        fileName(right.path),
-      );
+      await system.fs.upload(right.root, right.path, out.bytes, fileName(right.path));
       // Another right file may be shown by now, and more may be typed.
       if (savedRef.current.load === right.load) {
-        savedRef.current = { ...savedRef.current, text };
-        setDirty(editor.getModifiedEditor().getValue() !== text);
+        const written = out.encoding === "windows-1250" ? toOldLetters(text) : text;
+        savedRef.current = { ...savedRef.current, text: written, encoding: out.encoding };
+        const typed = modified.getValue();
+        if (out.encoding === "windows-1250" && toOldLetters(typed) !== typed) {
+          const viewState = modified.saveViewState();
+          modified.getModel()?.setValue(toOldLetters(typed));
+          if (viewState) modified.restoreViewState(viewState);
+        }
+        setDirty(modified.getValue() !== written);
       }
-      system.notify({
-        title: "Saved",
-        body: fileName(right.path),
-        level: "info",
-      });
+      system.notify(
+        out.missing === null
+          ? { title: "Saved", body: fileName(right.path), level: "info" }
+          : { title: fileName(right.path), body: savedAsUtf8Notice(out.missing), level: "info" },
+      );
     } catch (err) {
       reportFileFailure(system, "save", err, { noun: "file", name: fileName(right.path) });
     }
@@ -286,7 +298,7 @@ export function DiffTool({ windowId: _windowId }: { windowId: string }) {
         </Button>
       </div>
 
-      {(left?.utf8 === false || readOnly) && <NotUtf8Line />}
+      {(left?.encoding === null || readOnly) && <NotUtf8Line />}
 
       <div className="relative min-h-0 flex-1">
         {ready ? (

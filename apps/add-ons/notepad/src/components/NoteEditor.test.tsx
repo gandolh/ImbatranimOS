@@ -15,7 +15,7 @@ globalThis.ResizeObserver ??= class {
   disconnect() {}
 };
 
-type Disk = { content: string; version: string; utf8?: boolean };
+type Disk = { content: string; version: string; utf8?: boolean; bytes?: number[] };
 
 let container: HTMLDivElement;
 let root: Root;
@@ -31,6 +31,7 @@ const conflict = (current: string) =>
 let listing: (path: string) => Promise<{ name: string; type: "file" | "directory" }[]>;
 let upload: ReturnType<typeof vi.fn>;
 let pickSave: ReturnType<typeof vi.fn>;
+let notify: ReturnType<typeof vi.fn>;
 let pickOpen: ReturnType<typeof vi.fn>;
 
 const failed = (status: number) =>
@@ -50,12 +51,13 @@ function makeSystem(): SystemHandle {
       put,
     },
     fs: {
+      readWithVersion: async () => ({ bytes: new Uint8Array(disk.bytes!).buffer, version: disk.version }),
       upload,
       pickSave,
       pickOpen,
       downloadUrl: (root: string, path: string) => `/download/${root}/${path}`,
     },
-    notify: vi.fn(),
+    notify,
     window: {
       setTitle: vi.fn(),
       onCloseRequest: () => () => undefined,
@@ -126,6 +128,7 @@ beforeEach(() => {
   upload = vi.fn(async () => ({ version: "v-new" }));
   pickSave = vi.fn(async () => null);
   pickOpen = vi.fn(async () => null);
+  notify = vi.fn();
   put = vi.fn(async (_url: string, body: { path: string; content: string }) => ({
     data: { path: body.path, version: `saved-${body.content}` },
     status: 200,
@@ -480,14 +483,20 @@ const written = () => (put.mock.calls.at(-1)![1] as { content: string }).content
 
 describe("a file that is not UTF-8", () => {
   // What a windows-1250 "Rețetă" reads as.
-  const broken = { content: "Re\ufffdet\ufffd\r\n- [ ] one", version: "v1", utf8: false };
+  const broken = {
+    content: "Re\ufffdet\ufffd\r\n- [ ] one",
+    version: "v1",
+    utf8: false,
+    // The same with a NUL at the end, which makes it no old text file.
+    bytes: [0x52, 0x65, 0xfe, 0x65, 0x74, 0xe3, ...new TextEncoder().encode("\r\n- [ ] one"), 0],
+  };
 
   it("is shown read-only under a line that says so, and Ctrl+S writes nothing", async () => {
     disk = broken;
     await mount();
     expect(container.textContent).toContain(NOT_UTF8);
     expect(textarea().readOnly).toBe(true);
-    expect(textarea().value).toBe("Re\ufffdet\ufffd\n- [ ] one");
+    expect(textarea().value).toBe("Re\ufffdet\ufffd\n- [ ] one\u0000");
     expect(button("Save").disabled).toBe(true);
     await press({ key: "s", ctrlKey: true });
     await settle();
@@ -532,7 +541,7 @@ describe("a file that is not UTF-8", () => {
     await act(async () => void textarea().dispatchEvent(event));
     await settle();
     expect(upload).not.toHaveBeenCalled();
-    expect(textarea().value).toBe("Re\ufffdet\ufffd\n- [ ] one");
+    expect(textarea().value).toBe("Re\ufffdet\ufffd\n- [ ] one\u0000");
   });
 
   it("is not written by an image chosen in a picker that was open while the file changed", async () => {
@@ -617,5 +626,116 @@ describe("the line endings and the byte order mark", () => {
     type("a\nB");
     await click("Save");
     expect(put.mock.calls[0][1]).toMatchObject({ content: "a\nB", expected: "v2" });
+  });
+});
+
+// "Maşână ţi câine" and a Windows line break, byte by byte in windows-1250.
+const OLD = [0x4d, 0x61, 0xba, 0xe2, 0x6e, 0xe3, 0x20, 0xfe, 0x69, 0x20, 0x63, 0xe2, 0x69, 0x6e, 0x65, 0x0d, 0x0a];
+// " și Î": the ș is typed with a comma and written as the cedilla letter the encoding has.
+const ADDED = [0x20, 0xba, 0x69, 0x20, 0xce];
+const NOTICE = "Saved as UTF-8: this file's old encoding has no “日”.";
+
+describe("an old windows-1250 file", () => {
+  const written = (call: number) => [...(upload.mock.calls[call][2] as Uint8Array)];
+  const open = async () => {
+    disk = { content: "Ma\ufffd", version: "v1", utf8: false, bytes: OLD };
+    await mount();
+  };
+  const ctrlS = async () => {
+    await act(async () => {
+      window.dispatchEvent(new KeyboardEvent("keydown", { key: "s", ctrlKey: true, cancelable: true }));
+    });
+    await settle();
+  };
+
+  it("opens as text and is not written while nothing changed", async () => {
+    await open();
+    expect(textarea().value).toBe("Maşână ţi câine\n");
+    expect(textarea().readOnly).toBe(false);
+    await ctrlS();
+    expect(upload).not.toHaveBeenCalled();
+    expect(put).not.toHaveBeenCalled();
+  });
+
+  it("is saved with its old bytes and the new ones in the same encoding", async () => {
+    await open();
+    type("Maşână ţi câine\n și Î");
+    await click("Save");
+    expect(written(0)).toEqual([...OLD, ...ADDED]);
+    expect(upload.mock.calls[0][4]).toEqual({ expected: "v1" });
+    expect(put).not.toHaveBeenCalled();
+    expect(textarea().value).toBe("Maşână ţi câine\n şi Î");
+    expect(button("Save").disabled).toBe(true);
+    type("Maşână ţi câine\n şi Î!");
+    await click("Save");
+    expect(written(1)).toEqual([...OLD, ...ADDED, 0x21]);
+    expect(upload.mock.calls[1][4]).toEqual({ expected: "v-new" });
+  });
+
+  it("turns into UTF-8 for a character it lacks, and says which", async () => {
+    await open();
+    type("Maşână ţi câine\n日");
+    await click("Save");
+    expect(written(0)).toEqual([...new TextEncoder().encode("Maşână ţi câine\r\n日")]);
+    expect(notify).toHaveBeenCalledWith(expect.objectContaining({ body: NOTICE }));
+    type("Maşână ţi câine\n日 ș");
+    await click("Save");
+    expect(put.mock.calls[0][1]).toMatchObject({ content: "Maşână ţi câine\r\n日 ș" });
+  });
+});
+
+describe("text typed while an old file is turned into UTF-8", () => {
+  it("is saved as UTF-8 too", async () => {
+    disk = { content: "Ma\ufffd", version: "v1", utf8: false, bytes: OLD };
+    let done!: () => void;
+    upload.mockReturnValueOnce(new Promise((resolve) => (done = () => resolve({ version: "v-utf" }))));
+    await mount();
+    type("日");
+    await click("Save");
+    type("日 ș");
+    await act(async () => done());
+    await settle();
+    await click("Save");
+    expect(upload).toHaveBeenCalledTimes(1);
+    expect(put.mock.calls[0][1]).toMatchObject({ content: "日 ș", expected: "v-utf" });
+  });
+});
+
+describe("a picture chosen while the first save of a new note runs", () => {
+  it("goes in assets beside the note, with a link from there", async () => {
+    pickSave = vi.fn(async () => ({ root: "home", path: "Documents/new.md" }));
+    const answer = { data: { path: "Documents/new.md", version: "v-first" }, status: 200, headers: {} };
+    let written!: () => void;
+    put.mockReturnValueOnce(new Promise((resolve) => (written = () => resolve(answer))));
+    let choose!: (choice: { root: string; path: string }) => void;
+    pickOpen = vi.fn(() => new Promise((resolve) => (choose = resolve)));
+    useNotepadStore.getState().setEditor("w1", { root: "home", path: "untitled.md", isNew: true });
+    readFails = true;
+    const system = makeSystem();
+    system.fs.read = async () => new Uint8Array([137, 80, 78, 71]).buffer;
+    function Opened() {
+      return <NoteEditor windowId="w1" doc={useNotepadStore((s) => s.editorMap.w1)} onBack={() => {}} />;
+    }
+    await act(async () => {
+      root.render(
+        <QueryClientProvider client={queryClient}>
+          <SystemProvider system={system}>
+            <Opened />
+          </SystemProvider>
+        </QueryClientProvider>,
+      );
+    });
+    await settle();
+    type("# Title");
+    await click("Save");
+    await act(async () => void mouseDown("Insert image"));
+    readFails = false;
+    disk = { content: "# Title", version: "v-first" };
+    await act(async () => written());
+    await settle();
+    await act(async () => choose({ root: "notes", path: "a.png" }));
+    await settle();
+    expect(upload.mock.calls[0].slice(0, 2)).toEqual(["home", "Documents/assets/a.png"]);
+    expect(textarea().value).toContain("![a](assets/a.png)");
   });
 });

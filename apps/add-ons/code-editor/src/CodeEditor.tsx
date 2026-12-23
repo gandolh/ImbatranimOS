@@ -6,6 +6,12 @@ import {
   FileConflictError,
   Tooltip,
   UploadTooLargeError,
+  BOM,
+  decodeFileText,
+  encodeFileText,
+  savedAsUtf8Notice,
+  toOldLetters,
+  type FileEncoding,
   Tab as TabButton,
   Tabs,
   TabsList,
@@ -26,7 +32,6 @@ import { languageForPath } from "./language";
 import { MenuButton } from "./components/MenuButton";
 import { SearchPanel } from "./components/SearchPanel";
 import { NotUtf8Line } from "./components/NotUtf8Line";
-import { BOM, decodeText } from "./lib/decodeText";
 import { FONT_SIZES, useEditorPrefs } from "./lib/editorPrefs";
 import { isTouchPhone, NOTEPAD_MAX_BYTES } from "./lib/touchPhone";
 import { claimTabSession, forgetTabSession, saveTabSession } from "./lib/tabSession";
@@ -43,11 +48,9 @@ type Tab = {
   path: string | null;
   name: string;
   language: string;
-  /** False when the file's bytes are not UTF-8 text: the tab is then read-only. */
-  utf8: boolean;
+  /** True when the file's bytes can't be read as text, and saving them would damage the file. */
+  readOnly: boolean;
 };
-
-const encoder = new TextEncoder();
 
 function tabId(root: string, path: string): string {
   const clean = path.replace(/^\/+/, "");
@@ -100,7 +103,7 @@ export function CodeEditor({ windowId }: { windowId: string }) {
 
   const activeTab = tabs.find((t) => t.id === activeId) ?? null;
   const activeName = activeTab?.name ?? "";
-  const readOnly = activeTab?.utf8 === false;
+  const readOnly = activeTab?.readOnly === true;
   const anyDirty = dirtyIds.size > 0;
 
   const theme = useOsMonacoTheme();
@@ -245,7 +248,8 @@ export function CodeEditor({ windowId }: { windowId: string }) {
             handedOver = true;
             continue;
           }
-          const { text, utf8 } = decodeText(bytes);
+          const { text, encoding } = decodeFileText(bytes);
+          encodingRef.current.set(t.id, encoding ?? "utf-8");
           pendingContentRef.current.set(t.id, text);
           diskVersionRef.current.set(t.id, version);
           const tab: Tab = {
@@ -254,7 +258,7 @@ export function CodeEditor({ windowId }: { windowId: string }) {
             path: t.path,
             name: fileName(t.path, "untitled"),
             language: languageForPath(t.path),
-            utf8,
+            readOnly: encoding === null,
           };
           setTabs((prev) => (prev.some((x) => x.id === tab.id) ? prev : [...prev, tab]));
           setActiveId(t.id);
@@ -322,11 +326,25 @@ export function CodeEditor({ windowId }: { windowId: string }) {
   }, []);
 
   const { ask: askConflict, dialog: conflictDialog } = useFileConflict();
+  /** How each open file is read and written, by tab id. A new one is UTF-8. */
+  const encodingRef = useRef(new Map<string, FileEncoding>());
+
+  /** Puts in the model what an old file holds for ș and ț, with the cursor where it was. */
+  const showOldLetters = useCallback((model: TextModel) => {
+    const value = model.getValue(undefined, true);
+    if (toOldLetters(value) === value) return;
+    const editor = editorRef.current?.getModel() === model ? editorRef.current : null;
+    const viewState = editor?.saveViewState() ?? null;
+    model.pushEditOperations([], [{ range: model.getFullModelRange(), text: toOldLetters(value) }], () => null);
+    if (viewState) editor?.restoreViewState(viewState);
+  }, []);
 
   const writeTab = useCallback(
-    async (id: string, root: string, path: string, name: string): Promise<boolean> => {
+    /** `as` is "utf-8" for "Save as", whatever the file was before. */
+    async (id: string, root: string, path: string, name: string, as?: FileEncoding): Promise<boolean> => {
       const model = modelsRef.current.get(id);
       if (!model) return false;
+      const encoding = as ?? encodingRef.current.get(id) ?? "utf-8";
       setSaving(true);
       setError(null);
       try {
@@ -336,7 +354,10 @@ export function CodeEditor({ windowId }: { windowId: string }) {
         const uploadedVersion = model.getAlternativeVersionId();
         const text = model.getValue(undefined, true);
         const target = tabId(root, path);
-        const upload = (expected?: string) => system.fs.upload(root, path, encoder.encode(text), name, { expected });
+        // Monaco evens out mixed line breaks, so an old file that nobody changed is not written.
+        if (encoding === "windows-1250" && !as && uploadedVersion === savedVersionRef.current.get(id)) return true;
+        const out = encodeFileText(text, encoding);
+        const upload = (expected?: string) => system.fs.upload(root, path, out.bytes, name, { expected });
         let written: { version: string | null };
         try {
           written = await upload(target === id ? (diskVersionRef.current.get(id) ?? undefined) : undefined);
@@ -346,7 +367,8 @@ export function CodeEditor({ windowId }: { windowId: string }) {
           if (choice === "cancel") return false;
           if (choice === "reload") {
             const fresh = await system.fs.readWithVersion(root, path);
-            const { text: onDisk, utf8 } = decodeText(fresh.bytes);
+            const { text: onDisk, encoding: read } = decodeFileText(fresh.bytes);
+            encodingRef.current.set(id, read ?? "utf-8");
             const marked = onDisk.startsWith(BOM);
             const windows = onDisk.split("\r\n").length - 1;
             const eol = windows > onDisk.split("\n").length - 1 - windows ? "\r\n" : "\n";
@@ -361,7 +383,7 @@ export function CodeEditor({ windowId }: { windowId: string }) {
                 () => null,
               );
             }
-            setTabs((prev) => prev.map((t) => (t.id === id ? { ...t, utf8 } : t)));
+            setTabs((prev) => prev.map((t) => (t.id === id ? { ...t, readOnly: read === null } : t)));
             diskVersionRef.current.set(id, fresh.version);
             savedVersionRef.current.set(id, model.getAlternativeVersionId());
             recomputeDirty(id);
@@ -370,7 +392,15 @@ export function CodeEditor({ windowId }: { windowId: string }) {
           written = await upload();
         }
         diskVersionRef.current.set(target, written.version);
-        savedVersionRef.current.set(id, uploadedVersion);
+        encodingRef.current.set(target, out.encoding);
+        let savedVersion = uploadedVersion;
+        if (out.encoding === "windows-1250") {
+          const untouched = model.getAlternativeVersionId() === uploadedVersion;
+          showOldLetters(model);
+          if (untouched) savedVersion = model.getAlternativeVersionId();
+        }
+        if (out.missing !== null) system.notify({ title: name, body: savedAsUtf8Notice(out.missing), level: "info" });
+        savedVersionRef.current.set(id, savedVersion);
         recomputeDirty(id);
         return true;
       } catch (err) {
@@ -386,12 +416,12 @@ export function CodeEditor({ windowId }: { windowId: string }) {
         setSaving(false);
       }
     },
-    [recomputeDirty, system, askConflict],
+    [recomputeDirty, system, askConflict, showOldLetters],
   );
 
   const handleSaveAs = useCallback(async () => {
     const tab = tabs.find((t) => t.id === activeId);
-    if (!tab || !tab.utf8 || saving) return;
+    if (!tab || tab.readOnly || saving) return;
     const choice = await saveFile({ title: "Save as", suggestedName: tab.name });
     if (!choice) return;
 
@@ -402,7 +432,7 @@ export function CodeEditor({ windowId }: { windowId: string }) {
     }
 
     const name = fileName(choice.path, tab.name);
-    const ok = await writeTab(tab.id, choice.root, choice.path, name);
+    const ok = await writeTab(tab.id, choice.root, choice.path, name, "utf-8");
     if (!ok || newId === tab.id) return;
 
     const oldId = tab.id;
@@ -434,7 +464,7 @@ export function CodeEditor({ windowId }: { windowId: string }) {
               path: choice.path,
               name,
               language: languageForPath(choice.path),
-              utf8: true,
+              readOnly: false,
             }
           : t,
       ),
@@ -450,7 +480,7 @@ export function CodeEditor({ windowId }: { windowId: string }) {
 
   const handleSave = useCallback(async () => {
     const tab = tabs.find((t) => t.id === activeId);
-    if (!tab || !tab.utf8 || saving) return;
+    if (!tab || tab.readOnly || saving) return;
     if (tab.root === null || tab.path === null) {
       await handleSaveAs();
       return;
@@ -511,7 +541,10 @@ export function CodeEditor({ windowId }: { windowId: string }) {
     pendingContentRef.current.set(id, "");
     openedIdsRef.current.add(id);
     setError(null);
-    setTabs((prev) => [...prev, { id, root: null, path: null, name, language: languageForPath(name), utf8: true }]);
+    setTabs((prev) => [
+      ...prev,
+      { id, root: null, path: null, name, language: languageForPath(name), readOnly: false },
+    ]);
     setActiveId(id);
   }, [prompt]);
 

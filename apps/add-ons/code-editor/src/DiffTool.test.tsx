@@ -50,6 +50,8 @@ vi.mock("@monaco-editor/react", () => ({
         setModel: () => {},
         getModifiedEditor: () => ({
           getValue: () => text,
+          saveViewState: () => null,
+          restoreViewState: () => {},
           getModel: () => ({
             setValue: (value: string) => {
               eol = eolOf(value);
@@ -68,8 +70,8 @@ vi.mock("@monaco-editor/react", () => ({
 const { DiffTool } = await import("./DiffTool");
 
 const NOT_UTF8 = "This file isn't UTF-8 text. You can read it here, but saving would damage it.";
-// "Rețetă" in windows-1250.
-const broken = [0x52, 0x65, 0xfe, 0x65, 0x74, 0xe3];
+// Not UTF-8, and with a NUL past the 8 KB where one is refused as binary.
+const broken = [0x52, 0x65, 0xfe, 0x65, 0x74, 0xe3, ...new Array<number>(8192).fill(0x61), 0x00];
 
 let container: HTMLDivElement;
 let root: Root;
@@ -419,5 +421,47 @@ describe("two files chosen one after the other", () => {
     await late.end();
     await press("Discard");
     expect(text).toBe("fast");
+  });
+});
+
+// "Maşână ţi câine" and a Windows line break, byte by byte in windows-1250.
+const OLD = [0x4d, 0x61, 0xba, 0xe2, 0x6e, 0xe3, 0x20, 0xfe, 0x69, 0x20, 0x63, 0xe2, 0x69, 0x6e, 0x65, 0x0d, 0x0a];
+// " și Î": the ș is typed with a comma and written as the cedilla letter the encoding has.
+const ADDED = [0x20, 0xba, 0x69, 0x20, 0xce];
+const NOTICE = "Saved as UTF-8: this file's old encoding has no “日”.";
+
+describe("an old windows-1250 file on the right", () => {
+  const written = (call: number) => [...(upload.mock.calls[call][2] as Uint8Array)];
+
+  it("opens as text and is not written while nothing changed", async () => {
+    files.right = OLD;
+    await mount();
+    expect(text).toBe("Maşână ţi câine\r\n");
+    expect(readOnly).toBe(false);
+    expect(container.textContent).not.toContain(NOT_UTF8);
+    await ctrlS();
+    expect(upload).not.toHaveBeenCalled();
+  });
+
+  it("is saved with its old bytes and the new ones in the same encoding", async () => {
+    files.right = OLD;
+    await mount();
+    await edit("Maşână ţi câine\r\n și Î");
+    await ctrlS();
+    expect(written(0)).toEqual([...OLD, ...ADDED]);
+    expect(text).toBe("Maşână ţi câine\r\n şi Î");
+    expect(save().disabled).toBe(true);
+  });
+
+  it("turns into UTF-8 for a character it lacks, says which, and stays UTF-8", async () => {
+    files.right = OLD;
+    await mount();
+    await edit("Maşână日");
+    await ctrlS();
+    expect(written(0)).toEqual([...new TextEncoder().encode("Maşână日")]);
+    expect(notify).toHaveBeenCalledWith(expect.objectContaining({ body: NOTICE }));
+    await edit("Maşână ș");
+    await ctrlS();
+    expect(written(1)).toEqual([...new TextEncoder().encode("Maşână ș")]);
   });
 });

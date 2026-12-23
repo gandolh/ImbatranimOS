@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, Link2, Loader2, PanelLeft, Save, Unlink2, WrapText } from "lucide-react";
 import {
   Button,
@@ -6,6 +6,7 @@ import {
   FileConflictError,
   fileName,
   reportFileFailure,
+  savedAsUtf8Notice,
   ScrollArea,
   Tooltip,
   UploadTooLargeError,
@@ -14,6 +15,8 @@ import {
   useSaveHotkey,
   useSystem,
   useUnsavedGuard,
+  toOldLetters,
+  type FileEncoding,
   Radio,
   RadioGroup,
   Toggle,
@@ -72,13 +75,13 @@ export function NoteEditor({ windowId, doc, onBack }: { windowId: string; doc: O
   const [content, setContent] = useState("");
   const [savedContent, setSavedContent] = useState("");
   const [savedVersion, setSavedVersion] = useState<string | null>(null);
-  const [format, setFormat] = useState<{ eol: LineEnding; bom: boolean; utf8: boolean }>({
+  const [format, setFormat] = useState<{ eol: LineEnding; bom: boolean; encoding: FileEncoding | null }>({
     eol: "\n",
     bom: false,
-    utf8: true,
+    encoding: "utf-8",
   });
-  // Saving the text of a file that is not UTF-8 would damage it, so nothing may change it here.
-  const readOnly = !format.utf8;
+  // Saving the text of a file that can't be read would damage it, so nothing may change it here.
+  const readOnly = format.encoding === null;
   const markdown = isMarkdownFile(path);
   const [mode, setMode] = useState<ViewMode>(() => defaultViewMode(path));
   const { settings, update, dragRatio, commitRatio } = useMarkdownView();
@@ -111,11 +114,14 @@ export function NoteEditor({ windowId, doc, onBack }: { windowId: string; doc: O
     setContent(from.content);
     setSavedContent(from.content);
     setSavedVersion(from.version);
-    setFormat({ eol: from.eol, bom: from.bom, utf8: from.utf8 });
+    setFormat({ eol: from.eol, bom: from.bom, encoding: from.encoding });
   }, []);
   const changedOnDisk =
     file !== undefined &&
-    (savedContent !== file.content || format.eol !== file.eol || format.bom !== file.bom || format.utf8 !== file.utf8);
+    (savedContent !== file.content ||
+      format.eol !== file.eol ||
+      format.bom !== file.bom ||
+      format.encoding !== file.encoding);
   if (file && (loadedKey !== key || (changedOnDisk && content === savedContent))) {
     setLoadedKey(key);
     load(file);
@@ -126,10 +132,20 @@ export function NoteEditor({ windowId, doc, onBack }: { windowId: string; doc: O
   const unsaved = dirty && !readOnly;
   const { ask: askConflict, dialog: conflictDialog } = useFileConflict();
 
+  /** Puts the cedilla letters in the box, with the caret where it was. */
+  const showOldLetters = useCallback(() => {
+    const el = textRef.current;
+    if (!el || toOldLetters(el.value) === el.value) return;
+    const { selectionStart, selectionEnd } = el;
+    setContent(toOldLetters);
+    requestAnimationFrame(() => el.setSelectionRange(selectionStart, selectionEnd));
+  }, []);
+
   /** Resolves true when nothing in the box is unsaved any more. */
   const save = useCallback(async () => {
     if (!dirty) return true;
-    if (readOnly || updateMutation.isPending) return false;
+    if (format.encoding === null || updateMutation.isPending) return false;
+    const { encoding } = format;
     const snapshot = content;
     const name = fileName(path, "note");
     setError(null);
@@ -150,6 +166,8 @@ export function NoteEditor({ windowId, doc, onBack }: { windowId: string; doc: O
           content: snapshot,
           eol: format.eol,
           bom: format.bom,
+          // A new file, or a copy of one: UTF-8 whatever it came from.
+          encoding: "utf-8",
         });
         // The note was left during the save, and the window may show another file by now.
         if (useNotepadStore.getState().editorMap[windowId] !== doc) return false;
@@ -166,9 +184,22 @@ export function NoteEditor({ windowId, doc, onBack }: { windowId: string; doc: O
     }
     const write = async (expected: string | undefined) => {
       const { eol, bom } = format;
-      const written = await updateMutation.mutateAsync({ root, path, content: snapshot, eol, bom, expected });
-      setSavedContent(snapshot);
+      const written = await updateMutation.mutateAsync({
+        root,
+        path,
+        content: snapshot,
+        eol,
+        bom,
+        encoding,
+        expected,
+      });
+      // An old file holds ș and ț with a cedilla, and the box shows what the file holds.
+      if (written.encoding === "windows-1250") showOldLetters();
+      setSavedContent(written.content);
       setSavedVersion(written.version);
+      setFormat({ eol, bom, encoding: written.encoding });
+      if (written.missing !== null)
+        system.notify({ title: name, body: savedAsUtf8Notice(written.missing), level: "info" });
     };
     try {
       try {
@@ -203,6 +234,7 @@ export function NoteEditor({ windowId, doc, onBack }: { windowId: string; doc: O
     format,
     readOnly,
     load,
+    showOldLetters,
   ]);
 
   const saveOnly = useCallback(async () => {
@@ -284,6 +316,11 @@ export function NoteEditor({ windowId, doc, onBack }: { windowId: string; doc: O
   );
 
   const docDir = dirOf(path);
+  // Where the note is now. The first save of a new one can end while a picker is open.
+  const placeRef = useRef({ root, path });
+  useEffect(() => {
+    placeRef.current = { root, path };
+  }, [root, path]);
   const showEditor = mode === "edit" || mode === "split";
   const showPreview = mode === "preview" || mode === "split";
   const showOutline = markdown && settings.outlineOpen;
@@ -331,8 +368,9 @@ export function NoteEditor({ windowId, doc, onBack }: { windowId: string; doc: O
   );
 
   const addToAssets = useCallback(
-    async (bytes: ArrayBuffer, base: string, ext: string): Promise<string | null> => {
-      const dir = assetDir(docDir);
+    async (bytes: ArrayBuffer, base: string, ext: string) => {
+      const { root, path } = placeRef.current;
+      const dir = assetDir(dirOf(path));
       let taken: string[];
       try {
         taken = (await readDirectory(root, dir)).names;
@@ -345,7 +383,7 @@ export function NoteEditor({ windowId, doc, onBack }: { windowId: string; doc: O
         const target = `${dir}/${uniqueName(taken, base, ext)}`;
         try {
           await system.fs.upload(root, target, bytes, fileName(target));
-          return target;
+          return { root, path: target };
         } catch (err) {
           if (err instanceof FileConflictError) {
             taken = [...taken, fileName(target)];
@@ -357,11 +395,21 @@ export function NoteEditor({ windowId, doc, onBack }: { windowId: string; doc: O
       }
       return null;
     },
-    [docDir, readDirectory, root, system],
+    [readDirectory, system],
   );
 
+  const otherRoot = useCallback(() => {
+    system.notify({
+      title: "Could not add the image",
+      body: "Save it in the same place as the document. A link can’t reach another root.",
+      level: "error",
+    });
+  }, [system]);
+
   const saveInDialog = useCallback(
-    async (bytes: ArrayBuffer, base: string, ext: string): Promise<string | null> => {
+    async (bytes: ArrayBuffer, base: string, ext: string) => {
+      const { root, path } = placeRef.current;
+      const docDir = dirOf(path);
       const here = await readDirectory(root, docDir).catch(() => null);
       const targetDir = here?.hasAssets ? assetDir(docDir) : docDir;
       const taken =
@@ -377,18 +425,14 @@ export function NoteEditor({ windowId, doc, onBack }: { windowId: string; doc: O
         startIn: { root, path: targetDir },
       });
       if (!choice) return null;
-      if (choice.root !== root) {
-        system.notify({
-          title: "Could not add the image",
-          body: "Save it in the same place as the document. A link can’t reach another root.",
-          level: "error",
-        });
+      if (choice.root !== placeRef.current.root) {
+        otherRoot();
         return null;
       }
-      await system.fs.upload(root, choice.path, bytes, fileName(choice.path));
-      return choice.path;
+      await system.fs.upload(choice.root, choice.path, bytes, fileName(choice.path));
+      return { root: choice.root, path: choice.path };
     },
-    [docDir, readDirectory, root, system],
+    [readDirectory, system, otherRoot],
   );
 
   const attachImageBytes = useCallback(
@@ -399,10 +443,12 @@ export function NoteEditor({ windowId, doc, onBack }: { windowId: string; doc: O
         const ext = extensionForMime(mime);
         const target = (await addToAssets(bytes, base, ext)) ?? (await saveInDialog(bytes, base, ext));
         if (target === null) return;
-        insertAtCaret(imageMarkdown(base, relativeFrom(docDir, target)));
+        const place = placeRef.current;
+        if (target.root !== place.root) return otherRoot();
+        insertAtCaret(imageMarkdown(base, relativeFrom(dirOf(place.path), target.path)));
         system.notify({
           title: "Image added",
-          body: `Written to ${target} and linked from the document.`,
+          body: `Written to ${target.path} and linked from the document.`,
           level: "success",
         });
       } catch (err) {
@@ -420,7 +466,7 @@ export function NoteEditor({ windowId, doc, onBack }: { windowId: string; doc: O
         setImageBusy(false);
       }
     },
-    [addToAssets, docDir, insertAtCaret, saveInDialog, system],
+    [addToAssets, insertAtCaret, otherRoot, saveInDialog, system],
   );
 
   const attachImageFile = useCallback(
@@ -434,8 +480,9 @@ export function NoteEditor({ windowId, doc, onBack }: { windowId: string; doc: O
       extensions: [...IMAGE_EXTENSIONS],
     });
     if (!choice) return;
-    if (choice.root === root) {
-      insertAtCaret(imageMarkdown(safeBaseName(fileName(choice.path)), relativeFrom(docDir, choice.path)));
+    const place = placeRef.current;
+    if (choice.root === place.root) {
+      insertAtCaret(imageMarkdown(safeBaseName(fileName(choice.path)), relativeFrom(dirOf(place.path), choice.path)));
       return;
     }
     setImageBusy(true);
@@ -447,7 +494,7 @@ export function NoteEditor({ windowId, doc, onBack }: { windowId: string; doc: O
     } finally {
       setImageBusy(false);
     }
-  }, [attachImageBytes, docDir, insertAtCaret, root, system]);
+  }, [attachImageBytes, insertAtCaret, system]);
 
   const goToHeading = useCallback(
     (line: number, offset: number) => {

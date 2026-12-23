@@ -4,6 +4,11 @@ import * as ReactDom from "react-dom";
 import * as ReactDomClient from "react-dom/client";
 import type * as KitNamespace from "@imbatranim/ui";
 import {
+  BOM,
+  decodeFileText,
+  encodeFileText,
+  savedAsUtf8Notice,
+  toOldLetters,
   askNewItem,
   blankFile,
   BottomSheet,
@@ -158,6 +163,11 @@ const KIT: { [K in keyof typeof KitNamespace]: (typeof KitNamespace)[K] } = {
   cn,
   describeFileFailure,
   fileClipboard,
+  BOM,
+  decodeFileText,
+  encodeFileText,
+  savedAsUtf8Notice,
+  toOldLetters,
   fileName,
   installMapGetOrInsert,
   isTextEntry,

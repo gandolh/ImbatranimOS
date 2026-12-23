@@ -51,6 +51,14 @@ export { installMapGetOrInsert } from "./lib/mapGetOrInsert";
 export { isTextEntry } from "./lib/textEntry";
 export { desktopSessionId, renewDesktopSessionId } from "./lib/desktopSession";
 export { fileName, FileConflictError, UploadTooLargeError } from "./lib/files";
+export {
+  BOM,
+  decodeFileText,
+  encodeFileText,
+  savedAsUtf8Notice,
+  toOldLetters,
+  type FileEncoding,
+} from "./lib/textEncoding";
 export { canPasteInto, fileClipboard, useHeldFiles, type HeldFiles } from "./lib/fileClipboard";
 export { saveOverRead, type SaveOverReadOutcome } from "./lib/saveOverRead";
 export { describeFileFailure, type FileFailureOptions } from "./lib/fileFailureText";

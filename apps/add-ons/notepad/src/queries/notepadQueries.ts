@@ -1,5 +1,5 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { queryClient, useSystem } from "@imbatranim/ui";
+import { queryClient, useSystem, type FileEncoding } from "@imbatranim/ui";
 import {
   createDirectory,
   createFile,
@@ -27,7 +27,7 @@ export function useNoteFileQuery(root: NotepadRoot, path: string | undefined) {
     queryKey: ["notes", "file", root, path],
     queryFn: () => {
       if (path === undefined) throw new Error("there is no note to read");
-      return readFile(system.http, root, path);
+      return readFile(system, root, path);
     },
     enabled: !!path,
     staleTime: 0,
@@ -63,6 +63,7 @@ export function useUpdateFileMutation() {
       content,
       eol,
       bom,
+      encoding,
       expected,
     }: {
       root: NotepadRoot;
@@ -70,8 +71,9 @@ export function useUpdateFileMutation() {
       content: string;
       eol: LineEnding;
       bom: boolean;
+      encoding: FileEncoding;
       expected?: string;
-    }) => updateFile(system.http, root, path, content, eol, bom, expected),
+    }) => updateFile(system, root, path, content, eol, bom, encoding, expected),
     onSuccess: (data, variables) => {
       queryClient.setQueryData(["notes", "file", variables.root, data.path], data);
     },

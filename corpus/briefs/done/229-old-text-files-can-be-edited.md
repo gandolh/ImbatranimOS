@@ -68,3 +68,33 @@ All settled. None is open.
 - A `.png` renamed to `.txt` is read-only under today's line.
 - A picture that is chosen while the first save runs is in `assets/` beside the note, and the preview shows it.
 - `npm run check` exits 0. Deploy step: `all`, the owner's.
+
+## Outcome (2026-12-24)
+
+A file that isn't UTF-8 and has no NUL byte is read as windows-1250 and saved as windows-1250, in the three editors. One
+file in the kit holds both directions, `packages/ui/src/lib/textEncoding.ts`.
+
+| The file | Opens | A save |
+|---|---|---|
+| UTF-8, with or without a byte order mark | as before | UTF-8, as before |
+| Not UTF-8, no NUL byte (windows-1250, and whatever else it may really be) | editable, read as windows-1250 | windows-1250; ș and ț as ş and ţ |
+| The same, with a character windows-1250 lacks typed in | | UTF-8 from then on, and the toast names the first such character |
+| Not UTF-8, with a NUL byte | read-only, today's line | none |
+
+- **An old file that nobody changed is not written.** In the Code Editor and in Diff, Ctrl+S on such a file does nothing:
+  Monaco evens out mixed line breaks, and writing it back would change bytes.
+- **A changed file with mixed line breaks** gets the break most of its lines have, as a UTF-8 file does already. That is
+  the one case where a save changes a byte nobody touched.
+- **Diff refuses a file with a NUL in its first 8 KB as binary**, as before, so its read-only line is for a NUL further in.
+- **A picture's place is read again** after the picker answers and when the link is written. In the desktop this can't
+  happen today: a new note is `untitled.txt`, which takes no picture until its first save. The test uses a new `.md` note.
+
+**Tried in the running desktop**, on files made with `printf` in the container: Notepad, the Code Editor and Diff showed
+"Maşână ţi câine", and after a word was added `xxd` showed the old bytes unchanged and the new ones in windows-1250. In
+Notepad, adding "日" gave the toast and `iconv -f utf-8` read the file. A PNG named `.txt` was read-only in Notepad. The
+"日" case was not walked in the other two, and the picture case not at all.
+
+**Checks.** `npm run check` exits 0 with both briefs in. Two earlier runs failed on one known flaky test under load
+(`WindowsButton.test.tsx`, which passes alone). The backend's end-to-end suite passes (231 tests). No image was built.
+
+Deploy step: `all`, the owner's.

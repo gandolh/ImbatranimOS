@@ -7415,7 +7415,7 @@ the code, and the old encoding's table and a note's link were tried in Node. Not
 
 - [Brief 228](briefs/todo/228-log-off-asks-about-unsaved-text.md), Log off asks about unsaved text: each window with
   unsaved text asks before the session ends, and Cancel stops the log off.
-- [Brief 229](briefs/todo/229-old-text-files-can-be-edited.md), Old text files can be edited: a file that isn't UTF-8 is
+- [Brief 229](briefs/done/229-old-text-files-can-be-edited.md), Old text files can be edited: a file that isn't UTF-8 is
   read and saved as windows-1250, and a picture goes beside the note where it is now.
 - [Brief 230](briefs/done/230-a-file-replaced-by-an-upload-goes-to-the-trash.md), A file replaced by an upload goes to
   the Trash: the old file can be brought back.
@@ -7510,3 +7510,9 @@ didn't show a file made in the Terminal until Refresh. All older than brief 235.
 Diff asks again about text typed while it read the next file, and drops a read that a later one has passed. A new note
 whose first save ends after it was left no longer takes the window from the file opened since. Outcome in
 [the brief](briefs/done/233-what-you-type-while-a-file-loads-or-saves-stays.md). Ready for deploy.
+
+## [2026-12-24] done | brief 229: old text files can be edited
+
+A file that isn't UTF-8 and has no NUL byte opens as windows-1250 in the three editors and is saved as it was, or as
+UTF-8 when a character doesn't fit. A picture chosen while a new note is first saved goes beside the note. Outcome in
+[the brief](briefs/done/229-old-text-files-can-be-edited.md). Ready for deploy.

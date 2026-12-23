@@ -7497,3 +7497,10 @@ Windows with backslashes between its folders shows and unpacks them. A backup of
 be restored, which failed before. Names that climb out with `..` or start at the root are refused as they were. Outcome,
 with a table of the names, in
 [the brief](briefs/done/235-an-archive-keeps-a-backslash-in-a-name.md). Ready for deploy.
+
+## [2026-12-24] todo | four archive faults the backslash brief's walk found
+
+A zip name with ș or ț that lacks the UTF-8 flag shows right in the list and unpacks under a garbled name. One file
+chosen from a tar fails when its name has a backslash or a bracket. A refused archive leaves an empty folder. Files
+didn't show a file made in the Terminal until Refresh. All older than brief 235. In
+[the todo](todos/four-archive-faults-the-backslash-walk-found.md).

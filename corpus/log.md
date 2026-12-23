@@ -7516,3 +7516,10 @@ whose first save ends after it was left no longer takes the window from the file
 A file that isn't UTF-8 and has no NUL byte opens as windows-1250 in the three editors and is saved as it was, or as
 UTF-8 when a character doesn't fit. A picture chosen while a new note is first saved goes beside the note. Outcome in
 [the brief](briefs/done/229-old-text-files-can-be-edited.md). Ready for deploy.
+
+## [2026-12-24] todo | Other places that read an old text file as UTF-8
+
+Renaming a launcher writes its file back as text, and Files' preview, the Media Player's subtitles, Diff's left side
+from Git and the Calendar still read an old file as UTF-8. Filed as
+[a todo](todos/other-places-that-read-an-old-text-file-as-utf-8.md), with what briefs 233 and 229 left unwalked.
+

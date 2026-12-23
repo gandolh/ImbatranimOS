@@ -218,10 +218,10 @@ export function folderUnder(
   return null;
 }
 
-export function moveFailureMessage(failed: readonly string[], total: number): string | null {
+export function moveFailureMessage(failed: readonly string[], total: number, verb = "move"): string | null {
   if (failed.length === 0) return null;
-  if (total === 1) return `Could not move \u201c${failed[0]}\u201d.`;
-  return `Could not move ${failed.length} of ${total} items.`;
+  if (total === 1) return `Could not ${verb} \u201c${failed[0]}\u201d.`;
+  return `Could not ${verb} ${failed.length} of ${total} items.`;
 }
 
 type FolderState = {

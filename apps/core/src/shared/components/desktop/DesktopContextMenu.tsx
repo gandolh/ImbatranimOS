@@ -35,6 +35,8 @@ export function DesktopContextMenu({
   y,
   bounds,
   onNew,
+  canPaste,
+  onPaste,
   onClose,
 }: {
   /** Viewport coordinates — the kit menu positions in viewport space. */
@@ -43,6 +45,8 @@ export function DesktopContextMenu({
   /** Desktop-layer bounds, used to place a newly added widget. */
   bounds: { width: number; height: number };
   onNew: (row: NewFileRow) => void;
+  canPaste: boolean;
+  onPaste: () => void;
   onClose: () => void;
 }) {
   const available = useAvailableWidgets();
@@ -61,7 +65,11 @@ export function DesktopContextMenu({
     };
   }, []);
 
-  const items: ContextMenuItem[] = [newMenuItem(newFileRows(opens, templates), onNew), { type: "separator" }];
+  const items: ContextMenuItem[] = [
+    newMenuItem(newFileRows(opens, templates), onNew),
+    { label: "Paste", disabled: !canPaste, onSelect: onPaste },
+    { type: "separator" },
+  ];
 
   if (available.length > 0) {
     items.push({
@@ -129,6 +137,7 @@ export function DesktopIconContextMenu({
   y,
   selection,
   onOpen,
+  onHold,
   onRename,
   onTrash,
   onAutoArrange,
@@ -141,6 +150,7 @@ export function DesktopIconContextMenu({
   /** Every selected icon — Open acts on the whole set, as a real desktop does. */
   selection: string[];
   onOpen: () => void;
+  onHold: (mode: "copy" | "cut") => void;
   onRename: () => void;
   onTrash: () => void;
   /** The desktop's folders, minus any in the selection: the targets of Move to. */
@@ -149,9 +159,12 @@ export function DesktopIconContextMenu({
   onAutoArrange: () => void;
   onClose: () => void;
 }) {
+  const verb = (word: string) => (selection.length > 1 ? `${word} ${selection.length} items` : word);
   const items: ContextMenuItem[] = [
-    { label: selection.length > 1 ? `Open ${selection.length} items` : "Open", onSelect: onOpen },
+    { label: verb("Open"), onSelect: onOpen },
     { type: "separator" },
+    { label: verb("Cut"), onSelect: () => onHold("cut") },
+    { label: verb("Copy"), onSelect: () => onHold("copy") },
     { label: "Rename…", disabled: selection.length !== 1, onSelect: onRename },
     {
       label: "Move to",

@@ -1,8 +1,6 @@
-import type { FsEntry } from "../types";
-
 export type PasteMove = { from: string; to: string; name: string };
 
-export function pasteMoves(entries: readonly FsEntry[], destDir: string): PasteMove[] {
+export function pasteMoves(entries: readonly { name: string; path: string }[], destDir: string): PasteMove[] {
   return entries.map((entry) => {
     const name = entry.path.split("/").pop() ?? entry.name;
     return { from: entry.path, to: destDir ? `${destDir}/${name}` : name, name };

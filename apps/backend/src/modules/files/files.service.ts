@@ -21,6 +21,7 @@ import type { Readable } from "stream";
 import type { AppIdentity } from "../app-identity/app-identity.types";
 import type { ModeOp } from "../app-identity/mode-store.service";
 import { addOnlyRefusal, FileAccess, type Access } from "./file-access";
+import { numberedName } from "./numbered-name";
 
 const MAX_TEXT_FILE_BYTES = Number(process.env.FILES_MAX_TEXT_BYTES) || 5 * 1024 * 1024;
 
@@ -874,16 +875,12 @@ export class FilesService {
 
   /** Gives a staged file the name `at`, by a hard link or by a copy where there are none. False when something has it. */
   private async takeName(staged: string, at: string): Promise<boolean> {
-    try {
-      await fs.link(staged, at).catch((err: NodeJS.ErrnoException) => {
+    return this.unlessTaken(() =>
+      fs.link(staged, at).catch((err: NodeJS.ErrnoException) => {
         if (!NO_HARD_LINKS.has(err.code ?? "")) throw err;
         return fs.copyFile(staged, at, fsConstants.COPYFILE_EXCL);
-      });
-      return true;
-    } catch (err) {
-      if ((err as NodeJS.ErrnoException).code === "EEXIST") return false;
-      throw err;
-    }
+      }),
+    );
   }
 
   /**
@@ -1084,20 +1081,93 @@ export class FilesService {
         });
       }
     });
-    this.recordMade(who, access, keyTo, stat.isDirectory() ? "directory" : "file");
-    if (access === "mode" && stat.isDirectory()) {
-      const inside = await fs.readdir(absTo, {
-        recursive: true,
-        withFileTypes: true,
-      });
-      const depth = (d: Dirent) => join(d.parentPath, d.name).split(sep).length;
-      inside.sort((a, b) => depth(a) - depth(b));
-      for (const inner of inside) {
-        const at = join(inner.parentPath, inner.name);
-        this.recordMade(who, access, join(keyTo, relative(absTo, at)), inner.isDirectory() ? "directory" : "file");
-      }
-    }
+    await this.recordCopy(who, access, target, stat.isDirectory());
     return this.toEntry(rootDir, absTo);
+  }
+
+  /**
+   * {@link copy} under the first free name of {@link numberedName} from `to` on, which may be the source's own
+   * name. A name is taken by the step that makes it, which fails when something has it, so copies made at the
+   * same moment get names of their own. Each name is checked for `who` before it is tried: an app that was given
+   * one name gets no other, and isn't told whether that one is there.
+   */
+  async copyNumbered(root: string, from: string, to: string, who: AppIdentity | null = null): Promise<FileEntry> {
+    const source = await this.resolveSafe(root, from);
+    const first = await this.resolveSafeNoFollow(root, to);
+    const { rootDir } = first;
+    const stat = await fs.stat(source.abs).catch(() => null);
+    const folder = stat?.isDirectory() === true;
+    this.assertCan(who, folder ? "list" : "read", source.key, root, from);
+    if (first.abs === rootDir) throw new BadRequestException("Destination already exists");
+    for (let n = 1; ; n++) {
+      const name = numberedName(basename(first.abs), n, folder);
+      const at = { rootDir, abs: join(dirname(first.abs), name), key: join(dirname(first.key), name) };
+      const path = relative(rootDir, at.abs);
+      const access = this.assertCan(who, "create", at.key, root, path);
+      if (this.addOnly(who, at.key) !== null) throw addOnlyRefusal(required(who, "the app"), { root, path });
+      if (!stat) throw new NotFoundException("Source not found");
+      if (Buffer.byteLength(name) > MAX_NAME_BYTES) throw nameTooLong();
+      if (folder && at.abs !== source.abs && isInside(source, at)) {
+        throw new BadRequestException("Cannot copy a folder into itself");
+      }
+      const made = await withDiskSpaceCheck(async () => {
+        await makeFolders(dirname(at.abs));
+        return folder ? this.copyFolderTo(source.abs, at.abs) : this.copyFileTo(source.abs, at.abs);
+      });
+      if (!made) continue;
+      await this.recordCopy(who, access, at, folder);
+      return this.toEntry(rootDir, at.abs);
+    }
+  }
+
+  /** Copies a file to a name nobody has. False when something has it. */
+  private async copyFileTo(from: string, to: string): Promise<boolean> {
+    return this.unlessTaken(() => fs.copyFile(from, to, fsConstants.COPYFILE_EXCL));
+  }
+
+  /** {@link copyFileTo} for a folder, or for a link to one, which stays a link. A copy that fails halfway goes again. */
+  private async copyFolderTo(from: string, to: string): Promise<boolean> {
+    const own = await fs.lstat(from);
+    if (own.isSymbolicLink()) {
+      const target = resolve(dirname(from), await fs.readlink(from));
+      return this.unlessTaken(() => fs.symlink(target, to));
+    }
+    if (!(await this.unlessTaken(() => fs.mkdir(to)))) return false;
+    try {
+      await fs.cp(from, to, { recursive: true });
+      await fs.chmod(to, own.mode);
+      return true;
+    } catch (err) {
+      await fs.rm(to, { recursive: true, force: true });
+      throw err;
+    }
+  }
+
+  /** Runs a step that makes a name and fails when something has it. False when something has it. */
+  private async unlessTaken(make: () => Promise<unknown>): Promise<boolean> {
+    try {
+      await make();
+      return true;
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code === "EEXIST") return false;
+      throw err;
+    }
+  }
+
+  /** Record what a copy made at `at`, and all that is in it when it is a folder in the app's own. */
+  private async recordCopy(who: AppIdentity | null, access: Access, at: Located, folder: boolean): Promise<void> {
+    this.recordMade(who, access, at.key, folder ? "directory" : "file");
+    if (access !== "mode" || !folder) return;
+    const inside = await fs.readdir(at.abs, {
+      recursive: true,
+      withFileTypes: true,
+    });
+    const depth = (d: Dirent) => join(d.parentPath, d.name).split(sep).length;
+    inside.sort((a, b) => depth(a) - depth(b));
+    for (const inner of inside) {
+      const path = join(inner.parentPath, inner.name);
+      this.recordMade(who, access, join(at.key, relative(at.abs, path)), inner.isDirectory() ? "directory" : "file");
+    }
   }
 
   async delete(root: string, virtualPath: string, who: AppIdentity | null = null): Promise<void> {

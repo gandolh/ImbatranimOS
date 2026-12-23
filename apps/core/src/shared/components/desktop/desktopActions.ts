@@ -1,4 +1,13 @@
-import { blankFile, nameProblem, TEMPLATES_DIR, type NewItemPlan, type TemplateEntry } from "@imbatranim/ui";
+import {
+  blankFile,
+  canPasteInto,
+  fileClipboard,
+  nameProblem,
+  queryClient,
+  TEMPLATES_DIR,
+  type NewItemPlan,
+  type TemplateEntry,
+} from "@imbatranim/ui";
 import { api } from "../../../lib/axios";
 import { useDesktopStore } from "../../store/desktopStore";
 import { notify } from "../../store/notificationStore";
@@ -95,6 +104,41 @@ export async function moveIntoFolder(items: readonly DesktopItem[], folder: Desk
   const message = moveFailureMessage(
     failed.map((item) => item.label),
     items.length,
+  );
+  if (message) notify({ title: message, level: "error" });
+}
+
+/** Puts what is on the clipboard on the desktop. A copy of something that is there already gets a number. */
+export async function pasteOnDesktop(): Promise<void> {
+  const held = fileClipboard.get();
+  if (!canPasteInto(held, root)) return;
+  const cut = held.mode === "cut";
+  const all = held.entries.map(({ name, path }) => ({ name, from: path, to: onDesktop(name) }));
+  const steps = cut ? all.filter((s) => s.from !== s.to) : all;
+  if (steps.length === 0) {
+    const title = all.length === 1 ? `\u201c${all[0].name}\u201d is already here.` : "Those items are already here.";
+    notify({ title, level: "info" });
+    return;
+  }
+
+  const endMove = cut ? fileClipboard.startMove(held) : null;
+  const results = await Promise.allSettled(
+    steps.map(({ from, to }) =>
+      api.post(cut ? "/files/move" : "/files/copy", { root, from, to, ...(from === to ? { numbered: true } : {}) }),
+    ),
+  );
+  const failed = steps.filter((_, i) => results[i].status === "rejected");
+  endMove?.(new Set(failed.map((s) => s.from)));
+
+  // Files keeps its listings under this key. The windows that show one of these folders read it again.
+  const folders = new Set([DESKTOP_DIR, ...steps.map((s) => s.from.slice(0, Math.max(0, s.from.lastIndexOf("/"))))]);
+  for (const dir of folders) void queryClient.invalidateQueries({ queryKey: ["fs-list", root, dir] });
+  await refreshDesktop();
+
+  const message = moveFailureMessage(
+    failed.map((s) => s.name),
+    steps.length,
+    cut ? "move" : "paste",
   );
   if (message) notify({ title: message, level: "error" });
 }

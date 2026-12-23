@@ -3,6 +3,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
 import type { AppConfig } from "../../../contract";
+import { fileClipboard, queryClient } from "@imbatranim/ui";
 import { useNotificationStore } from "../../store/notificationStore";
 
 Element.prototype.getAnimations ??= () => [];
@@ -100,6 +101,7 @@ globalThis.ResizeObserver ??= class {
 const { Desktop } = await import("./Desktop");
 const { launcherText, useDesktopFolderStore } = await import("./desktopFolder");
 const { useDesktopStore } = await import("../../store/desktopStore");
+const { useWindowStore } = await import("../../store/windowStore");
 const { hydratePrefs, resetPrefsForTest } = await import("../../../lib/prefs");
 const { rehydrateDotfileStores } = await import("../../store/dotfiles");
 const { overlaps } = await import("./layoutIcons");
@@ -322,7 +324,7 @@ describe("the desktop's menus", () => {
     await mount();
     rightClick(background());
     await settle();
-    expect(menuRows()[0]).toEqual(["New", "Open in Files", "Change wallpaper"]);
+    expect(menuRows()[0]).toEqual(["New", "Paste", "Open in Files", "Change wallpaper"]);
     act(() => row("Open in Files")!.click());
     expect(ctl.opened).toEqual([["file-manager", { navigatePath: "Desktop", root: "home" }]]);
   });
@@ -339,7 +341,7 @@ describe("the desktop's menus", () => {
       await mount();
       rightClick(background());
       await settle();
-      expect(menuRows()[0]).toEqual(["New", "Open in Files", "Change wallpaper", "Full screen"]);
+      expect(menuRows()[0]).toEqual(["New", "Paste", "Open in Files", "Change wallpaper", "Full screen"]);
       act(() => row("Full screen")!.click());
       expect(requestFullscreen).toHaveBeenCalledTimes(1);
     } finally {
@@ -417,7 +419,7 @@ describe("the desktop's menus", () => {
     await mount();
     rightClick(icon("notes.txt")!);
     await settle();
-    expect(menuRows()[0]).toEqual(["Open", "Rename…", "Move to", "Move to Trash", "Auto-arrange icons"]);
+    expect(menuRows()[0]).toEqual(["Open", "Cut", "Copy", "Rename…", "Move to", "Move to Trash", "Auto-arrange icons"]);
   });
 
   it("Move to lists the folders and moves the item with the keyboard", async () => {
@@ -545,6 +547,179 @@ describe("the desktop's menus", () => {
       ["delete", "/files", { params: { root: "home", path: "Desktop/notes.txt", trash: "1" } }],
     ]);
     expect(useNotificationStore.getState().notifications[0]).toMatchObject({ title: "Moved 2 items to Trash" });
+  });
+
+  describe("copy, cut and paste", () => {
+    const NOTES = { name: "notes.txt", path: "Desktop/notes.txt" };
+    const held = () => fileClipboard.get();
+    const sent = () => ctl.calls.filter((c) => c[0] === "post" && String(c[1]).startsWith("/files/"));
+    const said = () => useNotificationStore.getState().notifications[0]?.title;
+    const key = (letter: string, target: EventTarget = document.body, more: KeyboardEventInit = {}) => {
+      const e = new KeyboardEvent("keydown", { key: letter, ctrlKey: true, bubbles: true, cancelable: true, ...more });
+      act(() => void target.dispatchEvent(e));
+      return e.defaultPrevented;
+    };
+    const pressOn = (el: Element) =>
+      act(() => void el.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 1 })));
+
+    beforeEach(async () => {
+      fileClipboard.clear();
+      ctl.apps = [app("notepad", "Notepad")];
+      ctl.files = { "notes.txt": "hi", Games: null };
+      await mount();
+      act(() => icon("notes.txt")!.click());
+    });
+
+    it("the icon's menu holds every selected item, and Paste in the background's menu puts them here", async () => {
+      rightClick(background());
+      await settle();
+      expect(row("Paste")!.getAttribute("aria-disabled")).toBe("true");
+      act(() => void icon("Games")!.dispatchEvent(new MouseEvent("click", { bubbles: true, ctrlKey: true })));
+      rightClick(icon("notes.txt")!);
+      await settle();
+      act(() => row("Copy 2 items")!.click());
+      expect(held()).toEqual({
+        root: "home",
+        mode: "copy",
+        entries: [{ name: "Games", path: "Desktop/Games" }, NOTES],
+      });
+      rightClick(background());
+      await settle();
+      act(() => row("Paste")!.click());
+      await settle();
+      expect(sent()).toEqual([
+        ["post", "/files/copy", { root: "home", from: "Desktop/Games", to: "Desktop/Games", numbered: true }],
+        ["post", "/files/copy", { root: "home", from: NOTES.path, to: NOTES.path, numbered: true }],
+      ]);
+      expect(held()?.entries).toHaveLength(2);
+    });
+
+    it("Ctrl+C, Ctrl+X and Ctrl+V work on an icon, and Ctrl+V on the desktop with none selected", async () => {
+      expect(key("c", icon("notes.txt")!)).toBe(true);
+      expect(held()).toEqual({ root: "home", mode: "copy", entries: [NOTES] });
+      expect(key("X", icon("notes.txt")!)).toBe(true);
+      expect(held()).toEqual({ root: "home", mode: "cut", entries: [NOTES] });
+      fileClipboard.hold("home", "copy", [{ name: "a.txt", path: "docs/a.txt" }]);
+      press("Escape");
+      expect(container.querySelector('[role=button][aria-pressed="true"]')).toBeNull();
+      pressOn(background());
+      expect(key("c")).toBe(false);
+      expect(key("v")).toBe(true);
+      await settle();
+      expect(sent()).toEqual([["post", "/files/copy", { root: "home", from: "docs/a.txt", to: "Desktop/a.txt" }]]);
+    });
+
+    it.each([
+      ["a text field", () => document.createElement("input")],
+      ["a text area", () => document.createElement("textarea")],
+      ["a window", () => Object.assign(document.createElement("div"), { tabIndex: 0 })],
+    ])("the keys stay with %s", async (_what, make) => {
+      fileClipboard.hold("home", "copy", [NOTES]);
+      const before = held();
+      const el = make();
+      document.body.appendChild(el);
+      pressOn(background());
+      for (const letter of ["c", "x", "v"]) expect(key(letter, el)).toBe(false);
+      pressOn(el);
+      for (const letter of ["c", "x", "v"]) expect(key(letter)).toBe(false);
+      await settle();
+      el.remove();
+      expect(held()).toBe(before);
+      expect(sent()).toEqual([]);
+    });
+
+    it("a window that opened in front has the keys, though the icon still has the focus", async () => {
+      const it = icon("notes.txt")!;
+      pressOn(it);
+      act(() => it.focus());
+      expect(key("c", it)).toBe(true);
+      const size = { width: 400, height: 300 };
+      let id = "";
+      act(() => {
+        id = useWindowStore.getState().openWindow("some-app", "Writer", size, size);
+      });
+      expect(document.activeElement).toBe(it);
+      for (const letter of ["c", "x", "v"]) expect(key(letter, it)).toBe(false);
+      press("Delete", it);
+      press("F2", it);
+      await settle();
+      expect(ctl.calls.filter((c) => c[0] === "delete")).toEqual([]);
+      expect(document.querySelector('[role="dialog"] input')).toBeNull();
+      pressOn(it);
+      expect(key("v", it)).toBe(true);
+      await settle();
+      expect(sent()).toHaveLength(1);
+      act(() => useWindowStore.getState().closeWindow(id));
+    });
+
+    it("leaves Ctrl+Shift+V and Ctrl+Alt+C alone", () => {
+      expect(key("v", icon("notes.txt")!, { shiftKey: true })).toBe(false);
+      expect(key("c", icon("notes.txt")!, { altKey: true })).toBe(false);
+      expect(held()).toBeNull();
+    });
+
+    it("a cut is moved once, though it is pasted twice, and Files reads both folders again", async () => {
+      const read = vi.spyOn(queryClient, "invalidateQueries");
+      fileClipboard.hold("home", "cut", [{ name: "a.txt", path: "docs/a.txt" }]);
+      pressOn(background());
+      key("v");
+      key("v");
+      await settle();
+      key("v");
+      await settle();
+      expect(sent()).toEqual([["post", "/files/move", { root: "home", from: "docs/a.txt", to: "Desktop/a.txt" }]]);
+      expect(held()).toBeNull();
+      expect(read.mock.calls.map(([what]) => what?.queryKey)).toEqual([
+        ["fs-list", "home", "Desktop"],
+        ["fs-list", "home", "docs"],
+      ]);
+      read.mockRestore();
+    });
+
+    it("what can't be moved stays cut and is named; a cut from here pasted here does nothing", async () => {
+      ctl.refuse = ["Desktop/b.txt"];
+      fileClipboard.hold("home", "cut", [
+        { name: "a.txt", path: "docs/a.txt" },
+        { name: "b.txt", path: "docs/b.txt" },
+      ]);
+      pressOn(background());
+      key("v");
+      await settle();
+      expect(held()).toEqual({ root: "home", mode: "cut", entries: [{ name: "b.txt", path: "docs/b.txt" }] });
+      expect(said()).toBe("Could not move 1 of 2 items.");
+      fileClipboard.hold("home", "copy", [{ name: "b.txt", path: "docs/b.txt" }]);
+      key("v");
+      await settle();
+      expect(said()).toBe("Could not paste “b.txt”.");
+      const calls = sent().length;
+      fileClipboard.hold("home", "cut", [NOTES]);
+      key("v");
+      await settle();
+      expect(said()).toBe("“notes.txt” is already here.");
+      expect(sent()).toHaveLength(calls);
+      expect(held()?.entries).toEqual([NOTES]);
+    });
+
+    it("what was copied in Notes can't be pasted here", async () => {
+      fileClipboard.hold("notes", "copy", [{ name: "a.txt", path: "a.txt" }]);
+      pressOn(background());
+      key("v");
+      rightClick(background());
+      await settle();
+      expect(row("Paste")!.getAttribute("aria-disabled")).toBe("true");
+      expect(sent()).toEqual([]);
+    });
+
+    it("an icon that was cut leaves the desktop when a window of Files has moved it", async () => {
+      key("x", icon("notes.txt")!);
+      const end = fileClipboard.startMove(held()!);
+      ctl.files = { Games: null };
+      await settle();
+      expect(icon("notes.txt")).not.toBeNull();
+      act(() => end(new Set()));
+      await settle();
+      expect(icon("notes.txt")).toBeNull();
+    });
   });
 
   it("leaves the selection alone when the last press was outside the desktop", async () => {

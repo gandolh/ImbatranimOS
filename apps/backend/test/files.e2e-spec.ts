@@ -203,6 +203,25 @@ describe("Files (e2e) — auth + binary round-trip", () => {
     });
   });
 
+  it("twenty pastes of one file at the same moment give twenty names and twenty files", async () => {
+    await fs.mkdir(join(jail, "pastes"));
+    await fs.writeFile(join(jail, "pastes/plan.txt"), "the plan");
+    const paste = () =>
+      http
+        .post("/api/files/copy")
+        .set("Cookie", cookie)
+        .send({ root: "home", from: "pastes/plan.txt", to: "pastes/plan.txt", numbered: true })
+        .expect(201);
+    // Supertest opens and closes a server of its own for each call unless this one listens.
+    await app.listen(0, "127.0.0.1");
+    const replies = await Promise.all(Array.from({ length: 20 }, paste));
+    const names = replies.map((res) => (res.body as { name: string }).name);
+    const expected = Array.from({ length: 20 }, (_, i) => `plan (${i + 2}).txt`);
+    expect(names.sort()).toEqual([...expected].sort());
+    expect((await fs.readdir(join(jail, "pastes"))).sort()).toEqual(["plan.txt", ...expected].sort());
+    for (const name of names) expect(await fs.readFile(join(jail, "pastes", name), "utf-8")).toBe("the plan");
+  });
+
   describe("saves detect external changes", () => {
     it("a stale expected token is 409 with the current one; the file is unchanged", async () => {
       const first = await http

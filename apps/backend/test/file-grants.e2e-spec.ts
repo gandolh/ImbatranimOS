@@ -146,6 +146,23 @@ describe("Files by grant (e2e)", () => {
     await as(hollow).write("Documents/other.txt", "no").expect(403);
   });
 
+  it("an app given one file gets no copy with a number beside it; in a folder it was given it does", async () => {
+    const editor = await open("code-editor");
+    await give(editor, "Documents/plan.txt").expect(204);
+    const copy = (path: string) => {
+      const call = http.post("/api/files/copy").set("Cookie", TEST_COOKIE).set(APP_TOKEN_HEADER, editor.token);
+      return call.send({ root: "home", from: path, to: path, numbered: true });
+    };
+    const res = await copy("Documents/plan.txt").expect(403);
+    expect(codeOf(res)).toBe(FILE_NOT_GRANTED);
+    expect(messageOf(res)).toContain("home:Documents/plan (2).txt");
+    expect(existsSync(join(home, "Documents/plan (2).txt"))).toBe(false);
+
+    await give(editor, "Documents/sub", "folder").expect(204);
+    await copy("Documents/sub/deep.txt").expect(201);
+    expect(existsSync(join(home, "Documents/sub/deep (2).txt"))).toBe(true);
+  });
+
   it("a built-in reaches only what it is given: an opened file, a pick, its folder if it declares it", async () => {
     const notepad = await open("notepad");
     await http
@@ -526,6 +543,16 @@ describe("Files by grant (e2e)", () => {
       await as(notepad).write("Documents/assets/one.png", "x").expect(409);
       await as(notepad).remove("Documents/assets/one.png").expect(403);
       await copyAs(notepad, `${data}/one.png`, "Documents/assets/one.png").expect(400);
+    });
+
+    it("nothing is copied in under a number: the app names each file it adds", async () => {
+      const notepad = await open("notepad");
+      notepadData(notepad);
+      await withAssets(notepad, "Documents/plan.txt").expect(204);
+      const from = ".local/share/imbatranim/notepad/one.png";
+      const to = "Documents/assets/one.png";
+      await signed(notepad, http.post("/api/files/copy").send({ root: "home", from, to, numbered: true })).expect(403);
+      expect(existsSync(join(home, "Documents/assets"))).toBe(false);
     });
 
     it("never a file where the folder goes, nor a folder inside it", async () => {

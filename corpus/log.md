@@ -7419,7 +7419,7 @@ the code, and the old encoding's table and a note's link were tried in Node. Not
   read and saved as windows-1250, and a picture goes beside the note where it is now.
 - [Brief 230](briefs/done/230-a-file-replaced-by-an-upload-goes-to-the-trash.md), A file replaced by an upload goes to
   the Trash: the old file can be brought back.
-- [Brief 231](briefs/todo/231-copies-beside-the-original-and-one-clipboard.md), Copies beside the original, and one
+- [Brief 231](briefs/done/231-copies-beside-the-original-and-one-clipboard.md), Copies beside the original, and one
   clipboard: a paste into the same folder makes "name (2)", and Files' windows and the desktop share what was copied.
 - [Brief 232](briefs/todo/232-the-terminal-has-a-switch-for-screen-readers.md), The Terminal has a switch for screen
   readers: off at first, found in Start's search.
@@ -7454,3 +7454,10 @@ Upload over a file in Files, and the old one goes to the Trash, from where Resto
 upload fails at any step, the old file is where it was. An editor's save sends nothing to the Trash. Outcome, with a
 table of the steps that can fail, in
 [the brief](briefs/done/230-a-file-replaced-by-an-upload-goes-to-the-trash.md). Ready for deploy.
+
+## [2026-12-23] files, desktop | copies beside the original, and one clipboard (brief 231)
+
+Paste a copy into its own folder and it becomes `notes (2).txt`. What is copied or cut in one window of Files can be pasted
+in another and on the desktop, which has Cut, Copy and Paste in its menus and on the usual keys. A window that opened in
+front of the desktop has the keys, also for Delete. Outcome, with the places where the keys were tried, in
+[the brief](briefs/done/231-copies-beside-the-original-and-one-clipboard.md). Ready for deploy.

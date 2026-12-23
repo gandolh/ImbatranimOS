@@ -123,6 +123,11 @@ export class CopyDto {
   @IsString()
   @IsNotEmpty()
   to: string;
+
+  /** Take the first free name from `to` on: `notes (2).txt` where there is a `notes.txt`. */
+  @IsOptional()
+  @IsBoolean()
+  numbered?: boolean;
 }
 
 /** Body of POST /files/trash/restore and /files/trash/remove: the id of one trash entry. */

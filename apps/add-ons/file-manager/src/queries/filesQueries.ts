@@ -151,6 +151,10 @@ export function useMoveEntryMutation(root: string, currentPath: string) {
 
 const BATCH_AT_ONCE = 6;
 
+function foldersOf(steps: readonly { from: string; to: string }[], currentPath: string): Set<string> {
+  return new Set([currentPath, ...steps.flatMap(({ from, to }) => [dirOf(from), dirOf(to)])]);
+}
+
 export function useUploadFilesMutation(root: string, currentPath: string) {
   const { http } = useSystem();
   const qc = useQueryClient();
@@ -181,10 +185,12 @@ export function useCopyEntriesMutation(root: string, currentPath: string) {
   const { http } = useSystem();
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (moves: { from: string; to: string }[]) =>
-      settleEach(moves, BATCH_AT_ONCE, ({ from, to }) => copyEntry(http, root, from, to)),
-    onSettled: () => {
-      void qc.invalidateQueries({ queryKey: fsListKey(root, currentPath) });
+    mutationFn: (copies: { from: string; to: string; numbered?: boolean }[]) =>
+      settleEach(copies, BATCH_AT_ONCE, ({ from, to, numbered }) => copyEntry(http, root, from, to, numbered)),
+    onSettled: (_data, _error, copies) => {
+      for (const dir of foldersOf(copies, currentPath)) {
+        void qc.invalidateQueries({ queryKey: fsListKey(root, dir) });
+      }
     },
   });
 }
@@ -196,8 +202,9 @@ export function useMoveEntriesMutation(root: string, currentPath: string) {
     mutationFn: (moves: { from: string; to: string }[]) =>
       settleEach(moves, BATCH_AT_ONCE, ({ from, to }) => moveEntry(http, root, from, to)),
     onSettled: (_data, _error, moves) => {
-      const dirs = new Set([currentPath, ...moves.flatMap(({ from, to }) => [dirOf(from), dirOf(to)])]);
-      for (const dir of dirs) void qc.invalidateQueries({ queryKey: fsListKey(root, dir) });
+      for (const dir of foldersOf(moves, currentPath)) {
+        void qc.invalidateQueries({ queryKey: fsListKey(root, dir) });
+      }
     },
   });
 }

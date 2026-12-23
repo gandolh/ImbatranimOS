@@ -1,7 +1,7 @@
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { DesktopIcon } from "./DesktopIcon";
 import { useEnabledApps } from "../../registry/enabledApps";
-import { taskbarHeight } from "../../store/windowStore";
+import { taskbarHeight, topVisibleWindowId, useWindowStore } from "../../store/windowStore";
 import { useDesktopStore } from "../../store/desktopStore";
 import { openApp } from "../../intents/openApp";
 import { resolveOpener } from "../../registry/associations";
@@ -15,14 +15,33 @@ import { WidgetLayer } from "./WidgetLayer";
 import { DesktopLayerBoundary } from "./DesktopLayerBoundary";
 import { WindowlessSystemProvider } from "../../../system/WindowlessSystemProvider";
 import { DesktopContextMenu, DesktopIconContextMenu } from "./DesktopContextMenu";
-import { askNewItem, nameStem, useElementSize, useLongPress, usePrompt, type NewFileRow } from "@imbatranim/ui";
-import { DESKTOP_DIR, DESKTOP_ROOT, desktopItems, dragSet, folderUnder, type DesktopItem } from "./desktopFolder";
+import {
+  askNewItem,
+  canPasteInto,
+  fileClipboard,
+  nameStem,
+  useElementSize,
+  useHeldFiles,
+  useLongPress,
+  usePrompt,
+  type NewFileRow,
+} from "@imbatranim/ui";
+import {
+  DESKTOP_DIR,
+  DESKTOP_ROOT,
+  desktopItems,
+  dragSet,
+  folderUnder,
+  refreshDesktop,
+  type DesktopItem,
+} from "./desktopFolder";
 import { useDesktopFolder } from "./useDesktopFolder";
 import { entryGlyph } from "./entryGlyph";
 import {
   createOnDesktop,
   desktopNames,
   moveIntoFolder,
+  pasteOnDesktop,
   renameOnDesktop,
   trashOnDesktop,
   untilMenuReturnsFocus,
@@ -69,7 +88,10 @@ export function Desktop({ wallpaper }: DesktopProps) {
   const additiveRef = useRef(false);
   const baseSelectionRef = useRef<Set<string>>(new Set());
   const { prompt, promptDialog } = usePrompt();
+  const canPaste = canPasteInto(useHeldFiles(), DESKTOP_ROOT);
   const pressedOnDesktopRef = useRef(false);
+  /** The windows there were when the desktop got the keyboard. A new one in front has it now, focused or not. */
+  const windowsThenRef = useRef<ReadonlySet<string>>(new Set());
   const [hoverFolder, setHoverFolder] = useState<string | null>(null);
   const [snapped, setSnapped] = useState<Record<string, number>>({});
 
@@ -193,21 +215,68 @@ export function Desktop({ wallpaper }: DesktopProps) {
     void trashOnDesktop(chosen);
   }, [items, selected]);
 
+  const holdSelected = useCallback(
+    (mode: "copy" | "cut") => {
+      const chosen = items.filter((i) => selected.has(i.key));
+      fileClipboard.hold(
+        DESKTOP_ROOT,
+        mode,
+        chosen.map((i) => ({ name: i.key, path: i.path })),
+      );
+    },
+    [items, selected],
+  );
+
+  // An icon that was cut leaves the desktop when the move ends, whichever window it was pasted in.
   useEffect(() => {
-    const onPress = (e: PointerEvent) => {
-      pressedOnDesktopRef.current = e.target instanceof Node && iconLayerRef.current?.contains(e.target) === true;
-    };
-    window.addEventListener("pointerdown", onPress, true);
-    return () => window.removeEventListener("pointerdown", onPress, true);
+    let before = fileClipboard.get();
+    return fileClipboard.subscribe(() => {
+      const wasMoving = before?.moving === true;
+      before = fileClipboard.get();
+      if (wasMoving) void refreshDesktop();
+    });
   }, []);
 
   useEffect(() => {
-    if (selected.size === 0) return;
+    const onDesktop = (e: Event) => e.target instanceof Node && iconLayerRef.current?.contains(e.target) === true;
+    const noteWindows = () => {
+      windowsThenRef.current = new Set(useWindowStore.getState().windows.map((w) => w.id));
+    };
+    const onPress = (e: PointerEvent) => {
+      pressedOnDesktopRef.current = onDesktop(e);
+      if (pressedOnDesktopRef.current) noteWindows();
+    };
+    const onFocus = (e: FocusEvent) => {
+      if (onDesktop(e)) noteWindows();
+    };
+    window.addEventListener("pointerdown", onPress, true);
+    window.addEventListener("focusin", onFocus);
+    return () => {
+      window.removeEventListener("pointerdown", onPress, true);
+      window.removeEventListener("focusin", onFocus);
+    };
+  }, []);
+
+  useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const target = e.target instanceof HTMLElement ? e.target : null;
       if (target && isTextEntry(target)) return;
       const onIcon = target !== null && iconLayerRef.current?.contains(target) === true;
-      const forDesktop = onIcon || (target === document.body && pressedOnDesktopRef.current);
+      const front = topVisibleWindowId();
+      const covered = front !== null && !windowsThenRef.current.has(front);
+      const forDesktop = !covered && (onIcon || (target === document.body && pressedOnDesktopRef.current));
+      const held = forDesktop && (e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey ? e.key.toLowerCase() : "";
+      if (held === "v") {
+        e.preventDefault();
+        void pasteOnDesktop();
+        return;
+      }
+      if (selected.size === 0) return;
+      if (held === "c" || held === "x") {
+        e.preventDefault();
+        holdSelected(held === "x" ? "cut" : "copy");
+        return;
+      }
       if (e.key === "F2" && forDesktop) {
         e.preventDefault();
         void renameSelected();
@@ -228,7 +297,7 @@ export function Desktop({ wallpaper }: DesktopProps) {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [selected, openSelection, renameSelected, trashSelected]);
+  }, [selected, openSelection, renameSelected, trashSelected, holdSelected]);
 
   const onLayerPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (e.button !== 0) return;
@@ -369,6 +438,8 @@ export function Desktop({ wallpaper }: DesktopProps) {
             y={menuAt.y}
             bounds={bounds}
             onNew={(row) => void createNew(row)}
+            canPaste={canPaste}
+            onPaste={() => void pasteOnDesktop()}
             onClose={() => setMenuAt(null)}
           />
         )}
@@ -379,6 +450,7 @@ export function Desktop({ wallpaper }: DesktopProps) {
             y={iconMenuAt.y}
             selection={[...selected]}
             onOpen={() => openSelection()}
+            onHold={holdSelected}
             onRename={() => void renameSelected()}
             onTrash={trashSelected}
             folders={items

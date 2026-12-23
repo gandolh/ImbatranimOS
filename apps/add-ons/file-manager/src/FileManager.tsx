@@ -255,6 +255,7 @@ export function FileManager({ windowId: _windowId }: { windowId: string }) {
   const selection = useFileSelection();
   const { selected, setSelected } = selection;
   const clipboard = useFileClipboard({
+    root,
     path,
     copyMutation: copyManyMutation,
     moveMutation: moveManyMutation,
@@ -286,7 +287,6 @@ export function FileManager({ windowId: _windowId }: { windowId: string }) {
     setArchive(null);
     setInner("");
     selection.clear();
-    clipboard.clear();
     clearSearch();
   }
 
@@ -584,7 +584,7 @@ export function FileManager({ windowId: _windowId }: { windowId: string }) {
         entry: menu.entry,
         root,
         assoc: system.intents.associations,
-        hasClipboard: !!clipboard.clipboard,
+        hasClipboard: clipboard.canPaste,
         onOpen: handleOpen,
         onOpenWith: (entry: FsEntry) => setOpenWithFor(entry),
         onDownload: (entry) => triggerDownload(system.fs.downloadUrl(root, entry.path), entry.name),
@@ -884,6 +884,7 @@ export function FileManager({ windowId: _windowId }: { windowId: string }) {
               className={PHONE_TOOL}
               aria-label={`Paste (${clipboard.clipboard.mode === "cut" ? "move" : "copy"}: ${clipboardLabel})`}
               title={`Paste (${clipboard.clipboard.mode === "cut" ? "move" : "copy"}: ${clipboardLabel})`}
+              disabled={!clipboard.canPaste}
               onClick={guarded(() => void clipboard.paste())}
             >
               <Clipboard size={16} />
@@ -950,6 +951,7 @@ export function FileManager({ windowId: _windowId }: { windowId: string }) {
               variant="default"
               size="sm"
               className="flex items-center gap-1"
+              disabled={!clipboard.canPaste}
               onClick={guarded(() => void clipboard.paste())}
             >
               <Clipboard size={12} />

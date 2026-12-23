@@ -70,3 +70,48 @@ All settled. None is open.
 - With the cursor in a text field, or text selected in a window, Ctrl+C and Ctrl+V do what the browser does.
 - The existing tests of `pasteBatch`, `verbKeys` and `Desktop` pass, apart from the one sentence that goes.
 - `npm run check` and the backend's `test:e2e` exit 0. Deploy step: `all`, the owner's.
+
+## Outcome (2026-12-23)
+
+A copy pasted into its own folder gets a number, and all windows of Files and the desktop share what was copied or cut.
+
+**The number.** `POST /files/copy` with `numbered: true` takes the first free name from `to` on. The step that makes the
+file, the folder or the link fails when something has the name, and then the next number is tried.
+
+- Twenty pastes of one file at the same moment gave twenty names and twenty whole files, through the real route. Twenty of
+  a folder did the same in the service's spec.
+- On a full disk nothing stays, not half of a folder either. That was tried on a disk that was really full.
+- An app is asked for its rights to each name before that name is tried. An app that was given one file is answered 403,
+  and the answer is the same whether the numbered name is taken or not. An app that may only add files to an `assets`
+  folder names each one itself, so it is refused too.
+- A name that would pass 255 bytes with its number answers 400. A link to a folder is copied as a link, as before.
+
+**The clipboard** is `fileClipboard` in the kit, with `useHeldFiles` and `canPasteInto`. While a cut is being moved no other
+paste takes it, so two quick pastes move it once. What was copied during a move stays. The kit grew from 87,968 to 88,550
+bytes, or from 37,546 to 37,765 compressed.
+
+**The desktop's keys** follow one rule with Delete and F2, and that rule has one more condition now: a window that opened in
+front since the desktop was last pressed has the keys. A Linux app's window doesn't take the focus until it is clicked, so
+an app opened with its icon would have left Ctrl+V, and Delete, to the desktop.
+
+| Tried in the running desktop, with `notes.txt` copied on the desktop | What Ctrl+C, Ctrl+X and Ctrl+V did |
+|---|---|
+| Files' search box, the desktop's rename box | Copied, cut and pasted the text |
+| Files' rename box, Notepad's text | Copied and pasted the text |
+| Text selected in Notepad's preview | Ctrl+C copied the words, the others did nothing |
+| The Terminal | Ctrl+C stopped the program, Ctrl+V went to the shell, Ctrl+Shift+V pasted |
+| LibreOffice Writer | Copied and pasted in the document |
+| Writer opened with its icon and not clicked yet | Nothing on the desktop |
+
+In all of them the desktop's folder stayed as it was, and `notes.txt` was still on the clipboard.
+
+**What a person reads:** a file that was cut and then deleted elsewhere gives "Could not move “gone.txt”." and stays on the
+clipboard. Cut and paste in one folder still says "“a.txt” is already here.", on the desktop as a notice.
+
+**Tests changed on purpose:** the three that list the desktop's menus have the new rows.
+
+**Checks:** each new rule was broken once, and a test failed each time. `npm run check` and the backend's whole `test:e2e`
+exit 0, over this brief and [brief 230](230-a-file-replaced-by-an-upload-goes-to-the-trash.md). The Classic dark theme and
+a phone were not looked at.
+
+**Owner step:** from the vps-deploy checkout, `node cli.ts imbatranim-os all`.

@@ -1,58 +1,51 @@
-import { useCallback, useState } from "react";
+import { useCallback } from "react";
+import { canPasteInto, fileClipboard, useHeldFiles } from "@imbatranim/ui";
 import type { FsEntry } from "../types";
 import type { useCopyEntriesMutation, useMoveEntriesMutation } from "../queries/filesQueries";
 import { isNoOpPaste, pasteFailureMessage, pasteMoves } from "../lib/pasteBatch";
 
-export type ClipboardContents = {
-  entries: FsEntry[];
-  mode: "copy" | "cut";
-};
-
 type UseFileClipboardArgs = {
+  root: string;
   path: string;
   copyMutation: ReturnType<typeof useCopyEntriesMutation>;
   moveMutation: ReturnType<typeof useMoveEntriesMutation>;
   onError: (message: string) => void;
 };
 
-export function useFileClipboard({ path, copyMutation, moveMutation, onError }: UseFileClipboardArgs) {
-  const [clipboard, setClipboard] = useState<ClipboardContents | null>(null);
+/** Files' side of the clipboard that all its windows and the desktop share. */
+export function useFileClipboard({ root, path, copyMutation, moveMutation, onError }: UseFileClipboardArgs) {
+  const clipboard = useHeldFiles();
 
-  const copy = useCallback((entries: FsEntry[]) => {
-    if (entries.length > 0) setClipboard({ entries, mode: "copy" });
-  }, []);
-  const cut = useCallback((entries: FsEntry[]) => {
-    if (entries.length > 0) setClipboard({ entries, mode: "cut" });
-  }, []);
-  const clear = useCallback(() => setClipboard(null), []);
+  const copy = useCallback((entries: FsEntry[]) => fileClipboard.hold(root, "copy", entries), [root]);
+  const cut = useCallback((entries: FsEntry[]) => fileClipboard.hold(root, "cut", entries), [root]);
 
   const paste = useCallback(async () => {
-    if (!clipboard) return;
-    const moves = pasteMoves(clipboard.entries, path);
-    const real = moves.filter((m) => !isNoOpPaste(m));
-    if (real.length === 0) {
-      onError(clipboard.entries.length === 1 ? `“${moves[0].name}” is already here.` : "Those items are already here.");
+    const held = fileClipboard.get();
+    if (!canPasteInto(held, root)) return;
+    const moves = pasteMoves(held.entries, path);
+
+    if (held.mode === "copy") {
+      const results = await copyMutation.mutateAsync(
+        moves.map((m) => ({ from: m.from, to: m.to, numbered: isNoOpPaste(m) })),
+      );
+      const failed = moves.filter((_, i) => results[i].status === "rejected");
+      const message = pasteFailureMessage("copy", failed, moves.length);
+      if (message) onError(message);
       return;
     }
 
-    const mutate = clipboard.mode === "copy" ? copyMutation : moveMutation;
-    const results = await mutate.mutateAsync(real.map((m) => ({ from: m.from, to: m.to })));
-    const failed = real.filter((_, i) => results[i].status === "rejected");
-
-    if (clipboard.mode === "cut") {
-      if (failed.length === 0) setClipboard(null);
-      else {
-        const failedPaths = new Set(failed.map((m) => m.from));
-        setClipboard({
-          mode: "cut",
-          entries: clipboard.entries.filter((e) => failedPaths.has(e.path)),
-        });
-      }
+    const real = moves.filter((m) => !isNoOpPaste(m));
+    if (real.length === 0) {
+      onError(moves.length === 1 ? `“${moves[0].name}” is already here.` : "Those items are already here.");
+      return;
     }
-
-    const message = pasteFailureMessage(clipboard.mode, failed, real.length);
+    const endMove = fileClipboard.startMove(held);
+    const results = await moveMutation.mutateAsync(real.map((m) => ({ from: m.from, to: m.to })));
+    const failed = real.filter((_, i) => results[i].status === "rejected");
+    endMove(new Set(failed.map((m) => m.from)));
+    const message = pasteFailureMessage("cut", failed, real.length);
     if (message) onError(message);
-  }, [clipboard, path, copyMutation, moveMutation, onError]);
+  }, [root, path, copyMutation, moveMutation, onError]);
 
-  return { clipboard, copy, cut, clear, paste };
+  return { clipboard, canPaste: canPasteInto(clipboard, root), copy, cut, clear: fileClipboard.clear, paste };
 }

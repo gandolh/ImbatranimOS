@@ -27,8 +27,15 @@ export async function moveEntry(http: SystemHttp, root: string, from: string, to
   return res.data;
 }
 
-export async function copyEntry(http: SystemHttp, root: string, from: string, to: string): Promise<FsEntry> {
-  const res = await http.post<FsEntry>("/files/copy", { root, from, to });
+/** `numbered` takes the first free name from `to` on, such as `notes (2).txt`. */
+export async function copyEntry(
+  http: SystemHttp,
+  root: string,
+  from: string,
+  to: string,
+  numbered = false,
+): Promise<FsEntry> {
+  const res = await http.post<FsEntry>("/files/copy", { root, from, to, ...(numbered ? { numbered } : {}) });
   return res.data;
 }
 

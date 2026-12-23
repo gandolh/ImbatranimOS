@@ -85,7 +85,8 @@ describe("a name in the files routes", () => {
     },
     makeFolder: (path: string) => send(http().post("/api/files/directory").send({ root: "home", path })),
     move: (from: string, to: string) => send(http().post("/api/files/move").send({ root: "home", from, to })),
-    copy: (from: string, to: string) => send(http().post("/api/files/copy").send({ root: "home", from, to })),
+    copy: (from: string, to: string, numbered?: unknown) =>
+      send(http().post("/api/files/copy").send({ root: "home", from, to, numbered })),
     remove: (path: string) => send(http().delete(`/api/files?${query(path)}`)),
     trash: (path: string) => send(http().delete(`/api/files?${query(path)}&trash=1`)),
     trashed: () => send(http().get("/api/files/trash")),
@@ -211,6 +212,7 @@ describe("a name in the files routes", () => {
     ["made as a folder", (path) => api.makeFolder(path)],
     ["renamed to", (path) => api.move("x.txt", path)],
     ["copied to", (path) => api.copy("x.txt", path)],
+    ["copied to with a number", (path) => api.copy("x.txt", path, true)],
   ])("a name of 256 bytes can't be %s, and one of 255 can", async (_what, act) => {
     await put(join(home, "x.txt"), "named");
     for (const path of [LONG, `new/${LONG}`, `new/${LONG}/b.txt`, "ș".repeat(128)]) {
@@ -233,6 +235,15 @@ describe("a name in the files routes", () => {
       expect(res).toMatchObject({ status: 400, body: { message: 'replaced may only be "trash", once' } });
     }
     expect(await tree(home)).toEqual({ [join(home, "b.txt")]: "named" });
+  });
+
+  it("a copy whose name with a number would be too long is refused, and numbered is yes or no", async () => {
+    const name = "a".repeat(255);
+    await put(join(home, name), "named");
+    expect(await api.copy(name, name, true)).toMatchObject({ status: 400, body: { message: TOO_LONG } });
+    expect((await api.copy(name, "b.txt", "yes")).status).toBe(400);
+    expect(await fs.readdir(home)).toEqual([name]);
+    expect(await api.copy(name, name, false)).toMatchObject({ status: 400 });
   });
 
   it("a name of 256 bytes is told so when it is asked for, too", async () => {
@@ -374,6 +385,8 @@ describe("a name in the files routes", () => {
       "rename to": (path) => api.move("mine.txt", path),
       "copy to": (path) => api.copy("mine.txt", path),
       "copy a folder to": (path) => api.copy("in", path),
+      "copy with a number to": (path) => api.copy("mine.txt", path, true),
+      "copy a folder with a number to": (path) => api.copy("in", path, true),
       "restore to": async (path) => {
         await trashedFrom(path);
         return api.restore("t.txt");
@@ -382,6 +395,7 @@ describe("a name in the files routes", () => {
     const TAKES: Record<string, (path: string) => Promise<Reply>> = {
       "rename from": (path) => api.move(path, "moved"),
       "copy from": (path) => api.copy(path, "copied"),
+      "copy beside itself": (path) => api.copy(path, path, true),
       trash: api.trash,
       delete: api.remove,
       "restore by id": api.restore,

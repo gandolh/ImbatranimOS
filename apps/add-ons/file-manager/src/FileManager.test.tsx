@@ -3,7 +3,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { SystemProvider, type SystemHandle } from "@imbatranim/ui";
+import { fileClipboard, SystemProvider, type SystemHandle } from "@imbatranim/ui";
 import { FileManager } from "./FileManager";
 import type { FsEntry } from "./types";
 
@@ -361,6 +361,123 @@ describe("File Manager dropping many files", () => {
     expect(post.mock.calls.filter(([url]) => url === "/files/upload")).toHaveLength(3);
     expect(listings() - before).toBe(1);
     expect(container.textContent).toContain("Could not upload 1 file: two.txt.");
+  });
+});
+
+describe("the clipboard two windows of Files share", () => {
+  const settle = () => act(async () => new Promise((r) => setTimeout(r, 20)));
+  type Sent = { root: string; from: string; to: string; numbered?: boolean };
+  let post: ReturnType<typeof vi.fn<(url: string, body: Sent) => Promise<unknown>>>;
+  let get: ReturnType<typeof vi.fn<typeof answer>>;
+  let one: HTMLElement;
+  let two: HTMLElement;
+
+  /** The first window shows the home folder, the second one `docs`, or the folder given. */
+  async function open(second: { navigatePath: string; root: string } = { navigatePath: "docs", root: "home" }) {
+    const windows = [fakeSystem({ get, post }), fakeSystem({ get, post, intent: second })];
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    await act(async () =>
+      root.render(
+        <QueryClientProvider client={client}>
+          {windows.map((system, i) => (
+            <section key={i}>
+              <SystemProvider system={system}>
+                <FileManager windowId={`w${i}`} />
+              </SystemProvider>
+            </section>
+          ))}
+        </QueryClientProvider>,
+      ),
+    );
+    await settle();
+    [one, two] = container.querySelectorAll<HTMLElement>("section");
+  }
+
+  const listing = (win: HTMLElement) => win.querySelector<HTMLElement>("[data-fm-listing]")!;
+  const entry = (win: HTMLElement, name: string) =>
+    [...listing(win).querySelectorAll<HTMLElement>("*")].find(
+      (el) => el.childElementCount === 0 && el.textContent === name,
+    )!;
+  const key = async (el: HTMLElement, letter: string) => {
+    act(() => void el.dispatchEvent(new KeyboardEvent("keydown", { key: letter, ctrlKey: true, bubbles: true })));
+    await settle();
+  };
+  const take = async (win: HTMLElement, name: string, letter: "c" | "x") => {
+    act(() => entry(win, name).click());
+    await key(entry(win, name), letter);
+  };
+  const pasteButton = (win: HTMLElement) =>
+    [...win.querySelectorAll("button")].find((b) => b.textContent?.startsWith("Paste"));
+  const sent = () => post.mock.calls.map(([url, { from, to, numbered }]) => [url, from, to, numbered]);
+
+  beforeEach(() => {
+    fileClipboard.clear();
+    post = vi.fn(async () => ({ data: {}, status: 201, headers: {} }));
+    get = vi.fn(answer);
+  });
+
+  it("copies in one and pastes in the other; in its own folder a copy gets a number, each time", async () => {
+    await open();
+    await take(one, "a.txt", "c");
+    expect(pasteButton(two)?.textContent).toBe("Paste (copy: a.txt)");
+    await key(listing(two), "v");
+    await key(listing(one), "v");
+    await key(listing(one), "v");
+    expect(sent()).toEqual([
+      ["/files/copy", "a.txt", "docs/a.txt", undefined],
+      ["/files/copy", "a.txt", "a.txt", true],
+      ["/files/copy", "a.txt", "a.txt", true],
+    ]);
+    expect(container.textContent).not.toContain("already here");
+  });
+
+  it("cuts in one and pastes in the other, once: a second paste has nothing", async () => {
+    await open();
+    await take(one, "a.txt", "x");
+    get.mockClear();
+    await key(listing(two), "v");
+    const read = (get.mock.calls as unknown as [string, { params: { path: string } }][])
+      .filter(([url]) => url === "/files")
+      .map(([, { params }]) => params.path);
+    expect(read).toEqual(expect.arrayContaining(["", "docs"]));
+    await key(listing(two), "v");
+    await key(listing(one), "v");
+    expect(sent()).toEqual([["/files/move", "a.txt", "docs/a.txt", undefined]]);
+    expect(pasteButton(one)).toBeUndefined();
+    expect(pasteButton(two)).toBeUndefined();
+  });
+
+  it("cut and paste in one folder does nothing and says so", async () => {
+    await open();
+    await take(one, "a.txt", "x");
+    await key(listing(one), "v");
+    expect(sent()).toEqual([]);
+    expect(one.textContent).toContain("“a.txt” is already here.");
+    expect(pasteButton(one)?.textContent).toBe("Paste (move: a.txt)");
+  });
+
+  it("names a cut file that is gone, and keeps it on the clipboard", async () => {
+    post.mockRejectedValue(new Error("Source not found"));
+    await open();
+    await take(one, "a.txt", "x");
+    await key(listing(two), "v");
+    expect(two.textContent).toContain("Could not move “a.txt”.");
+    expect(fileClipboard.get()).toEqual({ root: "home", mode: "cut", entries: [{ name: "a.txt", path: "a.txt" }] });
+  });
+
+  it("can't be pasted in Notes, and a window that goes there and back still has it", async () => {
+    await open({ navigatePath: "", root: "notes" });
+    await take(one, "a.txt", "c");
+    expect(pasteButton(two)?.disabled).toBe(true);
+    await key(listing(two), "v");
+    expect(sent()).toEqual([]);
+    const place = (name: string) => [...one.querySelectorAll("button")].find((b) => b.textContent?.trim() === name)!;
+    act(() => place("Notes").click());
+    await settle();
+    expect(pasteButton(one)?.disabled).toBe(true);
+    act(() => place("Home").click());
+    await settle();
+    expect(pasteButton(one)?.disabled).toBe(false);
   });
 });
 

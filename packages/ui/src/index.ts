@@ -51,6 +51,7 @@ export { installMapGetOrInsert } from "./lib/mapGetOrInsert";
 export { isTextEntry } from "./lib/textEntry";
 export { desktopSessionId, renewDesktopSessionId } from "./lib/desktopSession";
 export { fileName, FileConflictError, UploadTooLargeError } from "./lib/files";
+export { canPasteInto, fileClipboard, useHeldFiles, type HeldFiles } from "./lib/fileClipboard";
 export { saveOverRead, type SaveOverReadOutcome } from "./lib/saveOverRead";
 export { describeFileFailure, type FileFailureOptions } from "./lib/fileFailureText";
 export {

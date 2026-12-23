@@ -207,9 +207,10 @@ export class FilesController {
     return this.filesService.move(dto.root, dto.from, dto.to, who);
   }
 
-  /** POST /api/files/copy  body: { root, from, to } → Entry */
+  /** POST /api/files/copy  body: { root, from, to, numbered? } → Entry */
   @Post("copy")
   copy(@CallingApp() who: AppIdentity | null, @Body() dto: CopyDto) {
+    if (dto.numbered) return this.filesService.copyNumbered(dto.root, dto.from, dto.to, who);
     return this.filesService.copy(dto.root, dto.from, dto.to, who);
   }
 

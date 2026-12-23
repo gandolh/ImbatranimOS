@@ -7187,7 +7187,7 @@ brief. Nothing was built.
 
 - [Brief 194](briefs/done/194-a-backup-of-an-ordinary-home-restores.md), A backup of an ordinary home restores: a home
   with links, two-named files or more than 10,000 files can be restored from its own backup.
-- [Brief 195](briefs/todo/195-two-deletes-at-once-both-reach-the-trash.md), Two deletes at once both reach the Trash:
+- [Brief 195](briefs/done/195-two-deletes-at-once-both-reach-the-trash.md), Two deletes at once both reach the Trash:
   deleting several files at once can't lose one of them any more.
 - [Brief 196](briefs/done/196-a-sticky-note-keeps-what-you-type.md), A sticky note keeps what you type: a note open
   twice, a failed save and a closed tab no longer lose typed text.
@@ -7376,3 +7376,8 @@ A file chosen as the right side of Diff, or reloaded after a save conflict in Co
 breaks. Notepad keeps the byte order mark beside the text, and does not write a file that has turned out not to be
 UTF-8. The desktop opens when a saved setting is damaged, and that setting keeps its default. A sticky note whose text
 can't be saved says so, and closing the page asks first. A repair with no brief of its own. Ready for deploy.
+
+## [2026-12-23] files | two deletes at once both reach the Trash (brief 195)
+
+Files of one name deleted at the same moment replaced each other in the Trash. Each delete now claims its name before it
+moves. Outcome in [the brief](briefs/done/195-two-deletes-at-once-both-reach-the-trash.md). Ready for deploy.

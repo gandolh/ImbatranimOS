@@ -65,6 +65,16 @@ export async function trashDirs(files: FilesService): Promise<{ filesDir: string
   return { filesDir, infoDir };
 }
 
+/** Whether anything, a dangling link included, has this path. */
+async function exists(path: string): Promise<boolean> {
+  try {
+    await fs.lstat(path);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** An entry's info, or null when there is none or it isn't a plain file. */
 function readInfo(infoDir: string, id: string): string | null {
   const path = join(infoDir, `${id}.trashinfo`);
@@ -77,6 +87,9 @@ function readInfo(infoDir: string, id: string): string | null {
 
 @Injectable()
 export class TrashService {
+  /** Names a delete, a removal or the emptying is working on. */
+  private readonly busy = new Set<string>();
+
   constructor(
     private readonly files: FilesService,
     @Optional() private readonly logs?: LogService,
@@ -111,19 +124,29 @@ export class TrashService {
     }
   }
 
-  /** A name inside Trash/files that does not collide, per the spec's -1/-2 rule. */
-  private async uniqueName(filesDir: string, name: string): Promise<string> {
-    let candidate = name;
-    let n = 1;
-    for (;;) {
+  /**
+   * Take a name for a new entry, per the spec's -1/-2 rule, by making its record
+   * with the exclusive flag. `files/` is read again once the record is there, so a
+   * file without a record is not moved over. The caller releases the name from
+   * `busy` when it has moved the file or given up.
+   */
+  private async claimName(filesDir: string, infoDir: string, name: string, info: string): Promise<string> {
+    const dot = name.indexOf(".", 1);
+    for (let n = 0; ; n++) {
+      const id = n === 0 ? name : dot > 0 ? `${name.slice(0, dot)}-${n}${name.slice(dot)}` : `${name}-${n}`;
+      if ((await exists(join(filesDir, id))) || this.busy.has(id)) continue;
+      this.busy.add(id);
+      const infoPath = join(infoDir, `${id}.trashinfo`);
       try {
-        await fs.lstat(join(filesDir, candidate));
-      } catch {
-        return candidate;
+        await fs.writeFile(infoPath, info, { encoding: "utf8", flag: "wx" });
+      } catch (err) {
+        this.busy.delete(id);
+        if ((err as NodeJS.ErrnoException).code === "EEXIST") continue;
+        throw err;
       }
-      const dot = name.indexOf(".", 1);
-      candidate = dot > 0 ? `${name.slice(0, dot)}-${n}${name.slice(dot)}` : `${name}-${n}`;
-      n++;
+      if (!(await exists(join(filesDir, id)))) return id;
+      await fs.rm(infoPath, { force: true });
+      this.busy.delete(id);
     }
   }
 
@@ -145,19 +168,19 @@ export class TrashService {
     }
 
     const { filesDir, infoDir } = await trashDirs(this.files);
-    const id = await this.uniqueName(filesDir, basename(abs));
-
     const info =
       `[Trash Info]\n` +
       `Path=${this.encodePath(rel.split(sep).join("/"))}\n` +
       `DeletionDate=${formatTrashDate(new Date())}\n`;
-    await fs.writeFile(join(infoDir, `${id}.trashinfo`), info, "utf8");
+    const id = await this.claimName(filesDir, infoDir, basename(abs), info);
 
     try {
       await fs.rename(abs, join(filesDir, id));
     } catch (err) {
       await fs.rm(join(infoDir, `${id}.trashinfo`), { force: true });
       throw err;
+    } finally {
+      this.busy.delete(id);
     }
     return { id };
   }
@@ -246,8 +269,14 @@ export class TrashService {
     const { infoDir } = await trashDirs(this.files);
     const original = this.originalPathOf(infoDir, id);
     const { abs } = await this.files.resolveSafe("home", [TRASH_DIR.split(sep).join("/"), "files", id].join("/"));
-    await fs.rm(abs, { recursive: true, force: true });
-    await fs.rm(join(infoDir, `${id}.trashinfo`), { force: true });
+    if (this.busy.has(id)) throw new NotFoundException("No such trash entry");
+    this.busy.add(id);
+    try {
+      await fs.rm(abs, { recursive: true, force: true });
+      await fs.rm(join(infoDir, `${id}.trashinfo`), { force: true });
+    } finally {
+      this.busy.delete(id);
+    }
     this.logs?.record("warn", "files.deleted", "A trashed item was deleted for good", {
       originalPath: original ?? `(unknown, trash id ${id})`,
     });
@@ -256,17 +285,29 @@ export class TrashService {
   async empty(): Promise<{ removed: number }> {
     const { filesDir, infoDir } = await trashDirs(this.files);
     const names = await fs.readdir(filesDir).catch(() => [] as string[]);
-    for (const name of names) {
-      await fs.rm(join(filesDir, name), { recursive: true, force: true });
-    }
     const infos = await fs.readdir(infoDir).catch(() => [] as string[]);
-    for (const name of infos) {
-      await fs.rm(join(infoDir, name), { force: true });
+    // A record without a file is left over, unless a delete has not moved its file yet.
+    const records = infos.filter((info) => info.endsWith(".trashinfo"));
+    const ids = new Set([...names, ...records.map((info) => info.slice(0, -".trashinfo".length))]);
+    let removed = 0;
+    for (const id of ids) {
+      if (this.busy.has(id)) continue;
+      this.busy.add(id);
+      try {
+        if (await exists(join(filesDir, id))) removed++;
+        await fs.rm(join(filesDir, id), { recursive: true, force: true });
+        await fs.rm(join(infoDir, `${id}.trashinfo`), { force: true });
+      } finally {
+        this.busy.delete(id);
+      }
+    }
+    for (const stray of infos.filter((info) => !info.endsWith(".trashinfo"))) {
+      await fs.rm(join(infoDir, stray), { recursive: true, force: true });
     }
     this.logs?.record("warn", "files.trash.emptied", "The Trash was emptied", {
-      items: names.length,
+      items: removed,
     });
-    return { removed: names.length };
+    return { removed };
   }
 
   /** The path an item had before it was trashed, or null if unknowable. */

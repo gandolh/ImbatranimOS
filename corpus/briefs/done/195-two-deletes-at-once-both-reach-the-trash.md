@@ -56,3 +56,22 @@ All settled. None is open.
 - Both specs pass 20 times in a row.
 - The existing spec for a taken name passes unchanged.
 - `npm run check` exits 0. Deploy step: `all`, the owner's.
+
+## Outcome (2026-12-23)
+
+Built in the commit ending `(brief 195)`, ready for deploy.
+
+- **The record claims the name** with the exclusive flag, and `files/` is read again once the record is there.
+- **The move can't replace a file.** Every delete holds its name's record before it moves anything, and only one can
+  make that record. A name `files/` already holds is passed over. Restoring, removing and emptying only take files out.
+  What is left is another program writing into the Trash between the check and the move.
+- **Emptying and removing** go around a name a delete is still working on. They had to change for that: emptying removed
+  every record, one of a delete under way too, which left its file in the Trash with no way to list or restore it. A
+  record left without its file is still cleared. The list and restore needed no change.
+- **Two file systems.** There is no copy and remove: the delete is a rename, which fails across file systems. The file
+  stays and the record goes, and a spec covers that answer.
+
+**Checks:** three new specs failed before the change (ten files of one name, the numbered name, a delete half done). The
+two cases of the brief passed 20 times in a row.
+
+**Owner step:** from the vps-deploy checkout, `node cli.ts imbatranim-os all`.

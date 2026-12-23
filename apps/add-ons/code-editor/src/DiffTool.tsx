@@ -31,6 +31,8 @@ type Side = {
   /** False when the file's bytes are not UTF-8 text, and saving it would damage it. */
   utf8: boolean;
   label?: string;
+  /** Counts the files chosen, so that a new one is told from a save of the one shown. */
+  load?: number;
 };
 
 type DiffIntent = {
@@ -59,6 +61,7 @@ export function DiffTool({ windowId: _windowId }: { windowId: string }) {
   const [dirty, setDirty] = useState(false);
   const editorRef = useRef<monaco.editor.IStandaloneDiffEditor | null>(null);
   const savedTextRef = useRef("");
+  const loadsRef = useRef(0);
 
   const { openFile } = useFileDialog();
 
@@ -83,7 +86,7 @@ export function DiffTool({ windowId: _windowId }: { windowId: string }) {
         }
         const { text, utf8 } = decodeText(bytes);
         const bom = text.startsWith(BOM);
-        const side: Side = { root, path, text: bom ? text.slice(1) : text, bom, utf8 };
+        const side: Side = { root, path, text: bom ? text.slice(1) : text, bom, utf8, load: ++loadsRef.current };
         if (which === "left") setLeft(side);
         else {
           setRight(side);
@@ -119,6 +122,19 @@ export function DiffTool({ windowId: _windowId }: { windowId: string }) {
     if (intent?.rightPath && intent.rightRoot) void loadSide("right", intent.rightRoot, intent.rightPath);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [system]);
+
+  // The editor turns a new file into an edit of the model it has, which keeps the line
+  // breaks of the file before. Only a whole new value brings its own.
+  useEffect(() => {
+    const modified = editorRef.current?.getModifiedEditor();
+    const model = modified?.getModel();
+    if (!right || !modified || !model) return;
+    model.setValue(right.text);
+    savedTextRef.current = modified.getValue();
+    setDirty(false);
+    // A save changes the text of the same file and must keep the undo history.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [right?.load]);
 
   useEffect(() => {
     return () => {

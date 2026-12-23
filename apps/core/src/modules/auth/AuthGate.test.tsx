@@ -25,6 +25,7 @@ vi.mock("../../shared/store/dotfiles", () => ({
 
 import { AuthGate } from "./AuthGate";
 import { useAuthStore } from "./store/authStore";
+import { rehydrateDotfileStores } from "../../shared/store/dotfiles";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -79,6 +80,17 @@ describe("AuthGate", () => {
       ...SIGNED_OUT,
       authenticated: true,
       session: { subject: "local-owner", username: "gandolh" },
+    });
+    expect(text).toContain("the desktop");
+  });
+
+  it("shows the desktop when a store can't take the settings that were read", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    vi.mocked(rehydrateDotfileStores).mockRejectedValueOnce(new TypeError("damaged"));
+    const text = await renderWith({
+      ...SIGNED_OUT,
+      authenticated: true,
+      session: { subject: "local-owner", username: "Ana" },
     });
     expect(text).toContain("the desktop");
   });

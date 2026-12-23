@@ -26,6 +26,11 @@ export const useAddonStore = create<AddonStore>()(
     {
       name: "imbatranimos:addons",
       storage: createJSONStorage(() => prefsStorage),
+      // A damaged saved value leaves the store as it is.
+      merge: (saved, current) =>
+        Array.isArray((saved as Partial<AddonStore> | undefined)?.disabled)
+          ? { ...current, ...(saved as Partial<AddonStore>) }
+          : current,
     },
   ),
 );

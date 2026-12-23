@@ -53,7 +53,10 @@ let lastSender: SystemHandle | null = null;
 let watchingPage = false;
 
 const sender = () => keeper ?? editors.at(-1) ?? lastSender;
-const emit = (savedId?: number) => listeners.forEach((listener) => listener(savedId));
+const emit = (savedId?: number) => {
+  guardLeaving();
+  listeners.forEach((listener) => listener(savedId));
+};
 
 function stopTimer(draft: Draft): void {
   if (draft.timer !== null) clearTimeout(draft.timer);
@@ -70,6 +73,15 @@ function wait(id: number, draft: Draft, ms: number): void {
 
 /** Sending it would only be refused. */
 const unsendable = (draft: Draft) => draft.text === draft.refused || overLimit(draft.text);
+
+const askBeforeLeaving = (event: BeforeUnloadEvent) => event.preventDefault();
+
+/** Text that won't be sent is lost with the page, so the browser asks first, as for an unsaved file. */
+function guardLeaving(): void {
+  // Adding a listener twice adds it once.
+  if ([...drafts.values()].some(unsendable)) window.addEventListener("beforeunload", askBeforeLeaving);
+  else window.removeEventListener("beforeunload", askBeforeLeaving);
+}
 
 /** The server has `sent`: the list takes it over, and the draft goes if nothing was typed since. */
 async function saved(id: number, draft: Draft, sent: string): Promise<void> {
@@ -146,7 +158,11 @@ function sendBeforeLeaving(): void {
         // With an ordinary save also under way, the order they land in is unknown:
         // that save sends the latest text again when it answers.
         if (res.ok && !draft.saving && drafts.get(id) === draft) await saved(id, draft, sent);
-        if (REFUSED.includes(res.status)) draft.refused = sent;
+        if (REFUSED.includes(res.status) && drafts.get(id) === draft) {
+          draft.refused = sent;
+          draft.failures += 1;
+          emit();
+        }
         if (drafts.get(id) === draft && draft.timer === null) void save(id);
       },
       () => {

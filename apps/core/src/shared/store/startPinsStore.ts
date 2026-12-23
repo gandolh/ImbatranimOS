@@ -27,6 +27,11 @@ export const useStartPinsStore = create<StartPinsStore>()(
       name: "imbatranimos:start-pins",
       storage: createJSONStorage(() => prefsStorage),
       version: 1,
+      // A damaged saved value leaves the store as it is.
+      merge: (saved, current) =>
+        Array.isArray((saved as Partial<StartPinsStore> | undefined)?.pins)
+          ? { ...current, ...(saved as Partial<StartPinsStore>) }
+          : current,
     },
   ),
 );

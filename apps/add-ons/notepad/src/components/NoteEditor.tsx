@@ -72,7 +72,11 @@ export function NoteEditor({ windowId, doc, onBack }: { windowId: string; doc: O
   const [content, setContent] = useState("");
   const [savedContent, setSavedContent] = useState("");
   const [savedVersion, setSavedVersion] = useState<string | null>(null);
-  const [format, setFormat] = useState<{ eol: LineEnding; utf8: boolean }>({ eol: "\n", utf8: true });
+  const [format, setFormat] = useState<{ eol: LineEnding; bom: boolean; utf8: boolean }>({
+    eol: "\n",
+    bom: false,
+    utf8: true,
+  });
   // Saving the text of a file that is not UTF-8 would damage it, so nothing may change it here.
   const readOnly = !format.utf8;
   const markdown = isMarkdownFile(path);
@@ -107,22 +111,25 @@ export function NoteEditor({ windowId, doc, onBack }: { windowId: string; doc: O
     setContent(from.content);
     setSavedContent(from.content);
     setSavedVersion(from.version);
-    setFormat({ eol: from.eol, utf8: from.utf8 });
+    setFormat({ eol: from.eol, bom: from.bom, utf8: from.utf8 });
   }, []);
   const changedOnDisk =
-    file !== undefined && (savedContent !== file.content || format.eol !== file.eol || format.utf8 !== file.utf8);
+    file !== undefined &&
+    (savedContent !== file.content || format.eol !== file.eol || format.bom !== file.bom || format.utf8 !== file.utf8);
   if (file && (loadedKey !== key || (changedOnDisk && content === savedContent))) {
     setLoadedKey(key);
     load(file);
   }
 
   const dirty = content !== savedContent;
+  // A picker opened before the file stopped being UTF-8 can still change the box.
+  const unsaved = dirty && !readOnly;
   const { ask: askConflict, dialog: conflictDialog } = useFileConflict();
 
   /** Resolves true when nothing in the box is unsaved any more. */
   const save = useCallback(async () => {
     if (!dirty) return true;
-    if (updateMutation.isPending) return false;
+    if (readOnly || updateMutation.isPending) return false;
     const snapshot = content;
     const name = fileName(path, "note");
     setError(null);
@@ -138,7 +145,12 @@ export function NoteEditor({ windowId, doc, onBack }: { windowId: string; doc: O
         path: choice.path,
       } as const;
       try {
-        const written = await updateMutation.mutateAsync({ ...placed, content: snapshot, eol: format.eol });
+        const written = await updateMutation.mutateAsync({
+          ...placed,
+          content: snapshot,
+          eol: format.eol,
+          bom: format.bom,
+        });
         setSavedContent(snapshot);
         setSavedVersion(written.version);
         useNotepadStore.getState().setEditor(windowId, placed);
@@ -149,7 +161,8 @@ export function NoteEditor({ windowId, doc, onBack }: { windowId: string; doc: O
       }
     }
     const write = async (expected: string | undefined) => {
-      const written = await updateMutation.mutateAsync({ root, path, content: snapshot, eol: format.eol, expected });
+      const { eol, bom } = format;
+      const written = await updateMutation.mutateAsync({ root, path, content: snapshot, eol, bom, expected });
       setSavedContent(snapshot);
       setSavedVersion(written.version);
     };
@@ -183,20 +196,21 @@ export function NoteEditor({ windowId, doc, onBack }: { windowId: string; doc: O
     refetch,
     doc.isNew,
     windowId,
-    format.eol,
+    format,
+    readOnly,
     load,
   ]);
 
   const saveOnly = useCallback(async () => {
     await save();
   }, [save]);
-  const unsavedDialog = useUnsavedGuard(dirty, fileName(path, "note"), saveOnly);
+  const unsavedDialog = useUnsavedGuard(unsaved, fileName(path, "note"), saveOnly);
 
   // The back arrow leaves the file, not the window, so the close guard above never
   // hears of it. It asks the same question itself.
   const [leaving, setLeaving] = useState<"no" | "asking" | "saving">("no");
   const leave = () => {
-    if (dirty) setLeaving("asking");
+    if (unsaved) setLeaving("asking");
     else onBack();
   };
   const saveAndLeave = async () => {
@@ -558,7 +572,7 @@ export function NoteEditor({ windowId, doc, onBack }: { windowId: string; doc: O
           </button>
           <span className="text-control truncate font-semibold" title={`${root}:/${path}`}>
             {fileName(path, "note")}
-            {dirty && " •"}
+            {unsaved && " •"}
           </span>
           <span className="rounded-small border-outline-variant text-on-surface-variant text-label shrink-0 border px-1 font-semibold tracking-wider uppercase">
             {root}
@@ -570,7 +584,7 @@ export function NoteEditor({ windowId, doc, onBack }: { windowId: string; doc: O
             variant="primary"
             size="sm"
             className="flex h-6 items-center gap-1 px-2"
-            disabled={!dirty || updateMutation.isPending}
+            disabled={!unsaved || updateMutation.isPending}
             onClick={() => void saveOnly()}
           >
             {updateMutation.isPending ? <Loader2 size={11} className="motion-safe:animate-spin" /> : <Save size={11} />}

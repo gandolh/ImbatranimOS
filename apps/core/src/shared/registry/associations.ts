@@ -204,6 +204,11 @@ export const useAssociationStore = create<AssociationState>()(
     {
       name: ASSOCIATIONS_KEY,
       storage: createJSONStorage(() => prefsStorage),
+      // A damaged saved value leaves the store as it is.
+      merge: (saved, current) => {
+        const overrides = (saved as Partial<AssociationState> | undefined)?.overrides;
+        return typeof overrides === "object" && overrides !== null ? { ...current, overrides } : current;
+      },
     },
   ),
 );

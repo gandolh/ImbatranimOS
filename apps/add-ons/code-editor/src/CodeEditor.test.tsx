@@ -12,16 +12,19 @@ class FakeModel {
   private listeners = new Set<() => void>();
   private value: string;
   private bom: string;
+  private eol: string;
   constructor(value: string) {
     // As Monaco does: a byte order mark is kept beside the text, and given back only on request.
     this.bom = value.startsWith("\ufeff") ? "\ufeff" : "";
-    this.value = value.slice(this.bom.length);
+    this.eol = value.includes("\r\n") ? "\r\n" : "\n";
+    this.value = value.slice(this.bom.length).replace(/\r\n/g, "\n");
   }
   getValue(_eol?: number, preserveBOM?: boolean) {
-    return (preserveBOM ? this.bom : "") + this.value;
+    return (preserveBOM ? this.bom : "") + this.value.replaceAll("\n", this.eol);
   }
   setValue(text: string) {
     this.bom = text.startsWith("\ufeff") ? "\ufeff" : "";
+    this.eol = text.includes("\r\n") ? "\r\n" : "\n";
     this.edit(text.slice(this.bom.length));
   }
   getAlternativeVersionId() {
@@ -37,8 +40,11 @@ class FakeModel {
     this.edit(ops[0].text);
     return null;
   }
+  getEOL() {
+    return this.eol;
+  }
   edit(text: string) {
-    this.value = text;
+    this.value = text.replace(/\r\n/g, "\n");
     this.alt++;
     this.listeners.forEach((l) => l());
   }
@@ -376,5 +382,15 @@ describe("a byte order mark", () => {
     type("d");
     await click("Save");
     expect(bytes()).toEqual([0xef, 0xbb, 0xbf, 0x64]);
+  });
+
+  it("takes the disk copy's line breaks with a reload from disk", async () => {
+    await saveOverExternalChange();
+    disk = { content: [...encoder.encode("a\r\nb")], version: "v3" };
+    await click("Reload from disk");
+    expect(button("Save").disabled).toBe(true);
+    type("a\r\nB");
+    await click("Save");
+    expect(decoder.decode(new Uint8Array(bytes()))).toBe("a\r\nB");
   });
 });

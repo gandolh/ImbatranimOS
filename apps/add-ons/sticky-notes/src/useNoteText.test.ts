@@ -8,6 +8,7 @@ import { DesktopNotes } from "./DesktopNotes";
 import { StickyNotes } from "./StickyNotes";
 import { useStickyNoteEditorStore } from "./stickyNoteEditorStore";
 import type { StickyNote, StickyNotePatch } from "./types";
+import { dropNoteText } from "./useNoteText";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 Element.prototype.getAnimations ??= () => [];
@@ -166,6 +167,8 @@ afterEach(async () => {
   act(() => root.unmount());
   container.remove();
   document.body.innerHTML = "";
+  // The drafts outlive the windows: one test's unsaved note must not be the next one's.
+  for (let note = 1; note <= id; note++) dropNoteText(note);
   queryClient.clear();
   vi.useRealTimers();
   vi.unstubAllGlobals();
@@ -521,5 +524,44 @@ describe("text the server refuses", () => {
     await pass(60_000);
     expect(left()).toHaveLength(1);
     expect(sent).toHaveLength(0);
+  });
+
+  for (const status of [400, 413]) {
+    it(`says so under the note when the page lives on after a ${status} to the keepalive request`, async () => {
+      leaving.mockResolvedValue({ ok: false, status });
+      await show({ desktop: false, window: true });
+      type("win", "leaving");
+      await hidePage();
+      expect(says("win", "Not saved yet")).toBe(true);
+    });
+  }
+});
+
+const leavingAsks = () => {
+  const event = new Event("beforeunload", { cancelable: true });
+  window.dispatchEvent(event);
+  return event.defaultPrevented;
+};
+
+describe("closing the page", () => {
+  it("asks first while a note is over the limit, and not once it is short enough", async () => {
+    await show({ desktop: false, window: true });
+    expect(leavingAsks()).toBe(false);
+    type("win", "x".repeat(10_001));
+    expect(leavingAsks()).toBe(true);
+    type("win", "short");
+    await pass(800);
+    expect(leavingAsks()).toBe(false);
+  });
+
+  it("asks for a note the server refuses, and no more once it is deleted", async () => {
+    next.push(fails(400));
+    await show({ desktop: true, window: false });
+    type("desk", "refused");
+    await pass(800);
+    expect(leavingAsks()).toBe(true);
+    await press('#desk [aria-label="Delete note"]');
+    await press("button", "Confirm");
+    expect(leavingAsks()).toBe(false);
   });
 });

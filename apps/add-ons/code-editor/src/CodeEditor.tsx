@@ -348,8 +348,12 @@ export function CodeEditor({ windowId }: { windowId: string }) {
             const fresh = await system.fs.readWithVersion(root, path);
             const { text: onDisk, utf8 } = decodeText(fresh.bytes);
             const marked = onDisk.startsWith(BOM);
-            // A model's byte order mark is set with its whole value; an edit, which can be undone, leaves it.
-            if (marked !== model.getValue(undefined, true).startsWith(BOM)) model.setValue(onDisk);
+            const windows = onDisk.split("\r\n").length - 1;
+            const eol = windows > onDisk.split("\n").length - 1 - windows ? "\r\n" : "\n";
+            // A model's byte order mark and line ending are set with its whole value; an edit,
+            // which can be undone, leaves both.
+            if (marked !== model.getValue(undefined, true).startsWith(BOM) || eol !== model.getEOL())
+              model.setValue(onDisk);
             else {
               model.pushEditOperations(
                 [],

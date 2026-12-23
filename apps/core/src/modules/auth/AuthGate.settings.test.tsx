@@ -17,6 +17,10 @@ import { AuthGate } from "./AuthGate";
 import { useAuthStore } from "./store/authStore";
 import { resetPrefsForTest } from "../../lib/prefs";
 import { DEFAULT_START_PINS, useStartPinsStore } from "../../shared/store/startPinsStore";
+import { useAddonStore } from "../../shared/store/addonStore";
+import { useStartupStore } from "../../shared/store/startupStore";
+import { useDesktopStore } from "../../shared/store/desktopStore";
+import { useAssociationStore } from "../../shared/registry/associations";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -144,6 +148,30 @@ describe("the wait for the settings", () => {
     await online();
     await pass(60_000);
     expect(get).toHaveBeenCalledTimes(2);
+  });
+
+  it("opens the desktop when a saved value is damaged, and leaves the server's copy alone", async () => {
+    get.mockResolvedValue({
+      data: {
+        ...SERVER.data,
+        "imbatranimos:addons": '{"state":{"disabled":null},"version":0}',
+        "imbatranimos:startup": '{"state":{"apps":7},"version":0}',
+        "imbatranimos:file-associations": '{"state":{"overrides":null},"version":0}',
+        "desktop-storage": '{"state":{"iconPositions":null},"version":2}',
+      },
+    });
+    await open();
+    expect(shown()).toContain("desktop: calendar,clock,paint");
+    expect(useAddonStore.getState().disabled).toEqual([]);
+    expect(useStartupStore.getState().apps).toEqual([]);
+    expect(useAssociationStore.getState().overrides).toEqual({});
+    expect(useDesktopStore.getState().iconPositions).toEqual({});
+    await pass(5000);
+    const written = put.mock.calls.flatMap(([, body]) =>
+      (body as { entries: { key: string }[] }).entries.map((e) => e.key),
+    );
+    for (const key of ["imbatranimos:addons", "imbatranimos:startup", "imbatranimos:file-associations", "desktop-storage"])
+      expect(written).not.toContain(key);
   });
 
   it("goes back to sign-in when the session is gone, and stops trying", async () => {

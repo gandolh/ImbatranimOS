@@ -30,6 +30,7 @@ const conflict = (current: string) =>
 let listing: (path: string) => Promise<{ name: string; type: "file" | "directory" }[]>;
 let upload: ReturnType<typeof vi.fn>;
 let pickSave: ReturnType<typeof vi.fn>;
+let pickOpen: ReturnType<typeof vi.fn>;
 
 const failed = (status: number) =>
   Object.assign(new Error(`Request failed with status code ${status}`), {
@@ -50,6 +51,7 @@ function makeSystem(): SystemHandle {
     fs: {
       upload,
       pickSave,
+      pickOpen,
       downloadUrl: (root: string, path: string) => `/download/${root}/${path}`,
     },
     notify: vi.fn(),
@@ -122,6 +124,7 @@ beforeEach(() => {
   listing = async () => [];
   upload = vi.fn(async () => ({ version: "v-new" }));
   pickSave = vi.fn(async () => null);
+  pickOpen = vi.fn(async () => null);
   put = vi.fn(async (_url: string, body: { path: string; content: string }) => ({
     data: { path: body.path, version: `saved-${body.content}` },
     status: 200,
@@ -390,6 +393,10 @@ const leavingAsks = () => {
   return event.defaultPrevented;
 };
 
+/** The format toolbar acts on the press, so that the box keeps its selection. */
+const mouseDown = (label: string) =>
+  container.querySelector(`[aria-label="${label}"]`)!.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+
 const written = () => (put.mock.calls.at(-1)![1] as { content: string }).content;
 
 describe("a file that is not UTF-8", () => {
@@ -449,6 +456,24 @@ describe("a file that is not UTF-8", () => {
     expect(textarea().value).toBe("Re\ufffdet\ufffd\n- [ ] one");
   });
 
+  it("is not written by an image chosen in a picker that was open while the file changed", async () => {
+    disk = { content: "# Title", version: "v1", utf8: true };
+    let choose!: (choice: { root: string; path: string }) => void;
+    pickOpen = vi.fn(() => new Promise((resolve) => (choose = resolve)));
+    await mount("docs/note.md");
+    await act(async () => void mouseDown("Insert image"));
+    disk = { ...broken, version: "v2" };
+    await act(async () => void (await queryClient.invalidateQueries()));
+    await settle();
+    await act(async () => choose({ root: "home", path: "docs/a.png" }));
+    await settle();
+    expect(button("Save").disabled).toBe(true);
+    await press({ key: "s", ctrlKey: true });
+    await settle();
+    expect(put).not.toHaveBeenCalled();
+    expect(leavingAsks()).toBe(false);
+  });
+
   it("is what a reload from disk shows when the file has turned into one", async () => {
     await saveOverExternalChange();
     disk = { ...broken, version: "v3" };
@@ -483,7 +508,25 @@ describe("the line endings and the byte order mark", () => {
   });
 
   it("keeps a byte order mark and Romanian letters", async () => {
-    expect(await save("\ufeffșir\r\n", "\ufeffșiruri\n")).toBe("\ufeffșiruri\r\n");
+    expect(await save("\ufeffșir\r\n", "șiruri\n")).toBe("\ufeffșiruri\r\n");
+  });
+
+  it("keeps the byte order mark out of the box, so a letter typed at the start goes after it", async () => {
+    disk = { content: "\ufeffa", version: "v1", utf8: true };
+    await mount("run.bat");
+    expect(textarea().value).toBe("a");
+    type("x" + textarea().value);
+    await click("Save");
+    expect(written()).toBe("\ufeffxa");
+  });
+
+  it("puts a heading on the first line after the byte order mark", async () => {
+    disk = { content: "\ufeffTitle", version: "v1", utf8: true };
+    await mount("docs/note.md");
+    act(() => textarea().setSelectionRange(0, 0));
+    await act(async () => void mouseDown("Heading 1"));
+    await click("Save");
+    expect(written()).toBe("\ufeff# Title");
   });
 
   it("follows a file whose line breaks changed on disk", async () => {

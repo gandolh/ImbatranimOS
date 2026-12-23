@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, useEffect } from "react";
+import { act, useEffect, useRef } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { SystemProvider, type SystemHandle } from "@imbatranim/ui";
 
@@ -11,6 +11,11 @@ Element.prototype.getAnimations ??= () => [];
 let text = "";
 let changed: () => void = () => {};
 let readOnly = false;
+/** The line ending of the right side's model, which an edit keeps and only a whole new value changes. */
+let eol = "\n";
+
+const eolOf = (value: string) => (value.includes("\r\n") ? "\r\n" : "\n");
+const inEol = (value: string, to: string) => value.replace(/\r\n/g, "\n").replaceAll("\n", to);
 
 vi.mock("./monacoSetup", () => ({}));
 vi.mock("./lib/useOsMonacoTheme", () => ({ useOsMonacoTheme: () => "vs" }));
@@ -27,14 +32,30 @@ vi.mock("@monaco-editor/react", () => ({
     useEffect(() => {
       readOnly = options.readOnly === true;
     });
+    const loaded = useRef(false);
     useEffect(() => {
-      text = modified;
+      // As the real one does: a model for the first value, then an edit of that model.
+      if (!loaded.current) {
+        eol = eolOf(modified);
+        text = modified;
+        loaded.current = true;
+      } else if (inEol(modified, eol) !== text) {
+        text = inEol(modified, eol);
+        changed();
+      }
     }, [modified]);
     useEffect(() => {
       onMount({
         setModel: () => {},
         getModifiedEditor: () => ({
           getValue: () => text,
+          getModel: () => ({
+            setValue: (value: string) => {
+              eol = eolOf(value);
+              text = value;
+              changed();
+            },
+          }),
           onDidChangeModelContent: (cb: () => void) => (changed = cb),
         }),
       });
@@ -62,6 +83,7 @@ async function mount() {
       read: async (_root: string, path: string) => new Uint8Array(files[path]).buffer,
       upload,
       recordRecent: vi.fn(),
+      pickOpen: async () => ({ root: "home", path: "other" }),
     },
     intents: {
       consume: () => ({ leftRoot: "home", leftPath: "left", rightRoot: "home", rightPath: "right" }),
@@ -153,5 +175,21 @@ describe("a byte order mark on the right", () => {
     await ctrlS();
     expect([...(upload.mock.calls[0][2] as Uint8Array)]).toEqual([0xef, 0xbb, 0xbf, 0x63]);
     expect(save().disabled).toBe(true);
+  });
+});
+
+describe("another file chosen as the right side", () => {
+  it("comes with its own line breaks, unchanged until something is typed", async () => {
+    files.right = [...new TextEncoder().encode("a\nb\n")];
+    files.other = [...new TextEncoder().encode("c\r\nd\r\n")];
+    await mount();
+    const choose = [...container.querySelectorAll("button")].find((b) => b.textContent?.trim() === "right")!;
+    await act(async () => void choose.click());
+    await settle();
+    expect(choose.textContent?.trim()).toBe("other");
+    expect(save().disabled).toBe(true);
+    await edit(text.replace("d", "e"));
+    await ctrlS();
+    expect(new TextDecoder().decode(upload.mock.calls[0][2] as Uint8Array)).toBe("c\r\ne\r\n");
   });
 });

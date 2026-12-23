@@ -1,7 +1,7 @@
 import { FileConflictError, type SystemHttp } from "@imbatranim/ui";
 import type { NoteEntry, NoteFile } from "../types";
 import type { NotepadRoot } from "../lib/notepadRoot";
-import { fromBoxText, lineEndingOf, toBoxText, type LineEnding } from "../lib/lineEndings";
+import { BOM, fromBoxText, lineEndingOf, toBoxText, type LineEnding } from "../lib/lineEndings";
 
 export async function fetchNotes(http: SystemHttp, root: NotepadRoot, path: string = ""): Promise<NoteEntry[]> {
   const res = await http.get<NoteEntry[]>("/files", { params: { root, path } });
@@ -13,9 +13,11 @@ export async function readFile(http: SystemHttp, root: NotepadRoot, path: string
     params: { root, path },
   });
   const { content } = res.data;
+  const bom = content.startsWith(BOM);
   return {
     path: res.data.path,
-    content: toBoxText(content),
+    content: toBoxText(bom ? content.slice(1) : content),
+    bom,
     version: res.data.version ?? null,
     // An older server does not say, and it is taken to be text.
     utf8: res.data.utf8 ?? true,
@@ -30,7 +32,7 @@ export async function createFile(
   content: string = "",
 ): Promise<NoteFile> {
   const res = await http.put<NoteEntry>("/files/content", { root, path, content });
-  return { path: res.data.path, content, version: res.data.version ?? null, utf8: true, eol: "\n" };
+  return { path: res.data.path, content, version: res.data.version ?? null, utf8: true, eol: "\n", bom: false };
 }
 
 export async function updateFile(
@@ -39,12 +41,13 @@ export async function updateFile(
   path: string,
   content: string,
   eol: LineEnding,
+  bom: boolean,
   expected?: string,
 ): Promise<NoteFile> {
   try {
-    const onDisk = fromBoxText(content, eol);
+    const onDisk = (bom ? BOM : "") + fromBoxText(content, eol);
     const res = await http.put<NoteEntry>("/files/content", { root, path, content: onDisk, expected });
-    return { path: res.data.path, content, version: res.data.version ?? null, utf8: true, eol };
+    return { path: res.data.path, content, version: res.data.version ?? null, utf8: true, eol, bom };
   } catch (err) {
     const response = (err as { response?: { status?: number; data?: { current?: unknown } } }).response;
     if (response?.status === 409) {

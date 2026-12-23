@@ -62,7 +62,11 @@ export function AuthGate({ children }: { children: ReactNode }) {
       clearTimeout(timer);
       void hydratePrefs().then(
         async () => {
-          await rehydrateDotfileStores();
+          // Settings were read: a store that can't take them must not keep the desktop shut.
+          await rehydrateDotfileStores().catch((err: unknown) => {
+            // eslint-disable-next-line no-console -- no client logger yet (2026-11-11)
+            console.error("[settings] could not read a stored value", err);
+          });
           if (cancelled) return;
           window.removeEventListener("online", read);
           setPrefsReady(true);

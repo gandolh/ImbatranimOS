@@ -7369,3 +7369,10 @@ Outcome in [the brief](briefs/done/200-editors-dont-damage-text-they-cant-read.m
 A failed read no longer opens the desktop on defaults that the next change would save over the real settings. The
 start-up screen waits, tries again and says so. Outcome in
 [the brief](briefs/done/199-settings-are-read-before-the-desktop-opens.md). Ready for deploy.
+
+## [2026-12-23] editors and settings | follow-ups of briefs 196, 199 and 200
+
+A file chosen as the right side of Diff, or reloaded after a save conflict in Code Editor, comes with its own line
+breaks. Notepad keeps the byte order mark beside the text, and does not write a file that has turned out not to be
+UTF-8. The desktop opens when a saved setting is damaged, and that setting keeps its default. A sticky note whose text
+can't be saved says so, and closing the page asks first. A repair with no brief of its own. Ready for deploy.

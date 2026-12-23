@@ -134,6 +134,13 @@ export const useDesktopStore = create<DesktopStore>()(
       name: "desktop-storage",
       storage: createJSONStorage(() => desktopStorage),
       version: 2,
+      // A damaged saved value leaves the store as it is.
+      merge: (saved, current) => {
+        const positions = (saved as Partial<PersistedDesktop> | undefined)?.iconPositions;
+        return typeof positions === "object" && positions !== null
+          ? { ...current, ...(saved as Partial<PersistedDesktop>) }
+          : current;
+      },
       partialize: (state): PersistedDesktop => ({
         iconPositions: state.iconPositions,
         seeded: state.seeded,

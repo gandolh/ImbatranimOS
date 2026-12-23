@@ -1,5 +1,8 @@
 export type LineEnding = "\n" | "\r\n";
 
+/** The byte order mark, which is kept beside a text and never in the box. */
+export const BOM = "\uFEFF";
+
 /** The line ending most lines of a text have. A new or one-line file gets Unix ones. */
 export function lineEndingOf(text: string): LineEnding {
   const windows = text.split("\r\n").length - 1;

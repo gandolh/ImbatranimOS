@@ -41,6 +41,11 @@ export const useStartupStore = create<StartupStore>()(
     {
       name: "imbatranimos:startup",
       storage: createJSONStorage(() => prefsStorage),
+      // A damaged saved value leaves the store as it is.
+      merge: (saved, current) =>
+        Array.isArray((saved as Partial<StartupStore> | undefined)?.apps)
+          ? { ...current, ...(saved as Partial<StartupStore>) }
+          : current,
     },
   ),
 );

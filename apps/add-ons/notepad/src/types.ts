@@ -14,4 +14,6 @@ export type NoteFile = {
   utf8: boolean;
   /** How the file ends its lines; `content` always has Unix ones. */
   eol: LineEnding;
+  /** Whether the file starts with a byte order mark; `content` never has it. */
+  bom: boolean;
 };

@@ -62,14 +62,16 @@ export function useUpdateFileMutation() {
       path,
       content,
       eol,
+      bom,
       expected,
     }: {
       root: NotepadRoot;
       path: string;
       content: string;
       eol: LineEnding;
+      bom: boolean;
       expected?: string;
-    }) => updateFile(system.http, root, path, content, eol, expected),
+    }) => updateFile(system.http, root, path, content, eol, bom, expected),
     onSuccess: (data, variables) => {
       queryClient.setQueryData(["notes", "file", variables.root, data.path], data);
     },

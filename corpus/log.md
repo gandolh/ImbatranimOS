@@ -7461,3 +7461,12 @@ Paste a copy into its own folder and it becomes `notes (2).txt`. What is copied 
 in another and on the desktop, which has Cut, Copy and Paste in its menus and on the usual keys. A window that opened in
 front of the desktop has the keys, also for Delete. Outcome, with the places where the keys were tried, in
 [the brief](briefs/done/231-copies-beside-the-original-and-one-clipboard.md). Ready for deploy.
+
+## [2026-12-23] todo | Brief 237 filed: the app groups move to the apps' newest commit, and three advisories close
+
+Filed by the brief run's controller after its check of briefs 230 and 231. The pins and the lockfile were read; nothing
+was installed or run.
+
+- [Brief 237](briefs/todo/237-the-app-groups-move-to-the-apps-newest-commit-and-three-advisories-close.md), The app
+  groups move to the apps' newest commit, and three advisories close: the four groups pin imbatranim-apps `3d8f109`, so
+  Sheets, PDF and Bookmarks stop losing what a person typed, and axios, dompurify and parse5 leave `npm audit`.

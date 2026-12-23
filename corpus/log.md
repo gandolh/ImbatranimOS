@@ -7523,3 +7523,10 @@ Renaming a launcher writes its file back as text, and Files' preview, the Media 
 from Git and the Calendar still read an old file as UTF-8. Filed as
 [a todo](todos/other-places-that-read-an-old-text-file-as-utf-8.md), with what briefs 233 and 229 left unwalked.
 
+## [2026-12-24] backend, backup | a start beside a restore that did not finish stays closed until its files are back
+
+Only a start on a machine with no database, and with no `.imbatranim-rollback-…` folder in the home, makes a database.
+With such a folder the backend starts, opens nothing, answers every request with what happened and the folder's name,
+and writes the same in the container's log and in the system log. A restore whose undo fails leaves it in the same
+state. The Marketplace clears old builds only when the database is open. `docs/backup.md` says how to put the files
+back; that was done once on a scratch home, which then signed in with its old password. Ready for deploy.

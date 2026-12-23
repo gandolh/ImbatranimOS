@@ -216,6 +216,23 @@ describe("BackupService — a restore keeps what came after the backup", () => {
     expect(await loggedFolders()).toEqual(left);
   });
 
+  it("makes no database when the undo can't bring the old one back, and says where it is", async () => {
+    addTodo("the owner's");
+    const tarball = await takeBackup();
+    jest.spyOn(db, "replaceWith").mockImplementationOnce(() => {
+      throw new Error("injected: the snapshot would not open");
+    });
+    refuseRename((from, to) => from === system() && to.includes(".imbatranim-restore-"));
+
+    await expect(restore(tarball)).rejects.toThrow("some of your files could not go back");
+
+    const [folder] = await scratch();
+    expect(await fs.readdir(system())).not.toContain("db.sqlite");
+    expect(await fs.readdir(at(folder, ".imbatranim"))).toContain("db.sqlite");
+    expect(db.db.open).toBe(false);
+    expect(db.migrationFailure).toContain(folder);
+  });
+
   it("puts everything back when a rename fails in the middle of the swap", async () => {
     const tarball = await takeBackup();
     await write("Documents/letter.txt", "edited since");

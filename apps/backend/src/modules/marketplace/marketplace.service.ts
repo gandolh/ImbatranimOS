@@ -1070,6 +1070,7 @@ export class MarketplaceService implements OnModuleInit {
    * survives the restart, and this runs only here, before any request.
    */
   private async sweepStaleBuilds(): Promise<void> {
+    if (this.dbs.migrationFailure || !this.dbs.db?.open) return;
     const live = new Set(this.rows().map((r) => `${r.id}@${r.build_id}`));
     const names = await fs.readdir(this.appsDir()).catch(() => [] as string[]);
     for (const name of names) {

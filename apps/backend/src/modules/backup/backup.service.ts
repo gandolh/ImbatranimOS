@@ -17,7 +17,7 @@ import { basename, dirname, isAbsolute, join, relative, sep } from "path";
 import type { Readable } from "stream";
 import { promisify } from "util";
 import Database from "better-sqlite3";
-import { DbService, LEDGER_VERSION } from "../../db/db.service";
+import { DbService, LEDGER_VERSION, RESTORE_ROLLBACK_PREFIX } from "../../db/db.service";
 import { browserProfileKeyPath } from "../browser/browser-profile.service";
 import { dropForeignBuilds } from "../marketplace/installed-build";
 import { marketplaceAppsDir } from "../marketplace/marketplace.service";
@@ -52,7 +52,6 @@ const DB_SNAPSHOT_MEMBER = `${STAGING_REL}/db.sqlite`;
 const SIDECAR_SUFFIXES = ["-wal", "-shm", "-journal"];
 
 const RESTORE_STAGING_PREFIX = ".imbatranim-restore-";
-const RESTORE_ROLLBACK_PREFIX = ".imbatranim-rollback-";
 
 const whereKept = (folder: string) => `They are in ${folder}, in your home folder.`;
 

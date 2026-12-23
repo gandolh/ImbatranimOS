@@ -1,8 +1,9 @@
-import { Injectable, Optional, OnModuleInit, OnModuleDestroy } from "@nestjs/common";
+import { Injectable, Optional, OnApplicationBootstrap, OnModuleInit, OnModuleDestroy } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import Database from "better-sqlite3";
-import { existsSync, renameSync, rmSync } from "fs";
+import { existsSync, readdirSync, renameSync, rmSync } from "fs";
 import type { Env } from "../config/env.schema";
+import { homeRoot } from "../modules/app-data/app-data.paths";
 import { LogService } from "../modules/logs/log.service";
 
 const DUPLICATE_COLUMN = /duplicate column name/i;
@@ -15,8 +16,16 @@ function isAlreadyApplied(err: unknown, pattern: RegExp): boolean {
 /** The newest schema this build knows; a restore refuses anything newer. */
 export const LEDGER_VERSION = 19;
 
+/** How the folder begins, in the home, that holds the old files until a restore is done with them. */
+export const RESTORE_ROLLBACK_PREFIX = ".imbatranim-rollback-";
+
+function unfinishedRestores(home: string): string[] {
+  if (!existsSync(home)) return [];
+  return readdirSync(home).filter((name) => name.startsWith(RESTORE_ROLLBACK_PREFIX));
+}
+
 @Injectable()
-export class DbService implements OnModuleInit, OnModuleDestroy {
+export class DbService implements OnModuleInit, OnApplicationBootstrap, OnModuleDestroy {
   db: Database.Database;
 
   /**
@@ -32,16 +41,44 @@ export class DbService implements OnModuleInit, OnModuleDestroy {
 
   onModuleInit() {
     try {
-      this.open();
+      this.refuseUnfinishedRestore();
+      this.open({ mustExist: false });
     } catch (err) {
-      this.migrationFailure = `the database could not be opened: ${err instanceof Error ? err.message : String(err)}`;
-      console.error(`[db] ${this.migrationFailure}`);
+      this.reportUnopened(err);
     }
   }
 
-  /** Open `DB_PATH` in WAL mode and bring it to the newest schema. */
-  private open(): void {
-    this.db = new Database(this.config.get("DB_PATH"));
+  /** The system log takes no entry yet while the database opens, so a start that stays closed says it here. */
+  onApplicationBootstrap() {
+    this.recordClosed();
+  }
+
+  /**
+   * No database is a new machine, unless a restore's folder of old files is there: then the
+   * machine has an owner already, and their database is in that folder.
+   */
+  private refuseUnfinishedRestore(): void {
+    if (existsSync(this.path())) return;
+    const folders = unfinishedRestores(homeRoot());
+    if (folders.length === 0) return;
+    throw new Error(
+      `it is missing, and a restore did not finish. The files from before the restore are in ${folders.join(", ")}, in the home folder. Put them back, then start the system again.`,
+    );
+  }
+
+  /** A database that doesn't open is state too, as a failed migration is ({@link reportMigrationFailure}). */
+  private reportUnopened(err: unknown): void {
+    this.migrationFailure = `the database could not be opened: ${err instanceof Error ? err.message : String(err)}`;
+    console.error(`[db] ${this.migrationFailure}`);
+  }
+
+  private recordClosed(): void {
+    if (this.migrationFailure) this.logs?.record("error", "db.closed", this.migrationFailure);
+  }
+
+  /** Open `DB_PATH` in WAL mode and bring it to the newest schema. Only a start may make the file. */
+  private open({ mustExist }: { mustExist: boolean }): void {
+    this.db = new Database(this.path(), { fileMustExist: mustExist });
     this.db.pragma("journal_mode = WAL");
     this.migrate();
   }
@@ -49,11 +86,18 @@ export class DbService implements OnModuleInit, OnModuleDestroy {
   /**
    * Close and reopen `DB_PATH`. A restore that put the previous tree back
    * calls this: the old connection may point at a file that has
-   * since moved.
+   * since moved. It never makes the file: without one the desktop closes, and this throws.
    */
   reopen(): void {
     if (this.db?.open) this.db.close();
-    this.open();
+    try {
+      this.refuseUnfinishedRestore();
+      this.open({ mustExist: true });
+    } catch (err) {
+      this.reportUnopened(err);
+      this.recordClosed();
+      throw err;
+    }
   }
 
   /** Where the database file lives. Backup and restore both need this. */
@@ -104,7 +148,7 @@ export class DbService implements OnModuleInit, OnModuleDestroy {
     if (hadPrevious) renameSync(target, previous);
     try {
       renameSync(sourcePath, target);
-      this.open();
+      this.open({ mustExist: true });
       if (this.migrationFailure) throw new Error(this.migrationFailure);
     } catch (err) {
       if (this.db?.open) this.db.close();
@@ -113,7 +157,7 @@ export class DbService implements OnModuleInit, OnModuleDestroy {
       }
       if (hadPrevious) {
         renameSync(previous, target);
-        this.open();
+        this.open({ mustExist: true });
       }
       throw err;
     }

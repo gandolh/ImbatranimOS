@@ -1,6 +1,6 @@
 import type { ConfigService } from "@nestjs/config";
 import Database from "better-sqlite3";
-import { mkdtempSync, rmSync, writeFileSync } from "fs";
+import { existsSync, mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync } from "fs";
 import { tmpdir } from "os";
 import { join } from "path";
 import { DbService, LEDGER_VERSION } from "./db.service";
@@ -271,6 +271,66 @@ describe("DbService — a database that will not open", () => {
   it("the exported ledger version is the one a fresh database ends at", () => {
     const svc = openService(join(dir, "fresh.sqlite"));
     expect(Number(svc.db.pragma("user_version", { simple: true }))).toBe(LEDGER_VERSION);
+    svc.onModuleDestroy();
+  });
+});
+
+describe("DbService — a database that is missing", () => {
+  let dir: string;
+  const prevRoot = process.env.FILES_ROOT;
+  const home = () => join(dir, "home");
+  const path = () => join(dir, "data", "db.sqlite");
+
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), "imb-missing-db-"));
+    mkdirSync(home());
+    mkdirSync(join(dir, "data"));
+    process.env.FILES_ROOT = home();
+    jest.spyOn(console, "error").mockImplementation(() => undefined);
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+    if (prevRoot === undefined) delete process.env.FILES_ROOT;
+    else process.env.FILES_ROOT = prevRoot;
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it("reopen makes no file, closes the desktop, and opens it again once the file is back", () => {
+    const svc = openService(path());
+    svc.db.prepare("INSERT INTO todos (text) VALUES ('keep me')").run();
+    svc.db.close();
+    renameSync(path(), join(dir, "elsewhere.sqlite"));
+    const guard = new StorageHealthGuard(svc);
+
+    expect(() => svc.reopen()).toThrow();
+
+    expect(existsSync(path())).toBe(false);
+    expect(() => guard.canActivate()).toThrow("the database could not be opened");
+
+    renameSync(join(dir, "elsewhere.sqlite"), path());
+    svc.reopen();
+    expect(guard.canActivate()).toBe(true);
+    expect(svc.db.prepare("SELECT text FROM todos").all()).toEqual([{ text: "keep me" }]);
+    svc.onModuleDestroy();
+  });
+
+  it("a database kept outside the home is looked for in the same way", () => {
+    mkdirSync(join(home(), ".imbatranim-rollback-1"));
+
+    const svc = openService(path());
+
+    expect(svc.migrationFailure).toContain(".imbatranim-rollback-1");
+    expect(existsSync(path())).toBe(false);
+  });
+
+  it("a folder an earlier restore left doesn't close a machine that has its database", () => {
+    openService(path()).onModuleDestroy();
+    mkdirSync(join(home(), ".imbatranim-rollback-1"));
+
+    const svc = openService(path());
+
+    expect(svc.migrationFailure).toBeNull();
     svc.onModuleDestroy();
   });
 });

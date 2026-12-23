@@ -2,7 +2,7 @@ import { BadRequestException, ConflictException, Injectable, NotFoundException, 
 import { basename, dirname, join, relative, sep } from "path";
 import { lstatSync, readFileSync } from "fs";
 import * as fs from "fs/promises";
-import { FilesService, NO_HARD_LINKS } from "./files.service";
+import { FilesService, makeFolders, NO_HARD_LINKS } from "./files.service";
 import { numberedName } from "./numbered-name";
 import { LogService } from "../logs/log.service";
 
@@ -67,6 +67,11 @@ export async function trashDirs(files: FilesService): Promise<{ filesDir: string
 }
 
 /** Whether anything, a dangling link included, has this path. */
+/** Whether `rel` leads up, out of the folder it starts in. A name may begin with two dots, such as `..foo`. */
+function climbsOut(rel: string): boolean {
+  return rel === ".." || rel.startsWith(`..${sep}`);
+}
+
 async function exists(path: string): Promise<boolean> {
   try {
     await fs.lstat(path);
@@ -154,7 +159,7 @@ export class TrashService {
     const { rootDir, abs } = await this.files.resolveSafeNoFollow("home", virtualPath);
 
     const rel = relative(rootDir, abs);
-    if (!rel || rel.startsWith("..")) {
+    if (!rel || climbsOut(rel)) {
       throw new BadRequestException("Cannot trash the home root");
     }
     if (rel === TRASH_DIR || rel.startsWith(TRASH_DIR + sep)) {
@@ -251,7 +256,7 @@ export class TrashService {
 
     const { rootDir, abs: target } = await this.files.resolveSafe("home", original);
     const rel = relative(rootDir, target);
-    if (!rel || rel.startsWith("..")) {
+    if (!rel || climbsOut(rel)) {
       throw new BadRequestException("Trash entry has an invalid original path");
     }
 
@@ -263,7 +268,7 @@ export class TrashService {
     for (let dir = dirname(target); !(await exists(dir)); dir = dirname(dir)) made.push(dir);
     let dest: string;
     try {
-      await fs.mkdir(dirname(target), { recursive: true });
+      await makeFolders(dirname(target));
       dest = await this.place(source, target, entry.isDirectory());
     } catch (err) {
       for (const dir of made) await fs.rmdir(dir).catch(() => undefined);

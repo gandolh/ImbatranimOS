@@ -159,13 +159,18 @@ export class FilesController {
   async upload(
     @CallingApp() who: AppIdentity | null,
     @UploadedFile() file: { path: string; originalname: string },
-    @Body("root") root: string,
-    @Body("path") path: string,
-    @Body("expected") expected?: string,
+    @Body("root") root: unknown,
+    @Body("path") path: unknown = "",
+    @Body("expected") expected: unknown = "",
   ) {
     if (!root || !file) {
       if (file) await fs.rm(file.path, { force: true });
       throw new BadRequestException("root and file required");
+    }
+    // A field that came twice is a list. No check before this one could delete the file.
+    if (typeof root !== "string" || typeof path !== "string" || typeof expected !== "string") {
+      await fs.rm(file.path, { force: true });
+      throw new BadRequestException("root, path and expected may come once");
     }
     const virtualPath = path || file.originalname;
     return this.filesService.uploadFile(root, virtualPath, file.path, expected || undefined, who);

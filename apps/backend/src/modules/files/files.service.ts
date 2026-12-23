@@ -35,6 +35,9 @@ export function versionOf(stat: Pick<Stats, "mtimeMs" | "size">): string {
 
 const STAT_BATCH = 256;
 
+/** The most bytes Linux takes in the name of one file. */
+const MAX_NAME_BYTES = 255;
+
 const nextTurn = () => new Promise<void>((done) => setImmediate(done));
 
 function entryOf(name: string, path: string, stat: Stats, target: Stats | null): FileEntry {
@@ -120,6 +123,23 @@ export interface DirSize {
   directories: number;
   /** True when an entry/depth/time cap stopped the walk — the number is a floor. */
   truncated: boolean;
+}
+
+/** Makes `dir` and each folder missing above it. Something else may have one of their names, such as a link to nothing. */
+export async function makeFolders(dir: string): Promise<void> {
+  try {
+    await fs.mkdir(dir, { recursive: true });
+  } catch (err) {
+    if (["ENOENT", "ENOTDIR", "EEXIST"].includes((err as NodeJS.ErrnoException).code ?? "")) {
+      throw new BadRequestException("Not a folder");
+    }
+    throw err;
+  }
+}
+
+/** Whether `to` is `from` or lies in it, as the two were named or through a link. */
+function isInside(from: Located, to: Located): boolean {
+  return to.abs === from.abs || to.abs.startsWith(from.abs + sep) || to.key.startsWith(from.key + sep);
 }
 
 async function withDiskSpaceCheck<T>(op: () => Promise<T>): Promise<T> {
@@ -227,6 +247,9 @@ export class FilesService {
    * existing ancestor, canonicalises THAT (following symlinks), then re-appends
    * the missing (symlink-free, because non-existent) tail. This is what makes
    * the jail symlink-proof for create/upload/mkdir targets.
+   *
+   * A name that is too long for the disk is refused here, so every action says the
+   * same. In a folder that is missing too, the disk answers only that it is missing.
    */
   private async realpathAllowingMissing(p: string): Promise<string> {
     const missing: string[] = [];
@@ -236,10 +259,15 @@ export class FilesService {
         const real = await fs.realpath(current);
         return missing.length ? resolve(real, ...missing.slice().reverse()) : real;
       } catch (e) {
-        if ((e as NodeJS.ErrnoException).code !== "ENOENT") throw e;
+        const { code } = e as NodeJS.ErrnoException;
+        const name = basename(current);
+        if (code === "ENAMETOOLONG" || Buffer.byteLength(name) > MAX_NAME_BYTES) {
+          throw new BadRequestException("That name is too long. Choose a shorter one.");
+        }
+        if (code !== "ENOENT") throw e;
         const parent = dirname(current);
         if (parent === current) return p;
-        missing.push(basename(current));
+        missing.push(name);
         current = parent;
       }
     }
@@ -730,7 +758,7 @@ export class FilesService {
     const { rootDir, abs, key } = located;
     const { record, exclusive } = await this.checkWrite(who, located, root, virtualPath);
     await this.assertVersion(key, expected);
-    await withDiskSpaceCheck(() => fs.mkdir(dirname(key), { recursive: true }));
+    await withDiskSpaceCheck(() => makeFolders(dirname(key)));
     await this.writeAtomically(located, (staged) => fs.writeFile(staged, content, "utf-8"), exclusive);
     record();
     return this.toEntry(rootDir, abs);
@@ -762,9 +790,7 @@ export class FilesService {
       const { rootDir, abs, key } = located;
       const { record, exclusive } = await this.checkWrite(who, located, root, virtualPath);
       await this.assertVersion(key, expected);
-      await withDiskSpaceCheck(async () => {
-        await fs.mkdir(dirname(key), { recursive: true });
-      });
+      await withDiskSpaceCheck(() => makeFolders(dirname(key)));
 
       await this.writeAtomically(located, (staged) => fs.copyFile(tmpPath, staged), exclusive);
       record();
@@ -918,24 +944,26 @@ export class FilesService {
       this.assertCan(who, "create", key, root, virtualPath);
       throw new BadRequestException("Already exists");
     }
-    await withDiskSpaceCheck(() => fs.mkdir(abs, { recursive: true }));
+    await withDiskSpaceCheck(() => makeFolders(abs));
     folders.forEach((folder, i) => this.recordMade(who, accesses[i], keyOf(folder), "directory"));
     return this.toEntry(rootDir, abs);
   }
 
   async move(root: string, from: string, to: string, who: AppIdentity | null = null): Promise<FileEntry> {
-    const { rootDir, abs: absFrom, key: keyFrom } = await this.check(who, "delete", root, from, { follow: false });
-    const { abs: absTo, key: keyTo } = await this.check(who, "create", root, to);
+    const source = await this.check(who, "delete", root, from, { follow: false });
+    const { rootDir, abs: absFrom, key: keyFrom } = source;
+    const target = await this.check(who, "create", root, to);
+    const { abs: absTo, key: keyTo } = target;
     if (this.addOnly(who, keyTo) !== null) {
       throw addOnlyRefusal(required(who, "the app"), { root, path: to });
     }
     if (!(await this.entryAt(absFrom))) throw new NotFoundException("Source not found");
-    if (absTo === absFrom || absTo.startsWith(absFrom + sep)) {
+    if (isInside(source, target)) {
       throw new BadRequestException("Cannot move a folder into itself");
     }
     if (await this.entryAt(absTo)) throw new BadRequestException("Destination already exists");
     await withDiskSpaceCheck(async () => {
-      await fs.mkdir(dirname(absTo), { recursive: true });
+      await makeFolders(dirname(absTo));
       await fs.rename(absFrom, absTo);
     });
     this.access?.moved(keyFrom, keyTo);
@@ -958,13 +986,13 @@ export class FilesService {
       throw addOnlyRefusal(required(who, "the app"), { root, path: to });
     }
     if (!(await this.exists(absFrom))) throw new NotFoundException("Source not found");
-    if (absTo === absFrom || absTo.startsWith(absFrom + sep)) {
+    if (isInside(located, target)) {
       throw new BadRequestException("Cannot copy a folder into itself");
     }
-    if (await this.exists(absTo)) throw new BadRequestException("Destination already exists");
+    if (await this.entryAt(absTo)) throw new BadRequestException("Destination already exists");
     const stat = await fs.stat(absFrom);
     await withDiskSpaceCheck(async () => {
-      await fs.mkdir(dirname(absTo), { recursive: true });
+      await makeFolders(dirname(absTo));
       if (stat.isDirectory()) {
         await fs.cp(absFrom, absTo, { recursive: true });
       } else if (adds === "file") {

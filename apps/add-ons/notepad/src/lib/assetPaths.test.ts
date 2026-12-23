@@ -42,6 +42,23 @@ describe("resolveRelative", () => {
   it("decodes percent-escapes and drops the query/fragment", () => {
     expect(resolveRelative("docs", "my%20shot.png#zoom")).toBe("docs/my shot.png");
   });
+
+  it("decodes a link whole, once, before it is cut at its slashes", () => {
+    expect(resolveRelative("", "assets%2Fa.png")).toBe("assets/a.png");
+    expect(resolveRelative("docs", "assets%2Fa.png")).toBe("docs/assets/a.png");
+    expect(resolveRelative("docs", "a%252Fb.png")).toBe("docs/a%2Fb.png");
+    expect(resolveRelative("docs", "why%3F%231.png?x=1#zoom")).toBe("docs/why?#1.png");
+  });
+
+  it("looks for .. after that, so nothing climbs out", () => {
+    expect(resolveRelative("docs", "..%2Fa.png")).toBe("a.png");
+    expect(resolveRelative("docs", "..%2F..%2Fsecret")).toBeNull();
+    expect(resolveRelative("", "%2e%2e%2Fsecret")).toBeNull();
+  });
+
+  it("takes a link that can't be decoded as it stands", () => {
+    expect(resolveRelative("docs", "100%.png")).toBe("docs/100%.png");
+  });
 });
 
 describe("isRemote", () => {
@@ -110,6 +127,15 @@ describe("extensionForMime", () => {
 describe("imageMarkdown", () => {
   it("escapes the spaces a markdown link cannot carry", () => {
     expect(imageMarkdown("shot", "assets/my shot.png")).toBe("![shot](assets/my%20shot.png)");
+  });
+
+  it("writes the signs that mean something in a link as escapes, and the reader brings them back", () => {
+    expect(imageMarkdown("shot", "a%2Fb.png")).toBe("![shot](a%252Fb.png)");
+    expect(imageMarkdown("shot", "why? #1 100%.png")).toBe("![shot](why%3F%20%231%20100%25.png)");
+    for (const name of ["a%2Fb.png", "why? #1 100%.png", "%23.png"]) {
+      const [, link] = /\((.*)\)$/.exec(imageMarkdown("shot", name)) ?? [];
+      expect(resolveRelative("docs", link)).toBe(`docs/${name}`);
+    }
   });
 });
 

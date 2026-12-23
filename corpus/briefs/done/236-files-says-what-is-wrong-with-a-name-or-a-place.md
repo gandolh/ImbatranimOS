@@ -68,3 +68,43 @@ All settled. None is open.
   picture. A picture named `a%2Fb.png`, put in with "Insert an image", shows too.
 - The specs of brief 197 pass unchanged.
 - `npm run check` and the backend's `test:e2e` exit 0. Deploy step: `all`, the owner's.
+
+## Outcome (2026-12-23)
+
+All five points are in, and each had a test that failed first.
+
+1. **A name over 255 bytes** answers 400, "That name is too long. Choose a shorter one.", in every action that looks a
+   path up. A name of 255 letters works, and so does one of 127 times "ș". In a folder that is missing too, the disk says
+   only that the folder is missing, so the length of each missing name is counted as well, and no folder is made.
+2. **`..foo` goes to the Trash and comes back**, and so do `...` and a folder named that way. A path climbs out when it is
+   `..` or starts with `../`; both places use the same test.
+3. **A folder is not moved or copied into itself through a link.** The real places are compared as well as the names, and
+   the tree stays as it was. A copy of the link into the folder behind it is refused too.
+4. **An upload with `root`, `path` or `expected` twice** answers 400, and the file that was sent is deleted.
+5. **A link in a note is decoded whole, once.** `assets%2Fa.png` and `assets/a.png` show the same picture. A picture named
+   `a%2Fb.png` is put in as `a%252Fb.png` and shows. A link that can't be decoded, such as `100%.png`, is taken as it
+   stands.
+
+**Paths that point out of the home** now go through the real routes, once for each of 18 file actions
+(`files.names.spec.ts`). The home lies two folders deep in a temporary folder. No path that is given to a change leads
+above that folder; the paths that lead further are given to the five reading actions only.
+
+| Path | Answer |
+|---|---|
+| `../../etc/passwd`, `in/../../../etc/passwd`, `..`, `../`, a name with a NUL, a path through a link out | 400 in all 18 |
+| A link out itself, and a link to it | Never followed: 400. Rename, the Trash and delete act on the link |
+| A link to nothing | A save and an upload replace it. As a folder, or as the place of a copy: 400 |
+| The home itself: an empty path, `.`, `./` | 400 for every change, and it stays |
+| `..%2f..%2fetc%2fpasswd`, `%2e%2e/%2e%2e/etc/passwd`, `..\..\etc\passwd`, a full path | A name in the home |
+| `/etc/passwd`, `//etc/passwd`, only slashes | Read only: looked for in the home |
+
+The table found one thing: where a folder was wanted and a link to nothing had the name, the answer was a 500. It is 400
+now: "Not a folder", or "Destination already exists" for a copy of a folder onto the link itself.
+
+An upload with an empty `path` takes the name the file was sent with, as the route has always done.
+
+**Checks:** each new rule was broken once, and a test failed each time. In the running desktop, `..foo` went to the Trash
+and came back, and the three pictures showed. `npm run check` and the backend's `test:e2e` exit 0, over this brief and
+[brief 234](234-saving-through-a-link-writes-the-file-behind-it.md).
+
+**Owner step:** from the vps-deploy checkout, `node cli.ts imbatranim-os all`.

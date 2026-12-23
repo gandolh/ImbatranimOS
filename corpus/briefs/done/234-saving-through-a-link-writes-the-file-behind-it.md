@@ -93,6 +93,6 @@ given the link, on the first save and on every one after it.
 **Checks:** 21 specs were seen to fail first. Each new rule was then broken once, and a spec failed each time. In the
 running desktop, a text in Notepad, a script in the Code Editor and a picture in Paint were each opened through a link and
 saved twice: three links stayed, and the three files had both changes. The full gate and the whole e2e suite run once, at
-the end of [brief 236](../todo/236-files-says-what-is-wrong-with-a-name-or-a-place.md), over both.
+the end of [brief 236](236-files-says-what-is-wrong-with-a-name-or-a-place.md), over both.
 
 **Owner step:** from the vps-deploy checkout, `node cli.ts imbatranim-os all`.

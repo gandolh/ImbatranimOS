@@ -7429,7 +7429,7 @@ the code, and the old encoding's table and a note's link were tried in Node. Not
   file behind it: the link stays a link.
 - [Brief 235](briefs/todo/235-an-archive-keeps-a-backslash-in-a-name.md), An archive keeps a backslash in a name: only
   a zip made on Windows has its backslashes read as folders.
-- [Brief 236](briefs/todo/236-files-says-what-is-wrong-with-a-name-or-a-place.md), Files says what is wrong with a name
+- [Brief 236](briefs/done/236-files-says-what-is-wrong-with-a-name-or-a-place.md), Files says what is wrong with a name
   or a place: five small repairs, each with its own sentence.
 
 Build order where files are shared: 233 before 229; 234, 236, 230, 231 in that order; 235 after 234.
@@ -7440,3 +7440,10 @@ Brief 218 has one more line from the same answers: a file opened in another wind
 Open a link in Notepad, the Code Editor or Paint and save: the file behind it has the change, and the link stays a link.
 An app that was given the link can save as often as it likes. An archive is never made onto a link. Outcome, with every
 kind of link, in [the brief](briefs/done/234-saving-through-a-link-writes-the-file-behind-it.md). Ready for deploy.
+
+## [2026-12-23] files | Files says what is wrong with a name or a place (brief 236)
+
+A name that is too long, a folder moved into itself through a link and an upload with its path twice each answer with a
+sentence. A file named `..foo` goes to the Trash and comes back, and a picture linked as `assets%2Fa.png` shows in a note.
+Every file action is now tried with the paths that point out of the home. Outcome, with that table, in
+[the brief](briefs/done/236-files-says-what-is-wrong-with-a-name-or-a-place.md). Ready for deploy.

@@ -7,9 +7,18 @@ export function isRemote(src: string): boolean {
   return /^[a-z][a-z0-9+.-]*:/i.test(src) || src.startsWith("//");
 }
 
+/** `link` with its escapes read, or as it stands when it holds one that can't be. */
+function decoded(link: string): string {
+  try {
+    return decodeURIComponent(link);
+  } catch {
+    return link;
+  }
+}
+
 export function resolveRelative(docDir: string, src: string): string | null {
   if (src === "" || src.startsWith("#") || isRemote(src)) return null;
-  const raw = decodeURI(src.split("#")[0].split("?")[0]);
+  const raw = decoded(src.split("#")[0].split("?")[0]);
   const base = raw.startsWith("/") ? "" : docDir;
   const parts = base === "" ? [] : base.split("/");
   for (const segment of raw.replace(/^\//, "").split("/")) {
@@ -73,5 +82,5 @@ export function uniqueName(existing: readonly string[], base: string, ext: strin
 }
 
 export function imageMarkdown(alt: string, relativePath: string): string {
-  return `![${alt}](${relativePath.replace(/ /g, "%20")})`;
+  return `![${alt}](${relativePath.replace(/[ %#?]/g, (sign) => encodeURIComponent(sign))})`;
 }

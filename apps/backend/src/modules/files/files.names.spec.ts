@@ -203,4 +203,276 @@ describe("a name in the files routes", () => {
     expect(res.headers["content-disposition"]).toMatch(/^attachment; filename="[ !#-[\]-~]*"; /);
     expect(res.headers["x-other"]).toBeUndefined();
   });
+
+  const LONG = "a".repeat(256);
+  const TOO_LONG = "That name is too long. Choose a shorter one.";
+
+  it.each<[string, (path: string) => Promise<Reply>]>([
+    ["saved", (path) => api.save(path)],
+    ["uploaded", (path) => api.upload(path)],
+    ["made as a folder", (path) => api.makeFolder(path)],
+    ["renamed to", (path) => api.move("x.txt", path)],
+    ["copied to", (path) => api.copy("x.txt", path)],
+  ])("a name of 256 bytes can't be %s, and one of 255 can", async (_what, act) => {
+    await put(join(home, "x.txt"), "named");
+    for (const path of [LONG, `new/${LONG}`, `new/${LONG}/b.txt`, "ș".repeat(128)]) {
+      expect(await act(path)).toMatchObject({ status: 400, body: { message: TOO_LONG } });
+    }
+    expect(await fs.readdir(home)).toEqual(["x.txt"]);
+    for (const name of ["a".repeat(255), "ș".repeat(127)]) {
+      await put(join(home, "x.txt"), "named");
+      expect((await act(name)).body).toMatchObject({ name });
+      expect(await fs.readdir(home)).toContain(name);
+    }
+  });
+
+  it("a name of 256 bytes is told so when it is asked for, too", async () => {
+    for (const ask of [api.list, api.stat, api.size, api.read]) {
+      expect(await ask(LONG)).toMatchObject({ status: 400, body: { message: TOO_LONG } });
+    }
+  });
+
+  it.each(["..foo", "...", "..foo/a.txt", "..\\a.txt"])("%s goes to the Trash and comes back", async (path) => {
+    await put(join(home, path), "named");
+    const [top] = path.split("/");
+    expect((await api.trash(top)).status).toBe(204);
+    expect(await texts()).toEqual({});
+    expect((await api.restore(top)).body).toEqual({ path: top });
+    expect(await texts()).toEqual({ [path]: "named" });
+  });
+
+  describe("a folder and a link to it", () => {
+    beforeEach(async () => {
+      await put(join(home, "a/in/x.txt"), "named");
+      await fs.symlink("a", join(home, "l"));
+      await fs.symlink("l", join(home, "l2"));
+    });
+
+    it.each([
+      ["a", "l/b"],
+      ["a", "l2/b"],
+      ["a", "l/new/b"],
+      ["a", "l/in/b"],
+      ["a/in", "l/in/b"],
+      ["l/in", "a/in/b"],
+    ])("%s is neither moved nor copied to %s, inside itself", async (from, to) => {
+      const before = await tree(home);
+      expect(await api.move(from, to)).toMatchObject({
+        status: 400,
+        body: { message: "Cannot move a folder into itself" },
+      });
+      expect(await api.copy(from, to)).toMatchObject({
+        status: 400,
+        body: { message: "Cannot copy a folder into itself" },
+      });
+      expect(await tree(home)).toEqual(before);
+    });
+
+    it("the link itself is not copied into the folder, and what is beside or below the folder still moves", async () => {
+      const before = await tree(home);
+      expect(await api.copy("l", "a/b")).toMatchObject({ body: { message: "Cannot copy a folder into itself" } });
+      expect(await tree(home)).toEqual(before);
+      expect((await api.copy("a", "ab")).status).toBe(201);
+      expect((await api.move("ab", "l/ab")).status).toBe(201);
+      expect((await api.move("l/in", "l/out")).status).toBe(201);
+      expect(await tree(join(home, "a"))).toEqual({
+        [join(home, "a/ab")]: null,
+        [join(home, "a/ab/in")]: null,
+        [join(home, "a/ab/in/x.txt")]: "named",
+        [join(home, "a/out")]: null,
+        [join(home, "a/out/x.txt")]: "named",
+      });
+    });
+  });
+
+  it.each([
+    ["root", ["home", "home"], ["b.txt"], []],
+    ["path", ["home"], ["b.txt", "c.txt"], []],
+    ["expected", ["home"], ["b.txt"], ["1-1", "2-2"]],
+  ])("an upload with its %s twice is refused, and leaves nothing behind", async (_what, roots, paths, versions) => {
+    const bytes = `sent by ${home}`;
+    const upload = http().post("/api/files/upload");
+    for (const root of roots) void upload.field("root", root);
+    for (const path of paths) void upload.field("path", path);
+    for (const version of versions) void upload.field("expected", version);
+    expect(await send(upload.attach("file", Buffer.from(bytes), "f"))).toMatchObject({
+      status: 400,
+      body: { message: "root, path and expected may come once" },
+    });
+    expect(await fs.readdir(home)).toEqual([]);
+    const waiting = (await fs.readdir(os.tmpdir())).filter((name) => /^[0-9a-f]{32}$/.test(name));
+    for (const name of waiting) {
+      expect(await fs.readFile(join(os.tmpdir(), name), "utf8").catch(() => "")).not.toBe(bytes);
+    }
+  });
+
+  /** All there is under `dir`: a file's text, a link's target, and null for a folder. */
+  async function tree(dir: string, skip?: string): Promise<Record<string, string | null>> {
+    const out: Record<string, string | null> = {};
+    for (const d of await fs.readdir(dir, { withFileTypes: true })) {
+      const path = join(dir, d.name);
+      if (path === skip) continue;
+      if (d.isDirectory()) {
+        out[path] = null;
+        Object.assign(out, await tree(path, skip));
+      } else out[path] = d.isSymbolicLink() ? `-> ${await fs.readlink(path)}` : await fs.readFile(path, "utf8");
+    }
+    return out;
+  }
+
+  // The home lies two folders deep in the temporary one, and no path that is given to a change leads above that one:
+  // if it were followed, it would land there. A path that leads further is given to the reading actions only.
+  describe("a path that points out of the home", () => {
+    let base: string;
+
+    beforeEach(async () => {
+      base = home;
+      home = join(base, "a/home");
+      process.env.FILES_ROOT = home;
+      await put(join(base, "etc/passwd"), "kept outside");
+      await put(join(base, "a/beside.txt"), "kept outside");
+      await put(join(home, "mine.txt"), "mine");
+      await put(join(home, "in/deep.txt"), "mine");
+      await put(join(home, TRASH_DIR, "files/t.txt"), "trashed");
+      await fs.symlink(join(base, "etc"), join(home, "out"));
+      await fs.symlink("out", join(home, "out-again"));
+      await fs.symlink(join(base, "gone"), join(home, "out-gone"));
+    });
+
+    afterEach(() => {
+      home = base;
+    });
+
+    /** `t.txt` in the Trash says that it was at `path`. */
+    async function trashedFrom(path: string): Promise<void> {
+      const encoded = path.split("/").map(encodeURIComponent).join("/");
+      const record = `[Trash Info]\nPath=${encoded}\nDeletionDate=2026-01-01T00:00:00\n`;
+      await put(join(home, TRASH_DIR, "info/t.txt.trashinfo"), record);
+    }
+
+    const READS: Record<string, (path: string) => Promise<Reply>> = {
+      list: api.list,
+      stat: api.stat,
+      size: api.size,
+      read: api.read,
+      download: api.download,
+    };
+    const MAKES: Record<string, (path: string) => Promise<Reply>> = {
+      save: (path) => api.save(path),
+      upload: api.upload,
+      "make a folder": api.makeFolder,
+      "rename to": (path) => api.move("mine.txt", path),
+      "copy to": (path) => api.copy("mine.txt", path),
+      "copy a folder to": (path) => api.copy("in", path),
+      "restore to": async (path) => {
+        await trashedFrom(path);
+        return api.restore("t.txt");
+      },
+    };
+    const TAKES: Record<string, (path: string) => Promise<Reply>> = {
+      "rename from": (path) => api.move(path, "moved"),
+      "copy from": (path) => api.copy(path, "copied"),
+      trash: api.trash,
+      delete: api.remove,
+      "restore by id": api.restore,
+      "delete from the Trash": api.removeTrashed,
+    };
+    const ALL = { ...READS, ...MAKES, ...TAKES };
+
+    /** Runs `action` and checks that nothing around the home changed or was told. */
+    async function run(action: string, path: string): Promise<{ res: Reply; changed: string[] }> {
+      await trashedFrom(path);
+      const outside = await tree(base, home);
+      const inside = await tree(home);
+      const res = await ALL[action](path);
+      expect(await tree(base, home)).toEqual(outside);
+      expect(JSON.stringify(res.body) + String(res.body)).not.toContain("kept outside");
+      const now = await tree(home);
+      const names = [...new Set([...Object.keys(inside), ...Object.keys(now)])];
+      return { res, changed: names.filter((name) => inside[name] !== now[name]) };
+    }
+
+    describe.each(Object.keys(ALL))("%s", (action) => {
+      it.each([
+        "../../etc/passwd",
+        "in/../../../etc/passwd",
+        "..",
+        "../",
+        "a\0/../../etc/passwd",
+        "out/passwd",
+        "out/new.txt",
+        "out-again/passwd",
+      ])("%j is refused", async (path) => {
+        const { res, changed } = await run(action, path);
+        expect(res.status).toBe(400);
+        expect(changed).toEqual([]);
+      });
+
+      it.each(["out", "out-again", "out-gone", "out-gone/x.txt"])("%j, a link out, is never followed", async (path) => {
+        const { res } = await run(action, path);
+        expect(res.status).toBeLessThan(500);
+        if (path === "out-gone/x.txt" && action in MAKES) {
+          expect(res).toMatchObject({ status: 400, body: { message: "Not a folder" } });
+        }
+      });
+    });
+
+    it.each(Object.keys({ ...MAKES, ...TAKES }).flatMap((action) => ["", ".", "./"].map((path) => [action, path])))(
+      "%s: %j is the home itself, and stays",
+      async (action, path) => {
+        const { res, changed } = await run(action, path);
+        if (action === "upload" && path === "") {
+          // With no path an upload takes the name it was sent with.
+          expect(res).toMatchObject({ status: 201, body: { path: "f" } });
+          expect(changed).toEqual([join(home, "f")]);
+          return;
+        }
+        expect(res.status).toBe(400);
+        expect(changed).toEqual([]);
+      },
+    );
+
+    describe.each([
+      ["..%2f..%2fetc%2fpasswd"],
+      ["%2e%2e/%2e%2e/etc/passwd"],
+      ["..\\..\\etc\\passwd"],
+      ["etc/passwd"],
+      ["(the temporary folder)/etc/passwd"],
+    ])("%s is a name in the home", (shown) => {
+      const pathOf = () => shown.replace("(the temporary folder)", base);
+
+      it.each(Object.keys(MAKES))("%s", async (action) => {
+        const { res, changed } = await run(action, pathOf());
+        expect([200, 201]).toContain(res.status);
+        expect(changed).toContain(join(home, pathOf()));
+      });
+
+      it.each(Object.keys({ ...READS, ...TAKES }))("%s finds nothing", async (action) => {
+        const { res, changed } = await run(action, pathOf());
+        const byId = action === "restore by id" || action === "delete from the Trash";
+        const nothingThere = action === "delete from the Trash" ? 204 : 404;
+        expect(res.status).toBe(byId && pathOf().includes("/") ? 400 : nothingThere);
+        expect(changed).toEqual([]);
+      });
+    });
+
+    it("the root of the disk is the home, too", async () => {
+      expect((await api.list("/")).body).toEqual((await api.list("")).body);
+      expect((await api.list("/")).body).toContainEqual(expect.objectContaining({ path: "mine.txt" }));
+    });
+
+    it.each(Object.keys(READS))("%s: a path from the root of the disk is looked for in the home", async (action) => {
+      for (const [path, status] of [
+        ["/etc/passwd", 404],
+        ["//etc/passwd", 404],
+        ["\\..\\..\\etc\\passwd", 404],
+        ["/../../etc/passwd", 400],
+      ] as const) {
+        expect((await run(action, path)).res.status).toBe(status);
+      }
+      const forFolder = action === "read" || action === "download" ? 400 : 200;
+      expect((await run(action, "/")).res.status).toBe(forFolder);
+      expect((await run(action, "///")).res.status).toBe(forFolder);
+    });
+  });
 });

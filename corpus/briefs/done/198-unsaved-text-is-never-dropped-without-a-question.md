@@ -64,3 +64,24 @@ All settled. None is open.
 - With one unsaved letter in Notepad, the arrow and a reload both ask. After Ctrl+S neither does.
 - Log off, and a reload with nothing unsaved, ask nothing.
 - `npm run check` exits 0. Deploy step: `all`, the owner's.
+
+## Outcome (2026-12-23)
+
+Built in the commit ending `(brief 198)`, ready for deploy.
+
+- **The page asks.** `useUnsavedGuard` holds a `beforeunload` listener only while there are changes, one per editor, so
+  a window that closes takes its own away and no other. Installed editors get it from the desktop with no change.
+- **The arrow asks.** Notepad shows the kit's `UnsavedChangesDialog`: Save, Don't Save, Cancel. Save leaves the file
+  only when the text reached the disk; a failed save, a cancelled "Save as" and a cancelled conflict keep it open.
+- **One thing more than the brief.** A read that failed after the file was open ("Reload from disk" with the server
+  away) swapped the editor for "Could not open this file", whose Back button dropped the text. The error screen now
+  shows only when there is nothing to show.
+
+**Checked in Chromium** at 390x844, as Android, and at 1280x800, against a second backend and Vite in the dev container
+with a scratch account: the arrow, a reload and Back ask about one letter; after Ctrl+S neither the arrow nor a reload
+does; Log off with unsaved text asks nothing. A real phone was not used.
+
+**Checks:** the new tests failed without the change (2 in the kit, 4 for the arrow, 1 for the failed read).
+`npm run check:fast` and the Notepad and hook tests passed. The full gate ran once, after brief 196.
+
+**Owner step:** from the vps-deploy checkout, `node cli.ts imbatranim-os all`.

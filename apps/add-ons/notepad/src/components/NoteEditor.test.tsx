@@ -19,6 +19,7 @@ type Disk = { content: string; version: string };
 let container: HTMLDivElement;
 let root: Root;
 let disk: Disk;
+let readFails: boolean;
 let put: ReturnType<typeof vi.fn>;
 
 const conflict = (current: string) =>
@@ -41,7 +42,9 @@ function makeSystem(): SystemHandle {
       get: async (url: string, opts?: { params?: { path?: string } }) =>
         url === "/files"
           ? { data: await listing(opts?.params?.path ?? ""), status: 200, headers: {} }
-          : { data: { path: "notes.txt", ...disk }, status: 200, headers: {} },
+          : readFails
+            ? Promise.reject(failed(502))
+            : { data: { path: "notes.txt", ...disk }, status: 200, headers: {} },
       put,
     },
     fs: {
@@ -60,12 +63,12 @@ function makeSystem(): SystemHandle {
 
 const settle = () => act(async () => new Promise((r) => setTimeout(r, 0)));
 
-async function mount(path = "notes.txt") {
+async function mount(path = "notes.txt", onBack = () => {}) {
   await act(async () => {
     root.render(
       <QueryClientProvider client={queryClient}>
         <SystemProvider system={makeSystem()}>
-          <NoteEditor windowId="w1" doc={{ root: "home", path }} onBack={() => {}} />
+          <NoteEditor windowId="w1" doc={{ root: "home", path }} onBack={onBack} />
         </SystemProvider>
       </QueryClientProvider>,
     );
@@ -83,15 +86,16 @@ function type(value: string) {
   });
 }
 
-function button(text: string): HTMLButtonElement {
-  const found = [...document.querySelectorAll("button")].find((b) => b.textContent?.trim() === text);
+function button(text: string, which: "first" | "last" = "first"): HTMLButtonElement {
+  const all = [...document.querySelectorAll("button")].filter((b) => b.textContent?.trim() === text);
+  const found = all.at(which === "first" ? 0 : -1);
   if (!found) throw new Error(`button "${text}" not found`);
   return found;
 }
 
-async function click(text: string) {
+async function click(text: string, which?: "first" | "last") {
   await act(async () => {
-    button(text).click();
+    button(text, which).click();
   });
   await settle();
 }
@@ -114,6 +118,7 @@ beforeEach(() => {
   document.body.appendChild(container);
   root = createRoot(container);
   disk = { content: "theirs", version: "v1" };
+  readFails = false;
   listing = async () => [];
   upload = vi.fn(async () => ({ version: "v-new" }));
   pickSave = vi.fn(async () => null);
@@ -176,6 +181,90 @@ describe("a save over a file that changed on disk", () => {
     type("two");
     await click("Save");
     expect(put.mock.calls[1][1]).toMatchObject({ content: "two", expected: "saved-one" });
+  });
+});
+
+describe("the arrow that closes the file", () => {
+  const onBack = vi.fn();
+  const asking = () =>
+    [...document.querySelectorAll('[role="dialog"]:not([data-closed])')].some((d) =>
+      d.textContent!.includes("Do you want to save changes to"),
+    );
+
+  async function pressArrow() {
+    await act(async () => {
+      container.querySelector<HTMLButtonElement>('[title="Close this file"]')!.click();
+    });
+    await settle();
+  }
+
+  async function typeAndLeave() {
+    onBack.mockClear();
+    await mount("notes.txt", onBack);
+    type("mine");
+    await pressArrow();
+  }
+
+  it("closes at once when nothing is unsaved", async () => {
+    onBack.mockClear();
+    await mount("notes.txt", onBack);
+    await pressArrow();
+    expect(asking()).toBe(false);
+    expect(onBack).toHaveBeenCalledTimes(1);
+  });
+
+  it("asks about one unsaved letter, and Cancel keeps the text", async () => {
+    await typeAndLeave();
+    expect(asking()).toBe(true);
+    await click("Cancel");
+    expect(asking()).toBe(false);
+    expect(onBack).not.toHaveBeenCalled();
+    expect(textarea().value).toBe("mine");
+    expect(put).not.toHaveBeenCalled();
+  });
+
+  it("Don't Save closes without writing", async () => {
+    await typeAndLeave();
+    await click("Don't Save");
+    expect(onBack).toHaveBeenCalledTimes(1);
+    expect(put).not.toHaveBeenCalled();
+  });
+
+  it("Save writes the text, then closes", async () => {
+    await typeAndLeave();
+    await click("Save", "last");
+    expect(put.mock.calls[0][1]).toMatchObject({ content: "mine" });
+    expect(onBack).toHaveBeenCalledTimes(1);
+  });
+
+  it("a Save that fails leaves the file open with the text in it", async () => {
+    put.mockRejectedValueOnce(failed(502));
+    await typeAndLeave();
+    await click("Save", "last");
+    expect(put).toHaveBeenCalledTimes(1);
+    expect(onBack).not.toHaveBeenCalled();
+    expect(textarea().value).toBe("mine");
+    expect(asking()).toBe(false);
+  });
+
+  it("Cancel on a file that changed on disk leaves it open", async () => {
+    put.mockRejectedValueOnce(conflict("v2"));
+    await typeAndLeave();
+    await click("Save", "last");
+    await click("Cancel");
+    expect(onBack).not.toHaveBeenCalled();
+    expect(textarea().value).toBe("mine");
+  });
+
+  it("a read that fails later does not take the text away", async () => {
+    await saveOverExternalChange();
+    readFails = true;
+    await click("Reload from disk");
+    const read = () => queryClient.getQueryState(["notes", "file", "home", "notes.txt"])?.status;
+    // The read is tried twice, a second apart, before it counts as failed.
+    await act(() => vi.waitFor(() => expect(read()).toBe("error"), { timeout: 5000 }));
+    await settle();
+    expect(textarea()?.value).toBe("mine");
   });
 });
 

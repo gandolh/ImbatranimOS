@@ -17,6 +17,7 @@ import {
   Radio,
   RadioGroup,
   Toggle,
+  UnsavedChangesDialog,
 } from "@imbatranim/ui";
 import { useNoteFileQuery, useUpdateFileMutation } from "../queries/notepadQueries";
 import { useNotepadStore, type OpenDoc } from "../store/notepadStore";
@@ -113,8 +114,10 @@ export function NoteEditor({ windowId, doc, onBack }: { windowId: string; doc: O
   const dirty = content !== savedContent;
   const { ask: askConflict, dialog: conflictDialog } = useFileConflict();
 
+  /** Resolves true when nothing in the box is unsaved any more. */
   const save = useCallback(async () => {
-    if (!dirty || updateMutation.isPending) return;
+    if (!dirty) return true;
+    if (updateMutation.isPending) return false;
     const snapshot = content;
     const name = fileName(path, "note");
     setError(null);
@@ -124,7 +127,7 @@ export function NoteEditor({ windowId, doc, onBack }: { windowId: string; doc: O
         suggestedName: name,
         startIn: { root, path: path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : "" },
       });
-      if (!choice) return;
+      if (!choice) return false;
       const placed = {
         root: choice.root === "notes" ? "notes" : "home",
         path: choice.path,
@@ -134,10 +137,11 @@ export function NoteEditor({ windowId, doc, onBack }: { windowId: string; doc: O
         setSavedContent(snapshot);
         setSavedVersion(written.version);
         useNotepadStore.getState().setEditor(windowId, placed);
+        return true;
       } catch (err) {
         setError(reportFileFailure(system, "save", err, { noun: "note", name }));
+        return false;
       }
-      return;
     }
     const write = async (expected: string | undefined) => {
       const written = await updateMutation.mutateAsync({ root, path, content: snapshot, expected });
@@ -150,6 +154,7 @@ export function NoteEditor({ windowId, doc, onBack }: { windowId: string; doc: O
       } catch (err) {
         if (!(err instanceof FileConflictError)) throw err;
         const choice = await askConflict(name);
+        if (choice === "cancel") return false;
         if (choice === "overwrite") await write(undefined);
         if (choice === "reload") {
           const { data: fresh } = await refetch({ throwOnError: true });
@@ -160,14 +165,33 @@ export function NoteEditor({ windowId, doc, onBack }: { windowId: string; doc: O
           }
         }
       }
+      return true;
     } catch (err) {
       setError(reportFileFailure(system, "save", err, { noun: "note", name }));
+      return false;
     }
   }, [dirty, updateMutation, content, root, path, system, savedVersion, askConflict, refetch, doc.isNew, windowId]);
 
-  const unsavedDialog = useUnsavedGuard(dirty, fileName(path, "note"), save);
+  const saveOnly = useCallback(async () => {
+    await save();
+  }, [save]);
+  const unsavedDialog = useUnsavedGuard(dirty, fileName(path, "note"), saveOnly);
 
-  useSaveHotkey(save);
+  // The back arrow leaves the file, not the window, so the close guard above never
+  // hears of it. It asks the same question itself.
+  const [leaving, setLeaving] = useState<"no" | "asking" | "saving">("no");
+  const leave = () => {
+    if (dirty) setLeaving("asking");
+    else onBack();
+  };
+  const saveAndLeave = async () => {
+    setLeaving("saving");
+    const saved = await save();
+    setLeaving("no");
+    if (saved) onBack();
+  };
+
+  useSaveHotkey(saveOnly);
 
   const matches = findMatches(content, query, caseSensitive);
   const current = matches[matchIndex] ?? null;
@@ -490,7 +514,8 @@ export function NoteEditor({ windowId, doc, onBack }: { windowId: string; doc: O
       </div>
     );
   }
-  if (isError && !doc.isNew) {
+  // A later read that fails must not take the editor, and the text in it, away.
+  if (isError && !file && !doc.isNew) {
     return (
       <div className="flex h-full flex-col items-center justify-center gap-3 p-4 text-center">
         <span className="text-error font-content text-control">Could not open this file.</span>
@@ -506,7 +531,7 @@ export function NoteEditor({ windowId, doc, onBack }: { windowId: string; doc: O
       <div className="border-outline-variant bg-surface-container-low flex h-10 shrink-0 items-center justify-between border-b px-3 py-1">
         <div className="flex min-w-0 items-center gap-2">
           <button
-            onClick={onBack}
+            onClick={leave}
             className="hover:bg-surface-container-high focus-visible:ring-primary p-1 outline-none focus-visible:ring-2 focus-visible:ring-inset"
             title="Close this file"
           >
@@ -527,7 +552,7 @@ export function NoteEditor({ windowId, doc, onBack }: { windowId: string; doc: O
             size="sm"
             className="flex h-6 items-center gap-1 px-2"
             disabled={!dirty || updateMutation.isPending}
-            onClick={() => void save()}
+            onClick={() => void saveOnly()}
           >
             {updateMutation.isPending ? <Loader2 size={11} className="motion-safe:animate-spin" /> : <Save size={11} />}
             Save
@@ -750,6 +775,14 @@ export function NoteEditor({ windowId, doc, onBack }: { windowId: string; doc: O
       </div>
 
       {unsavedDialog}
+      <UnsavedChangesDialog
+        open={leaving !== "no"}
+        name={fileName(path, "note")}
+        onSave={() => void saveAndLeave()}
+        saving={leaving === "saving"}
+        onDiscard={onBack}
+        onCancel={() => setLeaving("no")}
+      />
       {conflictDialog}
     </div>
   );

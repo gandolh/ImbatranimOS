@@ -156,3 +156,57 @@ describe("useUnsavedGuard", () => {
     await expect(verdict).resolves.toBe(false);
   });
 });
+
+describe("useUnsavedGuard and leaving the page", () => {
+  /** What the browser reads to decide whether to ask before it leaves. */
+  const pageAsks = () => {
+    const event = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(event);
+    return event.defaultPrevented;
+  };
+
+  it("asks only while there are changes: not before, not after saving, not after unmounting", () => {
+    const { system } = makeSystem();
+    let setDirty!: (v: boolean) => void;
+    act(() => root.render(<HostInProvider system={system} initialDirty={false} expose={(s) => (setDirty = s)} />));
+    expect(pageAsks()).toBe(false);
+
+    act(() => setDirty(true));
+    expect(pageAsks()).toBe(true);
+
+    act(() => setDirty(false));
+    expect(pageAsks()).toBe(false);
+
+    act(() => setDirty(true));
+    act(() => root.unmount());
+    expect(pageAsks()).toBe(false);
+  });
+
+  it("keeps asking for one editor when another, saved or unsaved, closes", () => {
+    const { system } = makeSystem();
+    const windows = (open: { id: string; dirty: boolean }[]) =>
+      act(() =>
+        root.render(
+          <>
+            {open.map((w) => (
+              <HostInProvider key={w.id} system={system} initialDirty={w.dirty} />
+            ))}
+          </>,
+        ),
+      );
+    const saved = { id: "saved", dirty: false };
+    const unsaved = { id: "unsaved", dirty: true };
+    const other = { id: "other", dirty: true };
+
+    windows([saved, unsaved]);
+    expect(pageAsks()).toBe(true);
+    windows([unsaved]);
+    expect(pageAsks()).toBe(true);
+
+    windows([unsaved, other]);
+    windows([other]);
+    expect(pageAsks()).toBe(true);
+    windows([saved]);
+    expect(pageAsks()).toBe(false);
+  });
+});

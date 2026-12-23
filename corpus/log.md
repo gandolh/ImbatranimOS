@@ -7193,7 +7193,7 @@ brief. Nothing was built.
   twice, a failed save and a closed tab no longer lose typed text.
 - [Brief 197](briefs/todo/197-a-name-with-a-percent-sign-means-that-file.md), A name with a percent sign means that
   file: a file called docs%2Fplan.txt or \notes.md is that file, and deleting it no longer deletes another one.
-- [Brief 198](briefs/todo/198-unsaved-text-is-never-dropped-without-a-question.md), Unsaved text is never dropped
+- [Brief 198](briefs/done/198-unsaved-text-is-never-dropped-without-a-question.md), Unsaved text is never dropped
   without a question: Notepad's back arrow, a reload, a closed tab and Back now ask before unsaved text goes.
 - [Brief 199](briefs/todo/199-settings-are-read-before-the-desktop-opens.md), Settings are read before the desktop
   opens: a failed first read of the settings is tried again, so the next change no longer replaces them with defaults.
@@ -7340,3 +7340,9 @@ Order: 216, 217, 218, then 219. 221 after 201 and 203, then 223. The emulator wa
 print one block to paste back. Only the libvpx half ran, on a busy machine. The method, the numbers and the commands are
 on [research-video-encoding-on-the-graphics-chip.md](wiki/research-video-encoding-on-the-graphics-chip.md). Whether the
 bar was met isn't known until the owner's run.
+
+## [2026-12-23] notepad | unsaved text is never dropped without a question (brief 198)
+
+Notepad's back arrow now asks as the close button does, and a reload, a closed tab or Back ask while any editor has
+unsaved changes. A failed re-read no longer swaps the editor for an error screen. Outcome in
+[the brief](briefs/done/198-unsaved-text-is-never-dropped-without-a-question.md). Ready for deploy.

@@ -7295,6 +7295,21 @@ replayed. Three that [brief 187](briefs/todo/187-tests-that-hold-on-a-busy-machi
 beside other work and passed alone, so `npm run check` never ended with 0 as a whole. The outcome note names them with
 their times. [Brief 194](briefs/done/194-a-backup-of-an-ordinary-home-restores.md).
 
+## [2026-12-23] bench | Brief 201, first half: a frame's stages, and five workloads
+
+The measuring of [the rendering plan](wiki/research-rendering-plan.md)'s first step is built. No number is taken yet.
+[Brief 201](briefs/todo/201-where-a-linux-windows-frame-spends-its-time.md) stays in progress until the runs, which wait
+for a quiet hour.
+
+- **The host** has a cargo feature `profile`, off by default: CPU time and calls for ten stages, one JSON line when a
+  session closes, and a socket that answers with the totals so far. The tenth stage, starting a VP8 stream, isn't in the
+  brief. Without it that work would have counted as Wayland.
+- **`node scripts/bench/rendering.mjs`** runs five workloads under two CPU caps, waits for a load under 2 before each run,
+  saves every run and goes on where it stopped. `--fill` writes the tables of
+  [research-rendering-measured.md](wiki/research-rendering-measured.md), which say "not measured yet".
+- **The clip has a sum anyone can repeat now**, and lies there as raw frames for brief 204.
+- **Open:** Docker gives the container its memory limit file read-only, so the 1 GiB cap needs a decision before the runs.
+
 ## [2026-12-23] briefs | 215 to 227: weight, persistence, reach and everyday use
 
 From [the weight and reach research](wiki/research-weight-and-reach.md), after the owner's answers, which are in

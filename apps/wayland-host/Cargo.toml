@@ -10,6 +10,10 @@ publish = false
 name = "imbatranim-wayland-host"
 path = "src/main.rs"
 
+[features]
+# Adds up the CPU each stage of a frame takes (src/profile.rs), for scripts/bench. Never in the shipped binary.
+profile = ["rustix/time"]
+
 [dependencies]
 smithay = { version = "0.7.0", default-features = false, features = ["wayland_frontend", "xwayland"] }
 flate2 = "1.1"

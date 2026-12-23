@@ -2,6 +2,8 @@ use std::ffi::c_void;
 use std::ptr::NonNull;
 use std::time::{Duration, Instant};
 
+#[cfg(feature = "profile")]
+use crate::profile::{span, Stage};
 use crate::protocol::Rect;
 
 #[repr(C)]
@@ -58,6 +60,8 @@ impl Vp8Stream {
         if rect.w == 0 || rect.h == 0 || rect.w % 2 == 1 || rect.h % 2 == 1 {
             return None;
         }
+        #[cfg(feature = "profile")]
+        let _span = span(Stage::Vp8Start);
         let kbps = target_kbps(rect, FIRST_INTERVAL_MS, link);
         // SAFETY: plain values; a null return is handled.
         let encoder = NonNull::new(unsafe { imbatranim_vp8_new(rect.w as i32, rect.h as i32, kbps as i32) })?;
@@ -98,6 +102,8 @@ impl Vp8Stream {
         rgba_to_i420(rgba, stride, self.rect, &mut self.i420);
         let pts = now.duration_since(self.started).as_millis() as i64;
         let mut out: Vec<u8> = Vec::new();
+        #[cfg(feature = "profile")]
+        let _span = span(Stage::Vp8);
         // SAFETY: the I420 buffer is the size the encoder was made for, and
         // `out` outlives the call, which is all `collect` touches.
         let rc = unsafe {
@@ -160,6 +166,8 @@ impl Link {
 }
 
 pub fn rgba_to_i420(rgba: &[u8], stride: usize, rect: Rect, out: &mut [u8]) {
+    #[cfg(feature = "profile")]
+    let _span = span(Stage::Convert);
     let (w, h) = (rect.w as usize, rect.h as usize);
     let (y_plane, chroma) = out.split_at_mut(w * h);
     let (u_plane, v_plane) = chroma.split_at_mut(w * h / 4);

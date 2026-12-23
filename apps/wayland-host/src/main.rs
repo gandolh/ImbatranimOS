@@ -1,6 +1,8 @@
 mod clipboard;
 mod cursor;
 mod pixels;
+#[cfg(feature = "profile")]
+mod profile;
 mod protocol;
 mod session;
 mod sound;
@@ -56,6 +58,8 @@ struct Session {
     sound: Sound,
     sound_clients: HashMap<u32, SoundClient>,
     sound_path: Option<PathBuf>,
+    #[cfg(feature = "profile")]
+    opened: profile::Totals,
 }
 
 impl Session {
@@ -231,6 +235,8 @@ impl Host {
             sound: Sound::default(),
             sound_clients: HashMap::new(),
             sound_path: None,
+            #[cfg(feature = "profile")]
+            opened: profile::Totals::now(),
         }));
 
         let for_clients = Rc::clone(&session);
@@ -398,6 +404,8 @@ impl Host {
     fn close(&mut self, id: &str) {
         if let Some(session) = self.sessions.remove(id) {
             let mut s = session.borrow_mut();
+            #[cfg(feature = "profile")]
+            eprintln!("{}", profile::session_line(id, &s.opened));
             s.shutdown_x11();
             for token in s.tokens.drain(..) {
                 self.handle.remove(token);
@@ -511,6 +519,8 @@ impl Host {
 
     fn flush_control(&mut self) {
         while !self.out.is_empty() {
+            #[cfg(feature = "profile")]
+            let _span = profile::span(profile::Stage::Write);
             match self.control.write(&self.out) {
                 Ok(0) => break,
                 Ok(n) => {
@@ -597,6 +607,10 @@ fn main() {
     if std::env::var_os("XDG_RUNTIME_DIR").is_none() {
         log("XDG_RUNTIME_DIR is not set");
         std::process::exit(2);
+    }
+    #[cfg(feature = "profile")]
+    if let Some(Err(e)) = std::env::var_os("XDG_RUNTIME_DIR").map(|dir| profile::listen(std::path::Path::new(&dir))) {
+        log(&format!("the profile socket is off: {e}"));
     }
     let control = match UnixStream::connect(&args.control) {
         Ok(s) => s,

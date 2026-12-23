@@ -46,7 +46,7 @@ function isAlive(pid) {
   }
 }
 
-function lock(dir) {
+export function lock(dir) {
   const file = path.join(dir, "run.lock");
   if (existsSync(file)) {
     const pid = Number(readOr(file, "0"));

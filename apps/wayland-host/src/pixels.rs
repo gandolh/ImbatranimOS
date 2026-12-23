@@ -1,6 +1,8 @@
 use std::io::Write;
 use std::time::Duration;
 
+#[cfg(feature = "profile")]
+use crate::profile::{span, Stage};
 use crate::protocol::{EncodedRect, Rect, ENC_COPY, ENC_DEFLATE_RGBA, ENC_JPEG, ENC_VP8, ENC_WEBP_LOSSLESS};
 use crate::video::{Link, Vp8Stream};
 
@@ -92,6 +94,8 @@ impl SurfaceImage {
         format: ShmFormat,
         damage: &[Rect],
     ) -> Option<Vec<Rect>> {
+        #[cfg(feature = "profile")]
+        let _span = span(Stage::Copy);
         if width == 0 || height == 0 || stride < width as usize * 4 {
             return None;
         }
@@ -248,6 +252,8 @@ impl Canvas {
     }
 
     fn observe(&mut self, rects: &[Rect]) -> Option<Rect> {
+        #[cfg(feature = "profile")]
+        let _span = span(Stage::Choose);
         let big = rects.iter().copied().filter(|r| area(*r) >= LOSSY_MIN_AREA).max_by_key(|r| area(*r));
         match (&mut self.hot, big) {
             (Some(hot), Some(b)) if overlap(hot.rect, b) >= LOSSY_SAME_REGION => {
@@ -274,6 +280,8 @@ impl Canvas {
     }
 
     fn opaque(&self, r: Rect) -> bool {
+        #[cfg(feature = "profile")]
+        let _span = span(Stage::Choose);
         (r.y..r.y + r.h).all(|row| {
             let start = (row as usize * self.width as usize + r.x as usize) * 4;
             self.rgba[start..start + r.w as usize * 4].chunks_exact(4).all(|p| p[3] == 255)
@@ -350,7 +358,7 @@ impl Canvas {
             let inside = lossy.and_then(|h| intersect(rect, h)).filter(|r| self.opaque(*r));
             match inside {
                 Some(part) => {
-                    out.push(EncodedRect { rect: part, encoding: ENC_JPEG, data: jpeg(&self.extract(part), part.w, part.h) });
+                    out.push(self.encode_jpeg(part));
                     for rest in subtract(rect, part) {
                         out.push(self.encode_lossless(rest, encoding));
                     }
@@ -399,11 +407,15 @@ impl Canvas {
     }
 
     fn scroll_candidate(&self, rects: &[Rect]) -> Option<(Rect, Vec<u8>)> {
+        #[cfg(feature = "profile")]
+        let _span = span(Stage::Scroll);
         let r = rects.iter().copied().filter(|r| r.h >= SCROLL_MIN_ROWS).max_by_key(|r| area(*r))?;
         Some((r, self.extract(r)))
     }
 
     fn find_scroll(&self, r: Rect, old: &[u8]) -> Option<(Vec<(Rect, u32)>, Vec<Rect>)> {
+        #[cfg(feature = "profile")]
+        let _span = span(Stage::Scroll);
         let span = r.w as usize * 4;
         let h = r.h as usize;
         let width = self.width as usize;
@@ -478,7 +490,15 @@ impl Canvas {
         Some((copies, bands.finish()))
     }
 
+    fn encode_jpeg(&self, rect: Rect) -> EncodedRect {
+        #[cfg(feature = "profile")]
+        let _span = span(Stage::Jpeg);
+        EncodedRect { rect, encoding: ENC_JPEG, data: jpeg(&self.extract(rect), rect.w, rect.h) }
+    }
+
     fn encode_lossless(&self, rect: Rect, encoding: Encoding) -> EncodedRect {
+        #[cfg(feature = "profile")]
+        let _span = span(Stage::Lossless);
         let pixels = self.extract(rect);
         match encoding {
             Encoding::Deflate => EncodedRect {
@@ -495,6 +515,8 @@ impl Canvas {
     }
 
     fn compose(&mut self, r: Rect, layers: &[Layer]) {
+        #[cfg(feature = "profile")]
+        let _span = span(Stage::Compose);
         let w = self.width as usize;
         for row in r.y..r.y + r.h {
             let start = (row as usize * w + r.x as usize) * 4;

@@ -170,7 +170,12 @@ describe("the wait for the settings", () => {
     const written = put.mock.calls.flatMap(([, body]) =>
       (body as { entries: { key: string }[] }).entries.map((e) => e.key),
     );
-    for (const key of ["imbatranimos:addons", "imbatranimos:startup", "imbatranimos:file-associations", "desktop-storage"])
+    for (const key of [
+      "imbatranimos:addons",
+      "imbatranimos:startup",
+      "imbatranimos:file-associations",
+      "desktop-storage",
+    ])
       expect(written).not.toContain(key);
   });
 

@@ -2,6 +2,7 @@ import { required } from "../../lib/required";
 import {
   ConflictException,
   Injectable,
+  InternalServerErrorException,
   NotFoundException,
   BadRequestException,
   Optional,
@@ -78,6 +79,10 @@ function nameTaken(current: string | null): ConflictException {
   });
 }
 
+function nameTooLong(): BadRequestException {
+  return new BadRequestException("That name is too long. Choose a shorter one.");
+}
+
 export interface FileEntry {
   name: string;
   path: string;
@@ -152,6 +157,12 @@ async function withDiskSpaceCheck<T>(op: () => Promise<T>): Promise<T> {
     }
     throw err;
   }
+}
+
+/** The two steps of the Trash an upload needs. The Trash is built on this service, so the route hands it in. */
+export interface TrashSteps {
+  trash(path: string): Promise<{ id: string }>;
+  restore(id: string): Promise<unknown>;
 }
 
 export interface SearchResult {
@@ -261,9 +272,7 @@ export class FilesService {
       } catch (e) {
         const { code } = e as NodeJS.ErrnoException;
         const name = basename(current);
-        if (code === "ENAMETOOLONG" || Buffer.byteLength(name) > MAX_NAME_BYTES) {
-          throw new BadRequestException("That name is too long. Choose a shorter one.");
-        }
+        if (code === "ENAMETOOLONG" || Buffer.byteLength(name) > MAX_NAME_BYTES) throw nameTooLong();
         if (code !== "ENOENT") throw e;
         const parent = dirname(current);
         if (parent === current) return p;
@@ -801,6 +810,83 @@ export class FilesService {
   }
 
   /**
+   * {@link uploadFile} for the user, with the old file kept in the Trash. The new one is staged first, then the
+   * old one goes to the Trash, then the new one takes the name: until the last two steps nothing has moved, and
+   * when the last one fails the old file comes back.
+   *
+   * It acts on the name itself, as a delete does: a link of that name goes to the Trash and its target stays.
+   * The name is taken with a step that fails when something has it. A file that got there in between goes to the
+   * Trash too, so of two uploads at once neither is lost. A folder is never moved.
+   */
+  async uploadOver(
+    root: string,
+    virtualPath: string,
+    tmpPath: string,
+    bin: TrashSteps,
+    expected?: string,
+  ): Promise<FileEntry> {
+    let staged: string | null = null;
+    let old: string | null = null;
+    try {
+      const { rootDir, abs, key } = await this.resolveSafeNoFollow(root, virtualPath);
+      if (Buffer.byteLength(basename(key)) > MAX_NAME_BYTES) throw nameTooLong();
+      await this.assertVersion(key, expected);
+      await withDiskSpaceCheck(() => makeFolders(dirname(key)));
+
+      const waiting = stagedBeside(key);
+      staged = waiting;
+      await withDiskSpaceCheck(() => fs.copyFile(tmpPath, waiting));
+      const before = await fs.stat(key).catch(() => null);
+      if (before?.isFile()) await fs.chmod(waiting, before.mode).catch(() => undefined);
+      do {
+        await this.parentAsChecked({ rootDir, abs: key, key });
+        old = (await this.toTrash(rootDir, key, bin)) ?? old;
+      } while (!(await withDiskSpaceCheck(() => this.takeName(waiting, key))));
+      // The next upload of that name may have moved it to the Trash already.
+      const placed = (await this.entryAt(key)) ?? (await fs.lstat(waiting));
+      return entryOf(basename(abs), relative(rootDir, abs), placed, null);
+    } catch (err) {
+      if (old !== null) {
+        await bin.restore(old).catch(() => {
+          throw new InternalServerErrorException("The upload failed, and the old file is in the Trash");
+        });
+      }
+      throw err;
+    } finally {
+      if (staged) await fs.rm(staged, { force: true });
+      await fs.rm(tmpPath, { force: true });
+    }
+  }
+
+  /** Moves the file or link at `key` to the Trash and gives its id there; null when nothing has the name by then. */
+  private async toTrash(rootDir: string, key: string, bin: TrashSteps): Promise<string | null> {
+    const there = await this.entryAt(key);
+    if (!there) return null;
+    if (there.isDirectory()) throw new BadRequestException("Path is a directory");
+    try {
+      return (await withDiskSpaceCheck(() => bin.trash(relative(rootDir, key)))).id;
+    } catch (err) {
+      const gone = err instanceof NotFoundException || (err as NodeJS.ErrnoException).code === "ENOENT";
+      if (gone) return null;
+      throw err;
+    }
+  }
+
+  /** Gives a staged file the name `at`, by a hard link or by a copy where there are none. False when something has it. */
+  private async takeName(staged: string, at: string): Promise<boolean> {
+    try {
+      await fs.link(staged, at).catch((err: NodeJS.ErrnoException) => {
+        if (!NO_HARD_LINKS.has(err.code ?? "")) throw err;
+        return fs.copyFile(staged, at, fsConstants.COPYFILE_EXCL);
+      });
+      return true;
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code === "EEXIST") return false;
+      throw err;
+    }
+  }
+
+  /**
    * The save precondition. With no `expected` token this is
    * today's blind overwrite, so every existing caller is unchanged. With one,
    * the file must still be the version the editor read: a `git checkout` in
@@ -894,18 +980,10 @@ export class FilesService {
     const where = await this.parentAsChecked(located);
     try {
       await withDiskSpaceCheck(() => write(staged));
-      await withDiskSpaceCheck(() =>
-        fs.link(staged, abs).catch((err: NodeJS.ErrnoException) => {
-          if (!NO_HARD_LINKS.has(err.code ?? "")) throw err;
-          return fs.copyFile(staged, abs, fsConstants.COPYFILE_EXCL);
-        }),
-      );
-    } catch (err) {
-      if ((err as NodeJS.ErrnoException).code === "EEXIST") {
+      if (!(await withDiskSpaceCheck(() => this.takeName(staged, abs)))) {
         const there = await fs.stat(abs).catch(() => null);
         throw nameTaken(there ? versionOf(there) : null);
       }
-      throw err;
     } finally {
       await fs.rm(staged, { force: true });
     }

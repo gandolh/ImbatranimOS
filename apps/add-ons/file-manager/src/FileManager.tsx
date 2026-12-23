@@ -510,14 +510,16 @@ export function FileManager({ windowId: _windowId }: { windowId: string }) {
     const clashes = files.filter((f) => existing.has(f.name));
     let toUpload = files;
     if (clashes.length > 0) {
+      const names = clashes.map((f) => f.name).join(", ");
+      const toTrash = root === "home";
       const ok = await confirm({
         title: clashes.length === 1 ? "Replace file?" : "Replace files?",
         message:
           clashes.length === 1
-            ? `"${clashes[0].name}" already exists here. Uploading replaces it.`
-            : `${clashes.length} files already exist here and will be replaced: ${clashes
-                .map((f) => f.name)
-                .join(", ")}.`,
+            ? `"${names}" already exists here. ${toTrash ? "The old one goes to the Trash." : "Uploading replaces it."}`
+            : toTrash
+              ? `${clashes.length} files already exist here. The old ones go to the Trash: ${names}.`
+              : `${clashes.length} files already exist here and will be replaced: ${names}.`,
         destructive: true,
         confirmLabel: "Replace",
       });

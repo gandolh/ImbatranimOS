@@ -78,14 +78,11 @@ describe("a name in the files routes", () => {
       ),
     save: (path: string, content = "saved") =>
       send(http().put("/api/files/content").send({ root: "home", path, content })),
-    upload: (path: string) =>
-      send(
-        http()
-          .post("/api/files/upload")
-          .field("root", "home")
-          .field("path", path)
-          .attach("file", Buffer.from("saved"), "f"),
-      ),
+    upload: (path: string, replaced?: string) => {
+      const call = http().post("/api/files/upload").field("root", "home").field("path", path);
+      if (replaced !== undefined) void call.field("replaced", replaced);
+      return send(call.attach("file", Buffer.from("saved"), "f"));
+    },
     makeFolder: (path: string) => send(http().post("/api/files/directory").send({ root: "home", path })),
     move: (from: string, to: string) => send(http().post("/api/files/move").send({ root: "home", from, to })),
     copy: (from: string, to: string) => send(http().post("/api/files/copy").send({ root: "home", from, to })),
@@ -210,6 +207,7 @@ describe("a name in the files routes", () => {
   it.each<[string, (path: string) => Promise<Reply>]>([
     ["saved", (path) => api.save(path)],
     ["uploaded", (path) => api.upload(path)],
+    ["uploaded, the old one to the Trash", (path) => api.upload(path, "trash")],
     ["made as a folder", (path) => api.makeFolder(path)],
     ["renamed to", (path) => api.move("x.txt", path)],
     ["copied to", (path) => api.copy("x.txt", path)],
@@ -224,6 +222,17 @@ describe("a name in the files routes", () => {
       expect((await act(name)).body).toMatchObject({ name });
       expect(await fs.readdir(home)).toContain(name);
     }
+  });
+
+  it("an upload says what becomes of the old file in one way only, and a wrong one leaves nothing behind", async () => {
+    await put(join(home, "b.txt"), "named");
+    const twice = http().post("/api/files/upload").field("root", "home").field("path", "b.txt");
+    void twice.field("replaced", "trash").field("replaced", "trash");
+    const wrong = [await api.upload("b.txt", "bin"), await send(twice.attach("file", Buffer.from("saved"), "f"))];
+    for (const res of wrong) {
+      expect(res).toMatchObject({ status: 400, body: { message: 'replaced may only be "trash", once' } });
+    }
+    expect(await tree(home)).toEqual({ [join(home, "b.txt")]: "named" });
   });
 
   it("a name of 256 bytes is told so when it is asked for, too", async () => {
@@ -359,7 +368,8 @@ describe("a name in the files routes", () => {
     };
     const MAKES: Record<string, (path: string) => Promise<Reply>> = {
       save: (path) => api.save(path),
-      upload: api.upload,
+      upload: (path) => api.upload(path),
+      "upload, the old one to the Trash": (path) => api.upload(path, "trash"),
       "make a folder": api.makeFolder,
       "rename to": (path) => api.move("mine.txt", path),
       "copy to": (path) => api.copy("mine.txt", path),
@@ -421,7 +431,7 @@ describe("a name in the files routes", () => {
       "%s: %j is the home itself, and stays",
       async (action, path) => {
         const { res, changed } = await run(action, path);
-        if (action === "upload" && path === "") {
+        if (action.startsWith("upload") && path === "") {
           // With no path an upload takes the name it was sent with.
           expect(res).toMatchObject({ status: 201, body: { path: "f" } });
           expect(changed).toEqual([join(home, "f")]);

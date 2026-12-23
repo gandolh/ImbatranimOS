@@ -7417,7 +7417,7 @@ the code, and the old encoding's table and a note's link were tried in Node. Not
   unsaved text asks before the session ends, and Cancel stops the log off.
 - [Brief 229](briefs/todo/229-old-text-files-can-be-edited.md), Old text files can be edited: a file that isn't UTF-8 is
   read and saved as windows-1250, and a picture goes beside the note where it is now.
-- [Brief 230](briefs/todo/230-a-file-replaced-by-an-upload-goes-to-the-trash.md), A file replaced by an upload goes to
+- [Brief 230](briefs/done/230-a-file-replaced-by-an-upload-goes-to-the-trash.md), A file replaced by an upload goes to
   the Trash: the old file can be brought back.
 - [Brief 231](briefs/todo/231-copies-beside-the-original-and-one-clipboard.md), Copies beside the original, and one
   clipboard: a paste into the same folder makes "name (2)", and Files' windows and the desktop share what was copied.
@@ -7447,3 +7447,10 @@ A name that is too long, a folder moved into itself through a link and an upload
 sentence. A file named `..foo` goes to the Trash and comes back, and a picture linked as `assets%2Fa.png` shows in a note.
 Every file action is now tried with the paths that point out of the home. Outcome, with that table, in
 [the brief](briefs/done/236-files-says-what-is-wrong-with-a-name-or-a-place.md). Ready for deploy.
+
+## [2026-12-23] files | an upload keeps the file it replaces in the Trash (brief 230)
+
+Upload over a file in Files, and the old one goes to the Trash, from where Restore brings it back with a number. If the
+upload fails at any step, the old file is where it was. An editor's save sends nothing to the Trash. Outcome, with a
+table of the steps that can fail, in
+[the brief](briefs/done/230-a-file-replaced-by-an-upload-goes-to-the-trash.md). Ready for deploy.

@@ -38,10 +38,12 @@ export async function deleteEntry(http: SystemHttp, root: string, path: string, 
   });
 }
 
+/** Sends a file. One of that name goes to the Trash, on the home root; it may have appeared since the last listing. */
 export async function uploadFile(http: SystemHttp, root: string, path: string, file: File): Promise<FsEntry> {
   const formData = new FormData();
   formData.append("root", root);
   formData.append("path", path);
+  formData.append("replaced", "trash");
   formData.append("file", file);
   const res = await http.post<FsEntry>("/files/upload", formData, {
     headers: { "Content-Type": "multipart/form-data" },

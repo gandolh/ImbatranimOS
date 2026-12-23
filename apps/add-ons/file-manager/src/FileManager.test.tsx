@@ -54,6 +54,7 @@ type FakeOpts = {
   pickDirectory?: SystemHandle["fs"]["pickDirectory"];
   openApp?: SystemHandle["intents"]["openApp"];
   openerName?: (appId: string) => string | null;
+  staleTime?: number;
 };
 
 const answer = async (url: string) => ({
@@ -123,7 +124,7 @@ let container: HTMLDivElement;
 let root: Root;
 
 async function renderFileManager(opts: FakeOpts = {}) {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: opts.staleTime } } });
   await act(async () => {
     root.render(
       <QueryClientProvider client={client}>
@@ -360,6 +361,68 @@ describe("File Manager dropping many files", () => {
     expect(post.mock.calls.filter(([url]) => url === "/files/upload")).toHaveLength(3);
     expect(listings() - before).toBe(1);
     expect(container.textContent).toContain("Could not upload 1 file: two.txt.");
+  });
+});
+
+describe("File Manager uploading over files that are there", () => {
+  const NOTES = { intent: { navigatePath: "", root: "notes" } };
+  const dialog = () => document.querySelector('[role="alertdialog"], [role="dialog"]');
+  const button = (name: string) =>
+    [...document.querySelectorAll("button")].find(
+      (b) => b.textContent?.trim() === name || b.getAttribute("aria-label") === name,
+    );
+  const settle = () => new Promise((r) => setTimeout(r, 20));
+
+  async function choose(names: string[]) {
+    const input = container.querySelector<HTMLInputElement>('input[type="file"]')!;
+    const files = names.map((n) => new File(["x"], n, { type: "text/plain" }));
+    Object.defineProperty(input, "files", { configurable: true, value: files });
+    await act(async () => {
+      input.dispatchEvent(new Event("change", { bubbles: true }));
+      await settle();
+    });
+  }
+
+  async function press(name: string) {
+    await act(async () => {
+      button(name)!.click();
+      await settle();
+    });
+  }
+
+  it.each<[string, FakeOpts, string[], string]>([
+    ["one file", {}, ["a.txt"], '"a.txt" already exists here. The old one goes to the Trash.'],
+    [
+      "two files",
+      {},
+      ["a.txt", "b.txt", "c.txt"],
+      "2 files already exist here. The old ones go to the Trash: a.txt, b.txt.",
+    ],
+    ["one file in Notes", NOTES, ["a.txt"], '"a.txt" already exists here. Uploading replaces it.'],
+    ["two files in Notes", NOTES, ["a.txt", "b.txt"], "2 files already exist here and will be replaced: a.txt, b.txt."],
+  ])("says where the old one goes: %s", async (_what, opts, names, words) => {
+    await renderFileManager({ ...opts, post: vi.fn(async () => ({ data: {}, status: 201, headers: {} })) });
+    await choose(names);
+    expect(dialog()?.textContent).toContain(words);
+    await press("Cancel");
+  });
+
+  it("asks for the Trash with every file, also for a name it did not see, and reads the Trash again", async () => {
+    const get = vi.fn(answer);
+    const post = vi.fn(async (_url: string, _form: FormData) => ({ data: {}, status: 201, headers: {} }));
+    await renderFileManager({ get, post, staleTime: 30_000 });
+    const looks = () => get.mock.calls.filter(([url]) => url === "/files/trash").length;
+    await press("Trash");
+    expect(looks()).toBe(1);
+    await press("Close");
+    await choose(["a.txt", "new.txt"]);
+    await press("Replace");
+    expect(post.mock.calls.map(([url, form]) => [url, form.get("path"), form.get("replaced")])).toEqual([
+      ["/files/upload", "a.txt", "trash"],
+      ["/files/upload", "new.txt", "trash"],
+    ]);
+    await press("Trash");
+    expect(looks()).toBe(2);
   });
 });
 

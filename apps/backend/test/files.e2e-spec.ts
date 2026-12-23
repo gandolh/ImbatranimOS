@@ -169,6 +169,40 @@ describe("Files (e2e) — auth + binary round-trip", () => {
     });
   });
 
+  describe("an upload over a file", () => {
+    const upload = (content: string, replaced?: string) => {
+      const call = http.post("/api/files/upload").set("Cookie", cookie).field("root", "home").field("path", "over.txt");
+      if (replaced) void call.field("replaced", replaced);
+      return call.attach("file", Buffer.from(content), "over.txt").expect(201);
+    };
+    const trashed = async () => {
+      const res = await http.get("/api/files/trash").set("Cookie", cookie).expect(200);
+      return (res.body as { originalPath: string }[]).map((e) => e.originalPath);
+    };
+
+    it("sends the old one to the Trash when it is asked to, and an editor's saves don't", async () => {
+      await upload("first");
+      for (let i = 0; i < 5; i++) {
+        await upload(`saved ${i}`);
+        await http
+          .put("/api/files/content")
+          .set("Cookie", cookie)
+          .send({ root: "home", path: "over.txt", content: `typed ${i}` })
+          .expect(200);
+      }
+      expect(await trashed()).toEqual([]);
+
+      await upload("new", "trash");
+      expect(await fs.readFile(join(jail, "over.txt"), "utf-8")).toBe("new");
+      expect(await trashed()).toEqual(["over.txt"]);
+
+      const back = await http.post("/api/files/trash/restore").set("Cookie", cookie).send({ id: "over.txt" });
+      expect(back.body).toEqual({ path: "over (2).txt" });
+      expect(await fs.readFile(join(jail, "over (2).txt"), "utf-8")).toBe("typed 4");
+      expect(await trashed()).toEqual([]);
+    });
+  });
+
   describe("saves detect external changes", () => {
     it("a stale expected token is 409 with the current one; the file is unchanged", async () => {
       const first = await http

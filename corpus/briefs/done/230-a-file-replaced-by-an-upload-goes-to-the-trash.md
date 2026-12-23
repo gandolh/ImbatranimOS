@@ -62,3 +62,42 @@ All settled. None is open.
 - With `~/.local/share/Trash` as a link, the upload fails and the old file is unchanged.
 - The existing specs for uploads pass unchanged.
 - `npm run check` and the backend's `test:e2e` exit 0. Deploy step: `all`, the owner's.
+
+## Outcome (2026-12-23)
+
+An upload from Files over a file of that name sends the old one to the Trash. Restore brings it back as `a (2).txt`.
+An editor's save sends nothing there.
+
+**The order holds when a step fails.** The new file is staged, the old one goes to the Trash, the new one takes the name.
+
+| What fails | The old file | The new file | The Trash | A temporary file |
+|---|---|---|---|---|
+| Staging: the disk is full | Where it was | Nowhere, the upload answers 503 | As before | None |
+| The Trash is a link | Where it was | Nowhere, 409 | As before | None |
+| The Trash can't write its record | Where it was | Nowhere, 503 | No file; an empty record may stay, which nobody sees and emptying the Trash removes | None in the folder |
+| Taking the name | Back from the Trash, a link too | Nowhere, 500 | As before | None |
+| Taking the name, and the way back | In the Trash | Nowhere, 500 that says so | The old file | None |
+
+**The name is taken with a hard link, which fails when something has it.** A file that got there in between goes to the
+Trash as well, so twenty uploads of one name at the same moment leave one file in the folder and the other twenty,
+the old one included, in the Trash. A rename in that place lost some of them. A folder that got there stays, the upload
+fails, and the old file comes back beside it with a number.
+
+**A link of that name goes to the Trash itself,** also one to a folder, to nothing or out of the home, and what it points
+to stays. The same link without the field is written through, as [brief 234](234-saving-through-a-link-writes-the-file-behind-it.md)
+made it. The new file has the permissions of the file behind the link.
+
+**The field does nothing** on the `notes` root and for an app that calls. Any value but `trash`, or the field twice, is
+answered 400 and the file that was sent is deleted.
+
+**Checks:** each test failed before the change, and each new rule was broken once and seen to fail. In the running
+desktop: the replace, the Trash, Restore, five saves in Notepad and five in the Code Editor with the Trash empty after
+them, and the Trash as a link. The full gate and the backend's whole `test:e2e` ran once, after brief 231; the result is
+in that brief's outcome.
+
+The first and the third row were also tried on a disk that was really full.
+
+**Left as it is:** if the server is stopped between the second and the third step, the old file is in the Trash and the
+new one waits in the folder as a hidden `.part` file.
+
+**Owner step:** from the vps-deploy checkout, `node cli.ts imbatranim-os all`.

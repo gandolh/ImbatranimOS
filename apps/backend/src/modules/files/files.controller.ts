@@ -147,7 +147,12 @@ export class FilesController {
     pipeline(this.filesService.openFile(abs), res, noop);
   }
 
-  /** POST /api/files/upload  multipart: root, path, file → Entry */
+  /**
+   * POST /api/files/upload  multipart: root, path, file → Entry
+   *
+   * With `replaced=trash` a file of that name goes to the Trash first. Only the user's
+   * uploads into the home folder do that: the Trash is the home's.
+   */
   @Post("upload")
   @UseFilters(MulterExceptionFilter)
   @UseInterceptors(
@@ -162,6 +167,7 @@ export class FilesController {
     @Body("root") root: unknown,
     @Body("path") path: unknown = "",
     @Body("expected") expected: unknown = "",
+    @Body("replaced") replaced: unknown = "",
   ) {
     if (!root || !file) {
       if (file) await fs.rm(file.path, { force: true });
@@ -172,7 +178,14 @@ export class FilesController {
       await fs.rm(file.path, { force: true });
       throw new BadRequestException("root, path and expected may come once");
     }
+    if (replaced !== "" && replaced !== "trash") {
+      await fs.rm(file.path, { force: true });
+      throw new BadRequestException('replaced may only be "trash", once');
+    }
     const virtualPath = path || file.originalname;
+    if (replaced === "trash" && root === "home" && who === null) {
+      return this.filesService.uploadOver(root, virtualPath, file.path, this.trashService, expected || undefined);
+    }
     return this.filesService.uploadFile(root, virtualPath, file.path, expected || undefined, who);
   }
 

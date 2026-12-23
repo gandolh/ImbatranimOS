@@ -159,6 +159,7 @@ export function useUploadFilesMutation(root: string, currentPath: string) {
       settleEach(items, BATCH_AT_ONCE, ({ path, file }) => uploadFile(http, root, path, file)),
     onSettled: () => {
       void qc.invalidateQueries({ queryKey: fsListKey(root, currentPath) });
+      void qc.invalidateQueries({ queryKey: trashKey });
     },
   });
 }
@@ -208,6 +209,7 @@ export function useUploadFileMutation(root: string, currentPath: string) {
     mutationFn: ({ path, file }: { path: string; file: File }) => uploadFile(http, root, path, file),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: fsListKey(root, currentPath) });
+      void qc.invalidateQueries({ queryKey: trashKey });
     },
   });
 }

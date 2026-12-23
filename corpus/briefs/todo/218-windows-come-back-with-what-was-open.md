@@ -38,6 +38,9 @@ All settled. None is open.
   live outside the home folder's visible files, and a backup doesn't hold them.
 - **A draft comes back as unsaved text,** with the same mark the window has today, and never touches the file. If the
   file changed meanwhile, saving asks as it does for any file changed by someone else.
+- **A file opened in another window finds its draft too** (the owner's answer, 2026-12-23: one unsaved draft for a
+  file, offered when the file is opened again). A phone's browser can close a tab without a question, and the window
+  that held the text is gone with it.
 - **A draft goes** when the text is saved, when "Don't save" is chosen, and after 30 days.
 - **198's question stays** when the page is left with unsaved text (planner). A draft may be 2 seconds behind.
 - **Only Notepad and Code Editor write drafts** here. The marketplace's editors can, once the kit ships it. That is a
@@ -65,4 +68,6 @@ All settled. None is open.
 - "An hour of notes" in a new, never saved file: the tab is killed from the browser's task manager, and the text is
   back.
 - A file changed in the Terminal while its draft waited: saving asks.
+- A saved file with unsaved changes, its tab killed, then opened from Files in a new window: the changes are there, marked
+  unsaved.
 - `npm run check` exits 0. Deploy step: `server`, the owner's.

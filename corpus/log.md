@@ -7407,3 +7407,30 @@ brief of its own. Ready for deploy.
 `docs%2Fplan.txt` and `\notes.md` can be opened, saved, renamed and deleted, and the file next to them stays as it is.
 Outcome, with every way a path comes in, in
 [the brief](briefs/done/197-a-name-with-a-percent-sign-means-that-file.md). Ready for deploy.
+
+## [2026-12-23] todo | Briefs 228 to 236 filed: from the owner's answers and the review of brief 197
+
+The owner answered the open questions the same day, and the review of brief 197 left five points. Each was read again in
+the code, and the old encoding's table and a note's link were tried in Node. Nothing was built.
+
+- [Brief 228](briefs/todo/228-log-off-asks-about-unsaved-text.md), Log off asks about unsaved text: each window with
+  unsaved text asks before the session ends, and Cancel stops the log off.
+- [Brief 229](briefs/todo/229-old-text-files-can-be-edited.md), Old text files can be edited: a file that isn't UTF-8 is
+  read and saved as windows-1250, and a picture goes beside the note where it is now.
+- [Brief 230](briefs/todo/230-a-file-replaced-by-an-upload-goes-to-the-trash.md), A file replaced by an upload goes to
+  the Trash: the old file can be brought back.
+- [Brief 231](briefs/todo/231-copies-beside-the-original-and-one-clipboard.md), Copies beside the original, and one
+  clipboard: a paste into the same folder makes "name (2)", and Files' windows and the desktop share what was copied.
+- [Brief 232](briefs/todo/232-the-terminal-has-a-switch-for-screen-readers.md), The Terminal has a switch for screen
+  readers: off at first, found in Start's search.
+- [Brief 233](briefs/todo/233-what-you-type-while-a-file-loads-or-saves-stays.md), What you type while a file loads or
+  saves stays: in the Diff tool and in a new note's first save.
+- [Brief 234](briefs/todo/234-saving-through-a-link-writes-the-file-behind-it.md), Saving through a link writes the
+  file behind it: the link stays a link.
+- [Brief 235](briefs/todo/235-an-archive-keeps-a-backslash-in-a-name.md), An archive keeps a backslash in a name: only
+  a zip made on Windows has its backslashes read as folders.
+- [Brief 236](briefs/todo/236-files-says-what-is-wrong-with-a-name-or-a-place.md), Files says what is wrong with a name
+  or a place: five small repairs, each with its own sentence.
+
+Build order where files are shared: 233 before 229; 234, 236, 230, 231 in that order; 235 after 234.
+Brief 218 has one more line from the same answers: a file opened in another window finds its draft too.

@@ -7,7 +7,8 @@ import * as os from "os";
 import { join } from "path";
 import { randomUUID } from "crypto";
 import { FilesService } from "../files/files.service";
-import { ArchiveService, loneOutputName, numberedName } from "./archive.service";
+import { numberedName } from "../files/numbered-name";
+import { ArchiveService, loneOutputName } from "./archive.service";
 
 const execFileAsync = promisify(execFile);
 

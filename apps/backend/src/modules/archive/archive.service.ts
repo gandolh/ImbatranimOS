@@ -23,6 +23,7 @@ import { openZipEntry, readZipDirectory, ZipFormatError } from "./zip-reader";
 import { DEFLATE_LEVEL, ZipWriter } from "./zip-writer";
 import { entrySegments, readTarListing, refuseUnsafeEntries } from "./tar-listing";
 import { FilesService } from "../files/files.service";
+import { numberedName } from "../files/numbered-name";
 import { childEnv } from "../../child-env";
 import type {
   ArchiveEntry,
@@ -101,17 +102,6 @@ class PeekDone extends Error {}
 export function loneOutputName(archiveName: string): string | null {
   const name = archiveName.replace(LONE_SUFFIX, "");
   return name === "" || name === "." || name === ".." ? null : name;
-}
-
-/**
- * `name`, then `notes (2).txt`, `notes (3).txt`…: the number goes before the
- * last extension, as Files numbers a new archive's name. A leading dot is a
- * hidden file's name, not an extension (`.bashrc (2)`).
- */
-export function numberedName(name: string, n: number): string {
-  if (n === 1) return name;
-  const dot = name.lastIndexOf(".");
-  return dot > 0 ? `${name.slice(0, dot)} (${n})${name.slice(dot)}` : `${name} (${n})`;
 }
 
 function deriveName(fileName: string): string {

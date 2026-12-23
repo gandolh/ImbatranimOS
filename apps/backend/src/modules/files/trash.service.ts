@@ -3,6 +3,7 @@ import { basename, dirname, join, relative, sep } from "path";
 import { lstatSync, readFileSync } from "fs";
 import * as fs from "fs/promises";
 import { FilesService } from "./files.service";
+import { numberedName } from "./numbered-name";
 import { LogService } from "../logs/log.service";
 
 const ITEMS_PER_TURN = 256;
@@ -246,22 +247,35 @@ export class TrashService {
       throw new NotFoundException("No such trash entry");
     }
 
-    let dest = target;
-    let n = 1;
-    for (;;) {
-      try {
-        await fs.lstat(dest);
-      } catch {
-        break;
-      }
-      dest = join(dirname(target), `${basename(target)}-restored-${n}`);
-      n++;
+    await fs.mkdir(dirname(target), { recursive: true });
+    const isFolder = (await fs.lstat(source)).isDirectory();
+    const dest = await this.claimPlace(target, isFolder);
+    try {
+      await fs.rename(source, dest);
+    } catch (err) {
+      // Only what is still the empty claim goes: `rmdir` leaves a folder with anything in it.
+      await (isFolder ? fs.rmdir(dest) : fs.unlink(dest)).catch(() => undefined);
+      if ((err as NodeJS.ErrnoException).code === "ENOENT") throw new NotFoundException("No such trash entry");
+      throw err;
     }
-
-    await fs.mkdir(dirname(dest), { recursive: true });
-    await fs.rename(source, dest);
     await fs.rm(infoPath, { force: true });
     return { path: relative(rootDir, dest).split(sep).join("/") };
+  }
+
+  /**
+   * Take the first free name from `target` on, by making an empty file or folder
+   * there that the move then replaces: a second restore can't pick the same one.
+   */
+  private async claimPlace(target: string, isFolder: boolean): Promise<string> {
+    for (let n = 1; ; n++) {
+      const dest = join(dirname(target), numberedName(basename(target), n));
+      try {
+        await (isFolder ? fs.mkdir(dest) : fs.writeFile(dest, "", { flag: "wx" }));
+        return dest;
+      } catch (err) {
+        if ((err as NodeJS.ErrnoException).code !== "EEXIST") throw err;
+      }
+    }
   }
 
   async remove(id: string): Promise<void> {

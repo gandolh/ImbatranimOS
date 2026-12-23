@@ -43,3 +43,17 @@ All settled. None is open.
 
 - They come back as `photo (2).png`, `.bashrc (2)`, `folder (2)` and `photo (3).png`.
 - `npm run check` exits 0. Deploy step: the owner's.
+
+## Outcome (2026-12-23)
+
+Built in the commit ending `(brief 184)`, ready for deploy.
+
+- **The name** comes from `numberedName`, now in `files/numbered-name.ts`: `photo (2).png`, `.bashrc (2)`, `folder (2)`.
+  `archive.tar.gz` comes back as `archive.tar (2).gz`, as a copy in Files is numbered, and a folder with a dot in its
+  name is numbered the same way (`v1 (2).2`).
+- **Two restores at once** had the gap two deletes had. Restore now claims the place with an empty file or folder, then
+  moves over it. Asked twice for one entry, it restores once and answers "No such trash entry" to the other.
+
+**Checks:** seven new cases failed before the change.
+
+**Owner step:** from the vps-deploy checkout, `node cli.ts imbatranim-os all`.

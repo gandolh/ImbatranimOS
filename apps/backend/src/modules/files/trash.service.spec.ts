@@ -147,6 +147,58 @@ describe("TrashService", () => {
     expect((await trash.trash("Documents/a.txt")).id).toBe("a.txt");
   });
 
+  it.each([
+    ["photo.png", [], "photo (2).png"],
+    [".bashrc", [], ".bashrc (2)"],
+    ["photo.png", ["photo (2).png"], "photo (3).png"],
+  ])("restores %s beside a newer one as a numbered name that keeps its extension", async (name, others, expected) => {
+    await put(`Documents/${name}`, "old");
+    const { id } = await trash.trash(`Documents/${name}`);
+    for (const taken of [name, ...others]) await put(`Documents/${taken}`, "newer");
+    expect((await trash.restore(id)).path).toBe(`Documents/${expected}`);
+    expect(await fs.readFile(join(home, "Documents", expected), "utf8")).toBe("old");
+    expect(await fs.readFile(join(home, "Documents", name), "utf8")).toBe("newer");
+  });
+
+  it("restores a folder beside a newer one with a number", async () => {
+    await put("folder/a.txt", "old");
+    const { id } = await trash.trash("folder");
+    await fs.mkdir(join(home, "folder"));
+    expect((await trash.restore(id)).path).toBe("folder (2)");
+    expect(await fs.readFile(join(home, "folder (2)", "a.txt"), "utf8")).toBe("old");
+    expect(await fs.readdir(join(home, "folder"))).toEqual([]);
+  });
+
+  it.each([
+    ["files", "n.txt", "n (2).txt", "n.txt"],
+    ["folders", "d/n.txt", "d (2)/n.txt", "d"],
+  ])("keeps both when two %s of one name are restored at once", async (_, path, second, trashed) => {
+    await put(path, "one");
+    const first = await trash.trash(trashed);
+    await put(path, "two");
+    const other = await trash.trash(trashed);
+    await Promise.all([trash.restore(first.id), trash.restore(other.id)]);
+    const both = await Promise.all([path, second].map((p) => fs.readFile(join(home, p), "utf8")));
+    expect(both.sort()).toEqual(["one", "two"]);
+  });
+
+  it("restores an entry once when asked twice at once, and leaves nothing else behind", async () => {
+    const { id } = await trash.trash("Documents/a.txt");
+    const both = await Promise.allSettled([trash.restore(id), trash.restore(id)]);
+    expect(both.map((r) => r.status).sort()).toEqual(["fulfilled", "rejected"]);
+    expect(both.find((r) => r.status === "rejected")?.reason).toBeInstanceOf(NotFoundException);
+    expect(await fs.readdir(join(home, "Documents"))).toEqual(["a.txt"]);
+    expect(await fs.readFile(join(home, "Documents", "a.txt"), "utf8")).toBe("hello\n");
+  });
+
+  it("keeps the entry, and nothing at its old place, when a restore can't move it", async () => {
+    const { id } = await trash.trash("Documents/a.txt");
+    jest.mocked(fs.rename).mockRejectedValueOnce(Object.assign(new Error("cross-device link"), { code: "EXDEV" }));
+    await expect(trash.restore(id)).rejects.toThrow("cross-device link");
+    expect(await fs.readdir(join(home, "Documents"))).toEqual([]);
+    expect(await trash.list()).toHaveLength(1);
+  });
+
   it("does not clobber a file that retook the name while it was in the trash", async () => {
     const { id } = await trash.trash("Documents/a.txt");
     await fs.writeFile(join(home, "Documents", "a.txt"), "newer\n");

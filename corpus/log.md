@@ -7150,7 +7150,7 @@ before it became a brief. Nothing was built.
   repository: stage, discard and diff failed when a subfolder was opened.
 - [Brief 183](briefs/todo/183-two-windows-share-one-app-server.md), Two windows share one app server: two requests at
   once started two servers, and one never stopped.
-- [Brief 184](briefs/todo/184-a-restored-file-keeps-its-extension.md), A restored file keeps its extension:
+- [Brief 184](briefs/done/184-a-restored-file-keeps-its-extension.md), A restored file keeps its extension:
   `photo.png` came back as `photo.png-restored-1`.
 - [Brief 185](briefs/todo/185-a-file-named-with-a-dash-can-be-compressed.md), A file named with a dash can be
   compressed: tar read the name as an option.
@@ -7381,3 +7381,8 @@ can't be saved says so, and closing the page asks first. A repair with no brief 
 
 Files of one name deleted at the same moment replaced each other in the Trash. Each delete now claims its name before it
 moves. Outcome in [the brief](briefs/done/195-two-deletes-at-once-both-reach-the-trash.md). Ready for deploy.
+
+## [2026-12-23] files | a restored file keeps its extension (brief 184)
+
+A file restored beside a newer one of its name comes back as `photo (2).png`, and two restores at once keep both.
+Outcome in [the brief](briefs/done/184-a-restored-file-keeps-its-extension.md). Ready for deploy.

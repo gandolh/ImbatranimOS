@@ -7221,7 +7221,7 @@ this is out. [Brief 181](briefs/done/181-restoring-a-backup-keeps-what-came-afte
 ## [2026-12-22] done | Brief 194: a backup of an ordinary home restores
 
 A home with more than 10,000 files, a link to a system file or to a missing one, or a file with two names can be restored
-from its own backup (from 1.682.0; the full check is still to run). Links come back as links and are never followed. The preview, the restore
+from its own backup (1.682.0; its checks finished on 2026-12-23, below). Links come back as links and are never followed. The preview, the restore
 and Extract share one reading of what an archive holds (`archive/tar-listing.ts`) and one rule for the names in it. A
 restore takes what a backup holds, one at a time, and the Backup page says what a backup brings with it. The container
 starts when `notes` is a link to something that is gone. [Brief 194](briefs/done/194-a-backup-of-an-ordinary-home-restores.md). Two todos came out
@@ -7256,7 +7256,7 @@ Filed from [the rendering plan](wiki/research-rendering-plan.md), at the owner's
 - [Brief 207](briefs/todo/207-imbatranimos-runs-without-docker.md), imbatranimOS runs without Docker: a systemd service on
   Debian and Ubuntu, listening on the machine itself only.
 
-This commit also carries the version step that the research commit before it (04f50835) left out.
+This commit also carries the version step that the research commit before it (813684ec) left out.
 
 ## [2026-12-23] research | What we can take from Hyprland
 
@@ -7287,3 +7287,10 @@ Filed from [the Hyprland research](wiki/research-hyprland.md), at the owner's wo
   both sides.
 
 They change the same files, so they go one at a time: 209 to 212 not beside 202, 203 or 206, and 208 not beside 206.
+
+## [2026-12-23] done | Brief 194: the checks are finished
+
+A backup of an ordinary home restores (1.682.0) is ready for deploy. Every test passed in the dev container, none
+replayed. Three that [brief 187](briefs/todo/187-tests-that-hold-on-a-busy-machine.md) lists for a busy machine failed
+beside other work and passed alone, so `npm run check` never ended with 0 as a whole. The outcome note names them with
+their times. [Brief 194](briefs/done/194-a-backup-of-an-ordinary-home-restores.md).

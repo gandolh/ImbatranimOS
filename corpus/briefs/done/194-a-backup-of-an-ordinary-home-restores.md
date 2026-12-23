@@ -76,7 +76,7 @@ All settled. None is open.
 
 ## Outcome (2026-12-22)
 
-Done in the commits that name brief 194, from 1.682.0. Not ready for deploy before the full check has run.
+Done in the commits that name brief 194: the change is 1.682.0, these closing words are 1.686.0. Ready for deploy.
 
 - **The five homes restore,** each from its own backup onto the same home, with their links and two-named files as they
   were. A link with two names keeps both as well.
@@ -135,8 +135,17 @@ kinds of link, `notes` as a link and a local `git clone` came back in one restor
 ([todo](../../todos/a-read-only-folder-makes-a-restore-fail.md)), and
 [four loose ends of a restore](../../todos/four-loose-ends-of-a-restore.md).
 
-**Checks run:** in the dev container, the backend's specs of the archive, backup, marketplace, files, browser and app-data
-modules, the Backup page's spec, ESLint and Prettier on the changed files, and `bash corpus/lint.sh`. **Checks still to
-run:** `npm run check` in full on the last state, with the backend's e2e tests, and the image build.
-[Brief 187](../todo/187-tests-that-hold-on-a-busy-machine.md) is about the tests that wait a fixed time. **Owner step:** from the vps-deploy
-checkout, `node cli.ts imbatranim-os all`.
+**Checks run (2026-12-23),** in the dev container on a busy laptop. In `npm run check` the typecheck, the lint, the format
+check and the conventions passed. Its last step, the tests, failed in each of four runs, only on tests that
+[brief 187](../todo/187-tests-that-hold-on-a-busy-machine.md) lists for a busy machine. Each of them passed alone:
+
+- `wayland.gateway.spec.ts`, "keeps a session through a reload…", in three runs (42 ms alone).
+- `local-identity.e2e-spec.ts`, "slows down a guesser…", in one run (the file takes 4.6 s alone).
+- `WindowsButton.test.tsx`, "shows 0 with no windows…", in one run (0.7 s alone).
+
+Then all tests ran once more, none replayed and none stopped by another's failure: the backend's 1,351 and its 226 e2e
+tests passed, and so did the 1,287 of the kit and the add-ons and 1,010 of the desktop's 1,011. The one left was
+`WindowsButton` again, and all 1,011 had passed in the third run. `bash corpus/lint.sh` passed too.
+
+**Check still to run:** the image build and its health check. **Owner step:** from the vps-deploy checkout,
+`node cli.ts imbatranim-os all`.

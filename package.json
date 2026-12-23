@@ -1,6 +1,6 @@
 {
   "name": "imbatranimos",
-  "version": "1.709.0",
+  "version": "1.710.0",
   "private": true,
   "license": "AGPL-3.0-only",
   "packageManager": "npm@11.21.3",
@@ -76,9 +76,6 @@
     "glob": "^14.0.9",
     "cheerio": {
       "parse5": "^8.1.1"
-    },
-    "monaco-editor": {
-      "dompurify": "^3.5.0"
     },
     "@compodoc/compodoc": {
       "i18next": "26.7.2"

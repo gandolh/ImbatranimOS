@@ -52,15 +52,22 @@ Brief 169 took the root `npm audit` from 75 findings to 4. The four have no fix 
   dropped from the docs site (the generated core reference with it), and minimatch re-resolved to 11 for
   `eslint-plugin-import-x`.
 
-## 2026-12-23 — Monaco's DOMPurify is overridden, and its own copy stays
+## 2026-12-23 — An override for Monaco's DOMPurify was tried and taken out
 
-[Brief 237](../briefs/done/237-the-app-groups-move-to-the-apps-newest-commit-and-three-advisories-close.md) revisits the
-first point above: `overrides` gives `monaco-editor` a `dompurify` of `^3.5.0`, and `npm audit` no longer names it.
+[Brief 237](../briefs/done/237-the-app-groups-move-to-the-apps-newest-commit-and-three-advisories-close.md) asked for the
+override that the first point above rejects: `overrides` gave `monaco-editor` a `dompurify` of `^3.5.0`, and `npm audit`
+stopped naming it. The brief was written without this page. The override was taken out the same day, and the decision
+of 2026-12-14 stands.
 
-**The override changes the npm package only, and Monaco doesn't load that one.** `monaco-editor` 0.57.0 carries a copy of
-its own, `esm/vs/base/browser/dompurify/dompurify.js`, and `domSanitize.js` beside it imports that file. The page still
-loads DOMPurify 3.4.15, seen in the running Code Editor.
+**The override changed the npm package only, and Monaco doesn't load that one.** `monaco-editor` 0.57.0 carries a copy of
+its own, `esm/vs/base/browser/dompurify/dompurify.js`, and `domSanitize.js` beside it imports that file. With the
+override in place the page still loaded DOMPurify 3.4.15, seen in the running Code Editor.
+
+**So it repaired nothing and hid the one sign there is.** The version Monaco names in its `package.json` is the version
+of the copy it carries, which makes the audit's line a true report of what runs. With the override the audit would have
+stayed quiet about a later advisory that the carried copy has.
 
 The seven advisories against 3.4.15 can't be reached there. Each needs `IN_PLACE`, `SAFE_FOR_TEMPLATES` or
-`PARSER_MEDIA_TYPE`, and Monaco's `domSanitize.js` sets none of them. So the audit is quiet now also when a new advisory
-appears that Monaco's copy has: on a Monaco update, read the version in that file.
+`PARSER_MEDIA_TYPE`, and Monaco's `domSanitize.js` sets none of them. `npm audit` goes on naming `dompurify`. When it
+names an advisory that isn't one of the seven, read what that one needs and look for it in `domSanitize.js`. On a Monaco
+update, read the version in the carried file.

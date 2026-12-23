@@ -157,6 +157,9 @@ Closing a Sheets window prints a React warning about unmounting a root. All of t
 - **The dompurify override changes nothing that runs.** Monaco loads a copy of its own, still 3.4.15. The advisories need
   options that Monaco doesn't set, so they can't be reached
   ([decisions-house-style.md](../../wiki/decisions-house-style.md)).
+- **Taken out after the build, the same day:** the dompurify override. It repaired nothing, and the decision of
+  2026-12-14 on that page had already rejected it, which this brief's author hadn't read. `npm audit` names `dompurify`
+  again, and the lockfile has 3.4.15 under `monaco-editor`. Two of the three advisories closed: axios and parse5.
 - **parse5 is used by the docs site's build and by tests,** never by the backend or the desktop. No dependant broke. The
   docs pages have the same text as the build of 2026-12-15, but for the pages whose source changed since.
 - **Left in the audit:** `domutils` 3.2.2 (high) and `semver` (moderate). The brief said the log lists `domutils`; it

@@ -7482,3 +7482,10 @@ axios is 1.23.0 and parse5 8.1.1; no dependant of parse5 broke. The override tha
 site, and Scramjet in the backend) and `semver` (moderate; the docs site), neither listed here before. Outcome, with the trial
 line by line, in
 [the brief](briefs/done/237-the-app-groups-move-to-the-apps-newest-commit-and-three-advisories-close.md). Ready for deploy.
+
+## [2026-12-23] dependencies | the override for Monaco's DOMPurify is taken out again
+
+Brief 237's override quieted `npm audit` and changed nothing that runs: Monaco loads a copy of its own, 3.4.15. The
+decision of 2026-12-14 had rejected that override, and it stands
+([decisions-house-style.md](wiki/decisions-house-style.md)). `npm audit --omit=dev` names `dompurify` again, beside
+`domutils` and `semver`. axios 1.23.0 and parse5 8.1.1 stay.

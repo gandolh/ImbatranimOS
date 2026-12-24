@@ -45,6 +45,22 @@ describe("Icon routes", () => {
     writeFileSync(join(share, "icons", "Flat", "128", "notepad++.png"), "png");
     writeFileSync(join(share, "icons", "Flat", "128", "firefox.svg"), "<svg>themed</svg>");
     writeFileSync(join(share, "icons", "hicolor", "128x128", "apps", "firefox.png"), "own");
+    // "Sized" draws a file type at each of the route's sizes, and an app has the same name in the folder listed first.
+    const sized = join(share, "icons", "Sized");
+    mkdirSync(join(sized, "apps"), { recursive: true });
+    writeFileSync(join(sized, "apps", "application-pdf.svg"), "<svg>app</svg>");
+    const sizes = [16, 24, 32, 48, 128];
+    for (const size of sizes) {
+      mkdirSync(join(sized, `mimes-${size}`));
+      writeFileSync(join(sized, `mimes-${size}`, "application-pdf.svg"), `<svg>document ${size}</svg>`);
+      writeFileSync(join(sized, `mimes-${size}`, "text-plain.svg"), `<svg>text ${size}</svg>`);
+    }
+    writeFileSync(
+      join(sized, "index.theme"),
+      `[Icon Theme]\nName=Sized icons\nHidden=true\nDirectories=apps,${sizes.map((s) => `mimes-${s}`).join(",")}\n` +
+        "[apps]\nSize=64\nType=Scalable\nMinSize=16\nMaxSize=512\nContext=Applications\n" +
+        sizes.map((s) => `[mimes-${s}]\nSize=${s}\nType=Fixed\nContext=MimeTypes\n`).join(""),
+    );
     writeFileSync(
       join(share, "applications", "firefox.desktop"),
       "[Desktop Entry]\nType=Application\nName=Firefox\nExec=firefox\nIcon=firefox\n",
@@ -102,6 +118,39 @@ describe("Icon routes", () => {
     await get("theme-icon?theme=Flat&names=..%2F128%2Fweb-browser").expect(404);
     await get("theme-icon?theme=Flat").expect(404);
     await get("theme-icon?theme=Flat&theme=Flat&names=web-browser").expect(404);
+  });
+
+  const body = async (query: string) =>
+    ((await get(`theme-icon?theme=Sized&${query}`).expect(200)).body as Buffer).toString();
+
+  it("answer an icon at 128 and an app's before a document when size and kind are left out", async () => {
+    expect(await body("names=text-plain")).toBe("<svg>text 128</svg>");
+    expect(await body("names=application-pdf")).toBe("<svg>app</svg>");
+  });
+
+  it("answer the drawing for each size the desktop asks for", async () => {
+    for (const size of [16, 24, 32, 48, 128])
+      expect(await body(`names=text-plain&size=${size}`)).toBe(`<svg>text ${size}</svg>`);
+  });
+
+  it("answer the document for a file, and the app when kind says so", async () => {
+    expect(await body("names=application-pdf&kind=file&size=16")).toBe("<svg>document 16</svg>");
+    expect(await body("names=application-pdf&kind=file")).toBe("<svg>document 128</svg>");
+    expect(await body("names=application-pdf&kind=app&size=16")).toBe("<svg>app</svg>");
+  });
+
+  it("refuse any other size or kind", async () => {
+    for (const odd of [
+      "size=20",
+      "size=",
+      "size=0",
+      "size=016",
+      "size=16.0",
+      "size=16&size=24",
+      "kind=",
+      "kind=folder",
+    ])
+      await get(`theme-icon?theme=Sized&names=text-plain&${odd}`).expect(400);
   });
 
   it("close the icon's file when the browser left before the answer", async () => {

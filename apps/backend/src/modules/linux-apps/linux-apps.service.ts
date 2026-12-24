@@ -21,7 +21,7 @@ import { closureSpeaksX11 } from "./xwayland";
 import { WaylandGateway } from "../wayland/wayland.gateway";
 import { SessionApps } from "../wayland/session-apps";
 import { execArgv, execTakesFile, parseDesktopEntry, pickLocalized } from "./desktop-entry";
-import { IconThemes, type IconTheme } from "./icon-themes";
+import { ICON_KINDS, ICON_SIZES, IconThemes, type IconTheme } from "./icon-themes";
 import { claimsOf, loadGlobs, type MimeGlobs } from "./mime-globs";
 import {
   linuxAppsPaths,
@@ -189,6 +189,14 @@ export function parseLanguages(raw: unknown): string[] {
 
 /** At most this many names in one icon request; the desktop asks for a name and its few aliases. */
 const ICON_NAMES_MAX = 20;
+
+/** The choice a query parameter names, or undefined when it is left out. Anything else is a 400. */
+function oneOf<T extends string | number>(choices: readonly T[], value: unknown, name: string): T | undefined {
+  if (value === undefined) return undefined;
+  const choice = choices.find((c) => String(c) === value);
+  if (choice === undefined) throw new BadRequestException(`${name} must be one of: ${choices.join(", ")}`);
+  return choice;
+}
 
 const ICON_DIRS = [
   "scalable",
@@ -785,11 +793,13 @@ export class LinuxAppsService implements OnModuleDestroy {
   /**
    * The first icon of `names` (`web-browser,internet-web-browser`) in a theme
    * or its parents, for the desktop's own apps and for file types. Never an
-   * installed app's own icon: a name the theme lacks is not found.
+   * installed app's own icon: a name the theme lacks is not found. `size` and
+   * `kind` are one of the lookup's own, or left out.
    */
-  async themeIcon(theme: unknown, names: unknown): Promise<OpenIcon> {
+  async themeIcon(theme: unknown, names: unknown, size?: unknown, kind?: unknown): Promise<OpenIcon> {
     const wanted = typeof names === "string" ? names.split(",").slice(0, ICON_NAMES_MAX) : [];
-    return this.openIcon(await this.iconThemes.find(theme, wanted));
+    const pixels = oneOf(ICON_SIZES, size, "size");
+    return this.openIcon(await this.iconThemes.find(theme, wanted, pixels, oneOf(ICON_KINDS, kind, "kind")));
   }
 
   private async openIcon(path: string | null): Promise<OpenIcon> {

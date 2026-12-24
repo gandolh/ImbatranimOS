@@ -32,8 +32,8 @@ with crimson, square corners, Space Grotesk.
 _Avoid_: the old look, the black-and-white theme, the default theme.
 
 **Icon set**:
-What the app icons are drawn from, chosen in Settings → Appearance → Icons: our own (ImbatranimOS, the default) or an
-icon theme. It is independent of the theme and follows the mode.
+What the icons of apps, folders and file types are drawn from, chosen in Settings → Appearance → Icons: our own
+(ImbatranimOS, the default, with line icons for folders and files) or an icon theme. It is independent of the theme and follows the mode.
 _Avoid_: icon pack (that is our own drawings only), icon style.
 
 **Icon theme**:

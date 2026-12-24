@@ -378,7 +378,7 @@ export function Desktop({ wallpaper }: DesktopProps) {
                   return true;
                 }}
                 label={item.label}
-                icon={item.kind === "launcher" ? item.app.icon : entryGlyph(item.kind, item.key)}
+                icon={item.kind === "launcher" ? item.app.icon : entryGlyph(item.kind, item.path)}
                 onOpen={() => openItem(item)}
                 position={pos}
                 onPositionChange={(newPos) => updateIconPosition(item.key, newPos)}

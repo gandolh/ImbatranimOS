@@ -13,7 +13,7 @@ export function folderIconClass(onSelectedRow: boolean): string {
   return onSelectedRow ? "text-on-primary-container" : "text-primary";
 }
 
-export function getFileIcon(entry: FsEntry, size = 16, onSelectedRow = false) {
+export function getFileIcon(entry: Pick<FsEntry, "name" | "type">, size = 16, onSelectedRow = false) {
   const props = { size, strokeWidth: 1.5 } as const;
   if (entry.type === "directory") return <Folder {...props} className={folderIconClass(onSelectedRow)} />;
   const ext = entry.name.split(".").pop()?.toLowerCase() ?? "";

@@ -78,3 +78,45 @@ All settled. None is open.
   themes' small drawings.
 - Without `size` and `kind` the route answers what it did before.
 - `npm run check` exits 0.
+
+## Outcome (2026-12-24)
+
+Built as specced, 1.738.0, kit 1.10.0. Under Fluent or WhiteSur, Files (list, grid, preview, search results) and the
+desktop draw folders and file types from the theme. Our own set is as it was.
+
+- **One way to ask a theme for an icon.** Brief 191's loading moved from core into the kit as `ThemeIcon`, and the app
+  icons use it too. One mounted icon asks for an address and the others wait for its answer.
+- **`fileIconNames(type, path)`** is the table: the exact type, then the general one, or `folder`. The home's own
+  folders (Desktop, Documents, Downloads, Music, Pictures, Videos) get the theme's sign at the top of a root only.
+- **`system.appearance.fileIconUrl?(names, size)`** answers the address, or null under our own set.
+- **The route** takes `size` and `kind`; the kept answers go by theme, name, size and the round of folders.
+
+**The two variants differ in the folders, so they follow the mode.** At 16, 22 and 24 px the folders are line drawings,
+dark in `-light` and light in `-dark` (245 of Fluent's 256 files at 16 px differ, 250 of WhiteSur's 261). The folders for
+32 px and up are the same files but for 20 of WhiteSur's, none of which Files draws. The file types are the same.
+
+**A folder with 2,000 files** made 10 requests for 10 addresses in each theme, scrolled to its last row, and 10 more
+as a grid, which draws another size. Our own set made none.
+
+**Found while looking at the captures, and repaired:**
+
+- On a selected row about half of the small drawings were under 2:1 on the accents in light. The picture keeps the
+  list's own ground there. In six combinations of theme, mode and accent, all 22 icons have the same pixels on a
+  selected row as on another one.
+- A Shift+click painted the browser's own selection blue over the pictures. They are out of it, as the names were.
+- A phone's list draws at 20 px and first asked for 24, where both themes have line folders and full-colour files. Up
+  to 20 px the page asks for 16.
+
+**Different from the brief:** that last one (the page doesn't always ask for the size it draws at). `user-home` and
+`user-trash` aren't in the table, since nothing draws them. WebP asks for the general image name only: both themes draw
+its own at large sizes alone. Outside the owned files: `themeIcon.tsx`, `packIcon.ts`, `DesktopIcon.tsx` and
+`sharedKit.ts` in core, `ThemeIcon.tsx` and the exports in the kit, and the two pages that describe the kit for app
+authors.
+
+**For the next briefs:** an app asks with `fileIconNames`, `system.appearance.fileIconUrl?.()` and `ThemeIcon`; what is
+left is in [the todo](../../todos/what-files-left-as-line-icons.md).
+
+**Checks run:** `npm run check` in the dev container, in a folder of our own with a fresh `npm ci` (exit 0), each rule
+broken once to see its test fail (28 breaks, 28 caught), `npm run check:fast` on the host (exit 0), `bash corpus/lint.sh`
+(exit 0). **Checks skipped:** the image build and its health check, the controller's step. **Owner steps:** from the
+vps-deploy checkout, `node cli.ts imbatranim-os all`; then look at Files in the three sets.

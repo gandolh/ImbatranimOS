@@ -132,11 +132,20 @@ export class LinuxAppsController {
   /**
    * GET /api/linux-apps/theme-icon?theme=Fluent&names=web-browser,internet-web-browser
    * → the first of these icons the theme or its parents have, or a 404. Never
-   * an installed app's own icon.
+   * an installed app's own icon. `size` is 16, 24, 32, 48 or 128, the pixels
+   * the page draws it at, and 128 when left out. `kind=file` looks among the
+   * theme's file types and places first; `app`, the default, takes its folders
+   * as they come. Another size or kind is a 400.
    */
   @Get("theme-icon")
-  async themeIcon(@Res() res: Response, @Query("theme") theme?: string, @Query("names") names?: string): Promise<void> {
-    sendIcon(res, await this.apps.themeIcon(theme, names));
+  async themeIcon(
+    @Res() res: Response,
+    @Query("theme") theme?: string,
+    @Query("names") names?: string,
+    @Query("size") size?: string,
+    @Query("kind") kind?: string,
+  ): Promise<void> {
+    sendIcon(res, await this.apps.themeIcon(theme, names, size, kind));
   }
 
   /**

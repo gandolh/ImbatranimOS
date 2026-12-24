@@ -160,6 +160,67 @@ describe("IconThemes", () => {
     });
   });
 
+  describe("for a file type", () => {
+    /** Two drawings of each file type, and an app's icon that has a file type's name, listed first as real themes do. */
+    const mixed = (id: string, icons: string[], keys?: string) =>
+      theme(
+        packaged,
+        id,
+        {
+          "scalable/apps": "Size=64\nType=Scalable\nMinSize=16\nMaxSize=512\nContext=Applications",
+          "16/mimetypes": fixed(16, "Context=MimeTypes"),
+          "16/places": fixed(16, "Context=Places"),
+          "scalable/mimetypes": "Size=64\nType=Scalable\nMinSize=24\nMaxSize=512\nContext=MimeTypes",
+        },
+        icons,
+        keys,
+      );
+    async function findFile(id: string, size: 16 | 24 | 32 | 48 | 128, ...names: string[]): Promise<string | null> {
+      const path = await themes.find(id, names, size, "file");
+      return path && readFileSync(path, "utf8");
+    }
+
+    it("answers an app's icon and the size of 128 when neither size nor kind is given", async () => {
+      mixed("T", ["scalable/apps/application-pdf.svg", "16/mimetypes/application-pdf.svg", "16/places/folder.svg"]);
+      expect(await find("T", "application-pdf")).toBe("T/scalable/apps/application-pdf.svg");
+      expect(await find("T", "folder")).toBe("T/16/places/folder.svg");
+      theme(packaged, "Sizes", { "16": fixed(16), "128": fixed(128) }, ["16/app.svg", "128/app.svg"]);
+      expect(await find("Sizes", "app")).toBe("Sizes/128/app.svg");
+    });
+
+    it("takes the drawing made for the size asked", async () => {
+      mixed("T", ["16/mimetypes/text-plain.svg", "scalable/mimetypes/text-plain.svg"]);
+      expect(await findFile("T", 16, "text-plain")).toBe("T/16/mimetypes/text-plain.svg");
+      for (const size of [24, 32, 48, 128] as const)
+        expect(await findFile("T", size, "text-plain")).toBe("T/scalable/mimetypes/text-plain.svg");
+      expect(await findFile("T", 16, "text-plain")).toBe("T/16/mimetypes/text-plain.svg");
+    });
+
+    it("tries every name among file types and places before an app's folder", async () => {
+      mixed("T", ["scalable/apps/application-pdf.svg", "16/mimetypes/x-office-document.svg", "16/places/folder.svg"]);
+      expect(await findFile("T", 48, "application-pdf", "x-office-document")).toBe(
+        "T/16/mimetypes/x-office-document.svg",
+      );
+      expect(await findFile("T", 48, "application-pdf", "folder")).toBe("T/16/places/folder.svg");
+      expect(await findFile("T", 48, "application-pdf")).toBe("T/scalable/apps/application-pdf.svg");
+    });
+
+    it("keeps an app's answer and a file's apart, whichever was asked first", async () => {
+      mixed("T", ["scalable/apps/application-pdf.svg", "scalable/mimetypes/application-pdf.svg"]);
+      const app = "T/scalable/apps/application-pdf.svg";
+      const file = "T/scalable/mimetypes/application-pdf.svg";
+      expect(await find("T", "application-pdf")).toBe(app);
+      expect(await findFile("T", 128, "application-pdf")).toBe(file);
+      expect(await find("T", "application-pdf")).toBe(app);
+    });
+
+    it("answers from the theme's app folder before its parent", async () => {
+      mixed("Base", ["scalable/mimetypes/application-pdf.svg"]);
+      mixed("T", ["scalable/apps/application-pdf.svg"], "Inherits=Base");
+      expect(await findFile("T", 48, "application-pdf")).toBe("T/scalable/apps/application-pdf.svg");
+    });
+  });
+
   describe("reads a theme it can't trust", () => {
     const one = { "128": fixed(128) };
 

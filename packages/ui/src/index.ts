@@ -19,6 +19,7 @@ export { ConfirmDialog, useConfirm } from "./components/ConfirmDialog";
 export { UnsavedChangesDialog } from "./components/UnsavedChangesDialog";
 export { FileConflictDialog, type FileConflictDialogProps } from "./components/FileConflictDialog";
 export { ContextMenu, type ContextMenuItem } from "./components/ContextMenu";
+export { ThemeIcon, forgetThemeIcons } from "./components/ThemeIcon";
 export { PromptDialog, usePrompt, type PromptOptions } from "./components/PromptDialog";
 
 export {
@@ -51,6 +52,7 @@ export { installMapGetOrInsert } from "./lib/mapGetOrInsert";
 export { isTextEntry } from "./lib/textEntry";
 export { desktopSessionId, renewDesktopSessionId } from "./lib/desktopSession";
 export { fileName, FileConflictError, UploadTooLargeError } from "./lib/files";
+export { fileIconNames } from "./lib/fileIconNames";
 export {
   BOM,
   decodeFileText,

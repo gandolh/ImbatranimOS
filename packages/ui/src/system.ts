@@ -435,11 +435,24 @@ export type SystemAppearanceState = { theme: "dark" | "light"; accent: string };
 /**
  * `system.appearance` — read the OS theme. Most apps need nothing here (the
  * design tokens are CSS variables); this exists for the ones that drive a
- * non-DOM surface from it — xterm's palette, Monaco's theme. Live changes
- * arrive via `on('appearance-changed', …)`.
+ * non-DOM surface from it — xterm's palette, Monaco's theme — and for the ones
+ * that list files. Live changes arrive via `on('appearance-changed', …)`.
  */
 export interface SystemAppearance {
   get(): SystemAppearanceState;
+  /**
+   * Where the picture of a file or folder is in the icon theme the owner
+   * chose, or null with the desktop's own set, under which an app draws an
+   * icon of its own. `names` are the icon's names in the order to try them
+   * (`fileIconNames` has them), and `size` is the size in CSS pixels it is
+   * drawn at. `ThemeIcon` draws the answer, with the app's own icon while it
+   * loads and when the theme has none. A change of set or mode arrives as
+   * `appearance-changed`.
+   *
+   * Since kit 1.10.0, and optional for that reason: a desktop from before it
+   * has none, so an app that may run there checks for it.
+   */
+  fileIconUrl?(names: readonly string[], size: number): string | null;
 }
 
 /**

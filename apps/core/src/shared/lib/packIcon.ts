@@ -16,3 +16,12 @@ export function isPackIcon(icon: AppConfig["icon"]): boolean {
  */
 export const PACK_TILE =
   "flex shrink-0 overflow-hidden rounded-(--k-icon-corner) shadow-(--k-shadow-tile) has-[img[data-theme-icon]]:overflow-visible has-[img[data-theme-icon]]:shadow-none has-[img[data-theme-icon]]:ring-0";
+
+/**
+ * The same for the white tile around a file or folder's line icon: a theme's picture takes the tile's place, and its
+ * selection is the edge a pack icon's frame gets.
+ */
+export const GLYPH_TILE =
+  "has-[img[data-theme-icon]]:border-transparent has-[img[data-theme-icon]]:bg-transparent has-[img[data-theme-icon]]:shadow-none";
+export const GLYPH_TILE_SELECTED =
+  "has-[img[data-theme-icon]]:rounded-(--k-icon-corner) has-[img[data-theme-icon]]:outline-2 has-[img[data-theme-icon]]:outline-offset-2 has-[img[data-theme-icon]]:outline-primary";

@@ -6,6 +6,7 @@ import { useIntentStore } from "../shared/store/intentStore";
 import { useNotificationStore } from "../shared/store/notificationStore";
 import { useShortcutStore } from "../shared/hooks/shortcutRegistry";
 import { useSoundStore } from "../shared/store/soundStore";
+import { useAppearanceStore } from "../shared/store/appearanceStore";
 
 function openTestWindow(appId: string): string {
   return useWindowStore.getState().openWindow(appId, appId, { width: 400, height: 300 }, { width: 200, height: 150 });
@@ -311,5 +312,35 @@ describe("sound", () => {
     off();
     useSoundStore.getState().setMuted(false);
     expect(seen).toHaveLength(2);
+  });
+});
+
+describe("appearance.fileIconUrl", () => {
+  const names = ["image-svg+xml", "image-x-generic"];
+  const address = (size: number) => {
+    const url = createSystemHandle("file-manager", null).appearance.fileIconUrl?.(names, size);
+    return url && url.replace(window.location.origin, "");
+  };
+  afterEach(() => useAppearanceStore.setState({ icons: "imbatranimos", mode: "light" }));
+
+  it("is null with our own set, in both modes", () => {
+    for (const mode of ["light", "dark"] as const) {
+      useAppearanceStore.setState({ icons: "imbatranimos", mode });
+      expect(address(16)).toBeNull();
+    }
+  });
+
+  it("is the chosen theme's file for the mode, with the names in order", () => {
+    const query = "names=image-svg%2Bxml%2Cimage-x-generic&size=16&kind=file";
+    useAppearanceStore.setState({ icons: "whitesur", mode: "light" });
+    expect(address(16)).toBe(`/api/linux-apps/theme-icon?theme=WhiteSur-light&${query}`);
+    useAppearanceStore.setState({ mode: "dark" });
+    expect(address(16)).toBe(`/api/linux-apps/theme-icon?theme=WhiteSur-dark&${query}`);
+  });
+
+  it("asks in a size the backend answers: the next one up, and a phone's list in a desktop list's", () => {
+    useAppearanceStore.setState({ icons: "fluent" });
+    const asked = [14, 16, 20, 24, 32, 40, 48, 64, 300].map((size) => /size=(\d+)/.exec(address(size) ?? "")?.[1]);
+    expect(asked).toEqual(["16", "16", "16", "24", "32", "48", "48", "128", "128"]);
   });
 });

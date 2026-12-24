@@ -54,6 +54,7 @@ type FakeOpts = {
   pickDirectory?: SystemHandle["fs"]["pickDirectory"];
   openApp?: SystemHandle["intents"]["openApp"];
   openerName?: (appId: string) => string | null;
+  fileIconUrl?: SystemHandle["appearance"]["fileIconUrl"];
   staleTime?: number;
 };
 
@@ -113,7 +114,7 @@ function fakeSystem(opts: FakeOpts = {}): SystemHandle {
       },
     },
     shortcuts: { register: unsubscribe, document: unsubscribe },
-    appearance: { get: () => ({ theme: "light", accent: "#000" }) },
+    appearance: { get: () => ({ theme: "light", accent: "#000" }), fileIconUrl: opts.fileIconUrl },
     schedule: { claim: async () => true },
     notify: () => "",
     on: unsubscribe,
@@ -699,5 +700,29 @@ describe("File Manager opening a launcher", () => {
     const openApp = vi.fn(() => "w2");
     await open("notepad.desktop", { openApp, openerName: () => null });
     expect(openApp).toHaveBeenCalledExactlyOnceWith("notepad", { openPath: "Desktop/notepad.desktop", root: "home" });
+  });
+});
+
+describe("under an icon theme", () => {
+  const asked = () => [...container.querySelectorAll("img")].map((img) => img.getAttribute("src")).sort();
+  const fileIconUrl = (names: readonly string[], size: number) => `/icon/${size}/${names[0]}`;
+  const press = (label: string) =>
+    act(() => void container.querySelector<HTMLElement>(`[aria-label="${label}"]`)!.click());
+
+  it("the list and the preview ask the theme once each, in the size they draw", async () => {
+    const files = [...ENTRIES, { ...ENTRIES[0], name: "one.pdf", path: "one.pdf" }];
+    const get = vi.fn(async (url: string) => ({ data: url === "/files" ? files : [], status: 200, headers: {} }));
+    await renderFileManager({ fileIconUrl, get });
+    expect(asked()).toEqual(["/icon/16/application-pdf", "/icon/16/text-plain"]);
+    press("Show preview pane");
+    act(() => void container.querySelector<HTMLElement>('[data-entry-path="one.pdf"]')!.click());
+    await act(() => new Promise((r) => setTimeout(r, 200)));
+    expect(asked()).toEqual(["/icon/16/application-pdf", "/icon/16/text-plain", "/icon/40/application-pdf"]);
+  });
+
+  it("the grid asks in the grid's size", async () => {
+    await renderFileManager({ fileIconUrl });
+    press("Switch to icons view");
+    expect(asked()).toEqual(["/icon/32/text-plain"]);
   });
 });

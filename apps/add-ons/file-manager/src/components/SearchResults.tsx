@@ -2,7 +2,7 @@ import { SearchX, AlertTriangle, CornerDownLeft } from "lucide-react";
 import { cn } from "@imbatranim/ui";
 import { ScrollArea } from "@imbatranim/ui";
 import type { SearchHit } from "../api/filesApi";
-import { getFileIcon } from "../lib/entryPresentation";
+import { EntryIcon } from "./EntryIcon";
 import { parentOf, resultCountLabel, scopeLabel, truncationNote } from "../lib/searchPresentation";
 
 type SearchResultsProps = {
@@ -142,7 +142,9 @@ export function SearchResults({
                     selected ? "bg-primary-container text-on-primary-container" : "hover:bg-surface-container",
                   )}
                 >
-                  <span className="shrink-0">{getFileIcon({ ...hit, size: 0, modifiedAt: "" }, 14, selected)}</span>
+                  <span className="shrink-0">
+                    <EntryIcon entry={hit} size={14} onSelectedRow={selected} />
+                  </span>
                   <span className="font-content text-control truncate">{hit.name}</span>
                   <span
                     className={cn(

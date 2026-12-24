@@ -1,6 +1,6 @@
 ---
-summary: Linux apps calls made while building briefs 45-49 (2026-11-06) - cursor images and the X11 clipboard bridge (48), a notification click via a source and an activation registry (49), the host speaks text-input-v3 itself and the phone's hidden input focuses on tap, launchers carry file types and launch takes a home-jailed file, shared-mime-info joins the image, the backend serves the Settings portal as a second bus service, and the lookup of an icon in a Linux icon theme (2026-12-22).
-updated: 2026-12-22
+summary: Linux apps calls made while building briefs 45-49 (2026-11-06) - cursor images and the X11 clipboard bridge (48), a notification click via a source and an activation registry (49), the host speaks text-input-v3 itself and the phone's hidden input focuses on tap, launchers carry file types and launch takes a home-jailed file, shared-mime-info joins the image, the backend serves the Settings portal as a second bus service, the lookup of an icon in a Linux icon theme (2026-12-22), and the folders and file types Files and the desktop draw from it (2026-12-24).
+updated: 2026-12-24
 ---
 
 # Decisions: Linux apps' input, files and look (2026-11-06)
@@ -124,20 +124,42 @@ keeps no choice. The rules a caller sees:
 - A name the theme and its parents lack is a 404 (owner). The lookup for our
   own apps and for file types never reads `hicolor`; a Linux app gets the
   theme's icon, else the one it has without a theme.
-- One size, 128 px, for every request: the desktop scales it down, and a theme
-  of PNGs stays sharp on a phone's screen.
+- An app's icon is asked for at 128 px: the desktop scales it down, and a theme
+  of PNGs stays sharp on a phone's screen. A file type's or folder's names its
+  `size` (16, 24, 32, 48 or 128; anything else is a 400).
+- `kind=file` tries every name in the theme's `MimeTypes` and `Places` folders
+  before its others. Without it `application-pdf` is an app's icon in both
+  themes, whose app folders come first.
 - An icon's real path has to be in the store or in the user's icon folder. The
   check runs again on the open file (`/proc/self/fd`), so a link swapped in
   between serves nothing. `~/.local/share/icons` itself may not be a link.
 - An answer about the store is kept until its theme's store path changes; one
   about the user's folder for five seconds, the specification's rule.
-Rejected: a size in the request (Fluent and WhiteSur answer with the same SVG
-from 32 px up, and a cache by theme and name stays small); a listing of each
-theme (WhiteSur has 44,620 files and links).
+Rejected: a listing of each theme (WhiteSur has 44,620 files and links).
 **Why**: a theme is someone else's files, and this desktop can be reached from
 the internet.
-- *Consequence*: a name is looked up in every kind of folder. `application-pdf` finds
-  an app's icon in both themes, because their app folders come first.
 - *Consequence*: the Fluent and WhiteSur packages both carry
   `hicolor/index.theme`, so `nix profile add` refuses the second one unless it
   gets another `--priority`.
+
+## Files and the desktop draw folders and file types from the icon theme
+_2026-12-24_ — Brief 193. The kit's `fileIconNames` is the one table of names:
+the exact type, then the general one. `system.appearance.fileIconUrl?` (kit
+1.10.0) turns them into an address, null under our own set, and the kit's
+`ThemeIcon` draws it. The app icons go through the same `ThemeIcon`: one hidden
+image asks for an address, the others wait, and a 404 is not asked for again
+until the set changes.
+- Our own set keeps the line icons, and so does a name the theme lacks.
+- Up to 20 px the page asks for the 16 px drawing. At 24 both themes have a line
+  folder but only full-colour files, and a phone's list draws at 20.
+- WebP asks for the general image name only: both themes draw `image-webp` at
+  large sizes alone.
+- In both themes the folders drawn for 16, 22 and 24 px are dark in `-light` and
+  light in `-dark`, so they follow the mode. From 32 px up the folders are the
+  same files, and the file types are the same at every size.
+- A picture on a selected row keeps the list's own ground under it. On the
+  accents alone about half of the small drawings were under 2:1 in light.
+**Why**: a theme's drawings have colours of their own, and a list has to stay
+one style.
+- *Consequence*: a folder at the top of a root called Desktop, Documents,
+  Downloads, Music, Pictures or Videos gets the theme's sign for it.

@@ -7,7 +7,8 @@ import type { VirtualList } from "@imbatranim/ui";
 import type { FsEntry } from "../types";
 import { modeFromEvent, type SelectMode } from "../lib/selectionModel";
 import { ariaSort, SORT_LABELS, type SortDir, type SortKey } from "../lib/fileSort";
-import { formatSize, getFileIcon } from "../lib/entryPresentation";
+import { formatSize } from "../lib/entryPresentation";
+import { EntryIcon } from "./EntryIcon";
 import dayjs from "dayjs";
 
 const SORT_COLUMNS: SortKey[] = ["name", "size", "modified"];
@@ -244,7 +245,9 @@ const FileRow = memo(function FileRow({
         "apricot:bg-transparent apricot:hover:bg-transparent",
       )}
     >
-      <td className={cn("px-2 py-1", cellFill(isSelected))}>{getFileIcon(entry, 16, isSelected)}</td>
+      <td className={cn("px-2 py-1", cellFill(isSelected))}>
+        <EntryIcon entry={entry} size={16} onSelectedRow={isSelected} />
+      </td>
       <td className={cn("px-2 py-1", cellFill(isSelected))}>
         {isRenaming ? <RenameInput value={renameValue} h={h} /> : <span className="select-none">{entry.name}</span>}
       </td>
@@ -322,7 +325,9 @@ const CompactRow = memo(function CompactRow({
         "apricot:bg-transparent apricot:hover:bg-transparent",
       )}
     >
-      <td className={cn("px-2 py-1", cellFill(isSelected))}>{getFileIcon(entry, 20, isSelected)}</td>
+      <td className={cn("px-2 py-1", cellFill(isSelected))}>
+        <EntryIcon entry={entry} size={20} onSelectedRow={isSelected} />
+      </td>
       <td className={cn("py-1 pr-2", cellFill(isSelected))}>
         {isRenaming ? (
           <RenameInput value={renameValue} h={h} />

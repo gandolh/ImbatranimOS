@@ -3,7 +3,7 @@ import { m } from "framer-motion";
 import { cn, useLongPress } from "@imbatranim/ui";
 import type { AppConfig } from "../../../contract";
 import { isTouchOnly } from "../../lib/touchOnly";
-import { PACK_TILE, isPackIcon } from "../../lib/packIcon";
+import { GLYPH_TILE, GLYPH_TILE_SELECTED, PACK_TILE, isPackIcon } from "../../lib/packIcon";
 import { ICON_HEIGHT, ICON_WIDTH, clampToDesktop } from "./layoutIcons";
 
 type DesktopIconProps = {
@@ -43,7 +43,7 @@ const RAISED =
 /**
  * A pack icon is the tile, drawn at the tile's size in its own colour, with Classic's outline around it as a ring.
  * A selection draws the accent edge outside it. A lucide glyph keeps the white tile, which turns to the accent
- * container when selected.
+ * container when selected. An icon theme's picture of a file or folder has neither, and is selected as a pack icon is.
  */
 function tileLook(packIcon: boolean, selected: boolean): string {
   if (packIcon) {
@@ -53,8 +53,8 @@ function tileLook(packIcon: boolean, selected: boolean): string {
       selected && "outline-primary outline-2 outline-offset-2",
     );
   }
-  const tile = "rounded-tile items-center justify-center border";
-  if (selected) return cn(tile, "border-primary bg-primary-container text-on-primary-container");
+  const tile = cn("rounded-tile items-center justify-center border", GLYPH_TILE);
+  if (selected) return cn(tile, GLYPH_TILE_SELECTED, "border-primary bg-primary-container text-on-primary-container");
   return cn(
     tile,
     RAISED,

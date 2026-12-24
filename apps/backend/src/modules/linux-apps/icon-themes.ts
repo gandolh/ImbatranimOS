@@ -19,12 +19,35 @@ export interface IconTheme {
   name: string;
 }
 
+/** The sizes a lookup can ask for, in pixels. */
+export const ICON_SIZES = [16, 24, 32, 48, 128] as const;
+export type IconSize = (typeof ICON_SIZES)[number];
+
+/**
+ * What the icon stands for. A `file` is looked for among the theme's file
+ * types and places first: `application-pdf` is a document there, and also the
+ * icon of an app that opens one.
+ */
+export const ICON_KINDS = ["app", "file"] as const;
+export type IconKind = (typeof ICON_KINDS)[number];
+
+interface Subfolder {
+  path: string;
+  /** The smallest and the largest icon it is for, in pixels. */
+  min: number;
+  max: number;
+  scale: number;
+  /** Its `Context` is file types or places. */
+  ofFiles: boolean;
+}
+
 interface ThemeIndex {
   name: string;
   hidden: boolean;
   parents: string[];
-  /** The theme's subfolders, in the order a lookup tries them. */
-  folders: string[];
+  folders: Subfolder[];
+  /** `folders` in the order a lookup tries them, by the size it asks for. */
+  bySize: Map<IconSize, Subfolder[]>;
 }
 
 interface Where {
@@ -41,11 +64,20 @@ interface Theme {
 }
 
 /**
- * The size a lookup asks for, in pixels. The desktop draws an app icon at 40
+ * The size of a lookup that names none. The desktop draws an app icon at 40
  * and a screen can have three device pixels for each, so a theme of PNGs
  * answers with one that stays sharp.
  */
-const ICON_SIZE = 128;
+const DEFAULT_SIZE: IconSize = 128;
+
+/** The folders a lookup goes through with every name before it takes the next ones. */
+const ROUNDS: Record<IconKind, readonly { name: string; has: (folder: Subfolder) => boolean }[]> = {
+  app: [{ name: "all", has: () => true }],
+  file: [
+    { name: "files", has: (folder) => folder.ofFiles },
+    { name: "others", has: (folder) => !folder.ofFiles },
+  ],
+};
 
 const MAX_INDEX_BYTES = 512 * 1024;
 const MAX_PARENT_LEVELS = 8;
@@ -123,15 +155,14 @@ function pixels(value: string | undefined, otherwise: number): number {
 }
 
 /**
- * How far a subfolder's icons are from {@link ICON_SIZE}, or null when the
- * index doesn't describe the folder. The range of a `Threshold` folder is its
- * size give or take the threshold; the specification's pseudocode measures
- * from `MinSize` and `MaxSize` there, which GTK and Qt don't.
+ * What the index says of a subfolder, or null when it doesn't describe it. The
+ * range of a `Threshold` folder is its size give or take the threshold; the
+ * specification's pseudocode measures from `MinSize` and `MaxSize` there,
+ * which GTK and Qt don't.
  */
-function sizeDistance(keys: Map<string, string> | undefined): { exact: boolean; distance: number } | null {
+function subfolder(path: string, keys: Map<string, string> | undefined): Subfolder | null {
   const size = pixels(keys?.get("Size"), 0);
   if (!keys || size === 0) return null;
-  const scale = pixels(keys.get("Scale"), 1);
   let min = size;
   let max = size;
   const type = keys.get("Type") ?? "Threshold";
@@ -143,8 +174,28 @@ function sizeDistance(keys: Map<string, string> | undefined): { exact: boolean; 
     min = size - threshold;
     max = size + threshold;
   }
-  const distance = Math.max(min * scale - ICON_SIZE, ICON_SIZE - max * scale, 0);
-  return { exact: scale === 1 && distance === 0, distance };
+  const context = keys.get("Context");
+  return {
+    path,
+    min,
+    max,
+    scale: pixels(keys.get("Scale"), 1),
+    ofFiles: context === "MimeTypes" || context === "Places",
+  };
+}
+
+/** A theme's subfolders for one size: the exact ones as the theme lists them, then the closest first. */
+function foldersFor({ folders, bySize }: ThemeIndex, size: IconSize): Subfolder[] {
+  const kept = bySize.get(size);
+  if (kept) return kept;
+  const sized = folders.map((folder) => {
+    const distance = Math.max(folder.min * folder.scale - size, size - folder.max * folder.scale, 0);
+    return { folder, distance, exact: folder.scale === 1 && distance === 0 };
+  });
+  sized.sort((a, b) => Number(b.exact) - Number(a.exact) || a.distance - b.distance);
+  const ordered = sized.map((s) => s.folder);
+  bySize.set(size, ordered);
+  return ordered;
 }
 
 function parseIndex(text: string): ThemeIndex | null {
@@ -152,19 +203,15 @@ function parseIndex(text: string): ThemeIndex | null {
   const theme = all.get("Icon Theme")?.plain;
   if (!theme) return null;
   const listed = new Set([...list(theme.get("Directories")), ...list(theme.get("ScaledDirectories"))]);
-  const sized = [...listed]
-    .filter(isSubfolder)
-    .slice(0, MAX_FOLDERS)
-    .flatMap((folder) => {
-      const size = sizeDistance(all.get(folder)?.plain);
-      return size ? [{ folder, ...size }] : [];
-    });
-  sized.sort((a, b) => Number(b.exact) - Number(a.exact) || a.distance - b.distance);
   return {
     name: (theme.get("Name") ?? "").slice(0, MAX_NAME_CHARS),
     hidden: theme.get("Hidden") === "true",
     parents: list(theme.get("Inherits")).filter(isPlainName),
-    folders: sized.map((s) => s.folder),
+    folders: [...listed]
+      .filter(isSubfolder)
+      .slice(0, MAX_FOLDERS)
+      .flatMap((path) => subfolder(path, all.get(path)?.plain) ?? []),
+    bySize: new Map(),
   };
 }
 
@@ -236,17 +283,26 @@ export class IconThemes {
   /**
    * The real path of the first icon of `names` that `theme` has, or else its
    * parents: a theme is tried with every name before its parent is. Null when
-   * none has one.
+   * none has one. `size` is the one it will be drawn at; a theme can have a
+   * simpler drawing for a small one.
    */
-  async find(theme: unknown, names: readonly string[]): Promise<string | null> {
+  async find(
+    theme: unknown,
+    names: readonly string[],
+    size: IconSize = DEFAULT_SIZE,
+    kind: IconKind = "app",
+  ): Promise<string | null> {
     const where = await this.where();
     for await (const found of this.chain(theme, where)) {
-      for (const name of names) {
-        if (!isPlainName(name)) continue;
-        const icon = await this.icons.get([...found.places, name].join("\0"), this.keepFor(found.places, where), () =>
-          this.search(found, name, where.roots),
-        );
-        if (icon) return icon;
+      for (const round of ROUNDS[kind]) {
+        for (const name of names) {
+          if (!isPlainName(name)) continue;
+          const key = [...found.places, name, size, round.name].join("\0");
+          const icon = await this.icons.get(key, this.keepFor(found.places, where), () =>
+            this.search(found.places, foldersFor(found.index, size).filter(round.has), name, where.roots),
+          );
+          if (icon) return icon;
+        }
       }
     }
     return null;
@@ -296,11 +352,16 @@ export class IconThemes {
     for (const parent of theme.index.parents) yield* this.chain(parent, where, level + 1, seen);
   }
 
-  private async search({ places, index }: Theme, name: string, roots: string[]): Promise<string | null> {
-    for (const folder of index.folders) {
+  private async search(
+    places: readonly string[],
+    folders: readonly Subfolder[],
+    name: string,
+    roots: string[],
+  ): Promise<string | null> {
+    for (const folder of folders) {
       for (const place of places) {
         for (const ext of [".png", ".svg"]) {
-          const real = await fileInside(join(place, folder, name + ext), roots);
+          const real = await fileInside(join(place, folder.path, name + ext), roots);
           if (real && /\.(png|svg)$/.test(real)) return real;
         }
       }

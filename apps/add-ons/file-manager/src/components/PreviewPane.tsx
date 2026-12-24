@@ -6,6 +6,7 @@ import type { FsEntry } from "../types";
 import { usePreviewContentQuery } from "../queries/filesQueries";
 import { useDebouncedValue } from "../lib/useDebouncedValue";
 import { getPreviewKind } from "../lib/fileKind";
+import { EntryIcon } from "./EntryIcon";
 
 const TEXT_SIZE_CAP_BYTES = 1024 * 1024;
 const SELECTION_DEBOUNCE_MS = 150;
@@ -35,7 +36,11 @@ function kindIcon(entry: FsEntry) {
 function MetadataCard({ entry, note }: { entry: FsEntry; note?: string }) {
   return (
     <div className="flex h-full flex-col items-center justify-center gap-3 px-4 py-10 text-center">
-      <div className="text-on-surface-variant">{kindIcon(entry)}</div>
+      <div className="text-on-surface-variant">
+        <EntryIcon entry={entry} size={40}>
+          {kindIcon(entry)}
+        </EntryIcon>
+      </div>
       <div className="font-content text-on-surface text-body w-full font-medium break-all">{entry.name}</div>
       <div className="font-ui text-on-surface-variant text-label flex flex-col gap-0.5">
         <span>{entry.type === "directory" ? "Folder" : formatSize(entry.size)}</span>
@@ -92,7 +97,9 @@ function SinglePreview({ root, entry }: SinglePreviewProps) {
   if (kind === "audio") {
     return (
       <div className="flex h-full flex-col items-center justify-center gap-3 px-4">
-        <FileAudio size={40} strokeWidth={1} className="text-on-surface-variant" />
+        <EntryIcon entry={entry} size={40}>
+          <FileAudio size={40} strokeWidth={1} className="text-on-surface-variant" />
+        </EntryIcon>
         <span className="font-content text-on-surface text-body w-full text-center font-medium break-all">
           {entry.name}
         </span>

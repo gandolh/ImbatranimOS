@@ -69,7 +69,11 @@ container. Nothing is rebuilt into the OS image. Backups leave
   `sound`, `data` and `on` are always there. Touching one not listed throws an error
   naming it. An app that makes sound plays at its own volume times
   `system.sound.get().volume` and is silent while it says `muted` (since kit
-  1.3.0; on an older desktop `sound` is missing). An app keeps its settings,
+  1.3.0; on an older desktop `sound` is missing). An app that lists files draws
+  the icon theme's pictures with
+  `system.appearance.fileIconUrl?.(fileIconNames(type, path), size)` and the
+  kit's `ThemeIcon` (since kit 1.10.0; it is null with the desktop's own set,
+  and missing on an older desktop). An app keeps its settings,
   data, state and cache as text files in folders of its own through
   `system.data` (since kit 1.4.0): `read` returns a version, and a `write`
   that names it is refused with `FileConflictError` when another window

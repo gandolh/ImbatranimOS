@@ -7173,7 +7173,7 @@ The owner answered the open questions and approved writing this down. Nothing wa
   icons: an Icons row in Appearance, with our own set, Fluent and WhiteSur.
 - [Brief 192](briefs/todo/192-linux-apps-use-the-desktops-icons.md), Linux apps use the desktop's icons: Firefox and
   the others draw the icon theme the desktop has.
-- [Brief 193](briefs/todo/193-files-takes-its-icons-from-the-theme.md), Files takes its folder and file icons from the
+- [Brief 193](briefs/done/193-files-takes-its-icons-from-the-theme.md), Files takes its folder and file icons from the
   theme: folders and file types follow Fluent or WhiteSur, in Files and on the desktop.
 
 ## [2026-12-22] done | Brief 189: the backend finds an icon in a Linux icon theme
@@ -7705,3 +7705,12 @@ has had a known fault since brief 169 let it stay, and the host compiles it for 
 [brief 241](briefs/todo/241-the-wayland-host-builds-without-cgmath.md) drops it from the host's build in the vendored
 smithay. Also filed: [what the reference-path brief left](todos/what-the-reference-path-brief-left.md), and the ruling
 that the Icons row's samples may ask the backend.
+
+## [2026-12-24] done | Brief 193: Files takes its folder and file icons from the theme
+
+Under Fluent or WhiteSur, Files and the desktop draw folders and file types from the theme; our own set keeps the line
+icons (1.738.0, kit 1.10.0). The theme-icon route takes `size` and `kind`, so a PDF is the document and a list gets the
+themes' small drawings. A folder of 2,000 files asks for 10 icons, once each. In the captures a selected row hid about
+half of the small drawings, so a picture keeps the list's ground there. Ready for deploy. What stayed a line icon is in
+[a todo](todos/what-files-left-as-line-icons.md).
+[Brief 193](briefs/done/193-files-takes-its-icons-from-the-theme.md).

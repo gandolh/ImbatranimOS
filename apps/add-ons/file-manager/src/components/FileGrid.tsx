@@ -4,7 +4,7 @@ import type { VirtualList } from "@imbatranim/ui";
 import type { FsEntry } from "../types";
 import { modeFromEvent, type SelectMode } from "../lib/selectionModel";
 import { GRID_PADDING, TILE_HEIGHT, TILE_WIDTH } from "../lib/fileSort";
-import { getFileIcon } from "../lib/entryPresentation";
+import { EntryIcon } from "./EntryIcon";
 
 type FileGridProps = {
   entries: FsEntry[];
@@ -80,7 +80,7 @@ export function FileGrid({
                   )}
                   data-col={col}
                 >
-                  {getFileIcon(entry, 32, isSelected)}
+                  <EntryIcon entry={entry} size={32} onSelectedRow={isSelected} />
                   {isRenaming ? (
                     <input
                       autoFocus

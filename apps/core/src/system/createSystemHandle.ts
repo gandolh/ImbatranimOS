@@ -37,6 +37,7 @@ import {
   resolveOpener,
   useAssociationStore,
 } from "../shared/registry/associations";
+import { fileIconUrl } from "../modules/linux-windows/themeIcon";
 import { requestPick } from "./filePortal";
 import { ACTS_AS_USER, createAppInstance, type AppInstance } from "./appInstance";
 import { grantFile, type GrantExpect } from "./fileGrants";
@@ -306,7 +307,7 @@ export function createSystemHandle(appId: string, windowId: string | null): Syst
       },
     },
 
-    appearance: { get: appearanceSnapshot },
+    appearance: { get: appearanceSnapshot, fileIconUrl },
 
     sound: { get: soundSnapshot },
 

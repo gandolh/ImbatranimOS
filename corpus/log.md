@@ -7578,3 +7578,8 @@ leaves, before the first byte or in the middle, and ends the connection when the
 server ends with the browser's. Headers, ranges and caching are as they were. The lint rule
 `answers-through-send-stream` holds the rest of the backend to it, by type; the backup's download keeps the pipeline it
 waits for. Ready for deploy.
+
+## [2026-12-24] todo | What the log-off and screen-reader briefs left
+
+What briefs 228 and 232 left open: two things for the owner to say, and what neither brief ran.
+[Todo](todos/what-the-log-off-and-screen-reader-briefs-left.md).

@@ -7156,7 +7156,7 @@ before it became a brief. Nothing was built.
   compressed: tar read the name as an option.
 - [Brief 186](briefs/todo/186-the-backend-has-no-import-cycles.md), The backend has no import cycles: six files in a
   knot come apart, and the check is an error outside core.
-- [Brief 187](briefs/todo/187-tests-that-hold-on-a-busy-machine.md), Tests that hold on a busy machine: from the todo
+- [Brief 187](briefs/done/187-tests-that-hold-on-a-busy-machine.md), Tests that hold on a busy machine: from the todo
   of the same day.
 - [Brief 188](briefs/todo/188-exports-nobody-uses-go.md), Exports nobody uses go: eleven names that appear in no other
   place.
@@ -7291,7 +7291,7 @@ They change the same files, so they go one at a time: 209 to 212 not beside 202,
 ## [2026-12-23] done | Brief 194: the checks are finished
 
 A backup of an ordinary home restores (1.682.0) is ready for deploy. Every test passed in the dev container, none
-replayed. Three that [brief 187](briefs/todo/187-tests-that-hold-on-a-busy-machine.md) lists for a busy machine failed
+replayed. Three that [brief 187](briefs/done/187-tests-that-hold-on-a-busy-machine.md) lists for a busy machine failed
 beside other work and passed alone, so `npm run check` never ended with 0 as a whole. The outcome note names them with
 their times. [Brief 194](briefs/done/194-a-backup-of-an-ordinary-home-restores.md).
 
@@ -7583,3 +7583,13 @@ waits for. Ready for deploy.
 
 What briefs 228 and 232 left open: two things for the owner to say, and what neither brief ran.
 [Todo](todos/what-the-log-off-and-screen-reader-briefs-left.md).
+
+## [2026-12-24] done | Brief 187: seven tests wait for the thing and not for a time
+
+Seven test files, no product code (1.724.0). The servers test tells its server when to crash and waits for the next
+one. The bus listener leaves out the bus's own `NameAcquired`. The guesser test holds the clock. The reload test has a
+grace period of a minute, and the grace test moves `setTimeout` itself. `WindowsButton` loads the sheet's code before its
+tests: that first import was the unknown cause. The hashing, the proxy and the restore have 20 s. Each passed ten times
+beside 16 spinning processes, and the backend's `test` and `test:e2e` passed three times in a row there. Nothing to
+deploy. [Brief 187](briefs/done/187-tests-that-hold-on-a-busy-machine.md).
+

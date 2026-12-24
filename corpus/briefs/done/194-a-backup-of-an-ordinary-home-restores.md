@@ -137,7 +137,7 @@ kinds of link, `notes` as a link and a local `git clone` came back in one restor
 
 **Checks run (2026-12-23),** in the dev container on a busy laptop. In `npm run check` the typecheck, the lint, the format
 check and the conventions passed. Its last step, the tests, failed in each of four runs, only on tests that
-[brief 187](../todo/187-tests-that-hold-on-a-busy-machine.md) lists for a busy machine. Each of them passed alone:
+[brief 187](187-tests-that-hold-on-a-busy-machine.md) lists for a busy machine. Each of them passed alone:
 
 - `wayland.gateway.spec.ts`, "keeps a session through a reload…", in three runs (42 ms alone).
 - `local-identity.e2e-spec.ts`, "slows down a guesser…", in one run (the file takes 4.6 s alone).

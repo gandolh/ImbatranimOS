@@ -13,6 +13,14 @@ const has = (cmd: string) => spawnSync("sh", ["-c", `command -v ${cmd}`]).status
 const withBus = has("dbus-daemon") && has("gdbus") ? describe : describe.skip;
 const run = promisify(execFile);
 
+function hear(listener: DbusConnection): Message[] {
+  const signals: Message[] = [];
+  listener.onSignal((m) => {
+    if (m.member !== "NameAcquired") signals.push(m);
+  });
+  return signals;
+}
+
 withBus("the notification service on a real session bus", () => {
   let dir: string;
   let path: string;
@@ -55,8 +63,7 @@ withBus("the notification service on a real session bus", () => {
     expect(owned.body).toEqual([1]);
 
     const listener = await DbusConnection.open(path, process.getuid!());
-    const signals: Message[] = [];
-    listener.onSignal((m) => signals.push(m));
+    const signals = hear(listener);
     await listener.call({
       destination: BUS.name,
       path: BUS.path,
@@ -153,8 +160,7 @@ withBus("the notification service on a real session bus", () => {
     expect(owned.body).toEqual([1]);
 
     const listener = await DbusConnection.open(path, process.getuid!());
-    const signals: Message[] = [];
-    listener.onSignal((m) => signals.push(m));
+    const signals = hear(listener);
     await listener.call({
       destination: BUS.name,
       path: BUS.path,

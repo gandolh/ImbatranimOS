@@ -2,6 +2,7 @@ import { Test } from "@nestjs/testing";
 import type { INestApplication } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import type { AddressInfo, Server } from "net";
+import { setTimeout as sleep } from "timers/promises";
 import { WebSocket, type RawData } from "ws";
 import { PtyGateway } from "../pty/pty.gateway";
 import { FilesService } from "../files/files.service";
@@ -50,6 +51,7 @@ describe("WaylandGateway", () => {
   let app: INestApplication<Server>;
   let port: number;
   let host: FakeHost;
+  let gateway: WaylandGateway;
   const caller: Caller = { subject: "s", username: "owner", sid: "sid" };
 
   beforeEach(async () => {
@@ -78,7 +80,7 @@ describe("WaylandGateway", () => {
       ],
     }).compile();
     app = moduleRef.createNestApplication({ logger: false });
-    const gateway = moduleRef.get(WaylandGateway);
+    gateway = moduleRef.get(WaylandGateway);
     gateway.graceMs = 150;
     gateway.killAfterMs = 50;
     await app.listen(0);
@@ -86,6 +88,7 @@ describe("WaylandGateway", () => {
   });
 
   afterEach(async () => {
+    jest.useRealTimers();
     await app.close();
   });
 
@@ -111,7 +114,7 @@ describe("WaylandGateway", () => {
   }
 
   const until = async (check: () => boolean) => {
-    for (let i = 0; i < 100 && !check(); i++) await new Promise((r) => setTimeout(r, 10));
+    for (let i = 0; i < 100 && !check(); i++) await sleep(10);
     expect(check()).toBe(true);
   };
 
@@ -252,6 +255,7 @@ describe("WaylandGateway", () => {
   });
 
   it("keeps a session through a reload, and announces its windows again", async () => {
+    gateway.graceMs = 60_000;
     const first = open(`session=${SESSION}&width=1000&height=700`);
     await first.opened;
     await until(() => host.listeners.has(SESSION));
@@ -302,10 +306,26 @@ describe("WaylandGateway", () => {
     const c = open(`session=${SESSION}`);
     await c.opened;
     await until(() => host.listeners.has(SESSION));
+    jest.useFakeTimers({
+      doNotFake: [
+        "Date",
+        "hrtime",
+        "nextTick",
+        "performance",
+        "queueMicrotask",
+        "setImmediate",
+        "clearImmediate",
+        "setInterval",
+        "clearInterval",
+      ],
+    });
     c.ws.close();
     await c.closed;
     expect(host.closed).not.toContain(SESSION);
-    await until(() => host.closed.includes(SESSION));
+    await until(() => {
+      jest.advanceTimersByTime(gateway.graceMs);
+      return host.closed.includes(SESSION);
+    });
   });
 
   it("freezes the apps under the cover screen and wakes them after, without forwarding the cover", async () => {

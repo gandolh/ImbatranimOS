@@ -33,6 +33,7 @@ async function boot(env: Record<string, string>): Promise<INestApplication<Serve
 }
 
 const PASSWORD = "correct horse battery";
+const WITH_REAL_HASHING_MS = 20_000;
 
 interface IdentityBody {
   setUp: boolean;
@@ -102,18 +103,23 @@ describe("the local sign-in (e2e)", () => {
     await http.get("/api/me").set("Cookie", cookie).expect(401);
   });
 
-  it("slows down a guesser: after five misses the next is 429 with Retry-After", async () => {
-    await http.post("/api/identity/local/setup").send({ username: "Ana", password: PASSWORD }).expect(204);
-    for (let i = 0; i < 5; i++) {
-      await http
-        .post("/api/identity/local/sign-in")
-        .send({ password: `guess ${i}` })
-        .expect(401);
-    }
-    await http.post("/api/identity/local/sign-in").send({ password: "guess 5" }).expect(401);
-    const blocked = await http.post("/api/identity/local/sign-in").send({ password: PASSWORD }).expect(429);
-    expect(Number(blocked.headers["retry-after"])).toBeGreaterThan(0);
-  });
+  it(
+    "slows down a guesser: after five misses the next is 429 with Retry-After",
+    async () => {
+      await http.post("/api/identity/local/setup").send({ username: "Ana", password: PASSWORD }).expect(204);
+      jest.spyOn(Date, "now").mockReturnValue(Date.now());
+      for (let i = 0; i < 5; i++) {
+        await http
+          .post("/api/identity/local/sign-in")
+          .send({ password: `guess ${i}` })
+          .expect(401);
+      }
+      await http.post("/api/identity/local/sign-in").send({ password: "guess 5" }).expect(401);
+      const blocked = await http.post("/api/identity/local/sign-in").send({ password: PASSWORD }).expect(429);
+      expect(Number(blocked.headers["retry-after"])).toBeGreaterThan(0);
+    },
+    WITH_REAL_HASHING_MS,
+  );
 
   it("checks six of 60 guesses sent together, answers the rest 429, and takes the password after the wait", async () => {
     await http.post("/api/identity/local/setup").send({ username: "Ana", password: PASSWORD }).expect(204);
@@ -147,21 +153,25 @@ describe("the local sign-in (e2e)", () => {
     await http.get("/api/me").set("Cookie", cookie).expect(200);
   });
 
-  it("changing the password keeps this session and ends the others", async () => {
-    await http.post("/api/identity/local/setup").send({ username: "Ana", password: PASSWORD }).expect(204);
-    const signIn = async () =>
-      sessionCookie(await http.post("/api/identity/local/sign-in").send({ password: PASSWORD }))!.split(";")[0];
-    const laptop = await signIn();
-    const phone = await signIn();
-    await http
-      .post("/api/identity/local/password")
-      .set("Cookie", laptop)
-      .send({ current: PASSWORD, next: "a brand new passphrase" })
-      .expect(204);
-    await http.get("/api/me").set("Cookie", laptop).expect(200);
-    await http.get("/api/me").set("Cookie", phone).expect(401);
-    await http.post("/api/identity/local/sign-in").send({ password: PASSWORD }).expect(401);
-  });
+  it(
+    "changing the password keeps this session and ends the others",
+    async () => {
+      await http.post("/api/identity/local/setup").send({ username: "Ana", password: PASSWORD }).expect(204);
+      const signIn = async () =>
+        sessionCookie(await http.post("/api/identity/local/sign-in").send({ password: PASSWORD }))!.split(";")[0];
+      const laptop = await signIn();
+      const phone = await signIn();
+      await http
+        .post("/api/identity/local/password")
+        .set("Cookie", laptop)
+        .send({ current: PASSWORD, next: "a brand new passphrase" })
+        .expect(204);
+      await http.get("/api/me").set("Cookie", laptop).expect(200);
+      await http.get("/api/me").set("Cookie", phone).expect(401);
+      await http.post("/api/identity/local/sign-in").send({ password: PASSWORD }).expect(401);
+    },
+    WITH_REAL_HASHING_MS,
+  );
 });
 
 describe("the local sign-in with a SETUP_TOKEN (e2e)", () => {

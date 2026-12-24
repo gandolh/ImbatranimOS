@@ -109,7 +109,7 @@ describe("BackupService — a restore runs the data moves", () => {
     expect(marks).toContain("Tracker");
     expect(hasTable("todos")).toBe(false);
     expect(hasTable("bookmark_links")).toBe(false);
-  });
+  }, 20_000);
 
   it("runs no move when the swap fails and rolls back", async () => {
     seed();

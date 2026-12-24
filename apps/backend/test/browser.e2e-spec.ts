@@ -13,6 +13,8 @@ import { IdentityModule } from "../src/modules/identity/identity.module";
 const DESKTOP = "http://localhost:5173";
 const PROXY = "http://localhost:0";
 const PASSWORD = "correct horse battery";
+const WITH_REAL_HASHING_MS = 20_000;
+const WITH_A_REAL_PROXY_MS = 20_000;
 
 async function boot(): Promise<INestApplication<Server>> {
   const values: Record<string, unknown> = {
@@ -93,7 +95,7 @@ describe("the Browser proxy origin (e2e)", () => {
       .flat()
       .find((c) => c?.startsWith("imb_session="))!
       .split(";")[0];
-  });
+  }, WITH_REAL_HASHING_MS);
   afterAll(async () => {
     await app.close();
   });
@@ -165,33 +167,37 @@ describe("the Browser proxy origin (e2e)", () => {
     ).toBe(401);
   });
 
-  it("opens the relay for a session on the proxy origin, and refuses private destinations through it", async () => {
-    const ws = await openRelay(proxyPort, { Cookie: cookie, Origin: PROXY });
-    expect(ws).toBeInstanceOf(WebSocket);
-    const relay = ws as WebSocket;
-    const frames = received.get(relay)!;
-    const closedStreams = () => new Set(frames.filter((f) => f.readUInt8(0) === 0x04).map((f) => f.readUInt32LE(1)));
+  it(
+    "opens the relay for a session on the proxy origin, and refuses private destinations through it",
+    async () => {
+      const ws = await openRelay(proxyPort, { Cookie: cookie, Origin: PROXY });
+      expect(ws).toBeInstanceOf(WebSocket);
+      const relay = ws as WebSocket;
+      const frames = received.get(relay)!;
+      const closedStreams = () => new Set(frames.filter((f) => f.readUInt8(0) === 0x04).map((f) => f.readUInt32LE(1)));
 
-    const targets: [number, string, number, (1 | 2)?][] = [
-      [1, "169.254.169.254", 80],
-      [2, "::ffff:127.0.0.1", 80],
-      [3, "localhost", 8080],
-      [4, "10.0.0.1", 443],
-      [5, "127.1", 443],
-      [6, "8.8.8.8", 53, 2],
-      [7, "example.com", 22],
-    ];
-    for (const [id, host, port, type] of targets) {
-      relay.send(connectPacket(id, host, port, type));
-    }
-    const deadline = Date.now() + 5000;
-    while (closedStreams().size < targets.length && Date.now() < deadline) {
-      await new Promise((resolve) => setTimeout(resolve, 25));
-    }
-    expect(frames.some((f) => f.readUInt8(0) === 0x03 && f.readUInt32LE(1) === 0)).toBe(true);
-    expect([...closedStreams()].sort()).toEqual([1, 2, 3, 4, 5, 6, 7]);
-    relay.close();
-  });
+      const targets: [number, string, number, (1 | 2)?][] = [
+        [1, "169.254.169.254", 80],
+        [2, "::ffff:127.0.0.1", 80],
+        [3, "localhost", 8080],
+        [4, "10.0.0.1", 443],
+        [5, "127.1", 443],
+        [6, "8.8.8.8", 53, 2],
+        [7, "example.com", 22],
+      ];
+      for (const [id, host, port, type] of targets) {
+        relay.send(connectPacket(id, host, port, type));
+      }
+      const deadline = performance.now() + WITH_A_REAL_PROXY_MS - 5000;
+      while (closedStreams().size < targets.length && performance.now() < deadline) {
+        await new Promise((resolve) => setTimeout(resolve, 25));
+      }
+      expect(frames.some((f) => f.readUInt8(0) === 0x03 && f.readUInt32LE(1) === 0)).toBe(true);
+      expect([...closedStreams()].sort()).toEqual([1, 2, 3, 4, 5, 6, 7]);
+      relay.close();
+    },
+    WITH_A_REAL_PROXY_MS,
+  );
 
   it("round-trips the profile, and refuses a write from the proxy origin", async () => {
     const jar = JSON.stringify({ a: { name: "a", value: "b" } });

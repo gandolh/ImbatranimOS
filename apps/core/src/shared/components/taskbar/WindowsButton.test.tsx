@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../window/focusIntoWindow", () => ({ focusIntoWindowSoon: vi.fn() }));
 vi.mock("../../../manifest", () => ({ APP_REGISTRY: [] }));
@@ -28,6 +28,10 @@ function win(id: string, z: number, over: Partial<WindowInstance> = {}): WindowI
 
 let host: HTMLElement;
 let root: Root;
+
+beforeAll(async () => {
+  await import("./WindowsSheet");
+});
 
 const button = () => host.querySelector<HTMLButtonElement>("[data-windows-button]");
 

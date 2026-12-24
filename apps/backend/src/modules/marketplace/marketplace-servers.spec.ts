@@ -16,6 +16,14 @@ function get(port: number, path: string): Promise<number> {
   });
 }
 
+async function until(what: string, check: () => boolean, ms: number): Promise<void> {
+  const end = performance.now() + ms;
+  while (!check()) {
+    if (performance.now() > end) throw new Error(`Waited ${ms} ms for ${what}`);
+    await new Promise((r) => setTimeout(r, 20));
+  }
+}
+
 describe("MarketplaceServers", () => {
   let dir: string;
   let servers: MarketplaceServers;
@@ -95,19 +103,20 @@ createServer((req, res) => res.end(req.url === '/health' ? 'ok' : String(process
   });
 
   it("restarts a crashed server", async () => {
-    const marker = join(dir, "crashed-once");
     await servers.acquire(
       "game",
-      spec(`import { existsSync, writeFileSync } from 'fs';
-${httpServer}
-if (!existsSync(${JSON.stringify(marker)})) {
-  writeFileSync(${JSON.stringify(marker)}, '');
-  setTimeout(() => process.exit(1), 300);
-}`),
+      spec(`import { createServer } from 'http';
+createServer((req, res) => {
+  if (req.url === '/crash') process.exit(1);
+  res.end(req.url === '/health' ? 'ok' : String(process.pid));
+}).listen(Number(process.env.APP_PORT), process.env.HOST);`),
     );
-    await new Promise((r) => setTimeout(r, 2_500));
-    const port = servers.portFor("game");
-    expect(port).not.toBeNull();
-    expect(await get(port!, "/health")).toBe(200);
+    const pid = async () => (await fetch(`http://127.0.0.1:${servers.portFor("game")}/pid`)).text();
+    const first = await pid();
+    await get(servers.portFor("game")!, "/crash");
+    await until("the crash to be noticed", () => servers.status("game").state === "starting", 2_000);
+    await until("the next server to answer", () => servers.portFor("game") !== null, 6_000);
+    expect(await get(servers.portFor("game")!, "/health")).toBe(200);
+    expect(await pid()).not.toBe(first);
   }, 10_000);
 });

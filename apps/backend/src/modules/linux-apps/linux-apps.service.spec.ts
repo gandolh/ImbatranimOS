@@ -275,6 +275,27 @@ describe("LinuxAppsService", () => {
     expect(sessionApps.groups(SESSION)).toEqual([4242]);
   });
 
+  it("starts a launcher with its GSettings in the keyfile, where the desktop's icon theme is written", async () => {
+    const kept = { state: process.env.NIX_STATE_HOME, home: process.env.HOME };
+    process.env.NIX_STATE_HOME = join(m.root, "state");
+    process.env.HOME = join(m.root, "home");
+    try {
+      mockSpawn.mockReturnValue({
+        pid: 4243,
+        once: jest.fn((ev: string, cb: () => void) => ev === "spawn" && cb()),
+        unref: jest.fn(),
+      } as never);
+      await apps.launch("firefox", SESSION);
+      const [, , opts] = mockSpawn.mock.calls[0] as [string, string[], { env: NodeJS.ProcessEnv }];
+      expect(opts.env.GSETTINGS_BACKEND).toBe("keyfile");
+    } finally {
+      if (kept.state === undefined) delete process.env.NIX_STATE_HOME;
+      else process.env.NIX_STATE_HOME = kept.state;
+      if (kept.home === undefined) delete process.env.HOME;
+      else process.env.HOME = kept.home;
+    }
+  });
+
   describe("as an Open with handler", () => {
     let home: string;
     let outside: string;

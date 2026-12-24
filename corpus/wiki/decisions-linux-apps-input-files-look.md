@@ -1,5 +1,5 @@
 ---
-summary: Linux apps calls made while building briefs 45-49 (2026-11-06) - cursor images and the X11 clipboard bridge (48), a notification click via a source and an activation registry (49), the host speaks text-input-v3 itself and the phone's hidden input focuses on tap, launchers carry file types and launch takes a home-jailed file, shared-mime-info joins the image, the backend serves the Settings portal as a second bus service, the lookup of an icon in a Linux icon theme (2026-12-22), and the folders and file types Files and the desktop draw from it (2026-12-24).
+summary: Linux apps calls made while building briefs 45-49 (2026-11-06) - cursor images and the X11 clipboard bridge (48), a notification click via a source and an activation registry (49), the host speaks text-input-v3 itself and the phone's hidden input focuses on tap, launchers carry file types and launch takes a home-jailed file, shared-mime-info joins the image, the backend serves the Settings portal as a second bus service, the lookup of an icon in a Linux icon theme (2026-12-22), the folders and file types Files and the desktop draw from it (2026-12-24), and the icon theme GTK apps read from their toolkits' own files while Qt stays as it is (2026-12-24).
 updated: 2026-12-24
 ---
 
@@ -163,3 +163,41 @@ until the set changes.
 one style.
 - *Consequence*: a folder at the top of a root called Desktop, Documents,
   Downloads, Music, Pictures or Videos gets the theme's sign for it.
+
+## GTK apps read the desktop's icon theme from their toolkits' own files; Qt stays as it is
+_2026-12-24_ — Brief 192. The backend names the desktop's icon theme in three files of the user's config folder, at
+start and at every change of the look, the mode or the icon choice (`linux-apps/toolkit-icons.ts`, called from
+`session-bus.service.ts`):
+- `glib-2.0/settings/keyfile`, `icon-theme` under `[org/gnome/desktop/interface]`, for GTK 3. Linux apps get
+  `GSETTINGS_BACKEND=keyfile` from `terminalEnv`, so from Start and from a Terminal.
+- `gtk-3.0/settings.ini`, for a GTK 3 build without schemas, and `gtk-4.0/settings.ini`: `gtk-icon-theme-name` under
+  `[Settings]`. GTK 4 obeys its `settings.ini` and not the keyfile (tried with the two naming different sets).
+
+The rules:
+- **One key is written in each file.** Every other line stays, comments too, byte for byte. A file is written beside
+  itself and renamed, a link is followed, and a file that names the theme already is left alone.
+- **GTK 3's two files always name the light variant.** A GTK 3 window stays light when the desktop is dark, and
+  Fluent's dark variant draws its small icons light: Mousepad's toolbar was blank in the first captures. GTK 4's file
+  follows the mode, as libadwaita's windows do.
+- **The variable moves all of an app's GSettings to the keyfile, and none is hidden by it.** Tried first with Mousepad
+  0.7.0 on GTK 3.24.52: "show hidden files" in its file dialog was gone when the app closed. The app loads the dconf
+  module, the image has no dconf service, and the home never got a `dconf` folder. With the variable the setting is
+  kept, in the keyfile, and it was still there after every change of theme in the walk. A home whose config folder has
+  `dconf/user` gets no variable, and a `GSETTINGS_BACKEND` the backend was started with stays.
+- The files are written only where Linux apps exist (`NIX_STATE_HOME` is set).
+- A running GTK 3 app follows a change at once: GLib watches the keyfile. A running GTK 4 app keeps what it read when
+  it started.
+- Our own themes hold app icons only. A GTK app's toolbar and file dialog draw from Adwaita as before, where GTK looks
+  after the named theme. No icon went missing in the captures, with our set or with Fluent, in light or dark.
+
+**Qt stays as it is** (planner's rule: only if nothing but icons changes). Tried with FeatherPad 1.6.4 on Qt 6.12.1.
+`XDG_CURRENT_DESKTOP=KDE` with `kdeglobals` `[Icons] Theme=` changed nothing: Qt's KDE theme also wants
+`KDE_SESSION_VERSION`. With all three the file dialog, its buttons and the save prompt drew Fluent's icons, and the
+selection in menus and lists went from Qt's light blue to navy: the KDE theme takes its colours from `kdeglobals` and
+has an old palette for a file without them. The same file would set the button layout, icons on buttons, single click,
+the toolbar style and the wheel's lines. Fonts, the shortcuts shown in menus, the button order of the save prompt and
+single click came out the same.
+- *Rejected*: the dark variant for GTK 3 in dark mode (light icons on a light toolbar); a KDE session for Qt (it
+  changes colours).
+- *Consequence*: Qt apps keep Qt's own icons. What else is left is in [the
+  todo](../todos/what-linux-apps-icons-left-open.md).

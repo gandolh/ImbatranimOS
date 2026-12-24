@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync, writeFileSync } from "fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "fs";
 import { tmpdir } from "os";
 import { join } from "path";
 import { startDirectory, terminalEnv } from "./pty.constants";
@@ -63,6 +63,22 @@ describe("terminalEnv", () => {
     const none = terminalEnv({ ...base, PULSE_SERVER: "unix:/x" });
     expect(none.PULSE_SERVER).toBeUndefined();
     expect(none.PULSE_COOKIE).toBeUndefined();
+  });
+
+  it("moves a Linux app's GSettings to the keyfile in the container, unless the home keeps them in dconf", () => {
+    const home = mkdtempSync(join(tmpdir(), "terminal-env-"));
+    try {
+      const base = { NIX_STATE_HOME: "/nix/var/imbatranim/state", HOME: home };
+      expect(terminalEnv(base).GSETTINGS_BACKEND).toBe("keyfile");
+      expect(terminalEnv(base, "abcdefghijklmnop").GSETTINGS_BACKEND).toBe("keyfile");
+      expect(terminalEnv({ ...base, GSETTINGS_BACKEND: "memory" }).GSETTINGS_BACKEND).toBe("memory");
+      expect(terminalEnv({ HOME: home }).GSETTINGS_BACKEND).toBeUndefined();
+      mkdirSync(join(home, ".config", "dconf"), { recursive: true });
+      writeFileSync(join(home, ".config", "dconf", "user"), "GVariant");
+      expect(terminalEnv(base).GSETTINGS_BACKEND).toBeUndefined();
+    } finally {
+      rmSync(home, { recursive: true, force: true });
+    }
   });
 
   it("names the terminal for the bash integration, with the OS's version when it is known", () => {

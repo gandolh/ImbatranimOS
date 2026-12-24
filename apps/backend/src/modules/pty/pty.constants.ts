@@ -5,6 +5,7 @@ import { isAbsolute } from "path";
 import { isValidSessionId } from "../wayland/wayland.protocol";
 import { sessionBusAddress } from "../linux-apps/session-bus.paths";
 import { soundServerEnv } from "../linux-apps/sound-server.paths";
+import { configHome, toolkitEnv } from "../linux-apps/toolkit-icons";
 
 /**
  * Path the terminal WebSocket listens on. Lives under the `/api` prefix so it
@@ -130,6 +131,9 @@ export async function startDirectory(requested: string | null | undefined, home:
  * not replace the one the image ships. The other variables Nix apps need
  * (`LOCALE_ARCHIVE`, `FONTCONFIG_FILE`, `XDG_DATA_DIRS`, `XDG_RUNTIME_DIR`)
  * come from the image's environment and pass through `base` unchanged.
+ * `GSETTINGS_BACKEND=keyfile` moves a Linux app's GSettings to the file the
+ * desktop's icon theme is named in (`toolkitEnv`); one the backend was
+ * started with stays.
  * Outside the container `NIX_STATE_HOME` is unset and nothing is added.
  *
  * `TERM_PROGRAM=imbatranim` (and `TERM_PROGRAM_VERSION`, the OS's version, when known) names the terminal,
@@ -170,6 +174,7 @@ export function terminalEnv(
     if (!parts.includes(profileBin)) {
       env.PATH = [profileBin, ...parts].join(":");
     }
+    for (const [name, value] of Object.entries(toolkitEnv(configHome(env)))) env[name] ??= value;
   }
   return env;
 }

@@ -7171,7 +7171,7 @@ The owner answered the open questions and approved writing this down. Nothing wa
   small theme folders in the image, so Linux apps can use our drawings.
 - [Brief 191](briefs/done/191-settings-offers-fluent-and-whitesur-icons.md), Settings offers Fluent and WhiteSur
   icons: an Icons row in Appearance, with our own set, Fluent and WhiteSur.
-- [Brief 192](briefs/todo/192-linux-apps-use-the-desktops-icons.md), Linux apps use the desktop's icons: Firefox and
+- [Brief 192](briefs/done/192-linux-apps-use-the-desktops-icons.md), Linux apps use the desktop's icons: Firefox and
   the others draw the icon theme the desktop has.
 - [Brief 193](briefs/done/193-files-takes-its-icons-from-the-theme.md), Files takes its folder and file icons from the
   theme: folders and file types follow Fluent or WhiteSur, in Files and on the desktop.
@@ -7721,3 +7721,14 @@ The owner saw the two contact sheets of brief 191 (ImbatranimOS, Fluent and Whit
 phone) and all three stay as built. WhiteSur's drawings follow macOS closely, so it stays out of pictures this
 repository publishes. The Icons decision moved from decisions-themes.md, which was at its size limit, to
 [decisions-app-icons.md](wiki/decisions-app-icons.md), with the owner's look under it.
+
+## [2026-12-24] done | Brief 192: Linux apps use the desktop's icons
+
+A GTK app's own buttons and file dialogs draw from the icon set the desktop shows (1.740.0). The backend names the
+theme in GLib's keyfile and in GTK 3's and GTK 4's `settings.ini`, one key each, at start and at every change of the
+look, the mode or the icon choice, and Linux apps get `GSETTINGS_BACKEND=keyfile`. Before the variable a GTK 3 app's
+changed setting was gone when it closed, so nothing is hidden, and now it is kept. GTK 3 always gets the light
+variant: its windows stay light, and Fluent's dark variant left Mousepad's toolbar blank in the first captures. Qt
+stays as it is, because a KDE session changes its colours too. Ready for deploy. What is left is in
+[a todo](todos/what-linux-apps-icons-left-open.md).
+[Brief 192](briefs/done/192-linux-apps-use-the-desktops-icons.md).

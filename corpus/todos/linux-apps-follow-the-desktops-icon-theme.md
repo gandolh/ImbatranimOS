@@ -7,7 +7,7 @@ tags: [icons, linux-apps, wayland]
 
 # Linux apps follow the desktop's icon theme
 
-Promoted to [brief 192](../briefs/todo/192-linux-apps-use-the-desktops-icons.md) on 2026-12-22.
+Promoted to [brief 192](../briefs/done/192-linux-apps-use-the-desktops-icons.md) on 2026-12-22.
 
 From [brief 178's research](../wiki/research-linux-icon-themes.md), section 7. Needs the themes from
 [the pack ships as a freedesktop icon theme](the-pack-ships-as-a-freedesktop-icon-theme.md).

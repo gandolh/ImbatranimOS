@@ -9,7 +9,9 @@ import { SETTINGS, APPEARANCE_PREF, SettingsServer } from "./dbus/settings";
 import { PrefsService } from "../prefs/prefs.service";
 import { SessionApps } from "../wayland/session-apps";
 import { WaylandGateway } from "../wayland/wayland.gateway";
+import { linuxAppsPaths } from "./linux-apps.paths";
 import { sessionBusPath } from "./session-bus.paths";
+import { configHome, toolkitIconThemes, writeIconTheme } from "./toolkit-icons";
 
 const DO_NOT_QUEUE = 4;
 const PRIMARY_OWNER = 1;
@@ -28,6 +30,11 @@ const isU32 = (v: unknown): v is number => typeof v === "number" && Number.isInt
  * Terminal, gets its address (`terminalEnv`): Firefox keeps one instance and
  * opens New Window in it, and apps can notify. Nothing is shared between
  * sessions, and there is no system bus.
+ *
+ * The desktop's look reaches Linux apps from here: the mode and the accent
+ * through each session's Settings portal, and the icon theme's name through
+ * the toolkits' own files in the home (`toolkit-icons.ts`), written at start
+ * and at every change of the look, the mode or the icon choice.
  */
 @Injectable()
 export class SessionBusService implements OnModuleInit {
@@ -43,14 +50,38 @@ export class SessionBusService implements OnModuleInit {
   ) {}
 
   onModuleInit(): void {
+    const saved = this.savedLook();
+    if (saved !== undefined) this.nameIconTheme(saved);
     this.prefs.onChange((key, value) => {
       if (key !== APPEARANCE_PREF) return;
+      this.nameIconTheme(value);
       for (const server of this.settings.values()) server.update(value);
     });
     this.gateway.addSessionHooks({
       started: (session) => void this.start(session),
       tabMessage: (session, m) => this.fromTab(session, m),
     });
+  }
+
+  /**
+   * The saved appearance, or undefined on a machine whose database can't be
+   * read. Such a start stays closed but must still happen, and the files keep
+   * the theme they name.
+   */
+  private savedLook(): string | null | undefined {
+    try {
+      return this.prefs.get(APPEARANCE_PREF);
+    } catch {
+      return undefined;
+    }
+  }
+
+  /** Name the icon theme of a stored appearance where Linux apps' toolkits read it. Only where there are Linux apps. */
+  private nameIconTheme(appearance: string | null): void {
+    if (!linuxAppsPaths()) return;
+    for (const failure of writeIconTheme(configHome(), toolkitIconThemes(appearance))) {
+      this.logger.warn(`The icon theme's name was not written: ${failure}`);
+    }
   }
 
   private async start(session: string): Promise<void> {

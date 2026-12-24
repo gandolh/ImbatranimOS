@@ -87,3 +87,47 @@ All settled. None is open.
 - The check fails when the rule for `sans` is taken out, and when the last rule is.
 - `npm run check` exits 0. Deploy step: `imbatranim-os all`, the owner's. The built image's file holding the new rules
   is the controller's check.
+
+## Outcome (2026-12-24)
+
+Built, 1.742.0. Menus, file lists and buttons of Linux apps are drawn in DejaVu Sans. The fonts file's text moved out of
+`setup-image.sh` into `infrastructure/nix/fonts-conf.sh`, which prints it; the image build writes that output as it is.
+
+**What `fc-match` answers**, in the dev container, the old text and the new:
+
+| Asked | Before | After |
+|---|---|---|
+| `sans-serif` | DejaVu Sans | DejaVu Sans |
+| `sans`, `Sans Serif`, `system-ui`, `ui-sans-serif`, `Adwaita Sans`, `Cantarell` | DejaVu Math TeX Gyre | DejaVu Sans |
+| `monospace` | DejaVu Sans Mono | DejaVu Sans Mono |
+| `ui-monospace`, `Adwaita Mono` | DejaVu Math TeX Gyre | DejaVu Sans Mono |
+| `serif` | DejaVu Serif | DejaVu Serif |
+| `ui-serif` | DejaVu Math TeX Gyre | DejaVu Serif |
+| an unknown name | DejaVu Math TeX Gyre | DejaVu Sans |
+| `Sans:bold` | DejaVu Sans Bold | DejaVu Sans Bold |
+| `Sans:italic` | DejaVu Serif Italic | DejaVu Sans Oblique |
+
+**What each toolkit asks for** (`FC_DEBUG=5`, one start of each app). The Context has two of them the other way round:
+Mousepad (GTK 3) asks for `Adwaita Sans` and `Adwaita Mono`, Text Editor (GTK 4) for `Sans`, `Monospace` and
+`Adwaita Mono`. FeatherPad (Qt 6) asks for `Sans Serif` and `Monospace`, so `Sans Serif` joined the list. All three were in
+the maths face before, Qt too, and Mousepad's own text with them: it is monospace only since this brief.
+
+**The check** is `infrastructure/check-fonts.sh`, and the command is in `infrastructure/README.md`. It asks `fc-match`
+in the dev container. On a machine without it, or without the base profile's fonts, it says that nothing was checked and
+fails. On the old text 20 of its 33 answers were wrong. Each of the 12 names' rules taken out once fails by that name,
+and without the last rule the unknown name fails. It also fails when a rule would beat a font the person installed under
+that name (`binding="same"`). It was a `node:test` file under `scripts/` first, and knip took `fc-match` for a binary
+missing from `package.json`; a shell script beside `image.sh` needs no exception there. No task of the gate runs it.
+
+**Tried and left out:** a rule for `emoji`, which GTK and Qt ask for when a text has one. With Noto Color Emoji
+installed the three apps drew the same emoji on the old file, the new one, and the new one with that rule.
+
+**Different from the brief:** the three icon sections of the decisions page moved to
+[decisions-linux-apps-icons.md](../../wiki/decisions-linux-apps-icons.md), not one, because they are one subject.
+
+**Checks run:** the check above (exit 0, 33 answers), `npm run check` in the dev container, in a folder of our own with a
+fresh `npm ci` (exit 0 on the second run, which took the test results from the first; that one failed on the knip line
+above alone), `npm run check:fast` on the host (exit 0), `bash corpus/lint.sh` (exit 0). **Checks skipped:**
+the image build, the controller's step: the image's `/etc/fonts/nix-apps.conf` should hold the new rules. **Owner
+steps:** from the vps-deploy checkout, `node cli.ts imbatranim-os all`; Linux apps that are open take the new fonts at
+their next start.

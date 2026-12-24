@@ -9,7 +9,7 @@ tags: [icons, linux-apps, gtk, qt]
 
 Left by [brief 192](../briefs/done/192-linux-apps-use-the-desktops-icons.md), which names the desktop's icon theme for
 GTK 3 and GTK 4 apps. The calls are in
-[the decisions page](../wiki/decisions-linux-apps-input-files-look.md). None of these is planned.
+[the decisions page](../wiki/decisions-linux-apps-icons.md). None of these is planned.
 
 - **Qt apps keep Qt's own icons.** A KDE session gives Qt the theme and changes its colours too. Two ways that were
   not tried: a `kdeglobals` that also holds the look's colours, so the palette is ours, and
@@ -28,6 +28,6 @@ GTK 3 and GTK 4 apps. The calls are in
   `kdeglobals`. It also needs `KDE_SESSION_VERSION`. The page is a dated record and was left as it is.
 - **The dev container's image** is older than our own Linux icon themes: it has no `/usr/local/share/icons`. The walk
   generated them into a folder of its own. A rebuilt dev image has them.
-- **A GTK app's text is serif**, in the dev container and in the built image alike: the fonts file has no answer for
-  the names GTK asks for. Filed as
-  [brief 242](../briefs/todo/242-linux-apps-stop-drawing-their-text-in-the-maths-font.md).
+- **A GTK app's text was serif**, in the dev container and in the built image alike: the fonts file had no answer for
+  the names GTK asks for. Built the same day as
+  [brief 242](../briefs/done/242-linux-apps-stop-drawing-their-text-in-the-maths-font.md).

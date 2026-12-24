@@ -253,6 +253,20 @@ nix profile add nixpkgs#firefox    # `nix profile install` is the older name
   match the pin. DejaVu has no CJK glyphs; for Chinese, Japanese or Korean
   text, install `noto-fonts-cjk-sans` (or the smaller `wqy_microhei`) from
   Settings → Linux apps, then restart the app.
+- **The fonts file.** [`nix/fonts-conf.sh`](./nix/fonts-conf.sh) prints the
+  file `FONTCONFIG_FILE` names, and the image build writes it. It gives the
+  names apps ask for (`Sans`, `Adwaita Sans`, `Sans Serif` and so on) their
+  DejaVu family, and any name it doesn't know ends at DejaVu Sans. After a
+  change to it, run its check, `check-fonts.sh`, which asks fontconfig and so
+  needs the dev container running (the prod image has no `fc-match`; where
+  that or the base profile is missing, the check says that nothing was checked
+  and fails). From the repo root:
+
+  ```sh
+  tar -c infrastructure/check-fonts.sh infrastructure/nix/fonts-conf.sh | docker exec -i infrastructure-dev-1 \
+    sh -c 'd=$(mktemp -d) && tar -x -C "$d" && sh "$d/infrastructure/check-fonts.sh"; s=$?; rm -rf "$d"; exit $s'
+  ```
+
 - **The pin.** `nixpkgs` means one release snapshot, set in
   [`nix/nixpkgs-pin.env`](./nix/nixpkgs-pin.env) and nowhere else: the
   release, the snapshot's directory on `releases.nixos.org` and its commit.

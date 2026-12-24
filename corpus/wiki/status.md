@@ -35,7 +35,7 @@ restarted at 01 on 2026-11-02 (see [log.md](../log.md), "Briefs reset").
   pastel accents, soft corners, Figtree, a sunset-hills wallpaper), and Classic
   (flat black and white with crimson, square, Space Grotesk), each light or
   dark, picked in Settings → Appearance (built in briefs 08-15, not yet
-  deployed), with an Icons row since 2026-12-24 (brief 191, ready for deploy: our own set, or Fluent or WhiteSur downloaded on demand; Files and the desktop take folders and file types from it, brief 193; a GTK app's own buttons and file dialogs draw from the set too, brief 192, Qt apps keep Qt's icons). Workspaces, startup apps, default apps and Open with,
+  deployed), with an Icons row since 2026-12-24 (brief 191, ready for deploy: our own set, or Fluent or WhiteSur downloaded on demand; Files and the desktop take folders and file types from it, brief 193; a GTK app's own buttons and file dialogs draw from the set too, brief 192, Qt apps keep Qt's icons; Linux apps' text is DejaVu Sans and no longer the maths face, brief 242). Workspaces, startup apps, default apps and Open with,
   notifications, the palette and global search
   ([ui-conventions.md](ui-conventions.md)). Keyboard focus follows the
   window the owner raised or opened, from the taskbar, Alt+Tab (also over a

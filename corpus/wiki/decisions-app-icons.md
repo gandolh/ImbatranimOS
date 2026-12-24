@@ -40,7 +40,7 @@ into the image. An app the theme has no icon for shows our own drawing; Paint, D
 follows the mode (`-light`, `-dark`), a Linux app takes the theme's icon when it has one, catalog apps keep theirs, and
 a theme removed in Linux apps puts the choice back to our own. The install job gives Fluent `--priority 8` and WhiteSur
 `9`: both carry `hicolor/index.theme`, nix takes two such packages only at different priorities, and an app's 5 still
-wins. [Folders and file types](decisions-linux-apps-input-files-look.md) follow too. Rejected: Papirus (1 GB on disk), a
+wins. [Folders and file types](decisions-linux-apps-icons.md) follow too. Rejected: Papirus (1 GB on disk), a
 theme in every image, and a category's or a similar app's icon as the fallback (Diff and Code Editor would share one).
 **Why:** two whole sets for 5 MB each, and nothing in the image or on the wire for a machine that keeps our own.
 

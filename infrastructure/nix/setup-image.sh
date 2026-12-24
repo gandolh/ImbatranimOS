@@ -34,19 +34,7 @@ printf '{"version":2,"flakes":[{"from":{"type":"indirect","id":"nixpkgs"},"to":{
 chmod 0644 /etc/nix/registry.json
 
 install -d -m 0755 "$(dirname "$FONTCONFIG_FILE")"
-cat >"$FONTCONFIG_FILE" <<EOF
-<?xml version="1.0"?>
-<!DOCTYPE fontconfig SYSTEM "urn:fontconfig:fonts.dtd">
-<!-- Generated at image build by infrastructure/nix/setup-image.sh. -->
-<fontconfig>
-  <dir>$NIX_STATE_HOME/profiles/imbatranim-base/share/fonts</dir>
-  <dir>$NIX_STATE_HOME/profile/share/fonts</dir>
-  <cachedir>$NIX_CACHE_HOME/fontconfig</cachedir>
-  <alias><family>sans-serif</family><prefer><family>DejaVu Sans</family></prefer></alias>
-  <alias><family>serif</family><prefer><family>DejaVu Serif</family></prefer></alias>
-  <alias><family>monospace</family><prefer><family>DejaVu Sans Mono</family></prefer></alias>
-</fontconfig>
-EOF
+sh "$here/fonts-conf.sh" >"$FONTCONFIG_FILE"
 chmod 0644 "$FONTCONFIG_FILE"
 
 install -m 0644 "$here/profile.sh" /etc/profile.d/nix-apps.sh

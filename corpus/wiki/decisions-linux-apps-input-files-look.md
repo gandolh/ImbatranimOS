@@ -1,5 +1,5 @@
 ---
-summary: Linux apps calls made while building briefs 45-49 (2026-11-06) - cursor images and the X11 clipboard bridge (48), a notification click via a source and an activation registry (49), the host speaks text-input-v3 itself and the phone's hidden input focuses on tap, launchers carry file types and launch takes a home-jailed file, shared-mime-info joins the image, the backend serves the Settings portal as a second bus service, the lookup of an icon in a Linux icon theme (2026-12-22), the folders and file types Files and the desktop draw from it (2026-12-24), and the icon theme GTK apps read from their toolkits' own files while Qt stays as it is (2026-12-24).
+summary: Linux apps calls made while building briefs 45-49 (2026-11-06) - cursor images and the X11 clipboard bridge (48), a notification click via a source and an activation registry (49), the host speaks text-input-v3 itself and the phone's hidden input focuses on tap, launchers carry file types and launch takes a home-jailed file, shared-mime-info joins the image, the backend serves the Settings portal as a second bus service, and the fonts file answers the names apps ask for (2026-12-24, brief 242). The icon calls are in decisions-linux-apps-icons.md.
 updated: 2026-12-24
 ---
 
@@ -7,8 +7,9 @@ updated: 2026-12-24
 
 Made while building briefs 45, 46 and 47; their outcomes in
 `corpus/briefs/done/` have the evidence. The earlier calls are in
-[decisions-linux-apps-built.md](decisions-linux-apps-built.md). Changing one
-needs an explicit revisit and a `log.md` entry.
+[decisions-linux-apps-built.md](decisions-linux-apps-built.md), and the ones on
+icons moved to [decisions-linux-apps-icons.md](decisions-linux-apps-icons.md).
+Changing one needs an explicit revisit and a `log.md` entry.
 
 ## The host speaks text-input-v3 itself; touch only, focus on tap
 _2026-11-06_ — Brief 45 gives the phone's keyboard a way into a Linux app.
@@ -115,89 +116,30 @@ path hooks in there rather than forking the toast. Buttons ("Reply",
   can name another's window (the user's own click); stale history rows with a
   `source` look clickable and do nothing; the toast's × doesn't signal the app.
 
-## Icons from a Linux icon theme: looked up per request, `hicolor` only for Linux apps
-_2026-12-22_ — Brief 189. `linux-apps/icon-themes.ts` finds an icon in the
-themes of the profile's `share/icons` and of `~/.local/share/icons`, the user's
-first, as the Icon Theme Specification does: the theme with every name asked,
-then its parents. The desktop names the theme in each request and the backend
-keeps no choice. The rules a caller sees:
-- A name the theme and its parents lack is a 404 (owner). The lookup for our
-  own apps and for file types never reads `hicolor`; a Linux app gets the
-  theme's icon, else the one it has without a theme.
-- An app's icon is asked for at 128 px: the desktop scales it down, and a theme
-  of PNGs stays sharp on a phone's screen. A file type's or folder's names its
-  `size` (16, 24, 32, 48 or 128; anything else is a 400).
-- `kind=file` tries every name in the theme's `MimeTypes` and `Places` folders
-  before its others. Without it `application-pdf` is an app's icon in both
-  themes, whose app folders come first.
-- An icon's real path has to be in the store or in the user's icon folder. The
-  check runs again on the open file (`/proc/self/fd`), so a link swapped in
-  between serves nothing. `~/.local/share/icons` itself may not be a link.
-- An answer about the store is kept until its theme's store path changes; one
-  about the user's folder for five seconds, the specification's rule.
-Rejected: a listing of each theme (WhiteSur has 44,620 files and links).
-**Why**: a theme is someone else's files, and this desktop can be reached from
-the internet.
-- *Consequence*: the Fluent and WhiteSur packages both carry
-  `hicolor/index.theme`, so `nix profile add` refuses the second one unless it
-  gets another `--priority`.
+## The fonts file answers the names apps ask for, and any other name ends at DejaVu Sans
+_2026-12-24_ — Brief 242. `infrastructure/nix/fonts-conf.sh` prints the file `FONTCONFIG_FILE` names, and
+`setup-image.sh` writes it into the image. Until then it knew `sans-serif`, `serif` and `monospace` only. With no family
+to match, fontconfig goes by weight, and the one face in the image whose weight is Regular is DejaVu Math TeX Gyre, a
+serif for formulas (DejaVu Sans is Book). So every menu and file list was in it, and bold text was not.
 
-## Files and the desktop draw folders and file types from the icon theme
-_2026-12-24_ — Brief 193. The kit's `fileIconNames` is the one table of names:
-the exact type, then the general one. `system.appearance.fileIconUrl?` (kit
-1.10.0) turns them into an address, null under our own set, and the kit's
-`ThemeIcon` draws it. The app icons go through the same `ThemeIcon`: one hidden
-image asks for an address, the others wait, and a 404 is not asked for again
-until the set changes.
-- Our own set keeps the line icons, and so does a name the theme lacks.
-- Up to 20 px the page asks for the 16 px drawing. At 24 both themes have a line
-  folder but only full-colour files, and a phone's list draws at 20.
-- WebP asks for the general image name only: both themes draw `image-webp` at
-  large sizes alone.
-- In both themes the folders drawn for 16, 22 and 24 px are dark in `-light` and
-  light in `-dark`, so they follow the mode. From 32 px up the folders are the
-  same files, and the file types are the same at every size.
-- A picture on a selected row keeps the list's own ground under it. On the
-  accents alone about half of the small drawings were under 2:1 in light.
-**Why**: a theme's drawings have colours of their own, and a list has to stay
-one style.
-- *Consequence*: a folder at the top of a root called Desktop, Documents,
-  Downloads, Music, Pictures or Videos gets the theme's sign for it.
+What the toolkits ask for (`FC_DEBUG=5` on one start of each app; the block `FcConfigSubstitute(Pattern)` is the request
+before any rule):
 
-## GTK apps read the desktop's icon theme from their toolkits' own files; Qt stays as it is
-_2026-12-24_ — Brief 192. The backend names the desktop's icon theme in three files of the user's config folder, at
-start and at every change of the look, the mode or the icon choice (`linux-apps/toolkit-icons.ts`, called from
-`session-bus.service.ts`):
-- `glib-2.0/settings/keyfile`, `icon-theme` under `[org/gnome/desktop/interface]`, for GTK 3. Linux apps get
-  `GSETTINGS_BACKEND=keyfile` from `terminalEnv`, so from Start and from a Terminal.
-- `gtk-3.0/settings.ini`, for a GTK 3 build without schemas, and `gtk-4.0/settings.ini`: `gtk-icon-theme-name` under
-  `[Settings]`. GTK 4 obeys its `settings.ini` and not the keyfile (tried with the two naming different sets).
+| App | Asks for | Got before | Gets now |
+|---|---|---|---|
+| Mousepad 0.7.0, GTK 3.24.52 | `Adwaita Sans`, `Adwaita Mono` for its text | the maths face for both | DejaVu Sans, DejaVu Sans Mono |
+| Text Editor 51.0, GTK 4.24.1 | `Sans`, `Monospace`, `Adwaita Mono` | the maths face, DejaVu Sans Mono for `Monospace` | DejaVu Sans, DejaVu Sans Mono |
+| FeatherPad 1.6.4, Qt 6.12.1 | `Sans Serif`, `Monospace` | the maths face, DejaVu Sans Mono | DejaVu Sans, DejaVu Sans Mono |
 
-The rules:
-- **One key is written in each file.** Every other line stays, comments too, byte for byte. A file is written beside
-  itself and renamed, a link is followed, and a file that names the theme already is left alone.
-- **GTK 3's two files always name the light variant.** A GTK 3 window stays light when the desktop is dark, and
-  Fluent's dark variant draws its small icons light: Mousepad's toolbar was blank in the first captures. GTK 4's file
-  follows the mode, as libadwaita's windows do.
-- **The variable moves all of an app's GSettings to the keyfile, and none is hidden by it.** Tried first with Mousepad
-  0.7.0 on GTK 3.24.52: "show hidden files" in its file dialog was gone when the app closed. The app loads the dconf
-  module, the image has no dconf service, and the home never got a `dconf` folder. With the variable the setting is
-  kept, in the keyfile, and it was still there after every change of theme in the walk. A home whose config folder has
-  `dconf/user` gets no variable, and a `GSETTINGS_BACKEND` the backend was started with stays.
-- The files are written only where Linux apps exist (`NIX_STATE_HOME` is set).
-- A running GTK 3 app follows a change at once: GLib watches the keyfile. A running GTK 4 app keeps what it read when
-  it started.
-- Our own themes hold app icons only. A GTK app's toolbar and file dialog draw from Adwaita as before, where GTK looks
-  after the named theme. No icon went missing in the captures, with our set or with Fluent, in light or dark.
-
-**Qt stays as it is** (planner's rule: only if nothing but icons changes). Tried with FeatherPad 1.6.4 on Qt 6.12.1.
-`XDG_CURRENT_DESKTOP=KDE` with `kdeglobals` `[Icons] Theme=` changed nothing: Qt's KDE theme also wants
-`KDE_SESSION_VERSION`. With all three the file dialog, its buttons and the save prompt drew Fluent's icons, and the
-selection in menus and lists went from Qt's light blue to navy: the KDE theme takes its colours from `kdeglobals` and
-has an old palette for a file without them. The same file would set the button layout, icons on buttons, single click,
-the toolbar style and the wheel's lines. Fonts, the shortcuts shown in menus, the button order of the save prompt and
-single click came out the same.
-- *Rejected*: the dark variant for GTK 3 in dark mode (light icons on a light toolbar); a KDE session for Qt (it
-  changes colours).
-- *Consequence*: Qt apps keep Qt's own icons. What else is left is in [the
-  todo](../todos/what-linux-apps-icons-left-open.md).
+- **Each name is an alias with a weak binding** (`prefer`, no `binding`), as the first three were. A font the person
+  installs under one of the names (`Cantarell`, `Adwaita Sans`) still wins; `binding="same"` would put DejaVu before it.
+- **The last rule appends DejaVu Sans to every request.** It comes after every family the app or a rule named.
+- **The rules do nothing for emoji, and need not.** GTK and Qt ask for `emoji` when a text has one. With Noto Color
+  Emoji installed the three apps drew the same emoji with the old file, the new one, and one with a rule for `emoji`.
+- **The check is `infrastructure/check-fonts.sh`.** It asks `fc-match`, so it runs in the dev container (the command is
+  in `infrastructure/README.md`); elsewhere it says that nothing was checked and fails. No task of the gate runs it. It
+  asks for each name alone and with another name behind it: alone, the last rule hides a missing alias.
+- *Rejected*: a different font for Linux apps (a question of looks, not asked here); taking the maths face out of the
+  image (it answers to its own name, and an unknown name would still go by weight).
+**Why**: an app names its font by its toolkit's default, and a name nobody answers is drawn in whichever face has the
+weight asked for.

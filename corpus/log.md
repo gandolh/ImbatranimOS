@@ -7738,5 +7738,14 @@ stays as it is, because a KDE session changes its colours too. Ready for deploy.
 Brief 192's captures show every menu and file list of a GTK app in a serif face. Measured in the dev container: the
 fonts file `setup-image.sh` writes knows `sans-serif`, `serif` and `monospace`, but GTK 3 asks for `Sans` and
 libadwaita for `Adwaita Sans`, no family matches, and the one face whose weight is Regular wins, which is DejaVu's
-maths face. [Brief 242](briefs/todo/242-linux-apps-stop-drawing-their-text-in-the-maths-font.md) adds the names and a
+maths face. [Brief 242](briefs/done/242-linux-apps-stop-drawing-their-text-in-the-maths-font.md) adds the names and a
 last rule that ends at DejaVu Sans. Brief 192's note has the planner's checks of its build.
+
+## [2026-12-24] done | Brief 242: Linux apps stop drawing their text in the maths font
+
+Menus, file lists and buttons of Linux apps are in DejaVu Sans (1.742.0). The fonts file answers the names apps ask for,
+and any other name ends at DejaVu Sans. Its text is in `infrastructure/nix/fonts-conf.sh`, and a check asks fontconfig in
+the dev container. Measured: GTK 3 asks for `Adwaita Sans` and GTK 4 for `Sans`, not the other way round as the brief had
+it, and Qt asks for `Sans Serif`, so it was in the maths face too. The icon calls moved to
+[decisions-linux-apps-icons.md](wiki/decisions-linux-apps-icons.md). Ready for deploy.
+[Brief 242](briefs/done/242-linux-apps-stop-drawing-their-text-in-the-maths-font.md).

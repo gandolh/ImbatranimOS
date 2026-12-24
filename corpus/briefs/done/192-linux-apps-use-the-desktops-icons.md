@@ -116,4 +116,4 @@ container with a home of their own (the backend's 2228 tests and its 254 e2e tes
 built from this commit starts healthy at 60 MiB, holds the four ImbatranimOS themes in `/usr/local/share/icons`, and
 its home has the three files naming `ImbatranimOS-Apricot-Light` after the first start. The captures show one thing
 this brief did not cause: a GTK app's menus and file lists are set in a serif maths font.
-[Brief 242](../todo/242-linux-apps-stop-drawing-their-text-in-the-maths-font.md) has the reason and the repair.
+[Brief 242](242-linux-apps-stop-drawing-their-text-in-the-maths-font.md) has the reason and the repair.

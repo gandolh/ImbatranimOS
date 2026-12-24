@@ -55,3 +55,26 @@ records why on 2026-12-14 and 2026-12-23, and this brief doesn't touch it.
 - The lockfile's diff changes `semver` entries only, and `npm ls domutils` still exits 0 with every user on
   `./vendor/domutils-compat`.
 - `npm run check` exits 0 in the dev container. Nothing deploys on its own: the next `imbatranim-os all` carries it.
+
+## Outcome (2026-12-24)
+
+Built as written, in the commit whose subject ends in "(brief 239)", version 1.735.0. `npm update semver` changed 14
+entries of the lockfile, all of them `semver`, each in its version, address and checksum only. No override, and no copy
+had to stay behind: the one exact range, `dependency-cruiser`'s 7.8.6, was already on the fixed version.
+
+| | Before | After |
+|---|---|---|
+| `semver` in the lockfile | 6.3.1 once, 7.8.5 thirteen times, 7.8.6 five times | 6.3.2 once, 7.8.6 eighteen times |
+| `npm audit`, and with `--omit=dev` | `dompurify`, `monaco-editor`, `semver` | `dompurify`, `monaco-editor` |
+
+`monaco-editor` is in the audit only because it asks for `dompurify`, so the two lines are one finding, the one that
+stays. `npm audit` goes on exiting 1 for it.
+
+`npm ls semver --all` and `npm ls domutils --all` exit 0. The second prints the same text as before, with every user on
+`./vendor/domutils-compat`.
+
+**Checks.** `npm ci` exits 0 on the host and in the dev container. `npm run docs` exits 0 and
+writes 648 files, as under brief 240. `npm run check` exits 0 in the dev container, in
+a folder of its own, with 2187 backend tests and 254 end-to-end tests run and no result taken from an earlier run.
+
+**Not run:** an image build, and the deploy.

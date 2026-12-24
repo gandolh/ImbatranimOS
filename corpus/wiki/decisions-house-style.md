@@ -1,5 +1,5 @@
 ---
-summary: The house style, formatted and checked (2026-11-11) — Prettier at 120 on the vendored house-style copy, one root ESLint config with the NestJS backend as a carve-out, one web tsconfig base, the check and check:fast gate, and what was rejected or left as a dated warning; plus what `npm audit` was left to say, and why its silence on DOMPurify since 2026-12-23 doesn't mean that Monaco runs a newer copy; and the folder package that every user of `domutils` gets since 2026-12-24, with the two steps that put it in and the day it goes.
+summary: The house style, formatted and checked (2026-11-11) — Prettier at 120 on the vendored house-style copy, one root ESLint config with the NestJS backend as a carve-out, one web tsconfig base, the check and check:fast gate, and what was rejected or left as a dated warning; plus what `npm audit` was left to say, and why DOMPurify under Monaco is the one name it still gives (since 2026-12-24) and is left there; and the folder package that every user of `domutils` gets since 2026-12-24, with the two steps that put it in and the day it goes.
 updated: 2026-12-24
 ---
 
@@ -71,9 +71,10 @@ of the copy it carries, which makes the audit's line a true report of what runs.
 stayed quiet about a later advisory that the carried copy has.
 
 The seven advisories against 3.4.15 can't be reached there. Each needs `IN_PLACE`, `SAFE_FOR_TEMPLATES` or
-`PARSER_MEDIA_TYPE`, and Monaco's `domSanitize.js` sets none of them. `npm audit` goes on naming `dompurify`. When it
-names an advisory that isn't one of the seven, read what that one needs and look for it in `domSanitize.js`. On a Monaco
-update, read the version in the carried file.
+`PARSER_MEDIA_TYPE`, and Monaco's `domSanitize.js` sets none of them. `npm audit` goes on naming `dompurify`, and
+since 2026-12-24, when `semver` moved to 6.3.2 and 7.8.6, nothing else: its second line, `monaco-editor`, is the package
+that asks for it. When it names an advisory that isn't one of the seven, read what that one needs and look for it in
+`domSanitize.js`. On a Monaco update, read the version in the carried file.
 
 ## 2026-12-24 — `domutils` comes through a folder package of our own
 

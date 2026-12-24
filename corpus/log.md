@@ -7660,7 +7660,7 @@ gets "The app server did not start", a sentence the service had. Linux apps had 
 The backend reference on the docs site prints the absolute path of the folder it was built in, on 348 pages: Compodoc
 is started in the docs folder and falls back to full paths for files outside it. Started in the backend's folder it
 writes `src/…`. [Brief 240](briefs/done/240-the-backend-reference-shows-repository-paths.md) changes the two scripts
-and adds a check. [Brief 239](briefs/todo/239-semver-moves-to-6-3-2-and-7-8-6.md) moves `semver` inside its ranges,
+and adds a check. [Brief 239](briefs/done/239-semver-moves-to-6-3-2-and-7-8-6.md) moves `semver` inside its ranges,
 which leaves `dompurify` under Monaco as the audit's only name. Three smaller things from briefs 238 and 183 are in
 [a todo](todos/what-the-domutils-and-app-server-briefs-left.md).
 
@@ -7682,3 +7682,9 @@ the gate. The output folder is emptied first: 32 files of deleted classes were s
 on a README of the backend's own, written from its modules, in place of the NestJS starter's. The live pages keep the
 path until the next deploy. Ready for deploy.
 [Brief 240](briefs/done/240-the-backend-reference-shows-repository-paths.md).
+
+## [2026-12-24] done | Brief 239: semver 6.3.2 and 7.8.6
+
+`npm update semver` moved 14 lockfile entries inside their ranges, and nothing else (1.735.0). `npm audit` no longer
+names `semver`. What it still names is DOMPurify under Monaco, which stays by the decisions of 2026-12-14 and
+2026-12-23. Ready for deploy. [Brief 239](briefs/done/239-semver-moves-to-6-3-2-and-7-8-6.md).

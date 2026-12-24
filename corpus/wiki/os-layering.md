@@ -1,6 +1,6 @@
 ---
 summary: The OS-as-layers design (2026-07-19 grilling) — three layers (kernel/userland ↔ compositor/display ↔ apps), an injected `system` capability handle as the app↔OS protocol seam, the `@imbatranim/ui`-library vs capabilities bisection, and the kill-list of real-Linux daemons we deliberately do NOT build. BUILT 2026-08-06 — the seam is live in all 26 apps and eslint-enforced; its sandboxed iframe transport exists since sandboxed apps from a URL (2026-10-07) (2026-10-07) for apps installed from a URL.
-updated: 2026-11-09
+updated: 2026-12-24
 ---
 
 # OS layering — the compositor seam
@@ -104,31 +104,31 @@ it becomes the per-app permission you gate in the manifest.
 
 ## Sessions vs dotfiles (the one new decision) — the ephemeral-session work (2026-08-06)
 
-**DONE 2026-08-06** — brief.
-One refinement to the decision below, made while building and recorded here
-because the wiki is where the design lives: the session is **per-tab
-`sessionStorage`, not in-memory**. Same boundary, one more property. Under this
-page's own SSH analogy, closing the tab is logging out and reloading is the
-terminal redrawing — so a refresh should not lose the arrangement, and
-`sessionStorage` is exactly that line. It is still per-tab, still fresh on a new
-tab, still gone with the tab, and still needs no server state, no reattach and no
-GC. "In-memory" would have cost the single-tab user their whole layout on every
-refresh to fix a two-tab problem.
+**DONE 2026-08-06** — brief. One refinement to the decision below, made while building and recorded here because the
+wiki is where the design lives: the session is **per-tab `sessionStorage`, not in-memory**. Same boundary, one more
+property. Under this page's own SSH analogy, closing the tab is logging out and reloading is the terminal redrawing —
+so a refresh should not lose the arrangement, and `sessionStorage` is exactly that line. It is still per-tab, still
+fresh on a new tab, still gone with the tab, and still needs no server state, no reattach and no GC. "In-memory" would
+have cost the single-tab user their whole layout on every refresh to fix a two-tab problem.
 
-The dotfile half gained one too: the server is the source of truth, with
-`localStorage` kept as a **first-paint cache**. `main.tsx` brands the very first
-paint — the lock screen — synchronously, and that happens *before* authentication,
-so there is no server to read at the moment the value is needed.
+The dotfile half gained one too: the server is the source of truth, with `localStorage` kept as a **first-paint
+cache**. `main.tsx` brands the very first paint — the lock screen — synchronously, and that happens *before*
+authentication, so there is no server to read at the moment the value is needed.
 
-- **Session = ephemeral, per-tab window layout.** Pure-SSH: new tab =
-  fresh desktop; close tab = its windows are gone; no server-side session
-  persistence, no reattach/GC. This kills the shared-`localStorage` bug — each
-  tab holds its own session, nothing shared. (Revised 2026-12-23, not built yet: a desktop
-  outlives its tab, [decisions-sessions-and-weight.md](decisions-sessions-and-weight.md).)
-- **User config = durable dotfiles.** Wallpaper, accent, desktop icon positions,
-  pinned taskbar items are **not** session state — they're `$HOME` dotfiles:
-  persisted server-side (SQLite in the home volume, which auth already owns) and
-  shared across all sessions, exactly like `.bashrc` across SSH logins.
+- **Session = ephemeral, per-tab window layout.** Pure-SSH: new tab = fresh desktop; close tab = its windows are gone;
+  no server-side session persistence, no reattach/GC. This kills the shared-`localStorage` bug — each tab holds its
+  own session, nothing shared. (Revised 2026-12-23, not built yet: a desktop outlives its tab,
+  [decisions-sessions-and-weight.md](decisions-sessions-and-weight.md).)
+- **User config = durable dotfiles.** Wallpaper, accent, desktop icon positions, pinned taskbar items are **not**
+  session state — they're `$HOME` dotfiles: persisted server-side (SQLite in the home volume, which auth already owns)
+  and shared across all sessions, exactly like `.bashrc` across SSH logins.
+
+**Each app also has one remembered place, and it is not a layout** (2026-12-24). When a window closes, the browser keeps
+its floating size and place for that app, and whether it was maximised, in `localStorage`
+(`apps/core/src/shared/store/windowPlaces.ts`); the app's next new window opens there, fitted to the screen. It is read
+only when a window is opened new, so two tabs have nothing to fight over: the last one closed wins, and a reload still
+gives each tab its own layout. It isn't a dotfile either, since a good place depends on the screen. A Linux app's size is
+its own, so only its place is kept. A phone, a touch-only screen and a dropped connection write nothing.
 
 ## The kill-list — real-Linux concepts we deliberately do NOT build
 

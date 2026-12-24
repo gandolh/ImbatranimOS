@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   computeSnapGeometry,
   loadLayout,
@@ -31,6 +31,7 @@ function resetStores() {
   });
   useIntentStore.setState({ intents: new Map() });
   setMinSizeResolver(() => ({ width: 240, height: 180 }));
+  localStorage.clear();
 }
 
 beforeEach(resetStores);
@@ -664,5 +665,265 @@ describe("a touch-only screen", () => {
     }
     touchOnly(false);
     expect(openingPlace({ width: 768, height: 1024 }, min)).toBeNull();
+  });
+});
+
+describe("a window opens where its app was last closed", () => {
+  const { innerWidth, innerHeight, matchMedia } = window;
+  const store = () => useWindowStore.getState();
+  const screen = (width: number, height: number) => {
+    window.innerWidth = width;
+    window.innerHeight = height;
+  };
+  const open = (appId = "files", size = DEFAULT, min = MIN) => store().openWindow(appId, appId, size, min);
+  const shown = (id: string) => {
+    const { position, size, isMaximized, snapState } = store().windows.find((w) => w.id === id)!;
+    return { position, size, isMaximized, snapState };
+  };
+  const floating = (x: number, y: number, width: number, height: number) => ({
+    position: { x, y },
+    size: { width, height },
+    isMaximized: false,
+    snapState: undefined,
+  });
+  const put = (id: string, x: number, y: number, width: number, height: number) => {
+    store().updatePosition(id, { x, y });
+    store().updateSize(id, { width, height });
+  };
+  /** Opens the app, puts its window there and closes it. */
+  const closedAt = (x: number, y: number, width: number, height: number, appId = "files") => {
+    const id = open(appId);
+    put(id, x, y, width, height);
+    store().closeWindow(id);
+  };
+  const reload = () => {
+    store().persistLayout();
+    useWindowStore.setState({ windows: [], preMaximizeStates: {}, preSnapStates: {}, nextZIndex: 1 });
+    store().restoreLayout();
+  };
+
+  beforeEach(() => {
+    window.sessionStorage.clear();
+    screen(1600, 1000);
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+    window.matchMedia = matchMedia;
+    screen(innerWidth, innerHeight);
+    window.sessionStorage.clear();
+  });
+
+  it("is in the middle of the desktop the first time", () => {
+    expect(shown(open())).toEqual(floating(400, 178, 800, 600));
+  });
+
+  it("closed floating: the same place and size, for that app alone", () => {
+    closedAt(620, 30, 960, 700);
+    expect(shown(open())).toEqual(floating(620, 30, 960, 700));
+    expect(shown(open("notepad"))).toEqual(floating(400, 178, 800, 600));
+  });
+
+  it("closed maximised: maximised again, and un-maximising gives the floating place from before", () => {
+    const id = open();
+    put(id, 620, 30, 960, 700);
+    store().maximizeWindow(id);
+    store().closeWindow(id);
+
+    const again = open();
+    expect(shown(again)).toEqual({ ...floating(0, 0, 1600, 956), isMaximized: true });
+    store().restoreWindow(again);
+    expect(shown(again)).toEqual(floating(620, 30, 960, 700));
+  });
+
+  it("closed snapped: floating where un-snapping would have put it", () => {
+    const id = open();
+    put(id, 620, 30, 960, 700);
+    store().snapWindow(id, "left");
+    store().closeWindow(id);
+    expect(shown(open())).toEqual(floating(620, 30, 960, 700));
+  });
+
+  it("closed on a larger screen: moved in and made to fit", () => {
+    screen(2560, 1440);
+    closedAt(1500, 650, 1000, 700);
+    screen(1280, 720);
+    expect(shown(open())).toEqual(floating(280, 0, 1000, 676));
+  });
+
+  it("is never smaller than the app's minimum, not even on a screen that is", () => {
+    closedAt(900, 500, 300, 200);
+    screen(1000, 700);
+    expect(shown(open("files", DEFAULT, { width: 640, height: 480 }))).toEqual(floating(360, 176, 640, 480));
+    screen(1000, 700);
+    expect(shown(open("files", DEFAULT, { width: 1200, height: 700 }))).toEqual(floating(0, 0, 1200, 700));
+  });
+
+  it("is on the screen whatever the storage holds", () => {
+    const far = { position: { x: -1e9, y: 1e300 }, size: { width: 1e300, height: 1 }, maximized: false };
+    localStorage.setItem("imbatranimos:window-places:v1", JSON.stringify([["files", far]]));
+    expect(shown(open())).toEqual(floating(0, 756, 1600, 200));
+    localStorage.setItem("imbatranimos:window-places:v1", "{rubbish");
+    expect(shown(open())).toEqual(floating(400, 178, 800, 600));
+  });
+
+  it("three in a row: each 32 px down and right of the one before", () => {
+    closedAt(620, 30, 700, 700);
+    expect([open(), open(), open()].map((id) => shown(id).position)).toEqual([
+      { x: 620, y: 30 },
+      { x: 652, y: 62 },
+      { x: 684, y: 94 },
+    ]);
+  });
+
+  it("starts again at the top when the next step would leave the screen", () => {
+    closedAt(620, 200, 700, 700);
+    expect([open(), open(), open(), open()].map((id) => shown(id).position)).toEqual([
+      { x: 620, y: 200 },
+      { x: 652, y: 232 },
+      { x: 620, y: 0 },
+      { x: 652, y: 32 },
+    ]);
+  });
+
+  it("goes to the top left when there is no room beside the ones at the right edge", () => {
+    closedAt(900, 100, 700, 700);
+    expect([open(), open(), open()].map((id) => shown(id).position)).toEqual([
+      { x: 900, y: 100 },
+      { x: 900, y: 0 },
+      { x: 0, y: 0 },
+    ]);
+  });
+
+  it("opens over another one when the window fills the screen and no place is free", () => {
+    closedAt(0, 0, 1600, 956);
+    expect([open(), open()].map((id) => shown(id).position)).toEqual([
+      { x: 0, y: 0 },
+      { x: 0, y: 0 },
+    ]);
+  });
+
+  it("steps aside from its own app's windows on this workspace, not from others", () => {
+    open("notepad");
+    store().setActiveWorkspace(2);
+    open("files");
+    store().setActiveWorkspace(1);
+    expect(shown(open("files")).position).toEqual({ x: 400, y: 178 });
+  });
+
+  it("two opened maximised are not on top of each other once both are un-maximised", () => {
+    const id = open();
+    put(id, 620, 30, 700, 700);
+    store().maximizeWindow(id);
+    store().closeWindow(id);
+    const two = [open(), open()];
+    for (const each of two) store().restoreWindow(each);
+    expect(two.map((each) => shown(each).position)).toEqual([
+      { x: 620, y: 30 },
+      { x: 652, y: 62 },
+    ]);
+  });
+
+  it("a phone opens it maximised, and closing it there keeps the place from a wide screen", () => {
+    closedAt(620, 30, 960, 700);
+    screen(390, 844);
+    const id = open();
+    expect(shown(id)).toEqual({ ...floating(0, 0, 390, 788), isMaximized: true });
+    store().closeWindow(id);
+    screen(1600, 1000);
+    expect(shown(open())).toEqual(floating(620, 30, 960, 700));
+  });
+
+  it("a touch-only screen opens it maximised at any width", () => {
+    closedAt(620, 30, 960, 700);
+    window.matchMedia = ((query: string) => ({ matches: query.includes("pointer: coarse"), media: query })) as never;
+    const id = open();
+    expect(shown(id)).toEqual({ ...floating(0, 0, 1600, 944), isMaximized: true });
+    store().restoreWindow(id);
+    expect(shown(id)).toEqual(floating(400, 172, 800, 600));
+  });
+
+  it("a place the caller gives comes first, on top of another window too", () => {
+    closedAt(620, 30, 960, 700);
+    const at = () => store().openWindow("files", "files", DEFAULT, MIN, { x: 50, y: 60 });
+    expect([at(), at()].map(shown)).toEqual([floating(50, 60, 800, 600), floating(50, 60, 800, 600)]);
+  });
+
+  it("a window that fills a small screen still does", () => {
+    closedAt(300, 30, 640, 480, "docs");
+    screen(1024, 768);
+    const id = store().openWindow("docs", "Docs", DEFAULT, MIN, undefined, { fill: true });
+    expect(shown(id)).toEqual(floating(8, 8, 1008, 708));
+  });
+
+  it("opens and closes with the storage blocked", () => {
+    vi.spyOn(window, "localStorage", "get").mockImplementation(() => {
+      throw new DOMException("The operation is insecure.", "SecurityError");
+    });
+    const id = open();
+    expect(shown(id)).toEqual(floating(400, 178, 800, 600));
+    put(id, 620, 30, 960, 700);
+    store().closeWindow(id);
+    expect(store().windows).toEqual([]);
+    expect(shown(open())).toEqual(floating(400, 178, 800, 600));
+  });
+
+  it("asks for no random number", () => {
+    vi.spyOn(Math, "random").mockImplementation(() => {
+      throw new Error("a window's place is not random");
+    });
+    closedAt(620, 30, 960, 700);
+    expect([open(), open(), open("notepad")].map((id) => shown(id).position)).toEqual([
+      { x: 620, y: 30 },
+      { x: 620, y: 0 },
+      { x: 400, y: 178 },
+    ]);
+  });
+
+  it("a close that was refused remembers nothing", () => {
+    const id = open();
+    put(id, 620, 30, 960, 700);
+    store().registerCloseGuard(id, () => false);
+    store().closeWindow(id);
+    store().moveWindowToWorkspace(id, 2);
+    store().setActiveWorkspace(1);
+    expect(shown(open())).toEqual(floating(400, 178, 800, 600));
+  });
+
+  it("a reload gives the tab its own layout back, not the place another tab remembered", () => {
+    const id = open();
+    put(id, 100, 90, 500, 400);
+    localStorage.setItem(
+      "imbatranimos:window-places:v1",
+      JSON.stringify([["files", { position: { x: 620, y: 30 }, size: { width: 960, height: 700 }, maximized: true }]]),
+    );
+    reload();
+    expect(store().windows).toHaveLength(1);
+    expect(shown(store().windows[0].id)).toEqual(floating(100, 90, 500, 400));
+    expect(shown(open())).toEqual({ ...floating(0, 0, 1600, 956), isMaximized: true });
+  });
+
+  it.each(["maximised", "snapped"])(
+    "closed %s after a reload, which lost its floating place: keeps the one from before",
+    (how) => {
+      closedAt(620, 30, 960, 700);
+      const id = open();
+      if (how === "maximised") store().maximizeWindow(id);
+      else store().snapWindow(id, "left");
+      reload();
+      store().closeWindow(store().windows[0].id);
+      const again = open();
+      expect(shown(again).isMaximized).toBe(how === "maximised");
+      if (how === "maximised") store().restoreWindow(again);
+      expect(shown(again)).toEqual(floating(620, 30, 960, 700));
+    },
+  );
+
+  it("closed maximised after a reload with no place from before: opens where un-maximising would have put it", () => {
+    store().maximizeWindow(open());
+    reload();
+    store().closeWindow(store().windows[0].id);
+    const again = open();
+    store().restoreWindow(again);
+    expect(shown(again)).toEqual(floating(200, 119, 1200, 717));
   });
 });

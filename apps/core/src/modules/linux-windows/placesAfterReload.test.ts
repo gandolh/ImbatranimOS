@@ -71,6 +71,7 @@ beforeEach(() => {
   vi.stubGlobal("WebSocket", FakeSocket);
   vi.stubGlobal("requestAnimationFrame", () => 0);
   sessionStorage.clear();
+  localStorage.clear();
   window.innerWidth = 1600;
   window.innerHeight = 1000;
   useWindowStore.setState({ windows: [], nextZIndex: 1, activeWorkspace: 1 });
@@ -180,5 +181,88 @@ describe("Linux windows after a reload", () => {
     again.say({ type: "session", resumed: true });
     again.say(created(5));
     expect(linuxWindows()[0].position).toEqual({ x: 250, y: 90 });
+  });
+});
+
+describe("a Linux app opened again", () => {
+  const start = () => {
+    const ws = openTab();
+    ws.say({ type: "session", resumed: false });
+    return ws;
+  };
+  const put = (x: number, y: number) => {
+    const { id } = linuxWindows()[0];
+    useWindowStore.getState().updatePosition(id, { x, y });
+    useWindowStore.getState().updateSize(id, { width: 900, height: 640 });
+    return id;
+  };
+
+  it("opens where its window was closed, at its own size", () => {
+    const ws = start();
+    ws.say(created(5));
+    const id = put(410, 120);
+    useWindowStore.getState().closeWindow(id);
+    expect(ws.sent).toContainEqual({ type: "close", toplevel: 5 });
+    expect(linuxWindows()).toHaveLength(1);
+    ws.say({ type: "toplevel_destroyed", toplevel: 5 });
+    expect(linuxWindows()).toEqual([]);
+
+    ws.say(created(6));
+    expect(linuxWindows()[0]).toMatchObject({ position: { x: 410, y: 120 }, size: { width: 602, height: 432 } });
+    ws.say(created(7, "gimp"));
+    expect(linuxWindows()[1].position).toEqual({ x: 499, y: 262 });
+  });
+
+  it("opens there as well when the app closed its window itself", () => {
+    const ws = start();
+    ws.say(created(5));
+    put(410, 120);
+    ws.say({ type: "toplevel_destroyed", toplevel: 5 });
+    ws.say(created(6));
+    expect(linuxWindows()[0].position).toEqual({ x: 410, y: 120 });
+  });
+
+  it("closed maximised: opens floating at its place, since the size is the app's", () => {
+    const ws = start();
+    ws.say(created(5));
+    useWindowStore.getState().maximizeWindow(put(410, 120));
+    ws.say({ type: "toplevel_destroyed", toplevel: 5 });
+    ws.say(created(6));
+    expect(linuxWindows()[0]).toMatchObject({
+      isMaximized: false,
+      position: { x: 410, y: 120 },
+      size: { width: 602, height: 432 },
+    });
+  });
+
+  it("after a reload is where this tab had it, not where the app was last closed", () => {
+    const ws = start();
+    ws.say(created(4));
+    put(700, 300);
+    ws.say({ type: "toplevel_destroyed", toplevel: 4 });
+    ws.say(created(5));
+    put(410, 120);
+
+    const again = reload();
+    again.say({ type: "session", resumed: true });
+    again.say(created(5));
+    expect(linuxWindows()[0]).toMatchObject({ position: { x: 410, y: 120 }, size: { width: 900, height: 640 } });
+  });
+
+  it("does not take a dropped socket for a close", () => {
+    const ws = start();
+    ws.say(created(4));
+    put(700, 300);
+    ws.say({ type: "toplevel_destroyed", toplevel: 4 });
+    ws.say(created(5));
+    put(410, 120);
+    ws.onclose?.({ code: 1006 });
+    expect(linuxWindows()).toEqual([]);
+
+    connection.stop();
+    const again = openTab();
+    again.say({ type: "session", resumed: false });
+    again.say(created(1));
+    expect(linuxWindows()[0].position).toEqual({ x: 700, y: 300 });
   });
 });

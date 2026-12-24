@@ -7281,7 +7281,7 @@ Filed from [the Hyprland research](wiki/research-hyprland.md), at the owner's wo
   and without taking the keyboard from someone who is typing.
 - [Brief 212](briefs/todo/212-full-screen-is-full-screen.md), Full screen is full screen: no title bar and no taskbar, and
   the app is told that it got it.
-- [Brief 213](briefs/todo/213-windows-remember-their-size-and-place.md), Windows remember their size and place, per app
+- [Brief 213](briefs/done/213-windows-remember-their-size-and-place.md), Windows remember their size and place, per app
   and per browser. The random step at opening goes.
 - [Brief 214](briefs/todo/214-snapped-windows-share-their-edge.md), Snapped windows share their edge: dragging it resizes
   both sides.
@@ -7780,3 +7780,14 @@ tasks, none from the cache). That test is now on
 [a todo of its own](todos/what-the-covered-window-brief-left.md): the idle cover can come sooner for a covered window
 that rested when it was covered, a film is in coarse blocks for under a second after an uncover, the protocol page's
 line on `toplevel_visible`, a window restored minimised that is told hidden late, and the corner number in the code.
+
+## [2026-12-24] done | Brief 213: windows remember their size and place
+
+An app's window opens where the last one was closed in that browser, at the same size and maximised if it was
+(1.748.0). A first opening is in the middle of the desktop: the random step of up to 100 px is gone, and a second window
+of an app steps 32 px down and right. The places are one short list in `localStorage`, read only when a window is opened
+new, so the per-tab layout and its restore are as they were. A Linux app keeps its own size, and only its place is
+remembered. Two rules came out of the build: a phone writes nothing, since the screen decides there, and a dropped
+connection isn't a close. Until brief 210 tells dialogs apart, a Linux app's dialog can leave its place for the app.
+[os-layering.md](wiki/os-layering.md), ready for deploy.
+[Brief 213](briefs/done/213-windows-remember-their-size-and-place.md).

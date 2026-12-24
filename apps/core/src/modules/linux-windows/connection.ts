@@ -743,6 +743,7 @@ export class LinuxWindowsConnection {
     }
   }
 
+  /** The tab lost the host, no one closed a window: each keeps its place in the tab, and its app remembers none. */
   private closeAllWindows(): void {
     const all = Object.values(useLinuxWindowsStore.getState().byWindow);
     const ids = new Set(all.map((t) => t.windowId));
@@ -756,7 +757,7 @@ export class LinuxWindowsConnection {
     const windows = useWindowStore.getState();
     for (const t of all) {
       windows.unregisterCloseGuard(t.windowId);
-      windows.closeWindow(t.windowId);
+      windows.closeWindow(t.windowId, { remember: false });
     }
   }
 }

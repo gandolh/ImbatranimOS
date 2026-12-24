@@ -6,6 +6,7 @@ import { isShellSuspended } from "../../modules/auth/store/authStore";
 import { v4 as uuidv4 } from "uuid";
 import { useIntentStore } from "./intentStore";
 import { isLinuxWindow } from "../../modules/linux-windows/kind";
+import { readWindowPlace, rememberWindowPlace } from "./windowPlaces";
 
 export type SnapRegion = "left" | "right" | "top" | "tl" | "tr" | "bl" | "br";
 
@@ -88,6 +89,8 @@ export type WindowProgress = {
   value?: number;
 };
 
+type Point = { x: number; y: number };
+
 type PreMaximizeState = {
   position: { x: number; y: number };
   size: { width: number; height: number };
@@ -111,7 +114,7 @@ export function setMinSizeResolver(resolver: MinSizeResolver): void {
   minSizeResolver = resolver;
 }
 
-export const CASCADE_JITTER_PX = 100;
+const CASCADE_STEP = 32;
 
 /**
  * Fit a window to the usable desktop (the viewport minus the taskbar).
@@ -443,7 +446,8 @@ type WindowStore = {
     initialPosition?: { x: number; y: number },
     options?: OpenWindowOptions,
   ) => string;
-  closeWindow: (id: string) => void;
+  /** Closes the window once its guard lets it; the app's next one opens there, unless `remember` is false. */
+  closeWindow: (id: string, options?: { remember?: boolean }) => void;
   /** Live-update a window's title bar / taskbar label (e.g. filename + dirty •). */
   updateTitle: (id: string, title: string) => void;
   /**
@@ -608,6 +612,31 @@ function clampPosition(
   };
 }
 
+/**
+ * `start`, or the first place 32 px down and right of it where none of `taken` is. Past `last`, the lowest and
+ * rightmost place that is still on the screen, it starts again at the top, then at the top left.
+ */
+function besideOthers(start: Point, last: Point, taken: Point[]): Point {
+  for (const from of [start, { x: start.x, y: 0 }, { x: 0, y: 0 }]) {
+    for (let p = from; p.x <= last.x && p.y <= last.y; p = { x: p.x + CASCADE_STEP, y: p.y + CASCADE_STEP }) {
+      if (!taken.some((t) => t.x === p.x && t.y === p.y)) return p;
+    }
+  }
+  return start;
+}
+
+/**
+ * Keep the closing window's place for the app's next one: the floating place it has or would go back to. A reload
+ * loses that for a maximized or snapped window, and then the place from before stays. On a phone or a touch-only
+ * screen the screen decided, not the person, so nothing is kept.
+ */
+function rememberPlace(w: WindowInstance, { preMaximizeStates, preSnapStates }: WindowStore): void {
+  if (openingPlace({ width: window.innerWidth, height: window.innerHeight }, w.size)) return;
+  const own = w.isMaximized ? preMaximizeStates[w.id] : w.snapState ? preSnapStates[w.id] : w;
+  const { position, size } = own ?? readWindowPlace(w.appId) ?? (w.isMaximized ? fallbackFloatingGeometry(w.size) : w);
+  rememberWindowPlace(w.appId, isLinuxWindow(w.appId) ? { position } : { position, size, maximized: w.isMaximized });
+}
+
 /** While an id is pending, its guard has asked and `closeWindow` ignores further requests for it. */
 function setPendingClose(id: string, pending: boolean): void {
   useWindowStore.setState((state) => {
@@ -644,59 +673,53 @@ export const useWindowStore = create<WindowStore>((set, get) => ({
 
   openWindow: (appId, title, defaultSize, minSize, initialPosition, options) => {
     const id = uuidv4();
-    const { nextZIndex } = get();
+    const { nextZIndex, windows, activeWorkspace, preMaximizeStates } = get();
+    const viewport = { width: window.innerWidth, height: window.innerHeight };
+    const desktop = { width: viewport.width, height: viewport.height - taskbarHeight() };
 
-    let x: number;
-    let y: number;
+    const place = openingPlace(viewport, minSize, options);
+    const remembered = place || initialPosition ? null : readWindowPlace(appId);
 
-    const size = clampToDesktop(defaultSize, minSize, {
-      width: window.innerWidth,
-      height: window.innerHeight,
-    });
+    const size = clampToDesktop(remembered?.size ?? defaultSize, minSize, viewport);
+    const last = { x: Math.max(0, desktop.width - size.width), y: Math.max(0, desktop.height - size.height) };
+    const centre = { x: Math.floor(last.x / 2), y: Math.floor(last.y / 2) };
+    const wanted = initialPosition ?? remembered?.position ?? centre;
+    const fitted = {
+      x: Math.max(0, Math.min(wanted.x, last.x)),
+      y: Math.max(0, Math.min(wanted.y, last.y)),
+    };
+    const taken = windows
+      .filter((w) => w.appId === appId && w.workspaceId === activeWorkspace)
+      .map((w) => (w.isMaximized && preMaximizeStates[w.id]?.position) || w.position);
+    const position = initialPosition ? fitted : besideOthers(fitted, last, taken);
 
-    const maxY = window.innerHeight - taskbarHeight() - size.height;
-
-    if (initialPosition) {
-      x = Math.max(0, Math.min(initialPosition.x, window.innerWidth - size.width));
-      y = Math.max(0, Math.min(initialPosition.y, maxY));
-    } else {
-      const centerX = Math.floor((window.innerWidth - size.width) / 2);
-      const centerY = Math.floor((window.innerHeight - taskbarHeight() - size.height) / 2);
-
-      const offsetX = Math.floor(Math.random() * (CASCADE_JITTER_PX * 2 + 1)) - CASCADE_JITTER_PX;
-      const offsetY = Math.floor(Math.random() * (CASCADE_JITTER_PX * 2 + 1)) - CASCADE_JITTER_PX;
-
-      x = Math.max(0, Math.min(centerX + offsetX, window.innerWidth - size.width));
-      y = Math.max(0, Math.min(centerY + offsetY, maxY));
-    }
-
-    const place = openingPlace({ width: window.innerWidth, height: window.innerHeight }, minSize, options);
+    const isMaximized = place?.maximized ?? remembered?.maximized ?? false;
+    const whole = { position: { x: 0, y: 0 }, size: desktop };
 
     const instance: WindowInstance = {
       id,
       appId,
       title,
-      workspaceId: get().activeWorkspace,
+      workspaceId: activeWorkspace,
       isVisible: true,
-      isMaximized: place?.maximized ?? false,
-      position: place?.position ?? { x, y },
-      size: place?.size ?? size,
+      isMaximized,
+      ...(place ? { position: place.position, size: place.size } : isMaximized ? whole : { position, size }),
       zIndex: nextZIndex,
     };
 
     set((state) => ({
       windows: [...state.windows, instance],
       nextZIndex: state.nextZIndex + 1,
-      ...(place?.maximized
-        ? { preMaximizeStates: { ...state.preMaximizeStates, [id]: { position: { x, y }, size } } }
-        : {}),
+      ...(isMaximized ? { preMaximizeStates: { ...state.preMaximizeStates, [id]: { position, size } } } : {}),
     }));
 
     return id;
   },
 
-  closeWindow: (id) => {
+  closeWindow: (id, { remember = true } = {}) => {
     const proceed = () => {
+      const closing = get().windows.find((w) => w.id === id);
+      if (closing && remember) rememberPlace(closing, get());
       useIntentStore.getState().clearIntent(id);
       set((state) => {
         const { [id]: _removedPre, ...remainingPreMax } = state.preMaximizeStates;

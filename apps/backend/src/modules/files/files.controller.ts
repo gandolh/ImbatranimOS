@@ -20,8 +20,8 @@ import { diskStorage } from "multer";
 import type { Request, Response } from "express";
 import { basename } from "path";
 import { tmpdir } from "os";
-import { pipeline } from "node:stream";
 import * as fs from "fs/promises";
+import { sendStream } from "../../lib/send-stream";
 import type { AppIdentity } from "../app-identity/app-identity.types";
 import { CallingApp } from "../app-identity/calling-app";
 import { FilesService } from "./files.service";
@@ -139,12 +139,12 @@ export class FilesController {
       res.status(206);
       res.setHeader("Content-Range", `bytes ${range.start}-${range.end}/${size}`);
       res.setHeader("Content-Length", range.end - range.start + 1);
-      pipeline(this.filesService.openRange(abs, range.start, range.end), res, noop);
+      sendStream(res, this.filesService.openRange(abs, range.start, range.end));
       return;
     }
 
     res.setHeader("Content-Length", size);
-    pipeline(this.filesService.openFile(abs), res, noop);
+    sendStream(res, this.filesService.openFile(abs));
   }
 
   /**
@@ -235,10 +235,6 @@ export class FilesController {
     }
     await this.filesService.delete(q.root, q.path, who);
   }
-}
-
-function noop(): void {
-  // intentionally empty
 }
 
 /** The name for a client that doesn't read `filename*`: a header holds plain ASCII, and a quote or a backslash would end or escape it. */

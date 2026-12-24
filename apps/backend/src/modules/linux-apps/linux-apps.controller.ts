@@ -1,6 +1,6 @@
 import { Body, Controller, Get, HttpCode, HttpStatus, Param, Post, Query, Res } from "@nestjs/common";
 import type { Response } from "express";
-import { pipeline } from "stream";
+import { sendStream } from "../../lib/send-stream";
 import { InstallDto, LaunchDto, MoveDto, RemoveDto, SessionDto } from "./dto/linux-apps.dto";
 import { LinuxAppUpdatesService } from "./linux-app-updates.service";
 import { LinuxAppsService, parseLanguages, type OpenIcon } from "./linux-apps.service";
@@ -174,11 +174,6 @@ function sendIcon(res: Response, { file, type }: OpenIcon): void {
   res.setHeader("X-Content-Type-Options", "nosniff");
   res.setHeader("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; sandbox");
   res.setHeader("Cache-Control", "private, max-age=300");
-  const content = file.createReadStream();
-  try {
-    pipeline(content, res, () => undefined);
-  } catch {
-    // The browser left before the answer. A file nobody closes would stop Node when its memory is reclaimed.
-    content.destroy();
-  }
+  // It closes the file too: one nobody closes would stop Node when its memory is reclaimed.
+  sendStream(res, file.createReadStream());
 }

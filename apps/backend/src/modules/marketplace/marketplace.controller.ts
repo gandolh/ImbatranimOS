@@ -16,8 +16,8 @@ import type { Request, Response } from "express";
 import { createReadStream } from "fs";
 import { request, type IncomingHttpHeaders } from "http";
 import { extname } from "path";
-import { pipeline } from "stream";
 
+import { sendStream } from "../../lib/send-stream";
 import { LeaseDto } from "./dto/lease.dto";
 import { InspectUrlDto, InstallUrlDto } from "./dto/url.dto";
 import { LEASE_MS, MarketplaceServers } from "./marketplace-servers.service";
@@ -182,7 +182,7 @@ export class MarketplaceController {
     const abs = await this.marketplace.servedFile(id, buildId, segments);
     res.setHeader("Content-Type", CONTENT_TYPES[extname(abs).toLowerCase()] ?? "application/octet-stream");
     res.setHeader("Cache-Control", "private, max-age=31536000, immutable");
-    pipeline(createReadStream(abs), res, () => undefined);
+    sendStream(res, createReadStream(abs));
   }
 
   /**
@@ -248,10 +248,14 @@ export class MarketplaceController {
             res.setHeader(name, value);
           }
         }
-        pipeline(answer, res, () => undefined);
+        sendStream(res, answer);
       },
     );
     upstream.on("timeout", () => upstream.destroy(new Error("timeout")));
+    // The browser left before it had the whole answer, so the app's server has nobody to work for.
+    res.on("close", () => {
+      if (!res.writableFinished) upstream.destroy();
+    });
     upstream.on("error", () => {
       if (!res.headersSent) {
         res.status(HttpStatus.BAD_GATEWAY).json({

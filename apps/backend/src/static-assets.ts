@@ -2,6 +2,8 @@ import { createReadStream, readdirSync, statSync } from "fs";
 import { extname, join, sep } from "path";
 import type { NextFunction, Request, Response } from "express";
 
+import { sendStream } from "./lib/send-stream";
+
 /**
  * How the built desktop is sent. Vite names every file under `/assets/` after
  * a hash of its content, so a name never changes meaning and the browser may
@@ -103,6 +105,6 @@ export function precompressedAssets(root: string): (req: Request, res: Response,
       res.end();
       return;
     }
-    createReadStream(variant.path).on("error", next).pipe(res);
+    sendStream(res, createReadStream(variant.path));
   };
 }

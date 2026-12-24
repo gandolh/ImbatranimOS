@@ -1,4 +1,5 @@
 import { required } from "../../lib/required";
+import { sendStream } from "../../lib/send-stream";
 import { Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { createReadStream, promises as fs } from "fs";
@@ -142,9 +143,7 @@ export class BrowserProxyServer implements OnApplicationBootstrap, OnModuleDestr
       res.end();
       return;
     }
-    createReadStream(asset.file)
-      .on("error", () => res.destroy())
-      .pipe(res);
+    sendStream(res, createReadStream(asset.file));
   }
 
   /**

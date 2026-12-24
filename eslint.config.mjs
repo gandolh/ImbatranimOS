@@ -4,6 +4,32 @@ import { houseStyle } from "./vendor/house-style/eslint.config.js";
 
 const WEB = ["apps/core/src", "packages/ui/src", "apps/add-ons/*/src"];
 
+/**
+ * `pipeline(…, res)` and `.pipe(res)` leave the source open when the browser has gone, and the first of them throws. By
+ * type, so it holds whatever the answer is called.
+ */
+const answersThroughSendStream = {
+  meta: {
+    type: "problem",
+    schema: [],
+    messages: {
+      use: "Send a stream with `sendStream` (src/lib/send-stream.ts): it closes the source when the browser leaves.",
+    },
+  },
+  create(context) {
+    const isAnswer = (node) =>
+      context.sourceCode.parserServices.getTypeAtLocation(node).getNonNullableType().getProperty("writeHead") !==
+      undefined;
+    return {
+      CallExpression({ callee, arguments: args }) {
+        const name = callee.type === "MemberExpression" ? callee.property.name : callee.name;
+        const sinks = name === "pipeline" ? args.slice(1) : name === "pipe" ? args.slice(0, 1) : [];
+        for (const sink of sinks) if (isAnswer(sink)) context.report({ node: sink, messageId: "use" });
+      },
+    };
+  },
+};
+
 export default [
   ...houseStyle({
     root: import.meta.dirname,
@@ -114,6 +140,15 @@ export default [
       ...tseslint.configs.recommendedTypeChecked.at(-1)?.rules,
       "@typescript-eslint/no-unsafe-argument": "warn",
     },
+  },
+
+  {
+    name: "imbatranimos/answers-through-send-stream",
+    files: ["apps/backend/src/**/*.ts"],
+    // The backup's download waits for its own pipeline and closes both ends itself.
+    ignores: ["apps/backend/src/lib/send-stream.ts", "apps/backend/src/modules/backup/backup.controller.ts"],
+    plugins: { imbatranimos: { rules: { "answers-through-send-stream": answersThroughSendStream } } },
+    rules: { "imbatranimos/answers-through-send-stream": "error" },
   },
 
   {

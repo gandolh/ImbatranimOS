@@ -7569,3 +7569,12 @@ before it was counted; five more may wait, and the next one gets a 429 with `Ret
 at once, since each takes scrypt's memory. A wrong current password, when the owner changes it, counts as a wrong sign-in
 does, and a right one clears the count. The five free tries and the growing wait up to 15 minutes are the same. The 429
 says "Too many tries; wait before trying again". Ready for deploy.
+
+## [2026-12-24] backend | every file and stream is sent by one function
+
+`sendStream` in `apps/backend/src/lib/send-stream.ts` sends the downloads, the built desktop's compressed files, an
+installed app's files, the answers of its server, the Browser's files and the icons. It closes the source when the browser
+leaves, before the first byte or in the middle, and ends the connection when the source fails. A request to an app's own
+server ends with the browser's. Headers, ranges and caching are as they were. The lint rule
+`answers-through-send-stream` holds the rest of the backend to it, by type; the backup's download keeps the pipeline it
+waits for. Ready for deploy.

@@ -36,6 +36,9 @@ display.
 - **Files** — explorer over the real home dir (`files` module, `home`
   root via FILES_ROOT; traversal/symlink jail with tests; upload capped
   via FILES_MAX_UPLOAD_BYTES, over-cap → 413).
+- **Sending a file or a stream** — `sendStream` (`lib/send-stream.ts`), in every
+  module: it closes the source when the browser leaves (2026-12-24). A lint rule
+  keeps `pipeline(…, res)` and `.pipe(res)` out of the rest of the backend.
 - **System monitor** — real CPU/RAM/disk/process data from /proc
   (`system` module) + uid-scoped kill + About panel (IMAGE_VERSION).
 - **Identity** — `identity` module: the global `SessionGuard` (APP_GUARD +

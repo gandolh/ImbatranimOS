@@ -7561,3 +7561,11 @@ work with the optional `system.window.setUnsaved`. Outcome in
 "Screen reader support in the Terminal", off at first, in Start's search and the palette. It reaches every open Terminal
 at once, in other tabs too, and stays in this browser. Nobody has listened to it yet. Outcome in
 [the brief](briefs/done/232-the-terminal-has-a-switch-for-screen-readers.md). Ready for deploy.
+
+## [2026-12-24] backend, sign-in | tries at the password are checked in turn
+
+`throttle.ts` now runs the password check itself. One try at a time is checked for each address, each after the one
+before it was counted; five more may wait, and the next one gets a 429 with `Retry-After: 1`. The process runs two checks
+at once, since each takes scrypt's memory. A wrong current password, when the owner changes it, counts as a wrong sign-in
+does, and a right one clears the count. The five free tries and the growing wait up to 15 minutes are the same. The 429
+says "Too many tries; wait before trying again". Ready for deploy.

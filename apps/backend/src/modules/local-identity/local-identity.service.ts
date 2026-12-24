@@ -23,12 +23,6 @@ export const LOCAL_SUBJECT = "local-owner";
 export class SetupRefusedError extends Error {
   override readonly name = "SetupRefusedError";
 }
-export class ThrottledError extends Error {
-  override readonly name = "ThrottledError";
-  constructor(readonly retryAfterMs: number) {
-    super("Too many failed sign-ins; wait before trying again");
-  }
-}
 
 export interface LocalStatus {
   /** True once an owner has chosen a password. */
@@ -114,17 +108,21 @@ export class LocalIdentityService implements OnModuleInit {
     }
   }
 
+  /**
+   * One counted try at the owner's password. It may wait for its turn, so the
+   * stored hash is read when the check starts.
+   */
+  private tryPassword(password: string, clientKey: string): Promise<boolean> {
+    return this.throttle.attempt(clientKey, async () => {
+      const owner = this.owner();
+      return owner !== undefined && (await verifyPassword(password, owner.password_hash));
+    });
+  }
+
   /** Check the password and open a session. Returns the raw cookie value. */
-  async signIn(password: string, clientKey: string, now = Date.now()): Promise<{ token: string; expiresAt: number }> {
-    const wait = this.throttle.waitFor(clientKey, now);
-    if (wait > 0) throw new ThrottledError(wait);
-    const owner = this.owner();
-    const ok = owner !== undefined && (await verifyPassword(password, owner.password_hash));
-    if (!ok) {
-      this.throttle.fail(clientKey, now);
-      throw new AuthenticationError("Wrong password");
-    }
-    this.throttle.succeed(clientKey);
+  async signIn(password: string, clientKey: string): Promise<{ token: string; expiresAt: number }> {
+    if (!(await this.tryPassword(password, clientKey))) throw new AuthenticationError("Wrong password");
+    const now = Date.now();
     const token = randomBytes(32).toString("base64url");
     const expiresAt = now + LOCAL_SESSION_TTL_MS;
     this.dbs.db
@@ -177,11 +175,16 @@ export class LocalIdentityService implements OnModuleInit {
 
   /**
    * Change the owner's password. Every other session ends; the one that asked
-   * keeps going, so changing a password does not throw you out.
+   * keeps going, so changing a password does not throw you out. A wrong current
+   * password counts as a wrong sign-in from that address does.
    */
-  async changePassword(current: string, next: string, cookieHeader: string | string[] | undefined): Promise<void> {
-    const owner = this.owner();
-    if (!owner || !(await verifyPassword(current, owner.password_hash))) {
+  async changePassword(
+    current: string,
+    next: string,
+    cookieHeader: string | string[] | undefined,
+    clientKey: string,
+  ): Promise<void> {
+    if (!(await this.tryPassword(current, clientKey))) {
       throw new AuthenticationError("The current password is not right");
     }
     this.checkPassword(next);

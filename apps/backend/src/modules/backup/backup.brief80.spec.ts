@@ -498,6 +498,7 @@ describe("BackupService", () => {
         "the password at backup time",
         "a password chosen later",
         `imb_session=${before.token}`,
+        "127.0.0.1",
       );
       const preview = await service.inspect(upload);
       await service.apply(preview.id);

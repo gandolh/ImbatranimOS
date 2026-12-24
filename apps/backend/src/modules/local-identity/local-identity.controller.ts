@@ -21,14 +21,21 @@ import {
   LOCAL_SESSION_COOKIE,
   LocalIdentityService,
   SetupRefusedError,
-  ThrottledError,
   type LocalStatus,
 } from "./local-identity.service";
+import { ThrottledError } from "./throttle";
 
 function overHttps(req: Request): boolean {
   const proto = req.headers["x-forwarded-proto"];
   const first = (Array.isArray(proto) ? proto[0] : proto)?.split(",")[0]?.trim();
   return req.secure || first === "https";
+}
+
+const clientKey = (req: Request): string => req.ip ?? "unknown";
+
+function tooManyTries(res: Response, err: ThrottledError): HttpException {
+  res.setHeader("Retry-After", String(Math.ceil(err.retryAfterMs / 1000)));
+  return new HttpException(err.message, HttpStatus.TOO_MANY_REQUESTS);
 }
 
 /**
@@ -70,7 +77,7 @@ export class LocalIdentityController {
     @Res({ passthrough: true }) res: Response,
   ): Promise<void> {
     try {
-      const { token, expiresAt } = await this.local.signIn(dto.password, req.ip ?? "unknown");
+      const { token, expiresAt } = await this.local.signIn(dto.password, clientKey(req));
       res.cookie(LOCAL_SESSION_COOKIE, token, {
         httpOnly: true,
         sameSite: "lax",
@@ -79,10 +86,7 @@ export class LocalIdentityController {
         expires: new Date(expiresAt),
       });
     } catch (err) {
-      if (err instanceof ThrottledError) {
-        res.setHeader("Retry-After", String(Math.ceil(err.retryAfterMs / 1000)));
-        throw new HttpException(err.message, HttpStatus.TOO_MANY_REQUESTS);
-      }
+      if (err instanceof ThrottledError) throw tooManyTries(res, err);
       if (err instanceof AuthenticationError) {
         throw new UnauthorizedException("Wrong password");
       }
@@ -106,10 +110,15 @@ export class LocalIdentityController {
   /** Guarded like every route: only a signed-in owner may change the password. */
   @Post("local/password")
   @HttpCode(HttpStatus.NO_CONTENT)
-  async password(@Body() dto: LocalPasswordDto, @Req() req: Request): Promise<void> {
+  async password(
+    @Body() dto: LocalPasswordDto,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<void> {
     try {
-      await this.local.changePassword(dto.current, dto.next, req.headers.cookie);
+      await this.local.changePassword(dto.current, dto.next, req.headers.cookie, clientKey(req));
     } catch (err) {
+      if (err instanceof ThrottledError) throw tooManyTries(res, err);
       if (err instanceof AuthenticationError) throw new UnauthorizedException(err.message);
       if (err instanceof SetupRefusedError) throw new BadRequestException(err.message);
       throw err;

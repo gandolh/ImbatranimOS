@@ -1,0 +1,156 @@
+import type { DbService } from "../../db/db.service";
+import { makeLocalIdentity, makeTestDb } from "../identity/testing";
+import type { LocalIdentityService } from "./local-identity.service";
+
+const RIGHT = "correct horse battery";
+const HOME = "192.0.2.1";
+
+/** The checks that run now, oldest first. Each ends when the test releases it. */
+let running: { password: string; release: () => void }[];
+let checked: string[];
+
+jest.mock("./password", () => ({
+  hashPassword: (password: string) => Promise.resolve(`hash of ${password}`),
+  verifyPassword: (password: string, stored: string) =>
+    new Promise<boolean>((resolve) => {
+      checked.push(password);
+      const check = {
+        password,
+        release: () => {
+          running = running.filter((other) => other !== check);
+          resolve(stored === `hash of ${password}`);
+        },
+      };
+      running.push(check);
+    }),
+}));
+
+const settle = () => new Promise((resolve) => setImmediate(resolve));
+
+/** Lets every check end, one after the other, until none runs. */
+async function releaseAll(): Promise<void> {
+  for (await settle(); running.length > 0; await settle()) running[0].release();
+}
+
+/** How a try ended: "in", "wrong", or the milliseconds it was told to wait. */
+type End = "in" | "wrong" | number;
+const endOf = (attempt: Promise<unknown>): Promise<End> =>
+  attempt.then(
+    () => "in",
+    (err: Error & { retryAfterMs?: number }) => {
+      if (err.name === "AuthenticationError") return "wrong";
+      if (err.name === "ThrottledError") return Number(err.retryAfterMs);
+      throw err;
+    },
+  );
+
+describe("LocalIdentityService: tries at the owner's password", () => {
+  let db: DbService;
+  let local: LocalIdentityService;
+  let clock: number;
+
+  const signIn = (password: string, from = HOME) => endOf(local.signIn(password, from));
+  const change = (current: string, next = "a brand new passphrase", from = HOME) =>
+    endOf(local.changePassword(current, next, undefined, from));
+  /** Tries sent one after the other, each answered before the next. */
+  async function inTurn(tries: (() => Promise<End>)[]): Promise<End[]> {
+    const ends: End[] = [];
+    for (const attempt of tries) {
+      const end = attempt();
+      await releaseAll();
+      ends.push(await end);
+    }
+    return ends;
+  }
+
+  beforeEach(async () => {
+    running = [];
+    checked = [];
+    clock = 1_000_000;
+    jest.spyOn(Date, "now").mockImplementation(() => clock);
+    db = makeTestDb();
+    local = makeLocalIdentity(db);
+    await local.setUp({ username: "Ana", password: RIGHT });
+  });
+  afterEach(() => {
+    jest.restoreAllMocks();
+    db.db.close();
+  });
+
+  it("checks six of 60 wrong passwords sent together and turns the others away", async () => {
+    const tries = Array.from({ length: 60 }, (_, i) => signIn(`guess ${i}`));
+    await releaseAll();
+    const ends = await Promise.all(tries);
+
+    expect(checked).toEqual(["guess 0", "guess 1", "guess 2", "guess 3", "guess 4", "guess 5"]);
+    expect(ends.filter((end) => end === "wrong")).toHaveLength(6);
+    expect(ends.filter((end) => end === 1000)).toHaveLength(54);
+    // The sixth wrong one began the wait, and the right password works once it is over.
+    expect(await inTurn([() => signIn(RIGHT)])).toEqual([1000]);
+    clock += 1000;
+    expect(await inTurn([() => signIn(RIGHT)])).toEqual(["in"]);
+  });
+
+  it("lets the right password in that came in the same moment as two wrong ones, and forgets those", async () => {
+    const tries = [signIn("a slip"), signIn("another slip"), signIn(RIGHT)];
+    const order: string[] = [];
+    for (await settle(); running.length > 0; await settle()) {
+      expect(running).toHaveLength(1);
+      order.push(running[0].password);
+      running[0].release();
+    }
+    expect(order).toEqual(["a slip", "another slip", RIGHT]);
+    expect(await Promise.all(tries)).toEqual(["wrong", "wrong", "in"]);
+
+    // Five free tries again, and the sixth begins the wait.
+    const wrong = () => signIn("a slip");
+    expect(await inTurn([wrong, wrong, wrong, wrong, wrong, wrong, wrong])).toEqual([
+      ...Array<End>(6).fill("wrong"),
+      1000,
+    ]);
+  });
+
+  it("counts a wrong current password with the wrong sign-ins of its address", async () => {
+    const wrong = [
+      ...Array<() => Promise<End>>(3).fill(() => signIn("a slip")),
+      ...Array<() => Promise<End>>(3).fill(() => change("a slip")),
+    ];
+    expect(await inTurn(wrong)).toEqual(Array<End>(6).fill("wrong"));
+    expect(await inTurn([() => change(RIGHT), () => signIn(RIGHT)])).toEqual([1000, 1000]);
+    // Another address has a count of its own.
+    expect(await inTurn([() => signIn(RIGHT, "192.0.2.2")])).toEqual(["in"]);
+
+    clock += 1000;
+    expect(await inTurn([() => change(RIGHT), () => signIn(RIGHT)])).toEqual(["in", "wrong"]);
+  });
+
+  it("clears the count when the current password was right", async () => {
+    const wrong = () => signIn("a slip");
+    const ends = await inTurn([
+      ...Array<() => Promise<End>>(5).fill(wrong),
+      () => change(RIGHT),
+      ...Array<() => Promise<End>>(6).fill(wrong),
+      wrong,
+    ]);
+    expect(ends).toEqual([...Array<End>(5).fill("wrong"), "in", ...Array<End>(6).fill("wrong"), 1000]);
+  });
+
+  it("checks a try that waited against the password of the moment its turn comes", async () => {
+    const first = signIn("a slip");
+    const waited = signIn("a brand new passphrase");
+    const changed = change(RIGHT, "a brand new passphrase", "192.0.2.2");
+    await settle();
+    for (const check of running) if (check.password === RIGHT) check.release();
+    expect(await changed).toBe("in");
+    await releaseAll();
+    expect(await Promise.all([first, waited])).toEqual(["wrong", "in"]);
+  });
+
+  it("checks 60 wrong current passwords sent together in the same way", async () => {
+    const tries = Array.from({ length: 60 }, (_, i) => change(`guess ${i}`));
+    await releaseAll();
+    const ends = await Promise.all(tries);
+    expect(checked).toHaveLength(6);
+    expect(ends.filter((end) => end === 1000)).toHaveLength(54);
+  });
+});

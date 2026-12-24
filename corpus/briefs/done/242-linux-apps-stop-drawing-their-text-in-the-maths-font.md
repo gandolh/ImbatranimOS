@@ -131,3 +131,9 @@ above alone), `npm run check:fast` on the host (exit 0), `bash corpus/lint.sh` (
 the image build, the controller's step: the image's `/etc/fonts/nix-apps.conf` should hold the new rules. **Owner
 steps:** from the vps-deploy checkout, `node cli.ts imbatranim-os all`; Linux apps that are open take the new fonts at
 their next start.
+
+**Checked again after the build (2026-12-24, planner):** `check-fonts.sh` in the dev container gives 33 answers and
+none wrong, and the same check on the fonts file's text from before this brief gives 20 wrong. The gate and every
+test passed there, none from the cache. The production image built from this commit starts healthy, and its
+`/etc/fonts/nix-apps.conf` is byte for byte what `fonts-conf.sh` prints for the image's two folders (12 name rules and
+the last rule). The image has no `fc-match`, so what fontconfig answers was asked in the dev container only.

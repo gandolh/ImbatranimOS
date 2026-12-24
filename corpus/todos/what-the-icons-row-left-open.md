@@ -22,6 +22,8 @@ blocks the row; each is a small call or a small change.
   the first load of a theme's icons is not retried.
 - **The samples ask the backend.** With our own set chosen the desktop asks for no icon, but Settings → Appearance
   shows three sample icons of each installed theme and asks for those while it is open.
+  Settled 2026-12-24 (planner): it stays. The samples show a set that is on the machine, and the desktop, Start and
+  the windows ask for nothing under our own set, which is what brief 191's line was for.
 - **WhiteSur's drawings follow macOS closely** (the Finder face, the Safari compass, the Photos flower). Whether that
   is wanted on a public demo is the owner's call; the theme is one entry to take out of the row's code.
 - **Linux apps misses a job that ends before its first look.** `LinuxAppsSettings.tsx` refreshes its list and Start

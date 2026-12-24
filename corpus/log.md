@@ -7696,3 +7696,12 @@ through the Linux apps install job and applied when it ends (1.736.0). The icon 
 theme has no icon for keeps our drawing, and a theme removed in Linux apps puts the choice back to our own. The install
 job gives the two theme packages priorities 8 and 9, so both install together, in either order. Ready for deploy.
 [Brief 191](briefs/done/191-settings-offers-fluent-and-whitesur-icons.md).
+
+## [2026-12-24] brief | Brief 241 filed: the Wayland host builds without cgmath
+
+The estate's dependency audit still named two things here. `dompurify` 3.4.15 under Monaco was decided on 2026-12-14
+and 2026-12-23, and [the decision](wiki/decisions-house-style.md) now carries the line the audit reads. `cgmath` 0.18.0
+has had a known fault since brief 169 let it stay, and the host compiles it for one function nothing calls:
+[brief 241](briefs/todo/241-the-wayland-host-builds-without-cgmath.md) drops it from the host's build in the vendored
+smithay. Also filed: [what the reference-path brief left](todos/what-the-reference-path-brief-left.md), and the ruling
+that the Icons row's samples may ask the backend.

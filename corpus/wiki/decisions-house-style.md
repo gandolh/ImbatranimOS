@@ -76,6 +76,12 @@ since 2026-12-24, when `semver` moved to 6.3.2 and 7.8.6, nothing else: its seco
 that asks for it. When it names an advisory that isn't one of the seven, read what that one needs and look for it in
 `domSanitize.js`. On a Monaco update, read the version in the carried file.
 
+The estate's dependency audit reads the line under this paragraph and lists the seven as accepted for this exact
+version. A new `dompurify` version under Monaco is a finding again, and so is an eighth advisory once its reason is
+read: the line's date is the day the seven were read.
+
+<!-- audit-accepted: dompurify@3.4.15 2026-12-24 -->
+
 ## 2026-12-24 — `domutils` comes through a folder package of our own
 
 `npm audit` named six advisories against every `domutils` up to 4.0.2, two of them high. All six are about deeply nested

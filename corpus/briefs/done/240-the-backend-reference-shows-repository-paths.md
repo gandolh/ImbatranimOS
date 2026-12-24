@@ -103,3 +103,52 @@ that folder. It left no stray folder in the backend in the trial.
 - The coverage gate (`--coverageTest 35`) still passes with the same percentage as before.
 - `npm run check` exits 0 in the dev container. The live pages change at the next `imbatranim-os all`; until then
   they keep the path, and the outcome note says so.
+
+## Outcome (2026-12-24)
+
+Built in two sittings, in the commit whose subject ends in "(brief 240)", version 1.734.0. The first sitting stopped at
+the backend's README, as the brief told it to, and the rulings of the same day are in the text above.
+
+**The live site keeps the path until the next `imbatranim-os all`.**
+
+**The numbers.**
+
+| | Before | After |
+|---|---|---|
+| Files in the built site that name a folder of the build machine | 318 of 648, all in the reference | 0 of 648 |
+| Coverage | 44% | 44% |
+| A class's "File" line | the machine's full path to `git.dto.ts` | `src/modules/git/dto/git.dto.ts` |
+
+318 is the count on an emptied folder. A build over the folder as it was gave 348, 30 of them on old pages.
+
+**Old pages.** 32 files were left in the folder from classes that are gone: 29 pages of the old Todo, Bookmarks, Git
+recents and sandbox code, the page of enumerations, of which the backend has none now, and the two graphs of the Todo
+and Bookmarks modules. No class or interface with any of the 29 names is in the source. `ref:backend:gate` now empties
+the folder with one line of `node -e`. One of the old pages, put back before a build, was gone after it.
+
+**The check.** `apps/docs/scripts/check-reference-paths.mjs` looks for the repository's root and the home folder, both
+worked out when it runs. A string counts only where it stands as a whole absolute path: a plain search for a checkout in
+`/app` would also find `src/app.module.ts`. A root or home of `/` is left out, and the check says so. An empty reference
+folder fails too. On the old output it exits 1 and names five files, on the new one 0. Its 22 tests run in the gate
+through a `test` script in `apps/docs/package.json`. With `.html` skipped three of them fail, and with a plain `includes`
+nine do.
+
+**What else changed on the pages**, comparing the two builds with the old paths made relative:
+
+- The front page is the new README, and none of the five pages opened asks another site for anything. The dependencies
+  page lists the backend's 20 packages instead of the docs site's 9. The properties page shows the new description.
+- The pages under "Miscellaneous" shorten a path as `(src/.../git.dto.ts)`, where they had `(/.../git.dto.ts)`.
+- The reference's search finds one more page, `TrashService`. Compodoc leaves a page over a size limit out of its
+  index, and shorter paths brought this one under it.
+- Six module graphs and `llms.txt` differ as they do between any two runs.
+
+**The brief's step 5 was wrong at first** and is corrected above: the "File" line is plain text. It never was a link.
+
+**`turbo.json`**: the `docs` task lists the backend's `README.md` and `package.json`.
+
+**Checks.** `npm run docs` exits 0. `npm run check` exits 0 in the dev container, in a folder of its own with a fresh
+`npm ci` and `apps/docs` included. Its first run failed on one test, a restore case in `backup.links.spec.ts` that ran
+into Jest's 5 seconds while the machine was at a load of 27. Alone that test takes 0.6 s, and the second run passed. The
+second run took the finished tasks from the first run's cache and ran the backend's 2187 tests again.
+
+**Not run:** the deploy.

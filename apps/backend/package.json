@@ -1,7 +1,7 @@
 {
   "name": "backend",
   "version": "1.0.0",
-  "description": "",
+  "description": "The NestJS server behind the ImbatranimOS desktop: sign-in, files, the terminal, apps and Linux app windows.",
   "author": "",
   "private": true,
   "license": "AGPL-3.0-only",

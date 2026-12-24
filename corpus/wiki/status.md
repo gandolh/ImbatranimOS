@@ -59,8 +59,8 @@ restarted at 01 on 2026-11-02 (see [log.md](../log.md), "Briefs reset").
   (pinned at `909c321`); an office file with Office not installed says where to
   get it ([decisions-office-suite.md](decisions-office-suite.md)).
 - **The Browser** (2026-10-04). On its own proxy origin, security-reviewed.
-- **Docs site** (2026-10-19). Docusaurus with the same base and URLs, light
-  only, local search.
+- **Docs site** (2026-10-19). Docusaurus with the same base and URLs, light only, local search. Since 1.734.0 (2026-12-24, ready for deploy) the backend reference shows `src/…` paths and opens on the backend's own README ([brief 240](../briefs/done/240-the-backend-reference-shows-repository-paths.md)):
+  Compodoc starts in `apps/backend`, its output folder is emptied first, and `check-reference-paths.mjs` fails the build on a page that names a folder of the machine.
 - **Deploy.** `vps-deploy` redeployed it on 2026-10-07 with `SETUP_TOKEN`
   required; the move to its own host (code 2026-10-22) has no recorded deploy.
 

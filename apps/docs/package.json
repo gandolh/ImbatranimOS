@@ -7,13 +7,14 @@
   "scripts": {
     "sync-corpus": "node scripts/sync-corpus.mjs",
     "diagrams": "node scripts/build-diagrams.mjs",
-    "ref:backend:gate": "compodoc -p ../backend/tsconfig.json -d static/reference/backend --coverageTest 35",
-    "ref:backend": "npm run ref:backend:gate && compodoc -p ../backend/tsconfig.json -d static/reference/backend -n \"ImbatranimOS Backend API\" --hideGenerator --theme material",
+    "ref:backend:gate": "node -e \"fs.rmSync('static/reference/backend', { recursive: true, force: true })\" && cd ../backend && compodoc -p tsconfig.json -d ../docs/static/reference/backend --coverageTest 35",
+    "ref:backend": "npm run ref:backend:gate && (cd ../backend && compodoc -p tsconfig.json -d ../docs/static/reference/backend -n \"ImbatranimOS Backend API\" --hideGenerator --theme material) && node scripts/check-reference-paths.mjs",
     "ref": "npm run ref:backend",
     "prestart": "npm run sync-corpus && npm run diagrams",
     "start": "docusaurus start",
     "dev": "npm run start",
     "docs": "npm run sync-corpus && npm run diagrams && npm run ref && docusaurus build --out-dir dist",
+    "test": "node --test scripts/*.test.mjs",
     "typecheck": "tsc",
     "clear": "docusaurus clear"
   },

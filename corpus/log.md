@@ -7659,16 +7659,26 @@ gets "The app server did not start", a sentence the service had. Linux apps had 
 
 The backend reference on the docs site prints the absolute path of the folder it was built in, on 348 pages: Compodoc
 is started in the docs folder and falls back to full paths for files outside it. Started in the backend's folder it
-writes `src/…`. [Brief 240](briefs/todo/240-the-backend-reference-shows-repository-paths.md) changes the two scripts
+writes `src/…`. [Brief 240](briefs/done/240-the-backend-reference-shows-repository-paths.md) changes the two scripts
 and adds a check. [Brief 239](briefs/todo/239-semver-moves-to-6-3-2-and-7-8-6.md) moves `semver` inside its ranges,
 which leaves `dompurify` under Monaco as the audit's only name. Three smaller things from briefs 238 and 183 are in
 [a todo](todos/what-the-domutils-and-app-server-briefs-left.md).
 
 ## [2026-12-24] todo | Brief 240 amended: the backend's README, old pages, the task's inputs
 
-The first build of [brief 240](briefs/todo/240-the-backend-reference-shows-repository-paths.md) stopped where the brief
+The first build of [brief 240](briefs/done/240-the-backend-reference-shows-repository-paths.md) stopped where the brief
 told it to: started in the backend's folder, Compodoc puts the backend's README on the reference's front page, and
 that README is the NestJS starter's. Ruled: the backend gets a short README of its own. Also ruled: the output folder
 is emptied before Compodoc runs (32 pages of deleted classes were being published), and the `docs` task lists the two
 backend files the reference now reads. Two more things went into
 [the todo](todos/what-the-domutils-and-app-server-briefs-left.md).
+
+## [2026-12-24] done | Brief 240: the backend reference shows repository paths
+
+The docs site's backend reference named the home folder and the checkout of the machine that built it, on 318 of its
+439 files. Compodoc now starts in `apps/backend` and writes `src/…`, so none does (1.734.0). A check at the end of the
+reference's build fails on any file that names the repository's root or the builder's home folder, and its test runs in
+the gate. The output folder is emptied first: 32 files of deleted classes were still being published. The reference opens
+on a README of the backend's own, written from its modules, in place of the NestJS starter's. The live pages keep the
+path until the next deploy. Ready for deploy.
+[Brief 240](briefs/done/240-the-backend-reference-shows-repository-paths.md).

@@ -9,7 +9,7 @@ tags: [dependencies, docs, marketplace]
 
 Left by [brief 238](../briefs/done/238-the-docs-build-takes-domutils-through-a-layer-of-our-own.md) and
 [brief 183](../briefs/done/183-two-windows-share-one-app-server.md). Two more things from the same hand-back
-became briefs of their own: [240](../briefs/todo/240-the-backend-reference-shows-repository-paths.md) and
+became briefs of their own: [240](../briefs/done/240-the-backend-reference-shows-repository-paths.md) and
 [239](../briefs/todo/239-semver-moves-to-6-3-2-and-7-8-6.md).
 
 1. **Scramjet's prebuilt files carry their own `domutils` 3.2.2 code.** The backend serves

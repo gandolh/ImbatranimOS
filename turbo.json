@@ -28,6 +28,8 @@
         "sidebars.ts",
         "../core/src/**",
         "../backend/src/**",
+        "../backend/README.md",
+        "../backend/package.json",
         "../../corpus/**"
       ],
       "outputs": ["dist/**", "static/reference/**"]

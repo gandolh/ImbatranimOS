@@ -7600,3 +7600,9 @@ of 7 files. In `.dependency-cruiser.cjs` `no-circular` is now an error outside `
 a warning for the desktop's knot of 34 files (51 findings). A cycle added on purpose in the backend ended the check with
 exit 8. Nothing to deploy. [Brief 186](briefs/done/186-the-backend-has-no-import-cycles.md).
 
+
+## [2026-12-24] todo | One more test that fails on a busy machine
+
+`KitAppHost.test.tsx`, "renders a service kit app without taking a lease", failed once in a full check beside two other
+checks and passed straight after. It is in
+[the todo](todos/tests-that-fail-when-the-machine-is-busy.md), with two things that are not tests.

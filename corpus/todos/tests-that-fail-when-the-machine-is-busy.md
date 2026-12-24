@@ -39,5 +39,18 @@ Two kinds of neighbours do as much inside the same 5 s and did not fail here: "c
 in that file, and the five other tests of `apps/backend/src/modules/backup/backup.data-moves.spec.ts`, which run a whole
 restore each.
 
-Done when those tests have a limit that fits their work, as the ones beside them got in brief 187.
+A second one failed once the same day, in a full `npm run check` while two other checks ran on the machine. It passed
+in the forced run of every suite straight after:
+
+- `apps/core/src/modules/marketplace/KitAppHost.test.tsx`, "renders a service kit app without taking a lease": its
+  `settle()` waits 20 times 10 ms and then expects the app's element. Wait for the element.
+
+Two things beside them, not tests:
+
+- `apps/backend/src/modules/marketplace/marketplace-servers.service.ts` measures how long it waits for a server's health
+  with `Date.now()`. A clock that steps can end that wait early or late; the monotonic clock can't.
+- When "shows 0 with no windows" in `WindowsButton.test.tsx` fails, the next test in the file fails with it.
+
+Done when those tests have a limit that fits their work or wait for the thing, as the ones beside them got in brief
+187.
 

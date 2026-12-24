@@ -2,7 +2,7 @@ import { posix } from "path";
 import { z } from "zod";
 
 import { appEntrySchema, MAX_APP_STYLES, sharedKitSchema, styleSchema } from "./catalog";
-import type { InstalledRow } from "./marketplace.service";
+import type { InstalledRow } from "./installed-row";
 
 export function isAppId(id: string): boolean {
   return /^[a-z][a-z0-9-]{1,39}$/.test(id);

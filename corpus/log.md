@@ -7154,7 +7154,7 @@ before it became a brief. Nothing was built.
   `photo.png` came back as `photo.png-restored-1`.
 - [Brief 185](briefs/done/185-a-file-named-with-a-dash-can-be-compressed.md), A file named with a dash can be
   compressed: tar read the name as an option.
-- [Brief 186](briefs/todo/186-the-backend-has-no-import-cycles.md), The backend has no import cycles: six files in a
+- [Brief 186](briefs/done/186-the-backend-has-no-import-cycles.md), The backend has no import cycles: six files in a
   knot come apart, and the check is an error outside core.
 - [Brief 187](briefs/done/187-tests-that-hold-on-a-busy-machine.md), Tests that hold on a busy machine: from the todo
   of the same day.
@@ -7592,4 +7592,11 @@ grace period of a minute, and the grace test moves `setTimeout` itself. `Windows
 tests: that first import was the unknown cause. The hashing, the proxy and the restore have 20 s. Each passed ten times
 beside 16 spinning processes, and the backend's `test` and `test:e2e` passed three times in a row there. Nothing to
 deploy. [Brief 187](briefs/done/187-tests-that-hold-on-a-busy-machine.md).
+
+## [2026-12-24] done | Brief 186: the backend has no import cycles
+
+`InstalledRow` moved to `apps/backend/src/modules/marketplace/installed-row.ts` (1.725.0), which cut the backend's knot
+of 7 files. In `.dependency-cruiser.cjs` `no-circular` is now an error outside `apps/core`, and `no-circular-in-core` is
+a warning for the desktop's knot of 34 files (51 findings). A cycle added on purpose in the backend ended the check with
+exit 8. Nothing to deploy. [Brief 186](briefs/done/186-the-backend-has-no-import-cycles.md).
 

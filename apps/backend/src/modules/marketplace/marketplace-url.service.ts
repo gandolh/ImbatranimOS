@@ -17,6 +17,7 @@ import { dirname, join, posix } from "path";
 
 import type { Env } from "../../config/env.schema";
 import type { CatalogApp, Descriptor } from "./catalog";
+import type { InstalledRow } from "./installed-row";
 import { manifestVersion, readManifestJson } from "./manifest-file";
 import {
   directorySize,
@@ -24,7 +25,6 @@ import {
   gitArgv,
   isDirectoryWithin,
   MarketplaceService,
-  type InstalledRow,
   type MarketplaceApp,
   type StepRunner,
 } from "./marketplace.service";

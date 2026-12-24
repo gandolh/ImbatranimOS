@@ -1,6 +1,6 @@
 import type Database from "better-sqlite3";
 import { isInnerPath } from "./catalog";
-import type { InstalledRow } from "./marketplace.service";
+import type { InstalledRow } from "./installed-row";
 import { isAppId } from "./recorded-build";
 import { BUILD_ID } from "./url-app-record";
 

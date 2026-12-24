@@ -1,13 +1,14 @@
 ---
 title: Some tests fail when the machine is busy
 created: 2026-12-22
-status: promoted
+status: open
 tags: [tests, backend]
 ---
 
 # Some tests fail when the machine is busy
 
-Promoted to [brief 187](../briefs/done/187-tests-that-hold-on-a-busy-machine.md) on 2026-12-22.
+Promoted to [brief 187](../briefs/done/187-tests-that-hold-on-a-busy-machine.md) on 2026-12-22, which repaired the tests
+named here on 2026-12-24. The last section is what is still open.
 
 Brief 179's `npm run check` failed four times on a loaded laptop, on a different set of tests each time, then passed in
 one run on a quiet one. Nothing was wrong with the code. These tests lean on fixed waits or on Jest's 5 s default:
@@ -25,3 +26,18 @@ one run on a quiet one. Nothing was wrong with the code. These tests lean on fix
 
 Done when the backend's `test` and `test:e2e` pass three times in a row with the CPU kept busy by another job, and no
 assertion got weaker.
+
+## Seen after brief 187 (2026-12-24)
+
+One more test of the same kind failed once, in a full `npm run check` at a load of 35 on 16 processors, while `test` and
+`test:e2e` ran side by side. It passed alone (0.8 s) and in four runs of `test:e2e` beside 16 spinning processes:
+
+- `apps/backend/test/local-identity.e2e-spec.ts`, "slows down guesses at the current password too, with Retry-After":
+  over Jest's 5 s. It makes nine real password checks.
+
+Two kinds of neighbours do as much inside the same 5 s and did not fail here: "checks six of 60 guesses sent together…"
+in that file, and the five other tests of `apps/backend/src/modules/backup/backup.data-moves.spec.ts`, which run a whole
+restore each.
+
+Done when those tests have a limit that fits their work, as the ones beside them got in brief 187.
+

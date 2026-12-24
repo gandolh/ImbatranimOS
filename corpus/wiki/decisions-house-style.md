@@ -1,6 +1,6 @@
 ---
 summary: The house style, formatted and checked (2026-11-11) — Prettier at 120 on the vendored house-style copy, one root ESLint config with the NestJS backend as a carve-out, one web tsconfig base, the check and check:fast gate, and what was rejected or left as a dated warning; plus what `npm audit` was left to say, and why its silence on DOMPurify since 2026-12-23 doesn't mean that Monaco runs a newer copy.
-updated: 2026-12-23
+updated: 2026-12-24
 ---
 
 # Decisions: the house style (2026-11-11)
@@ -36,7 +36,10 @@ revisit and a `log.md` entry.
   disable instead, until the desktop has a client logger); deleting knip's 6 dead core files and 160 unused exports
   in the same change (accepted in `knip.config.js` with a note).
 - **Temporary warnings, each dated in its config:** `n/no-process-env` in the backend source (46 reads in 18 files),
-  dependency-cruiser's `no-circular` (57 cycles in core and the backend).
+  dependency-cruiser's `no-circular` (57 cycles in core and the backend). Since 2026-12-24
+  ([brief 186](../briefs/done/186-the-backend-has-no-import-cycles.md)) the warning is `no-circular-in-core` and covers
+  `apps/core` alone: one knot of 34 files, 51 findings. The backend's knot of 7 files is cut, and a cycle anywhere else
+  is an error.
 
 ## 2026-12-14 — `npm audit` findings stay open
 

@@ -1,4 +1,4 @@
-import type { InstalledRow } from "./marketplace.service";
+import type { InstalledRow } from "./installed-row";
 import { deriveAppId } from "./source-url";
 import { readNativeUrlRow, retiredUrlApp } from "./url-app-record";
 

@@ -2,7 +2,7 @@ import { posix } from "path";
 import { z } from "zod";
 
 import { isInnerPath, type Descriptor } from "./catalog";
-import type { InstalledRow } from "./marketplace.service";
+import type { InstalledRow } from "./installed-row";
 import { parseNativeManifest } from "./native-manifest";
 import { deriveAppId, type AppSource } from "./source-url";
 

@@ -24,3 +24,10 @@ became briefs of their own: [240](../briefs/todo/240-the-backend-reference-shows
 3. **The backend reference differs from one build to the next.** Compodoc gives two interfaces named `Job` each
    other's file name on some runs and orders six module graphs differently; `llms.txt` carries the time. A comparison
    of two docs builds leaves `reference/backend/` out, or compares it by text.
+4. **Two script tests never run.** `scripts/icon-themes.test.mjs` and `scripts/verified-sync.test.mjs` are picked up
+   by no task of the gate. Either the root gets a `test` script that runs `scripts/*.test.mjs`, or the tests move to
+   a workspace whose tests run.
+5. **A comment that the reference publishes names the estate's address.** The class comment of the guard in
+   `apps/backend/src/modules/identity/identity.guard.ts` gives the address the estate is served from, and Compodoc
+   prints class comments. "The estate's shared address" says the same.
+

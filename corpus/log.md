@@ -7663,3 +7663,12 @@ writes `src/…`. [Brief 240](briefs/todo/240-the-backend-reference-shows-reposi
 and adds a check. [Brief 239](briefs/todo/239-semver-moves-to-6-3-2-and-7-8-6.md) moves `semver` inside its ranges,
 which leaves `dompurify` under Monaco as the audit's only name. Three smaller things from briefs 238 and 183 are in
 [a todo](todos/what-the-domutils-and-app-server-briefs-left.md).
+
+## [2026-12-24] todo | Brief 240 amended: the backend's README, old pages, the task's inputs
+
+The first build of [brief 240](briefs/todo/240-the-backend-reference-shows-repository-paths.md) stopped where the brief
+told it to: started in the backend's folder, Compodoc puts the backend's README on the reference's front page, and
+that README is the NestJS starter's. Ruled: the backend gets a short README of its own. Also ruled: the output folder
+is emptied before Compodoc runs (32 pages of deleted classes were being published), and the `docs` task lists the two
+backend files the reference now reads. Two more things went into
+[the todo](todos/what-the-domutils-and-app-server-briefs-left.md).

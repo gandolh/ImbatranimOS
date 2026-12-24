@@ -17,7 +17,8 @@ the backend with `-p ../backend/tsconfig.json`.
 
 Started that way, Compodoc writes every source file's **absolute** path into the pages: the "File" line of a class,
 an interface, an injectable, a guard, a controller or a module, the coverage page, `llms.txt` and the reference's own
-search index. In the build of 2026-12-24 that is 348 files, all under `reference/backend/`. The deployed site has the
+search index. In the build of 2026-12-24 that is 348 files, all under `reference/backend/`: 318 from that build and 30
+pages of classes that no longer exist, which Compodoc never removes from its output folder. The deployed site has the
 same pages, so a reader sees the home folder and the account name of the machine that built it.
 
 A trial on a copy of one module (`src/modules/prefs`), same Compodoc, same flags:
@@ -38,10 +39,21 @@ that folder. It left no stray folder in the backend in the trial.
   second pass over 400 files that has to know every place Compodoc writes one); `--disableSourceCode` (it removes the
   source tab and keeps the "File" line).
 - **What else moves with the folder is accepted, and named in the outcome.** Compodoc reads `package.json` and
-  `README.md` from the folder it starts in. The overview page will show the backend's README where it showed the docs
-  site's or none, and the dependencies page the backend's packages. Read both pages after the change. If the backend's
-  README says something that isn't for a reader of the reference (a local setup step, a port on this machine), stop
-  and say which lines, without changing the README.
+  `README.md` from the folder it starts in: the dependencies page shows the backend's packages, and the front page
+  the backend's README.
+- **The backend gets a README of its own** (ruled 2026-12-24, after the first build stopped here). Today
+  `apps/backend/README.md` is the NestJS starter's: its logo and badges load from other sites, and the rest is install,
+  start and deploy commands for a bare Nest project. It is replaced by about 25 lines written from the code: what the
+  backend is, its modules by area with one phrase each (read each module before you name it), that the commands are
+  in the root README, and how the reference is laid out. No image or badge from another site, no command, no address.
+  Rejected: deleting it (the front page would become a table of counts with no word on what this is); publishing the
+  starter text (it describes another project). `apps/backend/package.json` gets a one-sentence `description`, which
+  the properties page shows.
+- **`ref:backend:gate` empties `static/reference/backend/` before Compodoc runs.** Compodoc only adds and overwrites,
+  so a page of a class that was deleted stays in the folder and is published: 32 such pages on 2026-12-24. The deploy
+  mirrors the built folder, so a page that is gone here is gone there.
+- **`turbo.json` lists what the reference now reads.** If the `docs` task names its inputs, `apps/backend/README.md`
+  and `apps/backend/package.json` join them, so a change to either builds the docs again.
 - **A check keeps it from coming back.** `apps/docs/scripts/check-reference-paths.mjs` runs at the end of `ref:backend`
   and exits 1, naming up to five files, when any file under `static/reference/backend/` contains the repository
   root's absolute path or the home folder of whoever runs it. Both strings are computed when it runs (`path.resolve`
@@ -50,7 +62,10 @@ that folder. It left no stray folder in the backend in the trial.
 
 ## Files you OWN
 
-- `apps/docs/package.json`: the `ref:backend:gate` and `ref:backend` scripts.
+- `apps/docs/package.json`: the `ref:backend:gate` and `ref:backend` scripts, and a `test` script if the check's test
+  needs one to run in the gate.
+- `apps/backend/README.md`, whole, and the `description` field of `apps/backend/package.json`.
+- `turbo.json`: the `docs` task's inputs.
 - `apps/docs/scripts/check-reference-paths.mjs`, new, with a test beside the docs site's other script tests if the
   site has any; if it has none, a test under the root's `scripts/` tests that runs it over a folder made for the test.
 - `corpus/`: this brief's move to `done/` with its outcome, the log entry, and a line in the wiki page that describes
@@ -58,7 +73,7 @@ that folder. It left no stray folder in the backend in the trial.
 
 ## Files you must NOT touch
 
-- `apps/backend/` (its README and `package.json` included), `apps/docs/docusaurus.config.*`, the lockfile.
+- Anything else under `apps/backend/`, `apps/docs/docusaurus.config.*`, the lockfile.
 - No absolute path of this machine and no account name in any file you write, the test included: build such strings
   in the test from `os.tmpdir()`.
 
@@ -72,7 +87,7 @@ that folder. It left no stray folder in the backend in the trial.
    interfaces called `Job` swap file names; the module graphs change order). Every other difference is a path that
    became relative, the overview page or the dependencies page. Name anything else.
 5. Open three pages in a browser from a static server over the built site: a class, the coverage page and the
-   overview. The "File" line links to the source tab and the tab shows the code.
+   overview. The "File" line reads `src/…` and the source tab shows the code.
 6. `git status` is clean apart from your files: no `documentation/` or `.compodoc/` folder in `apps/backend`.
 7. Run the repo's gate in the dev container, in a folder of your own. Close out, bump the version, commit.
 
@@ -81,6 +96,8 @@ that folder. It left no stray folder in the backend in the trial.
 - After `npm run docs`, no file in the built site contains the repository root's absolute path or the builder's home
   folder. The count before is in the outcome note.
 - "File" lines read `src/…`, and the source tab of a class still shows its code.
+- The reference's front page shows the backend's own README and asks for nothing from another site. After a build
+  over a folder that held an old page, the old page is gone.
 - `check-reference-paths.mjs` fails on the old output and passes on the new, and its test fails when the check is made
   to skip `.html` files.
 - The coverage gate (`--coverageTest 35`) still passes with the same percentage as before.

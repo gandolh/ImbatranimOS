@@ -7626,6 +7626,20 @@ is unchanged. Ready for deploy; imbatranim-apps' brief 30 uses the field.
 
 Six advisories name `domutils` up to 4.0.2 and no package above it takes the fix. The owner chose to replace it. A
 29-line layer over the fixed 4.1.2, tried in copies of two docs builds, leaves both audits clean and every built file
-the same. [Brief 238](briefs/todo/238-the-docs-build-takes-domutils-through-a-layer-of-our-own.md). Four smaller things
+the same. [Brief 238](briefs/done/238-the-docs-build-takes-domutils-through-a-layer-of-our-own.md). Four smaller things
 from briefs 188 and 182 are in
 [a todo](todos/what-the-unused-exports-and-git-briefs-left.md).
+
+## [2026-12-24] done | Brief 238: `domutils` comes through a folder package of our own
+
+Every user of `domutils` in the root lockfile gets `vendor/domutils-compat/`, 29 lines over the fixed 4.1.2, which the
+lockfile holds as `domutils-upstream` (1.730.0). `npm ls domutils` exits 0 with every user on the folder. The two audits
+went from 38 and 37 findings to 3 each and name no `domutils`; `dompurify` and `semver` stay. The docs build writes the
+same 680 files. The 209 that Docusaurus writes are the same byte for byte, the search index among them, and a search in
+a browser opens its hit. Of compodoc's 471 reference pages 18 differ, as they do between any two runs of it: a time
+stamp, two interfaces of one name that swap file names, and the order and positions in the module graphs. Their text is
+the same. `npm ls` showed a user the brief didn't list, Scramjet in the backend, so the image copies the folder in
+(`manifests` and `prod` in the Dockerfile). The backend serves Scramjet's prebuilt files and loads none of its
+dependencies. Those files have one file of `domutils` 3.2.2 built in, which no override changes
+([decisions-house-style.md](wiki/decisions-house-style.md)). Ready for deploy.
+[Brief 238](briefs/done/238-the-docs-build-takes-domutils-through-a-layer-of-our-own.md).

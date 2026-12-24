@@ -1,5 +1,5 @@
 ---
-summary: The house style, formatted and checked (2026-11-11) — Prettier at 120 on the vendored house-style copy, one root ESLint config with the NestJS backend as a carve-out, one web tsconfig base, the check and check:fast gate, and what was rejected or left as a dated warning; plus what `npm audit` was left to say, and why its silence on DOMPurify since 2026-12-23 doesn't mean that Monaco runs a newer copy.
+summary: The house style, formatted and checked (2026-11-11) — Prettier at 120 on the vendored house-style copy, one root ESLint config with the NestJS backend as a carve-out, one web tsconfig base, the check and check:fast gate, and what was rejected or left as a dated warning; plus what `npm audit` was left to say, and why its silence on DOMPurify since 2026-12-23 doesn't mean that Monaco runs a newer copy; and the folder package that every user of `domutils` gets since 2026-12-24, with the two steps that put it in and the day it goes.
 updated: 2026-12-24
 ---
 
@@ -74,3 +74,51 @@ The seven advisories against 3.4.15 can't be reached there. Each needs `IN_PLACE
 `PARSER_MEDIA_TYPE`, and Monaco's `domSanitize.js` sets none of them. `npm audit` goes on naming `dompurify`. When it
 names an advisory that isn't one of the seven, read what that one needs and look for it in `domSanitize.js`. On a Monaco
 update, read the version in the carried file.
+
+## 2026-12-24 — `domutils` comes through a folder package of our own
+
+`npm audit` named six advisories against every `domutils` up to 4.0.2, two of them high. All six are about deeply nested
+or wide documents, and 4.1.0 fixes them. The lockfile held 3.2.2 and 2.8.0, and no release of `cheerio`,
+`cheerio-select`, `css-select`, `htmlparser2` or `renderkid` asks for 4.1. The owner's rule of that day: a package that
+gives trouble is replaced, or we write a small one of our own, before its advisory is accepted.
+
+**The call.** Every user of `domutils` gets `vendor/domutils-compat/`, a folder package of 29 lines
+([brief 238](../briefs/done/238-the-docs-build-takes-domutils-through-a-layer-of-our-own.md)). It exports everything
+`domutils` 4.1.2 exports and adds back the seven names that the 4 line dropped and the older callers still use. It walks
+no tree itself. The real package is in the lockfile as `domutils-upstream`, so `npm audit` goes on checking its true
+name and version. The four files are a copy from the skill library's `corpus-docs-site` skill, which holds the source
+and its 13 tests. Don't edit them here.
+
+**Two steps, in this order, and npm writes the lockfile.**
+
+1. **The plain override.** `"domutils": "^4.1.2"` under `overrides`, `npm install`, then `npm update domutils`. The
+   lockfile now holds one `node_modules/domutils` at 4.1.2 and no nested copy. Here `npm install` alone left 3.2.2 and
+   2.8.0 where they were, and the update moved both.
+2. **The folder package.** `"domutils": "file:./vendor/domutils-compat"` under `dependencies`, the override becomes
+   `"domutils": "$domutils"`, then `npm install` twice.
+
+Both at once, on a lockfile that still holds a nested copy, writes links to folders that don't exist, and `npm audit`
+then shows a clean result over a broken lockfile. So the proof is `npm ls domutils` with exit 0 and every user on
+`./vendor/domutils-compat`. A clean audit alone proves nothing.
+
+**Who uses it.** The docs build does, through Docusaurus (`renderkid`, the blog plugin's `cheerio`) and through
+compodoc's `cheerio`. The backend's `@mercuryworkshop/scramjet` lists it too, so the image's `proddeps` stage installs
+the link. `infrastructure/Dockerfile` copies the folder into the `manifests` stage, which feeds both `npm ci` stages, and
+into `prod`. Without the folder `npm ci` exits 0 and leaves a link that leads nowhere. knip has `domutils` in the root's
+`ignoreDependencies`, because nothing imports it by name.
+
+**The audit's silence doesn't cover Scramjet's own files.** The backend loads none of Scramjet's dependencies. It serves
+that package's prebuilt files to the browser, and their source maps name one file of `domutils` 3.2.2 that was built in,
+`lib/esm/helpers.js`. No override reaches a built-in copy, the same as with Monaco's DOMPurify above. Before this day
+the audit's `domutils` line stood for that copy as well. Now only a Scramjet release changes it, so read the source map
+again on a Scramjet update.
+
+**Rejected.** A plain override to `^4.1.2`: the audit is clean and the docs build fails with
+`adapter.isTag is not a function`. An override straight to the folder: npm resolves the path against each dependant and
+writes links to folders that aren't there. An own `domutils`: about 21 functions that upstream writes in 1,374 lines.
+Accepting the six advisories.
+
+**The day it goes.** When `cheerio`, `cheerio-select`, `css-select`, `htmlparser2` and `renderkid` ask for `domutils`
+4.1 or newer themselves. Then the dependency, the override, the folder, the two `COPY` lines and the knip entry go
+together, followed by `npm install` and the checks in the brief's outcome. A `domutils` 5 needs the seven names checked
+again.

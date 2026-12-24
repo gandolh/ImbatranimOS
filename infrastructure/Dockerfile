@@ -15,6 +15,10 @@ COPY --parents apps/add-ons/*/package.json ./
 # core's manifest pull in). Without these manifests npm ci never links the
 # packages/* workspaces and the desktop's turbo build fails on the dangling dep.
 COPY --parents packages/*/package.json ./
+# The lockfile's `domutils` is a link to this folder package. Without the folder
+# npm ci still exits 0 and leaves the link leading nowhere, in deps and in
+# proddeps alike: the backend's proxy package lists domutils.
+COPY vendor/domutils-compat ./vendor/domutils-compat
 # apps/docs (the documentation site) is DELIBERATELY absent: .dockerignore
 # excludes it from the whole build context. npm ci tolerates the missing
 # workspace dir, and the builder's `turbo build` must never discover it — its
@@ -139,10 +143,13 @@ FROM ${PROD_DEPS} AS proddeps-out
 
 FROM ${RUNTIME_BASE} AS prod
 LABEL org.opencontainers.image.title="ImbatranimOS" \
-      org.opencontainers.image.version="1.729.0"
+      org.opencontainers.image.version="1.730.0"
 WORKDIR /app
 COPY --chown=imbatranim:imbatranim --from=proddeps-out /app/node_modules ./node_modules
 COPY --chown=imbatranim:imbatranim --from=proddeps-out /app/apps/backend/node_modules ./apps/backend/node_modules
+# node_modules/domutils came over as a link to this folder. Nothing the backend
+# runs loads it today; the folder is here so the link leads somewhere.
+COPY --chown=imbatranim:imbatranim vendor/domutils-compat ./vendor/domutils-compat
 COPY --chown=imbatranim:imbatranim --from=builder /app/apps/backend/dist ./apps/backend/dist
 COPY --chown=imbatranim:imbatranim --from=builder /app/apps/core/dist ./public
 COPY --from=wayland-host-out /out/imbatranim-wayland-host /usr/local/bin/imbatranim-wayland-host
@@ -163,7 +170,7 @@ ENV NODE_ENV=production \
     NOTES_DIR=/home/imbatranim/notes \
     CONFIGS_DIR=/home/imbatranim/.imbatranim/configs \
     MARKETPLACE_DIR=/app/marketplace \
-    IMAGE_VERSION=1.729.0
+    IMAGE_VERSION=1.730.0
 VOLUME /home/imbatranim
 VOLUME /nix
 EXPOSE 8080

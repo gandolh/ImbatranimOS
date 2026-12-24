@@ -17,7 +17,11 @@ export default {
   ignoreUnresolved: ["vite/client"],
   ignoreBinaries: ["codegraph"],
   workspaces: {
-    ".": { entry: ["scripts/*.{js,mjs,ts}", "scripts/bench/*.mjs", "scripts/bench/workloads/*.mjs"] },
+    ".": {
+      entry: ["scripts/*.{js,mjs,ts}", "scripts/bench/*.mjs", "scripts/bench/workloads/*.mjs"],
+      // The folder package in vendor/ that the override points every user of domutils at. Nothing imports it by name.
+      ignoreDependencies: ["domutils"],
+    },
     "apps/core": {
       ignoreDependencies: ["@tanstack/react-virtual", "clsx", "tailwind-merge"],
     },

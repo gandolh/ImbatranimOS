@@ -31,10 +31,11 @@ rustix = { version = "1.0.7", default-features = false, features = ["std", "net"
 [build-dependencies]
 cc = "1.1"
 
-# smithay 0.7.0 with one fix in its X11 window manager: a paste over 64 KiB
-# (sent in chunks, X11's INCR) also reaches an app that asks from a child
-# window, as xterm does. Upstream doesn't have it yet; vendor/README.md says
-# what changed and when this can go.
+# smithay 0.7.0 with two changes. In its X11 window manager a paste over
+# 64 KiB (sent in chunks, X11's INCR) also reaches an app that asks from a
+# child window, as xterm does. And it asks for cgmath only with its OpenGL
+# renderer, which this host doesn't build. Upstream has neither yet;
+# vendor/README.md says what changed and when this can go.
 [patch.crates-io]
 smithay = { path = "vendor/smithay" }
 

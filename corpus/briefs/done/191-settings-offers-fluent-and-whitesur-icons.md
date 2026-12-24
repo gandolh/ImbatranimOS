@@ -136,3 +136,6 @@ backend's tests went from 2187 to 2188, its e2e stayed at 254), each rule broken
 breaks, 12 caught), `npm run check:fast` on the host (exit 0), `bash corpus/lint.sh` (exit 0). **Checks skipped:**
 the image build and its health check, the controller's step. **Owner steps:** from the vps-deploy checkout,
 `node cli.ts imbatranim-os all`; then look at the three sets on the desktop and say if one of them looks wrong.
+
+**Added 2026-12-24, after the hand-back:** the owner looked at the three sets on the two contact sheets and all three
+stay ([decisions-app-icons.md](../../wiki/decisions-app-icons.md)). The last Acceptance line is met.

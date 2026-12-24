@@ -7714,3 +7714,10 @@ themes' small drawings. A folder of 2,000 files asks for 10 icons, once each. In
 half of the small drawings, so a picture keeps the list's ground there. Ready for deploy. What stayed a line icon is in
 [a todo](todos/what-files-left-as-line-icons.md).
 [Brief 193](briefs/done/193-files-takes-its-icons-from-the-theme.md).
+
+## [2026-12-24] wiki | The owner looked at the three icon sets, and all stay
+
+The owner saw the two contact sheets of brief 191 (ImbatranimOS, Fluent and WhiteSur, light and dark, desktop and
+phone) and all three stay as built. WhiteSur's drawings follow macOS closely, so it stays out of pictures this
+repository publishes. The Icons decision moved from decisions-themes.md, which was at its size limit, to
+[decisions-app-icons.md](wiki/decisions-app-icons.md), with the owner's look under it.

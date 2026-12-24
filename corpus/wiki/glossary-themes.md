@@ -7,7 +7,8 @@ updated: 2026-12-24
 
 Split from [glossary.md](glossary.md), same rules: definitions only, one name
 per concept, the synonyms it displaces under _Avoid_. The calls behind these
-terms are in [decisions-themes.md](decisions-themes.md).
+terms are in [decisions-themes.md](decisions-themes.md) and, for the icon sets,
+[decisions-app-icons.md](decisions-app-icons.md).
 
 **Theme**:
 A named set of values the whole desktop is drawn with: surface and text

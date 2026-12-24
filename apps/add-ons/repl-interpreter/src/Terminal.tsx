@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Terminal as XTerm, type IBufferRange, type IMarker } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
 import { SearchAddon } from "@xterm/addon-search";
@@ -17,6 +17,7 @@ import { blinkWhileActive } from "./lib/cursorBlink";
 import { linkAction } from "./lib/links";
 import { applyMark, cwdFromOsc7, INITIAL_SHELL_STATE, windowTitle, type ShellState } from "./lib/shellState";
 import { finishedToast, loadNotifyLong } from "./lib/commandNotify";
+import { loadScreenReader, onScreenReaderChange } from "./lib/screenReader";
 import { arrowKeys, arrowsTo, type Cell } from "./lib/promptCursor";
 import { progressReporter } from "./lib/progress";
 import { colorSchemeReports, type ColorMode, type ColorSchemeReports } from "./lib/colorSchemeReports";
@@ -74,6 +75,7 @@ export function Terminal(_props: { windowId: string }) {
   const titleRef = useRef("Terminal");
 
   const { theme, accent } = useSystemAppearance();
+  const screenReader = useSyncExternalStore(onScreenReaderChange, loadScreenReader);
   const { armed, toggle: toggleModifier, release: releaseModifiers, apply: applyModifiers } = useStickyModifiers();
 
   const refit = useCallback((send?: (cols: number, rows: number) => void, t?: XTerm | null) => {
@@ -258,6 +260,12 @@ export function Terminal(_props: { windowId: string }) {
       colorReportsRef.current?.modeChanged();
     }
   }, [generation, theme, accent]);
+
+  useEffect(() => {
+    const instance = termRef.current;
+    if (!instance) return;
+    instance.options.screenReaderMode = screenReader;
+  }, [generation, screenReader]);
 
   useEffect(() => {
     const instance = termRef.current;

@@ -7421,7 +7421,7 @@ the code, and the old encoding's table and a note's link were tried in Node. Not
   the Trash: the old file can be brought back.
 - [Brief 231](briefs/done/231-copies-beside-the-original-and-one-clipboard.md), Copies beside the original, and one
   clipboard: a paste into the same folder makes "name (2)", and Files' windows and the desktop share what was copied.
-- [Brief 232](briefs/todo/232-the-terminal-has-a-switch-for-screen-readers.md), The Terminal has a switch for screen
+- [Brief 232](briefs/done/232-the-terminal-has-a-switch-for-screen-readers.md), The Terminal has a switch for screen
   readers: off at first, found in Start's search.
 - [Brief 233](briefs/done/233-what-you-type-while-a-file-loads-or-saves-stays.md), What you type while a file loads or
   saves stays: in the Diff tool and in a new note's first save.
@@ -7555,3 +7555,9 @@ Each window with unsaved text is asked in turn, in front and on its own workspac
 answer. A Cancel or a failed save puts the desktop back as it was. The kit is 1.9.0: a window says that it has unsaved
 work with the optional `system.window.setUnsaved`. Outcome in
 [the brief](briefs/done/228-log-off-asks-about-unsaved-text.md). Ready for deploy.
+
+## [2026-12-24] done | brief 232: the Terminal has a switch for screen readers
+
+"Screen reader support in the Terminal", off at first, in Start's search and the palette. It reaches every open Terminal
+at once, in other tabs too, and stays in this browser. Nobody has listened to it yet. Outcome in
+[the brief](briefs/done/232-the-terminal-has-a-switch-for-screen-readers.md). Ready for deploy.

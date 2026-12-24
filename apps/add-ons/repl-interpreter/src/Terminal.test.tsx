@@ -167,6 +167,7 @@ vi.mock("./hooks/usePtyConnection", () => ({
 }));
 
 const { Terminal } = await import("./Terminal");
+const { screenReaderSwitchSource } = await import("./lib/screenReader");
 
 let container: HTMLDivElement;
 let root: Root;
@@ -532,6 +533,62 @@ describe("a long command's end", () => {
     run(11);
     localStorage.clear();
     expect(notify).not.toHaveBeenCalled();
+  });
+});
+
+describe("the switch for screen readers", () => {
+  const KEY = "imbatranim:terminal:screen-reader";
+  const flip = async () => {
+    const [item] = await screenReaderSwitchSource.search("screen reader", { http: undefined as never });
+    act(() => screenReaderSwitchSource.activate(item));
+  };
+  const open = async (windowId: string) => {
+    const another = createRoot(document.createElement("div"));
+    await act(async () => {
+      another.render(
+        <SystemProvider system={makeSystem()}>
+          <Terminal windowId={windowId} />
+        </SystemProvider>,
+      );
+    });
+    return { term: FakeXTerm.last!, close: () => act(() => another.unmount()) };
+  };
+  const mode = (term: FakeXTerm) => term.options.screenReaderMode ?? false;
+  afterEach(() => localStorage.removeItem(KEY));
+
+  it("reaches every open Terminal at once, a new one from its start, and none that is closed", async () => {
+    const first = FakeXTerm.last!;
+    const second = await open("w2");
+    expect(second.term).not.toBe(first);
+    expect([mode(first), mode(second.term)]).toEqual([false, false]);
+
+    await flip();
+    expect([mode(first), mode(second.term)]).toEqual([true, true]);
+
+    second.close();
+    await flip();
+    expect([mode(first), mode(second.term)]).toEqual([false, true]);
+
+    await flip();
+    const third = await open("w3");
+    expect(mode(third.term)).toBe(true);
+    third.close();
+  });
+
+  it("follows the switch when another tab turns it", () => {
+    const term = FakeXTerm.last!;
+    const fromAnotherTab = (newValue: string | null) => {
+      if (newValue === null) localStorage.removeItem(KEY);
+      else localStorage.setItem(KEY, newValue);
+      expect(mode(term)).toBe(newValue === null);
+      act(() => {
+        window.dispatchEvent(new StorageEvent("storage", { key: KEY, newValue }));
+      });
+    };
+    fromAnotherTab("on");
+    expect(mode(term)).toBe(true);
+    fromAnotherTab(null);
+    expect(mode(term)).toBe(false);
   });
 });
 

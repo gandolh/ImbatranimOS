@@ -1,6 +1,6 @@
 ---
-summary: Terminal calls of 2026-11-20, from the Ghostty research. A Terminal's shell outlives a close it didn't mean for 30 s and comes back with its screen (revisits the 2026-08-06 deferral of reattach), and bash replaces BusyBox sh as the Terminal's shell, so background jobs follow the usual Unix hang-up (revisits 2026-11-03). Also the run order of briefs 98-116 and what each waits on.
-updated: 2026-11-20
+summary: Terminal calls of 2026-11-20, from the Ghostty research. A Terminal's shell outlives a close it didn't mean for 30 s and comes back with its screen (revisits the 2026-08-06 deferral of reattach), and bash replaces BusyBox sh as the Terminal's shell, so background jobs follow the usual Unix hang-up (revisits 2026-11-03). Also the switch for screen readers (2026-12-24), and the run order of briefs 98-116 and what each waits on.
+updated: 2026-12-24
 ---
 
 # Decisions: the Terminal (2026-11-20)
@@ -63,6 +63,20 @@ interactive shell on mainstream Linux; readline turns bracketed paste on by
 default since bash 5.1; `PS0` marks a command's start, which OSC 133 needs;
 Ghostty and VS Code ship shell integration for it. Its cost is a few MB on a
 488 MB image; brief 104 measures it.
+
+## A switch for screen readers, off at first
+
+_2026-12-24._ xterm hides the lines it draws from screen readers. Its
+`screenReaderMode` keeps the visible lines a second time as text and reads new
+output aloud. A switch in Start's search turns it on, "Screen reader support in
+the Terminal", kept in this browser under `imbatranim:terminal:screen-reader`.
+It reaches every open Terminal at once, in other tabs too.
+
+- The desktop takes one command source for each group, so the Terminal's two
+  switches share one source (`index.ts` in `repl-interpreter`).
+
+Rejected: on for everyone, since xterm then writes every visible line twice; a
+setting of the home, since the need goes with the computer you sit at.
 
 ## Run order of briefs 98-116
 

@@ -7621,3 +7621,11 @@ whichever folder of the repository is opened (1.728.0). The status answer has a 
 a path under the same root, empty when the root itself is the repository. Which folders may be opened, and by which app,
 is unchanged. Ready for deploy; imbatranim-apps' brief 30 uses the field.
 [Brief 182](briefs/done/182-git-works-in-a-folder-inside-a-repository.md).
+
+## [2026-12-24] todo | Brief 238 filed, and what the unused-exports and git briefs left
+
+Six advisories name `domutils` up to 4.0.2 and no package above it takes the fix. The owner chose to replace it. A
+29-line layer over the fixed 4.1.2, tried in copies of two docs builds, leaves both audits clean and every built file
+the same. [Brief 238](briefs/todo/238-the-docs-build-takes-domutils-through-a-layer-of-our-own.md). Four smaller things
+from briefs 188 and 182 are in
+[a todo](todos/what-the-unused-exports-and-git-briefs-left.md).

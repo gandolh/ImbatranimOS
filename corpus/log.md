@@ -7413,7 +7413,7 @@ Outcome, with every way a path comes in, in
 The owner answered the open questions the same day, and the review of brief 197 left five points. Each was read again in
 the code, and the old encoding's table and a note's link were tried in Node. Nothing was built.
 
-- [Brief 228](briefs/todo/228-log-off-asks-about-unsaved-text.md), Log off asks about unsaved text: each window with
+- [Brief 228](briefs/done/228-log-off-asks-about-unsaved-text.md), Log off asks about unsaved text: each window with
   unsaved text asks before the session ends, and Cancel stops the log off.
 - [Brief 229](briefs/done/229-old-text-files-can-be-edited.md), Old text files can be edited: a file that isn't UTF-8 is
   read and saved as windows-1250, and a picture goes beside the note where it is now.
@@ -7548,3 +7548,10 @@ disk refuses leaves the desktop closed with the folder's name, and the next star
 the file, and an archive that has one is refused. The order of the steps is a checked model,
 [verify-restore](../.claude/skills/verify-restore/SKILL.md), and a test ends a real process after each change on the
 disk. Ready for deploy.
+
+## [2026-12-24] done | brief 228: Log off asks about unsaved text
+
+Each window with unsaved text is asked in turn, in front and on its own workspace, and nothing closes before the last
+answer. A Cancel or a failed save puts the desktop back as it was. The kit is 1.9.0: a window says that it has unsaved
+work with the optional `system.window.setUnsaved`. Outcome in
+[the brief](briefs/done/228-log-off-asks-about-unsaved-text.md). Ready for deploy.

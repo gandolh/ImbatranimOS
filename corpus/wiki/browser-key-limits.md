@@ -1,6 +1,6 @@
 ---
 summary: Which keys a browser lets the desktop have (brief 130, 2026-12-04) — Chromium and Firefox reserve only close, new tab and window, restore and tab-cycling keys, so Ctrl+1…4 (their tab-choosing keys) jump workspaces in a normal tab; full screen with Chromium's Keyboard Lock passes Ctrl+W and Alt+Tab, and the installed app's window reserves nothing; the system's own keys (Super, Alt+Tab, Ctrl+Alt+Delete on Windows) never reach a page outside the lock; the power button never reaches a page on any system, so Ctrl+Alt+End opens the power menu; sources as read on 2026-12-02.
-updated: 2026-12-04
+updated: 2026-12-24
 ---
 
 # What keys reach the desktop (2026-12-04)
@@ -65,7 +65,8 @@ So a keyboard shortcut stands in: **Ctrl+Alt+End** opens the power menu, the key
 Ctrl+Alt+Delete, which Windows keeps. Ctrl+Alt+Delete opens it too where the system passes it on, and so does a key
 event whose `code` is "Power" or `key` is "Power" or "PowerOff", should a system ever send one. The menu holds Start's
 Cover screen and Log off, one shared function
-([sessionActions.ts](../../apps/core/src/shared/components/power/sessionActions.ts)).
+([sessionActions.ts](../../apps/core/src/shared/components/power/sessionActions.ts)), so Log off asks about unsaved text
+from either place (2026-12-24).
 
 ## Checking a key
 

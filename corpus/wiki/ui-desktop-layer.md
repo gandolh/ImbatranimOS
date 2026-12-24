@@ -1,6 +1,6 @@
 ---
 summary: Rules 47 and 48 of the house UI style, split out of ui-conventions.md on 2026-11-03 with their numbers kept — an app paints outside its window only through `desktopLayer` (mounted always, pointer-events opt-in, above the icons and below every window), and a desktop object is clamped on commit, can leave the desktop without being deleted, and persists once on release; also the Start menu's layout and the command sources it shares with the palette (added 2026-11-06; rewritten 2026-11-13 for brief 88's two-pane Start and phone sheet), and the desktop icons' grid and the phone taskbar (2026-11-13), touch: tap, long press and the installable desktop (2026-12-04), the Desktop folder: icons are ~/Desktop's launchers, folders and files (2026-12-04), and the shared New submenu, Rename and Move to Trash on the desktop (2026-12-04).
-updated: 2026-12-20
+updated: 2026-12-24
 ---
 
 # UI conventions: painting on the desktop
@@ -47,7 +47,9 @@ brief 88 (2026-11-13, the owner's approval on the estate redesign board,
   three columns) and Recent (six two-line rows sharing the height) sit on the
   right. The foot band holds the account (hourglass, wordmark, `Signed in`)
   and Cover screen and Log off, bordered at 3:1; Log off hovers to
-  `error-container`.
+  `error-container`. Log off first asks each window with unsaved text, in the
+  order of the taskbar, and closes none before the last answer (2026-12-24);
+  a Cancel puts the desktop back as it was.
 - **A phone (under 600 px):** a full-screen sheet above the taskbar with 18 px
   top corners that scrolls as one: search, Pinned, Recent (the path beside the
   name where both fit), then the A-Z list; the foot band stays in one row.

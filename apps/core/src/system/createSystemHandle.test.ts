@@ -116,6 +116,7 @@ describe("window scoping", () => {
     expect(system.window.isVisible()).toBe(false);
     expect(() => system.window.onCloseRequest(() => true)()).not.toThrow();
     expect(() => system.window.saveState?.("x")).not.toThrow();
+    expect(() => system.window.setUnsaved?.(true)).not.toThrow();
     expect(system.window.savedState?.()).toBeNull();
   });
 
@@ -152,6 +153,26 @@ describe("window scoping", () => {
     system.window.requestAttention?.();
     expect(get(mine)?.attention).toBe(true);
     expect(get(theirs)?.attention).toBeFalsy();
+  });
+
+  it("setUnsaved marks the OWN window until it is taken off, and the mark goes with the window", () => {
+    const { openWindow, closeWindow } = useWindowStore.getState();
+    const size = { width: 640, height: 480 };
+    const own = openWindow("notepad", "A", size, size);
+    const other = openWindow("notepad", "B", size, size);
+    const system = createSystemHandle("notepad", own);
+    const marked = () => useWindowStore.getState().windows.flatMap((w) => (w.unsaved ? [w.id] : []));
+
+    system.window.setUnsaved?.(true);
+    expect(marked()).toEqual([own]);
+    system.window.setUnsaved?.(false);
+    expect(marked()).toEqual([]);
+
+    system.window.setUnsaved?.(true);
+    closeWindow(own);
+    system.window.setUnsaved?.(true);
+    expect(useWindowStore.getState().windows.map((w) => w.id)).toEqual([other]);
+    expect(marked()).toEqual([]);
   });
 
   it("saveState(null) forgets, and a value over 512 characters is refused", () => {

@@ -64,3 +64,30 @@ All settled. None is open.
 - "Save" in both, and the files have the text after the next sign-in.
 - "Log off closes the windows, signs out and reloads, as Start's does" (`PowerDialog.test.tsx:84-95`) passes unchanged.
 - `npm run check` exits 0. Deploy step: `all`, the owner's.
+
+## Outcome (2026-12-24)
+
+Log off asks each window with unsaved text, one after another in the order of the window list, and ends the session only
+after the last yes. The questions are `askUnsaved` in the window store; `logOff` waits for it.
+
+- **A window says that it has unsaved work** through `system.window.setUnsaved?`, new in the kit's 1.9.0.
+  `useUnsavedGuard` calls it, so no editor changed. An app that never calls it isn't asked, as before.
+- **"As they were" is meant whole.** After a "Cancel" or a failed save, a note that was minimised is minimised again, the
+  windows stand in their old order, the workspace is the one Log off was pressed on, and the keyboard is in the window in
+  front. So the window whose question was cancelled goes back too, even to another workspace.
+- **The answer waits for its click to end.** The walk found this one: a click in a dialog goes on to the window the dialog
+  belongs to and raises it. The next question had come up by then, over the wrong window and on the wrong workspace. The
+  store now waits for one timer after each answer, and a test plays the click in that order.
+- **While a window is being asked, a request to close it does nothing,** as with its own close button. Otherwise "Don't
+  Save" would have closed it before the last answer.
+- **A guard that breaks counts as a no,** as it does for the close button, so the text stays.
+
+**Tried in the running desktop,** on a scratch home. A Terminal, Files, `shopping.txt` minimised on workspace 1 and
+`letter.txt` on workspace 2, both notes with unsaved text. Log off asked about `shopping.txt`, then about `letter.txt` on
+its workspace. "Cancel" there left the four windows with the same place, size, order and text, and the Terminal's shell
+answered with the same process number and its variable. "Save" in both logged off, and both files had the text. Then the
+Code Editor on workspace 1 and Notepad on workspace 3: a second call of Log off changed nothing, "Don't Save" twice logged
+off, and both files were as before. With only a Terminal open nothing was asked. A failed save was not walked; a test has
+it with the real dialog. The phone was not walked.
+
+The full check and the end-to-end tests run once, after brief 232. Deploy step: `all`, the owner's.

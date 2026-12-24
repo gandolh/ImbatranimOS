@@ -3,6 +3,8 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   computeSnapGeometry,
   loadLayout,
+  saveLayout,
+  topVisibleWindowId,
   nextSnapState,
   openingPlace,
   setMinSizeResolver,
@@ -205,6 +207,157 @@ describe("async close guards", () => {
     registerCloseGuard(id, () => true);
     closeWindow(id);
     expect(useWindowStore.getState().windows).toHaveLength(0);
+  });
+});
+
+describe("asking the windows with unsaved work", () => {
+  type Question = { id: string; answer: (ok: boolean) => void };
+
+  /** A window whose guard notes that it was asked and waits for the test's answer. */
+  function editor(title: string, questions: Question[], unsaved = true): string {
+    const { openWindow, registerCloseGuard, setWindowUnsaved } = useWindowStore.getState();
+    const id = openWindow("notepad", title, DEFAULT, MIN);
+    registerCloseGuard(id, () => new Promise<boolean>((answer) => questions.push({ id, answer })));
+    if (unsaved) setWindowUnsaved(id, true);
+    return id;
+  }
+  /** Two timers in a row: the store waits for one of its own after each answer. */
+  const tick = async () => {
+    for (let i = 0; i < 2; i++) await new Promise((r) => setTimeout(r, 0));
+  };
+  const ids = () => useWindowStore.getState().windows.map((w) => w.id);
+
+  it("answers yes at once, in the same tick, when no window has any, and runs no guard", () => {
+    const questions: Question[] = [];
+    editor("Terminal", questions, false);
+    const linux = editor("GIMP", questions, false);
+    useWindowStore.getState().adoptLinuxWindow(linux, { session: "s", toplevel: 1 });
+
+    expect(useWindowStore.getState().askUnsaved()).toBe(true);
+    expect(questions).toEqual([]);
+  });
+
+  it("asks two in the list's order, the second only after the first said yes, and closes none", async () => {
+    const questions: Question[] = [];
+    const a = editor("A", questions);
+    const clean = editor("Terminal", questions, false);
+    const b = editor("B", questions);
+    useWindowStore.getState().focusWindow(a);
+    useWindowStore.getState().focusWindow(clean);
+
+    const verdict = useWindowStore.getState().askUnsaved();
+    await tick();
+    expect(questions.map((q) => q.id)).toEqual([a]);
+    expect(topVisibleWindowId()).toBe(a);
+    questions[0].answer(true);
+    await tick();
+    expect(questions.map((q) => q.id)).toEqual([a, b]);
+    expect(topVisibleWindowId()).toBe(b);
+    questions[1].answer(true);
+
+    await expect(verdict).resolves.toBe(true);
+    expect(ids()).toEqual([a, clean, b]);
+  });
+
+  it("shows a minimised window and goes to another workspace to ask, and a no puts both back", async () => {
+    const questions: Question[] = [];
+    const store = useWindowStore.getState();
+    const minimised = editor("A", questions);
+    store.hideWindow(minimised);
+    store.setActiveWorkspace(3);
+    const elsewhere = editor("B", questions);
+    store.setActiveWorkspace(1);
+    const front = editor("Terminal", questions, false);
+    const before = useWindowStore.getState().windows;
+
+    const verdict = store.askUnsaved();
+    await tick();
+    expect(topVisibleWindowId()).toBe(minimised);
+    questions[0].answer(true);
+    await tick();
+    expect(useWindowStore.getState().activeWorkspace).toBe(3);
+    expect(topVisibleWindowId()).toBe(elsewhere);
+    questions[1].answer(false);
+
+    await expect(verdict).resolves.toBe(false);
+    expect(useWindowStore.getState().windows).toEqual(before);
+    expect(topVisibleWindowId()).toBe(front);
+    expect(window.sessionStorage.getItem("imbatranimos:active-workspace")).toBe("1");
+  });
+
+  it("the rest of the click that answered raises its own window, and the next one still comes to the front", async () => {
+    const questions: Question[] = [];
+    const { askUnsaved, focusWindow, setActiveWorkspace, hideWindow } = useWindowStore.getState();
+    const a = editor("A", questions);
+    hideWindow(a);
+    setActiveWorkspace(2);
+    const b = editor("B", questions);
+    const before = useWindowStore.getState().windows;
+    /** A browser runs the promises between two listeners of one click; the window's own listener comes after. */
+    const restOfTheClick = async (id: string) => {
+      for (let i = 0; i < 20; i++) await Promise.resolve();
+      focusWindow(id);
+    };
+
+    const verdict = askUnsaved();
+    await tick();
+    questions[0].answer(true);
+    await restOfTheClick(a);
+    await tick();
+    expect(useWindowStore.getState().activeWorkspace).toBe(2);
+    expect(topVisibleWindowId()).toBe(b);
+
+    questions[1].answer(false);
+    await restOfTheClick(b);
+    await expect(verdict).resolves.toBe(false);
+    expect(useWindowStore.getState().windows).toEqual(before);
+  });
+
+  it("a close request for the window being asked does nothing, so a later no still finds it open", async () => {
+    const questions: Question[] = [];
+    const a = editor("A", questions);
+    editor("B", questions);
+
+    const verdict = useWindowStore.getState().askUnsaved();
+    await tick();
+    useWindowStore.getState().closeWindow(a);
+    expect(questions).toHaveLength(1);
+    questions[0].answer(true);
+    await tick();
+    questions[1].answer(false);
+
+    await expect(verdict).resolves.toBe(false);
+    expect(ids()).toContain(a);
+    useWindowStore.getState().closeWindow(a);
+    expect(questions).toHaveLength(3);
+  });
+
+  it("a guard that breaks counts as a no, and the next ask starts over", async () => {
+    const questions: Question[] = [];
+    const a = editor("A", questions);
+    useWindowStore.getState().registerCloseGuard(a, () => Promise.reject(new Error("app crashed")));
+    await expect(useWindowStore.getState().askUnsaved()).resolves.toBe(false);
+
+    useWindowStore.getState().registerCloseGuard(a, () => true);
+    await expect(useWindowStore.getState().askUnsaved()).resolves.toBe(true);
+  });
+
+  it("answers no to a second ask while the first is open", async () => {
+    const questions: Question[] = [];
+    editor("A", questions);
+    const verdict = useWindowStore.getState().askUnsaved();
+    await tick();
+    expect(useWindowStore.getState().askUnsaved()).toBe(false);
+    expect(questions).toHaveLength(1);
+    questions[0].answer(true);
+    await expect(verdict).resolves.toBe(true);
+  });
+
+  it("the mark is not in the layout a reload restores", () => {
+    editor("A", []);
+    saveLayout(useWindowStore.getState().windows);
+    expect(loadLayout()).toHaveLength(1);
+    expect(loadLayout()[0]).not.toHaveProperty("unsaved");
   });
 });
 

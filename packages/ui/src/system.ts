@@ -297,6 +297,12 @@ export interface SystemWindow {
    * window's request is ignored. Optional (added 2026-11-22): check it exists before calling.
    */
   requestAttention?(): void;
+  /**
+   * Say that the window holds work nobody saved, or no longer does. Log off then asks this window, and only the
+   * marked ones, by running its {@link onCloseRequest} guard; `useUnsavedGuard` does both. The mark goes when the
+   * window closes. Optional (added 2026-12-24): check it exists before calling.
+   */
+  setUnsaved?(value: boolean): void;
 }
 
 /** A taskbar button's progress state: ConEmu's OSC 9;4 states, by name. */

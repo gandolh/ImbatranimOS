@@ -210,3 +210,44 @@ describe("useUnsavedGuard and leaving the page", () => {
     expect(pageAsks()).toBe(false);
   });
 });
+
+describe("useUnsavedGuard and the window's unsaved mark", () => {
+  function withMark() {
+    const made = makeSystem();
+    const marks: boolean[] = [];
+    made.system.window.setUnsaved = (value) => marks.push(value);
+    return { ...made, last: () => marks.at(-1) ?? false };
+  }
+
+  it("marks the window while there are changes, and takes the mark off after a save and when the editor goes", () => {
+    const { system, last } = withMark();
+    let setDirty!: (v: boolean) => void;
+    act(() => root.render(<HostInProvider system={system} initialDirty={false} expose={(s) => (setDirty = s)} />));
+    expect(last()).toBe(false);
+
+    act(() => setDirty(true));
+    expect(last()).toBe(true);
+    act(() => setDirty(false));
+    expect(last()).toBe(false);
+
+    act(() => setDirty(true));
+    act(() => root.render(<></>));
+    expect(last()).toBe(false);
+  });
+
+  it("works on a desktop whose handle has no such call: the question and the title's dot are there", async () => {
+    const { system, guardRef } = makeSystem();
+    const titles: string[] = [];
+    system.window.setTitle = (title) => titles.push(title);
+    expect(system.window.setUnsaved).toBeUndefined();
+    act(() => root.render(<HostInProvider system={system} initialDirty={true} />));
+
+    expect(titles.at(-1)).toBe("notes.txt •");
+    let verdict!: boolean | Promise<boolean>;
+    act(() => {
+      verdict = guardRef.current!();
+    });
+    clickButton("Close without saving");
+    await expect(verdict).resolves.toBe(true);
+  });
+});

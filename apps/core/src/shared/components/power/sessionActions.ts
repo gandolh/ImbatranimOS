@@ -1,7 +1,8 @@
 import { Lock, LogOut, type LucideIcon } from "lucide-react";
 import { useAuthStore } from "../../../modules/auth/store/authStore";
 import { localSignOut } from "../../../modules/auth/api/authApi";
-import { clearLayout, useWindowStore } from "../../store/windowStore";
+import { clearLayout, topVisibleWindowId, useWindowStore } from "../../store/windowStore";
+import { focusIntoWindowSoon } from "../window/focusIntoWindow";
 
 export type SessionAction = {
   id: "cover" | "log-off";
@@ -15,12 +16,32 @@ export function coverScreen(): void {
   useAuthStore.getState().lock();
 }
 
-/** Ends the session: the windows and their saved layout go, then the page reloads to sign-in. */
-export function logOff(): void {
+/** The windows and their saved layout go, then the page reloads to sign-in. */
+function endSession(): void {
   useWindowStore.setState({ windows: [] });
   clearLayout();
   useAuthStore.getState().resetToLoggedOut();
   void localSignOut().finally(() => window.location.reload());
+}
+
+/**
+ * Ends the session. A window with unsaved work asks first, one after another, and nothing closes before the
+ * last answer: a "Cancel" or a save that fails keeps the desktop.
+ */
+export function logOff(): void {
+  const answer = useWindowStore.getState().askUnsaved();
+  if (typeof answer === "boolean") {
+    if (answer) endSession();
+    return;
+  }
+  void answer.then((ok) => {
+    if (ok) {
+      endSession();
+      return;
+    }
+    const front = topVisibleWindowId();
+    if (front) focusIntoWindowSoon(front);
+  });
 }
 
 /** The two ways out of the desktop, in the words and icons Start's foot band and the power dialog share. */

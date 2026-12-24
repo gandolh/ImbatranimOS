@@ -1,6 +1,6 @@
 ---
 summary: The project's vocabulary — the terms ImbatranimOS uses in a specific way (add-on, core vs ui, the system handle, capability vs library, desktop layer, widget, background service, intent, dotfile, session, accent) with the synonyms each one displaces, plus the three terms that carry two live meanings and how to tell them apart. Marketplace and office-suite terms are in glossary-marketplace.md.
-updated: 2026-11-02
+updated: 2026-12-24
 ---
 
 # Glossary
@@ -187,7 +187,7 @@ say which one you mean.
   sign-in session could also be a Ward session; the move off Ward (2026-10-07) removed that.)
 - **Cover screen** — the Start menu's *Cover screen* (was "Lock"): it hides
   the desktop and keeps everything running, and anyone at the machine can
-  uncover it. Not a lock; *Log off* ends the session.
+  uncover it. Not a lock; *Log off* ends the session (unsaved text asks first).
 - **manifest** — an add-on's exported `AddonManifest` object vs the composition
   root file `apps/core/src/manifest.ts`. Use *manifest* for the object and
   *composition root* for the file.

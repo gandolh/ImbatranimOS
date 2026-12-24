@@ -81,6 +81,7 @@ function windowlessWindow(appId: string): SystemWindow {
     savedState: () => null,
     setProgress: () => warn("setProgress"),
     requestAttention: () => warn("requestAttention"),
+    setUnsaved: () => warn("setUnsaved"),
   };
 }
 
@@ -117,6 +118,7 @@ function windowFor(windowId: string): SystemWindow {
           : { state: progress.state, ...(progress.value === undefined ? {} : { value: progress.value }) },
       ),
     requestAttention: () => store().requestAttention(windowId),
+    setUnsaved: (value) => store().setWindowUnsaved(windowId, value),
   };
 }
 

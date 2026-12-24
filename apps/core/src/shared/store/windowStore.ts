@@ -78,6 +78,8 @@ export type WindowInstance = {
   progress?: WindowProgress;
   /** The window asked for attention and hasn't been focused since (`system.window.requestAttention`). */
   attention?: boolean;
+  /** The window holds work nobody saved (`system.window.setUnsaved`); not kept across a reload. */
+  unsaved?: boolean;
 };
 
 /** A taskbar button's progress: the kit's `SystemProgress`, its value clamped to 0-100. */
@@ -429,6 +431,8 @@ type WindowStore = {
   preSnapStates: Record<string, PreMaximizeState>;
   closeGuards: Record<string, () => boolean | Promise<boolean>>;
   pendingCloses: Set<string>;
+  /** {@link WindowStore.askUnsaved} is waiting for an answer. */
+  askingUnsaved: boolean;
   nextZIndex: number;
 
   openWindow: (
@@ -451,6 +455,15 @@ type WindowStore = {
   setWindowProgress: (id: string, progress: WindowProgress | null) => void;
   /** Mark the window as wanting attention, unless it is the focused one. */
   requestAttention: (id: string) => void;
+  /** Mark the window as holding unsaved work, or take the mark off. */
+  setWindowUnsaved: (id: string, unsaved: boolean) => void;
+  /**
+   * Ask the windows with unsaved work, one after another in the list's order, and close none of them: each is
+   * shown and brought to the front on its own workspace, and its close guard asks. True when every one may go,
+   * in the same tick when none has any. The first no ends it, and the asked windows and the workspace go back
+   * to where they were. A call while another is waiting answers false.
+   */
+  askUnsaved: () => boolean | Promise<boolean>;
   /** Register a veto consulted by closeWindow; returns true to allow the close. */
   registerCloseGuard: (id: string, guard: () => boolean | Promise<boolean>) => void;
   unregisterCloseGuard: (id: string) => void;
@@ -595,6 +608,29 @@ function clampPosition(
   };
 }
 
+/** While an id is pending, its guard has asked and `closeWindow` ignores further requests for it. */
+function setPendingClose(id: string, pending: boolean): void {
+  useWindowStore.setState((state) => {
+    const next = new Set(state.pendingCloses);
+    if (pending) next.add(id);
+    else next.delete(id);
+    return { pendingCloses: next };
+  });
+}
+
+async function askBeforeClosing(id: string): Promise<boolean> {
+  const guard = useWindowStore.getState().closeGuards[id];
+  if (!guard) return true;
+  setPendingClose(id, true);
+  try {
+    return await guard();
+  } catch {
+    return false;
+  } finally {
+    setPendingClose(id, false);
+  }
+}
+
 export const useWindowStore = create<WindowStore>((set, get) => ({
   windows: [],
   activeWorkspace: 1,
@@ -602,6 +638,7 @@ export const useWindowStore = create<WindowStore>((set, get) => ({
   preSnapStates: {},
   closeGuards: {},
   pendingCloses: new Set<string>(),
+  askingUnsaved: false,
   showDesktopStash: {},
   nextZIndex: 1,
 
@@ -684,25 +721,13 @@ export const useWindowStore = create<WindowStore>((set, get) => ({
     }
     if (verdict === false) return;
 
-    set((state) => {
-      const next = new Set(state.pendingCloses);
-      next.add(id);
-      return { pendingCloses: next };
-    });
-    const unpend = () =>
-      set((state) => {
-        const next = new Set(state.pendingCloses);
-        next.delete(id);
-        return { pendingCloses: next };
-      });
+    setPendingClose(id, true);
     verdict.then(
       (ok) => {
-        unpend();
+        setPendingClose(id, false);
         if (ok) proceed();
       },
-      () => {
-        unpend();
-      },
+      () => setPendingClose(id, false),
     );
   },
 
@@ -732,6 +757,45 @@ export const useWindowStore = create<WindowStore>((set, get) => ({
   requestAttention: (id) => {
     if (topVisibleWindowId() === id) return;
     set((state) => ({ windows: state.windows.map((w) => (w.id === id ? { ...w, attention: true } : w)) }));
+  },
+
+  setWindowUnsaved: (id, unsaved) => {
+    if (!get().windows.some((w) => w.id === id && Boolean(w.unsaved) !== unsaved)) return;
+    set((state) => ({ windows: state.windows.map((w) => (w.id === id ? { ...w, unsaved } : w)) }));
+  },
+
+  askUnsaved: () => {
+    if (get().askingUnsaved) return false;
+    const { activeWorkspace } = get();
+    const asked = new Map<string, WindowInstance>();
+    const nextToAsk = () => get().windows.find((w) => w.unsaved && !asked.has(w.id));
+    if (!nextToAsk()) return true;
+
+    const putBack = () => {
+      get().setActiveWorkspace(activeWorkspace);
+      set((state) => ({
+        windows: state.windows.map((w) => {
+          const was = asked.get(w.id);
+          return was ? { ...w, isVisible: was.isVisible, zIndex: was.zIndex, attention: was.attention } : w;
+        }),
+      }));
+    };
+    const askAll = async (): Promise<boolean> => {
+      for (let w = nextToAsk(); w; w = nextToAsk()) {
+        asked.set(w.id, w);
+        get().showWindow(w.id);
+        get().focusWindow(w.id);
+        const ok = await askBeforeClosing(w.id);
+        // The answer arrives in the middle of its click, and the rest of that click raises the window it was for.
+        await new Promise((r) => setTimeout(r));
+        if (ok) continue;
+        putBack();
+        return false;
+      }
+      return true;
+    };
+    set({ askingUnsaved: true });
+    return askAll().finally(() => set({ askingUnsaved: false }));
   },
 
   setWindowState: (id, value) => {

@@ -1,10 +1,5 @@
 export type NotepadRoot = "home" | "notes";
 
-export const NOTEPAD_ROOTS: { id: NotepadRoot; label: string }[] = [
-  { id: "home", label: "Home" },
-  { id: "notes", label: "Notes" },
-];
-
 export function defaultRoot(notesHasFiles: boolean | null): NotepadRoot | null {
   if (notesHasFiles === null) return null;
   return notesHasFiles ? "notes" : "home";

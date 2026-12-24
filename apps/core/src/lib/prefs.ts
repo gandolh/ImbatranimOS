@@ -301,8 +301,3 @@ export function resetPrefsForTest(): void {
 export function pendingPrefsForTest(): Record<string, string> {
   return Object.fromEntries(pendingWrites);
 }
-
-/** Test seam: what the mirror currently holds. */
-export function prefsCacheForTest(): Record<string, string> {
-  return Object.fromEntries(cache);
-}

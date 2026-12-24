@@ -56,3 +56,41 @@ All settled. None is open.
 
 - None of the names is left, except where the file itself uses it.
 - `npm run check` exits 0. Nothing to deploy on its own.
+
+---
+
+## Outcome (2026-12-24)
+
+Built in one commit, "Nine exports nobody uses are gone (brief 188)", 1.727.0. Nothing to deploy on its own.
+
+**The NUL bytes.** All three are now written as `"\0"`: one in `useTrackDurations.ts`, two in `systemHooks.tsx`. No other
+tracked source file holds one. Read from the code before and after, `["a", "b"].join(…)` gives the character codes 97, 0,
+98 at all three places, and nothing else in the two files moved. This commit still shows both as binary, since the old
+side holds the byte; from the next change on, git counts their lines.
+
+**The names,** each searched again in this repo (tests, docs and corpus too) and in imbatranim-apps. None is used in
+either.
+
+| Name | What happened |
+| --- | --- |
+| `resolveOpen` | deleted, with the type `Resolution` that only it used |
+| `MAX_PROBES` | only the word `export` went; its own file uses it |
+| `NOTEPAD_ROOTS` | deleted |
+| `FormatDescriptor` | deleted |
+| `useNotesQuery` | deleted, with `fetchNotes` |
+| `useCreateFileMutation` | deleted, with `createFile` in `notepadApi.ts` |
+| `useDeleteFileMutation` | deleted, with `deleteFile` in `notepadApi.ts` |
+| `useDeleteDirectoryMutation` | deleted, with `deleteDirectory` in `notepadApi.ts` |
+| `CLOSED_EXPIRED` | kept: the two reasons beside it are used |
+| `MAX_PREF_KEYS` | deleted; no code ever checked it |
+| `prefsCacheForTest` | deleted |
+
+**The backend's routes stay.** The old queries called `GET /api/files`, `PUT /api/files/content` and
+`DELETE /api/files`. None is left without a caller: Files lists and deletes with them, and Notepad saves with the second.
+
+**Left as it was.** Notepad's `useCreateDirectoryMutation` and the `createDirectory` it calls have no caller either. The
+sweep missed them, because Files has functions of the same names. They are not on this brief's list.
+
+**Checks.** `npm run check:fast` exit 0. The tests of Notepad (187), Files (147) and Media Player (67), the kit's
+`systemHooks` (9), the desktop's settings store (23), and the backend's settings and D-Bus modules (67) pass. knip exit
+0. The full `npm run check` ran once for this brief and brief 182 together: its result is in brief 182's outcome.

@@ -61,8 +61,6 @@ export function applyFormat(kind: FormatKind, text: string, sel: Selection): Edi
   }
 }
 
-export type FormatDescriptor = { kind: FormatKind; label: string; hint: string };
-
 export const FORMAT_HINTS: Record<FormatKind, string> = {
   bold: "Ctrl+B",
   italic: "Ctrl+I",

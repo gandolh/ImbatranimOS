@@ -7158,7 +7158,7 @@ before it became a brief. Nothing was built.
   knot come apart, and the check is an error outside core.
 - [Brief 187](briefs/done/187-tests-that-hold-on-a-busy-machine.md), Tests that hold on a busy machine: from the todo
   of the same day.
-- [Brief 188](briefs/todo/188-exports-nobody-uses-go.md), Exports nobody uses go: eleven names that appear in no other
+- [Brief 188](briefs/done/188-exports-nobody-uses-go.md), Exports nobody uses go: eleven names that appear in no other
   place.
 
 ## [2026-12-22] todo | Briefs 189 to 193 filed: from the owner's answers of the same day
@@ -7606,3 +7606,10 @@ exit 8. Nothing to deploy. [Brief 186](briefs/done/186-the-backend-has-no-import
 `KitAppHost.test.tsx`, "renders a service kit app without taking a lease", failed once in a full check beside two other
 checks and passed straight after. It is in
 [the todo](todos/tests-that-fail-when-the-machine-is-busy.md), with two things that are not tests.
+
+## [2026-12-24] done | Brief 188: nine exports nobody uses are gone
+
+Nine are deleted, with the one type and the four Notepad calls that only they used (1.727.0). `MAX_PROBES` keeps its
+place without `export`, and `CLOSED_EXPIRED` stays beside the two reasons that are used. No backend route lost its last
+caller. The three raw NUL bytes in `useTrackDurations.ts` and `systemHooks.tsx` are written as `"\0"`, so searches and
+diffs see both files again. Nothing to deploy. [Brief 188](briefs/done/188-exports-nobody-uses-go.md).

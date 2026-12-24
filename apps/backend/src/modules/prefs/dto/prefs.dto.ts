@@ -11,8 +11,6 @@ import { IsArray, IsString, MaxLength, MinLength, ValidateNested } from "class-v
  * present before a bug can fill the disk.
  */
 export const MAX_PREF_BYTES = 256 * 1024;
-/** How many keys one write may carry. There are four stores; ten is headroom. */
-export const MAX_PREF_KEYS = 32;
 
 export class PrefEntryDto {
   @IsString()

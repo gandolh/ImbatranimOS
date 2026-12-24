@@ -12,11 +12,6 @@ import type { NoteEntry, NoteFile } from "../types";
 import type { NotepadRoot } from "../lib/notepadRoot";
 import { BOM, fromBoxText, lineEndingOf, toBoxText, type LineEnding } from "../lib/lineEndings";
 
-export async function fetchNotes(http: SystemHttp, root: NotepadRoot, path: string = ""): Promise<NoteEntry[]> {
-  const res = await http.get<NoteEntry[]>("/files", { params: { root, path } });
-  return res.data;
-}
-
 function fromDisk(path: string, text: string, version: string | null, encoding: FileEncoding | null): NoteFile {
   const bom = text.startsWith(BOM);
   return {
@@ -41,16 +36,6 @@ export async function readFile({ http, fs }: Files, root: NotepadRoot, path: str
   const { bytes, version } = await fs.readWithVersion(root, path);
   const { text, encoding } = decodeFileText(bytes);
   return fromDisk(res.data.path, text, version, encoding);
-}
-
-export async function createFile(
-  http: SystemHttp,
-  root: NotepadRoot,
-  path: string,
-  content: string = "",
-): Promise<NoteFile> {
-  const res = await http.put<NoteEntry>("/files/content", { root, path, content });
-  return { path: res.data.path, content, version: res.data.version ?? null, encoding: "utf-8", eol: "\n", bom: false };
 }
 
 /** `missing` names a character that the file's old encoding lacks: the file is UTF-8 from this save on. */
@@ -99,16 +84,8 @@ export async function updateFile(
   }
 }
 
-export async function deleteFile(http: SystemHttp, root: NotepadRoot, path: string): Promise<void> {
-  await http.delete("/files", { params: { root, path } });
-}
-
 export async function createDirectory(http: SystemHttp, root: NotepadRoot, path: string): Promise<void> {
   await http.post("/files/directory", { root, path });
-}
-
-export async function deleteDirectory(http: SystemHttp, root: NotepadRoot, path: string): Promise<void> {
-  await http.delete("/files", { params: { root, path } });
 }
 
 export async function notesRootHasFiles(_http: SystemHttp): Promise<boolean> {

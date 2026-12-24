@@ -83,3 +83,56 @@ All settled. None is open.
 - With our own set chosen, no icon request leaves the browser for a built-in app.
 - `npm run check` exits 0.
 - **Owner:** look at the three sets on the desktop, and say if one of them looks wrong.
+
+## Outcome (2026-12-24)
+
+Done in the commit ending in "(brief 191)", 1.736.0. Ready for deploy.
+
+- **The row.** Settings → Appearance has a fifth row, Icons: a radio group of three cards in the shape of the
+  Wallpaper row's, ImbatranimOS ("Built in"), Fluent and WhiteSur. A card shows three sample icons (Terminal, File
+  Manager, Browser). A theme that isn't installed shows a download mark and "Downloads 4.3 MB" or "Downloads 4.9 MB".
+  A click starts the Linux apps install job: the card says "Downloading…", a line under the row says "Downloading
+  Fluent. The icons change when it is here." with the job's last log line, and the theme is applied when the job
+  ends. A failure leaves the choice and says "Fluent was not downloaded: " with nix's last `error:` line, the way the
+  command ended, or the backend's own sentence (the 409 while another job runs). An installed theme says "Downloaded"
+  and is applied at once.
+- **The choice** is `icons` in the appearance blob, beside the theme and the mode: `imbatranimos`, `fluent` or
+  `whitesur`. Anything else reads as our own.
+- **The icon** changes in the app registry: `manifest.ts` wraps each built-in app's icon with `themedIcon`
+  (`linux-windows/themeIcon.tsx`). Under a theme it is an `<img>` from `theme-icon`, asked by the names of section 2,
+  the file name and then the aliases. Our drawing stays in the same box while the image loads and when the theme has
+  none. Paint, Diff and Code Editor ask for nothing. While the mode's other variant loads, the first one's picture
+  stays up.
+- **No tile of ours.** The desktop and Start still draw a built-in app's icon at the tile's full size. The tile's
+  frame (`PACK_TILE` in `packIcon.ts`) drops its clip, its shadow and Classic's ring when it holds a theme's image
+  (`:has(img[data-theme-icon])`), so no place that draws an icon knows of themes. The taskbar and the title bars
+  drew the icon bare already.
+- **Linux apps** ask their launcher list and icons with `theme`, so they take the theme's icon when it has one.
+- **A removed theme** puts the choice back to our own in two places: when the launchers are read (sign-in, after a
+  job, when the choice or the mode changes), and in Settings when any job's answer arrives. The second was needed:
+  `nix profile remove` took 88 ms in the dev container, and the Linux apps pane acts only on a job it saw running.
+- **The install job** gives `fluent-icon-theme` `--priority 8` and `whitesur-icon-theme` `--priority 9`. An app gets
+  none.
+
+**With the real themes in the dev container** (a backend of our own, on its own home, Nix state and runtime folder),
+through the row itself: Fluent then WhiteSur, and after both were removed in Linux apps, WhiteSur then Fluent. `nix
+profile list` showed both each time, Fluent at priority 8 and WhiteSur at 9. With our own set chosen the browser
+asked for no icon on the desktop, in Start and with a window open. Under a theme it asked 14 addresses for a variant.
+A click on Dark asked the 14 of the other variant with no reload, and each of the 14 files has the same bytes in both
+variants. The captures (three sets, light and dark, 1280 x 800 and a 390 x 844 touch screen) stayed out of git.
+
+**Found while looking at the captures, and repaired:** on a phone the chosen badge covered the third sample icon, so
+on a card narrower than 168 px the samples sit under the badge.
+
+**Checks changed on purpose:** the row-order and Tab-order tests of Appearance now name Icons, and the test of the
+blob the old migration writes now expects `icons`.
+
+**For the next briefs:** `themeIconUrl(folder, names)` and `iconThemeFolder(state)` are what a file-type icon needs
+(brief 193), and the frame rule keys on `img[data-theme-icon]`. What the row left open is in
+[the todo](../../todos/what-the-icons-row-left-open.md).
+
+**Checks run:** `npm run check` in the dev container, in a folder of our own with a fresh `npm ci` (exit 0; the
+backend's tests went from 2187 to 2188, its e2e stayed at 254), each rule broken once to see its test fail (12
+breaks, 12 caught), `npm run check:fast` on the host (exit 0), `bash corpus/lint.sh` (exit 0). **Checks skipped:**
+the image build and its health check, the controller's step. **Owner steps:** from the vps-deploy checkout,
+`node cli.ts imbatranim-os all`; then look at the three sets on the desktop and say if one of them looks wrong.

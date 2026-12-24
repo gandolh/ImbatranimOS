@@ -15,13 +15,22 @@ const {
   linuxOpenedKeys,
 } = await import("./launchers");
 const { APP_REGISTRY } = await import("../../manifest");
+const { useAppearanceStore } = await import("../../shared/store/appearanceStore");
+const { act, createElement } = await import("react");
+const { createRoot } = await import("react-dom/client");
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 const { openApp } = await import("../../shared/intents/openApp");
 const { useWindowStore } = await import("../../shared/store/windowStore");
 
 describe("Start's Linux entries", () => {
-  afterEach(() => {
+  afterEach(async () => {
+    useAppearanceStore.setState({ icons: "imbatranimos", mode: "light" });
+    // A change of the icon theme reads the launchers again by itself: let that read end inside its own test.
+    await new Promise((r) => setTimeout(r, 0));
     syncLinuxLaunchers([]);
     post.mockClear();
+    get.mockReset();
+    get.mockImplementation(() => Promise.resolve({ data: [] }));
   });
 
   it("join the app registry under linux:<id>, and leave it again", () => {
@@ -52,6 +61,66 @@ describe("Start's Linux entries", () => {
     expect(get).toHaveBeenCalledWith("/linux-apps/launchers", {
       params: { languages: "ro-RO,ro,en" },
     });
+  });
+
+  it("ask under the chosen icon theme, in the variant of the mode, and draw each icon from it", async () => {
+    get.mockImplementation((url: string) =>
+      Promise.resolve({
+        data:
+          url === "/linux-apps/icon-themes"
+            ? [{ id: "Fluent-light" }, { id: "Fluent-dark" }]
+            : [{ id: "firefox", name: "Firefox", comment: "", hasIcon: true }],
+      }),
+    );
+    useAppearanceStore.setState({ icons: "fluent", mode: "dark" });
+    get.mockClear();
+    await reloadLinuxLaunchers();
+    expect(get).toHaveBeenCalledWith("/linux-apps/launchers", {
+      params: { languages: navigator.languages.join(","), theme: "Fluent-dark" },
+    });
+
+    const Icon = APP_REGISTRY.find((a) => a.id === "linux:firefox")!.icon;
+    const host = document.createElement("div");
+    const root = createRoot(host);
+    const src = () => host.querySelector("img")?.getAttribute("src")?.replace(window.location.origin, "");
+    act(() => root.render(createElement(Icon, { size: 20 })));
+    expect(src()).toBe("/api/linux-apps/launchers/firefox/icon?theme=Fluent-dark");
+    act(() => {
+      useAppearanceStore.setState({ icons: "imbatranimos" });
+    });
+    expect(src()).toBe("/api/linux-apps/launchers/firefox/icon");
+    act(() => root.unmount());
+  });
+
+  it("put the icon choice back to our own when its theme was removed", async () => {
+    get.mockImplementation((url: string) =>
+      Promise.resolve({
+        data: url === "/linux-apps/icon-themes" ? [{ id: "WhiteSur-light" }, { id: "WhiteSur-dark" }] : [],
+      }),
+    );
+    useAppearanceStore.setState({ icons: "fluent", mode: "light" });
+    await reloadLinuxLaunchers();
+    expect(useAppearanceStore.getState().icons).toBe("imbatranimos");
+    expect(get).toHaveBeenLastCalledWith("/linux-apps/launchers", {
+      params: { languages: navigator.languages.join(",") },
+    });
+  });
+
+  it("keep the icon choice while its theme is installed, and while the list of themes can't be read", async () => {
+    get.mockImplementation((url: string) =>
+      Promise.resolve({
+        data: url === "/linux-apps/icon-themes" ? [{ id: "WhiteSur-light" }, { id: "WhiteSur-dark" }] : [],
+      }),
+    );
+    useAppearanceStore.setState({ icons: "whitesur", mode: "light" });
+    await reloadLinuxLaunchers();
+    expect(useAppearanceStore.getState().icons).toBe("whitesur");
+
+    get.mockImplementation((url: string) =>
+      url === "/linux-apps/icon-themes" ? Promise.reject(new Error("offline")) : Promise.resolve({ data: [] }),
+    );
+    await reloadLinuxLaunchers();
+    expect(useAppearanceStore.getState().icons).toBe("whitesur");
   });
 
   it("keep their desktop actions, and start one the way the entry starts", async () => {

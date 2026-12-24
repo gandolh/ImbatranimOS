@@ -41,6 +41,16 @@ export const SEARCH_LIMIT = 50;
 const LOG_MAX = 64 * 1024;
 const JOB_TIMEOUT_MS = 30 * 60_000;
 const INDEX_IDLE_MS = 15 * 60_000;
+/**
+ * The icon themes Settings offers, each with a priority of its own in the
+ * profile. Every theme package carries `hicolor/index.theme`, and nix takes
+ * two packages with the same file only when their priorities differ. An app
+ * has 5 and the lower number wins, so an app's own icon beats both themes.
+ */
+const ICON_THEME_PRIORITY: ReadonlyMap<string, string> = new Map([
+  ["fluent-icon-theme", "8"],
+  ["whitesur-icon-theme", "9"],
+]);
 const STORE_SIZE_TTL_MS = 15_000;
 
 export type IndexState = "ready" | "building" | "missing" | "mismatch" | "failed";
@@ -465,6 +475,8 @@ export class LinuxAppsService implements OnModuleDestroy {
     if (!row) throw new BadRequestException(`There is no package ${attr} in this release's list`);
     const args = ["profile", "add"];
     if (row[4] === 1) args.push("--impure");
+    const priority = ICON_THEME_PRIORITY.get(attr);
+    if (priority !== undefined) args.push("--priority", priority);
     args.push(`nixpkgs#${attr}`);
     return this.runJob("install", attr, async (steps) => {
       await steps.run("nix", args);

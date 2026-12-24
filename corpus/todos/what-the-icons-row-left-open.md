@@ -1,0 +1,32 @@
+---
+title: What the Icons row left open
+created: 2026-12-24
+status: open
+tags: [icons, settings, linux-apps]
+---
+
+# What the Icons row left open
+
+From [brief 191](../briefs/done/191-settings-offers-fluent-and-whitesur-icons.md), built 2026-12-24. None of these
+blocks the row; each is a small call or a small change.
+
+- **A Linux app's icon stays small on the white tile.** On the desktop and in Start a built-in app's theme icon is
+  drawn at the tile's full size with no tile of ours. A Linux app's icon, its own or the theme's, is still drawn at
+  half the size on the white tile, as before the row. Under Fluent or WhiteSur the two kinds now look unlike each
+  other side by side.
+- **The download sizes are written in the desktop** (`ICON_THEMES` in `appearanceStore.ts`: 4.3 and 4.9 MB at today's
+  pin). The package list carries no sizes, so the numbers drift when Updates moves the pin.
+- **A download is applied only while Settings is open.** Closing Settings during a download leaves the theme
+  installed and the choice as it was; the next click on its card applies it at once.
+- **An icon that failed once stays ours until the choice changes or the page loads again.** A lost connection during
+  the first load of a theme's icons is not retried.
+- **The samples ask the backend.** With our own set chosen the desktop asks for no icon, but Settings → Appearance
+  shows three sample icons of each installed theme and asks for those while it is open.
+- **WhiteSur's drawings follow macOS closely** (the Finder face, the Safari compass, the Photos flower). Whether that
+  is wanted on a public demo is the owner's call; the theme is one entry to take out of the row's code.
+- **Linux apps misses a job that ends before its first look.** `LinuxAppsSettings.tsx` refreshes its list and Start
+  only for a job it saw running. A theme's removal took 88 ms in the dev container, and the removed row stayed
+  listed for the three minutes a walk watched it. The Icons row reads any ended job, so the icon choice is right;
+  the pane's own list and Start's entries are not.
+- **The Apps list in Settings draws every icon in a small round chip**, a theme's icon too. The brief asked for the
+  desktop, Start and the taskbar; the chip was left as it is.

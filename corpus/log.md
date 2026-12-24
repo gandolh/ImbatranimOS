@@ -7169,7 +7169,7 @@ The owner answered the open questions and approved writing this down. Nothing wa
   lookup the desktop, Settings and Files will all ask.
 - [Brief 190](briefs/done/190-our-icons-ship-as-a-linux-icon-theme.md), Our icons ship as a Linux icon theme: four
   small theme folders in the image, so Linux apps can use our drawings.
-- [Brief 191](briefs/todo/191-settings-offers-fluent-and-whitesur-icons.md), Settings offers Fluent and WhiteSur
+- [Brief 191](briefs/done/191-settings-offers-fluent-and-whitesur-icons.md), Settings offers Fluent and WhiteSur
   icons: an Icons row in Appearance, with our own set, Fluent and WhiteSur.
 - [Brief 192](briefs/todo/192-linux-apps-use-the-desktops-icons.md), Linux apps use the desktop's icons: Firefox and
   the others draw the icon theme the desktop has.
@@ -7688,3 +7688,11 @@ path until the next deploy. Ready for deploy.
 `npm update semver` moved 14 lockfile entries inside their ranges, and nothing else (1.735.0). `npm audit` no longer
 names `semver`. What it still names is DOMPurify under Monaco, which stays by the decisions of 2026-12-14 and
 2026-12-23. Ready for deploy. [Brief 239](briefs/done/239-semver-moves-to-6-3-2-and-7-8-6.md).
+
+## [2026-12-24] done | Brief 191: Settings offers Fluent and WhiteSur icons
+
+Settings → Appearance has a fifth row, Icons: our own set, or Fluent or WhiteSur, each downloaded on the first click
+through the Linux apps install job and applied when it ends (1.736.0). The icon changes in the app registry; an app the
+theme has no icon for keeps our drawing, and a theme removed in Linux apps puts the choice back to our own. The install
+job gives the two theme packages priorities 8 and 9, so both install together, in either order. Ready for deploy.
+[Brief 191](briefs/done/191-settings-offers-fluent-and-whitesur-icons.md).

@@ -1,6 +1,6 @@
 ---
-summary: Two themes ship. Apricot (cream and peach, pastel accents, rounded corners, Figtree) is the default, and Classic (today's black and white with crimson) stays selectable in Settings. Light is the default mode, there is no glass, and a machine with saved settings moves to Apricot light once on upgrade. Settled with the owner 2026-11-02 in the grill on brief 07, revisiting the locked identity; the layout is unchanged. On 2026-11-03 Apricot's rounding was extended to list rows and in-window boxes, and selection keeps a deep border while today stays strong. Revisited 2026-11-13 (brief 88, the estate redesign board): Start becomes a two-pane 704 px menu and a phone sheet, Solway joins as Apricot's display face, and dark selection is a deep container with a pastel edge. Revisited 2026-11-19 (brief 91): Classic's accents are lifted in dark only, keeping their hue, to read as text and as a ring. The app icons' decisions are in decisions-app-icons.md.
-updated: 2026-12-22
+summary: Two themes ship. Apricot (cream and peach, pastel accents, rounded corners, Figtree) is the default, and Classic (today's black and white with crimson) stays selectable in Settings. Light is the default mode, there is no glass, and a machine with saved settings moves to Apricot light once on upgrade. Settled with the owner 2026-11-02 in the grill on brief 07, revisiting the locked identity; the layout is unchanged. On 2026-11-03 Apricot's rounding was extended to list rows and in-window boxes, and selection keeps a deep border while today stays strong. Revisited 2026-11-13 (brief 88, the estate redesign board): Start becomes a two-pane 704 px menu and a phone sheet, Solway joins as Apricot's display face, and dark selection is a deep container with a pastel edge. Revisited 2026-11-19 (brief 91): Classic's accents are lifted in dark only, keeping their hue, to read as text and as a ring. The app icons' decisions are in decisions-app-icons.md. Since 2026-12-22 (brief 191) Appearance has an Icons row: our own set, or Fluent or WhiteSur downloaded on demand.
+updated: 2026-12-24
 ---
 
 # Decisions: themes (2026-11-02)
@@ -187,5 +187,18 @@ daily apps one click away. Folders made every app a tap deeper and made
 people remember which group installed it. Groups stay a Marketplace idea,
 the unit you install. Built in the todo
 [start-gets-search-pins-and-an-a-to-z-list](../todos/start-gets-search-pins-and-an-a-to-z-list.md).
+
+## Icons: our own set, or Fluent or WhiteSur on demand (2026-12-22)
+
+Settled with the owner on 2026-12-22 (brief 191, from [research-linux-icon-themes.md](research-linux-icon-themes.md)).
+Settings → Appearance has a fifth row, Icons: ImbatranimOS (the default), Fluent and WhiteSur. A theme is a nixpkgs
+package at the pin, downloaded on the first click by the job that installs a Linux app (4.3 and 4.9 MB), never baked
+into the image. An app the theme has no icon for shows our own drawing; Paint, Diff and Code Editor always do. The
+theme follows the mode (`-light`, `-dark`), a Linux app takes the theme's icon when it has one, catalog apps keep
+theirs, and a theme removed in Linux apps puts the choice back to our own. The install job gives Fluent `--priority 8`
+and WhiteSur `9`: both carry `hicolor/index.theme`, nix takes two such packages only at different priorities, and an
+app's 5 still wins. The icon changes in one place, the app registry. Rejected: Papirus (1 GB on disk), a theme in every
+image, and a category's or a similar app's icon as the fallback (Diff and Code Editor would share one). **Why:** two
+whole sets for 5 MB each, and nothing in the image or on the wire for a machine that keeps our own.
 
 The app icons have their own page, [decisions-app-icons.md](decisions-app-icons.md).

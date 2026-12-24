@@ -17,6 +17,29 @@ export const MODE_PREFERENCES: readonly ModePreference[] = ["light", "dark", "sy
 export const THEME_IDS: readonly ThemeId[] = ["apricot", "classic"];
 
 /**
+ * The set the app icons are drawn from: our own pack, or a Linux icon theme
+ * that Settings downloads from the pinned package list.
+ */
+export type IconSetId = "imbatranimos" | "fluent" | "whitesur";
+
+export const ICON_SET_IDS: readonly IconSetId[] = ["imbatranimos", "fluent", "whitesur"];
+
+export const DEFAULT_ICON_SET: IconSetId = "imbatranimos";
+
+/**
+ * What the desktop knows of a Linux icon theme: its name, the folder it
+ * installs (with `-light` and `-dark` beside it), the package that brings it
+ * and that package's download size at the pin
+ * (research-linux-icon-themes.md, section 5).
+ */
+export type IconTheme = { name: string; folder: string; attr: string; download: string };
+
+export const ICON_THEMES: Record<Exclude<IconSetId, "imbatranimos">, IconTheme> = {
+  fluent: { name: "Fluent", folder: "Fluent", attr: "fluent-icon-theme", download: "4.3 MB" },
+  whitesur: { name: "WhiteSur", folder: "WhiteSur", attr: "whitesur-icon-theme", download: "4.9 MB" },
+};
+
+/**
  * One accent's colours in one mode. `strong` feeds `primary` (text, focus
  * rings, borders, primary actions) with `strongOn` on it; `soft` feeds
  * `primary-container` (selected and current things) with `softOn` on it.
@@ -107,13 +130,15 @@ export const DEFAULT_ACCENTS: Record<ThemeId, string> = { apricot: "apricot", cl
 
 /**
  * What is saved: the theme, the mode preference and the mode it last resolved
- * to, and the accent chosen in each theme. `mode` is what is painted.
+ * to, the accent chosen in each theme, and the icon set. `mode` is what is
+ * painted.
  */
 export type AppearanceState = {
   theme: ThemeId;
   mode: Mode;
   modePreference: ModePreference;
   accents: Record<ThemeId, string>;
+  icons: IconSetId;
 };
 
 /** What painting needs. */
@@ -127,6 +152,8 @@ type AppearanceStore = AppearanceState & {
   setModePreference: (p: ModePreference) => void;
   /** Sets the accent of the current theme. */
   setAccent: (id: string) => void;
+  /** Chooses the set the app icons are drawn from. */
+  setIcons: (id: IconSetId) => void;
 };
 
 function isThemeId(v: unknown): v is ThemeId {
@@ -139,6 +166,25 @@ function isMode(v: unknown): v is Mode {
 
 function isModePreference(v: unknown): v is ModePreference {
   return v === "light" || v === "dark" || v === "system";
+}
+
+function isIconSetId(v: unknown): v is IconSetId {
+  return ICON_SET_IDS.some((id) => id === v);
+}
+
+/**
+ * The theme folder the backend is asked for icons from, or null for our own
+ * pack, which asks for nothing. A theme follows the mode: its `-light` folder
+ * in light, its `-dark` folder in dark.
+ */
+export function iconThemeFolder(state: Pick<AppearanceState, "icons" | "mode">): string | null {
+  return state.icons === "imbatranimos" ? null : `${ICON_THEMES[state.icons].folder}-${state.mode}`;
+}
+
+/** Whether the backend's list of installed themes, each `id` a folder, holds both variants of a set. */
+export function hasIconTheme(set: Exclude<IconSetId, "imbatranimos">, themes: readonly { id: string }[]): boolean {
+  const { folder } = ICON_THEMES[set];
+  return ["light", "dark"].every((mode) => themes.some((t) => t.id === `${folder}-${mode}`));
 }
 
 const DARK_QUERY = "(prefers-color-scheme: dark)";
@@ -176,7 +222,8 @@ function isAccentOf(theme: ThemeId, id: unknown): id is string {
  * Before themes existed the blob was `{ theme: 'dark' | 'light', accent }`, its
  * `theme` meaning the mode. Such a machine moves to Apricot light once
  * (decisions-themes.md, 2026-11-02), keeping its old accent as Classic's.
- * Anything unreadable falls back to the defaults, per field.
+ * Anything unreadable falls back to the defaults, per field: an icon set this
+ * version doesn't know becomes our own.
  */
 export function readAppearance(saved: unknown): AppearanceState {
   const s = (saved ?? {}) as Record<string, unknown>;
@@ -189,6 +236,7 @@ export function readAppearance(saved: unknown): AppearanceState {
         ...DEFAULT_ACCENTS,
         classic: isAccentOf("classic", s.accent) ? s.accent : DEFAULT_ACCENTS.classic,
       },
+      icons: DEFAULT_ICON_SET,
     };
   }
   const accents = (s.accents ?? {}) as Record<string, unknown>;
@@ -202,6 +250,7 @@ export function readAppearance(saved: unknown): AppearanceState {
       apricot: isAccentOf("apricot", accents.apricot) ? accents.apricot : DEFAULT_ACCENTS.apricot,
       classic: isAccentOf("classic", accents.classic) ? accents.classic : DEFAULT_ACCENTS.classic,
     },
+    icons: isIconSetId(s.icons) ? s.icons : DEFAULT_ICON_SET,
   };
 }
 
@@ -223,10 +272,12 @@ export const useAppearanceStore = create<AppearanceStore>()(
       mode: DEFAULT_MODE,
       modePreference: DEFAULT_MODE_PREFERENCE,
       accents: DEFAULT_ACCENTS,
+      icons: DEFAULT_ICON_SET,
       setTheme: (theme) => set({ theme }),
       setMode: (mode) => set({ mode, modePreference: mode }),
       setModePreference: (modePreference) => set({ modePreference, mode: resolveMode(modePreference) }),
       setAccent: (id) => set((s) => (isAccentOf(s.theme, id) ? { accents: { ...s.accents, [s.theme]: id } } : s)),
+      setIcons: (icons) => set({ icons }),
     }),
     {
       name: "imbatranimos:appearance",
@@ -234,7 +285,13 @@ export const useAppearanceStore = create<AppearanceStore>()(
       version: 1,
       migrate: (saved) => readAppearance(saved),
       merge: (saved, current) => (saved === undefined ? current : { ...current, ...readAppearance(saved) }),
-      partialize: ({ theme, mode, modePreference, accents }) => ({ theme, mode, modePreference, accents }),
+      partialize: ({ theme, mode, modePreference, accents, icons }) => ({
+        theme,
+        mode,
+        modePreference,
+        accents,
+        icons,
+      }),
     },
   ),
 );

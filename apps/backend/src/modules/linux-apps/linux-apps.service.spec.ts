@@ -79,6 +79,18 @@ function machine() {
       system: "x86_64-linux",
       version: "159.0",
     },
+    "fluent-icon-theme": {
+      meta: { description: "Fluent icon theme for linux desktops", license: { free: true } },
+      pname: "fluent-icon-theme",
+      system: "x86_64-linux",
+      version: "2025-08-21",
+    },
+    "whitesur-icon-theme": {
+      meta: { description: "MacOS Big Sur style icon theme for linux desktops", license: { free: true } },
+      pname: "whitesur-icon-theme",
+      system: "x86_64-linux",
+      version: "2026-09-10",
+    },
   };
   writeFileSync(
     join(indexDir, "packages.json.br"),
@@ -395,6 +407,20 @@ describe("LinuxAppsService", () => {
     await apps.install("firefox", SESSION);
     expect((await settled()).state).toBe("done");
     expect(mockSpawn).toHaveBeenCalledTimes(1);
+  });
+
+  it("gives each icon theme a priority of its own, and an app none", async () => {
+    mockSpawn.mockImplementation(() => finishing(0));
+    for (const attr of ["fluent-icon-theme", "whitesur-icon-theme", "firefox"]) {
+      pathInfo(["/nix/store/" + "a".repeat(32) + "-wayland-1.25.0"]);
+      await apps.install(attr, SESSION);
+      expect((await settled()).state).toBe("done");
+    }
+    expect(mockSpawn.mock.calls.map((c) => c[1])).toEqual([
+      ["profile", "add", "--priority", "8", "nixpkgs#fluent-icon-theme"],
+      ["profile", "add", "--priority", "9", "nixpkgs#whitesur-icon-theme"],
+      ["profile", "add", "nixpkgs#firefox"],
+    ]);
   });
 
   it("runs one of two installs that start at the same moment and refuses the other", async () => {

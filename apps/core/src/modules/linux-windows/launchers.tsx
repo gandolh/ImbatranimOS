@@ -6,6 +6,7 @@ import { APP_REGISTRY } from "../../manifest";
 import type { AppConfig } from "../../contract";
 import { noteRegistryChanged } from "../../shared/registry/marketplace";
 import { notify } from "../../shared/store/notificationStore";
+import { hasIconTheme, iconThemeFolder, useAppearanceStore } from "../../shared/store/appearanceStore";
 import { LINUX_APP_PREFIX } from "./kind";
 
 /**
@@ -75,18 +76,22 @@ export function isLinuxLauncher(appId: string): boolean {
   return launcherIds.has(appId);
 }
 
-function iconUrl(id: string): string {
-  return apiUrl(`linux-apps/launchers/${encodeURIComponent(id)}/icon`).href;
+/** A launcher's icon: the chosen icon theme's when it has one for the app, else the app's own (the backend picks). */
+function iconUrl(id: string, theme: string | null): string {
+  const url = apiUrl(`linux-apps/launchers/${encodeURIComponent(id)}/icon`);
+  if (theme !== null) url.searchParams.set("theme", theme);
+  return url.href;
 }
 
 function toAppConfig(l: LinuxLauncher): AppConfig {
-  const url = iconUrl(l.id);
-  const Icon: AppConfig["icon"] = ({ size = 18, className }) =>
-    l.hasIcon ? (
-      <img src={url} width={size} height={size} alt="" className={className} draggable={false} />
+  const Icon: AppConfig["icon"] = ({ size = 18, className }) => {
+    const theme = useAppearanceStore(iconThemeFolder);
+    return l.hasIcon ? (
+      <img src={iconUrl(l.id, theme)} width={size} height={size} alt="" className={className} draggable={false} />
     ) : (
       <AppWindow size={size} className={className} />
     );
+  };
   return {
     id: LINUX_APP_PREFIX + l.id,
     name: l.name,
@@ -124,11 +129,39 @@ export function syncLinuxLaunchers(launchers: LinuxLauncher[]): void {
   noteRegistryChanged();
 }
 
-/** Read the launchers again: at sign-in, and after an install or removal. */
+/**
+ * A theme that was removed in Linux apps puts the icon choice back to our own. Only the backend's list says so:
+ * while it can't be read, the choice stays.
+ */
+async function dropRemovedIconTheme(): Promise<void> {
+  const { icons, setIcons } = useAppearanceStore.getState();
+  if (icons === "imbatranimos") return;
+  try {
+    const { data } = await api.get<{ id: string }[]>("/linux-apps/icon-themes");
+    if (Array.isArray(data) && !hasIconTheme(icons, data)) setIcons("imbatranimos");
+  } catch {
+    // Not reachable now: the choice stays, and each icon shows our drawing while its file doesn't load.
+  }
+}
+
+let watchingIconTheme = false;
+
+/**
+ * Read the launchers again: at sign-in, after an install or removal, and when the icon theme or its variant changes
+ * (an entry with no icon of its own may have one in the theme). The first read starts that watch.
+ */
 export async function reloadLinuxLaunchers(): Promise<void> {
+  if (!watchingIconTheme) {
+    watchingIconTheme = true;
+    useAppearanceStore.subscribe((state, before) => {
+      if (iconThemeFolder(state) !== iconThemeFolder(before)) void reloadLinuxLaunchers();
+    });
+  }
+  await dropRemovedIconTheme();
+  const theme = iconThemeFolder(useAppearanceStore.getState());
   try {
     const { data } = await api.get<LinuxLauncher[]>("/linux-apps/launchers", {
-      params: { languages: languages() },
+      params: theme === null ? { languages: languages() } : { languages: languages(), theme },
     });
     syncLinuxLaunchers(Array.isArray(data) ? data : []);
   } catch {

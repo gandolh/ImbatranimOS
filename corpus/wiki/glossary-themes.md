@@ -1,6 +1,6 @@
 ---
-summary: Vocabulary for the desktop's themes (2026-11-02) — theme, mode, Apricot and Classic, and the synonyms they displace (look, skin, dark theme, the old look). The rest of the vocabulary is in glossary.md.
-updated: 2026-11-02
+summary: Vocabulary for the desktop's themes (2026-11-02) — theme, mode, Apricot and Classic, and the synonyms they displace (look, skin, dark theme, the old look), with icon set and icon theme since 2026-12-24. The rest of the vocabulary is in glossary.md.
+updated: 2026-12-24
 ---
 
 # Glossary: themes
@@ -30,3 +30,13 @@ _Avoid_: the warm look, the new look, the pastel theme.
 The theme that keeps the desktop as it was before 2026-11-02: black and white
 with crimson, square corners, Space Grotesk.
 _Avoid_: the old look, the black-and-white theme, the default theme.
+
+**Icon set**:
+What the app icons are drawn from, chosen in Settings → Appearance → Icons: our own (ImbatranimOS, the default) or an
+icon theme. It is independent of the theme and follows the mode.
+_Avoid_: icon pack (that is our own drawings only), icon style.
+
+**Icon theme**:
+A Linux icon theme, a folder with an `index.theme` that a package installs: Fluent and WhiteSur are offered. Always
+said with "icon" in front; it is not a theme.
+_Avoid_: theme (alone), community theme, skin.

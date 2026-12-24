@@ -75,6 +75,7 @@ describe("the appearance store", () => {
           mode: "light",
           modePreference: "light",
           accents: { apricot: "apricot", classic: "cobalt" },
+          icons: "imbatranimos",
         },
         version: 1,
       },
@@ -169,6 +170,46 @@ function mockDevice(dark: boolean) {
     },
   };
 }
+
+describe("the icon set", () => {
+  it("is our own when nothing is saved, and asks no theme folder", async () => {
+    const { useAppearanceStore, iconThemeFolder } = await load();
+
+    expect(useAppearanceStore.getState().icons).toBe("imbatranimos");
+    expect(iconThemeFolder(useAppearanceStore.getState())).toBeNull();
+  });
+
+  it("turns a saved choice this version doesn't know into our own, and keeps the rest", async () => {
+    const state = { theme: "classic", mode: "dark", accents: { apricot: "sky", classic: "signal" }, icons: "papirus" };
+    localStorage.setItem(APPEARANCE, JSON.stringify({ state, version: 1 }));
+    const { useAppearanceStore } = await load();
+
+    const { theme, mode, icons } = useAppearanceStore.getState();
+    expect({ theme, mode, icons }).toEqual({ theme: "classic", mode: "dark", icons: "imbatranimos" });
+  });
+
+  it("keeps a saved theme, and names its folder for the mode that is painted", async () => {
+    const state = { theme: "apricot", mode: "dark", accents: { apricot: "sky", classic: "signal" }, icons: "whitesur" };
+    localStorage.setItem(APPEARANCE, JSON.stringify({ state, version: 1 }));
+    const { useAppearanceStore, iconThemeFolder } = await load();
+
+    expect(useAppearanceStore.getState().icons).toBe("whitesur");
+    expect(iconThemeFolder(useAppearanceStore.getState())).toBe("WhiteSur-dark");
+    useAppearanceStore.getState().setMode("light");
+    expect(iconThemeFolder(useAppearanceStore.getState())).toBe("WhiteSur-light");
+  });
+
+  it("saves the choice beside the theme and the mode", async () => {
+    const { useAppearanceStore, setItem, iconThemeFolder } = await load();
+
+    useAppearanceStore.getState().setIcons("fluent");
+
+    expect(iconThemeFolder(useAppearanceStore.getState())).toBe("Fluent-light");
+    expect(written(setItem, APPEARANCE).at(-1)).toMatchObject({
+      state: { theme: "apricot", mode: "light", icons: "fluent" },
+    });
+  });
+});
 
 describe("the System mode", () => {
   afterEach(() => {

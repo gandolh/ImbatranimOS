@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { useWindowStore, topVisibleWindowId, type WindowInstance } from "../../store/windowStore";
 import { useAuthStore } from "../../../modules/auth/store/authStore";
+import { useLinuxWindowsStore } from "../../../modules/linux-windows/linuxWindowsStore";
 import { Window } from "./Window";
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -149,5 +150,71 @@ describe("a title-band button on a touch-only screen", () => {
     expect(close.className).toContain("touch:h-[44px]");
     expect(close.className).toContain("touch:w-[44px]");
     expect(close.parentElement!.parentElement!.className).toContain("touch:h-[48px]");
+  });
+});
+
+describe("a window dragged by its title bar", () => {
+  const pointer = (type: string, x: number, y: number) =>
+    new MouseEvent(type, { bubbles: true, button: 0, clientX: x, clientY: y });
+  const dragged = () => useLinuxWindowsStore.getState().dragged;
+  const place = () => useWindowStore.getState().windows[0]!.position;
+
+  function renderDraggable() {
+    useWindowStore.setState({
+      windows: [win("a", 1, { position: { x: 40, y: 40 } })],
+      nextZIndex: 2,
+      activeWorkspace: 1,
+    });
+    act(() => {
+      root.render(
+        <Window windowId="a" minSize={{ width: 100, height: 100 }} isFocused={false}>
+          <p>content</p>
+        </Window>,
+      );
+    });
+    return container.querySelector<HTMLButtonElement>('button[title="Close"]')!.parentElement!.parentElement!;
+  }
+
+  it("says so from the first move past the threshold to the drop, while the store still has its old place", () => {
+    const band = renderDraggable();
+    act(() => {
+      band.dispatchEvent(pointer("pointerdown", 100, 50));
+    });
+    act(() => {
+      window.dispatchEvent(pointer("pointermove", 102, 50));
+    });
+    expect(dragged()).toEqual([]);
+
+    act(() => {
+      window.dispatchEvent(pointer("pointermove", 300, 90));
+    });
+    expect(dragged()).toEqual(["a"]);
+    expect(place()).toEqual({ x: 40, y: 40 });
+
+    let placeWhenOver: { x: number; y: number } | null = null;
+    const off = useLinuxWindowsStore.subscribe((s, prev) => {
+      if (prev.dragged.length > 0 && s.dragged.length === 0) placeWhenOver = place();
+    });
+    act(() => {
+      window.dispatchEvent(pointer("pointerup", 300, 90));
+    });
+    off();
+    expect(dragged()).toEqual([]);
+    expect(placeWhenOver).toEqual({ x: 240, y: 80 });
+  });
+
+  it("stops saying so when the window goes away in the middle of a drag", () => {
+    const band = renderDraggable();
+    act(() => {
+      band.dispatchEvent(pointer("pointerdown", 100, 50));
+    });
+    act(() => {
+      window.dispatchEvent(pointer("pointermove", 300, 90));
+    });
+    expect(dragged()).toEqual(["a"]);
+    act(() => {
+      root.render(<p>gone</p>);
+    });
+    expect(dragged()).toEqual([]);
   });
 });

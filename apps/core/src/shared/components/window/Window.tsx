@@ -15,6 +15,7 @@ import {
 } from "../../store/windowStore";
 import { SnapOverlay } from "./SnapOverlay";
 import { forgetWindowFocus, rememberWindowFocus } from "./focusIntoWindow";
+import { useLinuxWindowsStore } from "../../../modules/linux-windows/linuxWindowsStore";
 
 type ResizeDirection = "n" | "s" | "e" | "w" | "ne" | "nw" | "se" | "sw";
 
@@ -205,6 +206,7 @@ export const Window = React.memo(function Window({
           const now = useWindowStore.getState().windows.find((w) => w.id === id);
           if (!now) return;
           origin = { ...now.position };
+          useLinuxWindowsStore.getState().setDragged(id, true);
           focusWindow(id);
           if (now.snapState) {
             unsnap(id);
@@ -237,6 +239,7 @@ export const Window = React.memo(function Window({
           settling.current = false;
           if (frameRef.current) frameRef.current.style.translate = "";
         }
+        useLinuxWindowsStore.getState().setDragged(id, false);
       };
       const stop = () => {
         window.removeEventListener("pointermove", move);
@@ -244,8 +247,12 @@ export const Window = React.memo(function Window({
         window.removeEventListener("pointercancel", end);
         dragCleanup.current = null;
       };
+      const abandon = () => {
+        stop();
+        useLinuxWindowsStore.getState().setDragged(id, false);
+      };
       dragCleanup.current?.();
-      dragCleanup.current = stop;
+      dragCleanup.current = abandon;
       window.addEventListener("pointermove", move);
       window.addEventListener("pointerup", end);
       window.addEventListener("pointercancel", end);

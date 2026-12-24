@@ -7271,7 +7271,7 @@ Read from the code, not reproduced. Nothing is decided or filed yet. [research-h
 
 Filed from [the Hyprland research](wiki/research-hyprland.md), at the owner's word. Nothing is built.
 
-- [Brief 208](briefs/todo/208-a-covered-linux-window-goes-quiet.md), A covered Linux window goes quiet: no pictures are
+- [Brief 208](briefs/done/208-a-covered-linux-window-goes-quiet.md), A covered Linux window goes quiet: no pictures are
   sent for a window nobody can see, which on a phone is every window but the front one.
 - [Brief 209](briefs/todo/209-a-linux-app-that-hangs-can-be-closed.md), A Linux app that hangs can be closed: × on an app
   that doesn't answer for 5 s brings a question with Force quit.
@@ -7757,3 +7757,16 @@ In the vendored smithay it belongs to the OpenGL renderer, which the host leaves
 packages and nothing else moved. The binary has the same size, and one Wayland app and one X11 app drew with it. The
 folder's [README](../apps/wayland-host/vendor/README.md) names both changes and what to look at before it goes. Ready
 for deploy. [Brief 241](briefs/done/241-the-wayland-host-builds-without-cgmath.md).
+
+## [2026-12-24] done | Brief 208: a covered Linux window goes quiet
+
+The tab now hides a Linux window from the host when nothing of it can be seen behind other windows, 500 ms after it
+was covered, and shows it in the same update that uncovers it (1.746.0). The rule is a pure function, `covered.ts`.
+With mpv playing a generated picture in the dev container, the host sent 0 frames for the covered window where it
+sent about 460 in 20 s before, and its CPU fell from about 31% of a core to 4%, the same as with mpv minimised. The
+idle cover comes no sooner: the tab remembers whether a window sent a frame in the 3 s before it was covered, and the
+idle check shows such a window for 4 s to see whether it still draws. Two things the brief's plan missed came out in
+the walk and are in the code: a terminal's first rows are too small to count as drawing, and a resting terminal
+redraws its cursor when it loses the focus. One limit stays, a covered window that starts drawing by itself later:
+[status-linux-apps-layer.md](wiki/status-linux-apps-layer.md). Ready for deploy.
+[Brief 208](briefs/done/208-a-covered-linux-window-goes-quiet.md).

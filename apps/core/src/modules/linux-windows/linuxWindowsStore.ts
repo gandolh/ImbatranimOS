@@ -77,6 +77,12 @@ type LinuxWindowsState = {
   popups: Record<number, LinuxPopup>;
   /** The text field with text-input focus, enabled or just left; null when none was. */
   textInput: LinuxTextInput | null;
+  /**
+   * The OS windows being dragged by their title bar, ours or a Linux one. The
+   * frame follows the pointer and the window manager learns the place at the
+   * drop, so until then such a window covers nothing.
+   */
+  dragged: readonly string[];
   add: (t: LinuxToplevel) => void;
   update: (windowId: string, patch: Partial<LinuxToplevel>) => void;
   remove: (windowId: string) => void;
@@ -86,6 +92,7 @@ type LinuxWindowsState = {
   setPopup: (p: LinuxPopup) => void;
   removePopup: (popup: number) => void;
   setTextInput: (t: LinuxTextInput | null) => void;
+  setDragged: (windowId: string, dragged: boolean) => void;
 };
 
 let requestSeq = 0;
@@ -96,6 +103,7 @@ export const useLinuxWindowsStore = create<LinuxWindowsState>()((set) => ({
   request: null,
   popups: {},
   textInput: null,
+  dragged: [],
   add: (t) => set((s) => ({ byWindow: { ...s.byWindow, [t.windowId]: t } })),
   update: (windowId, patch) =>
     set((s) => {
@@ -121,6 +129,11 @@ export const useLinuxWindowsStore = create<LinuxWindowsState>()((set) => ({
       return { popups: next };
     }),
   setTextInput: (textInput) => set({ textInput }),
+  setDragged: (windowId, dragged) =>
+    set((s) => {
+      if (s.dragged.includes(windowId) === dragged) return s;
+      return { dragged: dragged ? [...s.dragged, windowId] : s.dragged.filter((id) => id !== windowId) };
+    }),
 }));
 
 export function windowForToplevel(toplevel: number): LinuxToplevel | undefined {
@@ -152,13 +165,32 @@ export function dropAllCanvases(): void {
 const DRAWING_AREA = 64 * 64;
 let lastDrawnAt = -Infinity;
 
-export function noteLinuxFrame(area: number): void {
-  if (area >= DRAWING_AREA) lastDrawnAt = performance.now();
+/** Whether the frame is big enough to count as the window drawing. */
+export function noteLinuxFrame(area: number): boolean {
+  if (area < DRAWING_AREA) return false;
+  lastDrawnAt = performance.now();
+  return true;
 }
 
-/** A Linux window drew within `ms`: it holds the idle cover off, as a playing video does. */
+let coveredDrawing: (() => boolean) | null = null;
+
+/**
+ * The connection answers for the windows it keeps quiet because nothing of
+ * them can be seen: they send no frames, so `lastDrawnAt` knows nothing of
+ * them. Asking makes it look at them (connection.ts).
+ */
+export function setCoveredDrawing(ask: (() => boolean) | null): void {
+  coveredDrawing = ask;
+}
+
+/**
+ * A Linux window drew within `ms`: it holds the idle cover off, as a playing
+ * video does. So does a covered window that was drawing when it went quiet.
+ * Only the idle check calls this: the call shows such windows for a moment.
+ */
 export function linuxWindowsDrawing(ms = 3000): boolean {
-  return performance.now() - lastDrawnAt < ms;
+  const covered = coveredDrawing?.() ?? false;
+  return covered || performance.now() - lastDrawnAt < ms;
 }
 
 let sender: ((message: object) => void) | null = null;

@@ -69,7 +69,7 @@ restarted at 01 on 2026-11-02 (see [log.md](../log.md), "Briefs reset").
 01-06, the Linux apps layer, are done and merged into `main` on 2026-11-03
 (PR 1, `0cba6ab`): Nix in the image with Firefox, the Wayland host, input,
 popups, the Linux apps pane, lifecycle and sleep. What each proved, with
-sizes, and 89 (2026-11-17, fixed 2026-11-19, video as VP8, ready for deploy): [status-linux-apps-layer.md](status-linux-apps-layer.md). Whether a graphics chip should encode that video is brief 204, open until the owner runs its trial (built 2026-12-23): [research-video-encoding-on-the-graphics-chip.md](research-video-encoding-on-the-graphics-chip.md).
+sizes, and 89 (2026-11-17, fixed 2026-11-19, video as VP8, ready for deploy): [status-linux-apps-layer.md](status-linux-apps-layer.md). Since 2026-12-24 a Linux window that nothing can be seen of goes quiet, and the idle cover comes no sooner for it (brief 208, ready for deploy). Whether a graphics chip should encode that video is brief 204, open until the owner runs its trial (built 2026-12-23): [research-video-encoding-on-the-graphics-chip.md](research-video-encoding-on-the-graphics-chip.md).
 
 45-47 (2026-11-06, one wave on `main`): 45 (`30a16e7`, 1.175.0, ready for
 test) the phone's keyboard types into a Linux app, the host speaking

@@ -1,6 +1,6 @@
 ---
-summary: The first Linux apps layer (briefs 01-06) as built, 2026-11-03 - Nix in the image with Firefox, the Wayland host, input and title bars, popups, the Linux apps pane, lifecycle and sleep - moved unchanged out of status.md to keep it under its line cap. Branch, sizes and what each brief proved. Later: 89 (2026-11-17, fixed 2026-11-19), a playing video as VP8, JPEG when the tab can't decode it. On 2026-12-14 (brief 170) the pin moved to NixOS 26.11; since 2026-12-16 (brief 173) Updates offers Rebuild when a newer image pin left the apps on an older build.
-updated: 2026-12-23
+summary: The first Linux apps layer (briefs 01-06) as built, 2026-11-03 - Nix in the image with Firefox, the Wayland host, input and title bars, popups, the Linux apps pane, lifecycle and sleep - moved unchanged out of status.md to keep it under its line cap. Branch, sizes and what each brief proved. Later: 89 (2026-11-17, fixed 2026-11-19), a playing video as VP8, JPEG when the tab can't decode it. On 2026-12-14 (brief 170) the pin moved to NixOS 26.11; since 2026-12-16 (brief 173) Updates offers Rebuild when a newer image pin left the apps on an older build. Since 2026-12-24 (brief 208) a Linux window that nothing can be seen of goes quiet too, and the idle cover comes no sooner for it.
+updated: 2026-12-24
 ---
 
 > Moved here unchanged from [status.md](status.md) on 2026-11-06.
@@ -60,6 +60,40 @@ Since brief 116 (2026-11-23), Settings → Linux apps → "Show stream stats" dr
 encoding and the last second's fps, kB/s, shares and decode time over every Linux window.
 Since 2026-12-23 one command measures where a frame's time goes, stage by stage, for five workloads on one CPU and on two
 ([research-rendering-measured.md](research-rendering-measured.md), brief 201's first half). The runs wait for a quiet hour.
+
+## Later: a covered window goes quiet (2026-12-24)
+
+Since [brief 208](../briefs/done/208-a-covered-linux-window-goes-quiet.md) the tab also hides a Linux window from the
+host when nothing of it can be seen, with the `toplevel_visible` message it already had. The rule is in
+`apps/core/src/modules/linux-windows/covered.ts`: a window's box, less every visible window above it on this workspace,
+leaves nothing. Two snapped halves cover together; a floating window covers its box less 12 px on each side, for its
+round corners; a window with a menu open is never covered; a window dragged by its title bar covers nothing until the
+drop, because the store learns its place only then.
+
+- **Hide late, show at once.** The host is told 500 ms after a window is covered, and in the same update that uncovers
+  it. A minimised window and one on another workspace are told at once, as before. A new socket starts from "shown".
+- **The idle cover comes no sooner.** The cover freezes the session's apps, and a covered window sends no frames, so
+  the tab remembers whether the window sent any frame in the 3 s before it was covered. When the idle check asks, such a
+  window answers "drawing" and is shown for 4 s: the first second is the host's resend and the app catching up, and a
+  frame of 64 by 64 pixels or more in the next three says it still draws. Any frame is remembered, whatever its size,
+  because a terminal's first rows are smaller than that and fill the window once it scrolls; the look keeps the idle
+  check's own size, or a blinking cursor would hold the cover off for good. What a window sends in the half second
+  after it was covered doesn't count: a resting terminal redraws its cursor for the focus it lost. A window that comes
+  back covered from
+  another workspace is looked at the same way. So a covered window that stopped drawing costs one idle period more
+  than a visible one, never one less.
+- **Measured** in the dev container with mpv playing a generated 960x540 picture at 30 frames a second, three runs of
+  20 s for each state: visible 458 to 463 frames and 30.5 to 31.0% of a core in the host, covered 0 frames and 3.9 to
+  4.0%, minimised 0 frames and 3.9 to 4.0%. An earlier pass of the same walk had the visible window at 547 to 553
+  frames and 14.7 to 15.0%, with the other two states unchanged; what puts a session in one or the other was not
+  looked for. Uncovering painted the first new frame 30 to 81 ms after the store changed, also while the cover was
+  dragged and not dropped. With the idle cover at 5 minutes, a covered terminal that prints a line every second held it
+  off through two checks as before, one at rest was covered at the first check as before, and one that stopped
+  printing was covered at the second check, where it was the first before.
+- **The limit.** A window that sent nothing in the 3 s before it was covered and starts drawing by itself later (a
+  build after a long `sleep`, a build that was between two lines) is not seen: it holds the cover off today and no
+  longer does while it stays covered. The idle check asks once an idle period and cannot wait for a look; closing this
+  needs a check that can ask again a few seconds later (`idleLock.ts`).
 
 ## Later: NixOS 26.11 (2026-12-14)
 

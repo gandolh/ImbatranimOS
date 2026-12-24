@@ -17,11 +17,13 @@ import { cursorCss, type LinuxCursorImage } from "./cursor";
 import { linuxSound } from "./sound";
 import { soundGain, useSoundStore } from "../../shared/store/soundStore";
 import { LinuxNotifications, notifyAppStopped } from "./linuxNotifications";
+import { coveredWindows } from "./covered";
 import {
   canvasFor,
   dropAllCanvases,
   dropCanvas,
   noteLinuxFrame,
+  setCoveredDrawing,
   setLinuxSender,
   useLinuxWindowsStore,
   windowForToplevel,
@@ -37,6 +39,29 @@ const CLOSE_UNAVAILABLE = 4503;
 const RETRY_MAX_MS = 30_000;
 const UNAVAILABLE_RETRY_MS = 5 * 60_000;
 const VIEWPORT_DEBOUNCE_MS = 250;
+/** A window that came to lie wholly behind others is hidden from the host this long after. */
+const COVER_HIDE_MS = 500;
+/** How lately a window must have sent a frame to count as drawing: the idle check's own three seconds. */
+const DRAWING_MS = 3000;
+/** The start of a look: the host sends the window whole and the app draws what it held back. Neither is drawing. */
+const LOOK_SETTLE_MS = 1000;
+/** A look at a covered window: its first second, then the three seconds in which a frame counts as drawing. */
+const LOOK_MS = LOOK_SETTLE_MS + DRAWING_MS;
+/**
+ * The largest corner radius a theme gives a floating window (`--k-radius-window`).
+ * A theme with square corners covers a little more than this says, which only
+ * keeps a window drawing that needn't.
+ */
+const WINDOW_CORNER_PX = 12;
+
+/**
+ * A look in progress: when it began, whether the window drew in it, and the
+ * timer that ends it. `any` counts a frame of any size as drawing, where only
+ * one big enough for the idle check counts otherwise.
+ */
+type Look = { from: number; any: boolean; drew: boolean; timer: ReturnType<typeof setTimeout> };
+/** A toplevel kept quiet because it is covered: whether it was drawing when last seen. */
+type Quiet = { drawing: boolean; look: Look | null };
 
 type ToplevelMessage = {
   type: "toplevel_created" | "toplevel_updated";
@@ -139,7 +164,7 @@ function shape(m: ToplevelMessage): Omit<LinuxToplevel, "windowId" | "toplevel">
  * When it drops, the windows go; the backend keeps the session and its apps
  * for a while, so the reconnect (or a reload, which keeps the session id)
  * gets them back. It also says when the cover screen is up (the apps freeze),
- * when the tab is hidden, and which windows are minimized (they go quiet).
+ * when the tab is hidden, and which windows nobody can see (they go quiet).
  */
 export class LinuxWindowsConnection {
   private ws: WebSocket | null = null;
@@ -165,6 +190,13 @@ export class LinuxWindowsConnection {
   private focused: number | null = null;
   /** Whether each toplevel's OS window shows, as the host was last told. */
   private shown = new Map<number, boolean>();
+  /** Covered toplevels the host still draws: each is hidden when its timer runs out. */
+  private hiding = new Map<number, ReturnType<typeof setTimeout>>();
+  /** Covered toplevels the host was told to hide, with what is remembered for the idle check. */
+  private quiet = new Map<number, Quiet>();
+  /** When each toplevel last sent a frame, of any size. */
+  private frameAt = new Map<number, number>();
+  private unsubscribeLinux: (() => void) | null = null;
   private unsubscribeAuth: (() => void) | null = null;
   private unsubscribeLayout: (() => void) | null = null;
   private unsubscribeSound: (() => void) | null = null;
@@ -239,6 +271,10 @@ export class LinuxWindowsConnection {
       this.syncFocus();
       this.syncShown();
     });
+    this.unsubscribeLinux = useLinuxWindowsStore.subscribe((s, prev) => {
+      if (s.popups !== prev.popups || s.dragged !== prev.dragged) this.syncShown();
+    });
+    setCoveredDrawing(() => this.askCovered());
     this.unsubscribeAuth = useAuthStore.subscribe((s, prev) => {
       if (s.locked !== prev.locked) this.send({ type: "cover", covered: s.locked });
     });
@@ -268,6 +304,9 @@ export class LinuxWindowsConnection {
     this.unsubscribeSound = null;
     this.unsubscribeWindows?.();
     this.unsubscribeWindows = null;
+    this.unsubscribeLinux?.();
+    this.unsubscribeLinux = null;
+    setCoveredDrawing(null);
     setLinuxSender(null);
     this.notifications?.dispose();
     this.notifications = null;
@@ -298,7 +337,7 @@ export class LinuxWindowsConnection {
     ws.onopen = () => {
       this.retries = 0;
       this.focused = null;
-      this.shown.clear();
+      this.startFromShown();
       this.send({ type: "cover", covered: useAuthStore.getState().locked });
       this.onVisibility();
       this.sendLayout();
@@ -359,21 +398,151 @@ export class LinuxWindowsConnection {
     if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify(message));
   }
 
-  /** Tell the host which toplevels' OS windows are minimized or on another workspace. */
+  /**
+   * Tell the host which toplevels nobody can see, so that it stops drawing and
+   * sending them: minimized, on another workspace, or wholly behind other
+   * windows (covered.ts). The first two are told at once, as is every window
+   * that can be seen again. A covered window is told after COVER_HIDE_MS: a
+   * window opens over it with a fade, and one in passing should cost nothing.
+   */
   private syncShown(): void {
     const { windows, activeWorkspace } = useWindowStore.getState();
-    for (const t of Object.values(useLinuxWindowsStore.getState().byWindow)) {
+    const { byWindow, popups, dragged } = useLinuxWindowsStore.getState();
+    const toplevels = Object.values(byWindow);
+    if (toplevels.length === 0) return;
+    const withPopup = new Set(Object.values(popups).map((p) => p.parent));
+    const covered = coveredWindows(
+      windows.map((w) => {
+        const linux = byWindow[w.id];
+        return {
+          id: w.id,
+          x: w.position.x,
+          y: w.position.y,
+          width: w.size.width,
+          height: w.size.height,
+          zIndex: w.zIndex,
+          workspace: w.workspaceId,
+          minimised: !w.isVisible,
+          floating: !w.isMaximized && !w.snapState,
+          dragged: dragged.includes(w.id),
+          popup: linux !== undefined && withPopup.has(linux.toplevel),
+        };
+      }),
+      activeWorkspace,
+      WINDOW_CORNER_PX,
+    );
+    for (const t of toplevels) {
       const win = windows.find((w) => w.id === t.windowId);
       if (!win) continue;
-      const shown = win.isVisible && win.workspaceId === activeWorkspace;
-      if (this.shown.get(t.toplevel) === shown) continue;
-      if (!this.shown.has(t.toplevel) && shown) {
-        this.shown.set(t.toplevel, shown);
+      if (covered.has(win.id)) {
+        this.cover(t.toplevel);
         continue;
       }
-      this.shown.set(t.toplevel, shown);
-      this.send({ type: "toplevel_visible", toplevel: t.toplevel, visible: shown });
+      this.uncover(t.toplevel);
+      this.tell(t.toplevel, win.isVisible && win.workspaceId === activeWorkspace);
     }
+  }
+
+  /** The host shows every window until told otherwise, so a first "shown" needs no message. */
+  private tell(toplevel: number, shown: boolean): void {
+    if (this.shown.get(toplevel) === shown) return;
+    const first = !this.shown.has(toplevel);
+    this.shown.set(toplevel, shown);
+    if (first && shown) return;
+    this.send({ type: "toplevel_visible", toplevel, visible: shown });
+  }
+
+  /**
+   * A toplevel is covered. One the host draws is hidden in COVER_HIDE_MS, and
+   * remembered as drawing if it sent any frame in the three seconds before it
+   * was covered: a terminal's first rows are too small for the idle check and
+   * fill the window once it scrolls, so the size is judged by the look the
+   * check starts, not here. What it sends after it was covered doesn't count:
+   * an app redraws its cursor for the focus it just lost. One the host had
+   * hidden already (it was minimized or on another workspace, and comes back
+   * behind other windows) is looked at instead: nobody knows whether it draws.
+   */
+  private cover(toplevel: number): void {
+    if (this.quiet.has(toplevel) || this.hiding.has(toplevel)) return;
+    if (this.shown.get(toplevel) === false) {
+      const q: Quiet = { drawing: true, look: null };
+      this.quiet.set(toplevel, q);
+      this.look(toplevel, q, true);
+      return;
+    }
+    const frameAt = this.frameAt.get(toplevel);
+    const drawing = frameAt !== undefined && performance.now() - frameAt < DRAWING_MS;
+    this.hiding.set(
+      toplevel,
+      setTimeout(() => {
+        this.hiding.delete(toplevel);
+        this.quiet.set(toplevel, { drawing, look: null });
+        this.tell(toplevel, false);
+      }, COVER_HIDE_MS),
+    );
+  }
+
+  /** A toplevel is no longer covered: what was pending or remembered for it goes. */
+  private uncover(toplevel: number): void {
+    const timer = this.hiding.get(toplevel);
+    if (timer !== undefined) clearTimeout(timer);
+    this.hiding.delete(toplevel);
+    const look = this.quiet.get(toplevel)?.look;
+    if (look) clearTimeout(look.timer);
+    this.quiet.delete(toplevel);
+  }
+
+  /**
+   * Show a quiet toplevel for LOOK_MS and remember whether it drew. The host
+   * sends it whole first and the app then draws what it held back, so only a
+   * frame after LOOK_SETTLE_MS says that it is drawing now. The idle check's
+   * look counts the frames the check itself would count, or a blinking cursor
+   * would hold the cover off for good; a look at a window that came back
+   * covered counts any frame, as hiding does.
+   */
+  private look(toplevel: number, q: Quiet, any: boolean): void {
+    this.tell(toplevel, true);
+    const timer = setTimeout(() => {
+      q.drawing = q.look?.drew === true;
+      q.look = null;
+      this.tell(toplevel, false);
+    }, LOOK_MS);
+    q.look = { from: performance.now(), any, drew: false, timer };
+  }
+
+  /**
+   * The idle check asks whether a covered window draws. The cover screen
+   * freezes the session's apps, so it must come no sooner than if the window
+   * could be seen: one that was drawing when it went quiet answers yes, and is
+   * looked at so that the next check, a whole idle period later, has a fresh
+   * answer.
+   */
+  private askCovered(): boolean {
+    let drawing = false;
+    for (const [toplevel, q] of this.quiet) {
+      if (!q.drawing) continue;
+      drawing = true;
+      if (!q.look) this.look(toplevel, q, false);
+    }
+    return drawing;
+  }
+
+  /** A toplevel sent a frame; `counts` says it is big enough for the idle check. */
+  private noteFrame(toplevel: number, counts: boolean): void {
+    const now = performance.now();
+    this.frameAt.set(toplevel, now);
+    const look = this.quiet.get(toplevel)?.look;
+    if (look && (counts || look.any) && now - look.from >= LOOK_SETTLE_MS) look.drew = true;
+  }
+
+  /** A new socket: the host shows every window again and has no toplevel hidden. */
+  private startFromShown(): void {
+    this.shown.clear();
+    for (const timer of this.hiding.values()) clearTimeout(timer);
+    this.hiding.clear();
+    for (const q of this.quiet.values()) if (q.look) clearTimeout(q.look.timer);
+    this.quiet.clear();
+    this.frameAt.clear();
   }
 
   /** Tell the host which Linux window, if any, the window manager focused. */
@@ -391,10 +560,11 @@ export class LinuxWindowsConnection {
       if (linuxSound.receive(data)) return;
       const frame = parseFrame(data);
       if (!frame) return;
-      noteLinuxFrame(frame.rects.reduce((sum, r) => sum + r.w * r.h, 0));
+      const counts = noteLinuxFrame(frame.rects.reduce((sum, r) => sum + r.w * r.h, 0));
       const popup = useLinuxWindowsStore.getState().popups[frame.toplevel];
       const toplevel = popup ? undefined : windowForToplevel(frame.toplevel);
       if (!popup && !toplevel) return;
+      if (toplevel) this.noteFrame(frame.toplevel, counts);
       const scale = (popup ?? toplevel)?.scale ?? 1;
       const canvas = canvasFor(frame.toplevel);
       const prev = this.painting.get(frame.toplevel) ?? Promise.resolve();
@@ -504,6 +674,8 @@ export class LinuxWindowsConnection {
     const t = windowForToplevel(toplevel);
     if (!t) return;
     useLinuxWindowsStore.getState().remove(t.windowId);
+    this.uncover(toplevel);
+    this.frameAt.delete(toplevel);
     this.painting.delete(toplevel);
     this.videos.drop(toplevel);
     streamStats.drop(toplevel);
@@ -579,7 +751,7 @@ export class LinuxWindowsConnection {
     this.painting.clear();
     this.videos.dropAll();
     this.focused = null;
-    this.shown.clear();
+    this.startFromShown();
     dropAllCanvases();
     const windows = useWindowStore.getState();
     for (const t of all) {

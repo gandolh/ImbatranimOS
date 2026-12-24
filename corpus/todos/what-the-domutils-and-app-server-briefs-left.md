@@ -7,6 +7,9 @@ tags: [dependencies, docs, marketplace]
 
 # What the domutils and app-server briefs left
 
+Promoted on 2026-12-24 to [brief 259](../briefs/todo/259-the-script-tests-run-in-the-gate.md) and [brief
+263](../briefs/todo/263-two-apps-that-start-together-get-two-ports.md). What is still open is marked below.
+
 Left by [brief 238](../briefs/done/238-the-docs-build-takes-domutils-through-a-layer-of-our-own.md) and
 [brief 183](../briefs/done/183-two-windows-share-one-app-server.md). Two more things from the same hand-back
 became briefs of their own: [240](../briefs/done/240-the-backend-reference-shows-repository-paths.md) and

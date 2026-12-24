@@ -1,11 +1,16 @@
 ---
 title: Four loose ends of a restore
 created: 2026-12-22
-status: open
+status: promoted
 tags: [backup, backend]
 ---
 
 # Four loose ends of a restore
+
+Promoted on 2026-12-24 to [brief 272](../briefs/todo/272-a-failed-unpacking-says-why-and-not-its-command.md), [brief
+273](../briefs/todo/273-a-backup-with-long-file-names-can-be-read.md), [brief
+276](../briefs/todo/276-a-restore-goes-on-when-its-request-is-cut.md) and [brief
+277](../briefs/blocked/277-a-failed-restore-keeps-the-uploaded-backup.md) (waits for its drawing).
 
 Seen while building [brief 194](../briefs/done/194-a-backup-of-an-ordinary-home-restores.md), outside its decisions. All
 four are in `apps/backend/src/modules/backup/`. They were read in the code or worked out, not seen in a run.

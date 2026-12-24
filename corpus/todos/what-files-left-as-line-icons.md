@@ -7,6 +7,9 @@ tags: [icons, file-manager, desktop]
 
 # What Files left as line icons
 
+Promoted on 2026-12-24 to [brief 281](../briefs/blocked/281-files-tree-dialogs-and-trash-follow-the-icon-set.md)
+(waits for its drawing). What is still open is marked below.
+
 From [brief 193](../briefs/done/193-files-takes-its-icons-from-the-theme.md), built 2026-12-24. Each is a small call or a
 small change; none blocks the icon themes.
 

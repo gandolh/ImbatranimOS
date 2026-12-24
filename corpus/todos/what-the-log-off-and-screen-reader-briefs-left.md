@@ -4,16 +4,19 @@ created: 2026-12-24
 status: open
 ---
 
+Promoted on 2026-12-24 to [brief 254](../briefs/todo/254-two-command-sources-of-one-name-fail-a-test.md), [brief
+255](../briefs/todo/255-three-pages-say-what-the-code-does.md) and [brief
+280](../briefs/blocked/280-search-results-in-start-have-their-icon.md) (waits for its drawing). What is still open is
+marked below.
+
 Left by briefs 228 (Log off asks about unsaved text) and 232 (the Terminal's switch for screen readers). None of it
 blocks them.
 
 **For the owner to say**
 
-- **After a "Cancel" the asked window goes back too.** Brief 228 says the windows stay "as they were", and the build
-  takes that whole: a window that was minimised or on another workspace when Log off asked about it is put back there,
-  and the person returns to where they pressed Log off. Leaving the asked window in front instead means taking
-  `putBack()` out of `askUnsaved` (`apps/core/src/shared/store/windowStore.ts`).
-- **Nobody listened to the switch.** Brief 232's walk read the accessibility tree; no screen reader ran. A try with
+- (Settled 2026-12-24: it goes back, as brief 228 built it. Changes from the open todos show a person nothing new.)
+  After a "Cancel" the asked window goes back to where it was, minimised or on its workspace.
+- (Still open.) **Nobody listened to the switch.** Brief 232's walk read the accessibility tree; no screen reader ran. A try with
   Orca or NVDA on a real session is still open.
 
 **Faults and gaps**

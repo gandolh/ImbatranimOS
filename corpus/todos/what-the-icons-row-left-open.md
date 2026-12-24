@@ -1,11 +1,18 @@
 ---
 title: What the Icons row left open
 created: 2026-12-24
-status: open
+status: promoted
 tags: [icons, settings, linux-apps]
 ---
 
 # What the Icons row left open
+
+Promoted on 2026-12-24 to [brief 258](../briefs/todo/258-a-linux-app-that-is-removed-fast-leaves-the-list.md), [brief
+260](../briefs/todo/260-the-icon-sets-sizes-are-checked-when-the-pin-moves.md), [brief
+268](../briefs/todo/268-an-icon-set-is-applied-when-it-arrives.md), [brief
+269](../briefs/todo/269-an-icon-is-asked-for-again-after-a-lost-connection.md), [brief
+278](../briefs/blocked/278-a-linux-apps-icon-fills-its-tile.md) (waits for its drawing) and [brief
+279](../briefs/blocked/279-settings-list-of-apps-shows-icons-at-full-size.md) (waits for its drawing).
 
 From [brief 191](../briefs/done/191-settings-offers-fluent-and-whitesur-icons.md), built 2026-12-24. None of these
 blocks the row; each is a small call or a small change.

@@ -1,11 +1,15 @@
 ---
 title: What the covered-window brief left
 created: 2026-12-24
-status: open
+status: promoted
 tags: [linux-apps, idle-cover, wayland-host]
 ---
 
 # What the covered-window brief left
+
+Promoted on 2026-12-24 to [brief 266](../briefs/todo/266-the-idle-cover-asks-every-covered-linux-window.md), [brief
+267](../briefs/todo/267-a-linux-window-nobody-sees-is-quiet-from-its-first-moment.md) and [brief
+282](../briefs/blocked/282-a-film-is-sharp-when-its-window-comes-back.md) (waits for its drawing).
 
 From [brief 208](../briefs/done/208-a-covered-linux-window-goes-quiet.md), built 2026-12-24. A Linux window that
 nothing can be seen of is hidden from the host, and the tab remembers whether it was drawing for the idle check.

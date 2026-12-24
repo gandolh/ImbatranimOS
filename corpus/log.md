@@ -7798,3 +7798,113 @@ Three items from [brief 213](briefs/done/213-windows-remember-their-size-and-pla
 log-off, and Linux apps without an id. Brief 210 got one more decision from it, and the busy-machine list a fourth test:
 the tab counts decoder failures with a clock that can step. See
 [the todo](todos/what-the-window-places-brief-left.md).
+
+## [2026-12-24] todo | Briefs 243 to 283 filed: the open todos become briefs
+
+The owner had the Backlog's open todos read on 2026-12-24 and asked for every item to be built, with two rules: stored
+data stays as it is, and a person sees no difference without an approved drawing. Each item was checked again in the
+code before it became a brief. Nothing was built.
+
+- [Brief 243](briefs/todo/243-one-file-chosen-from-a-tar-comes-out-whatever-its-name.md), One file chosen from a tar
+  comes out alone, whatever its name is: a file chosen from a tar comes out also with a backslash, a bracket or a star
+  in its name, and brings no other file along.
+- [Brief 244](briefs/todo/244-one-hunk-of-an-old-text-file-is-staged-as-it-is.md), Staging one hunk of an old text
+  file keeps its letters: staging or unstaging one hunk of a file that isn't UTF-8 puts its own bytes into the index.
+- [Brief 245](briefs/todo/245-compare-with-head-shows-the-committed-file-as-it-is.md), Compare with HEAD shows the
+  committed file as it is: Compare with HEAD shows no difference in the last line when there is none, and reads an old
+  text file with its letters.
+- [Brief 246](briefs/todo/246-a-zip-name-is-the-same-in-the-list-and-on-the-disk.md), A zip's names are the same in
+  the list and on the disk: a zip entry with ș or ț unpacks under the name that the list shows, and can be chosen
+  alone.
+- [Brief 247](briefs/todo/247-a-refused-archive-leaves-no-empty-folder.md), A refused archive leaves no empty folder
+  behind: an archive that is refused or damaged leaves no new, empty folder.
+- [Brief 248](briefs/todo/248-an-archive-with-a-read-only-folder-unpacks.md), An archive with a read-only folder
+  unpacks in Files: Extract unpacks a tar with read-only folders, and the folders are read-only afterwards.
+- [Brief 249](briefs/todo/249-renaming-a-launcher-never-damages-its-file.md), Renaming a launcher never damages its
+  file: a launcher file that isn't UTF-8 isn't rewritten when it is renamed.
+- [Brief 250](briefs/todo/250-files-preview-and-subtitles-read-old-text-files.md), Files' preview and the Media
+  Player's subtitles read old text files: the preview in Files and subtitles show Romanian letters from old Windows
+  files.
+- [Brief 251](briefs/todo/251-a-calendar-file-in-an-old-encoding-is-imported-right.md), A calendar file in an old
+  encoding is imported with its letters: Calendar imports an old Windows .ics file with its Romanian letters.
+- [Brief 252](briefs/todo/252-files-lists-a-folder-again-when-you-come-back-to-it.md), Files lists a folder again when
+  you come back to it: Files reads a folder again when its window opens or comes to the front, so a file made in the
+  Terminal is there.
+- [Brief 253](briefs/todo/253-notepad-loses-its-last-unused-call.md), Notepad has no call that nobody uses: notepad's
+  unused create folder query and its request are gone.
+- [Brief 254](briefs/todo/254-two-command-sources-of-one-name-fail-a-test.md), Two built-in command sources with one
+  name fail a test: a built-in app whose command source would be dropped now fails a test that names it.
+- [Brief 255](briefs/todo/255-three-pages-say-what-the-code-does.md), Three pages say what the code does today: the ui
+  conventions, the wayland protocol page and a guard's comment say what the code does today.
+- [Brief 256](briefs/todo/256-the-docs-path-check-sees-three-more-shapes.md), The docs site's path check sees three
+  more shapes of a path: the check on the generated backend reference sees a file address, a path that ends a sentence
+  and one after an escaped line break.
+- [Brief 257](briefs/todo/257-the-settings-store-holds-a-limited-number-of-keys.md), The settings store holds a
+  limited number of keys: a settings write that would take the store past 256 keys is refused whole.
+- [Brief 258](briefs/todo/258-a-linux-app-that-is-removed-fast-leaves-the-list.md), A Linux app that is removed
+  quickly leaves the list: linux apps and updates in settings notice a job that ended before their first look at it.
+- [Brief 259](briefs/todo/259-the-script-tests-run-in-the-gate.md), The tests of the root scripts run in the gate: the
+  tests of the icon theme and verified list scripts run in npm run check.
+- [Brief 260](briefs/todo/260-the-icon-sets-sizes-are-checked-when-the-pin-moves.md), The download sizes of the icon
+  sets are checked when the pin moves: a test asks for the icon sets' download sizes to be read again whenever the
+  image's nixpkgs pin moves.
+- [Brief 261](briefs/todo/261-a-clock-that-steps-changes-no-wait.md), A clock that steps changes no wait and no count:
+  the tab's count of decoder failures and the app servers' waits run on a clock that never steps.
+- [Brief 262](briefs/todo/262-tests-wait-for-the-thing-on-a-busy-machine.md), The tests that measured the machine wait
+  for the thing itself: eight more test files wait for what they check, or have a limit that fits their work.
+- [Brief 263](briefs/todo/263-two-apps-that-start-together-get-two-ports.md), Two apps that start at the same moment
+  get two ports: two marketplace apps that start in the same moment can no longer be given the same port.
+- [Brief 264](briefs/todo/264-a-maximised-window-that-is-snapped-keeps-its-own-size.md), A maximised window that is
+  snapped goes back to its own size: snapping a maximised window keeps the floating size it had before, not the size
+  of the whole desktop.
+- [Brief 265](briefs/todo/265-logging-off-remembers-where-the-windows-were.md), Logging off remembers where the open
+  windows were: a log-off keeps the place of every window that was open, as a close does.
+- [Brief 266](briefs/todo/266-the-idle-cover-asks-every-covered-linux-window.md), The idle cover asks every covered
+  Linux window before it comes: the idle cover looks at every covered linux window for four seconds before it comes,
+  so a build that starts late holds it off.
+- [Brief 267](briefs/todo/267-a-linux-window-nobody-sees-is-quiet-from-its-first-moment.md), A Linux window that opens
+  out of sight is quiet from its first moment: a linux window that comes back on another workspace is told hidden at
+  once, and a test ties the open corner to the themes.
+- [Brief 268](briefs/todo/268-an-icon-set-is-applied-when-it-arrives.md), An icon set is applied when it arrives, with
+  Settings open or closed: a downloaded icon set is applied when it is here, also after settings was closed.
+- [Brief 269](briefs/todo/269-an-icon-is-asked-for-again-after-a-lost-connection.md), An icon is asked for again after
+  a lost connection: an icon of a theme that failed because the connection was lost is asked for again, and a missing
+  one still isn't.
+- [Brief 270](briefs/todo/270-an-apps-setting-survives-a-change-of-the-look.md), A Linux app's setting survives a
+  change of the desktop's look: the desktop looks again before it replaces the file that linux apps keep their
+  settings in, so a setting saved meanwhile stays.
+- [Brief 271](briefs/todo/271-an-open-gtk-4-app-follows-a-new-icon-set.md), An open GTK 4 app follows a new icon set
+  at once: an open gtk 4 app takes the desktop's icon set and mode for its icons at once, as a gtk 3 app does.
+- [Brief 272](briefs/todo/272-a-failed-unpacking-says-why-and-not-its-command.md), A failed unpacking says why, not
+  which command ran: a full disk and a damaged tar are named in words when an archive is unpacked or a backup
+  restored, never with the raw command.
+- [Brief 273](briefs/todo/273-a-backup-with-long-file-names-can-be-read.md), A backup with long file names can be
+  read: a backup of up to 200,000 files is read also when their names are long.
+- [Brief 274](briefs/todo/274-a-home-with-a-read-only-folder-restores.md), A home with a read-only folder restores
+  from its own backup: a backup of a home with read-only folders inside its folders restores, and they are read-only
+  again.
+- [Brief 275](briefs/todo/275-a-read-only-folder-at-the-top-of-the-home-restores.md), A read-only folder at the top of
+  the home restores too: a restore moves a read-only folder at the top of the home, and an undone one gives it its
+  mode back.
+- [Brief 276](briefs/todo/276-a-restore-goes-on-when-its-request-is-cut.md), A long restore is followed to its end
+  when its request is cut: Settings follows a restore to its end also when a proxy cuts the request that started it.
+- [Brief 277](briefs/blocked/277-a-failed-restore-keeps-the-uploaded-backup.md), waits for its drawing, A failed
+  restore keeps the uploaded backup, ready for another try: after a restore that failed with the home unchanged, the
+  backup is still there and can be restored without a new upload.
+- [Brief 278](briefs/blocked/278-a-linux-apps-icon-fills-its-tile.md), waits for its drawing, A Linux app's icon is as
+  large as the others on the desktop and in Start: a linux app's icon is drawn at the full size of the tile on the
+  desktop and in start.
+- [Brief 279](briefs/blocked/279-settings-list-of-apps-shows-icons-at-full-size.md), waits for its drawing, The list
+  of apps in Settings shows its icons at full size: the apps list in settings draws an icon as start's list does,
+  without the small box around it.
+- [Brief 280](briefs/blocked/280-search-results-in-start-have-their-icon.md), waits for its drawing, Every result in
+  Start's search has its icon: files, folders and an app's commands in start's search show an icon in place of an
+  empty tile.
+- [Brief 281](briefs/blocked/281-files-tree-dialogs-and-trash-follow-the-icon-set.md), waits for its drawing, The
+  folder tree, the file dialogs and the Trash follow the chosen icon set: files' folder tree, the file dialogs and the
+  trash draw folders and files from the chosen icon set.
+- [Brief 282](briefs/blocked/282-a-film-is-sharp-when-its-window-comes-back.md), waits for its drawing, A film is
+  sharp when its window comes back into sight: the first picture of a linux window's video stream gets a larger
+  budget, so a film shows no coarse blocks after an uncover.
+- [Brief 283](briefs/blocked/283-qt-apps-take-the-desktops-icons.md), waits for its drawing, Qt apps draw the
+  desktop's icon set: qt apps take the icon set, the fonts and the file dialog that gtk apps have.

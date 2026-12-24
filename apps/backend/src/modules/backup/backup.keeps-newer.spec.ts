@@ -42,9 +42,17 @@ describe("BackupService — a restore keeps what came after the backup", () => {
     logs = new LogService();
     await logs.onModuleInit();
     trash = new TrashService(files);
-    service = new BackupService(files, new ArchiveService(files), db, logs, makeLocalIdentity(db), {
-      run: () => Promise.resolve(),
-    } as unknown as DataMovesService);
+    service = new BackupService(
+      files,
+      new ArchiveService(files),
+      db,
+      logs,
+      makeLocalIdentity(db),
+      {
+        run: () => Promise.resolve(),
+      } as unknown as DataMovesService,
+      trash,
+    );
   });
 
   afterEach(async () => {
@@ -167,6 +175,24 @@ describe("BackupService — a restore keeps what came after the backup", () => {
       (await trash.restore(binned.find((e) => e.originalPath === originalPath)!.id)).path;
     expect(await read(await back("Documents/plan"), "step.txt")).toBe("a folder since");
     expect(await read(await back("Documents/50% done"))).toBe("a file since");
+  });
+
+  it("lists in the Trash what it sent there, also when the Trash is emptied just before the file arrives", async () => {
+    await write("Documents/plan", "a file in the backup");
+    const tarball = await takeBackup();
+    await fs.rm(at("Documents/plan"));
+    await write("Documents/plan/step.txt", "a folder since");
+    const real = promises.rename;
+    const emptied: number[] = [];
+    jest.spyOn(promises, "rename").mockImplementation(async (from, to) => {
+      if (String(to).startsWith(at(".local/share/Trash/files"))) emptied.push((await trash.empty()).removed);
+      return real(from, to);
+    });
+
+    await restore(tarball);
+
+    expect(emptied).toEqual([0]);
+    expect((await trash.list()).map((e) => e.originalPath)).toEqual(["Documents/plan"]);
   });
 
   it("counts as done when one file can't go back, and says which folder still holds it", async () => {

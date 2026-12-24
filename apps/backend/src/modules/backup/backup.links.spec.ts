@@ -1,7 +1,7 @@
 import * as fs from "fs/promises";
 import { existsSync } from "fs";
 import * as os from "os";
-import { join } from "path";
+import { basename, join } from "path";
 import type { ConfigService } from "@nestjs/config";
 import Database from "better-sqlite3";
 import { FilesService } from "../files/files.service";
@@ -49,9 +49,17 @@ describe.each(PROGRAMS)("BackupService — links and second names, with %s", (pr
     const logs = new LogService();
     await logs.onModuleInit();
     trash = new TrashService(files);
-    service = new BackupService(files, new ArchiveService(files), db, logs, makeLocalIdentity(db), {
-      run: () => Promise.resolve(),
-    } as unknown as DataMovesService);
+    service = new BackupService(
+      files,
+      new ArchiveService(files),
+      db,
+      logs,
+      makeLocalIdentity(db),
+      {
+        run: () => Promise.resolve(),
+      } as unknown as DataMovesService,
+      trash,
+    );
   });
 
   afterEach(async () => {
@@ -134,6 +142,52 @@ describe.each(PROGRAMS)("BackupService — links and second names, with %s", (pr
       expect((await fs.lstat(at("project/object"))).nlink).toBe(2);
       expect(await fs.readlink(at("clone/same link"))).toBe("gone");
       expect((await fs.lstat(at("clone/link"))).nlink).toBe(2);
+    });
+
+    it.each([
+      ["a relative", () => "my [local] files"],
+      ["an absolute", () => at("my [local] files")],
+    ])("with .local as %s link to another folder, whose Trash stays out of the backup", async (_, target) => {
+      await write("my [local] files/share/editor/state.json", "{}");
+      await fs.symlink(target(), at(".local"));
+      await write("before.txt", "thrown away before the backup");
+      await write("after.txt", "thrown away after it");
+      await trash.trash("before.txt");
+      const path = await takeBackup();
+      await trash.empty();
+      await trash.trash("after.txt");
+      await write("my [local] files/share/editor/state.json", "changed since");
+      await write("Documents/letter.txt", "edited since");
+
+      await restore(path);
+
+      expect(await read("Documents/letter.txt")).toBe("dear world");
+      expect(await fs.readlink(at(".local"))).toBe(target());
+      expect(await read(".local/share/editor/state.json")).toBe("{}");
+      expect((await trash.list()).map((e) => e.originalPath)).toEqual(["after.txt"]);
+      expect(await scratch()).toEqual([]);
+    });
+
+    it("with a link in the Trash's place, and what it leads to", async () => {
+      await fs.mkdir(at(".local/share"), { recursive: true });
+      await fs.symlink("../../Documents", at(".local/share/Trash"));
+
+      await backUpAndRestore();
+
+      expect(await fs.readlink(at(".local/share/Trash"))).toBe("../../Documents");
+    });
+
+    it("with what an earlier restore and an unpacking left in the home, which stays out of the backup", async () => {
+      const left = [".imbatranim-rollback-5f0c/a.txt", ".imbatranim-restore-5f0c/a.txt", ".archive-tmp-5f0c/a.txt"];
+      for (const rel of left) await write(rel, "left behind");
+      const path = await takeBackup();
+      for (const rel of left) await write(rel, "changed since");
+      await write("Documents/letter.txt", "edited since");
+
+      await restore(path);
+
+      expect(await read("Documents/letter.txt")).toBe("dear world");
+      expect(await Promise.all(left.map(read))).toEqual(left.map(() => "changed since"));
     });
 
     it("into a home where one of its folders is a file today", async () => {
@@ -362,14 +416,85 @@ describe.each(PROGRAMS)("BackupService — links and second names, with %s", (pr
       ["the Trash", ".local/share/Trash"],
       ["the Browser's key", ".imbatranim/browser-profile.key"],
       ["the installed apps' builds", ".imbatranim/apps"],
+      ["the apps' caches", ".cache/imbatranim"],
+      ["a restore's old files", ".imbatranim-rollback-x"],
+      ["a restore's own copy", ".imbatranim-restore-x"],
+      ["an unpacking's own copy", ".archive-tmp-x"],
     ])("can't bring anything to %s", async (_, place) => {
-      const parents = place.startsWith(".local") ? [folder("./.local/"), folder("./.local/share/")] : [];
+      const parents =
+        {
+          ".local": [folder("./.local/"), folder("./.local/share/")],
+          ".cache": [folder("./.cache/")],
+        }[place.split("/")[0]] ?? [];
       for (const name of [`./${place}`, `./${place}/office@0123456789ab-01234567/server.js`]) {
         expect(await answers([...own(), ...parents, { ...manifest, name }])).toEqual(twice(/every backup leaves out/));
       }
       expect(await answers([...own(), ...parents, link(`./${place}`, outside)])).toEqual(
         twice(/every backup leaves out/),
       );
+    });
+
+    describe("can't bring entries to the Trash by way of a link", () => {
+      const trashIn = (dir: string): PackedEntry[] => [
+        folder(`./${dir}/Trash/`),
+        folder(`./${dir}/Trash/files/`),
+        folder(`./${dir}/Trash/info/`),
+        { name: `./${dir}/Trash/files/letter`, type: "file", content: Buffer.from("brought") },
+        {
+          name: `./${dir}/Trash/info/letter.trashinfo`,
+          type: "file",
+          content: Buffer.from("[Trash Info]\nPath=Documents\nDeletionDate=2026-12-24T10:00:00\n"),
+        },
+      ];
+      const local = [folder("./.local/")];
+      const stuff = [folder("./stuff/")];
+
+      const REFUSED = {
+        answer: expect.stringMatching(/it has .local\/share\/Trash, which every backup leaves out/) as unknown,
+        home: "as it was",
+        trash: [],
+      };
+
+      const outcomeOf = async (entries: PackedEntry[]) => {
+        const before = (await fs.readdir(home)).sort();
+        const answer = await restore(await save([...own(), ...entries])).then(() => "accepted", String);
+        const after = (await fs.readdir(home)).sort();
+        return {
+          answer,
+          home: after.join("/") === before.join("/") ? "as it was" : after,
+          trash: await trash.list(),
+        };
+      };
+
+      it("that the backup holds", async () => {
+        expect(await outcomeOf([...local, link("./.local/share", "../stuff"), ...stuff, ...trashIn("stuff")])).toEqual(
+          REFUSED,
+        );
+        expect(await outcomeOf([...local, link("./.local/share", at("stuff")), ...stuff, ...trashIn("stuff")])).toEqual(
+          REFUSED,
+        );
+        expect(
+          await outcomeOf([link("./.local", "stuff/"), ...stuff, folder("./stuff/share/"), ...trashIn("stuff/share")]),
+        ).toEqual(REFUSED);
+        expect(
+          await outcomeOf([
+            ...local,
+            link("./.local/share", "./../step"),
+            link("./step", `${home}/../${basename(home)}/stuff`),
+            ...stuff,
+            ...trashIn("stuff"),
+          ]),
+        ).toEqual(REFUSED);
+      });
+
+      it("that the home has", async () => {
+        await fs.mkdir(at("stuff"));
+        await fs.mkdir(at(".local"));
+        await fs.symlink("../stuff", at(".local/share"));
+
+        expect(await outcomeOf([...stuff, ...trashIn("stuff")])).toEqual(REFUSED);
+        expect(await outcomeOf([...local, ...stuff, ...trashIn("stuff")])).toEqual(REFUSED);
+      });
     });
 
     it.each(["logs", "logs/system.log", "configs", "set-aside-downloads.json", "db.sqlite"])(
@@ -417,6 +542,7 @@ describe.each(PROGRAMS)("BackupService — links and second names, with %s", (pr
         {
           run: () => Promise.resolve(),
         } as unknown as DataMovesService,
+        trash,
       );
       try {
         const box = [folder("./data/"), folder("./data/box/")];

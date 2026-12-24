@@ -3,6 +3,7 @@ import * as os from "os";
 import { join } from "path";
 import type { ConfigService } from "@nestjs/config";
 import { FilesService } from "../files/files.service";
+import { TrashService } from "../files/trash.service";
 import { RecentService } from "../files/recent.service";
 import { ArchiveService } from "../archive/archive.service";
 import { DbService } from "../../db/db.service";
@@ -47,7 +48,15 @@ describe("BackupService — a restore runs the data moves", () => {
     const data = new AppDataService(new ModeStore(db), installed);
     moves = new DataMovesService(db, data, files, new RecentService(db), logs);
     runSpy = jest.spyOn(moves, "run");
-    service = new BackupService(files, new ArchiveService(files), db, logs, makeLocalIdentity(db), moves);
+    service = new BackupService(
+      files,
+      new ArchiveService(files),
+      db,
+      logs,
+      makeLocalIdentity(db),
+      moves,
+      new TrashService(files),
+    );
   });
 
   afterEach(async () => {

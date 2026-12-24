@@ -17,9 +17,9 @@ The volume's name depends on how you started the container:
 
 Use **Settings → Backup**. It works everywhere, including a hosted instance, where there is no host shell to run Docker from.
 
-- **Download backup** streams the home folder as `imbatranim-home-YYYY-MM-DD.tar.gz`. The database goes in as a consistent `VACUUM INTO` snapshot rather than a hot copy. The Trash, installed marketplace apps and the Browser's encryption key stay behind; after a restore, the Marketplace pane offers to reinstall the apps whose build is missing.
+- **Download backup** streams the home folder as `imbatranim-home-YYYY-MM-DD.tar.gz`. The database goes in as a consistent `VACUUM INTO` snapshot rather than a hot copy. The Trash, the apps' caches, installed marketplace apps and the Browser's encryption key stay behind, also when a link in your home leads to them; after a restore, the Marketplace pane offers to reinstall the apps whose build is missing.
 - **Linux apps** installed with Nix are never in a backup. They live outside the home folder, in their own `/nix` volume (`infrastructure_imbatranim-nix` with Compose), and Nix keeps its profiles and caches there too. After restoring onto a new machine, install them again.
-- **Choose a backup file…** reads an archive, shows its date and which folders it would replace, and applies it only after you type `RESTORE`. It reads a backup of up to 200,000 files and folders. A backup brings its own settings and the files that programs start with, so restore only one you made yourself, or one from somebody you trust.
+- **Choose a backup file…** reads an archive, shows its date and which folders it would replace, and applies it only after you type `RESTORE`. It reads a backup of up to 200,000 files and folders. A backup brings its own settings and the files that programs start with, so restore only one you made yourself, or one from somebody you trust. An archive that holds what a backup leaves out is refused, and the message names it.
 - **One at a time:** while a backup or a restore runs, a second one is refused.
 
 What a restore does with your files:

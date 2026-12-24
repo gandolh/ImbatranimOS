@@ -7530,3 +7530,11 @@ With such a folder the backend starts, opens nothing, answers every request with
 and writes the same in the container's log and in the system log. A restore whose undo fails leaves it in the same
 state. The Marketplace clears old builds only when the database is open. `docs/backup.md` says how to put the files
 back; that was done once on a scratch home, which then signed in with its old password. Ready for deploy.
+
+## [2026-12-24] backend, backup | a backup and a restore go by one list of what stays out
+
+The Trash, the apps' caches, the Browser's key, the installed builds, the live database and the folders a restore or an
+unpacking works in come from one list: a backup leaves them out and a restore refuses an archive that has one. Both
+follow a link on the way there, so a home whose `.local` is a link backs up without its Trash and restores with both
+`tar` programs. What a restore moves to the Trash goes through `TrashService.moveIn`, so emptying the Trash meanwhile
+leaves it listed. Ready for deploy.

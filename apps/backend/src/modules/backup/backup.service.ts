@@ -24,7 +24,7 @@ import { marketplaceAppsDir } from "../marketplace/marketplace.service";
 import { KIND_DIRS, VENDOR_DIR } from "../app-data/app-data.paths";
 import { DataMovesService } from "../app-data/data-moves.service";
 import { FilesService } from "../files/files.service";
-import { TRASH_DIR, trashDirs } from "../files/trash.service";
+import { TRASH_DIR, TrashService } from "../files/trash.service";
 import { ArchiveService } from "../archive/archive.service";
 import { entryPath, readTarListing, refuseUnsafeEntries, type TarEntry } from "../archive/tar-listing";
 import { LogService } from "../logs/log.service";
@@ -52,6 +52,12 @@ const DB_SNAPSHOT_MEMBER = `${STAGING_REL}/db.sqlite`;
 const SIDECAR_SUFFIXES = ["-wal", "-shm", "-journal"];
 
 const RESTORE_STAGING_PREFIX = ".imbatranim-restore-";
+
+/** How the folders begin, right in the home, that a restore or an unpacking works in. */
+const WORK_PREFIXES = [RESTORE_STAGING_PREFIX, RESTORE_ROLLBACK_PREFIX, ".archive-tmp-"];
+
+/** More links than any system follows on one way. */
+const MAX_LINKS = 100;
 
 const whereKept = (folder: string) => `They are in ${folder}, in your home folder.`;
 
@@ -133,6 +139,16 @@ function isAt(place: string, path: string): boolean {
   return path === place || path.startsWith(`${place}/`);
 }
 
+/** Whether `path`, or the folder right in the home that it is in, is one a restore or an unpacking works in. */
+function isWorkFolder(path: string): boolean {
+  return WORK_PREFIXES.some((prefix) => path.startsWith(prefix));
+}
+
+/** `path` for `--exclude`, whose `*`, `?`, `[` and backslash both tars read as a pattern. */
+function asPattern(path: string): string {
+  return `./${path.replace(/[\\*?[\]]/g, "\\$&")}`;
+}
+
 /**
  * Back up and restore the home volume from inside the OS.
  *
@@ -163,6 +179,7 @@ export class BackupService implements OnApplicationBootstrap {
     private readonly logs: LogService,
     private readonly localIdentity: LocalIdentityService,
     private readonly moves: DataMovesService,
+    private readonly trash: TrashService,
   ) {}
 
   /**
@@ -197,7 +214,8 @@ export class BackupService implements OnApplicationBootstrap {
   }
 
   /**
-   * The `--exclude` patterns for a backup, every one anchored with `./`.
+   * The `--exclude` patterns for a backup, every one anchored with `./`: what {@link leftOut}
+   * names, and where that lies when a link in the home leads there.
    *
    * The anchoring is load-bearing and was verified rather than assumed. Both
    * tars match an exclude pattern against the member name at any `/` boundary,
@@ -210,23 +228,23 @@ export class BackupService implements OnApplicationBootstrap {
    */
   private async excludePatterns(): Promise<string[]> {
     const home = await this.homeRoot();
-    const patterns = [
-      `./${TRASH_DIR.split(sep).join("/")}`,
-      `./${RESTORE_STAGING_PREFIX}*`,
-      `./${RESTORE_ROLLBACK_PREFIX}*`,
-      "./.archive-tmp-*",
-      `./${KIND_DIRS.cache}/${VENDOR_DIR}`,
-      ...this.databaseFiles(home).map((rel) => `./${rel.split(sep).join("/")}`),
-    ];
-    const keyRel = relative(home, browserProfileKeyPath(this.db.path()));
-    if (!keyRel.startsWith("..") && !keyRel.startsWith(sep)) {
-      patterns.push(`./${keyRel.split(sep).join("/")}`);
+    const places = this.leftOut(home);
+    const behindLinks = await Promise.all(places.map((place) => this.realPlace(home, place)));
+    const all = new Set([...places, ...behindLinks.filter((place) => place !== null)]);
+    return [...[...all].map(asPattern), ...WORK_PREFIXES.map((prefix) => `${asPattern(prefix)}*`)];
+  }
+
+  /**
+   * Where `rel` lies in the home, with the links on the way to it followed. A link at `rel` itself
+   * is not: it is what the place holds. Null when the way is missing or leaves the home.
+   */
+  private async realPlace(home: string, rel: string): Promise<string | null> {
+    try {
+      const folder = await fs.realpath(dirname(join(home, rel)));
+      return pathInHome(await fs.realpath(home), join(folder, basename(rel)));
+    } catch {
+      return null;
     }
-    const appsRel = relative(home, marketplaceAppsDir(this.db.path()));
-    if (appsRel !== "" && !appsRel.startsWith("..") && !appsRel.startsWith(sep)) {
-      patterns.push(`./${appsRel.split(sep).join("/")}`);
-    }
-    return patterns;
   }
 
   private async freeBytes(): Promise<number> {
@@ -634,29 +652,12 @@ export class BackupService implements OnApplicationBootstrap {
       }
     };
     await attempt("", () => walk(""));
-    for (const rel of displaced) await attempt(rel, () => this.trashOld(join(rollbackAbs, rel), rel));
-    return complete;
-  }
-
-  /**
-   * Move an old entry to the Trash as if it had been deleted from `rel`, its place
-   * in the home. `TrashService.trash` would record the folder it lies in now, and
-   * restoring it from the Trash would bring that folder back.
-   */
-  private async trashOld(oldAbs: string, rel: string): Promise<void> {
-    const { filesDir, infoDir } = await trashDirs(this.files);
-    const id = `${basename(rel)}-${randomUUID().slice(0, 8)}`;
-    const infoAbs = join(infoDir, `${id}.trashinfo`);
-    const now = new Date();
-    const localTime = new Date(now.getTime() - now.getTimezoneOffset() * 60_000).toISOString().slice(0, 19);
-    const place = rel.split(sep).map(encodeURIComponent).join("/");
-    await fs.writeFile(infoAbs, `[Trash Info]\nPath=${place}\nDeletionDate=${localTime}\n`, { flag: "wx" });
-    try {
-      await fs.rename(oldAbs, join(filesDir, id));
-    } catch (err) {
-      await fs.rm(infoAbs, { force: true });
-      throw err;
+    for (const rel of displaced) {
+      await attempt(rel, async () => {
+        await this.trash.moveIn(join(rollbackAbs, rel), rel);
+      });
     }
+    return complete;
   }
 
   /**
@@ -788,17 +789,25 @@ export class BackupService implements OnApplicationBootstrap {
   }
 
   /**
-   * What every backup leaves out: the Trash, the Browser's key, the installed apps' builds and
-   * what SQLite keeps beside a database. The system reads, runs or deletes what lies there.
+   * What every backup leaves out, beside the {@link WORK_PREFIXES}: the Trash, the apps' caches, the
+   * Browser's key, the installed apps' builds, the live database, and what SQLite keeps beside a
+   * database. The system reads, runs or deletes what lies there.
    */
   private leftOut(home: string): string[] {
     const dbPath = this.db.path();
     return [
       TRASH_DIR,
+      join(KIND_DIRS.cache, VENDOR_DIR),
       ...[browserProfileKeyPath(dbPath), marketplaceAppsDir(dbPath)].flatMap((abs) => pathInHome(home, abs) ?? []),
+      ...this.databaseFiles(home),
       ...SIDECAR_SUFFIXES.map((suffix) => `${DB_SNAPSHOT_MEMBER}${suffix}`),
-      ...this.databaseFiles(home).slice(1),
     ];
+  }
+
+  /** The places a restore refuses: all of those but the database's own, where the snapshot goes. */
+  private refusedPlaces(home: string): string[] {
+    const [live] = this.databaseFiles(home);
+    return this.leftOut(home).filter((place) => place !== live);
   }
 
   /** The folders the system keeps its own files in. A database right in the home has none of its own. */
@@ -809,11 +818,11 @@ export class BackupService implements OnApplicationBootstrap {
 
   /** Refuse what no backup holds, and anything but plain files and folders where the system keeps its own. */
   private refuseListedPlaces(members: TarEntry[], home: string): void {
-    const leftOut = this.leftOut(home);
+    const refused = this.refusedPlaces(home);
     const folders = this.systemFolders(home);
     for (const { name, kind, target } of members) {
       const path = entryPath(name);
-      if (leftOut.some((place) => isAt(place, path))) throw this.neverInABackup(path);
+      if (isWorkFolder(path) || refused.some((place) => isAt(place, path))) throw this.neverInABackup(path);
       if (kind === "file" || kind === "folder") continue;
       const named = kind === "second name" ? [path, entryPath(target)] : [path];
       if (folders.some((folder) => named.some((one) => isAt(folder, one)))) {
@@ -824,11 +833,12 @@ export class BackupService implements OnApplicationBootstrap {
     if (live !== undefined) this.refuseUnlessListedReal(members, live);
   }
 
-  /** {@link refuseListedPlaces} on the disk, after `tar`. */
+  /** {@link refuseListedPlaces} on the disk, after `tar`, where links can be followed too. */
   private async refuseStagedPlaces(stagingAbs: string, home: string): Promise<void> {
-    for (const place of this.leftOut(home)) {
-      const { found } = await this.stagedAt(stagingAbs, place);
-      if (found) throw this.neverInABackup(place);
+    const work = (await fs.readdir(stagingAbs)).find(isWorkFolder);
+    if (work !== undefined) throw this.neverInABackup(work);
+    for (const place of this.refusedPlaces(home)) {
+      if (await this.bringsAnythingTo(place, stagingAbs, home)) throw this.neverInABackup(place);
     }
     for (const folder of this.systemFolders(home)) {
       const { found, linked } = await this.stagedAt(stagingAbs, folder);
@@ -839,6 +849,35 @@ export class BackupService implements OnApplicationBootstrap {
     if (live !== undefined && (await this.stagedAt(stagingAbs, live)).found) {
       await this.refuseUnlessReal(stagingAbs, live);
     }
+  }
+
+  /**
+   * Whether the staged tree has something for `rel`, links on the way followed. The way is walked as it
+   * will be after the restore: what the staged tree has, and behind that what the home has already.
+   */
+  private async bringsAnythingTo(rel: string, stagingAbs: string, home: string): Promise<boolean> {
+    const root = await fs.realpath(home);
+    const steps = rel.split("/");
+    let at = root;
+    for (let links = 0; links <= MAX_LINKS;) {
+      const step = steps.shift();
+      const next = join(at, step ?? "");
+      const inHome = pathInHome(root, next);
+      const staged = inHome === null ? null : join(stagingAbs, inHome);
+      const stagedStat = staged === null ? null : await fs.lstat(staged).catch(() => null);
+      if (steps.length === 0) return stagedStat !== null;
+      const stat = stagedStat ?? (await fs.lstat(next).catch(() => null));
+      if (stat === null) return false;
+      if (stat.isSymbolicLink()) {
+        const target = await fs.readlink(stagedStat === null || staged === null ? next : staged);
+        if (isAbsolute(target)) at = sep;
+        steps.unshift(...target.split("/"));
+        links++;
+      } else {
+        at = next;
+      }
+    }
+    return false;
   }
 
   /**

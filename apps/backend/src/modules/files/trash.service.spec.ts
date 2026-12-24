@@ -193,6 +193,19 @@ describe("TrashService", () => {
     },
   );
 
+  it("deletes an entry whose name spells a way out, and nothing the name spells", async () => {
+    const id = "..%2f..%2f..%2f..%2fDocuments";
+    await trash.trash("Documents/a.txt");
+    await fs.writeFile(filesPath(id), "an entry");
+    await fs.writeFile(infoPath(id), "[Trash Info]\nPath=notes.txt\nDeletionDate=2026-12-24T10:00:00\n");
+
+    await trash.remove(id);
+
+    expect(await fs.readdir(home)).toContain("Documents");
+    expect((await trash.list()).map((e) => e.id)).toEqual(["a.txt"]);
+    await expect(fs.lstat(filesPath(id))).rejects.toThrow();
+  });
+
   it("deletes the entry named %2E%2E and nothing else", async () => {
     await trash.trash("Documents/a.txt");
     await fs.writeFile(filesPath("%2E%2E"), "x");

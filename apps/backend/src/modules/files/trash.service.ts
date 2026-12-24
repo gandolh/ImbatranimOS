@@ -51,7 +51,7 @@ function formatTrashDate(d: Date): string {
  * The Trash's two folders, made when they are missing. A link in the place of one is
  * refused: what lies behind it isn't the Trash's to list, to fill or to empty.
  */
-export async function trashDirs(files: FilesService): Promise<{ filesDir: string; infoDir: string }> {
+async function trashDirs(files: FilesService): Promise<{ filesDir: string; infoDir: string }> {
   const { rootDir, abs } = await files.resolveSafe("home", TRASH_DIR);
   const filesDir = join(abs, "files");
   const infoDir = join(abs, "info");
@@ -172,11 +172,14 @@ export class TrashService {
       throw new NotFoundException("Not found");
     }
 
+    return this.moveIn(abs, rel.split(sep).join("/"));
+  }
+
+  /** Move what lies at `abs` to the Trash, recorded as deleted from `originalPath` in the home. */
+  async moveIn(abs: string, originalPath: string): Promise<{ id: string }> {
     const { filesDir, infoDir } = await trashDirs(this.files);
     const info =
-      `[Trash Info]\n` +
-      `Path=${this.encodePath(rel.split(sep).join("/"))}\n` +
-      `DeletionDate=${formatTrashDate(new Date())}\n`;
+      `[Trash Info]\n` + `Path=${this.encodePath(originalPath)}\n` + `DeletionDate=${formatTrashDate(new Date())}\n`;
     const id = await this.claimName(filesDir, infoDir, basename(abs), info);
 
     try {

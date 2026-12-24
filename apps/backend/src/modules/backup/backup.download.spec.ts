@@ -8,6 +8,7 @@ import { join } from "path";
 import type { ConfigService } from "@nestjs/config";
 import type { Response } from "express";
 import { FilesService } from "../files/files.service";
+import { TrashService } from "../files/trash.service";
 import { ArchiveService } from "../archive/archive.service";
 import { DbService } from "../../db/db.service";
 import { LogService } from "../logs/log.service";
@@ -64,9 +65,17 @@ describe("BackupController.download — an interrupted download", () => {
     const files = new FilesService();
     const logs = new LogService();
     await logs.onModuleInit();
-    service = new BackupService(files, new ArchiveService(files), db, logs, makeLocalIdentity(db), {
-      run: () => Promise.resolve(),
-    } as unknown as DataMovesService);
+    service = new BackupService(
+      files,
+      new ArchiveService(files),
+      db,
+      logs,
+      makeLocalIdentity(db),
+      {
+        run: () => Promise.resolve(),
+      } as unknown as DataMovesService,
+      new TrashService(files),
+    );
     const controller = new BackupController(service);
 
     children.length = 0;

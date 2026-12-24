@@ -8,6 +8,7 @@
 //! - Raw OpenGL ES 2
 
 use crate::utils::{ids::id_gen, Buffer as BufferCoord, Physical, Point, Rectangle, Scale, Size, Transform};
+#[cfg(feature = "renderer_gl")]
 use cgmath::Matrix3;
 use std::{
     any::TypeId,
@@ -177,6 +178,7 @@ pub enum TextureFilter {
 
 impl Transform {
     /// A projection matrix to apply this transformation
+    #[cfg(feature = "renderer_gl")]
     #[inline]
     pub fn matrix(&self) -> Matrix3<f32> {
         match self {

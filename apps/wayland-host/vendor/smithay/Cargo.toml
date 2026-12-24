@@ -117,6 +117,7 @@ desktop = []
 renderer_gl = [
     "gl_generator",
     "backend_egl",
+    "cgmath",
 ]
 renderer_glow = [
     "renderer_gl",
@@ -234,6 +235,7 @@ version = "0.14.0"
 
 [dependencies.cgmath]
 version = "0.18.0"
+optional = true
 
 [dependencies.cursor-icon]
 version = "1.2.0"

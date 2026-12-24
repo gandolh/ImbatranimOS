@@ -7702,7 +7702,7 @@ job gives the two theme packages priorities 8 and 9, so both install together, i
 The estate's dependency audit still named two things here. `dompurify` 3.4.15 under Monaco was decided on 2026-12-14
 and 2026-12-23, and [the decision](wiki/decisions-house-style.md) now carries the line the audit reads. `cgmath` 0.18.0
 has had a known fault since brief 169 let it stay, and the host compiles it for one function nothing calls:
-[brief 241](briefs/todo/241-the-wayland-host-builds-without-cgmath.md) drops it from the host's build in the vendored
+[brief 241](briefs/done/241-the-wayland-host-builds-without-cgmath.md) drops it from the host's build in the vendored
 smithay. Also filed: [what the reference-path brief left](todos/what-the-reference-path-brief-left.md), and the ruling
 that the Icons row's samples may ask the backend.
 
@@ -7749,3 +7749,11 @@ the dev container. Measured: GTK 3 asks for `Adwaita Sans` and GTK 4 for `Sans`,
 it, and Qt asks for `Sans Serif`, so it was in the maths face too. The icon calls moved to
 [decisions-linux-apps-icons.md](wiki/decisions-linux-apps-icons.md). Ready for deploy.
 [Brief 242](briefs/done/242-linux-apps-stop-drawing-their-text-in-the-maths-font.md).
+
+## [2026-12-24] done | Brief 241: the Wayland host builds without cgmath
+
+The host no longer builds `cgmath`, which has a known fault and no fixed version, nor the `approx` it brings (1.744.0).
+In the vendored smithay it belongs to the OpenGL renderer, which the host leaves off. The lockfile lost those two
+packages and nothing else moved. The binary has the same size, and one Wayland app and one X11 app drew with it. The
+folder's [README](../apps/wayland-host/vendor/README.md) names both changes and what to look at before it goes. Ready
+for deploy. [Brief 241](briefs/done/241-the-wayland-host-builds-without-cgmath.md).

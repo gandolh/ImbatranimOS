@@ -77,3 +77,43 @@ All settled. None is open.
 - One Wayland app and one X11 app each open a window and draw, with the new host binary.
 - `vendor/README.md` names both changes and what to look at before the folder goes.
 - `npm run check` exits 0.
+
+## Outcome (2026-12-24)
+
+Built, 1.744.0. The host's build has no `cgmath` and no `approx` any more.
+
+**The claim held.** Before the change `cargo tree -i cgmath` printed `cgmath v0.18.0`, then smithay, then the host, and
+nothing else. smithay's features in that build have no `renderer_gl`. In smithay only `renderer/mod.rs` and
+`renderer/gles/mod.rs` name `cgmath`, and only the second calls `Transform::matrix`.
+
+**The four changes**, in `apps/wayland-host/vendor/smithay/`: `"cgmath"` in the `renderer_gl` list (`Cargo.toml:120`),
+`optional = true` (`Cargo.toml:238`), and `#[cfg(feature = "renderer_gl")]` on the import and on `Transform::matrix`
+(`src/backend/renderer/mod.rs:11` and `:181`).
+
+**After:**
+
+- `cargo tree -i cgmath` and `-i approx` find no package. `num-traits` stays, for `pulseaudio` and
+  `enum-primitive-derive`.
+- `Cargo.lock` lost 20 lines and gained none: the two packages, and `cgmath` in smithay's list. Cargo wrote it offline,
+  so no version could move.
+- The binary is 3,924,512 bytes before and after. The two files differ.
+- smithay alone, with `renderer_gl` on, still compiles and has `cgmath` again (`cargo check` on a copy).
+- The estate's audit script gave two findings for the old lockfile, RUSTSEC-2026-0196 and RUSTSEC-2026-0197, and gives
+  none for the checkout now. It lists `dompurify`, accepted in writing, and asks to check better-sqlite3's own SQLite
+  by hand.
+
+**The walk**, in the dev container: a scratch backend with `WAYLAND_HOST_BIN` naming the new binary, so the container's
+own host stayed. Mousepad from Start's route is a Wayland window, and Mousepad with `GDK_BACKEND=x11` and no
+`WAYLAND_DISPLAY` is an X11 one, through Xwayland. Each opened a file, took typed text, drew its File menu, saved and
+closed.
+
+**Different from the brief:** nothing in the code. The comment above `[patch.crates-io]` in
+`apps/wayland-host/Cargo.toml` still speaks of one fix, because that file was not to be touched; it points to
+`vendor/README.md`, which has both.
+
+**Checks run:** `cargo build --release --locked` (exit 0) and `cargo test` (exit 0, 113 passed: 110 unit, 3
+integration) in `rust:1.97-alpine3.24`, `npm run check` in the dev container, in a folder of our own
+with a fresh `npm ci` (exit 0, no test from the cache; backend 2228 tests, its e2e 254), `bash corpus/lint.sh`
+(exit 0). **Checks skipped:** the image build, the controller's step: a Linux app has to open in it. **Owner steps:**
+from the vps-deploy checkout, `node cli.ts imbatranim-os all`; Linux apps that are open close when the container is
+replaced.

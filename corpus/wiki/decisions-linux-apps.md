@@ -1,6 +1,6 @@
 ---
 summary: Linux GUI apps run in the container and show as ordinary OS windows; their windows reach the tab as pixels, narrowing os-layering's "data, never pixels". Our own Wayland host in Rust (smithay) does the Wayland part, the backend relays it over the signed-in WebSocket, and the compositor stays in the browser. The OS stays Alpine; Linux apps come from Nix, installed by the user at runtime without sudo, reversing the build-time-only app stance. An app lives with its tab, survives a reload, and sleeps (SIGSTOP) under the idle cover screen. Firefox is the first app; Spotify was dropped. Settled with the owner 2026-10-23 in the Spotify grilling; the image made self-contained 2026-11-03 (base profile and package index baked in, no download at boot). The calls made once the layer was built (2026-11-03) are in decisions-linux-apps-built.md. Confirmed 2026-11-06: native apps only for heavy work, the OS's own apps and the suite stay in the tab; Open with for Linux apps is brief 46.
-updated: 2026-11-06
+updated: 2026-12-24
 ---
 
 # Decisions: Linux apps in OS windows (2026-10-23)
@@ -178,3 +178,18 @@ one Firefox or one Writer. The office (2026-10-21) and Linux-apps
 - *Consequence*: the one build taken from it is brief 46, installed Linux
   apps as Open with handlers, after the kit apps and never the default
   unless the owner picks one.
+
+## The host builds without `cgmath`; the vendored smithay keeps it for OpenGL only
+_2026-12-24_ — smithay 0.7.0 asks for the matrix crate `cgmath` whatever its
+features are, and only its OpenGL renderer, which the host doesn't build, uses
+it. In the vendored copy `cgmath` belongs to that renderer's feature now, so it
+and `approx` are out of the host's lockfile. This replaces brief 169's line
+"`cgmath` stays" (2026-12-14), written when it was unmaintained with no known
+fault; RUSTSEC-2026-0197 is one, and no version fixes it.
+Rejected: accepting the finding in writing because nothing calls the faulty
+function, since the owner's rule is to replace or drop such a package first;
+and moving smithay to another matrix crate, a larger change to code the host
+doesn't compile.
+**Why**: four lines in a copy we already keep, and an app can't tell.
+- *Consequence*: the vendored folder has two reasons to stay. Its `README.md`
+  says what to look at before it goes.

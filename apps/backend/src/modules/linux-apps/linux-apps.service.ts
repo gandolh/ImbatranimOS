@@ -541,9 +541,12 @@ export class LinuxAppsService implements OnModuleDestroy {
   /**
    * Run a job: `body` runs its commands through `steps`, one at a time, each
    * one's output in the job's log. The job fails with the first error.
-   * Only one job runs at a time; callers check `requireNoJob` first.
+   * Only one job runs at a time. It asks `requireNoJob` in the step in which
+   * it writes the job, so two requests of the same moment can't both run.
+   * Callers ask first as well, before their own waits, so a refusal is quick.
    */
   runJob(action: JobAction, target: string, body: (steps: JobSteps) => Promise<void>): Job {
+    this.requireNoJob();
     const job: Job = {
       id: this.nextJobId++,
       action,

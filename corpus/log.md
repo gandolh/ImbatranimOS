@@ -7148,7 +7148,7 @@ before it became a brief. Nothing was built.
   after it: a restore deleted newer files, the Trash, the browser's key and the installed apps.
 - [Brief 182](briefs/done/182-git-works-in-a-folder-inside-a-repository.md), Git works in a folder inside a
   repository: stage, discard and diff failed when a subfolder was opened.
-- [Brief 183](briefs/todo/183-two-windows-share-one-app-server.md), Two windows share one app server: two requests at
+- [Brief 183](briefs/done/183-two-windows-share-one-app-server.md), Two windows share one app server: two requests at
   once started two servers, and one never stopped.
 - [Brief 184](briefs/done/184-a-restored-file-keeps-its-extension.md), A restored file keeps its extension:
   `photo.png` came back as `photo.png-restored-1`.
@@ -7643,3 +7643,14 @@ the same. `npm ls` showed a user the brief didn't list, Scramjet in the backend,
 dependencies. Those files have one file of `domutils` 3.2.2 built in, which no override changes
 ([decisions-house-style.md](wiki/decisions-house-style.md)). Ready for deploy.
 [Brief 238](briefs/done/238-the-docs-build-takes-domutils-through-a-layer-of-our-own.md).
+
+## [2026-12-24] done | Brief 183: two windows share one app server
+
+An app's server is entered in the list before the first wait, with its port still open, so a second window that asks in
+the same moment finds the entry and waits for the same start (1.731.0). Before, both started a process, and the first
+one was in no list: neither closing the windows nor stopping the system ended it. If no port is free the entry goes and
+both windows get the error. A stop that comes while the port is still open starts no process, and the window that asked
+gets "The app server did not start", a sentence the service had. Linux apps had the same gap. `runJob` now asks
+`requireNoJob` in the step in which it writes the job, so of two installs started together one runs and the other gets
+409 with the sentence it had. Leases, the limit, crash and restart are as they were. Ready for deploy.
+[Brief 183](briefs/done/183-two-windows-share-one-app-server.md).

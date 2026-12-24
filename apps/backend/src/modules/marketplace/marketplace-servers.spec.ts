@@ -1,9 +1,32 @@
-import { mkdtempSync, rmSync, writeFileSync } from "fs";
+import { ServiceUnavailableException } from "@nestjs/common";
+import { mkdtempSync, readdirSync, rmSync, writeFileSync } from "fs";
 import { request } from "http";
+import type { Server } from "net";
 import { tmpdir } from "os";
 import { join } from "path";
 
 import { MarketplaceServers, type ServerSpec } from "./marketplace-servers.service";
+
+/** While `busy` is set every port looks taken, which no spec can arrange for real across a thousand ports. */
+const mockPorts = { busy: false };
+jest.mock("net", (): typeof import("net") => {
+  const actual = jest.requireActual<typeof import("net")>("net");
+  const { EventEmitter } = jest.requireActual<typeof import("events")>("events");
+  const taken = (): Server => {
+    const server = new EventEmitter();
+    return Object.assign(server, {
+      listen: () => {
+        queueMicrotask(() => server.emit("error", new Error("EADDRINUSE")));
+        return server;
+      },
+    }) as unknown as Server;
+  };
+  return {
+    ...actual,
+    createServer: ((...args: unknown[]) =>
+      mockPorts.busy ? taken() : (actual.createServer as (...a: unknown[]) => Server)(...args)) as never,
+  };
+});
 
 function get(port: number, path: string): Promise<number> {
   return new Promise((resolve) => {
@@ -44,12 +67,39 @@ describe("MarketplaceServers", () => {
 createServer((req, res) => res.end(req.url === '/health' ? 'ok' : String(process.env.HOST)))
   .listen(Number(process.env.APP_PORT), process.env.HOST);`;
 
+  /** A server that leaves a file named after its process id in its folder when it starts. */
+  const counted = `import { writeFileSync } from 'fs';
+import { createServer } from 'http';
+writeFileSync('pid-' + process.pid, '');
+createServer((req, res) => res.end('ok')).listen(Number(process.env.APP_PORT), process.env.HOST);`;
+  const started = (): number[] =>
+    readdirSync(dir)
+      .filter((name) => name.startsWith("pid-"))
+      .map((name) => Number(name.slice(4)));
+  const alive = (pid: number): boolean => {
+    try {
+      process.kill(pid, 0);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+
   beforeEach(() => {
     dir = mkdtempSync(join(tmpdir(), "imb-servers-"));
     servers = new MarketplaceServers();
   });
   afterEach(async () => {
+    mockPorts.busy = false;
     await servers.onModuleDestroy();
+    // A server the service lost track of would outlive a failing run.
+    for (const pid of started()) {
+      try {
+        process.kill(pid, "SIGKILL");
+      } catch {
+        // It ended by itself.
+      }
+    }
     rmSync(dir, { recursive: true, force: true });
   });
 
@@ -76,6 +126,45 @@ createServer((req, res) => res.end(req.url === '/health' ? 'ok' : String(process
     expect(servers.portFor("game")).toBeNull();
     await new Promise((r) => setTimeout(r, 300));
     expect(await get(port, "/health")).toBe(0);
+  });
+
+  it("starts one server for two windows that ask at the same moment", async () => {
+    const s = spec(counted);
+    const [a, b] = await Promise.all([servers.acquire("game", s), servers.acquire("game", s)]);
+    const pids = started();
+    expect(pids).toHaveLength(1);
+    expect(a.lease).not.toBe(b.lease);
+    servers.release("game", a.lease);
+    servers.sweep();
+    expect(servers.status("game").state).toBe("up");
+    servers.release("game", b.lease);
+    servers.sweep();
+    expect(servers.status("game")).toEqual({ state: "stopped" });
+    await until("the server's process to end", () => !alive(pids[0]), 2_000);
+  });
+
+  it("leaves no server behind when it is stopped while it starts", async () => {
+    const asked = servers.acquire("game", spec(counted));
+    const stopped = servers.stop("game");
+    await expect(asked).rejects.toThrow(ServiceUnavailableException);
+    await stopped;
+    expect(servers.status("game")).toEqual({ state: "stopped" });
+    await until("every process it started to end", () => started().every((pid) => !alive(pid)), 2_000);
+  });
+
+  it("gives both windows the error and keeps nothing when no port is free", async () => {
+    mockPorts.busy = true;
+    const s = spec(counted);
+    const both = await Promise.allSettled([servers.acquire("game", s), servers.acquire("game", s)]);
+    expect(
+      both.map((r) =>
+        r.status === "rejected" && r.reason instanceof ServiceUnavailableException ? r.reason.message : r,
+      ),
+    ).toEqual(["No free port for the app server", "No free port for the app server"]);
+    expect(servers.status("game")).toEqual({ state: "stopped" });
+    mockPorts.busy = false;
+    await servers.acquire("game", s);
+    expect(started()).toHaveLength(1);
   });
 
   it("lets a lease lapse when it is not renewed", async () => {

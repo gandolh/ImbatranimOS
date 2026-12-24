@@ -1,3 +1,4 @@
+import { ConflictException } from "@nestjs/common";
 import type { ChildProcess } from "child_process";
 import { EventEmitter } from "events";
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "fs";
@@ -394,6 +395,25 @@ describe("LinuxAppsService", () => {
     await apps.install("firefox", SESSION);
     expect((await settled()).state).toBe("done");
     expect(mockSpawn).toHaveBeenCalledTimes(1);
+  });
+
+  it("runs one of two installs that start at the same moment and refuses the other", async () => {
+    const children: EventEmitter[] = [];
+    mockSpawn.mockImplementation(() => {
+      const child = Object.assign(new EventEmitter(), { stdout: new EventEmitter(), stderr: new EventEmitter() });
+      children.push(child);
+      return child as unknown as ChildProcess;
+    });
+    const both = await Promise.allSettled([apps.install("firefox", SESSION), apps.install("firefox", SESSION)]);
+    expect(both.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+    const refused = both.flatMap((r) => (r.status === "rejected" ? [r.reason as unknown] : []));
+    expect(refused.map((e) => (e instanceof ConflictException ? [e.getStatus(), e.message] : e))).toEqual([
+      [409, "Another install or removal is running. Wait for it to finish."],
+    ]);
+    expect(mockSpawn.mock.calls.map((c) => c[1])).toEqual([["profile", "add", "nixpkgs#firefox"]]);
+    pathInfo(["/nix/store/" + "a".repeat(32) + "-wayland-1.25.0"]);
+    children[0].emit("close", 0, null);
+    expect((await settled()).state).toBe("done");
   });
 
   it("removes Xwayland with the last app that speaks X11", async () => {

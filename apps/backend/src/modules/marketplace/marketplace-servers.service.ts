@@ -19,6 +19,7 @@ const STOP_GRACE_MS = 5_000;
 const MAX_CRASHES = 5;
 const CRASH_WINDOW_MS = 2 * 60_000;
 const MAX_OLD_SPACE_MB = 1024;
+const NOT_STARTED = "The app server did not start";
 
 export interface ServerSpec {
   command: readonly string[];
@@ -120,14 +121,14 @@ export class MarketplaceServers implements OnModuleInit, OnModuleDestroy {
           `${MAX_SERVERS} app servers are running already; close one of those apps first`,
         );
       }
-      r = await this.start(id, spec());
+      r = this.start(id, spec());
     }
     const id_ = lease && r.leases.has(lease) ? lease : randomUUID();
     r.leases.set(id_, Date.now() + LEASE_MS);
     try {
       await r.ready;
     } catch (err) {
-      throw new ServiceUnavailableException(err instanceof Error ? err.message : "The app server did not start");
+      throw new ServiceUnavailableException(err instanceof Error ? err.message : NOT_STARTED);
     }
     return { lease: id_ };
   }
@@ -169,12 +170,17 @@ export class MarketplaceServers implements OnModuleInit, OnModuleDestroy {
     }
   }
 
-  private async start(id: string, spec: ServerSpec): Promise<Running> {
-    const port = await this.freePort();
+  /**
+   * Writes the entry before the first wait, its port still open, so a second
+   * request of the same moment finds it and waits for the same start. When no
+   * port is found the entry goes and every waiting request gets the error. A
+   * stop that came during the search for a port starts no process.
+   */
+  private start(id: string, spec: ServerSpec): Running {
     const r: Running = {
       id,
       spec,
-      port,
+      port: 0,
       child: null,
       state: "starting",
       ready: Promise.resolve(),
@@ -186,7 +192,19 @@ export class MarketplaceServers implements OnModuleInit, OnModuleDestroy {
       restartTimer: null,
     };
     this.running.set(id, r);
-    this.spawn(r);
+    r.ready = this.freePort().then(
+      (port) => {
+        r.port = port;
+        if (r.stopping) throw new Error(NOT_STARTED);
+        this.spawn(r);
+        return r.ready;
+      },
+      (err: unknown) => {
+        if (this.running.get(id) === r) this.running.delete(id);
+        throw err;
+      },
+    );
+    r.ready.catch(() => undefined);
     return r;
   }
 

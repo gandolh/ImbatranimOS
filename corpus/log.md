@@ -7805,7 +7805,7 @@ The owner had the Backlog's open todos read on 2026-12-24 and asked for every it
 data stays as it is, and a person sees no difference without an approved drawing. Each item was checked again in the
 code before it became a brief. Nothing was built.
 
-- [Brief 243](briefs/todo/243-one-file-chosen-from-a-tar-comes-out-whatever-its-name.md), One file chosen from a tar
+- [Brief 243](briefs/done/243-one-file-chosen-from-a-tar-comes-out-whatever-its-name.md), One file chosen from a tar
   comes out alone, whatever its name is: a file chosen from a tar comes out also with a backslash, a bracket or a star
   in its name, and brings no other file along.
 - [Brief 244](briefs/todo/244-one-hunk-of-an-old-text-file-is-staged-as-it-is.md), Staging one hunk of an old text
@@ -7908,3 +7908,12 @@ code before it became a brief. Nothing was built.
   budget, so a film shows no coarse blocks after an uncover.
 - [Brief 283](briefs/blocked/283-qt-apps-take-the-desktops-icons.md), waits for its drawing, Qt apps draw the
   desktop's icon set: qt apps take the icon set, the fonts and the file dialog that gtk apps have.
+
+## [2026-12-25] done | Brief 243: one file chosen from a tar comes out alone
+
+The image's busybox `tar` reads a chosen name as a pattern, so `n[1].txt` failed and `p*.txt` brought `photo.txt` along,
+over the one in the folder (1.751.0). A choice with a backslash, a star, a question mark or a bracket in it now unpacks
+the whole archive beside the target and keeps only what was chosen. The size cap is checked from the listing first.
+Every other choice goes to `tar` as before. GNU `tar` spells such names in its list, so the server turns them back when
+that is the program it has. Ready for deploy.
+[Brief 243](briefs/done/243-one-file-chosen-from-a-tar-comes-out-whatever-its-name.md).

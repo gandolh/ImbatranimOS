@@ -185,6 +185,113 @@ describe.each(PROGRAMS)("Extract — the names in a tar archive, with %s", (prog
     expect(await fs.readFile(join(home, "out", "old.txt"), "utf8")).toBe("x");
   });
 
+  describe("a choice from an archive", () => {
+    const mine = "my own words, newer than the archive's";
+
+    /** Unpack what is `chosen` over a folder with a photo.txt of its own, by the names the list has. What is there then. */
+    const choose = async (entries: PackedEntry[], chosen: PackedEntry[]): Promise<string[]> => {
+      await fs.writeFile(join(home, "made.tar.gz"), tarball(entries));
+      await fs.mkdir(join(home, "out"), { recursive: true });
+      await fs.writeFile(join(home, "out", "photo.txt"), mine);
+      const listed = (await service.list("home", "made.tar.gz")).entries.map((entry) => entry.name);
+      expect(listed).toHaveLength(entries.length);
+      const names = chosen.map((entry) => listed[entries.indexOf(entry)] ?? "");
+      try {
+        await service.extract("home", "made.tar.gz", "out", names);
+      } finally {
+        expect((await fs.readdir(home)).filter((name) => name.startsWith(".archive-tmp-"))).toEqual([]);
+        expect(await fs.readFile(join(home, "out", "photo.txt"), "utf8")).toBe(mine);
+      }
+      return (await filesBelow(join(home, "out"))).filter((path) => path !== "photo.txt");
+    };
+    const words = async (name: string): Promise<string> => fs.readFile(join(home, "out", name), "utf8");
+
+    it.each([
+      ["a\\b.txt", ["ab.txt", "a\b.txt"]],
+      ["n[1].txt", ["n1.txt"]],
+      ["p*.txt", ["photo.txt", "plain.txt"]],
+      ["q?.txt", ["qa.txt"]],
+      ["in/p*.txt", ["in/photo.txt", "photo.txt"]],
+    ])("brings %s alone", async (name, others) => {
+      const wanted = file(`./${name}`, "the chosen one");
+      const entries = [folder("./"), ...others.map((other) => file(`./${other}`, "another")), wanted];
+
+      expect(await choose(entries, [wanted])).toEqual([name]);
+      expect(await words(name)).toBe("the chosen one");
+    });
+
+    it("brings what is below a folder with brackets, and nothing of the folder a pattern would mean", async () => {
+      const wanted = [folder("d[1]/"), file("d[1]/one.txt", "1"), file("d[1]/two.txt", "2")];
+      const entries = [folder("d1/"), file("d1/one.txt", "another"), ...wanted];
+
+      expect(await choose(entries, wanted)).toEqual(["d[1]/one.txt", "d[1]/two.txt"]);
+      await fs.rm(join(home, "out"), { recursive: true });
+      expect(await choose(entries, [wanted[0]])).toEqual(["d[1]/one.txt", "d[1]/two.txt"]);
+      expect(await words("d[1]/two.txt")).toBe("2");
+    });
+
+    it("isn't refused for a link that nobody chose, nor for a second name of the file", async () => {
+      const wanted = file("n[1].txt", "the chosen one");
+      const second: PackedEntry = { name: "again.txt", type: "second name", target: "n[1].txt" };
+
+      expect(await choose([wanted, second, link("away", outside)], [wanted])).toEqual(["n[1].txt"]);
+    });
+
+    it("is refused for a chosen link that leads out, and leaves nothing", async () => {
+      const wanted = link("n[1].txt", outside);
+
+      await expect(choose([wanted, file("n1.txt", "another")], [wanted])).rejects.toThrow(/^Refusing symlink entry/);
+      expect(await filesBelow(join(home, "out"))).toEqual(["photo.txt"]);
+    });
+
+    it("leaves nothing when tar can't unpack all of it", async () => {
+      const wanted = file("n[1].txt", "the chosen one");
+
+      await expect(choose([wanted, file("a", "a file"), file("a/b", "in it")], [wanted])).rejects.toThrow(/tar/);
+      expect(await filesBelow(join(home, "out"))).toEqual(["photo.txt"]);
+    });
+
+    it("finds a name with a line break where the list has it whole, and says so where it hasn't", async () => {
+      await fs.writeFile(join(home, "made.tar.gz"), tarball([file("n[1]\nmore é.txt", "x"), file("n1", "another")]));
+      const listed = (await service.list("home", "made.tar.gz")).entries;
+      const chosen = service.extract("home", "made.tar.gz", "out", [listed[0]?.name ?? ""]);
+
+      // busybox writes the line break as it is, so there the name is in the list as two.
+      if (listed.length === 3) {
+        await expect(chosen).rejects.toThrow("That archive does not contain an entry named n[1]");
+      } else {
+        await chosen;
+        expect(await filesBelow(join(home, "out"))).toEqual(["n[1]\nmore é.txt"]);
+      }
+      expect((await fs.readdir(home)).filter((name) => name.startsWith(".archive-tmp-"))).toEqual([]);
+    });
+
+    it("asks tar for ordinary names alone, and unpacks no archive over the cap for the others", async () => {
+      const real = program === "busybox tar" ? `${BUSYBOX} tar` : (await execFileAsync("which", ["tar"])).stdout.trim();
+      const calls = join(home, "calls.txt");
+      await fs.mkdir(join(home, "watched"));
+      await fs.writeFile(join(home, "watched", "tar"), `#!/bin/sh\necho "$*" >> '${calls}'\nexec ${real} "$@"\n`, {
+        mode: 0o755,
+      });
+      process.env.PATH = `${join(home, "watched")}:${process.env.PATH}`;
+      process.env.ARCHIVE_MAX_TOTAL_BYTES = "1000";
+      const unpackings = async (): Promise<string[]> =>
+        (await fs.readFile(calls, "utf8")).split("\n").filter((call) => call.startsWith("-xz"));
+      const [plain, odd] = [file("small.txt", "small"), file("n[1].txt", "the chosen one")];
+      const entries = [file("large.bin", "x".repeat(999)), plain, odd];
+      try {
+        expect(await choose(entries, [plain])).toEqual(["small.txt"]);
+        expect(await unpackings()).toEqual([expect.stringMatching(/ -- small\.txt$/)]);
+
+        await expect(choose(entries, [odd])).rejects.toThrow("Archive uncompresses past the size cap (max 1000 bytes)");
+        expect(await unpackings()).toHaveLength(1);
+        expect(await filesBelow(join(home, "out"))).toEqual(["photo.txt", "small.txt"]);
+      } finally {
+        delete process.env.ARCHIVE_MAX_TOTAL_BYTES;
+      }
+    });
+  });
+
   it("refuses a name too long for any file, before it looks into it", async () => {
     // busybox takes no such archive itself.
     const why = program === "busybox tar" ? /bad archive/ : /too long for any file/;

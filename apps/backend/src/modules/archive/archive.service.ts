@@ -21,7 +21,7 @@ import { basename, dirname, join, posix, relative, sep } from "path";
 import { randomUUID } from "crypto";
 import { openZipEntry, readZipDirectory, ZipFormatError } from "./zip-reader";
 import { DEFLATE_LEVEL, ZipWriter } from "./zip-writer";
-import { entrySegments, readTarListing, refuseUnsafeEntries } from "./tar-listing";
+import { entryPath, entrySegments, readTarListing, refuseUnsafeEntries, type TarEntry } from "./tar-listing";
 import { FilesService } from "../files/files.service";
 import { numberedName } from "../files/numbered-name";
 import { childEnv } from "../../child-env";
@@ -168,6 +168,43 @@ function zipEntryPath(name: string, madeOnWindows: boolean): string {
     throw new BadRequestException(`Refusing absolute archive entry: ${name}`);
   }
   return path;
+}
+
+/** What busybox's `tar` reads as a pattern in a name it is asked for. With any of these it finds other files, or none. */
+const PATTERN_LETTER = /[\\*?[]/;
+
+const GNU_LETTERS: Partial<Record<string, string>> = {
+  a: "\x07",
+  b: "\b",
+  f: "\f",
+  n: "\n",
+  r: "\r",
+  t: "\t",
+  v: "\v",
+  "\\": "\\",
+};
+
+/** How to get from a name that `tar` listed to the one on the disk. GNU's program spells some letters with a backslash. */
+async function readerOfListedNames(): Promise<(listed: string) => string> {
+  const { stdout } = await execFileAsync("tar", ["--version"], { env: childEnv() });
+  if (!stdout.includes("GNU tar")) return (listed) => listed;
+  // In latin1 one letter is one byte, and GNU's program spells bytes: two for `é`.
+  return (listed) =>
+    Buffer.from(
+      Buffer.from(listed)
+        .toString("latin1")
+        .replace(
+          /\\([0-7]{3}|[abfnrtv\\])/g,
+          (_, code: string) => GNU_LETTERS[code] ?? String.fromCharCode(parseInt(code, 8)),
+        ),
+      "latin1",
+    ).toString();
+}
+
+/** Whether `path` is one of `paths`, or lies below one of them. */
+function isAtOrBelow(path: string, paths: ReadonlySet<string>): boolean {
+  for (let at = path; at !== ""; at = at.slice(0, Math.max(at.lastIndexOf("/"), 0))) if (paths.has(at)) return true;
+  return paths.has("");
 }
 
 const refusal = (name: string, err: unknown): ArchiveListing["refused"][number] => ({
@@ -669,6 +706,9 @@ export class ArchiveService {
    *
    * What `tar` writes stays in the staging folder because of the names alone, checked
    * before it starts: {@link refuseUnsafeEntries}.
+   *
+   * A choice with a {@link PATTERN_LETTER} in it can't be left to `tar`. Then the whole archive is unpacked into a
+   * folder beside the staging folder, only the chosen entries go on, and the rest is gone before the check of the tree.
    */
   async stageTarExtraction(opts: {
     root: string;
@@ -686,6 +726,7 @@ export class ArchiveService {
   }): Promise<{ stagingAbs: string; members: string[]; totalBytes: number }> {
     const { root, destVirtual, tmpVirtual, archiveAbs, flavour, only, keepLinks = false } = opts;
     const maxEntries = opts.maxEntries ?? MAX_ENTRIES();
+    const maxTotalBytes = opts.maxTotalBytes ?? MAX_TOTAL_BYTES();
     const timeout = opts.timeoutMs ?? TAR_TIMEOUT_MS;
     const flag = this.tarFlag(flavour);
     const { lines, entries } = await readTarListing(archiveAbs, flag, {
@@ -706,32 +747,66 @@ export class ArchiveService {
       }
     }
 
+    const picked = only && [...only].some((name) => PATTERN_LETTER.test(name)) ? only : undefined;
+    if (picked) this.refuseTooLargeToPickFrom(entries, maxTotalBytes);
+
     const { abs: stagingAbs } = await this.files.resolveSafe(root, tmpVirtual);
+    const { abs: unpackedAbs } = picked ? await this.files.resolveSafe(root, `${tmpVirtual}-all`) : { abs: stagingAbs };
     await fs.mkdir(stagingAbs, { recursive: true });
 
     try {
+      await fs.mkdir(unpackedAbs, { recursive: true });
       const extractArgs = [
         `-x${flag}f`,
         archiveAbs,
         "-C",
-        stagingAbs,
+        unpackedAbs,
         "--no-same-owner",
-        ...(only ? ["--", ...members.filter((m) => only.has(m))] : []),
+        ...(only && !picked ? ["--", ...members.filter((m) => only.has(m))] : []),
       ];
       await execFileAsync("tar", extractArgs, {
         timeout,
         env: childEnv(),
       });
+      if (picked) {
+        await this.moveChosen(unpackedAbs, stagingAbs, picked);
+        await fs.rm(unpackedAbs, { recursive: true, force: true });
+      }
 
-      const totalBytes = await this.verifyExtractedTree(stagingAbs, {
-        maxTotalBytes: opts.maxTotalBytes ?? MAX_TOTAL_BYTES(),
-        maxEntries,
-        keepLinks,
-      });
+      const totalBytes = await this.verifyExtractedTree(stagingAbs, { maxTotalBytes, maxEntries, keepLinks });
       return { stagingAbs, members, totalBytes };
     } catch (err) {
+      await fs.rm(unpackedAbs, { recursive: true, force: true });
       await fs.rm(stagingAbs, { recursive: true, force: true });
       throw err;
+    }
+  }
+
+  /** The whole archive is unpacked for such a choice, so all of it has to stay under the cap. */
+  private refuseTooLargeToPickFrom(entries: readonly TarEntry[], maxTotalBytes: number): void {
+    const total = entries.reduce((sum, entry) => sum + entry.size, 0);
+    if (total >= maxTotalBytes) {
+      throw new PayloadTooLargeException(`Archive uncompresses past the size cap (max ${maxTotalBytes} bytes)`);
+    }
+  }
+
+  /**
+   * Move the chosen entries, each with what is below it, out of a whole unpacked archive. The folders above them are
+   * made as `tar` makes one that wasn't asked for. The names were checked before `tar` ran, so they work as paths.
+   */
+  private async moveChosen(fromAbs: string, toAbs: string, chosen: ReadonlySet<string>): Promise<void> {
+    const onDisk = await readerOfListedNames();
+    const paths = [...chosen].map((name) => ({ name, path: entryPath(onDisk(name)) }));
+    const moved = new Set<string>();
+    // A folder comes before what is in it.
+    for (const { name, path } of paths.sort((a, b) => a.path.length - b.path.length)) {
+      if (isAtOrBelow(path, moved)) continue;
+      moved.add(path);
+      await fs.mkdir(dirname(join(toAbs, path)), { recursive: true });
+      await fs.rename(join(fromAbs, path), join(toAbs, path)).catch((err: NodeJS.ErrnoException) => {
+        if (err.code !== "ENOENT") throw err;
+        throw new BadRequestException(`That archive does not contain an entry named ${name}`);
+      });
     }
   }
 

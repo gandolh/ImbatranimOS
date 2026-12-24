@@ -7732,3 +7732,11 @@ variant: its windows stay light, and Fluent's dark variant left Mousepad's toolb
 stays as it is, because a KDE session changes its colours too. Ready for deploy. What is left is in
 [a todo](todos/what-linux-apps-icons-left-open.md).
 [Brief 192](briefs/done/192-linux-apps-use-the-desktops-icons.md).
+
+## [2026-12-24] brief | Brief 242 filed: Linux apps stop drawing their text in the maths font
+
+Brief 192's captures show every menu and file list of a GTK app in a serif face. Measured in the dev container: the
+fonts file `setup-image.sh` writes knows `sans-serif`, `serif` and `monospace`, but GTK 3 asks for `Sans` and
+libadwaita for `Adwaita Sans`, no family matches, and the one face whose weight is Regular wins, which is DejaVu's
+maths face. [Brief 242](briefs/todo/242-linux-apps-stop-drawing-their-text-in-the-maths-font.md) adds the names and a
+last rule that ends at DejaVu Sans. Brief 192's note has the planner's checks of its build.

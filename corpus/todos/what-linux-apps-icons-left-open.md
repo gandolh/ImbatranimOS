@@ -28,3 +28,6 @@ GTK 3 and GTK 4 apps. The calls are in
   `kdeglobals`. It also needs `KDE_SESSION_VERSION`. The page is a dated record and was left as it is.
 - **The dev container's image** is older than our own Linux icon themes: it has no `/usr/local/share/icons`. The walk
   generated them into a folder of its own. A rebuilt dev image has them.
+- **A GTK app's text is serif**, in the dev container and in the built image alike: the fonts file has no answer for
+  the names GTK asks for. Filed as
+  [brief 242](../briefs/todo/242-linux-apps-stop-drawing-their-text-in-the-maths-font.md).

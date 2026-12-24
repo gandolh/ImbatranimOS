@@ -143,7 +143,7 @@ FROM ${PROD_DEPS} AS proddeps-out
 
 FROM ${RUNTIME_BASE} AS prod
 LABEL org.opencontainers.image.title="ImbatranimOS" \
-      org.opencontainers.image.version="1.740.0"
+      org.opencontainers.image.version="1.741.0"
 WORKDIR /app
 COPY --chown=imbatranim:imbatranim --from=proddeps-out /app/node_modules ./node_modules
 COPY --chown=imbatranim:imbatranim --from=proddeps-out /app/apps/backend/node_modules ./apps/backend/node_modules
@@ -170,7 +170,7 @@ ENV NODE_ENV=production \
     NOTES_DIR=/home/imbatranim/notes \
     CONFIGS_DIR=/home/imbatranim/.imbatranim/configs \
     MARKETPLACE_DIR=/app/marketplace \
-    IMAGE_VERSION=1.740.0
+    IMAGE_VERSION=1.741.0
 VOLUME /home/imbatranim
 VOLUME /nix
 EXPOSE 8080

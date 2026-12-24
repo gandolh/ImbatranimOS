@@ -110,3 +110,10 @@ them new, and its e2e stayed at 254), each rule broken once to see its test fail
 `npm run check:fast` on the host (exit 0), `bash corpus/lint.sh` (exit 0). **Checks skipped:** the image build and
 its health check, the controller's step. **Owner steps:** from the vps-deploy checkout,
 `node cli.ts imbatranim-os all`; then open a GTK app's file dialog under Fluent in dark and say if an icon looks wrong.
+
+**Checked again after the build (2026-12-24, planner):** the gate and every test, none from the cache, in the dev
+container with a home of their own (the backend's 2228 tests and its 254 e2e tests passed). The production image
+built from this commit starts healthy at 60 MiB, holds the four ImbatranimOS themes in `/usr/local/share/icons`, and
+its home has the three files naming `ImbatranimOS-Apricot-Light` after the first start. The captures show one thing
+this brief did not cause: a GTK app's menus and file lists are set in a serif maths font.
+[Brief 242](../todo/242-linux-apps-stop-drawing-their-text-in-the-maths-font.md) has the reason and the repair.

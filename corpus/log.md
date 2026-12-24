@@ -7654,3 +7654,12 @@ gets "The app server did not start", a sentence the service had. Linux apps had 
 `requireNoJob` in the step in which it writes the job, so of two installs started together one runs and the other gets
 409 with the sentence it had. Leases, the limit, crash and restart are as they were. Ready for deploy.
 [Brief 183](briefs/done/183-two-windows-share-one-app-server.md).
+
+## [2026-12-24] todo | Briefs 240 and 239 filed, and what the domutils and app-server briefs left
+
+The backend reference on the docs site prints the absolute path of the folder it was built in, on 348 pages: Compodoc
+is started in the docs folder and falls back to full paths for files outside it. Started in the backend's folder it
+writes `src/…`. [Brief 240](briefs/todo/240-the-backend-reference-shows-repository-paths.md) changes the two scripts
+and adds a check. [Brief 239](briefs/todo/239-semver-moves-to-6-3-2-and-7-8-6.md) moves `semver` inside its ranges,
+which leaves `dompurify` under Monaco as the audit's only name. Three smaller things from briefs 238 and 183 are in
+[a todo](todos/what-the-domutils-and-app-server-briefs-left.md).

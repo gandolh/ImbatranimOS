@@ -1,0 +1,26 @@
+---
+title: What the domutils and app-server briefs left
+created: 2026-12-24
+status: open
+tags: [dependencies, docs, marketplace]
+---
+
+# What the domutils and app-server briefs left
+
+Left by [brief 238](../briefs/done/238-the-docs-build-takes-domutils-through-a-layer-of-our-own.md) and
+[brief 183](../briefs/done/183-two-windows-share-one-app-server.md). Two more things from the same hand-back
+became briefs of their own: [240](../briefs/todo/240-the-backend-reference-shows-repository-paths.md) and
+[239](../briefs/todo/239-semver-moves-to-6-3-2-and-7-8-6.md).
+
+1. **Scramjet's prebuilt files carry their own `domutils` 3.2.2 code.** The backend serves
+   `@mercuryworkshop/scramjet` 1.1.0's `dist` and `lib` as they come; their source maps name one built-in file of
+   `domutils` 3.2.2. An override changes what npm installs beside a package, not what is already built into it, so
+   nothing here reaches it, and `npm audit` reads the lockfile and no longer names it. It parses pages that a person
+   opens in the Browser app, inside that person's own tab. Look again when Scramjet has a release built on 4.1.
+2. **Two different apps that start in the same moment can be given the same free port.** `freePort` in
+   `apps/backend/src/modules/marketplace/marketplace-servers.service.ts` finds a port and lets it go before the app's
+   server binds it. Brief 183 closed the race for one app; between two apps the second server fails to bind and the
+   person sees "The app server did not start". Rare, and it was there before.
+3. **The backend reference differs from one build to the next.** Compodoc gives two interfaces named `Job` each
+   other's file name on some runs and orders six module graphs differently; `llms.txt` carries the time. A comparison
+   of two docs builds leaves `reference/backend/` out, or compares it by text.

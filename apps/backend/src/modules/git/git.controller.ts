@@ -31,7 +31,7 @@ import {
 export class GitController {
   constructor(private readonly gitService: GitService) {}
 
-  /** GET /api/git/status?root=&path= → parsed porcelain status */
+  /** GET /api/git/status?root=&path= → { top, entries } */
   @Get("status")
   status(@CallingApp() who: AppIdentity | null, @Query() q: StatusQueryDto) {
     return this.gitService.as(who).status(q.root, q.path);

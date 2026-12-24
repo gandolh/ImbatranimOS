@@ -7146,7 +7146,7 @@ before it became a brief. Nothing was built.
 
 - [Brief 181](briefs/done/181-restoring-a-backup-keeps-what-came-after-it.md), Restoring a backup keeps what came
   after it: a restore deleted newer files, the Trash, the browser's key and the installed apps.
-- [Brief 182](briefs/todo/182-git-works-in-a-folder-inside-a-repository.md), Git works in a folder inside a
+- [Brief 182](briefs/done/182-git-works-in-a-folder-inside-a-repository.md), Git works in a folder inside a
   repository: stage, discard and diff failed when a subfolder was opened.
 - [Brief 183](briefs/todo/183-two-windows-share-one-app-server.md), Two windows share one app server: two requests at
   once started two servers, and one never stopped.
@@ -7613,3 +7613,11 @@ Nine are deleted, with the one type and the four Notepad calls that only they us
 place without `export`, and `CLOSED_EXPIRED` stays beside the two reasons that are used. No backend route lost its last
 caller. The three raw NUL bytes in `useTrackDurations.ts` and `systemHooks.tsx` are written as `"\0"`, so searches and
 diffs see both files again. Nothing to deploy. [Brief 188](briefs/done/188-exports-nobody-uses-go.md).
+
+## [2026-12-24] done | Brief 182: Git works in a folder inside a repository
+
+Every git command of the backend runs at the repository's top, so the list, the diff and the buttons mean the same files
+whichever folder of the repository is opened (1.728.0). The status answer has a new field `top`: the repository's top as
+a path under the same root, empty when the root itself is the repository. Which folders may be opened, and by which app,
+is unchanged. Ready for deploy; imbatranim-apps' brief 30 uses the field.
+[Brief 182](briefs/done/182-git-works-in-a-folder-inside-a-repository.md).

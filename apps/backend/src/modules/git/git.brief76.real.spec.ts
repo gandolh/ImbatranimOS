@@ -43,7 +43,7 @@ jest.mock("execa", () => {
   };
 });
 
-import { GitService } from "./git.service";
+import { GitService, type GitStatusEntry } from "./git.service";
 import { FilesService } from "../files/files.service";
 
 describe("git against a real repository", () => {
@@ -338,6 +338,107 @@ describe("git against a real repository", () => {
       const { stashes } = await service.stashList("home", repoRel);
       expect(stashes[0].label).toContain(nasty);
       await expect(fs.stat("/tmp/imb-pwned-stash")).rejects.toThrow();
+    });
+  });
+
+  describe.each([
+    ["at its top", "repo"],
+    ["at a folder inside it", "repo/sub"],
+  ])("a repository opened %s", (_where, opened) => {
+    const file = "sub/f";
+    const listed = (answer: { entries: GitStatusEntry[] }) =>
+      answer.entries.map((e) => `${e.index}${e.worktree} ${e.path}`);
+
+    beforeEach(async () => {
+      await fs.mkdir(join(repoAbs(), "sub"));
+      await commitFile(file, "one\n", "init");
+      await fs.writeFile(join(repoAbs(), file), "two\n");
+    });
+
+    it("lists a changed file by its path from the top", async () => {
+      expect(listed(await service.status("home", opened))).toEqual([" M sub/f"]);
+    });
+
+    it("shows the diff of a listed file", async () => {
+      const { diff } = await service.diff("home", opened, false, file);
+      expect(diff.split("\n")).toEqual(expect.arrayContaining(["--- a/sub/f", "+++ b/sub/f", "-one", "+two"]));
+    });
+
+    it("stages a listed file", async () => {
+      expect(listed(await service.stage("home", [file], opened))).toEqual(["M  sub/f"]);
+    });
+
+    it("unstages a listed file", async () => {
+      await service.exec(repoAbs(), ["add", "--", file]);
+      expect(listed(await service.unstage("home", [file], opened))).toEqual([" M sub/f"]);
+    });
+
+    it("discards the changes in a listed file", async () => {
+      expect(listed(await service.discard("home", [file], opened))).toEqual([]);
+      expect(await read(file)).toBe("one\n");
+    });
+
+    it("reads a listed file as it is at HEAD", async () => {
+      expect(await service.showAtHead("home", opened, file)).toEqual({ content: "one\n", exists: true });
+    });
+
+    it("stages one hunk of a file at the top", async () => {
+      await commitFile("top.txt", "one\n", "more");
+      await fs.writeFile(join(repoAbs(), "top.txt"), "two\n");
+      const hunk = "--- a/top.txt\n+++ b/top.txt\n@@ -1 +1 @@\n-one\n+two\n";
+      expect(listed(await service.applyPatch("home", hunk, false, opened))).toEqual([" M sub/f", "M  top.txt"]);
+    });
+  });
+
+  describe("the top of the repository in the status answer", () => {
+    it("is empty when the root itself is the repository", async () => {
+      await fs.mkdir(join(jail, "docs"));
+      await service.exec(jail, ["init", "-q", "-b", "main"]);
+      expect(await service.status("home")).toMatchObject({ top: "" });
+      expect(await service.status("home", "docs")).toMatchObject({ top: "" });
+    });
+
+    it("is a path under the root for a repository two folders down", async () => {
+      await fs.mkdir(join(jail, "work/proj/src"), { recursive: true });
+      await service.exec(join(jail, "work/proj"), ["init", "-q", "-b", "main"]);
+      for (const opened of ["work/proj", "work/proj/src"]) {
+        expect(await service.status("home", opened)).toMatchObject({ top: "work/proj" });
+      }
+    });
+
+    it("is the same path when the root or the folder is reached through a link", async () => {
+      await fs.mkdir(join(repoAbs(), "src"));
+      await fs.symlink(join(repoAbs(), "src"), join(jail, "shortcut"));
+      const linkedRoot = `${jail}-link`;
+      await fs.symlink(jail, linkedRoot);
+      try {
+        process.env.FILES_ROOT = linkedRoot;
+        service = new GitService(new FilesService());
+        for (const opened of ["repo", "shortcut"]) {
+          expect(await service.status("home", opened)).toMatchObject({ top: "repo" });
+        }
+      } finally {
+        await fs.rm(linkedRoot);
+      }
+    });
+  });
+
+  describe("a repository whose top is outside the root", () => {
+    it("stays refused from a folder in the root, beside it, and through a link", async () => {
+      const home = join(repoAbs(), "home");
+      await fs.mkdir(join(home, "proj"), { recursive: true });
+      await fs.mkdir(join(repoAbs(), "beside"));
+      await fs.symlink(join(repoAbs(), "beside"), join(home, "way-out"));
+      process.env.FILES_ROOT = home;
+      service = new GitService(new FilesService());
+
+      for (const opened of ["", "proj"]) {
+        await expect(service.status("home", opened)).rejects.toThrow(/outside the allowed root/);
+        await expect(service.stage("home", ["beside/f"], opened)).rejects.toThrow(/outside the allowed root/);
+      }
+      for (const opened of ["../beside", "way-out"]) {
+        await expect(service.status("home", opened)).rejects.toThrow(/traversal/i);
+      }
     });
   });
 });

@@ -46,6 +46,13 @@ export interface GitStatusEntry {
   staged: boolean;
 }
 
+export interface GitStatus {
+  /** The repository's top as a path under the root that was asked for; "" when the root itself is the repository. */
+  top: string;
+  /** Every change in the repository, by its path from `top`, whichever folder of it was opened. */
+  entries: GitStatusEntry[];
+}
+
 export interface GitCommit {
   hash: string;
   authorName: string;
@@ -187,6 +194,10 @@ export class GitService {
    * is a git work-tree. The directory comes exclusively from
    * `FilesService.resolveSafe` (NUL reject, lexical + symlink
    * containment) — never a client absolute path. Non-repo / missing dir → 404.
+   *
+   * Answers the real path of the repository's top, where every command runs:
+   * `git status` lists paths from the top, and `diff`, `add`, `reset` and
+   * `restore` read them from the folder they run in.
    */
   async resolveRepo(root: string, path?: string): Promise<string> {
     const { rootDir, abs } = await this.filesService.resolveSafe(root, path ?? "");
@@ -214,19 +225,27 @@ export class GitService {
           this.filesService.assertCan(this.caller, op, key, root, path ?? "");
         }
       }
-    } else if (this.caller !== null) {
+      return realTop;
+    }
+    if (this.caller !== null) {
       throw new NotFoundException("Not a git work tree");
     }
-    return abs;
+    return fs.realpath(abs);
   }
 
-  async status(root: string, path?: string): Promise<{ entries: GitStatusEntry[] }> {
+  /** `realPath`, from {@link resolveRepo}, as a path under the root: a client never gets a path of the machine. */
+  private async underRoot(root: string, realPath: string): Promise<string> {
+    const { rootDir } = await this.filesService.resolveSafe(root);
+    return relative(await fs.realpath(rootDir), realPath);
+  }
+
+  async status(root: string, path?: string): Promise<GitStatus> {
     const cwd = await this.resolveRepo(root, path);
     const res = await this.exec(cwd, this.git("status", "--porcelain=v1", "-z", "--untracked-files=all"));
     if (res.exitCode !== 0) {
       throw new BadRequestException(res.stderr.trim() || "git status failed");
     }
-    return { entries: this.parseStatus(res.stdout) };
+    return { top: await this.underRoot(root, cwd), entries: this.parseStatus(res.stdout) };
   }
 
   async log(root: string, path?: string, limit?: number): Promise<{ commits: GitCommit[] }> {
@@ -256,7 +275,7 @@ export class GitService {
     return { diff: res.stdout };
   }
 
-  async stage(root: string, paths: string[], path?: string): Promise<{ entries: GitStatusEntry[] }> {
+  async stage(root: string, paths: string[], path?: string): Promise<GitStatus> {
     const cwd = await this.resolveRepo(root, path);
     this.assertPaths(paths);
     const res = await this.exec(cwd, this.git("add", "--", ...paths));
@@ -266,7 +285,7 @@ export class GitService {
     return this.status(root, path);
   }
 
-  async unstage(root: string, paths: string[], path?: string): Promise<{ entries: GitStatusEntry[] }> {
+  async unstage(root: string, paths: string[], path?: string): Promise<GitStatus> {
     const cwd = await this.resolveRepo(root, path);
     this.assertPaths(paths);
     const res = await this.exec(cwd, this.git("reset", "--", ...paths));
@@ -376,7 +395,7 @@ export class GitService {
    * different and more dangerous verb that this brief does not add. The caller is
    * told that plainly rather than being silently given a no-op.
    */
-  async discard(root: string, paths: string[], path?: string): Promise<{ entries: GitStatusEntry[] }> {
+  async discard(root: string, paths: string[], path?: string): Promise<GitStatus> {
     const cwd = await this.resolveRepo(root, path);
     this.assertPaths(paths);
 
@@ -489,12 +508,7 @@ export class GitService {
    * `--reverse` unstages: applying the same hunk backwards is exactly "take this
    * back out of the index", so one code path serves both directions.
    */
-  async applyPatch(
-    root: string,
-    patch: string,
-    reverse?: boolean,
-    path?: string,
-  ): Promise<{ entries: GitStatusEntry[] }> {
+  async applyPatch(root: string, patch: string, reverse?: boolean, path?: string): Promise<GitStatus> {
     const cwd = await this.resolveRepo(root, path);
     this.assertPatch(patch);
     const rest = ["--cached"];

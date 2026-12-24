@@ -94,6 +94,7 @@ describe("git as an app, against a real repository", () => {
       response: { code: FILE_NOT_GRANTED },
     });
     await expect(service.as(null).status("home", "repo")).resolves.toEqual({
+      top: "repo",
       entries: [],
     });
   });
@@ -101,9 +102,13 @@ describe("git as an app, against a real repository", () => {
   it("opens a repo whose folder was picked, from anywhere inside it", async () => {
     grants.grant(gitGui, join(jail, "repo"), "folder");
     await expect(service.as(gitGui).status("home", "repo")).resolves.toEqual({
+      top: "repo",
       entries: [],
     });
-    await expect(service.as(gitGui).status("home", "repo/src")).resolves.toEqual({ entries: [] });
+    await expect(service.as(gitGui).status("home", "repo/src")).resolves.toEqual({
+      top: "repo",
+      entries: [],
+    });
     await expect(service.as({ ...gitGui, instanceId: "w2" }).status("home", "repo")).rejects.toMatchObject({
       response: { code: FILE_NOT_GRANTED },
     });

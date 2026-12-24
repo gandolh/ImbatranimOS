@@ -7770,3 +7770,13 @@ the walk and are in the code: a terminal's first rows are too small to count as 
 redraws its cursor when it loses the focus. One limit stays, a covered window that starts drawing by itself later:
 [status-linux-apps-layer.md](wiki/status-linux-apps-layer.md). Ready for deploy.
 [Brief 208](briefs/done/208-a-covered-linux-window-goes-quiet.md).
+
+## [2026-12-24] todo | What brief 208 left, and a third test that fails on a busy machine
+
+The controller's check of brief 208: the full gate in the dev container failed once in its test step, on a File
+Manager test that draws 2,000 rows, with the machine's load at 24; every suite passed in the forced run after it (37
+tasks, none from the cache). That test is now on
+[the busy-machine list](todos/tests-that-fail-when-the-machine-is-busy.md). What the brief left is in
+[a todo of its own](todos/what-the-covered-window-brief-left.md): the idle cover can come sooner for a covered window
+that rested when it was covered, a film is in coarse blocks for under a second after an uncover, the protocol page's
+line on `toplevel_visible`, a window restored minimised that is told hidden late, and the corner number in the code.

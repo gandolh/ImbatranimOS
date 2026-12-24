@@ -45,6 +45,13 @@ in the forced run of every suite straight after:
 - `apps/core/src/modules/marketplace/KitAppHost.test.tsx`, "renders a service kit app without taking a lease": its
   `settle()` waits 20 times 10 ms and then expects the app's element. Wait for the element.
 
+A third failed once on 2026-12-24, in a full `npm run check` with the machine's load at 24. It passed in the forced
+run of every suite straight after:
+
+- `apps/add-ons/file-manager/src/components/EntryIcon.test.tsx`, "asks for each icon of 2,000 files once, and draws
+  every one when it is here": it draws 2,000 rows inside the default limit of a test. Give it a limit that fits
+  2,000 rows, or count the questions on fewer rows and keep one test for the 2,000.
+
 Two things beside them, not tests:
 
 - `apps/backend/src/modules/marketplace/marketplace-servers.service.ts` measures how long it waits for a server's health

@@ -52,6 +52,15 @@ run of every suite straight after:
   every one when it is here": it draws 2,000 rows inside the default limit of a test. Give it a limit that fits
   2,000 rows, or count the questions on fewer rows and keep one test for the 2,000.
 
+A fourth failed once the same evening, in a full `npm run check` with the load at 30. It passed in the forced run of every
+suite straight after:
+
+- `apps/core/src/modules/linux-windows/connection.test.ts`, "connects again without VP8, and its windows come back where
+  they were": it waits one second, the default of `vi.waitFor`, for the tab to give VP8 up. Two things can stop that: the
+  load, or a clock that steps, because `fail` in `apps/core/src/modules/linux-windows/frames.ts` counts the failures of
+  the last ten seconds with `Date.now()`. A step of more than ten seconds between two of them makes the tab forget the
+  first, in the test and for a person. `performance.now()` doesn't step.
+
 Two things beside them, not tests:
 
 - `apps/backend/src/modules/marketplace/marketplace-servers.service.ts` measures how long it waits for a server's health

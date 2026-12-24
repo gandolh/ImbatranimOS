@@ -7791,3 +7791,10 @@ remembered. Two rules came out of the build: a phone writes nothing, since the s
 connection isn't a close. Until brief 210 tells dialogs apart, a Linux app's dialog can leave its place for the app.
 [os-layering.md](wiki/os-layering.md), ready for deploy.
 [Brief 213](briefs/done/213-windows-remember-their-size-and-place.md).
+
+## [2026-12-24] todo | What the window-places brief left
+
+Three items from [brief 213](briefs/done/213-windows-remember-their-size-and-place.md): snapping a maximised window, a
+log-off, and Linux apps without an id. Brief 210 got one more decision from it, and the busy-machine list a fourth test:
+the tab counts decoder failures with a clock that can step. See
+[the todo](todos/what-the-window-places-brief-left.md).

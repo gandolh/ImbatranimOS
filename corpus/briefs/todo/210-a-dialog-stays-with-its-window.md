@@ -38,6 +38,8 @@ All settled. None is open.
 - **No dimming, no shake.**
 - **On a phone** a dialog opens at its own size, centred, when it fits. Otherwise it is maximised, as today.
 - **When the parent goes and the dialog doesn't,** the dialog becomes an ordinary window, with its own button.
+- **A dialog's close remembers no place** (added 2026-12-24, from brief 213's builder): call
+  `closeWindow(id, { remember: false })`. Otherwise a dialog that closes last leaves its place for the app's next window.
 
 ## Files you OWN
 

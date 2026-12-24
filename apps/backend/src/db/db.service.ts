@@ -1,9 +1,10 @@
 import { Injectable, Optional, OnApplicationBootstrap, OnModuleInit, OnModuleDestroy } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import Database from "better-sqlite3";
-import { existsSync, readdirSync, renameSync, rmSync } from "fs";
+import { existsSync, renameSync, rmSync } from "fs";
 import type { Env } from "../config/env.schema";
 import { homeRoot } from "../modules/app-data/app-data.paths";
+import { putDatabaseBack, rollbackFolders, undoCutShortRestores } from "../modules/backup/restore-plan";
 import { LogService } from "../modules/logs/log.service";
 
 const DUPLICATE_COLUMN = /duplicate column name/i;
@@ -16,14 +17,6 @@ function isAlreadyApplied(err: unknown, pattern: RegExp): boolean {
 /** The newest schema this build knows; a restore refuses anything newer. */
 export const LEDGER_VERSION = 19;
 
-/** How the folder begins, in the home, that holds the old files until a restore is done with them. */
-export const RESTORE_ROLLBACK_PREFIX = ".imbatranim-rollback-";
-
-function unfinishedRestores(home: string): string[] {
-  if (!existsSync(home)) return [];
-  return readdirSync(home).filter((name) => name.startsWith(RESTORE_ROLLBACK_PREFIX));
-}
-
 @Injectable()
 export class DbService implements OnModuleInit, OnApplicationBootstrap, OnModuleDestroy {
   db: Database.Database;
@@ -34,6 +27,9 @@ export class DbService implements OnModuleInit, OnApplicationBootstrap, OnModule
    */
   migrationFailure: string | null = null;
 
+  /** Whether this start undid a restore that was cut short. */
+  restoreUndone = false;
+
   constructor(
     private readonly config: ConfigService<Env, true>,
     @Optional() private readonly logs?: LogService,
@@ -41,6 +37,7 @@ export class DbService implements OnModuleInit, OnApplicationBootstrap, OnModule
 
   onModuleInit() {
     try {
+      this.undoCutShortRestore();
       this.refuseUnfinishedRestore();
       this.open({ mustExist: false });
     } catch (err) {
@@ -53,13 +50,20 @@ export class DbService implements OnModuleInit, OnApplicationBootstrap, OnModule
     this.recordClosed();
   }
 
+  /** The old files go back before the database opens, or it would be the wrong one. */
+  private undoCutShortRestore(): void {
+    const { undone, failure } = undoCutShortRestores(homeRoot());
+    this.restoreUndone = undone;
+    if (failure !== null) throw new Error(failure);
+  }
+
   /**
    * No database is a new machine, unless a restore's folder of old files is there: then the
    * machine has an owner already, and their database is in that folder.
    */
   private refuseUnfinishedRestore(): void {
     if (existsSync(this.path())) return;
-    const folders = unfinishedRestores(homeRoot());
+    const folders = rollbackFolders(homeRoot());
     if (folders.length === 0) return;
     throw new Error(
       `it is missing, and a restore did not finish. The files from before the restore are in ${folders.join(", ")}, in the home folder. Put them back, then start the system again.`,
@@ -136,10 +140,12 @@ export class DbService implements OnModuleInit, OnApplicationBootstrap, OnModule
    * the file being replaced, and leaving them next to a different database is how
    * you get a "file is not a database" on the next boot. `migrate()` runs after
    * reopening so a backup taken by an older image is brought forward.
+   *
+   * With `keepAt`, the old database stays there, for {@link putBack}.
    */
-  replaceWith(sourcePath: string): void {
+  replaceWith(sourcePath: string, keepAt?: string): void {
     const target = this.path();
-    const previous = `${target}.previous`;
+    const previous = keepAt ?? `${target}.previous`;
     this.db.close();
     const hadPrevious = existsSync(target);
     for (const suffix of ["-wal", "-shm"]) {
@@ -161,7 +167,13 @@ export class DbService implements OnModuleInit, OnApplicationBootstrap, OnModule
       }
       throw err;
     }
-    if (hadPrevious) rmSync(previous, { force: true });
+    if (hadPrevious && keepAt === undefined) rmSync(previous, { force: true });
+  }
+
+  /** Undo a {@link replaceWith} that kept the old database at `keptAt`. The caller opens it again. */
+  putBack(keptAt: string): void {
+    if (this.db?.open) this.db.close();
+    putDatabaseBack(keptAt, this.path());
   }
 
   /**

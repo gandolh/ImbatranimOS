@@ -84,6 +84,56 @@ describe("a machine whose database is missing (e2e)", () => {
     await claim(http).expect(503);
   });
 
+  /** What a stop leaves right after a restore moved the system's folder away. */
+  const cutShort = async (undoFile: string) => {
+    await fs.mkdir(at(KEPT));
+    await fs.writeFile(at(KEPT, ".imbatranim-undo.json"), undoFile);
+    await fs.rename(at(".imbatranim"), at(KEPT, ".imbatranim"));
+    await fs.mkdir(at(".imbatranim-restore-5f0c", ".imbatranim"), { recursive: true });
+  };
+
+  it("undoes a restore that was cut short, opens with the owner's database, and says so once", async () => {
+    await claim(await start()).expect(204);
+    await app?.close();
+    await cutShort(
+      JSON.stringify({
+        staging: ".imbatranim-restore-5f0c",
+        entries: [{ name: ".imbatranim", existed: true }],
+        database: null,
+      }),
+    );
+
+    const http = await start();
+
+    expect((await http.get("/api/identity").expect(200)).body).toMatchObject({ setUp: true });
+    const signedIn = await http.post("/api/identity/local/sign-in").send({ password: PASSWORD }).expect(204);
+    const cookie = signedIn.get("Set-Cookie") ?? [];
+    await http.post("/api/backup/notice/claim").expect(401);
+    const ask = async () =>
+      (await http.post("/api/backup/notice/claim").set("Cookie", cookie).expect(200)).body as unknown;
+    expect(await ask()).toEqual({
+      notice: { title: "A restore was interrupted", body: "Your files are as they were before it." },
+    });
+    expect(await ask()).toEqual({ notice: null });
+    expect((await fs.readdir(home)).filter((name) => name.startsWith(".imbatranim-"))).toEqual([]);
+  });
+
+  it("stays closed when a restore can't be undone, also with a database in its place", async () => {
+    await claim(await start()).expect(204);
+    await app?.close();
+    await cutShort("{");
+    await fs.cp(at(KEPT, ".imbatranim"), at(".imbatranim"), { recursive: true });
+
+    const http = await start();
+
+    expect(messageOf(await http.get("/api/identity").expect(503))).toContain(KEPT);
+    await claim(http).expect(503);
+    expect((await fs.readdir(home)).filter((name) => name.startsWith(".imbatranim-")).sort()).toEqual([
+      ".imbatranim-restore-5f0c",
+      KEPT,
+    ]);
+  });
+
   describe.each(TOKENS)("%s", (_, setupToken) => {
     it("stays closed when a restore could not put the database back", async () => {
       const http = await start(setupToken);

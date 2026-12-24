@@ -18,6 +18,12 @@ export interface BackupManifest {
   excluded: string[];
 }
 
+/** What the last start did about a restore, for the desktop's notification. */
+export interface BackupNotice {
+  title: string;
+  body: string;
+}
+
 /** What `GET /api/backup/info` reports before the user commits to a download. */
 export interface BackupInfo {
   /** Bytes on disk under the home root, from the bounded walk (a floor). */

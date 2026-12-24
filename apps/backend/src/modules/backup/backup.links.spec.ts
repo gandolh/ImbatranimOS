@@ -178,7 +178,12 @@ describe.each(PROGRAMS)("BackupService — links and second names, with %s", (pr
     });
 
     it("with what an earlier restore and an unpacking left in the home, which stays out of the backup", async () => {
-      const left = [".imbatranim-rollback-5f0c/a.txt", ".imbatranim-restore-5f0c/a.txt", ".archive-tmp-5f0c/a.txt"];
+      const left = [
+        ".imbatranim-rollback-5f0c/a.txt",
+        ".imbatranim-restore-5f0c/a.txt",
+        ".imbatranim-undo.json",
+        ".archive-tmp-5f0c/a.txt",
+      ];
       for (const rel of left) await write(rel, "left behind");
       const path = await takeBackup();
       for (const rel of left) await write(rel, "changed since");
@@ -419,6 +424,8 @@ describe.each(PROGRAMS)("BackupService — links and second names, with %s", (pr
       ["the apps' caches", ".cache/imbatranim"],
       ["a restore's old files", ".imbatranim-rollback-x"],
       ["a restore's own copy", ".imbatranim-restore-x"],
+      ["a restore's undo file", ".imbatranim-undo.json"],
+      ["a restore's old database", ".imbatranim-undo-database"],
       ["an unpacking's own copy", ".archive-tmp-x"],
     ])("can't bring anything to %s", async (_, place) => {
       const parents =

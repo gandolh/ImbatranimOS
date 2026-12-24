@@ -29,7 +29,8 @@ What a restore does with your files:
 - **A folder whose place is a file in the backup** goes to the Trash.
 - **Links come back as links,** also one to a system file or to a file that is gone. The restore never follows them. A file with two names, as a local `git clone` makes, keeps both.
 - **When something can't be put back,** the old files stay in a folder named `.imbatranim-rollback-…` in your home. The message after the restore names it, and so does the Logs app. Take out what you need, then delete the folder. The system never deletes it by itself.
-- **When a restore is cut short,** because the container stopped in the middle of it, the machine can start without its database. Then nobody can sign in or set it up, and the sign-in names the `.imbatranim-rollback-…` folder that has your files. Put them back [from the host](#a-restore-that-was-cut-short).
+- **When a restore is cut short,** because the container stopped in the middle of it, the next start undoes it. The desktop then says "A restore was interrupted. Your files are as they were before it.", and so does the Logs app. Restore the backup again if you still want it.
+- **When that can't be undone,** the desktop stays closed, deletes nothing, and the sign-in names the `.imbatranim-rollback-…` folder that has your files. Start the container once more. If the message comes back, put them back [from the host](#a-restore-that-could-not-be-undone).
 
 A restore signs you out, because the backup brings its own password with it. Sign in with the password the backup was taken with.
 
@@ -44,16 +45,25 @@ docker run --rm -v infrastructure_imbatranim-home:/home/imbatranim -v "$(pwd)":/
 
 Restore it into a fresh volume the same way in reverse: `tar xzf` instead of `czf`, extracting into the mounted volume.
 
-## A restore that was cut short
+## A restore that could not be undone
 
-Do this only when the sign-in says that the database is missing and a restore did not finish. Stop the container, copy the old files over what the restore had put in their place, and start it again. Take the folder's name from the message:
+Do this only when the sign-in still says, after a second start, that a restore did not finish. The message also says what failed: a full or read-only disk stops these commands too, so solve that first.
+
+Stop the container. Then move what the restore had put in the home out of the way, and your files back in its place. Take the folder's name from the message:
 
 ```bash
-docker run --rm -v infrastructure_imbatranim-home:/home/imbatranim alpine sh -c \
-  "cd /home/imbatranim && cp -a .imbatranim-rollback-NAME/. ."
+docker run --rm -v infrastructure_imbatranim-home:/home/imbatranim alpine sh -c '
+  cd /home/imbatranim/.imbatranim-rollback-NAME && mkdir -p ../from-the-backup || exit 1
+  for f in * .[!.]*; do
+    case "$f" in .imbatranim-undo*) continue ;; esac
+    [ -e "$f" ] || [ -L "$f" ] || continue
+    [ ! -e "../$f" ] && [ ! -L "../$f" ] || mv "../$f" ../from-the-backup/ || exit 1
+    mv "$f" .. || exit 1
+  done
+  rm -f .imbatranim-undo.json'
 ```
 
-Sign in with your old password, look that everything is there, and delete the folder.
+Start the container and sign in with your old password. A folder that only the backup had stays in your home. When everything is there, delete `from-the-backup` and the `.imbatranim-rollback-…` folder. If the folder has a file `.imbatranim-undo-database`, your `DB_PATH` lies outside what the backup holds: that file is your old database, so move it to that path before you start the container.
 
 ## A lost password
 

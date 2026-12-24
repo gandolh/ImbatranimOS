@@ -1,0 +1,23 @@
+{
+  "covers": [
+    "apps/backend/src/modules/backup/restore-plan.ts",
+    "apps/backend/src/modules/backup/backup.service.ts",
+    "apps/backend/src/db/db.service.ts"
+  ],
+  "runs": {
+    "Restore.today.cfg": "holds",
+    "Restore.today-database-beside.cfg": "holds",
+    "Restore.no-undo-file.cfg": "OpenMeansWhole",
+    "Restore.database-not-kept.cfg": "OldOnce",
+    "Restore.copy-goes-first.cfg": "MineStays",
+    "Restore.undo-file-stays.cfg": "MineStays"
+  },
+  "confirmed": {
+    "code": {
+      "apps/backend/src/modules/backup/restore-plan.ts": "c479cf92303d642cccadab9a84616ff7c144d648",
+      "apps/backend/src/modules/backup/backup.service.ts": "47c8a6c580095415d4880f52abaa782f4479e225",
+      "apps/backend/src/db/db.service.ts": "54896410605f563c1915e793f53bb4d45758570d"
+    },
+    "model": "23f40e1b1c88d872a26d231c5198ed3aa2175c85acb1818e941f8f03d4759aff"
+  }
+}

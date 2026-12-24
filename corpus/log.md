@@ -7538,3 +7538,13 @@ unpacking works in come from one list: a backup leaves them out and a restore re
 follow a link on the way there, so a home whose `.local` is a link backs up without its Trash and restores with both
 `tar` programs. What a restore moves to the Trash goes through `TrashService.moveIn`, so emptying the Trash meanwhile
 leaves it listed. Ready for deploy.
+
+## [2026-12-24] backend, backup | a restore that is cut short is undone at the next start
+
+Before its first move a restore writes what it will move into `.imbatranim-undo.json`, in the folder of the old files,
+and deletes that file as its last step. A start that finds the file puts every old entry and the old database back
+before it opens the database, deletes the staged copy, and tells it once on the desktop and in the Logs app. A step the
+disk refuses leaves the desktop closed with the folder's name, and the next start goes on from there. No backup holds
+the file, and an archive that has one is refused. The order of the steps is a checked model,
+[verify-restore](../.claude/skills/verify-restore/SKILL.md), and a test ends a real process after each change on the
+disk. Ready for deploy.

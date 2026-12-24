@@ -25,7 +25,7 @@ restarted at 01 on 2026-11-02 (see [log.md](../log.md), "Briefs reset").
 - **Identity** (2026-10-07). One sign-in, the machine's own, everywhere: a
   single owner claims the machine on first visit, gated by `SETUP_TOKEN` where
   it is set (the deploy requires one); scrypt hashes, an `imb_session` cookie
-  whose hash is stored, per-address backoff; a restore ends every session. A start without its database, beside the old files of a restore that did not finish, stays closed and names their folder (2026-12-24, ready for deploy).
+  whose hash is stored, per-address backoff; a restore ends every session. A start undoes a restore that was cut short before it opens the database; one it can't undo, or one without its database beside an earlier restore's old files, stays closed and names their folder (2026-12-24, ready for deploy).
   Ward's module, variables and token refresh are gone. The cover screen hides
   the desktop and is not a lock. Shared-origin risk accepted: a script on a
   sibling app can send requests the browser signs with `imb_session`

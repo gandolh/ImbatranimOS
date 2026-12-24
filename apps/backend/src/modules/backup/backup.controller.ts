@@ -20,7 +20,7 @@ import type { Response } from "express";
 import { UserOnlyGuard } from "../app-identity/calling-app";
 import { MulterExceptionFilter } from "../files/multer-exception.filter";
 import { BackupService } from "./backup.service";
-import { RestoreApplyDto } from "./dto/backup.dto";
+import { type BackupNotice, RestoreApplyDto } from "./dto/backup.dto";
 
 const MAX_BACKUP_UPLOAD_BYTES = Number(process.env.BACKUP_MAX_UPLOAD_BYTES) || 4 * 1024 * 1024 * 1024;
 
@@ -92,6 +92,13 @@ export class BackupController {
   inspect(@UploadedFile() file?: { path: string }) {
     if (!file) throw new BadRequestException("Choose a backup file to restore");
     return this.backup.inspect(file.path);
+  }
+
+  /** POST /api/backup/notice/claim → what the last start did about a restore, told to one desktop */
+  @Post("notice/claim")
+  @HttpCode(HttpStatus.OK)
+  claimNotice(): { notice: BackupNotice | null } {
+    return { notice: this.backup.claimNotice() };
   }
 
   /** POST /api/backup/restore/apply { id, confirm: 'RESTORE' } → what was restored */

@@ -13,11 +13,11 @@ import { execFile, spawn } from "child_process";
 import { randomUUID } from "crypto";
 import { promises as fs } from "fs";
 import { tmpdir } from "os";
-import { basename, dirname, isAbsolute, join, relative, sep } from "path";
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "path";
 import type { Readable } from "stream";
 import { promisify } from "util";
 import Database from "better-sqlite3";
-import { DbService, LEDGER_VERSION, RESTORE_ROLLBACK_PREFIX } from "../../db/db.service";
+import { DbService, LEDGER_VERSION } from "../../db/db.service";
 import { browserProfileKeyPath } from "../browser/browser-profile.service";
 import { dropForeignBuilds } from "../marketplace/installed-build";
 import { marketplaceAppsDir } from "../marketplace/marketplace.service";
@@ -30,7 +30,18 @@ import { entryPath, readTarListing, refuseUnsafeEntries, type TarEntry } from ".
 import { LogService } from "../logs/log.service";
 import { LocalIdentityService } from "../local-identity/local-identity.service";
 import { childEnv } from "../../child-env";
-import type { BackupInfo, BackupManifest, RestoreEntry, RestorePreview } from "./dto/backup.dto";
+import type { BackupInfo, BackupManifest, BackupNotice, RestoreEntry, RestorePreview } from "./dto/backup.dto";
+import {
+  dropUnusedRollback,
+  hasRestorePlan,
+  OLD_DATABASE,
+  planRestore,
+  removeRestorePlan,
+  RESTORE_ROLLBACK_PREFIX,
+  RESTORE_STAGING_PREFIX,
+  UNDO_PREFIX,
+  writeRestorePlan,
+} from "./restore-plan";
 
 const execFileAsync = promisify(execFile);
 
@@ -51,10 +62,13 @@ const MANIFEST_MEMBER = `${STAGING_REL}/manifest.json`;
 const DB_SNAPSHOT_MEMBER = `${STAGING_REL}/db.sqlite`;
 const SIDECAR_SUFFIXES = ["-wal", "-shm", "-journal"];
 
-const RESTORE_STAGING_PREFIX = ".imbatranim-restore-";
+/** How the names begin, right in the home, that a restore or an unpacking works with. */
+const WORK_PREFIXES = [RESTORE_STAGING_PREFIX, RESTORE_ROLLBACK_PREFIX, UNDO_PREFIX, ".archive-tmp-"];
 
-/** How the folders begin, right in the home, that a restore or an unpacking works in. */
-const WORK_PREFIXES = [RESTORE_STAGING_PREFIX, RESTORE_ROLLBACK_PREFIX, ".archive-tmp-"];
+const UNDONE: BackupNotice = {
+  title: "A restore was interrupted",
+  body: "Your files are as they were before it.",
+};
 
 /** More links than any system follows on one way. */
 const MAX_LINKS = 100;
@@ -120,6 +134,8 @@ export interface RestoreResult {
   keptIn?: string;
 }
 
+type UndoStep = () => Promise<void> | void;
+
 interface PendingUpload {
   tarballPath: string;
   manifest: BackupManifest;
@@ -139,7 +155,7 @@ function isAt(place: string, path: string): boolean {
   return path === place || path.startsWith(`${place}/`);
 }
 
-/** Whether `path`, or the folder right in the home that it is in, is one a restore or an unpacking works in. */
+/** Whether `path`, or what it lies in right in the home, is something a restore or an unpacking works with. */
 function isWorkFolder(path: string): boolean {
   return WORK_PREFIXES.some((prefix) => path.startsWith(prefix));
 }
@@ -171,6 +187,7 @@ export class BackupService implements OnApplicationBootstrap {
    */
   private running: "backup" | "restore" | null = null;
   private readonly pending = new Map<string, PendingUpload>();
+  private notice: BackupNotice | null = null;
 
   constructor(
     private readonly files: FilesService,
@@ -183,17 +200,33 @@ export class BackupService implements OnApplicationBootstrap {
   ) {}
 
   /**
-   * Clear up after a restore that a stop cut short. The staged copy holds only what
-   * the archive does. The files it had moved aside may be the only copy, so they stay.
+   * Clear up after a restore that a stop cut short, once {@link DbService} has undone it. The
+   * staged copy holds only what the archive does. It stays while an undo has steps left, which
+   * read it. The files a restore had moved aside may be the only copy, so they stay.
    */
   async onApplicationBootstrap(): Promise<void> {
+    if (this.db.restoreUndone) {
+      this.notice = UNDONE;
+      const words = `${UNDONE.title}. ${UNDONE.body}`;
+      this.logger.warn(words);
+      this.logs.record("warn", "backup.restore-undone", words);
+    }
     const home = await this.homeRoot();
-    for (const name of await fs.readdir(home).catch(() => [] as string[])) {
+    const names = await fs.readdir(home).catch(() => [] as string[]);
+    if (names.some((name) => name.startsWith(RESTORE_ROLLBACK_PREFIX) && hasRestorePlan(home, name))) return;
+    for (const name of names) {
       if (name.startsWith(RESTORE_STAGING_PREFIX)) await this.discard(join(home, name));
-      if (name.startsWith(RESTORE_ROLLBACK_PREFIX)) {
+      if (name.startsWith(RESTORE_ROLLBACK_PREFIX) && !dropUnusedRollback(home, name)) {
         this.reportKept(name, `An earlier restore left files behind. ${whereKept(name)}`);
       }
     }
+  }
+
+  /** What a desktop has to tell the person, once: the first one that asks gets it. */
+  claimNotice(): BackupNotice | null {
+    const notice = this.notice;
+    this.notice = null;
+    return notice;
   }
 
   private begin(work: "backup" | "restore"): void {
@@ -485,6 +518,7 @@ export class BackupService implements OnApplicationBootstrap {
     const rollbackAbs = join(home, rollbackName);
     let stagingAbs = "";
     let oldTreeNeeded = false;
+    let planned = false;
 
     try {
       const staged = await this.archive.stageTarExtraction({
@@ -500,7 +534,9 @@ export class BackupService implements OnApplicationBootstrap {
       });
       stagingAbs = staged.stagingAbs;
 
-      const names = (await fs.readdir(stagingAbs)).filter((n) => n !== ".");
+      // A database right in the home is no entry: the snapshot takes its place.
+      const [live] = this.databaseFiles(home);
+      const names = (await fs.readdir(stagingAbs)).filter((n) => n !== "." && n !== live);
       if (names.length === 0) {
         throw new BadRequestException("That backup contains nothing to restore");
       }
@@ -509,15 +545,21 @@ export class BackupService implements OnApplicationBootstrap {
       this.validateSnapshot(join(stagingAbs, DB_SNAPSHOT_MEMBER));
 
       await fs.mkdir(rollbackAbs, { recursive: true });
-      const undo: (() => Promise<void>)[] = [];
+      const plan = planRestore(home, stagingVirtual, names, this.databaseBeside(home, names));
+      const undo: UndoStep[] = [];
       let swapped = false;
       oldTreeNeeded = true;
+      planned = true;
       try {
+        await writeRestorePlan(home, rollbackName, plan);
         await this.swapIn(home, stagingAbs, rollbackAbs, names, undo);
         swapped = true;
-        await this.installDatabase(home);
+        await this.installDatabase(home, plan.database === null ? undefined : join(rollbackAbs, OLD_DATABASE), undo);
+        removeRestorePlan(home, rollbackName);
+        planned = false;
       } catch (err) {
         oldTreeNeeded = !(await this.runUndo(undo));
+        planned = !this.forgetPlan(home, rollbackName);
         if (swapped) {
           try {
             this.db.reopen();
@@ -561,8 +603,31 @@ export class BackupService implements OnApplicationBootstrap {
       throw new InternalServerErrorException(message);
     } finally {
       await fs.rm(upload.tarballPath, { force: true });
-      if (stagingAbs !== "") await this.discard(stagingAbs);
-      if (!oldTreeNeeded) await this.discard(rollbackAbs);
+      if (!planned) {
+        if (stagingAbs !== "") await this.discard(stagingAbs);
+        if (!oldTreeNeeded) await this.discard(rollbackAbs);
+      }
+    }
+  }
+
+  /** Where the database lies when none of `names` brings its folder along, else null. */
+  private databaseBeside(home: string, names: string[]): string | null {
+    const [live] = this.databaseFiles(home);
+    return live !== undefined && names.includes(topLevelOf(live)) ? null : resolve(this.db.path());
+  }
+
+  /**
+   * The restore undid what it could, and the desktop goes on: a start must not undo over what the
+   * person makes from here on. False when the plan could not go. Then the staged copy has to stay,
+   * because it tells a start what is already back.
+   */
+  private forgetPlan(home: string, rollbackName: string): boolean {
+    try {
+      removeRestorePlan(home, rollbackName);
+      return true;
+    } catch (err) {
+      this.logger.error(`Could not delete the undo file in ${rollbackName}: ${String(err)}`);
+      return false;
     }
   }
 
@@ -595,7 +660,7 @@ export class BackupService implements OnApplicationBootstrap {
     stagingAbs: string,
     rollbackAbs: string,
     names: string[],
-    undo: (() => Promise<void>)[],
+    undo: UndoStep[],
   ): Promise<void> {
     for (const name of names) {
       const live = join(home, name);
@@ -616,14 +681,15 @@ export class BackupService implements OnApplicationBootstrap {
    * True when nothing in the old tree is needed any more.
    *
    * Never put back: the old database's files, which would damage the restored one,
-   * and an old backup staging folder, whose place the backup's own took.
+   * whether they lie in their folder or beside the old tree, and an old backup staging
+   * folder, whose place the backup's own took.
    *
    * A folder where the backup has a file, or a file where it has a folder, was
    * made since, and has no place left: it goes to the Trash. That waits for the
    * end, when the old Trash is back.
    */
   private async putBackNewer(home: string, rollbackAbs: string): Promise<boolean> {
-    const replaced = new Set([...this.databaseFiles(home), STAGING_REL]);
+    const replaced = new Set([...this.databaseFiles(home), OLD_DATABASE, STAGING_REL]);
     const displaced: string[] = [];
     let complete = true;
     const attempt = async (rel: string, step: () => Promise<void>): Promise<void> => {
@@ -665,7 +731,7 @@ export class BackupService implements OnApplicationBootstrap {
    * already succeeded, on the same filesystem, so the recovery cannot itself
    * run out of space or cross a device boundary. True when every step worked.
    */
-  private async runUndo(undo: (() => Promise<void>)[]): Promise<boolean> {
+  private async runUndo(undo: UndoStep[]): Promise<boolean> {
     let complete = true;
     for (const step of [...undo].reverse()) {
       try {
@@ -723,13 +789,16 @@ export class BackupService implements OnApplicationBootstrap {
    * An installed app comes back as its row alone, because no backup holds the builds. The
    * Store shows such an app as missing its build and installs it again. A row that names no
    * build an install wrote goes: the paths made of it could lie anywhere.
+   *
+   * With `keepAt`, the old database lies there until the restore is done, and `undo` puts it back.
    */
-  private async installDatabase(home: string): Promise<void> {
+  private async installDatabase(home: string, keepAt: string | undefined, undo: UndoStep[]): Promise<void> {
     const snapshotAbs = join(home, DB_SNAPSHOT_MEMBER);
     if (!(await this.exists(snapshotAbs))) {
       throw new InternalServerErrorException("The restored archive carried no database snapshot");
     }
-    this.db.replaceWith(snapshotAbs);
+    if (keepAt !== undefined) undo.push(() => this.db.putBack(keepAt));
+    this.db.replaceWith(snapshotAbs, keepAt);
     this.localIdentity.revokeAll();
     const dropped = dropForeignBuilds(this.db.db);
     if (dropped.length > 0) {

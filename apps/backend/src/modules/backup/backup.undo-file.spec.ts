@@ -1,0 +1,258 @@
+import nodeFs, { promises } from "fs";
+import * as fs from "fs/promises";
+import { tmpdir } from "os";
+import { dirname, join } from "path";
+import { backUp, homeOf, type Place, startMachine } from "../../../test/fixtures/stopped-restore";
+import { LocalIdentityService } from "../local-identity/local-identity.service";
+
+const UNDO_FILE = ".imbatranim-undo.json";
+const refused = () => Object.assign(new Error("EIO: i/o error"), { code: "EIO" });
+
+describe("a restore's undo file", () => {
+  let place: Place;
+  let machine: Awaited<ReturnType<typeof startMachine>>;
+  const prevRoot = process.env.FILES_ROOT;
+  const at = (...parts: string[]) => join(homeOf(place), ...parts);
+  const read = (...parts: string[]) => fs.readFile(at(...parts), "utf8");
+  const write = async (rel: string, content: string): Promise<void> => {
+    await fs.mkdir(dirname(at(rel)), { recursive: true });
+    await fs.writeFile(at(rel), content);
+  };
+  const addTodo = (text: string) => machine.db.db.prepare("INSERT INTO todos (text) VALUES (?)").run(text);
+  const todos = () =>
+    (machine.db.db.prepare("SELECT text FROM todos").all() as { text: string }[]).map((row) => row.text);
+  const leftovers = async () => (await fs.readdir(homeOf(place))).filter((n) => n.startsWith(".imbatranim-")).sort();
+  const restart = async () => {
+    machine.db.onModuleDestroy();
+    machine = await startMachine(place);
+  };
+
+  beforeEach(async () => {
+    place = { root: await fs.mkdtemp(join(tmpdir(), "imb-undo-file-")), db: "home/.imbatranim/db.sqlite" };
+    await write("Documents/letter.txt", "dear world");
+    await fs.mkdir(at(".imbatranim"));
+    jest.spyOn(console, "error").mockImplementation(() => undefined);
+  });
+
+  afterEach(async () => {
+    jest.restoreAllMocks();
+    machine.db.onModuleDestroy();
+    if (prevRoot === undefined) delete process.env.FILES_ROOT;
+    else process.env.FILES_ROOT = prevRoot;
+    await fs.rm(place.root, { recursive: true, force: true });
+  });
+
+  /** A machine with a backup that has Music, which the home has no more, and a letter edited since. */
+  const withBackup = async (extra: Record<string, string> = {}) => {
+    machine = await startMachine(place);
+    addTodo("in the backup");
+    await write("Music/song.txt", "la la");
+    for (const [rel, content] of Object.entries(extra)) await write(rel, content);
+    const tarball = join(place.root, "backup.tar.gz");
+    await backUp(machine.service, tarball);
+    await fs.rm(at("Music"), { recursive: true });
+    await write("Documents/letter.txt", "edited since");
+    addTodo("since the backup");
+    return async () => machine.service.apply((await machine.service.inspect(tarball)).id);
+  };
+
+  /** The restore fails once the backup's database is in, as its last part does. */
+  const failLate = () =>
+    jest.spyOn(LocalIdentityService.prototype, "revokeAll").mockImplementationOnce(() => {
+      throw new Error("injected: the sign-ins could not be ended");
+    });
+
+  /** The disk refuses to delete the undo file, `times` times. */
+  const keepUndoFile = (times: number) => {
+    const real = nodeFs.rmSync;
+    let left = times;
+    jest.spyOn(nodeFs, "rmSync").mockImplementation((path, options) => {
+      if (String(path).endsWith(UNDO_FILE) && left-- > 0) throw refused();
+      real(path, options);
+    });
+  };
+
+  /** What a stop leaves in the middle of a swap: the letters are parked, the backup's are in, Music is not yet. */
+  const cutShort = async (): Promise<void> => {
+    machine = await startMachine(place);
+    addTodo("the owner's");
+    machine.db.onModuleDestroy();
+    await write(".imbatranim-rollback-1/Documents/letter.txt", "edited since");
+    await write(".imbatranim-restore-1/Music/song.txt", "la la");
+    await write(".imbatranim-restore-1/.imbatranim/backup-staging/db.sqlite", "the backup's");
+    const entries = [
+      { name: "Documents", existed: true },
+      { name: "Music", existed: false },
+      { name: ".imbatranim", existed: true },
+    ];
+    await write(
+      join(".imbatranim-rollback-1", UNDO_FILE),
+      JSON.stringify({ staging: ".imbatranim-restore-1", entries, database: null }),
+    );
+  };
+
+  it("goes when the restore undid itself, and no start touches what was made since", async () => {
+    const restore = await withBackup();
+    failLate();
+    const real = promises.rename;
+    jest
+      .spyOn(promises, "rename")
+      .mockImplementation((from, to) =>
+        String(to) === at("Documents") && String(from).includes("rollback")
+          ? Promise.reject(refused())
+          : real(from, to),
+      );
+
+    await expect(restore()).rejects.toThrow("some of your files could not go back");
+    jest.restoreAllMocks();
+    const [folder] = await leftovers();
+    expect(await fs.readdir(at(folder))).toEqual(["Documents"]);
+    await write("Documents/letter.txt", "written after the failure");
+    await write("Music/mine.txt", "made after the failure");
+    await restart();
+
+    expect(await read("Documents/letter.txt")).toBe("written after the failure");
+    expect(await read("Music/mine.txt")).toBe("made after the failure");
+    expect(await read(folder, "Documents/letter.txt")).toBe("edited since");
+    expect(todos()).toEqual(["in the backup", "since the backup"]);
+    expect(machine.service.claimNotice()).toBeNull();
+  });
+
+  it("is the last thing a restore needs: when it can't go, the restore undoes itself", async () => {
+    const restore = await withBackup();
+    keepUndoFile(1);
+
+    await expect(restore()).rejects.toThrow("EIO");
+
+    expect(await read("Documents/letter.txt")).toBe("edited since");
+    expect(todos()).toEqual(["in the backup", "since the backup"]);
+    expect(await leftovers()).toEqual([]);
+    expect(await fs.readdir(homeOf(place))).not.toContain("Music");
+  });
+
+  it("keeps the staged copy beside it when it can't go at all, so the next start sees what is back", async () => {
+    const restore = await withBackup();
+    keepUndoFile(2);
+    await expect(restore()).rejects.toThrow("EIO");
+    expect((await leftovers()).map((n) => n.split("-")[1])).toEqual(["restore", "rollback"]);
+    await write("Music/mine.txt", "made after the failure");
+    await write("Documents/letter.txt", "written after the failure");
+
+    await restart();
+
+    expect(await read("Music/mine.txt")).toBe("made after the failure");
+    expect(await read("Documents/letter.txt")).toBe("written after the failure");
+    expect(await leftovers()).toEqual([]);
+  });
+
+  it("keeps the desktop closed, and everything where it is, while a step of the undo fails", async () => {
+    await cutShort();
+    const real = nodeFs.renameSync;
+    jest.spyOn(nodeFs, "renameSync").mockImplementation((from, to) => {
+      if (String(to) === at("Documents")) throw refused();
+      real(from, to);
+    });
+
+    machine = await startMachine(place);
+
+    expect(machine.db.migrationFailure).toContain("putting the old files back failed: EIO");
+    expect(machine.db.migrationFailure).toContain(".imbatranim-rollback-1");
+    expect(machine.service.claimNotice()).toBeNull();
+    expect(await leftovers()).toEqual([".imbatranim-restore-1", ".imbatranim-rollback-1"]);
+    expect(await read(".imbatranim-rollback-1/Documents/letter.txt")).toBe("edited since");
+    expect(await read(".imbatranim-restore-1/Documents/letter.txt")).toBe("dear world");
+    expect(await read(".imbatranim-restore-1/Music/song.txt")).toBe("la la");
+
+    jest.restoreAllMocks();
+    machine = await startMachine(place);
+
+    expect(machine.db.migrationFailure).toBeNull();
+    expect(await read("Documents/letter.txt")).toBe("edited since");
+    expect(todos()).toEqual(["the owner's"]);
+    expect(await leftovers()).toEqual([]);
+  });
+
+  it.each([
+    ["is no JSON", "{"],
+    [
+      "leads out of the home",
+      '{"staging":".imbatranim-restore-1","entries":[{"name":"../x","existed":false}],"database":null}',
+    ],
+    ["names no staging folder", '{"staging":"Documents","entries":[],"database":null}'],
+  ])("keeps the desktop closed, and moves nothing, when it %s", async (_, text) => {
+    await cutShort();
+    await write(join(".imbatranim-rollback-1", UNDO_FILE), text);
+
+    machine = await startMachine(place);
+
+    expect(machine.db.migrationFailure).toContain(".imbatranim-rollback-1");
+    expect(await read("Documents/letter.txt")).toBe("dear world");
+    expect(await read(".imbatranim-rollback-1/Documents/letter.txt")).toBe("edited since");
+    expect(await leftovers()).toEqual([".imbatranim-restore-1", ".imbatranim-rollback-1"]);
+  });
+
+  it("leaves an old entry that never moved alone, also when somebody deleted the staged copy", async () => {
+    await cutShort();
+    await fs.rm(at(".imbatranim-restore-1"), { recursive: true });
+
+    machine = await startMachine(place);
+
+    expect(machine.db.migrationFailure).toBeNull();
+    expect(todos()).toEqual(["the owner's"]);
+    expect(await read("Documents/letter.txt")).toBe("edited since");
+  });
+
+  it("makes room when something new lies in the place of an old folder", async () => {
+    await cutShort();
+    await fs.rename(at("Documents"), at(".imbatranim-restore-1/Documents"));
+    await write("Documents/log.txt", "made by a start that stayed closed");
+
+    machine = await startMachine(place);
+
+    expect(machine.db.migrationFailure).toBeNull();
+    expect(await fs.readdir(at("Documents"))).toEqual(["letter.txt"]);
+    expect(await read("Documents/letter.txt")).toBe("edited since");
+  });
+
+  it("was never written: a start removes the folder without a word", async () => {
+    machine = await startMachine(place);
+    await write(`.imbatranim-rollback-1/${UNDO_FILE}.part`, '{"stag');
+
+    await restart();
+
+    expect(await leftovers()).toEqual([]);
+    const { entries } = await machine.logs.tail({ q: "backup." });
+    expect(entries).toEqual([]);
+  });
+
+  it.each(["data/db.sqlite", "home/db.sqlite"])(
+    "a database at %s, which no entry brings along, comes back when the restore fails late",
+    async (db) => {
+      place.db = db;
+      await fs.mkdir(dirname(join(place.root, db)), { recursive: true });
+      const restore = await withBackup();
+      failLate();
+
+      await expect(restore()).rejects.toThrow("injected");
+
+      expect(todos()).toEqual(["in the backup", "since the backup"]);
+      expect(await leftovers()).toEqual([]);
+    },
+  );
+
+  it("a file of the backup at the place of a database right in the home doesn't part it from its log", async () => {
+    const elsewhere = "home/db.sqlite";
+    const restore = await withBackup({ "db.sqlite": "a file of that name in the backup" });
+    machine.db.onModuleDestroy();
+    await fs.rm(at("db.sqlite"));
+    await fs.rename(join(place.root, place.db), join(place.root, elsewhere));
+    place.db = elsewhere;
+    machine = await startMachine(place);
+    addTodo("still in the log");
+    failLate();
+
+    await expect(restore()).rejects.toThrow("injected");
+
+    expect(todos()).toEqual(["in the backup", "since the backup", "still in the log"]);
+  });
+});

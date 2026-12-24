@@ -3,6 +3,7 @@ import { useAuthStore } from "./store/authStore";
 import { flushPrefs, flushPrefsKeepalive, hydratePrefs } from "../../lib/prefs";
 import { rehydrateDotfileStores } from "../../shared/store/dotfiles";
 import { checkOldDataAtSignIn } from "../../shared/store/oldDataStore";
+import { tellAboutRestore } from "../../shared/lib/restoreNotice";
 import { AuthShell } from "./AuthShell";
 import { ScreenCover, SignedOutScreen } from "./SessionScreens";
 import { SUBMIT } from "./LocalScreens";
@@ -71,6 +72,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
           window.removeEventListener("online", read);
           setPrefsReady(true);
           void checkOldDataAtSignIn();
+          void tellAboutRestore();
         },
         () => {
           if (cancelled) return;

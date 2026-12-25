@@ -9,7 +9,7 @@ tags: [archive, files]
 
 Promoted on 2026-12-24 to [brief 243](../briefs/done/243-one-file-chosen-from-a-tar-comes-out-whatever-its-name.md),
 [brief 246](../briefs/done/246-a-zip-name-is-the-same-in-the-list-and-on-the-disk.md), [brief
-247](../briefs/todo/247-a-refused-archive-leaves-no-empty-folder.md) and [brief
+247](../briefs/done/247-a-refused-archive-leaves-no-empty-folder.md) and [brief
 252](../briefs/todo/252-files-lists-a-folder-again-when-you-come-back-to-it.md).
 
 Seen by the builder of [brief 235](../briefs/done/235-an-archive-keeps-a-backslash-in-a-name.md) on its walk. The

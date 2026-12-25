@@ -93,11 +93,14 @@ describe.each(PROGRAMS)("Extract — the names in a tar archive, with %s", (prog
     expect(await fs.readlink(join(home, "out", "one -> two\nthree"))).toBe("a -> b");
   });
 
-  /** What lies in the home after unpacking `name` three folders down, but for the archive and the program. */
+  /** What lies in the home, but for the archive and the program. */
+  const lying = async (): Promise<string[]> =>
+    (await filesBelow(home)).filter((path) => path !== "made.tar.gz" && path !== "bin/tar");
+  /** What lies there after unpacking `name` three folders down. */
   const landed = async (name: string): Promise<string[]> => {
     await fs.writeFile(join(home, "made.tar.gz"), tarball([file(name, "x")]));
     await service.extract("home", "made.tar.gz", "some/where/out");
-    return (await filesBelow(home)).filter((path) => path !== "made.tar.gz" && path !== "bin/tar");
+    return lying();
   };
 
   it.each([
@@ -121,13 +124,62 @@ describe.each(PROGRAMS)("Extract — the names in a tar archive, with %s", (prog
       expect(await landed(name)).toEqual(["some/where/out/x"]);
     } else {
       await expect(landed(name)).rejects.toThrow(/^Refusing (absolute archive entry|archive entry that escapes)/);
-      expect(await filesBelow(join(home, "some"))).toEqual(["where/out/"]);
+      expect(await lying()).toEqual([]);
     }
   });
 
   it.each(["..", "./..", "a\\/.."])("refuses %s", async (name) => {
     await expect(landed(name)).rejects.toThrow(/^Refusing archive entry that escapes/);
-    expect(await filesBelow(join(home, "some"))).toEqual(["where/out/"]);
+    expect(await lying()).toEqual([]);
+  });
+
+  describe("a refused or damaged archive", () => {
+    const climbs = tarball([file("good.txt", "x"), file("..", "x")]);
+    const whole = tarball([file("good.txt", "x".repeat(9000))]);
+    const REFUSED: [what: string, archive: Buffer][] = [
+      ["with a name that climbs out", climbs],
+      ["cut off in the middle", whole.subarray(0, whole.length - 20)],
+      ["of random bytes", Buffer.from("no archive, whatever its name says")],
+      ["that tar can't unpack whole", tarball([file("a", "a file"), file("a/b", "in it")])],
+    ];
+
+    it.each(REFUSED)("%s leaves no folder it made, and takes the same name again", async (_, archive) => {
+      await fs.mkdir(join(home, "mine"));
+      await fs.writeFile(join(home, "made.tar.gz"), archive);
+
+      for (const dest of ["mine/some/where/out", undefined, undefined]) {
+        await expect(service.extract("home", "made.tar.gz", dest)).rejects.toThrow();
+        expect(await lying()).toEqual(["mine/"]);
+      }
+    });
+
+    it.each(REFUSED)("%s leaves a folder that was there, empty or not", async (_, archive) => {
+      await fs.mkdir(join(home, "mine", "empty"), { recursive: true });
+      await fs.mkdir(join(home, "mine", "full"));
+      await fs.writeFile(join(home, "mine", "full", "notes.txt"), "my own words");
+      await fs.writeFile(join(home, "made.tar.gz"), archive);
+
+      for (const dest of ["mine/empty", "mine/full"]) {
+        await expect(service.extract("home", "made.tar.gz", dest)).rejects.toThrow();
+      }
+      expect(await lying()).toEqual(["mine/empty/", "mine/full/notes.txt"]);
+      expect(await fs.readFile(join(home, "mine", "full", "notes.txt"), "utf8")).toBe("my own words");
+    });
+
+    it("leaves what someone puts into the new folder meanwhile, and that folder", async () => {
+      const real = program === "busybox tar" ? `${BUSYBOX} tar` : (await execFileAsync("which", ["tar"])).stdout.trim();
+      await fs.mkdir(join(home, "bin"), { recursive: true });
+      await fs.rm(join(home, "bin", "tar"), { force: true });
+      const meanwhile = `echo "my own words" > '${join(home, "new", "notes.txt")}'`;
+      await fs.writeFile(join(home, "bin", "tar"), `#!/bin/sh\n${meanwhile}\nexec ${real} "$@"\n`, { mode: 0o755 });
+      process.env.PATH = `${join(home, "bin")}:${prevPath}`;
+      await fs.writeFile(join(home, "made.tar.gz"), climbs);
+
+      await expect(service.extract("home", "made.tar.gz", "new/out")).rejects.toThrow(/^Refusing/);
+
+      expect(await lying()).toEqual(["new/notes.txt"]);
+      expect(await fs.readFile(join(home, "new", "notes.txt"), "utf8")).toBe("my own words\n");
+    });
   });
 
   it("takes a name spelled with empty and dot parts", async () => {

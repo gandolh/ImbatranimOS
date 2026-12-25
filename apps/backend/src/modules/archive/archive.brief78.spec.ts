@@ -312,7 +312,7 @@ describe("ArchiveService (list, selective extract, jobs)", () => {
         await expect(unpack(zipFile(0, [[latin1(name), "x"]], saysUtf8))).rejects.toThrow(/^Refusing /);
         const { entries, refused } = await service.list("home", "made.zip");
         expect([entries.length, refused.length]).toEqual([0, 1]);
-        expect(await filesBelow(jail)).toEqual(["made.zip", "out/"]);
+        expect(await filesBelow(jail)).toEqual(["made.zip"]);
       });
     });
 

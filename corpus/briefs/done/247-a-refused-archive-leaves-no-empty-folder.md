@@ -59,3 +59,25 @@ All settled. None is open.
 - In the running desktop, a file of random bytes named `broken.tar.gz` is unpacked twice in Files: no folder `broken`
   and no `broken (2)`.
 - `npm run check` exits 0. Deploy step: `server`, the owner's.
+
+## Outcome (2026-12-25)
+
+Built as written, 1.754.0. When an archive is refused or damaged, the folder that Extract had made for it goes again,
+with the new folders above it. Ready for deploy (`server`).
+
+- **The change** is in `extract` in `archive.service.ts`. It keeps what `mkdir` says it made and calls `removeMade` when
+  the unpacking failed, as `extractLone` does. `rmdir` is what keeps a folder that holds something.
+- **Tests first:** 50 of the archive folder's 275 failed on the old code. Most are older ones for refused names, which had
+  the leftover written down: in `archive.tar-names.spec.ts`, as the brief says, and also in `archive.service.spec.ts` for
+  zips and in the names' tests that brief 246 added to `archive.brief78.spec.ts`. The new ones take, with both `tar`
+  programs, a name that climbs out, an archive that is cut off, random bytes, and one that `tar` can't unpack whole. Each
+  goes to a target three folders deep, to no target twice, to an empty folder that was there and to a full one.
+- **Each rule broken once, and seen by a test:** `rm` in the place of `rmdir` (a file that someone puts into the new folder
+  while `tar` runs would go), only the last folder removed, a folder that was there removed too, the removal going on
+  above the first new folder, and not waiting for the unpacking. The specs ran as an ordinary user (id 1000), with GNU tar
+  1.35 first in the path and the image's busybox 1.37.0 beside it.
+- **By hand in the running desktop,** on a throwaway home and with the image's busybox: 4,000 random bytes named
+  `broken.tar.gz`, unpacked twice with Extract… in Files. Both tries say that it could not be extracted. No `broken` and
+  no `broken (2)`, no staging folder, and every name, size, mode and checksum in the home as before.
+- On the same walk a zip with the stored bytes `caf\xe9.txt` and an unflagged `ţ.txt` showed both names in Files, and
+  `café.txt` came out alone ([brief 246](246-a-zip-name-is-the-same-in-the-list-and-on-the-disk.md)).

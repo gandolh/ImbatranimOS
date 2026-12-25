@@ -56,6 +56,7 @@ const TAR_OF: Record<LoneFlavour, TarFlavour> = {
 };
 const NO_HARD_LINKS: ReadonlySet<string> = new Set(["EPERM", "ENOTSUP", "EOPNOTSUPP", "EXDEV"]);
 
+/** Remove the folders from `leaf` up to `top`, which this call made, as long as they are empty. */
 async function removeMade(leaf: string, top: string): Promise<void> {
   for (let dir = leaf; ; dir = dirname(dir)) {
     try {
@@ -482,12 +483,15 @@ export class ArchiveService {
     const destVirtual = dest ?? (await this.freeDest(root, this.deriveDest(path)));
     const { abs: destAbs } = await this.files.resolveSafe(root, destVirtual);
 
-    await fs.mkdir(destAbs, { recursive: true });
-
-    if (format === "zip") {
-      return this.extractZip(root, destVirtual, destAbs, archiveAbs, only);
+    const made = await fs.mkdir(destAbs, { recursive: true });
+    try {
+      return await (format === "zip"
+        ? this.extractZip(root, destVirtual, destAbs, archiveAbs, only)
+        : this.extractTar(root, destVirtual, destAbs, archiveAbs, format, only));
+    } catch (err) {
+      if (made !== undefined) await removeMade(destAbs, made);
+      throw err;
     }
-    return this.extractTar(root, destVirtual, destAbs, archiveAbs, format, only);
   }
 
   /**

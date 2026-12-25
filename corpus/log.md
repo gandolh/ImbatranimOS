@@ -7816,7 +7816,7 @@ code before it became a brief. Nothing was built.
 - [Brief 246](briefs/done/246-a-zip-name-is-the-same-in-the-list-and-on-the-disk.md), A zip's names are the same in
   the list and on the disk: a zip entry with ș or ț unpacks under the name that the list shows, and can be chosen
   alone.
-- [Brief 247](briefs/todo/247-a-refused-archive-leaves-no-empty-folder.md), A refused archive leaves no empty folder
+- [Brief 247](briefs/done/247-a-refused-archive-leaves-no-empty-folder.md), A refused archive leaves no empty folder
   behind: an archive that is refused or damaged leaves no new, empty folder.
 - [Brief 248](briefs/todo/248-an-archive-with-a-read-only-folder-unpacks.md), An archive with a read-only folder
   unpacks in Files: Extract unpacks a tar with read-only folders, and the folders are read-only afterwards.
@@ -7924,3 +7924,10 @@ A name from an older zip could show as `ţ.txt` and unpack as `Å£.txt`, and ch
 function in `zip-reader.ts` now names an entry for the list and the unpacking: valid UTF-8 is read as UTF-8, whatever the
 entry says about itself, and all other bytes as latin1. No old code page is guessed. Files that were unpacked before keep
 their names. Ready for deploy. [Brief 246](briefs/done/246-a-zip-name-is-the-same-in-the-list-and-on-the-disk.md).
+
+## [2026-12-25] done | Brief 247: a refused archive leaves no empty folder behind
+
+Extract made the new folder before it looked into the archive, so a refused or damaged one left it empty, and the next
+try made `name (2)` beside it (1.754.0). Now the folders that this call made go again when the unpacking failed, as long
+as they are empty. A folder that was there before stays, empty or not. Empty folders from earlier tries aren't looked
+for. Ready for deploy. [Brief 247](briefs/done/247-a-refused-archive-leaves-no-empty-folder.md).

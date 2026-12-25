@@ -383,7 +383,7 @@ describe("Extract — the names in a zip", () => {
     said: expect.stringMatching(
       /: Refusing (absolute archive entry|archive entry that escapes the destination): /,
     ) as string,
-    landed: [`${DEST}/`],
+    landed: [],
     shown: [["good.txt", false]],
     refused: 1,
   };
@@ -403,6 +403,18 @@ describe("Extract — the names in a zip", () => {
     "C:/x",
   ])("made on Windows, a zip with %s is refused whole", async (name) => {
     for (const madeOn of WINDOWS) expect(await tryWith(madeOn, name)).toEqual(REFUSED);
+  });
+
+  it("a refused zip leaves a folder that was there, and the ones it made go", async () => {
+    await fs.mkdir(join(top, HOME, "in"));
+    const refused: [string, string][] = [["../x", "x"]];
+
+    await expect(unpack(3, refused)).rejects.toThrow(/^Refusing/);
+    expect(await landed()).toEqual([`${HOME}/in/`]);
+
+    await fs.mkdir(join(top, DEST));
+    await expect(unpack(3, refused)).rejects.toThrow(/^Refusing/);
+    expect(await landed()).toEqual([`${DEST}/`]);
   });
 
   it.each(["../x", "a/../../x", "a/..", "..", "/x", "//server/share/x", "a\\/../../x", "/..\\x"])(

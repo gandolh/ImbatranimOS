@@ -1,5 +1,6 @@
 import { Global, Module, ValidationPipe, type INestApplication } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
+import type { NestExpressApplication } from "@nestjs/platform-express";
 import { Test } from "@nestjs/testing";
 import type { Server } from "http";
 import request from "supertest";
@@ -25,7 +26,9 @@ async function boot(env: Record<string, string>): Promise<INestApplication<Serve
   const moduleRef = await Test.createTestingModule({
     imports: [TestConfig, DbModule, IdentityModule],
   }).compile();
-  const app = moduleRef.createNestApplication<INestApplication<Server>>();
+  const app = moduleRef.createNestApplication<NestExpressApplication & INestApplication<Server>>();
+  // As main.ts does.
+  if (values.TRUST_PROXY) app.set("trust proxy", 1);
   app.setGlobalPrefix("api");
   app.useGlobalPipes(new ValidationPipe({ whitelist: true, transform: true }));
   await app.init();
@@ -169,6 +172,68 @@ describe("the local sign-in (e2e)", () => {
       await http.get("/api/me").set("Cookie", laptop).expect(200);
       await http.get("/api/me").set("Cookie", phone).expect(401);
       await http.post("/api/identity/local/sign-in").send({ password: PASSWORD }).expect(401);
+    },
+    WITH_REAL_HASHING_MS,
+  );
+});
+
+describe("the local sign-in behind a proxy (e2e)", () => {
+  /** Made-up addresses, as the proxy writes them into the header. */
+  const HOME = "192.0.2.1";
+  const elsewhere = (n: number) => `198.51.100.${n}`;
+  let app: INestApplication<Server>;
+  let http: ReturnType<typeof request>;
+  let clock: number;
+
+  const signIn = (password: string, forwardedFor: string) =>
+    http.post("/api/identity/local/sign-in").set("X-Forwarded-For", forwardedFor).send({ password });
+
+  beforeEach(async () => {
+    app = await boot({ TRUST_PROXY: "true" });
+    http = request(app.getHttpServer());
+    await http.post("/api/identity/local/setup").send({ username: "Ana", password: PASSWORD }).expect(204);
+    clock = Date.now();
+    jest.spyOn(Date, "now").mockImplementation(() => clock);
+  });
+  afterEach(async () => {
+    jest.restoreAllMocks();
+    await app.close();
+  });
+
+  it(
+    "counts an address that had the right password apart from all others",
+    async () => {
+      await signIn(PASSWORD, HOME).expect(204);
+      const ends: number[] = [];
+      for (let i = 0; i < 20; i++) ends.push((await signIn(`guess ${i}`, elsewhere(1))).status);
+      expect(ends).toEqual([...Array<number>(6).fill(401), ...Array<number>(14).fill(429)]);
+      await signIn(PASSWORD, HOME).expect(204);
+      await signIn(PASSWORD, elsewhere(1)).expect(429);
+    },
+    WITH_REAL_HASHING_MS,
+  );
+
+  it(
+    "counts wrong passwords from ten addresses like ten from one",
+    async () => {
+      const ends: number[] = [];
+      for (let i = 0; i < 10; i++) ends.push((await signIn(`guess ${i}`, elsewhere(i))).status);
+      expect(ends).toEqual([...Array<number>(6).fill(401), ...Array<number>(4).fill(429)]);
+      // A new place waits with them until its first right password, and has a count of its own from then on.
+      expect((await signIn(PASSWORD, elsewhere(10)).expect(429)).headers["retry-after"]).toBe("1");
+      clock += 1000;
+      await signIn(PASSWORD, elsewhere(10)).expect(204);
+    },
+    WITH_REAL_HASHING_MS,
+  );
+
+  it(
+    "takes the last address of the header, which the proxy wrote",
+    async () => {
+      await signIn(PASSWORD, HOME).expect(204);
+      for (let i = 0; i < 6; i++) await signIn(`guess ${i}`, `${HOME}, ${elsewhere(i)}`).expect(401);
+      await signIn("guess 6", `${HOME}, ${elsewhere(6)}`).expect(429);
+      await signIn(PASSWORD, HOME).expect(204);
     },
     WITH_REAL_HASHING_MS,
   );

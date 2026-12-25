@@ -1,6 +1,9 @@
+import type { ConfigService } from "@nestjs/config";
+
+import type { Env } from "../../config/env.schema";
 import type { DbService } from "../../db/db.service";
 import { makeLocalIdentity, makeTestDb } from "../identity/testing";
-import type { LocalIdentityService } from "./local-identity.service";
+import { LocalIdentityService } from "./local-identity.service";
 
 const RIGHT = "correct horse battery";
 const HOME = "192.0.2.1";
@@ -152,5 +155,83 @@ describe("LocalIdentityService: tries at the owner's password", () => {
     const ends = await Promise.all(tries);
     expect(checked).toHaveLength(6);
     expect(ends.filter((end) => end === 1000)).toHaveLength(54);
+  });
+
+  it("counts the addresses of one IPv6 connection together, and an IPv4 address in both ways to write it", async () => {
+    const wrong = (from: string) => () => signIn("a slip", from);
+    const connection = Array.from({ length: 7 }, (_, i) => wrong(`2001:db8:1:2::${i + 1}`));
+    expect(await inTurn(connection)).toEqual([...Array<End>(6).fill("wrong"), 1000]);
+    expect(await inTurn([wrong("2001:db8:1:3::1")])).toEqual(["wrong"]);
+
+    const ipv4 = Array.from({ length: 7 }, (_, i) => wrong(i % 2 === 0 ? HOME : `::ffff:${HOME}`));
+    expect(await inTurn(ipv4)).toEqual([...Array<End>(6).fill("wrong"), 1000]);
+  });
+
+  describe("behind a proxy that names the visitor's address", () => {
+    /** Made-up addresses that nobody signed in from. */
+    const elsewhere = (n: number) => `198.51.100.${n}`;
+
+    beforeEach(() => {
+      const config = { get: (key: string) => key === "TRUST_PROXY" || undefined };
+      local = new LocalIdentityService(db, config as unknown as ConfigService<Env, true>);
+      // SETUP_TOKEN is unset; the owner of the outer beforeEach is in the database.
+      local.onModuleInit();
+    });
+
+    it("counts wrong passwords from ten addresses like ten from one", async () => {
+      const tries = Array.from({ length: 10 }, (_, i) => () => signIn("a slip", elsewhere(i)));
+      expect(await inTurn(tries)).toEqual([...Array<End>(6).fill("wrong"), ...Array<End>(4).fill(1000)]);
+      clock += 1000;
+      const more = [11, 12].map((n) => () => signIn("a slip", elsewhere(n)));
+      expect(await inTurn(more)).toEqual(["wrong", 2000]);
+    });
+
+    it("checks six of 60 wrong passwords sent together from 60 addresses", async () => {
+      const tries = Array.from({ length: 60 }, (_, i) => signIn(`guess ${i}`, elsewhere(i)));
+      await releaseAll();
+      const ends = await Promise.all(tries);
+      expect(checked).toHaveLength(6);
+      expect(ends.filter((end) => end === 1000)).toHaveLength(54);
+    });
+
+    it("checks a known address at once while others wait, and counts its wrong passwords apart", async () => {
+      expect(await inTurn([() => signIn(RIGHT)])).toEqual(["in"]);
+      const others = Array.from({ length: 60 }, (_, i) => signIn(`guess ${i}`, elsewhere(i)));
+      const known = signIn(RIGHT);
+      await settle();
+      expect(running.map((check) => check.password)).toEqual(["guess 0", RIGHT]);
+      running[1].release();
+      expect(await known).toBe("in");
+      await releaseAll();
+      await Promise.all(others);
+      expect(await inTurn([() => signIn(RIGHT, elsewhere(1)), () => signIn(RIGHT)])).toEqual([1000, "in"]);
+
+      // A guesser at that address waits as anywhere else.
+      const wrong = Array<() => Promise<End>>(7).fill(() => signIn("a slip"));
+      expect(await inTurn(wrong)).toEqual([...Array<End>(6).fill("wrong"), 1000]);
+    });
+
+    it("knows an address by the right current password of a change, and by no wrong one", async () => {
+      const next = "a brand new passphrase";
+      const others = Array<() => Promise<End>>(6).fill(() => signIn("a slip", elsewhere(1)));
+      expect(await inTurn([() => change("a slip"), () => change(RIGHT, next), ...others])).toEqual([
+        "wrong",
+        "in",
+        ...Array<End>(6).fill("wrong"),
+      ]);
+      expect(await inTurn([() => signIn(next), () => signIn(next, elsewhere(2))])).toEqual(["in", 1000]);
+    });
+
+    it("lets the right password in at a new place once the wait of all others is over", async () => {
+      const others = Array<() => Promise<End>>(6).fill(() => signIn("a slip", elsewhere(1)));
+      expect(await inTurn([...others, () => signIn(RIGHT)])).toEqual([...Array<End>(6).fill("wrong"), 1000]);
+      clock += 1000;
+      expect(await inTurn([() => signIn(RIGHT), ...others, () => signIn("a slip", elsewhere(2))])).toEqual([
+        "in",
+        ...Array<End>(6).fill("wrong"),
+        1000,
+      ]);
+      expect(await inTurn([() => signIn(RIGHT)])).toEqual(["in"]);
+    });
   });
 });

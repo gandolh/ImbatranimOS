@@ -46,8 +46,10 @@ display.
   sign-in itself: a single owner claimed on first visit (scrypt, optional
   `SETUP_TOKEN`), an `imb_session` cookie whose hash is stored, per-address
   backoff, `GET /api/identity` for the desktop (2026-10-04). `throttle.ts` holds
-  every try at the password: one check at a time for an address with five more
-  waiting, two at once in the process (2026-12-24).
+  every try at the password: one check at a time for a count with five more
+  waiting, two at once in the process (2026-12-24). With `TRUST_PROXY` an address
+  that gave the right password has a count of its own, and all others share one
+  (`known-addresses.ts`, 2026-12-25); without it each address has one.
   `LocalIdentityService.authenticate` is shared by REST and every WebSocket
   upgrade (terminal, Browser relay, marketplace sockets). Ward's module, its
   token refresh and the terminal's freshness registry were deleted on

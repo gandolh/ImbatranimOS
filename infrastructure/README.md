@@ -154,7 +154,7 @@ exist.
 
 | Env var       | Default | Effect |
 |---------------|---------|--------|
-| `TRUST_PROXY` | `false` | Trusts `X-Forwarded-*` for `req.ip`. Leave it off behind Caddy, which appends to `X-Forwarded-For`, so a client could forge its address. With it off, every client shares the proxy's address and therefore the sign-in backoff. |
+| `TRUST_PROXY` | `false` | `true` takes a client's address from the last entry of `X-Forwarded-For`, which is the one the proxy wrote. Set it where every request comes through one proxy that writes this header, as Caddy does by default. If another proxy stands in front of Caddy, let Caddy write the client's address: `header_up X-Forwarded-For {client_ip}`. With it off, every client shares the proxy's address and therefore the sign-in backoff. |
 | `SETUP_TOKEN` | unset   | When set, claiming an unclaimed machine also needs this token. |
 
 ## Identity (what ships)
@@ -170,9 +170,12 @@ deploy all use it.
   (`imb_session`). Only its SHA-256 is stored server-side, and a session
   lasts 30 days. Log off ends it. Changing the password ends every other
   session, and a restore from backup ends them all.
-- **Backoff:** in memory, per client address. The first 5 failures are free,
-  then the wait doubles from 1 s, capped at 15 min. It resets on a
-  successful sign-in and on restart.
+- **Backoff:** in memory. The first 5 failures are free, then the wait
+  doubles from 1 s, capped at 15 min. It resets on a successful sign-in and
+  on restart. With `TRUST_PROXY` on, each address that gave the right
+  password has a count of its own (the last 100 of them, until a restart),
+  and all other addresses share one. With it off, each address has a count.
+  An IPv6 address counts by its first 64 bits.
 - No two-factor.
 - **CSRF:** the `SameSite=Lax` cookie **plus** an Origin check on all
   state-changing requests (POST/PUT/PATCH/DELETE). A present `Origin` must

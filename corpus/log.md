@@ -7949,3 +7949,11 @@ What brief 246 left. No such zip was seen. See [the todo](todos/a-zip-with-one-n
 Two versions met: brief 240's, which opens the generated reference and so has no command and no link into the repository,
 and a new one from zero. Brief 240's stays, and takes the map of the folders and the rule about a program's environment
 from the new one. The core's README is the new one.
+
+## [2026-12-25] done | The sign-in counts tries by known address
+
+With `TRUST_PROXY` on, an address that gave the right password, at a sign-in or at a password change, has a count of
+wrong passwords for itself (1.758.0). All other addresses share one. The last 100 such addresses are kept in memory. An
+IPv6 address counts by its first 64 bits, and an IPv4 address written as IPv6 as the IPv4 address. Without `TRUST_PROXY`
+each address has a count, as before. The free tries, the growing wait and the number of tries that wait or run at once
+are the same. Ready for deploy.

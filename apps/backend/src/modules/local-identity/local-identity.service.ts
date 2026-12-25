@@ -5,6 +5,7 @@ import { createHash, randomBytes, timingSafeEqual } from "crypto";
 import type { Env } from "../../config/env.schema";
 import { DbService } from "../../db/db.service";
 import { AuthenticationError, type Caller } from "../identity/identity.types";
+import { connectionOf, KnownAddresses } from "./known-addresses";
 import { hashPassword, verifyPassword } from "./password";
 import { SignInThrottle } from "./throttle";
 
@@ -59,16 +60,19 @@ function readCookie(header: string | string[] | undefined, name: string): string
 @Injectable()
 export class LocalIdentityService implements OnModuleInit {
   private readonly throttle = new SignInThrottle();
+  private readonly known = new KnownAddresses();
   private setupToken: string | undefined;
+  private trustProxy = false;
 
   constructor(
     private readonly dbs: DbService,
     private readonly config: ConfigService<Env, true>,
   ) {}
 
-  /** The operator's out-of-band first-run token, from the environment. */
+  /** The operator's out-of-band first-run token and the proxy's setting, from the environment. */
   onModuleInit(): void {
     this.setupToken = this.config.get("SETUP_TOKEN", { infer: true });
+    this.trustProxy = this.config.get("TRUST_PROXY", { infer: true });
   }
 
   private owner(): { username: string; password_hash: string } | undefined {
@@ -111,17 +115,24 @@ export class LocalIdentityService implements OnModuleInit {
   /**
    * One counted try at the owner's password. It may wait for its turn, so the
    * stored hash is read when the check starts.
+   *
+   * With TRUST_PROXY the address is the visitor's own, and only a known one has
+   * a count for itself. Without it each address has one, and behind a proxy
+   * that is one for everybody.
    */
-  private tryPassword(password: string, clientKey: string): Promise<boolean> {
-    return this.throttle.attempt(clientKey, async () => {
+  private async tryPassword(password: string, address: string): Promise<boolean> {
+    const count = this.trustProxy ? this.known.countFor(address) : connectionOf(address);
+    const ok = await this.throttle.attempt(count, async () => {
       const owner = this.owner();
       return owner !== undefined && (await verifyPassword(password, owner.password_hash));
     });
+    if (ok) this.known.add(address);
+    return ok;
   }
 
   /** Check the password and open a session. Returns the raw cookie value. */
-  async signIn(password: string, clientKey: string): Promise<{ token: string; expiresAt: number }> {
-    if (!(await this.tryPassword(password, clientKey))) throw new AuthenticationError("Wrong password");
+  async signIn(password: string, address: string): Promise<{ token: string; expiresAt: number }> {
+    if (!(await this.tryPassword(password, address))) throw new AuthenticationError("Wrong password");
     const now = Date.now();
     const token = randomBytes(32).toString("base64url");
     const expiresAt = now + LOCAL_SESSION_TTL_MS;
@@ -182,9 +193,9 @@ export class LocalIdentityService implements OnModuleInit {
     current: string,
     next: string,
     cookieHeader: string | string[] | undefined,
-    clientKey: string,
+    address: string,
   ): Promise<void> {
-    if (!(await this.tryPassword(current, clientKey))) {
+    if (!(await this.tryPassword(current, address))) {
       throw new AuthenticationError("The current password is not right");
     }
     this.checkPassword(next);

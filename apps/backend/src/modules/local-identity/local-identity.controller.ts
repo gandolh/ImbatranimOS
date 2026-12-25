@@ -31,7 +31,7 @@ function overHttps(req: Request): boolean {
   return req.secure || first === "https";
 }
 
-const clientKey = (req: Request): string => req.ip ?? "unknown";
+const addressOf = (req: Request): string => req.ip ?? "unknown";
 
 function tooManyTries(res: Response, err: ThrottledError): HttpException {
   res.setHeader("Retry-After", String(Math.ceil(err.retryAfterMs / 1000)));
@@ -77,7 +77,7 @@ export class LocalIdentityController {
     @Res({ passthrough: true }) res: Response,
   ): Promise<void> {
     try {
-      const { token, expiresAt } = await this.local.signIn(dto.password, clientKey(req));
+      const { token, expiresAt } = await this.local.signIn(dto.password, addressOf(req));
       res.cookie(LOCAL_SESSION_COOKIE, token, {
         httpOnly: true,
         sameSite: "lax",
@@ -116,7 +116,7 @@ export class LocalIdentityController {
     @Res({ passthrough: true }) res: Response,
   ): Promise<void> {
     try {
-      await this.local.changePassword(dto.current, dto.next, req.headers.cookie, clientKey(req));
+      await this.local.changePassword(dto.current, dto.next, req.headers.cookie, addressOf(req));
     } catch (err) {
       if (err instanceof ThrottledError) throw tooManyTries(res, err);
       if (err instanceof AuthenticationError) throw new UnauthorizedException(err.message);

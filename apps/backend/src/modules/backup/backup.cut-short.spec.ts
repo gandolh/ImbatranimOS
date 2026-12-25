@@ -183,6 +183,7 @@ describe.each([
       const { again: undone, changes, ended } = await cutAgain("undone", 0);
       expect(ended).toBe(false);
       expect(changes.filter((c) => c.startsWith("rename"))).toHaveLength(db.startsWith("home/") ? 9 : 10);
+      expect((await start(undone)).told).toEqual(UNDONE.told);
       expect(await isWhole(undone, copy)).toBe(true);
 
       const stops = await atEach(changes, (last) => cutAgain(`again-${last}`, last));
@@ -192,7 +193,7 @@ describe.each([
         const answer = await start(again);
         expect(answer.closed).toBeNull();
         expect(await isWhole(again, copy)).toBe(true);
-        expect(answer.told === null).toBe(last > changes.indexOf(LAST_STEP));
+        expect(answer.told).toEqual(UNDONE.told);
       }
     },
     LONG,

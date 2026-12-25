@@ -1,6 +1,6 @@
 ---
 name: verify-restore
-description: Model-checks a restore of a backup and the start after a stop, so that every old file is in one place at any moment and an undone restore leaves the home as it was. Use before and after a change to restore-plan.ts, to BackupService's applyUpload, swapIn, installDatabase, runUndo or onApplicationBootstrap, or to DbService's onModuleInit, replaceWith or putBack.
+description: Model-checks a restore of a backup and the start after a stop, so that every old file is in one place at any moment and an undone restore leaves the home as it was. Use before and after a change to restore-plan.ts, to BackupService's applyUpload, swapIn, installDatabase, runUndo, onApplicationBootstrap or claimNotice, or to DbService's onModuleInit, replaceWith or putBack.
 ---
 
 # Verify a restore
@@ -12,6 +12,7 @@ a config says so.
 A restore moves each entry of the home into `.imbatranim-rollback-…` and the backup's entry from
 `.imbatranim-restore-…` into its place, then the database. Before the first move it writes `.imbatranim-undo.json` into
 the rollback folder. That file goes as the last step. A start that finds it undoes the restore before the database opens.
+Before the undo file goes then, the undo leaves the empty `.imbatranim-undo-notice` in the home, until somebody was told.
 
 | Rule in `Restore.tla` | The harm when it breaks |
 |---|---|
@@ -19,13 +20,14 @@ the rollback folder. That file goes as the last step. A start that finds it undo
 | `OpenMeansWhole`: an open desktop has every old file in its place and nothing of the backup, unless the restore was done or said that some files could not go back | The person works in a home that is half old and half backup |
 | `MineStays`: no start moves what the person made or changed since the desktop opened again | Work done after a failed restore is gone from its place |
 | `NewWorkKept`: nothing that the person or a closed start made in a free place is in a folder that a start deletes | New work is deleted with the backup's files |
+| `NoticeWaits`: as long as nobody was told that a restore was undone, every open desktop has the word | The person thinks the backup is in |
 
 ## What it says
 
 Every rule holds for the code as it is, with the database inside an entry that the backup brings (`Restore.today.cfg`)
 and beside them (`Restore.today-database-beside.cfg`). With three refusals (`Restore.three-refusals.cfg`) the undo file can
 stay although the desktop opens, so the next start does move newer work. It goes into the rollback folder, under a name
-that begins with `newer-`. All rules but `MineStays` hold there too. Five configs each take one rule of the code away:
+that begins with `newer-`. All rules but `MineStays` hold there too. Six configs each take one rule of the code away:
 
 | Config | Without this | Breaks |
 |---|---|---|
@@ -34,6 +36,7 @@ that begins with `newer-`. All rules but `MineStays` hold there too. Five config
 | `Restore.copy-goes-first.cfg` | the staged copy staying as long as the undo file is there | `MineStays` |
 | `Restore.undo-file-stays.cfg` | the undo file going when the restore undid itself, also after a step that failed | `MineStays` |
 | `Restore.newer-in-staging.cfg` | newer work going beside the old files, and not to the staged copy | `NewWorkKept` |
+| `Restore.notice-in-memory.cfg` | the notice's file, so that only the start that did the undo has the word | `NoticeWaits` |
 
 What it leaves out: what the person does while a restore runs, an entry that comes or goes between the undo file and its
 move, the rows in the database's log (`replaceWith` writes them into the file before it moves that), the order in which
@@ -41,6 +44,7 @@ a power cut loses changes that were not synced (the code syncs the restored file
 the undo file and the folders, and the end of the backup's sessions before the undo file goes), and four refusals in one
 restore. `NewWorkKept` is about a free place. A change inside an entry of the backup, before that entry is out of the
 home again, goes away with it: the disk doesn't tell the two apart. In an open desktop that takes three refusals.
+`NoticeWaits` is about a disk that took the notice's file. A full one may not, and the undo goes on without it.
 
 ## Run it
 

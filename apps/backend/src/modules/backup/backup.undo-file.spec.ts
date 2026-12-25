@@ -1,4 +1,4 @@
-import { type ChildProcess, spawn } from "child_process";
+import { type ChildProcess, execFileSync, spawn } from "child_process";
 import { createHash } from "crypto";
 import nodeFs, { promises } from "fs";
 import * as fs from "fs/promises";
@@ -10,6 +10,8 @@ import { LocalIdentityService } from "../local-identity/local-identity.service";
 
 const UNDO_FILE = ".imbatranim-undo.json";
 const OLD_DATABASE = ".imbatranim-undo-database";
+const NOTICE_FILE = ".imbatranim-undo-notice";
+const UNDONE = { title: "A restore was interrupted", body: "Your files are as they were before it." };
 const refused = () => Object.assign(new Error("EIO: i/o error"), { code: "EIO" });
 
 describe("a restore's undo file", () => {
@@ -27,7 +29,9 @@ describe("a restore's undo file", () => {
   const addTodo = (text: string) => machine.db.db.prepare("INSERT INTO todos (text) VALUES (?)").run(text);
   const todos = () =>
     (machine.db.db.prepare("SELECT text FROM todos").all() as { text: string }[]).map((row) => row.text);
-  const leftovers = async () => (await fs.readdir(homeOf(place))).filter((n) => n.startsWith(".imbatranim-")).sort();
+  const ofRestores = async () => (await fs.readdir(homeOf(place))).filter((n) => n.startsWith(".imbatranim-")).sort();
+  /** What restores left in the home, but for the notice's file, which waits for whoever asks first. */
+  const leftovers = async () => (await ofRestores()).filter((n) => n !== NOTICE_FILE);
   const restart = async () => {
     machine.db.onModuleDestroy();
     machine = await startMachine(place);
@@ -351,6 +355,90 @@ describe("a restore's undo file", () => {
     expect(await read("Documents/letter.txt")).toBe("edited since");
   });
 
+  describe("the notice about an undone restore", () => {
+    const logged = async () => (await machine.logs.tail({ q: "backup.restore-undone" })).entries.length;
+
+    it("waits until somebody asks, however often the machine starts, and is told once", async () => {
+      await cutShort();
+      machine = await startMachine(place);
+      expect(await fs.readFile(at(NOTICE_FILE), "utf8")).toBe("");
+      const rest = async () => (await homeNow()).filter((line) => !line.startsWith(NOTICE_FILE));
+      const before = await rest();
+      await restart();
+      await restart();
+
+      expect(machine.service.claimNotice()).toEqual(UNDONE);
+      expect(machine.service.claimNotice()).toBeNull();
+
+      expect(await homeNow()).toEqual(before);
+      expect(await logged()).toBe(1);
+      await restart();
+      expect(machine.service.claimNotice()).toBeNull();
+      expect(todos()).toEqual(["the owner's"]);
+    });
+
+    it("isn't in a backup", async () => {
+      await cutShort();
+      machine = await startMachine(place);
+      const tarball = join(place.root, "backup.tar.gz");
+
+      await backUp(machine.service, tarball);
+
+      expect(await ofRestores()).toEqual([NOTICE_FILE]);
+      const names = execFileSync("tar", ["-tzf", tarball], { encoding: "utf8" }).split("\n");
+      expect(names).toContain("./Documents/letter.txt");
+      expect(names.filter((name) => name.includes("undo"))).toEqual([]);
+    });
+
+    it("comes once more after the next start when its file can't go", async () => {
+      await cutShort();
+      machine = await startMachine(place);
+      const real = nodeFs.rmSync;
+      const spy = jest.spyOn(nodeFs, "rmSync").mockImplementation((path, options) => {
+        if (String(path) === at(NOTICE_FILE)) throw refused();
+        real(path, options);
+      });
+
+      expect(machine.service.claimNotice()).toEqual(UNDONE);
+      expect(machine.service.claimNotice()).toBeNull();
+
+      spy.mockRestore();
+      await restart();
+      expect(machine.service.claimNotice()).toEqual(UNDONE);
+      expect(await ofRestores()).toEqual([]);
+    });
+
+    it("is there before the undo file goes, so a stop between the two loses nothing", async () => {
+      await cutShort();
+      keepUndoFile(1);
+      machine = await startMachine(place);
+      expect(machine.db.migrationFailure).toContain("EIO");
+      expect(await ofRestores()).toEqual([".imbatranim-restore-1", ".imbatranim-rollback-1", NOTICE_FILE]);
+
+      await fs.rm(at(".imbatranim-rollback-1", UNDO_FILE));
+      machine = await startMachine(place);
+
+      expect(machine.service.claimNotice()).toEqual(UNDONE);
+      expect(await ofRestores()).toEqual([]);
+    });
+
+    it("comes from the start that did the undo alone when the disk takes no new file", async () => {
+      await cutShort();
+      const real = nodeFs.openSync;
+      jest.spyOn(nodeFs, "openSync").mockImplementation((path, ...how) => {
+        if (String(path) === at(NOTICE_FILE)) throw Object.assign(new Error("ENOSPC"), { code: "ENOSPC" });
+        return real(path, ...how);
+      });
+
+      machine = await startMachine(place);
+
+      expect(machine.db.migrationFailure).toBeNull();
+      expect(await read("Documents/letter.txt")).toBe("edited since");
+      expect(machine.service.claimNotice()).toEqual(UNDONE);
+      expect(await ofRestores()).toEqual([]);
+    });
+  });
+
   const newerIn = async (folder: string) => (await fs.readdir(at(folder))).filter((n) => n.startsWith("newer-")).sort();
 
   it("has what was made in an old folder's place kept beside it, when it couldn't go either", async () => {
@@ -381,42 +469,41 @@ describe("a restore's undo file", () => {
     ["Documents", "Documents"],
     ["the system's folder", ".imbatranim"],
     ["a name of 254 bytes", "ț".repeat(127)],
-  ])(
-    "has every file kept that was made at %s while an undo stopped there twice",
-    async (_, name) => {
-      machine = await startMachine(place);
-      addTodo("the owner's");
-      machine.db.onModuleDestroy();
-      await write(`${name}/old.txt`, "the owner's");
-      await fs.mkdir(at(".imbatranim-rollback-1"));
-      await fs.rename(at(name), at(".imbatranim-rollback-1", name));
-      await write(join(name, "backup.txt"), "the backup's");
-      await fs.mkdir(at(".imbatranim-restore-1"));
-      await write(join(".imbatranim-rollback-1", UNDO_FILE), planOf([{ name, existed: true }], null));
-      const real = nodeFs.renameSync;
-      let refusals = 2;
-      jest.spyOn(nodeFs, "renameSync").mockImplementation((from, to) => {
-        if (String(to) === at(name) && refusals-- > 0) throw refused();
-        real(from, to);
-      });
+  ])("has every file kept that was made at %s while an undo stopped there twice", async (_, name) => {
+    machine = await startMachine(place);
+    addTodo("the owner's");
+    machine.db.onModuleDestroy();
+    await write(`${name}/old.txt`, "the owner's");
+    await fs.mkdir(at(".imbatranim-rollback-1"));
+    await fs.rename(at(name), at(".imbatranim-rollback-1", name));
+    await write(join(name, "backup.txt"), "the backup's");
+    await fs.mkdir(at(".imbatranim-restore-1"));
+    await write(join(".imbatranim-rollback-1", UNDO_FILE), planOf([{ name, existed: true }], null));
+    const real = nodeFs.renameSync;
+    let refusals = 2;
+    jest.spyOn(nodeFs, "renameSync").mockImplementation((from, to) => {
+      if (String(to) === at(name) && refusals-- > 0) throw refused();
+      real(from, to);
+    });
 
-      for (const made of ["first.txt", "second.txt"]) {
-        machine = await startMachine(place);
-        expect(machine.db.migrationFailure).toContain("EIO");
-        await write(join(name, made), `the ${made}`);
-      }
+    for (const made of ["first.txt", "second.txt"]) {
       machine = await startMachine(place);
+      expect(machine.db.migrationFailure).toContain("EIO");
+      await write(join(name, made), `the ${made}`);
+    }
+    machine = await startMachine(place);
 
-      expect(machine.db.migrationFailure).toBeNull();
-      expect(todos()).toEqual(["the owner's"]);
-      expect(await read(name, "old.txt")).toBe("the owner's");
-      expect(await fs.readdir(at(name))).not.toContain("second.txt");
-      expect(await leftovers()).toEqual([".imbatranim-rollback-1"]);
-      const kept = await newerIn(".imbatranim-rollback-1");
-      const files = kept.map(async (n) => (await fs.readdir(at(".imbatranim-rollback-1", n))).filter((f) => f !== "logs"));
-      expect((await Promise.all(files)).flat().sort()).toEqual(["first.txt", "second.txt"]);
-    },
-  );
+    expect(machine.db.migrationFailure).toBeNull();
+    expect(todos()).toEqual(["the owner's"]);
+    expect(await read(name, "old.txt")).toBe("the owner's");
+    expect(await fs.readdir(at(name))).not.toContain("second.txt");
+    expect(await leftovers()).toEqual([".imbatranim-rollback-1"]);
+    const kept = await newerIn(".imbatranim-rollback-1");
+    const files = kept.map(async (n) =>
+      (await fs.readdir(at(".imbatranim-rollback-1", n))).filter((f) => f !== "logs"),
+    );
+    expect((await Promise.all(files)).flat().sort()).toEqual(["first.txt", "second.txt"]);
+  });
 
   it("was never written: a start removes the folder without a word", async () => {
     machine = await startMachine(place);

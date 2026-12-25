@@ -21,7 +21,7 @@ import { DbService, LEDGER_VERSION } from "../../db/db.service";
 import { browserProfileKeyPath } from "../browser/browser-profile.service";
 import { dropForeignBuilds } from "../marketplace/installed-build";
 import { marketplaceAppsDir } from "../marketplace/marketplace.service";
-import { KIND_DIRS, VENDOR_DIR } from "../app-data/app-data.paths";
+import { homeRoot, KIND_DIRS, VENDOR_DIR } from "../app-data/app-data.paths";
 import { DataMovesService } from "../app-data/data-moves.service";
 import { FilesService } from "../files/files.service";
 import { TRASH_DIR, TrashService } from "../files/trash.service";
@@ -34,8 +34,10 @@ import type { BackupInfo, BackupManifest, BackupNotice, RestoreEntry, RestorePre
 import {
   dropUnusedRollback,
   hasRestorePlan,
+  isNoticeDue,
   OLD_DATABASE,
   planRestore,
+  removeNotice,
   removeRestorePlan,
   RESTORE_ROLLBACK_PREFIX,
   RESTORE_STAGING_PREFIX,
@@ -206,10 +208,13 @@ export class BackupService implements OnApplicationBootstrap {
    * Clear up after a restore that a stop cut short, once {@link DbService} has undone it. The
    * staged copy holds only what the archive does. It stays while an undo has steps left, which
    * read it. The files a restore had moved aside may be the only copy, so they stay.
+   *
+   * The notice about the undo comes from this start or from an earlier one that nobody asked.
+   * The system log has it from the start that did the undo.
    */
   async onApplicationBootstrap(): Promise<void> {
+    if (this.db.restoreUndone || isNoticeDue(homeRoot())) this.notice = UNDONE;
     if (this.db.restoreUndone) {
-      this.notice = UNDONE;
       const words = `${UNDONE.title}. ${UNDONE.body}`;
       this.logger.warn(words);
       this.logs.record("warn", "backup.restore-undone", words);
@@ -225,10 +230,19 @@ export class BackupService implements OnApplicationBootstrap {
     }
   }
 
-  /** What a desktop has to tell the person, once: the first one that asks gets it. */
+  /**
+   * What a desktop has to tell the person, once: the first one that asks gets it, after this start or a
+   * later one. When its file can't go, the next start has it once more.
+   */
   claimNotice(): BackupNotice | null {
     const notice = this.notice;
+    if (notice === null) return null;
     this.notice = null;
+    try {
+      removeNotice(homeRoot());
+    } catch (err) {
+      this.logger.warn(`Could not delete the file of the notice about the restore: ${String(err)}`);
+    }
     return notice;
   }
 

@@ -30,6 +30,9 @@ const UNDO_FILE_PART = `${UNDO_FILE}.part`;
 /** The old database, when it lies in no entry that the backup brings. */
 export const OLD_DATABASE = `${UNDO_PREFIX}-database`;
 
+/** An empty file right in the home: a start undid a restore, and the person still has to be told. */
+const NOTICE_FILE = `${UNDO_PREFIX}-notice`;
+
 /** What a restore is about to do, in the order it does it. */
 interface RestorePlan {
   /** The folder with the backup's files, by its name in the home. */
@@ -117,6 +120,32 @@ export function putDatabaseBack(kept: string, path: string): void {
   syncFolder(dirname(path));
 }
 
+/**
+ * Every start finds the notice from here on, until somebody was told. A full disk may take no new file. That doesn't
+ * end the undo, which has every old file back by now: then only this start has the notice.
+ */
+function leaveNotice(home: string): void {
+  try {
+    closeSync(openSync(join(home, NOTICE_FILE), "a"));
+  } catch {
+    // This start tells it from memory.
+  }
+}
+
+/** Whether an earlier start undid a restore and nobody was told yet. */
+export function isNoticeDue(home: string): boolean {
+  try {
+    return isThere(join(home, NOTICE_FILE));
+  } catch {
+    return false;
+  }
+}
+
+/** The person was told. Throws when the disk refuses it. */
+export function removeNotice(home: string): void {
+  rmSync(join(home, NOTICE_FILE), { force: true });
+}
+
 /** The folders in the home that hold old files, by name. */
 export function rollbackFolders(home: string): string[] {
   if (!isThere(home)) return [];
@@ -176,6 +205,7 @@ function undoRestore(home: string, folder: string, database: string): void {
       renameSync(live, staged);
     }
   }
+  leaveNotice(home);
   removeRestorePlan(home, folder);
   dropUnusedRollback(home, folder);
 }

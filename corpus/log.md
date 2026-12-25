@@ -8029,3 +8029,10 @@ place is the person's, or the log of a start that stayed closed. It goes into th
 a name that begins with `newer-` (1.769.0). The start then has its line for files that an earlier restore left behind,
 and no start deletes that folder. The restore's model has the rule `NewWorkKept` for it, also with three refusals of the
 disk. Ready for deploy.
+
+## [2026-12-25] done | The notice about an undone restore waits for its reader
+
+A start that undid a restore leaves an empty file in the home, `.imbatranim-undo-notice`, right before the undo file
+goes (1.770.0). Every start that finds it has the notice, and the first desktop that asks gets it and deletes the file.
+No backup holds the file. A disk that takes no new file doesn't end the undo: then only that start has the notice. The
+words are the same, and the system log has its line once, from the start that did the undo. Ready for deploy.

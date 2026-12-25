@@ -7825,7 +7825,7 @@ code before it became a brief. Nothing was built.
 - [Brief 250](briefs/done/250-files-preview-and-subtitles-read-old-text-files.md), Files' preview and the Media
   Player's subtitles read old text files: the preview in Files and subtitles show Romanian letters from old Windows
   files.
-- [Brief 251](briefs/todo/251-a-calendar-file-in-an-old-encoding-is-imported-right.md), A calendar file in an old
+- [Brief 251](briefs/done/251-a-calendar-file-in-an-old-encoding-is-imported-right.md), A calendar file in an old
   encoding is imported with its letters: Calendar imports an old Windows .ics file with its Romanian letters.
 - [Brief 252](briefs/todo/252-files-lists-a-folder-again-when-you-come-back-to-it.md), Files lists a folder again when
   you come back to it: Files reads a folder again when its window opens or comes to the front, so a file made in the
@@ -8061,3 +8061,8 @@ Both ask the server as before, and read the bytes only when it says that the fil
 ## [2026-12-25] todo | Files shows a card for a subtitle file, not its text
 
 [The todo](todos/files-previews-no-subtitles.md) asks the owner whether `.srt` and `.vtt` get a text preview.
+
+## [2026-12-25] done | A calendar file in an old encoding is imported with its letters
+
+The Calendar's import reads an `.ics` with the kit's `decodeFileText` and takes a byte order mark off (1.775.0). A file
+whose folded lines cut a UTF-8 letter in two is still read as UTF-8. Export stays UTF-8. Ready for deploy.

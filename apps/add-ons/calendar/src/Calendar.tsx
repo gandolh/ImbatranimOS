@@ -10,6 +10,7 @@ import { AgendaView } from "./views/AgendaView";
 import { firstView, type ViewMode } from "./firstView";
 import { expandAll, type Occurrence } from "./recurrence";
 import { describeImport, eventsToIcs, icsToEvents } from "./ics";
+import { icsText } from "./icsText";
 import { occurrenceOf, planDelete, planEdit } from "./seriesEdit";
 import { migrateLegacyCalendar } from "./migrateLegacyCalendar";
 import {
@@ -178,7 +179,7 @@ export function Calendar({ windowId: _windowId }: { windowId: string }) {
     if (!choice) return;
     try {
       const bytes = await system.fs.read(choice.root, choice.path);
-      const result = icsToEvents(new TextDecoder().decode(bytes));
+      const result = icsToEvents(icsText(bytes));
       if (result.events.length === 0) {
         system.notify({
           title: "Nothing imported",

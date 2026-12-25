@@ -52,3 +52,24 @@ All settled. None is open.
 - On a throwaway home, the events that were in the calendar before the import are the same rows after it.
 - The existing tests of the Calendar pass unchanged.
 - `npm run check` exits 0. Deploy step: `server`, the owner's.
+
+## Outcome (2026-12-25)
+
+Built as written, 1.775.0. An `.ics` file from an old Windows program is imported with its letters. Ready for deploy
+(`server`).
+
+- **Where things are.** `icsText.ts` turns the bytes into text, and `handleImport` calls it. A byte order mark comes off
+  there, before the parser sees the text.
+- **One rule more than the brief has.** A calendar file folds its long lines, and some programs cut a UTF-8 letter in two
+  there. Such a file isn't UTF-8 as it is, so `decodeFileText` alone would read all of it as windows-1250 and every letter
+  would be wrong, where only the cut one was before. `icsText` therefore makes the lines whole before it calls a file old.
+  The cut letter is right now too.
+- **Tests first:** 4 of 6 failed on the old decoding: the old file, the old file with a folded line, and the cut letter with
+  both kinds of line break. The UTF-8 file, with and without a byte order mark, passed and still does. Each rule was
+  then broken once and seen by a test: the byte order mark kept, the lines not made whole, one kind of line break only, a
+  tab not taken. The tests that were there pass unchanged.
+- **By hand in the running desktop,** on a throwaway home that held one event: the file from `iconv -t WINDOWS-1250` came in
+  with replacement signs before, and with its letters now. The message says "2 events imported" for it and for its UTF-8
+  twin. Every event that was there before an import was the same row after it.
+
+The full `npm run check` ran once in the dev container, with the code of briefs 245, 244, 250 and this one: exit 0.

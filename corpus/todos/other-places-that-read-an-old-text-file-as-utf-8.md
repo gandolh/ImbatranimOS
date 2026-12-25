@@ -11,7 +11,7 @@ Promoted on 2026-12-24 to [brief 244](../briefs/done/244-one-hunk-of-an-old-text
 245](../briefs/done/245-compare-with-head-shows-the-committed-file-as-it-is.md), [brief
 249](../briefs/todo/249-renaming-a-launcher-never-damages-its-file.md), [brief
 250](../briefs/done/250-files-preview-and-subtitles-read-old-text-files.md) and [brief
-251](../briefs/todo/251-a-calendar-file-in-an-old-encoding-is-imported-right.md).
+251](../briefs/done/251-a-calendar-file-in-an-old-encoding-is-imported-right.md).
 
 [Brief 229](../briefs/done/229-old-text-files-can-be-edited.md) made old text files editable in Notepad, the Code
 Editor and Diff, with one table in the kit (`packages/ui/src/lib/textEncoding.ts`). Its builder then looked for every

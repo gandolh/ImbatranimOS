@@ -7820,7 +7820,7 @@ code before it became a brief. Nothing was built.
   behind: an archive that is refused or damaged leaves no new, empty folder.
 - [Brief 248](briefs/done/248-an-archive-with-a-read-only-folder-unpacks.md), An archive with a read-only folder
   unpacks in Files: Extract unpacks a tar with read-only folders, and the folders are read-only afterwards.
-- [Brief 249](briefs/todo/249-renaming-a-launcher-never-damages-its-file.md), Renaming a launcher never damages its
+- [Brief 249](briefs/done/249-renaming-a-launcher-never-damages-its-file.md), Renaming a launcher never damages its
   file: a launcher file that isn't UTF-8 isn't rewritten when it is renamed.
 - [Brief 250](briefs/done/250-files-preview-and-subtitles-read-old-text-files.md), Files' preview and the Media
   Player's subtitles read old text files: the preview in Files and subtitles show Romanian letters from old Windows
@@ -8087,3 +8087,8 @@ as they were. Nothing to deploy.
 
 The commit at which Fluent's 4.3 MB and WhiteSur's 4.9 MB were read stands beside them, and a script test compares it with
 the pin (1.779.0). Its message says what to do, and the guide has the command that reads the sizes. Nothing to deploy.
+
+## [2026-12-25] done | Renaming a launcher never damages its file
+
+`renameOnDesktop` writes nothing when the server says that the launcher's file isn't UTF-8 (1.780.0). The desktop shows
+the sentence it has, Could not rename "X". Ready for deploy.

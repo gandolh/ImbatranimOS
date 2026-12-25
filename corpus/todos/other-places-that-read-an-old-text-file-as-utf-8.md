@@ -9,7 +9,7 @@ tags: [files, encoding]
 
 Promoted on 2026-12-24 to [brief 244](../briefs/done/244-one-hunk-of-an-old-text-file-is-staged-as-it-is.md), [brief
 245](../briefs/done/245-compare-with-head-shows-the-committed-file-as-it-is.md), [brief
-249](../briefs/todo/249-renaming-a-launcher-never-damages-its-file.md), [brief
+249](../briefs/done/249-renaming-a-launcher-never-damages-its-file.md), [brief
 250](../briefs/done/250-files-preview-and-subtitles-read-old-text-files.md) and [brief
 251](../briefs/done/251-a-calendar-file-in-an-old-encoding-is-imported-right.md).
 

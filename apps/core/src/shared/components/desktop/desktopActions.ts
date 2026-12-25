@@ -60,7 +60,12 @@ export async function renameOnDesktop(item: DesktopItem, answer: string): Promis
   const name = answer.trim();
   if (name === "" || name === (item.kind === "launcher" ? item.label : item.key)) return null;
   if (item.kind === "launcher") {
-    const { data } = await api.get<{ content: string }>("/files/content", { params: { root, path: item.path } });
+    const { data } = await api.get<{ content: string; utf8?: boolean }>("/files/content", {
+      params: { root, path: item.path },
+    });
+    // The text of a file that isn't UTF-8 has lost letters, and a write would lose them in the file too.
+    // An older server does not say, and it is taken to be text.
+    if (!(data.utf8 ?? true)) throw new Error("the launcher is not UTF-8");
     await api.put("/files/content", { root, path: item.path, content: withLauncherName(data.content, name) });
   } else {
     const taken = (await desktopNames()).filter((n) => n !== item.key);

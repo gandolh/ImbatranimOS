@@ -56,3 +56,21 @@ All settled. None is open.
   renamed, and `cmp` finds the file as it was.
 - A launcher that the desktop made is renamed as before, with the same bytes apart from the name.
 - `npm run check` exits 0. Deploy step: `server`, the owner's.
+
+## Outcome (2026-12-25)
+
+Built as written, 1.780.0. A launcher file that isn't UTF-8 stays as it is when it is renamed. Ready for deploy
+(`server`).
+
+- **Where things are.** `renameOnDesktop` looks at `utf8` in the server's answer and throws before anything is written.
+  The desktop then shows its sentence, Could not rename "X". A server that doesn't say `utf8` is taken to have sent text.
+- **Tests first,** in `desktopActions.test.ts`: the rename of a file that isn't UTF-8 went through and wrote the damaged
+  text back. The other two, with `utf8: true` and with no `utf8`, passed before and hold what a launcher has today: only the
+  name changes, also beside Romanian letters. Each half of the condition was then broken once and seen by a test.
+- **By hand in the running desktop,** on a throwaway home, with a launcher file that has the byte `E3` in its `Comment`:
+  before, the name changed and the file was another one from there on. Now the sentence shows, and `cmp` finds the file as
+  it was. The desktop's own Clock launcher was renamed, with `Name=` as the only line that differs, and renamed back to the
+  same bytes.
+
+The full `npm run check` runs once, after the last of briefs 259, 260, 249, 253, 254, 257 and 258; the last one's outcome
+has the result.

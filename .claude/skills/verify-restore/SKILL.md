@@ -44,6 +44,8 @@ a power cut loses changes that were not synced (the code syncs the restored file
 the undo file and the folders, and the end of the backup's sessions before the undo file goes), and four refusals in one
 restore. `NewWorkKept` is about a free place. A change inside an entry of the backup, before that entry is out of the
 home again, goes away with it: the disk doesn't tell the two apart. In an open desktop that takes three refusals.
+Two more cases are outside the rule: an entry of the backup, or its staged copy, that somebody deletes and makes anew
+before the undo, and rows written to the backup's database while the undo file is still there.
 `NoticeWaits` is about a disk that took the notice's file. A full one may not, and the undo goes on without it.
 
 ## Run it

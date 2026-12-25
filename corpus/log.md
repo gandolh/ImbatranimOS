@@ -7834,7 +7834,7 @@ code before it became a brief. Nothing was built.
   unused create folder query and its request are gone.
 - [Brief 254](briefs/done/254-two-command-sources-of-one-name-fail-a-test.md), Two built-in command sources with one
   name fail a test: a built-in app whose command source would be dropped now fails a test that names it.
-- [Brief 255](briefs/todo/255-three-pages-say-what-the-code-does.md), Three pages say what the code does today: the ui
+- [Brief 255](briefs/done/255-three-pages-say-what-the-code-does.md), Three pages say what the code does today: the ui
   conventions, the wayland protocol page and a guard's comment say what the code does today.
 - [Brief 256](briefs/todo/256-the-docs-path-check-sees-three-more-shapes.md), The docs site's path check sees three
   more shapes of a path: the check on the generated backend reference sees a file address, a path that ends a sentence
@@ -8175,3 +8175,9 @@ Eight test files (1.795.0): limits that fit real password checks, whole restores
 a fixed time stood. `vi.waitFor` with an `act` inside it can give up while that `act` is open, and then the next test
 renders nothing; `WindowsButton.test.tsx` has a wait that doesn't. Three runs of every suite passed on a busy machine.
 Nothing to deploy.
+
+## [2026-12-26] done | Three pages say what the code does today
+
+Rules 28 to 30 of [ui-conventions](wiki/ui-conventions.md) name today's hooks and file calls, and the host's protocol page
+has one whole table with a right row for `toplevel_visible` (1.796.0). The guard's comment had lost its address the day
+before.

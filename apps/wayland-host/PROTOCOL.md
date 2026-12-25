@@ -44,10 +44,6 @@ Messages over 64 MiB are refused, and a malformed one ends the connection.
 | `session_close` | `session` | The tab went away. Disconnect the session's clients and remove its socket. |
 | `output` | `session`, `width`, `height`, `ratio` | The tab's viewport or its `devicePixelRatio` changed. |
 | `frame_ack` | `session`, `toplevel` | The toplevel's last frame went to the tab and the socket has room: it may send another. |
-
-A session id is 16 to 64 characters of `A-Z a-z 0-9 - _`; anything else is
-refused on both sides.
-
 | `focus` | `session`, `toplevel` (or `null`) | Keyboard focus moved to this toplevel's OS window, or to a window that isn't a Linux app's. The toplevel gets `wl_keyboard.enter` and `activated`; the others lose them. |
 | `pointer_motion` | `session`, `toplevel`, `x`, `y` | The pointer, in the toplevel's surface coordinates. |
 | `pointer_button` | `session`, `toplevel`, `button`, `pressed` | A Linux button code, `BTN_LEFT` (0x110) to `BTN_TASK` (0x117). |
@@ -59,17 +55,19 @@ refused on both sides.
 | `close` | `session`, `toplevel` | The OS close button: `xdg_toplevel.close`. The app decides. |
 | `position` | `session`, `toplevel`, `x`, `y` | Where the toplevel's window geometry starts on the output (the tab's viewport), after the OS window moved or resized. Popups are kept on the output from it. |
 | `press_outside` | `session` | The owner pressed outside every Linux window. The keyboard leaves the session's apps, which close the menus they track themselves, and popups holding a grab get `popup_done`. The next press in a Linux window or the next `focus` gives the keyboard back. |
-
 | `resync` | `session`, `codecs` | A tab took the session back after a reload: announce every mapped window again (toplevels, then popups), the cursor and the clients, and send each window whole. `codecs` as in `session_open`, for the tab that took it; every video stream starts again from a keyframe. |
 | `keyframe` | `session`, `toplevel` | The tab lost the window's video decoder (it failed, or the browser took it back): the window's video stream starts again, and its region is sent at once, from a keyframe. |
 | `freeze` | `session`, `frozen` | The backend froze the session's apps (SIGSTOP) under the cover screen, or woke them: meanwhile no frames go and no frame callbacks are answered; after, every window is sent whole. |
 | `visibility` | `session`, `visible` | The tab was hidden or shown: a hidden session gets no frames and its apps no frame callbacks, so well-behaved apps stop drawing; shown again, every window is sent whole. |
-| `toplevel_visible` | `session`, `toplevel`, `visible` | The same for one toplevel and its popups: its OS window was minimized, or moved to another workspace, or shown again. |
+| `toplevel_visible` | `session`, `toplevel`, `visible` | The same for one toplevel and its popups. `false`: nobody can see the window, because it is minimized, on another workspace or wholly behind others. `true`: it can be seen again, or the tab shows it for a moment to see whether its app is drawing. |
 | `clipboard` | `session`, `text` | A paste key in a Linux window: the tab read its clipboard. The host offers the text (at most 1 MiB of UTF-8, as `text/plain;charset=utf-8`, `text/plain`, `UTF8_STRING`, `TEXT` and `STRING`) as the session's clipboard and primary selection, to the app with the keyboard first. The key follows in the next message. |
 | `text_edit` | `session`, `toplevel`, and any of `delete` (`before`, `after`), `commit`, `preedit` (`text`, `cursor_begin`, `cursor_end`) | The tab's hidden input changed the text of the field with text-input focus in `toplevel` (see "Text input"). |
 
 In the pointer messages, `toplevel` names a toplevel or a popup: their ids
 share one space within a session.
+
+A session id is 16 to 64 characters of `A-Z a-z 0-9 - _`; anything else is
+refused on both sides.
 
 ### JSON, host to backend
 

@@ -5,7 +5,7 @@ status: open
 ---
 
 Promoted on 2026-12-24 to [brief 254](../briefs/done/254-two-command-sources-of-one-name-fail-a-test.md), [brief
-255](../briefs/todo/255-three-pages-say-what-the-code-does.md) and [brief
+255](../briefs/done/255-three-pages-say-what-the-code-does.md) and [brief
 280](../briefs/todo/280-search-results-in-start-have-their-icon.md) (approved, free to build). What is still open is
 marked below.
 

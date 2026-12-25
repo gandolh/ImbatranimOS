@@ -56,3 +56,24 @@ All settled. None is open.
 - The built reference page of the guard has no address in it.
 - The protocol's table shows as one table on a Markdown preview.
 - `npm run check` exits 0.
+
+## Outcome (2026-12-26)
+
+Built, 1.796.0. Words only: the code is as it was. Ready for deploy (`all`), though nothing on a screen changes; the pages
+of the docs site come from the wiki.
+
+- **The conventions page, rules 28 to 30,** name today's calls: `useSaveHotkey(onSave)`, and `useUnsavedGuard(isDirty, title,
+  onSave?)`, which gives back a dialog the app has to render. Rule 30 only names the two. Read again against Notepad and the
+  Code Editor, the three rules held more names that are gone, and those were put right in place: the calculator's own
+  `useTopWindowKeydown.ts` (it is in the kit now), the Markdown editor's file, `fetchFileBytes` and `uploadFileBytes` (an
+  app goes through `system.fs`), `useOpenIntent(windowId)` and `createOpenedFileStore()`. The page has 200 body lines, as
+  before.
+- **The protocol's row** for `toplevel_visible` says what the message means and then the cases. The empty line is gone. The
+  table had a second cut that the brief doesn't name: the sentence on session ids stood in its middle, and every row under it
+  showed as plain text. It stands below the table now. Rendered as GitHub's Markdown, the table went from 4 rows to all 22.
+- **The guard's comment was left as it is.** Since this brief was filed, 3b20a66f had already taken the address out of it: it
+  says that the desktop has a host of its own. "The estate's shared address" would be wrong today. The built page of the
+  guard holds no address; the check is in the outcome of brief 256, whose docs build it is.
+
+The full `npm run check` runs once for briefs 263, 261, 262, 255 and 256 together; its result is in the outcome of [brief
+256](../todo/256-the-docs-path-check-sees-three-more-shapes.md).

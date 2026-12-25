@@ -7,7 +7,7 @@ tags: [docs, tests]
 
 # What the reference-path brief left
 
-Promoted on 2026-12-24 to [brief 256](../briefs/todo/256-the-docs-path-check-sees-three-more-shapes.md).
+Promoted on 2026-12-24 to [brief 256](../briefs/done/256-the-docs-path-check-sees-three-more-shapes.md).
 
 From [brief 240](../briefs/done/240-the-backend-reference-shows-repository-paths.md), built 2026-12-24.
 

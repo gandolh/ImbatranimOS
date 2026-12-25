@@ -41,6 +41,35 @@ describe("a folder named in a text", () => {
     assert.equal(namesFolder("(/srv/site/src/x.ts)", "/srv/site"), true);
     assert.equal(namesFolder("(/srv/site2/src/x.ts)", "/srv/site"), false);
   });
+
+  for (const [where, text, folder] of [
+    ["after a line break that JSON writes as \\n", '{"body":"File\\n/app/src/x.ts"}', "/app"],
+    ["in a file address", "file:///srv/site/src/x.ts", "/srv/site"],
+    ["at the end of the last sentence", "built in /srv/site.", "/srv/site"],
+    ["at the end of a sentence", "built in /srv/site. Then", "/srv/site"],
+    ["before a full stop and a quote", '{"body":"built in /srv/site."}', "/srv/site"],
+    ["before a full stop and a tag", "<p>built in /srv/site.</p>", "/srv/site"],
+    ["before a quote", '{"root":"/app"}', "/app"],
+    ["before a space", "from /app to", "/app"],
+    ["before a colon", "/app:12", "/app"],
+    ["with two folders", "Defined in /srv/site/src/x.ts:31", "/srv/site"],
+  ]) {
+    it(`finds ${folder} ${where}`, () => assert.equal(namesFolder(text, folder), true));
+  }
+
+  for (const [what, text, folder] of [
+    ["a folder under one that ends in a dot", "../app/x.ts", "/app"],
+    ["a second slash", "docs//app/x.ts", "/app"],
+    ["a folder under one with an accent", "caf\u00e9/app/x.ts", "/app"],
+    ["a longer name", "/application/x.ts", "/app"],
+    ["a longer name with a dash", "/srv/site-old/x.ts", "/srv/site"],
+    ["a longer name with an ending", "/srv/site.old/x.ts", "/srv/site"],
+    ["the same two folders further down", "backup/srv/site/x.ts", "/srv/site"],
+    ["a folder whose name ends in a full stop", "/srv/site./x.ts", "/srv/site"],
+    ["a server of that name", "https://app/x.ts", "/app"],
+  ]) {
+    it(`does not take ${what} for ${folder}`, () => assert.equal(namesFolder(text, folder), false));
+  }
 });
 
 // The check works out both folders from where it lies and who runs it, so the test gives it a repository and a home

@@ -4,7 +4,13 @@ import { homedir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-const SEGMENT = /[\p{L}\p{N}._~-]/u;
+const PATH_GOES_BEFORE = /[\p{L}\p{N}._~/-]$/u;
+// A full stop with none of these after it ends a sentence, not a name.
+const NAME_GOES_ON = /^(?:[\p{L}\p{N}_~-]|\.[\p{L}\p{N}._~/-])/u;
+// The search index is JSON: a line break before a path is written as `\n` there, and that `n` is no part of the path.
+const ESCAPED_BREAK = /\\[nrt]$/;
+// file:///srv/site: the first two slashes are the address's, the third is the path's.
+const SCHEME = /:\/\/$/;
 
 /**
  * True when `text` names `folder` as an absolute path. A checkout in a short folder needs the ends checked:
@@ -12,9 +18,10 @@ const SEGMENT = /[\p{L}\p{N}._~-]/u;
  */
 export function namesFolder(text, folder) {
   for (let at = text.indexOf(folder); at !== -1; at = text.indexOf(folder, at + 1)) {
-    const before = text[at - 1] ?? "";
-    const after = text[at + folder.length] ?? "";
-    if (before !== "/" && !SEGMENT.test(before) && !SEGMENT.test(after)) return true;
+    const before = text.slice(Math.max(0, at - 3), at);
+    const after = text.slice(at + folder.length, at + folder.length + 3);
+    const starts = !PATH_GOES_BEFORE.test(before) || ESCAPED_BREAK.test(before) || SCHEME.test(before);
+    if (starts && !NAME_GOES_ON.test(after)) return true;
   }
   return false;
 }

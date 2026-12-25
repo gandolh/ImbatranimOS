@@ -76,4 +76,4 @@ of the docs site come from the wiki.
   guard holds no address; the check is in the outcome of brief 256, whose docs build it is.
 
 The full `npm run check` runs once for briefs 263, 261, 262, 255 and 256 together; its result is in the outcome of [brief
-256](../todo/256-the-docs-path-check-sees-three-more-shapes.md).
+256](256-the-docs-path-check-sees-three-more-shapes.md).

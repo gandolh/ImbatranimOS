@@ -74,4 +74,4 @@ Built as written, 1.794.0. `performance.now()` in both files; no limit has anoth
   two files finds nothing.
 
 The full `npm run check` runs once for briefs 263, 261, 262, 255 and 256 together; its result is in the outcome of [brief
-256](../todo/256-the-docs-path-check-sees-three-more-shapes.md).
+256](256-the-docs-path-check-sees-three-more-shapes.md).

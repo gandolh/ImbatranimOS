@@ -56,3 +56,23 @@ All settled. None is open.
 - With a page of the built reference changed by hand to hold a file address of the checkout, the check fails and names
   the page. The change isn't committed.
 - `npm run check` exits 0.
+
+## Outcome (2026-12-26)
+
+Built as written, 1.797.0. Nothing to deploy by itself: the check runs with the next docs build.
+
+- **`namesFolder`** has the four patterns of the docs-site skill's function: what stands before a path, what carries a name
+  on after it, a line break that JSON escapes, and the two slashes of an address. Its name stays, and an empty or missing
+  reference still fails.
+- **Tests first:** the three shapes, in six cases, failed on the old function. The skill's other cases came with them, 19 new
+  ones in all, and the 22 tests the file had pass unchanged. Then each pattern was broken once, and each time a test failed.
+- **`apps/docs/README.md`** names the check, what a hit means and where Compodoc has to start.
+- **The docs site was built from nothing** in a folder of its own in the dev container, with `.docusaurus/`, its cache and
+  the reference deleted first: exit 0, 442 files in the reference, and the check passes over them. A file address of the
+  checkout, put by hand on the guard's page, stopped the check, which named `guards/SessionGuard.html`; with the page put back
+  it passed. That page holds two addresses, of the SVG namespace and of TypeScript's handbook, and none of ours (brief 255).
+
+**The full `npm run check`** ran in the dev container with the code of briefs 263, 261, 262, 255 and 256: exit 0,
+with the 11 script tests. Turbo replayed most of the other results from the runs of brief 262, whose code was the same, so the
+typecheck and every workspace's tests ran once more with `--force`: exit 0, with 2,473 backend tests, 257 end-to-end tests,
+1,220 tests of the desktop, 169 of Files and 41 of the docs site.

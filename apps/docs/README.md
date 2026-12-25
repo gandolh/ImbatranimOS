@@ -55,6 +55,13 @@ python3 -m http.server 4323 --directory /tmp/serve   # http://localhost:4323/imb
   it writes any HTML, so the gate is its own run and `ref:backend` generates the
   pages afterwards. Raise the threshold in `ref:backend:gate` as coverage
   climbs.
+- **No path of the machine that built it.** `ref:backend` ends with
+  `scripts/check-reference-paths.mjs`, which fails when a generated file names
+  the checkout's folder or the home folder, and lists up to five of them. A hit
+  means that Compodoc was started outside the backend's folder: it writes a
+  source file's path from the folder it is started in, and the whole path of a
+  file outside it. Start it in `apps/backend`, as `ref:backend` does, or simply
+  run `npm run ref`.
 
 ## The base path
 

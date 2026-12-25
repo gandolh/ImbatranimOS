@@ -103,4 +103,4 @@ machine was busy with other work, so nothing was started to heat it.
 | 3 | 0 | 165 s | 5,398 | 19 to 32, mean 26 |
 
 The full `npm run check` runs once for briefs 263, 261, 262, 255 and 256 together; its result is in the outcome of [brief
-256](../todo/256-the-docs-path-check-sees-three-more-shapes.md).
+256](256-the-docs-path-check-sees-three-more-shapes.md).

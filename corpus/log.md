@@ -7836,7 +7836,7 @@ code before it became a brief. Nothing was built.
   name fail a test: a built-in app whose command source would be dropped now fails a test that names it.
 - [Brief 255](briefs/done/255-three-pages-say-what-the-code-does.md), Three pages say what the code does today: the ui
   conventions, the wayland protocol page and a guard's comment say what the code does today.
-- [Brief 256](briefs/todo/256-the-docs-path-check-sees-three-more-shapes.md), The docs site's path check sees three
+- [Brief 256](briefs/done/256-the-docs-path-check-sees-three-more-shapes.md), The docs site's path check sees three
   more shapes of a path: the check on the generated backend reference sees a file address, a path that ends a sentence
   and one after an escaped line break.
 - [Brief 257](briefs/done/257-the-settings-store-holds-a-limited-number-of-keys.md), The settings store holds a
@@ -8181,3 +8181,8 @@ Nothing to deploy.
 Rules 28 to 30 of [ui-conventions](wiki/ui-conventions.md) name today's hooks and file calls, and the host's protocol page
 has one whole table with a right row for `toplevel_visible` (1.796.0). The guard's comment had lost its address the day
 before.
+
+## [2026-12-26] done | The docs site's path check sees three more shapes of a path
+
+`namesFolder` finds a folder of the building machine in a file address, at the end of a sentence and after a line break that
+JSON escapes (1.797.0), with the function and the cases of the docs-site skill. The docs README says what a hit means.

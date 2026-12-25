@@ -71,4 +71,4 @@ Built as written, 1.793.0. Two apps that start in the same moment come up on two
   `marketplace-suite.e2e-spec.ts` (11).
 
 The full `npm run check` runs once for briefs 263, 261, 262, 255 and 256 together; its result is in the outcome of [brief
-256](../todo/256-the-docs-path-check-sees-three-more-shapes.md).
+256](256-the-docs-path-check-sees-three-more-shapes.md).

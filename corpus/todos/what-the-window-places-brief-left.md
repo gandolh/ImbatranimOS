@@ -21,3 +21,11 @@ where it was last closed. All read in the code by its builder, none seen by a pe
    `closeWindow`, so a window that was open at a log-off leaves the place from its last close.
 3. **Linux apps that give no id share one place.** They all have the id `linux:app` (`created` in
    `apps/core/src/modules/linux-windows/connection.ts`).
+
+Found while briefs 264 and 265 were built (2026-12-26). Both are still open.
+
+4. **A snapped window that is maximised loses its own size.** `maximizeWindow` in `apps/core/src/shared/store/windowStore.ts`
+   keeps the place the window has at that moment, which is the half it was snapped to. Restoring it gives a floating window of
+   half the screen, and a close leaves that place for the app's next window. Brief 264 mended the other direction only.
+5. **A damaged saved layout stops the windows from coming back.** `loadLayout` in the same file takes whatever JSON it finds.
+   A record without an `appId` makes `restoreLayout` throw, and then no window opens. Nobody has seen it happen.

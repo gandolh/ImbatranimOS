@@ -1,6 +1,8 @@
 # Brief 281: The folder tree, the file dialogs and the Trash follow the chosen icon set
 
-**Blocked by:** the owner's yes to its drawing on the design board
+**Drawing:** design/281-files-tree-dialogs-and-trash-follow-the-icon-set/, approved 2026-12-25. Of the two ways for an
+open folder the owner chose B: each folder keeps its own picture. Where a number here and the drawing differ, the
+drawing wins.
 
 **Depends on:** none. Not beside 226, which edits the same file dialog.
 
@@ -39,6 +41,13 @@ All settled. None is open.
 
 - **The three lists use the picture the list in Files uses,** at 16 px. A row that is 12 or 14 px today keeps its
   height.
+- **An open folder in the tree keeps its own closed picture.** Documents, Downloads and the others keep their own
+  sign, and the arrow tells what is open.
+- **No white square behind the picture on the selected row,** and 2 px more room between the pictures and the names in
+  the tree. The drawing still shows both faults.
+- **The folders under "Recent" in the dialogs, and the dialog that chooses a folder, follow too.** There the files are
+  dimmed, their pictures as well.
+- **The names may move by 2 to 4 px** where a picture is wider than the line icon was.
 - **With our own set every line icon stays exactly as it is,** its size and its colour.
 - **The empty folder keeps its line drawing under every set.** It is a picture beside a sentence, not an entry, and
   the Trash and the dialogs have the same kind of drawing for "nothing here".
@@ -59,13 +68,15 @@ All settled. None is open.
 
 ## What to do
 
-1. Draw, get the yes, build.
+1. Build it as drawn.
 2. The dialog lives in the shell and can't import from Files: it draws through the kit's `ThemeIcon` and
    `fileIconNames`, as Files does.
 3. A folder of 2,000 entries in the Open dialog: scroll it and look at how many pictures are asked for.
 
 ## Acceptance
 
+- The built page is captured beside the pictures in `design/281-files-tree-dialogs-and-trash-follow-the-icon-set/`,
+  and the outcome names every difference.
 - The built screens match the approved drawing in the captures.
 - With our own set chosen, the captures of all five screens are the same before and after.
 - `apps/core/e2e/filePicker.spec.ts` and `apps/core/e2e/filesIcons.spec.ts` pass unchanged.

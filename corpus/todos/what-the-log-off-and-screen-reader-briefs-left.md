@@ -6,7 +6,7 @@ status: open
 
 Promoted on 2026-12-24 to [brief 254](../briefs/done/254-two-command-sources-of-one-name-fail-a-test.md), [brief
 255](../briefs/todo/255-three-pages-say-what-the-code-does.md) and [brief
-280](../briefs/blocked/280-search-results-in-start-have-their-icon.md) (waits for its drawing). What is still open is
+280](../briefs/todo/280-search-results-in-start-have-their-icon.md) (approved, free to build). What is still open is
 marked below.
 
 Left by briefs 228 (Log off asks about unsaved text) and 232 (the Terminal's switch for screen readers). None of it
@@ -16,8 +16,8 @@ blocks them.
 
 - (Settled 2026-12-24: it goes back, as brief 228 built it. Changes from the open todos show a person nothing new.)
   After a "Cancel" the asked window goes back to where it was, minimised or on its workspace.
-- (Still open.) **Nobody listened to the switch.** Brief 232's walk read the accessibility tree; no screen reader ran. A try with
-  Orca or NVDA on a real session is still open.
+- (Still open.) **Nobody listened to the switch.** Brief 232's walk read the accessibility tree; no screen reader ran.
+  A try with Orca or NVDA on a real session is still open.
 
 **Faults and gaps**
 

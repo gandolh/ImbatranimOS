@@ -1,6 +1,7 @@
 # Brief 277: A failed restore keeps the uploaded backup, ready for another try
 
-**Blocked by:** the owner's yes to its drawing on the design board
+**Drawing:** design/277-a-failed-restore-keeps-the-uploaded-backup/, approved 2026-12-25. Where a number here and the
+drawing differ, the drawing wins.
 
 **Depends on:** none. Not beside another brief that changes the restore.
 
@@ -40,12 +41,16 @@ Settings, Backup, right after a restore failed, at 1280 and 390, light and dark,
 All settled. None is open.
 
 - **The upload is kept when three things hold:** the home is as it was (`oldTreeNeeded` is false), the undo file is
-  gone (`planned` is false), and the failure isn't the backup's own (a `BadRequestException`). A full disk, too little
+  gone (`planned` is false), and the failure isn't the backup's own. The backup's own are a `BadRequestException` and
+  the `PayloadTooLargeException` for a backup with too many entries (`archive.service.ts`). A full disk, too little
   space at the start and an unexpected error count as worth another try. In every other case the file goes as today.
 - **A kept upload gets its full 30 minutes again** and stays under the limit of three (`capUploads`, `:1047`).
 - **The page keeps the box when the server still has the file.** The server says so: a failed answer for a kept upload
   carries `retry: true`. The page doesn't guess it from the words. "Already running" is thrown before the upload is
   touched, so it carries the same.
+- **A backup that didn't fit when it was uploaded can be tried too.** Today "Restore and reload" is off when the first
+  look said "too little space" (`!preview.fits`), and that look is never repeated, so freeing space doesn't help. The
+  button may be pressed, and the server measures the space again.
 - **The field for RESTORE is emptied,** as today, so nothing restarts by a second press of Enter.
 - **Stored data stays as it is.** What a failed restore does with the home doesn't change. Only the uploaded copy in
   the temporary folder lives longer.
@@ -71,6 +76,9 @@ All settled. None is open.
 
 ## Acceptance
 
+- The built page is captured beside the pictures in `design/277-a-failed-restore-keeps-the-uploaded-backup/`, and the
+  outcome names every difference.
+- A backup that didn't fit at the upload restores after space was freed, with no second upload.
 - In the dev container, with a throwaway home and an invented backup: fill the disk after the preview, restore and see
   the error, free the disk, type RESTORE again in the box that is still there. The restore works and the browser's
   network list shows one upload.

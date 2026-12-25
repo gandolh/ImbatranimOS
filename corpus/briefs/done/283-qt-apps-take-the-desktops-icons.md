@@ -1,7 +1,5 @@
 # Brief 283: Qt apps draw the desktop's icon set
 
-**Blocked by:** the owner's yes to its drawing on the design board
-
 **Depends on:** none. Not beside 205, 216 or 226, which change the environment of Linux apps too.
 
 **Builder:** Opus: one variable changes how every Qt app looks, and only captures say what moved.
@@ -65,3 +63,10 @@ All settled. None is open.
 - A GTK 3 app, a GTK 4 app and Firefox look the same before and after.
 - The tests of the three files in `apps/backend/src/modules/linux-apps/toolkit-icons.spec.ts` pass unchanged.
 - `npm run check` exits 0.
+
+## Outcome (2026-12-25)
+
+Closed on 2026-12-25 without a change of the code. The owner's answer to the drawing is no.
+
+Tried with FeatherPad 1.6.4 and FocusWriter 1.9.1 on Qt 6.12.1, with `QT_QPA_PLATFORMTHEME=gtk3` set by hand. What was
+found is on [the decisions page](../../wiki/decisions-linux-apps-icons.md).

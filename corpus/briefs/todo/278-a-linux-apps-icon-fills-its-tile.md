@@ -1,6 +1,7 @@
 # Brief 278: A Linux app's icon is as large as the others on the desktop and in Start
 
-**Blocked by:** the owner's yes to its drawing on the design board
+**Drawing:** design/278-a-linux-apps-icon-fills-its-tile/, approved 2026-12-25. Where a number here and the drawing
+differ, the drawing wins.
 
 **Depends on:** none. Not beside 211, which edits the same launcher file.
 
@@ -35,12 +36,16 @@ All settled. None is open.
 - **It is drawn as an icon theme's picture is drawn today:** full size, no tile, no shadow and nothing clipped, by the
   rule that `PACK_TILE` has for an image marked `data-theme-icon`. A Linux app's icon has a shape of its own, whatever
   set is chosen.
-- **An app without an icon keeps the white tile** with the line drawing in it, as every line icon does.
+- **A tiny picture is scaled up and looks blurred, and a full square looks heavy.** The owner saw both and accepted
+  them: an app's icon keeps its own shape.
+- **An app without an icon keeps the tile** with the line drawing in it, as every line icon does. The tile is white in
+  the light mode and dark brown in the dark one.
 - **Title bars, the taskbar and the switcher don't change:** they draw the icon with no tile already.
 
 ## Files you OWN
 
-- `apps/core/src/modules/linux-windows/launchers.tsx` and its tests, `apps/core/src/shared/lib/packIcon.ts`
+- `apps/core/src/modules/linux-windows/launchers.tsx` and its tests. The image is marked `data-theme-icon` and the
+  icon gets a `tile`, so `apps/core/src/shared/lib/packIcon.ts` needs no change.
 - `corpus/wiki/decisions-app-icons.md` (it has room)
 
 ## Files you must NOT touch
@@ -49,12 +54,14 @@ All settled. None is open.
 
 ## What to do
 
-1. Make the drawing from the real desktop, get the yes, then build it.
+1. Build it as drawn.
 2. Look at a picture that is square and full to its edges, one with a shadow of its own, and a small PNG that is
    scaled up.
 
 ## Acceptance
 
+- The built page is captured beside the pictures in `design/278-a-linux-apps-icon-fills-its-tile/`, and the outcome
+  names every difference.
 - The built desktop matches the approved drawing in the captures, in light and dark.
 - `apps/core/src/shared/components/desktop/DesktopIcon.test.tsx` passes unchanged.
 - `npm run check` exits 0.

@@ -7888,25 +7888,25 @@ code before it became a brief. Nothing was built.
   mode back.
 - [Brief 276](briefs/todo/276-a-restore-goes-on-when-its-request-is-cut.md), A long restore is followed to its end
   when its request is cut: Settings follows a restore to its end also when a proxy cuts the request that started it.
-- [Brief 277](briefs/blocked/277-a-failed-restore-keeps-the-uploaded-backup.md), waits for its drawing, A failed
+- [Brief 277](briefs/todo/277-a-failed-restore-keeps-the-uploaded-backup.md), waits for its drawing, A failed
   restore keeps the uploaded backup, ready for another try: after a restore that failed with the home unchanged, the
   backup is still there and can be restored without a new upload.
-- [Brief 278](briefs/blocked/278-a-linux-apps-icon-fills-its-tile.md), waits for its drawing, A Linux app's icon is as
+- [Brief 278](briefs/todo/278-a-linux-apps-icon-fills-its-tile.md), waits for its drawing, A Linux app's icon is as
   large as the others on the desktop and in Start: a linux app's icon is drawn at the full size of the tile on the
   desktop and in start.
-- [Brief 279](briefs/blocked/279-settings-list-of-apps-shows-icons-at-full-size.md), waits for its drawing, The list
+- [Brief 279](briefs/todo/279-settings-list-of-apps-shows-icons-at-full-size.md), waits for its drawing, The list
   of apps in Settings shows its icons at full size: the apps list in settings draws an icon as start's list does,
   without the small box around it.
-- [Brief 280](briefs/blocked/280-search-results-in-start-have-their-icon.md), waits for its drawing, Every result in
+- [Brief 280](briefs/todo/280-search-results-in-start-have-their-icon.md), waits for its drawing, Every result in
   Start's search has its icon: files, folders and an app's commands in start's search show an icon in place of an
   empty tile.
-- [Brief 281](briefs/blocked/281-files-tree-dialogs-and-trash-follow-the-icon-set.md), waits for its drawing, The
+- [Brief 281](briefs/todo/281-files-tree-dialogs-and-trash-follow-the-icon-set.md), waits for its drawing, The
   folder tree, the file dialogs and the Trash follow the chosen icon set: files' folder tree, the file dialogs and the
   trash draw folders and files from the chosen icon set.
-- [Brief 282](briefs/blocked/282-a-film-is-sharp-when-its-window-comes-back.md), waits for its drawing, A film is
+- [Brief 282](briefs/done/282-a-film-is-sharp-when-its-window-comes-back.md), waits for its drawing, A film is
   sharp when its window comes back into sight: the first picture of a linux window's video stream gets a larger
   budget, so a film shows no coarse blocks after an uncover.
-- [Brief 283](briefs/blocked/283-qt-apps-take-the-desktops-icons.md), waits for its drawing, Qt apps draw the
+- [Brief 283](briefs/done/283-qt-apps-take-the-desktops-icons.md), waits for its drawing, Qt apps draw the
   desktop's icon set: qt apps take the icon set, the fonts and the file dialog that gtk apps have.
 
 ## [2026-12-25] done | Brief 243: one file chosen from a tar comes out alone
@@ -8141,3 +8141,19 @@ test holds them to the themes' largest corner. Ready for deploy.
 The running download of an icon set is a small store of the tab, `iconDownload.ts` in Settings (1.791.0). It asks for the job once a
 second until the job ends, with Settings open or closed, and then chooses the set or keeps the reason of the failure for
 the next opening. Ready for deploy.
+
+## [2026-12-25] approved | Briefs 277 to 281: the owner's yes to the drawings
+
+[277](briefs/todo/277-a-failed-restore-keeps-the-uploaded-backup.md),
+[278](briefs/todo/278-a-linux-apps-icon-fills-its-tile.md),
+[279](briefs/todo/279-settings-list-of-apps-shows-icons-at-full-size.md),
+[280](briefs/todo/280-search-results-in-start-have-their-icon.md) and
+[281](briefs/todo/281-files-tree-dialogs-and-trash-follow-the-icon-set.md) are free to build, 279 after 278. The
+pictures are in `design/`, one folder for each. In the folder tree each folder keeps its own picture, open or closed.
+
+## [2026-12-25] closed | Briefs 282 and 283, without a change of the code
+
+[282](briefs/done/282-a-film-is-sharp-when-its-window-comes-back.md): a larger first picture makes one picture sharper
+for 40 ms and the next ones worse, so nothing changes. [283](briefs/done/283-qt-apps-take-the-desktops-icons.md): Qt
+apps keep their own icons, because the way to the desktop's brings a file dialog that fills the screen. The numbers
+are in the two outcomes.

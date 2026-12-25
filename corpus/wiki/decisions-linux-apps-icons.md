@@ -95,3 +95,15 @@ single click came out the same.
   changes colours).
 - *Consequence*: Qt apps keep Qt's own icons. What else is left is in [the
   todo](../todos/what-linux-apps-icons-left-open.md).
+
+## Qt apps don't take GTK's platform theme either
+_2026-12-25_ — Brief 283, the owner's no to the drawing. `QT_QPA_PLATFORMTHEME=gtk3` was tried with FeatherPad and
+FocusWriter:
+- Under Fluent some buttons take Fluent's icons. With our own set nothing of ours showed, only the side effects.
+- The file dialog becomes GTK's: 1176 x 806 on a screen of 1280 x 800, light on a dark desktop, and with GTK's
+  built-in icons unless `GDK_PIXBUF_MODULE_FILE` names an SVG loader too. It writes `glib-2.0/settings/keyfile` in the
+  home.
+- The menus' text is larger, the save question's buttons change their order, and FocusWriter's Reload goes from F5 to
+  Ctrl+R.
+- Each app takes 20 to 40 MB more memory.
+- *Rejected* with it: a KDE session with a file of our colours (one more file in the home with every colour in it).

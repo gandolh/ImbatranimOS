@@ -9,7 +9,7 @@ tags: [icons, linux-apps, gtk, qt]
 
 Promoted on 2026-12-24 to [brief 270](../briefs/todo/270-an-apps-setting-survives-a-change-of-the-look.md), [brief
 271](../briefs/todo/271-an-open-gtk-4-app-follows-a-new-icon-set.md) and [brief
-283](../briefs/blocked/283-qt-apps-take-the-desktops-icons.md) (waits for its drawing). What is still open is marked
+283](../briefs/done/283-qt-apps-take-the-desktops-icons.md) (closed: the owner said no). What is still open is marked
 below.
 
 Left by [brief 192](../briefs/done/192-linux-apps-use-the-desktops-icons.md), which names the desktop's icon theme for

@@ -7,11 +7,11 @@ tags: [icons, file-manager, desktop]
 
 # What Files left as line icons
 
-Promoted on 2026-12-24 to [brief 281](../briefs/blocked/281-files-tree-dialogs-and-trash-follow-the-icon-set.md)
-(waits for its drawing). What is still open is marked below.
+Promoted on 2026-12-24 to [brief 281](../briefs/todo/281-files-tree-dialogs-and-trash-follow-the-icon-set.md)
+(approved, free to build). What is still open is marked below.
 
-From [brief 193](../briefs/done/193-files-takes-its-icons-from-the-theme.md), built 2026-12-24. Each is a small call or a
-small change; none blocks the icon themes.
+From [brief 193](../briefs/done/193-files-takes-its-icons-from-the-theme.md), built 2026-12-24. Each is a small call
+or a small change; none blocks the icon themes.
 
 - **The folder tree, the empty folder and the dialogs keep line icons under a theme.** The tree on the left of Files
   draws accent-coloured line folders beside a list of the theme's. In the list's size both themes draw line folders too,

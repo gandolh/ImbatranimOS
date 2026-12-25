@@ -9,7 +9,7 @@ tags: [linux-apps, idle-cover, wayland-host]
 
 Promoted on 2026-12-24 to [brief 266](../briefs/todo/266-the-idle-cover-asks-every-covered-linux-window.md), [brief
 267](../briefs/done/267-a-linux-window-nobody-sees-is-quiet-from-its-first-moment.md) and [brief
-282](../briefs/blocked/282-a-film-is-sharp-when-its-window-comes-back.md) (waits for its drawing).
+282](../briefs/done/282-a-film-is-sharp-when-its-window-comes-back.md) (closed, nothing changed).
 
 From [brief 208](../briefs/done/208-a-covered-linux-window-goes-quiet.md), built 2026-12-24. A Linux window that
 nothing can be seen of is hidden from the host, and the tab remembers whether it was drawing for the idle check.

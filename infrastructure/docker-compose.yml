@@ -14,12 +14,10 @@ services:
         PROD_DEPS: ${PROD_DEPS:-proddeps-bin}
     image: imbatranimos:1.0
     ports:
-      # Bound to LOOPBACK, not 0.0.0.0: on the VPS this container sits behind
-      # Caddy (handle_path /imbatranim-os/* → localhost:8080), and publishing on
-      # every interface made the app reachable over plain HTTP on :8080,
-      # bypassing TLS and the reverse proxy entirely. Only the proxy (and other
-      # processes on the box) can reach it now. For a LAN/localhost run this is
-      # still what you want; drop the prefix only to expose it deliberately.
+      # Bound to LOOPBACK, not 0.0.0.0: only a proxy on the same machine (and
+      # other processes there) reaches the app, so whoever comes from outside
+      # comes through the proxy and its TLS. For a localhost run this is what you
+      # want too; drop the prefix only to expose it deliberately.
       - "127.0.0.1:8080:8080"
       - "127.0.0.1:8081:8081"
     env_file:

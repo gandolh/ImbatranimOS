@@ -181,12 +181,9 @@ deploy all use it.
   state-changing requests (POST/PUT/PATCH/DELETE). A present `Origin` must
   match the request host or the configured `FRONTEND_URL`. An absent Origin
   (same-origin GET, non-browser clients) is allowed.
-- **Shared origin, accepted risk:** on a domain shared with other apps (the
-  deploy at `/imbatranim-os`), a script on a sibling app can send
-  requests to `/imbatranim-os/api/*` and the browser attaches `imb_session`.
-  An XSS on a sibling while the owner is signed in reaches the terminal. The
-  owner accepted this on 2026-10-06 because every app on that origin is the
-  owner's own code under `script-src 'self'`.
+- **A host of its own:** give the desktop a host name that it shares with no
+  other app. On a host shared with other apps, a script of one of those apps
+  can send requests with the desktop's session.
 - **Every** API route needs a session except `GET /api/identity`, the
   setup/sign-in/sign-out routes, the `/health` check and the static desktop
   assets. The Terminal's WebSocket is authenticated by the same check.

@@ -7968,3 +7968,8 @@ Ready for deploy.
 
 `sendStream` closes the file in the `catch` around `pipeline`, for every reason `pipeline` has to throw (1.760.0). The
 look at the answer before it is gone. Nothing a person sees changes. Ready for deploy.
+
+## [2026-12-25] docs | The docs name the desktop's own host
+
+The README says that the owner's machine runs on a host of its own (1.761.0). The hosting guide advises the same to
+whoever hosts it, and the compose file's comment says that only a proxy on the same machine reaches the port.

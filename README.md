@@ -6,7 +6,7 @@ A small Linux computer whose screen is a browser tab. It runs in one Docker cont
   <img src="docs/images/desktop.gif" width="100%" alt="The desktop over a wallpaper of sunset hills. Start opens with every app from A to Z and three recent files. A Terminal runs whoami, which prints imbatranim, and ls, which lists the home folder. Then File Manager and System Monitor open from their icons, and each window is dragged into place">
 </p>
 
-**Status:** Personal project in daily use, still changing. The [status page](corpus/wiki/status.md) says what was built when, and what still waits for a deploy. The owner's machine is online, but it has a single owner, so a visitor sees only its sign-in screen. Yours takes the three commands below.
+**Status:** Personal project in daily use, still changing. The [status page](corpus/wiki/status.md) says what was built when, and what still waits for a deploy. The owner's machine runs on a host of its own, and it has a single owner, so a visitor sees only the sign-in screen there. Yours takes the three commands below.
 
 The name is a joke: *îmbătrânim* is Romanian for "we're getting old".
 

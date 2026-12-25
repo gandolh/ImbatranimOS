@@ -57,3 +57,23 @@ All settled. None is open.
 - In a browser with invented places for three other apps in its storage, their records are the same text before and
   after the walk of step 3.
 - `npm run check` exits 0.
+
+## Outcome (2026-12-25)
+
+Built as written, 1.786.0. A maximised window that is snapped floats at its own size once it leaves the half, and the next window
+of its app opens at that size. Ready for deploy (`server`).
+
+- **Where it is.** `snapWindow` in `apps/core/src/shared/store/windowStore.ts` alone. The place in `preMaximizeStates` goes
+  into the snap record and leaves its own list at that moment; without one, `fallbackFloatingGeometry` answers, as it does
+  for un-maximising.
+- **Tests first:** three failed on the old code. Maximised, snapped and un-snapped; the same after a reload lost the place
+  from before; and closed in the half, then opened again. Then each rule was broken once and seen by a test: the window's own
+  size in place of the fallback, and the entry that stays in `preMaximizeStates`. The tests that were there pass unchanged.
+- **By hand in the desktop,** on a throwaway home: a Notepad window moved and resized to 640 by 650 at 490, 88, maximised, then
+  Ctrl, Alt, Shift and the left arrow, then the right one. It stands at 490, 88 with 640 by 650 again. Maximised, snapped and
+  closed in the half, the next Notepad opens there too. The records of three made-up apps in the browser's storage were the
+  same text before and after.
+
+The typecheck, lint and touched tests passed after this change. The full `npm run check` runs once for briefs 264, 265, 252, 267
+and 268 together; its result is in the outcome of [brief
+268](../todo/268-an-icon-set-is-applied-when-it-arrives.md).

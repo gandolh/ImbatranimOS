@@ -7854,7 +7854,7 @@ code before it became a brief. Nothing was built.
   for the thing itself: eight more test files wait for what they check, or have a limit that fits their work.
 - [Brief 263](briefs/todo/263-two-apps-that-start-together-get-two-ports.md), Two apps that start at the same moment
   get two ports: two marketplace apps that start in the same moment can no longer be given the same port.
-- [Brief 264](briefs/todo/264-a-maximised-window-that-is-snapped-keeps-its-own-size.md), A maximised window that is
+- [Brief 264](briefs/done/264-a-maximised-window-that-is-snapped-keeps-its-own-size.md), A maximised window that is
   snapped goes back to its own size: snapping a maximised window keeps the floating size it had before, not the size
   of the whole desktop.
 - [Brief 265](briefs/todo/265-logging-off-remembers-where-the-windows-were.md), Logging off remembers where the open
@@ -8113,3 +8113,8 @@ always goes through, and no stored row is removed. Ready for deploy.
 Linux apps and Updates read their lists again after every job, also one that ended before the first look and one from
 another tab (1.784.0). Both take the rule from `useJobEnded`. Opening Settings still reads the installed apps once. Ready
 for deploy.
+
+## [2026-12-25] done | A maximised window that is snapped goes back to its own size
+
+`snapWindow` keeps the floating place a window had before it was maximised, or the one un-maximising would give when a reload
+lost it (1.786.0). The next window of the app opens at that size too. Ready for deploy.

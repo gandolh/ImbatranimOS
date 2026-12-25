@@ -984,11 +984,13 @@ export const useWindowStore = create<WindowStore>((set, get) => ({
       const win = state.windows.find((w) => w.id === id);
       if (!win) return state;
 
+      const { [id]: beforeMaximised, ...preMaximizeStates } = state.preMaximizeStates;
+      const floating = win.isMaximized ? (beforeMaximised ?? fallbackFloatingGeometry(win.size)) : win;
       const preSnapStates = win.snapState
         ? state.preSnapStates
         : {
             ...state.preSnapStates,
-            [id]: { position: win.position, size: win.size },
+            [id]: { position: floating.position, size: floating.size },
           };
 
       const { position, size } = computeSnapGeometry(region);
@@ -1005,6 +1007,7 @@ export const useWindowStore = create<WindowStore>((set, get) => ({
               }
             : w,
         ),
+        preMaximizeStates,
         preSnapStates,
       };
     });

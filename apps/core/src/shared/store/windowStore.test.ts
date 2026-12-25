@@ -87,6 +87,62 @@ describe("restoreWindow", () => {
   });
 });
 
+describe("a maximised window that is snapped", () => {
+  const { innerWidth, innerHeight } = window;
+  const store = () => useWindowStore.getState();
+  const shown = () => {
+    const { position, size, isMaximized, snapState } = store().windows[0];
+    return { position, size, isMaximized, snapState };
+  };
+
+  beforeEach(() => {
+    window.innerWidth = 1600;
+    window.innerHeight = 1000;
+  });
+  afterEach(() => {
+    window.innerWidth = innerWidth;
+    window.innerHeight = innerHeight;
+  });
+
+  it("goes back, once it is out of the half, to the place and size from before it was maximised", () => {
+    const id = store().openWindow("files", "A", DEFAULT, MIN);
+    store().updatePosition(id, { x: 620, y: 30 });
+    store().updateSize(id, { width: 960, height: 700 });
+    store().maximizeWindow(id);
+    store().snapWindow(id, "left");
+    expect(shown()).toEqual({
+      position: { x: 0, y: 0 },
+      size: { width: 800, height: 956 },
+      isMaximized: false,
+      snapState: "left",
+    });
+    expect(store().preMaximizeStates).toEqual({});
+
+    store().snapWindow(id, "tl");
+    store().unsnap(id);
+    expect(shown()).toEqual({
+      position: { x: 620, y: 30 },
+      size: { width: 960, height: 700 },
+      isMaximized: false,
+      snapState: undefined,
+    });
+  });
+
+  it("goes where un-maximising would have put it when a reload lost the place from before", () => {
+    const id = store().openWindow("files", "A", DEFAULT, MIN);
+    store().maximizeWindow(id);
+    useWindowStore.setState({ preMaximizeStates: {} });
+    store().snapWindow(id, "right");
+    store().unsnap(id);
+    expect(shown()).toEqual({
+      position: { x: 200, y: 119 },
+      size: { width: 1200, height: 717 },
+      isMaximized: false,
+      snapState: undefined,
+    });
+  });
+});
+
 describe("closeWindow cleanup", () => {
   it("clears the pending intent for the closed window", () => {
     const { openWindow, closeWindow } = useWindowStore.getState();
@@ -738,6 +794,15 @@ describe("a window opens where its app was last closed", () => {
   it("closed snapped: floating where un-snapping would have put it", () => {
     const id = open();
     put(id, 620, 30, 960, 700);
+    store().snapWindow(id, "left");
+    store().closeWindow(id);
+    expect(shown(open())).toEqual(floating(620, 30, 960, 700));
+  });
+
+  it("closed snapped out of maximised: floating at the size from before it was maximised", () => {
+    const id = open();
+    put(id, 620, 30, 960, 700);
+    store().maximizeWindow(id);
     store().snapWindow(id, "left");
     store().closeWindow(id);
     expect(shown(open())).toEqual(floating(620, 30, 960, 700));

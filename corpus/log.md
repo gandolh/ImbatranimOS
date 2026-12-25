@@ -7832,7 +7832,7 @@ code before it became a brief. Nothing was built.
   Terminal is there.
 - [Brief 253](briefs/done/253-notepad-loses-its-last-unused-call.md), Notepad has no call that nobody uses: notepad's
   unused create folder query and its request are gone.
-- [Brief 254](briefs/todo/254-two-command-sources-of-one-name-fail-a-test.md), Two built-in command sources with one
+- [Brief 254](briefs/done/254-two-command-sources-of-one-name-fail-a-test.md), Two built-in command sources with one
   name fail a test: a built-in app whose command source would be dropped now fails a test that names it.
 - [Brief 255](briefs/todo/255-three-pages-say-what-the-code-does.md), Three pages say what the code does today: the ui
   conventions, the wayland protocol page and a guard's comment say what the code does today.
@@ -8097,3 +8097,8 @@ the sentence it has, Could not rename "X". Ready for deploy.
 
 `useCreateDirectoryMutation` and the `createDirectory` it called are gone from Notepad (1.781.0). Files keeps its own two.
 It goes along with the next deploy.
+
+## [2026-12-25] done | Two built-in command sources with one name fail a test
+
+`manifest.test.ts` finds every source that a built-in app or the shell declares in the registry (1.782.0). When two have
+one group name, it fails and names the one that is left out. Nothing to deploy.

@@ -52,3 +52,22 @@ All settled. None is open.
   committed.
 - Both of the Terminal's switches still come up in Start's search in the desktop.
 - `npm run check` exits 0.
+
+## Outcome (2026-12-25)
+
+Built as written, 1.782.0: one test, `apps/core/src/manifest.test.ts`. Nothing to deploy.
+
+- **What it asks.** Every command source that a built-in app declares is in the registry, and so are the shell's own three
+  (Apps, Files and recent files).
+- **The shell's three are in it for a reason the brief didn't have.** The apps' sources register before the shell's, because
+  `appsSource.ts` imports the manifest. An app that takes the name "Files" is therefore in the registry, and the shell's
+  own Files search is the one that is missing. A test of the apps alone would pass there.
+- **Seen to fail twice, neither of them committed.** With the Terminal's source split in two, the output has
+  `Terminal has a source with the group "Terminal"`. With the Terminal's source named "Files", it has
+  `The shell has a source with the group "Files"`. Above the list stands what to do: give the group another name, or make
+  one source of the two.
+- **By hand in the running desktop:** Start's search finds "Screen reader support in the Terminal" and "Notify when a long
+  command finishes".
+
+The full `npm run check` runs once, after the last of briefs 259, 260, 249, 253, 254, 257 and 258; the last one's outcome
+has the result.

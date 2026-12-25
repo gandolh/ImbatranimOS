@@ -1,7 +1,9 @@
+import { type ChildProcess, spawn } from "child_process";
+import { createHash } from "crypto";
 import nodeFs, { promises } from "fs";
 import * as fs from "fs/promises";
 import { tmpdir } from "os";
-import { dirname, join } from "path";
+import { dirname, join, relative } from "path";
 import { backUp, homeOf, type Place, startMachine } from "../../../test/fixtures/stopped-restore";
 import { LocalIdentityService } from "../local-identity/local-identity.service";
 
@@ -12,6 +14,7 @@ const refused = () => Object.assign(new Error("EIO: i/o error"), { code: "EIO" }
 describe("a restore's undo file", () => {
   let place: Place;
   let machine: Awaited<ReturnType<typeof startMachine>>;
+  let program: ChildProcess | undefined;
   const prevRoot = process.env.FILES_ROOT;
   const at = (...parts: string[]) => join(homeOf(place), ...parts);
   const read = (...parts: string[]) => fs.readFile(at(...parts), "utf8");
@@ -37,6 +40,8 @@ describe("a restore's undo file", () => {
 
   afterEach(async () => {
     jest.restoreAllMocks();
+    program?.kill("SIGKILL");
+    program = undefined;
     machine.db.onModuleDestroy();
     if (prevRoot === undefined) delete process.env.FILES_ROOT;
     else process.env.FILES_ROOT = prevRoot;
@@ -55,6 +60,33 @@ describe("a restore's undo file", () => {
     await write("Documents/letter.txt", "edited since");
     addTodo("since the backup");
     return async () => machine.service.apply((await machine.service.inspect(tarball)).id);
+  };
+
+  /** Another program that has the database open: it ran `sql`, and stays. */
+  const openElsewhere = async (sql: string): Promise<void> => {
+    const code = `const db = new (require("better-sqlite3"))(process.argv[1]);
+      db.exec(process.argv[2]); process.stdin.resume(); console.log("open");`;
+    const child = spawn(process.execPath, ["-e", code, join(place.root, place.db), sql], {
+      stdio: ["pipe", "pipe", "inherit"],
+    });
+    program = child;
+    await new Promise((resolve, reject) => {
+      child.stdout.once("data", resolve);
+      child.once("exit", () => reject(new Error("the other program ended by itself")));
+    });
+  };
+
+  /** Everything in the home but the system log: name, mode, size and checksum. */
+  const homeNow = async (): Promise<string[]> => {
+    const all = await fs.readdir(homeOf(place), { recursive: true, withFileTypes: true });
+    const lines = all.map(async (entry) => {
+      const path = join(entry.parentPath, entry.name);
+      const { mode } = await fs.lstat(path);
+      const bytes = entry.isFile() ? await fs.readFile(path) : Buffer.alloc(0);
+      const sum = createHash("sha256").update(bytes).digest("hex");
+      return `${relative(homeOf(place), path)} ${mode.toString(8)} ${bytes.length} ${sum}`;
+    });
+    return (await Promise.all(lines)).filter((line) => !line.startsWith(".imbatranim/logs/system.log")).sort();
   };
 
   /** The restore fails once the backup's database is in, as its last part does. */
@@ -284,6 +316,41 @@ describe("a restore's undo file", () => {
       expect(await leftovers()).toEqual([]);
     },
   );
+
+  it("has the rows written last when another program has the database open and the restore fails late", async () => {
+    place.db = "data/db.sqlite";
+    await fs.mkdir(join(place.root, "data"));
+    const restore = await withBackup();
+    await openElsewhere("INSERT INTO todos (text) VALUES ('by the other program')");
+    addTodo("written last");
+    const before = await homeNow();
+    failLate();
+
+    await expect(restore()).rejects.toThrow("injected");
+
+    expect(todos()).toEqual(["in the backup", "since the backup", "by the other program", "written last"]);
+    expect(await homeNow()).toEqual(before);
+    await restart();
+    expect(todos()).toHaveLength(4);
+  });
+
+  it("has every row, and the home is as before, when another program is in the middle of a read", async () => {
+    place.db = "data/db.sqlite";
+    await fs.mkdir(join(place.root, "data"));
+    const restore = await withBackup();
+    await openElsewhere("BEGIN; SELECT * FROM todos");
+    addTodo("written last");
+    machine.db.db.pragma("busy_timeout = 0");
+    const before = await homeNow();
+
+    await expect(restore()).rejects.toThrow("another program is using the database");
+
+    expect(todos()).toEqual(["in the backup", "since the backup", "written last"]);
+    expect(await homeNow()).toEqual(before);
+    expect((await fs.readdir(join(place.root, "data"))).filter((name) => !name.includes("db.sqlite"))).toEqual([]);
+    await restart();
+    expect(todos()).toHaveLength(3);
+  });
 
   it("a file of the backup at the place of a database right in the home doesn't part it from its log", async () => {
     const elsewhere = "home/db.sqlite";

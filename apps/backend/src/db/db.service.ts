@@ -139,14 +139,16 @@ export class DbService implements OnModuleInit, OnApplicationBootstrap, OnModule
    *
    * The `-wal`/`-shm` sidecars of the *old* database are removed: they belong to
    * the file being replaced, and leaving them next to a different database is how
-   * you get a "file is not a database" on the next boot. `migrate()` runs after
-   * reopening so a backup taken by an older image is brought forward.
+   * you get a "file is not a database" on the next boot. Their rows are in the
+   * file by then ({@link emptyLog}). `migrate()` runs after reopening so a backup
+   * taken by an older image is brought forward.
    *
    * With `keepAt`, the old database stays there, for {@link putBack}.
    */
   replaceWith(sourcePath: string, keepAt?: string): void {
     const target = this.path();
     const previous = keepAt ?? `${target}.previous`;
+    this.emptyLog();
     this.db.close();
     const hadPrevious = existsSync(target);
     for (const suffix of ["-wal", "-shm"]) {
@@ -169,6 +171,16 @@ export class DbService implements OnModuleInit, OnApplicationBootstrap, OnModule
       throw err;
     }
     if (hadPrevious && keepAt === undefined) rmSync(previous, { force: true });
+  }
+
+  /**
+   * Write every row of the `-wal` into the database file. Closing does that only when no other
+   * program has the database open. Throws when one is in the middle of a read or a write; SQLite
+   * waits for it first, as long as for any lock.
+   */
+  private emptyLog(): void {
+    const busy = this.db.pragma("wal_checkpoint(TRUNCATE)", { simple: true });
+    if (busy !== 0) throw new Error("another program is using the database, so its log can't be emptied");
   }
 
   /** Undo a {@link replaceWith} that kept the old database at `keptAt`. The caller opens it again. */

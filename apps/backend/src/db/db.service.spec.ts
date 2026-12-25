@@ -1,6 +1,6 @@
 import type { ConfigService } from "@nestjs/config";
 import Database from "better-sqlite3";
-import { existsSync, mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync } from "fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "fs";
 import { tmpdir } from "os";
 import { join } from "path";
 import { DbService, LEDGER_VERSION } from "./db.service";
@@ -266,6 +266,66 @@ describe("DbService — a database that will not open", () => {
     expect(rows.map((r) => r.text)).toEqual(["keep me"]);
     expect(svc.migrationFailure).toBeNull();
     svc.onModuleDestroy();
+  });
+
+  describe("replaceWith while another program has the database open", () => {
+    let svc: DbService;
+    let other: Database.Database;
+    const keptAt = () => join(dir, "kept.sqlite");
+    const incoming = () => join(dir, "incoming.sqlite");
+    const texts = (db: Database.Database) => db.prepare("SELECT text FROM todos").pluck().all();
+    const add = (text: string) => svc.db.prepare("INSERT INTO todos (text) VALUES (?)").run(text);
+    /** Each file with its bytes, but the `-shm`, which only says who reads what. */
+    const files = () =>
+      Object.fromEntries(
+        readdirSync(dir)
+          .filter((name) => !name.endsWith("-shm"))
+          .map((name) => [name, readFileSync(join(dir, name)).toString("base64")]),
+      );
+
+    beforeEach(() => {
+      svc = openService(join(dir, "live.sqlite"));
+      add("in the new one too");
+      svc.snapshotTo(incoming());
+      other = new Database(join(dir, "live.sqlite"));
+      other.prepare("SELECT * FROM todos").all();
+    });
+
+    afterEach(() => {
+      other.close();
+      svc.onModuleDestroy();
+    });
+
+    it("keeps the old one with the row written last", () => {
+      add("written last");
+      svc.replaceWith(incoming(), keptAt());
+
+      expect(texts(svc.db)).toEqual(["in the new one too"]);
+      const kept = new Database(keptAt(), { readonly: true });
+      expect(texts(kept)).toEqual(["in the new one too", "written last"]);
+      kept.close();
+    });
+
+    it.each([
+      ["reads", "BEGIN; SELECT * FROM todos"],
+      ["writes", "BEGIN IMMEDIATE; INSERT INTO todos (text) VALUES ('not done yet')"],
+    ])("closes, deletes and moves nothing while it %s", (_, sql) => {
+      add("written last");
+      other.exec(sql);
+      svc.db.pragma("busy_timeout = 0");
+      const before = files();
+      expect(Object.keys(before).sort()).toEqual(["incoming.sqlite", "live.sqlite", "live.sqlite-wal"]);
+
+      expect(() => svc.replaceWith(incoming(), keptAt())).toThrow("another program is using the database");
+
+      expect(svc.db.open).toBe(true);
+      // SQLite may have copied some of the log into the database already.
+      expect({ ...files(), "live.sqlite": "" }).toEqual({ ...before, "live.sqlite": "" });
+      expect(texts(svc.db)).toEqual(["in the new one too", "written last"]);
+      other.exec("ROLLBACK");
+      svc.replaceWith(incoming(), keptAt());
+      expect(texts(svc.db)).toEqual(["in the new one too"]);
+    });
   });
 
   it("the exported ledger version is the one a fresh database ends at", () => {

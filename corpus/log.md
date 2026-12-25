@@ -7990,3 +7990,10 @@ they are. Ready for deploy.
 The start tells the undo where the machine's database lies, and the undo file has to name the same place or none
 (1.764.0). The desktop stays closed otherwise, as with any undo file that is damaged, and nothing moves. The undo file's
 format stays as it is. Ready for deploy.
+
+## [2026-12-25] done | A restore empties the database's log before it moves the file
+
+`replaceWith` runs SQLite's `wal_checkpoint(TRUNCATE)` before it closes the database (1.765.0), so the old file alone
+holds every row, also while another program has it open. When that program is in the middle of a read or a write, SQLite
+waits five seconds for it. Then the restore ends before the database is closed or moved, undoes itself, and the system
+log has the reason. Ready for deploy.

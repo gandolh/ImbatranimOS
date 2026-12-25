@@ -70,6 +70,9 @@ const UNDONE: BackupNotice = {
   body: "Your files are as they were before it.",
 };
 
+/** How a program such as `sync` ends its line about a full disk. The last two are glibc's and musl's words. */
+const DISK_FULL = /: (No space left on device|Disk quota exceeded|Quota exceeded)/;
+
 /** More links than any system follows on one way. */
 const MAX_LINKS = 100;
 
@@ -793,7 +796,7 @@ export class BackupService implements OnApplicationBootstrap {
    * **Every session is revoked.** The restored database carries the
    * *backup's* owner and password, and its session table carries
    * the backup's sessions: so every session ends, and the next sign-in is with
-   * the restored password.
+   * the restored password. That is on the disk before the undo file goes.
    *
    * An installed app comes back as its row alone, because no backup holds the builds. The
    * Store shows such an app as missing its build and installs it again. A row that names no
@@ -808,7 +811,7 @@ export class BackupService implements OnApplicationBootstrap {
     }
     if (keepAt !== undefined) undo.push(() => this.db.putBack(keepAt));
     this.db.replaceWith(snapshotAbs, keepAt);
-    this.localIdentity.revokeAll();
+    this.db.writeThrough(() => this.localIdentity.revokeAll());
     const dropped = dropForeignBuilds(this.db.db);
     if (dropped.length > 0) {
       this.logs.record("warn", "backup.apps-dropped", "The backup listed apps with no usable build record", {
@@ -1034,8 +1037,8 @@ export class BackupService implements OnApplicationBootstrap {
    */
   private translateDiskFull(err: unknown): Error {
     const code = (err as { code?: string } | null)?.code;
-    const message = err instanceof Error ? err.message : "";
-    if (code === "ENOSPC" || code === "EDQUOT" || /ENOSPC/.test(message)) {
+    const message = err instanceof Error ? err.message : String(err);
+    if (code === "ENOSPC" || code === "EDQUOT" || /ENOSPC/.test(message) || DISK_FULL.test(message)) {
       return new PayloadTooLargeException(
         "The disk filled up while restoring. Your home directory was left unchanged. Free some space and try again.",
       );

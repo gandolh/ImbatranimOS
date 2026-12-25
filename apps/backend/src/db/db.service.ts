@@ -185,6 +185,20 @@ export class DbService implements OnModuleInit, OnApplicationBootstrap, OnModule
     if (busy !== 0) throw new Error("another program is using the database, so its log can't be emptied");
   }
 
+  /**
+   * Run `write` so that what it commits is on the disk when this returns. Any other commit is there
+   * when the system writes SQLite's log out, or at the next checkpoint.
+   */
+  writeThrough(write: () => void): void {
+    const level = Number(this.db.pragma("synchronous", { simple: true }));
+    this.db.pragma("synchronous = FULL");
+    try {
+      write();
+    } finally {
+      this.db.pragma(`synchronous = ${level}`);
+    }
+  }
+
   /** Undo a {@link replaceWith} that kept the old database at `keptAt`. The caller opens it again. */
   putBack(keptAt: string): void {
     if (this.db?.open) this.db.close();

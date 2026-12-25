@@ -8014,3 +8014,10 @@ deploy.
 ## [2026-12-25] todo | Some backend tests leave folders in the temp folder
 
 [The todo](todos/some-backend-tests-leave-folders-in-tmp.md) names the four.
+
+## [2026-12-25] done | A restore writes the end of the backup's sessions out before it is done
+
+`DbService.writeThrough` runs one write with SQLite's `synchronous` at "full" and puts the level back after it, also
+when the write throws (1.768.0). `installDatabase` ends the sessions that came with the backup in it, so that is on the
+disk before the undo file goes. Every other write keeps the driver's "normal". A `sync` that says "No space left on
+device", or the words of glibc or musl for a used-up quota, gives the sentence about a full disk. Ready for deploy.

@@ -33,8 +33,9 @@ and beside them (`Restore.today-database-beside.cfg`). Four configs each take on
 What it leaves out: what the person does while a restore runs, an entry that comes or goes between the undo file and its
 move, the rows in the database's log (`replaceWith` writes them into the file before it moves that), the order in which
 a power cut loses changes that were not synced (the code syncs the restored files before the undo file is written, then
-the undo file and the folders), and three refusals in one restore. With three, the undo file can stay after a restore
-that could not undo itself, and the next start undoes over newer work.
+the undo file and the folders, and the end of the backup's sessions before the undo file goes), and three refusals in one
+restore. With three, the undo file can stay after a restore that could not undo itself, and the next start undoes over
+newer work.
 
 ## Run it
 

@@ -4,6 +4,7 @@ import nodeFs, { promises } from "fs";
 import * as fs from "fs/promises";
 import { tmpdir } from "os";
 import { dirname, join, relative } from "path";
+import type Database from "better-sqlite3";
 import { backUp, homeOf, type Place, startMachine } from "../../../test/fixtures/stopped-restore";
 import { LocalIdentityService } from "../local-identity/local-identity.service";
 
@@ -155,6 +156,9 @@ describe("a restore's undo file", () => {
       real(path, options);
     });
   };
+
+  /** How SQLite writes a commit out: 2 is at once ("full"), 1 is when the system does it ("normal"). */
+  const syncLevel = (db: Database.Database) => db.pragma("synchronous", { simple: true });
 
   const planOf = (entries: { name: string; existed: boolean }[], database: string | null) =>
     JSON.stringify({ staging: ".imbatranim-restore-1", entries, database });
@@ -470,6 +474,51 @@ describe("a restore's undo file", () => {
 
     await expect(order()).rejects.toThrow("ENOENT");
     expect(await homeNow()).toEqual(before);
+    expect(todos()).toEqual(["in the backup", "since the backup"]);
+  });
+
+  it.each(["No space left on device", "Quota exceeded", "Disk quota exceeded"])(
+    "isn't written, and the answer is the sentence about the disk, when `sync` says: %s",
+    async (reason) => {
+      const restore = await withBackup();
+      const before = await homeNow();
+      await syncIs(`echo "sync: error syncing '$2': ${reason}" >&2; exit 1`);
+
+      await expect(restore()).rejects.toThrow("The disk filled up while restoring.");
+
+      expect(await homeNow()).toEqual(before);
+      expect(todos()).toEqual(["in the backup", "since the backup"]);
+    },
+  );
+
+  it("goes when the end of the backup's sessions is written out, and no other write waits for the disk", async () => {
+    const restore = await withBackup();
+    const levels: unknown[] = [];
+    jest.spyOn(LocalIdentityService.prototype, "revokeAll").mockImplementationOnce(() => {
+      levels.push(syncLevel(machine.db.db));
+    });
+
+    await restore();
+
+    expect([...levels, syncLevel(machine.db.db)]).toEqual([2, 1]);
+  });
+
+  it("leaves the database's sync level as it was when the backup's sessions can't be ended", async () => {
+    const restore = await withBackup();
+    const levels: unknown[] = [];
+    jest.spyOn(LocalIdentityService.prototype, "revokeAll").mockImplementationOnce(() => {
+      const restored = machine.db.db;
+      jest.spyOn(restored, "close").mockImplementationOnce(() => {
+        levels.push(syncLevel(restored));
+        return restored.close();
+      });
+      levels.push(syncLevel(restored));
+      throw new Error("injected: the sign-ins could not be ended");
+    });
+
+    await expect(restore()).rejects.toThrow("injected");
+
+    expect(levels).toEqual([2, 1]);
     expect(todos()).toEqual(["in the backup", "since the backup"]);
   });
 

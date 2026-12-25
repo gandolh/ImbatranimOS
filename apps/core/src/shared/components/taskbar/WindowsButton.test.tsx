@@ -59,6 +59,25 @@ async function mount() {
   });
 }
 
+/**
+ * Waits for `check` to pass. It gives up between two `act`s and never inside one, as `vi.waitFor` can: an `act` that is
+ * still open holds back the render of the next test.
+ */
+async function eventually(check: () => void) {
+  const end = performance.now() + 3_000;
+  for (;;) {
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 0));
+    });
+    try {
+      check();
+      return;
+    } catch (err) {
+      if (performance.now() > end) throw err;
+    }
+  }
+}
+
 describe("the windows button", () => {
   it("counts the active workspace's windows, minimised ones included", async () => {
     await mount();
@@ -75,10 +94,7 @@ describe("the windows button", () => {
     await act(async () => {
       button()?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
     });
-    await vi.waitFor(async () => {
-      await act(async () => {
-        await new Promise((r) => setTimeout(r, 0));
-      });
+    await eventually(() => {
       expect(document.body.textContent).toContain("No windows are open.");
     });
   });

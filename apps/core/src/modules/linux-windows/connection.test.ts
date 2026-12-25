@@ -89,6 +89,10 @@ const linuxWindows = () => useWindowStore.getState().windows.filter((w) => w.app
 
 let connection: LinuxWindowsConnection;
 
+/** `vi.waitFor` gives a second, and a busy machine can take longer. */
+const SOON = { timeout: 10_000 };
+const WITH_WAITS = { timeout: 25_000 };
+
 beforeEach(() => {
   FakeSocket.all = [];
   vi.stubGlobal("WebSocket", FakeSocket);
@@ -146,11 +150,11 @@ describe("the socket's URL", () => {
   });
 });
 
-describe("a tab whose VP8 decoder keeps failing", () => {
+describe("a tab whose VP8 decoder keeps failing", WITH_WAITS, () => {
   it("connects again without VP8, and its windows come back where they were", async () => {
     connection = new LinuxWindowsConnection();
     connection.start();
-    await vi.waitFor(() => expect(FakeSocket.all).toHaveLength(1));
+    await vi.waitFor(() => expect(FakeSocket.all).toHaveLength(1), SOON);
     const first = FakeSocket.all[0]!;
     expect(new URL(first.url).searchParams.get("codecs")).toBe("vp8,copy");
     first.onopen?.();
@@ -159,7 +163,7 @@ describe("a tab whose VP8 decoder keeps failing", () => {
     useWindowStore.getState().updatePosition(linuxWindows()[0]!.id, { x: 330, y: 140 });
 
     for (let i = 0; i < 3; i++) first.onmessage?.({ data: vp8Keyframe(5) });
-    await vi.waitFor(() => expect(FakeSocket.all).toHaveLength(2));
+    await vi.waitFor(() => expect(FakeSocket.all).toHaveLength(2), SOON);
     expect(first.sent.filter((m) => m.type === "keyframe")).toEqual([
       { type: "keyframe", toplevel: 5 },
       { type: "keyframe", toplevel: 5 },
@@ -182,11 +186,11 @@ describe("a tab whose VP8 decoder keeps failing", () => {
   });
 });
 
-describe("a Linux app that asks for attention", () => {
+describe("a Linux app that asks for attention", WITH_WAITS, () => {
   it("marks its window's taskbar button and raises nothing, until the window is focused", async () => {
     connection = new LinuxWindowsConnection();
     connection.start();
-    await vi.waitFor(() => expect(FakeSocket.all).toHaveLength(1));
+    await vi.waitFor(() => expect(FakeSocket.all).toHaveLength(1), SOON);
     const socket = FakeSocket.all[0]!;
     socket.onopen?.();
     socket.say({ type: "session", resumed: false });
@@ -206,7 +210,7 @@ describe("a Linux app that asks for attention", () => {
   });
 });
 
-describe("stream stats on the frame path", () => {
+describe("stream stats on the frame path", WITH_WAITS, () => {
   const frameOf = (toplevel: number): ArrayBuffer => {
     const data = new Uint8Array([1, 2, 3, 4]);
     const head = new DataView(new ArrayBuffer(15 + 21));
@@ -230,7 +234,7 @@ describe("stream stats on the frame path", () => {
     useStreamStatsSwitch.setState({ on: false });
     connection = new LinuxWindowsConnection();
     connection.start();
-    await vi.waitFor(() => expect(FakeSocket.all).toHaveLength(1));
+    await vi.waitFor(() => expect(FakeSocket.all).toHaveLength(1), SOON);
     const socket = FakeSocket.all[0]!;
     socket.onopen?.();
     socket.say({ type: "session", resumed: false });
@@ -241,7 +245,7 @@ describe("stream stats on the frame path", () => {
 
     useStreamStatsSwitch.setState({ on: true });
     socket.onmessage?.({ data: frameOf(5) });
-    await vi.waitFor(() => expect(streamStats.summary(5, performance.now()).fps).toBe(1));
+    await vi.waitFor(() => expect(streamStats.summary(5, performance.now()).fps).toBe(1), SOON);
     useStreamStatsSwitch.getState().setOn(false);
   });
 });

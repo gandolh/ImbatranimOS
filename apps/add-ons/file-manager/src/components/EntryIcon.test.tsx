@@ -106,7 +106,7 @@ describe("the icon of a file", () => {
     expect(pictures()).toHaveLength(2000);
     expect(asking()).toHaveLength(0);
     expect(lines()).toBe(0);
-  });
+  }, 20_000);
 
   it("shows the line icon for a name the theme lacks, and asks for it no more", () => {
     const { system } = desktop("Fluent-light");

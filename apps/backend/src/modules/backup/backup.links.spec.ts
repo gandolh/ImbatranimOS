@@ -408,14 +408,18 @@ describe.each(PROGRAMS)("BackupService — links and second names, with %s", (pr
     };
     const twice = (why: RegExp) => [expect.stringMatching(why), expect.stringMatching(why)] as unknown[];
 
-    it.each(["-wal", "-shm", "-journal"])("can't bring anything at a database's %s", async (suffix) => {
-      for (const place of [BACKUP_METADATA.database, ".imbatranim/db.sqlite"]) {
-        for (const type of ["pipe", "file", "link", "folder"] as const) {
-          const entry = { name: `./${place}${suffix}`, type, target: type === "link" ? "gone" : "" };
-          expect(await answers([...own(), entry])).toEqual(twice(/every backup leaves out/));
+    it.each(["-wal", "-shm", "-journal"])(
+      "can't bring anything at a database's %s",
+      async (suffix) => {
+        for (const place of [BACKUP_METADATA.database, ".imbatranim/db.sqlite"]) {
+          for (const type of ["pipe", "file", "link", "folder"] as const) {
+            const entry = { name: `./${place}${suffix}`, type, target: type === "link" ? "gone" : "" };
+            expect(await answers([...own(), entry])).toEqual(twice(/every backup leaves out/));
+          }
         }
-      }
-    });
+      },
+      20_000,
+    );
 
     it.each([
       ["the Trash", ".local/share/Trash"],

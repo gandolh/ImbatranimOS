@@ -70,3 +70,37 @@ All settled. None is open.
 - With "shows 0 with no windows" made to fail, the test after it passes.
 - `git diff` shows no `expect` removed and none made looser.
 - `npm run check` exits 0.
+
+## Outcome (2026-12-26)
+
+Built as written, 1.795.0, in the eight test files alone. Nothing to deploy.
+
+- **Limits that fit the work:** the two tests of `local-identity.e2e-spec.ts` take `WITH_REAL_HASHING_MS`; the test of
+  `backup.links.spec.ts`, the five of `backup.data-moves.spec.ts` and the 2,000 rows of `EntryIcon.test.tsx` take 20 s. The
+  five waits of `connection.test.ts` have 10 s, and their tests 25 s.
+- **`KitAppHost.test.tsx`** has `appears`: it goes on firing the stylesheets' load events until the thing is there, for 10 s
+  at most. Every test waits so for the app, the crash panel, the refusal, the answer or the release it expects. Where a test
+  also says that something must not come, the fixed wait of `settle()` follows as before. With the app's module held back by
+  600 ms, 13 of the 17 tests failed on the old file and none on the new one.
+- **`connection.test.ts`,** with the decoder's answer 1.5 s late: three of six failed before, none now.
+- **The 503** says its reason. With a server that ends itself on purpose the test's message was "The lease was refused, 503:
+  … The server exited with 1 before it was ready" and then the line the server had written. The `.expect(201)` stays.
+- **Why one failure took the next test with it,** in `WindowsButton.test.tsx`: `vi.waitFor` gives up on its clock, also while
+  the `act` inside it is still open. React holds back every render until the outermost `act` ends, so the next test found
+  no button. A wrong sentence alone didn't show it, for the `act` is open for a millisecond at a time; with one of 300 ms,
+  which is what a busy machine makes of it, the next test failed every time. The file's own `eventually` looks at the clock
+  between two `act`s only. The same two tries now fail one test and leave the next one alone.
+- **No `expect` is gone or looser,** by the count of each file and by `git diff -w`: five waits got a longer limit, and one
+  request a check in front of its `.expect(201)`.
+
+**Three runs of every workspace's `test` and `test:e2e`,** forced, one after another, in the dev container. The
+machine was busy with other work, so nothing was started to heat it.
+
+| Run | Exit | Time | Tests | Load average on 16 processors |
+| --- | --- | --- | --- | --- |
+| 1 | 0 | 212 s | 5,398 | 6 at the start, then up to 31, mean 24 |
+| 2 | 0 | 202 s | 5,398 | 22 to 33, mean 28 |
+| 3 | 0 | 165 s | 5,398 | 19 to 32, mean 26 |
+
+The full `npm run check` runs once for briefs 263, 261, 262, 255 and 256 together; its result is in the outcome of [brief
+256](../todo/256-the-docs-path-check-sees-three-more-shapes.md).

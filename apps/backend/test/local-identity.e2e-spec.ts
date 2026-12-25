@@ -124,37 +124,48 @@ describe("the local sign-in (e2e)", () => {
     WITH_REAL_HASHING_MS,
   );
 
-  it("checks six of 60 guesses sent together, answers the rest 429, and takes the password after the wait", async () => {
-    await http.post("/api/identity/local/setup").send({ username: "Ana", password: PASSWORD }).expect(204);
-    let clock = Date.now();
-    jest.spyOn(Date, "now").mockImplementation(() => clock);
-    // One server for all of them: supertest opens and closes one of its own for each request otherwise.
-    await app.listen(0, "127.0.0.1");
-    const guesses = await Promise.all(
-      Array.from({ length: 60 }, (_, i) => http.post("/api/identity/local/sign-in").send({ password: `guess ${i}` })),
-    );
-    expect(guesses.filter((res) => res.status === 401)).toHaveLength(6);
-    const turnedAway = guesses.filter((res) => res.status === 429);
-    expect(turnedAway).toHaveLength(54);
-    expect(new Set(turnedAway.map((res) => res.headers["retry-after"]))).toEqual(new Set(["1"]));
+  it(
+    "checks six of 60 guesses sent together, answers the rest 429, and takes the password after the wait",
+    async () => {
+      await http.post("/api/identity/local/setup").send({ username: "Ana", password: PASSWORD }).expect(204);
+      let clock = Date.now();
+      jest.spyOn(Date, "now").mockImplementation(() => clock);
+      // One server for all of them: supertest opens and closes one of its own for each request otherwise.
+      await app.listen(0, "127.0.0.1");
+      const guesses = await Promise.all(
+        Array.from({ length: 60 }, (_, i) => http.post("/api/identity/local/sign-in").send({ password: `guess ${i}` })),
+      );
+      expect(guesses.filter((res) => res.status === 401)).toHaveLength(6);
+      const turnedAway = guesses.filter((res) => res.status === 429);
+      expect(turnedAway).toHaveLength(54);
+      expect(new Set(turnedAway.map((res) => res.headers["retry-after"]))).toEqual(new Set(["1"]));
 
-    await http.post("/api/identity/local/sign-in").send({ password: PASSWORD }).expect(429);
-    clock += 1000;
-    await http.post("/api/identity/local/sign-in").send({ password: PASSWORD }).expect(204);
-  });
+      await http.post("/api/identity/local/sign-in").send({ password: PASSWORD }).expect(429);
+      clock += 1000;
+      await http.post("/api/identity/local/sign-in").send({ password: PASSWORD }).expect(204);
+    },
+    WITH_REAL_HASHING_MS,
+  );
 
-  it("slows down guesses at the current password too, with Retry-After", async () => {
-    await http.post("/api/identity/local/setup").send({ username: "Ana", password: PASSWORD }).expect(204);
-    jest.spyOn(Date, "now").mockReturnValue(Date.now());
-    const signedIn = await http.post("/api/identity/local/sign-in").send({ password: PASSWORD }).expect(204);
-    const cookie = sessionCookie(signedIn)?.split(";")[0] ?? "";
-    const change = (current: string) =>
-      http.post("/api/identity/local/password").set("Cookie", cookie).send({ current, next: "a brand new passphrase" });
-    for (let i = 0; i < 6; i++) await change(`guess ${i}`).expect(401);
-    const blocked = await change(PASSWORD).expect(429);
-    expect(blocked.headers["retry-after"]).toBe("1");
-    await http.get("/api/me").set("Cookie", cookie).expect(200);
-  });
+  it(
+    "slows down guesses at the current password too, with Retry-After",
+    async () => {
+      await http.post("/api/identity/local/setup").send({ username: "Ana", password: PASSWORD }).expect(204);
+      jest.spyOn(Date, "now").mockReturnValue(Date.now());
+      const signedIn = await http.post("/api/identity/local/sign-in").send({ password: PASSWORD }).expect(204);
+      const cookie = sessionCookie(signedIn)?.split(";")[0] ?? "";
+      const change = (current: string) =>
+        http
+          .post("/api/identity/local/password")
+          .set("Cookie", cookie)
+          .send({ current, next: "a brand new passphrase" });
+      for (let i = 0; i < 6; i++) await change(`guess ${i}`).expect(401);
+      const blocked = await change(PASSWORD).expect(429);
+      expect(blocked.headers["retry-after"]).toBe("1");
+      await http.get("/api/me").set("Cookie", cookie).expect(200);
+    },
+    WITH_REAL_HASHING_MS,
+  );
 
   it(
     "changing the password keeps this session and ends the others",

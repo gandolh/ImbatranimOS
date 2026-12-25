@@ -7850,7 +7850,7 @@ code before it became a brief. Nothing was built.
   image's nixpkgs pin moves.
 - [Brief 261](briefs/done/261-a-clock-that-steps-changes-no-wait.md), A clock that steps changes no wait and no count:
   the tab's count of decoder failures and the app servers' waits run on a clock that never steps.
-- [Brief 262](briefs/todo/262-tests-wait-for-the-thing-on-a-busy-machine.md), The tests that measured the machine wait
+- [Brief 262](briefs/done/262-tests-wait-for-the-thing-on-a-busy-machine.md), The tests that measured the machine wait
   for the thing itself: eight more test files wait for what they check, or have a limit that fits their work.
 - [Brief 263](briefs/done/263-two-apps-that-start-together-get-two-ports.md), Two apps that start at the same moment
   get two ports: two marketplace apps that start in the same moment can no longer be given the same port.
@@ -8168,3 +8168,10 @@ so two searches that run side by side never try the same one. Ready for deploy.
 The failures of the tab's video decoder (`frames.ts`) and the five lengths an app server is measured by
 (`marketplace-servers.service.ts`) go by `performance.now()` (1.794.0). A correction of the machine's clock no longer
 ends a lease or drops a failure. Ready for deploy.
+
+## [2026-12-26] done | The tests that measured the machine wait for the thing itself
+
+Eight test files (1.795.0): limits that fit real password checks, whole restores and 2,000 rows, and waits for the thing where
+a fixed time stood. `vi.waitFor` with an `act` inside it can give up while that `act` is open, and then the next test
+renders nothing; `WindowsButton.test.tsx` has a wait that doesn't. Three runs of every suite passed on a busy machine.
+Nothing to deploy.

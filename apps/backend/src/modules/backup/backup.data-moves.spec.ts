@@ -124,7 +124,7 @@ describe("BackupService — a restore runs the data moves", () => {
     expect(runSpy).not.toHaveBeenCalled();
     expect(hasTable("todos")).toBe(true);
     await expect(fs.stat(todoFile())).rejects.toBeDefined();
-  });
+  }, 20_000);
 
   it("leaves everything as it was when the backup has no old tables", async () => {
     db.db.exec("DROP TABLE todos; DROP TABLE bookmark_links; DROP TABLE bookmark_groups;");
@@ -139,7 +139,7 @@ describe("BackupService — a restore runs the data moves", () => {
     await expect(fs.stat(todoFile())).rejects.toBeDefined();
     await expect(fs.stat(bookmarksFile())).rejects.toBeDefined();
     expect(await fs.readFile(join(home, "Documents", "letter.txt"), "utf8")).toBe("dear world");
-  });
+  }, 20_000);
 
   it("sets the restored tables aside when the app already holds a file of its own, and loses nothing", async () => {
     seed();
@@ -161,7 +161,7 @@ describe("BackupService — a restore runs the data moves", () => {
     expect(aside).toHaveLength(1);
     expect(db.db.prepare(`SELECT text FROM ${aside[0]}`).all()).toEqual([{ text: "restored todo" }]);
     expect(record).toHaveBeenCalledWith("warn", "app-data.move.set-aside", expect.any(String), expect.anything());
-  });
+  }, 20_000);
 
   it("puts a newer app file back before the moves run, so the restored tables don't replace it", async () => {
     seed();
@@ -179,7 +179,7 @@ describe("BackupService — a restore runs the data moves", () => {
       .all() as { name: string }[];
     expect(aside).toHaveLength(1);
     expect(db.db.prepare(`SELECT text FROM ${aside[0].name}`).all()).toEqual([{ text: "restored todo" }]);
-  });
+  }, 20_000);
 
   it("reports a successful restore even when the moves throw", async () => {
     seed();
@@ -187,5 +187,5 @@ describe("BackupService — a restore runs the data moves", () => {
     runSpy.mockRejectedValueOnce(new Error("boom"));
     const preview = await service.inspect(tarball);
     await expect(service.apply(preview.id)).resolves.toBeDefined();
-  });
+  }, 20_000);
 });

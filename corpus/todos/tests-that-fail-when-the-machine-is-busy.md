@@ -8,7 +8,7 @@ tags: [tests, backend]
 # Some tests fail when the machine is busy
 
 Promoted on 2026-12-24 to [brief 261](../briefs/done/261-a-clock-that-steps-changes-no-wait.md) and [brief
-262](../briefs/todo/262-tests-wait-for-the-thing-on-a-busy-machine.md).
+262](../briefs/done/262-tests-wait-for-the-thing-on-a-busy-machine.md).
 
 Promoted to [brief 187](../briefs/done/187-tests-that-hold-on-a-busy-machine.md) on 2026-12-22, which repaired the tests
 named here on 2026-12-24. The last section is what is still open.

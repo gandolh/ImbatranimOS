@@ -172,21 +172,43 @@ function render(...windows: [MarketplaceApp, string][]) {
   act(() => root.render(<>{windows.map(([a, id]) => window(a, id))}</>));
 }
 
-async function ask(windowId: string) {
-  const button = container.querySelector<HTMLButtonElement>(`[data-ask="${windowId}"]`);
+const askButton = (windowId: string) => container.querySelector<HTMLButtonElement>(`[data-ask="${windowId}"]`);
+
+function press(windowId: string) {
+  const button = askButton(windowId);
   if (!button) throw new Error(`No app in window ${windowId}: ${container.textContent}`);
   act(() => button.click());
+}
+
+/** Presses the button and waits for its answer, then for anything that must not come with it. */
+async function ask(windowId: string) {
+  const answers = () => seen().results?.length ?? 0;
+  const before = answers();
+  press(windowId);
+  await appears("an answer", () => answers() > before);
   await settle();
 }
 
 const kitLinks = () => [...document.head.querySelectorAll<HTMLLinkElement>("link[data-kit-build]")];
 
+/** A moment in which the stylesheets that were asked for load. */
+async function moment() {
+  await act(async () => {
+    for (const l of kitLinks()) l.dispatchEvent(new Event("load"));
+    await new Promise((r) => setTimeout(r, 10));
+  });
+}
+
+/** A fixed wait, for what must not come. What must come is waited for with `appears`. */
 async function settle() {
-  for (let i = 0; i < 20; i++) {
-    await act(async () => {
-      for (const l of kitLinks()) l.dispatchEvent(new Event("load"));
-      await new Promise((r) => setTimeout(r, 10));
-    });
+  for (let i = 0; i < 20; i++) await moment();
+}
+
+async function appears(what: string, isThere: () => boolean) {
+  const end = performance.now() + 10_000;
+  while (!isThere()) {
+    if (performance.now() > end) throw new Error(`Waited 10 s for ${what}: ${container.textContent}`);
+    await moment();
   }
 }
 
@@ -199,6 +221,11 @@ const refusal = () => {
   const button = panel.querySelector("button");
   return { heading, sentence, button: button?.textContent ?? null, click: () => button?.click() };
 };
+
+const kitApp = () => container.querySelector('[data-kit-app="kit-notes"]');
+const appIsThere = () => appears("the app", () => kitApp() !== null);
+const crashIsThere = () => appears("the crash", () => fallback() !== null);
+const refusalIsThere = () => appears("the refusal", () => refusal() !== null);
 
 const toasts = () => {
   const { toasts: ids, notifications } = useNotificationStore.getState();
@@ -232,10 +259,11 @@ afterEach(() => {
   rmSync(dir, { recursive: true, force: true });
 });
 
-describe("KitAppHost", () => {
+describe("KitAppHost", { timeout: 25_000 }, () => {
   it("renders the app's component in the desktop's tree, with the desktop's React and kit", async () => {
     writeBuild({ "notes/app.mjs": KIT_MODULE, "kit.css": "" });
     render([app(), "w1"]);
+    await appIsThere();
     await settle();
     expect(fallback()).toBeNull();
     expect(container.querySelector('[data-kit-app="kit-notes"]')).not.toBeNull();
@@ -255,7 +283,7 @@ describe("KitAppHost", () => {
   it("gives useSystem() the scoped handle: what was asked for works, anything else throws", async () => {
     writeBuild({ "notes/app.mjs": KIT_MODULE, "kit.css": "" });
     render([app(), "w1"]);
-    await settle();
+    await appIsThere();
     expect(seen().appId).toBe("kit-notes");
     expect(seen().fs).toBe("function");
     expect(seen().notifyError).toBe(
@@ -266,7 +294,7 @@ describe("KitAppHost", () => {
   it("opens the kit's ConfirmDialog and reads the answer", async () => {
     writeBuild({ "notes/app.mjs": KIT_MODULE, "kit.css": "" });
     render([app(), "w1"]);
-    await settle();
+    await appIsThere();
     const ask = [...container.querySelectorAll("button")].find((b) => b.textContent === "Clear…")!;
     await act(async () => ask.click());
     const dialog = document.querySelector('[role="dialog"], [role="alertdialog"]');
@@ -274,7 +302,7 @@ describe("KitAppHost", () => {
     expect(dialog?.textContent).toContain("It cannot be undone.");
     const confirm = [...dialog!.querySelectorAll("button")].find((b) => b.textContent === "Clear")!;
     await act(async () => confirm.click());
-    await settle();
+    await appears("the answer", () => container.querySelector("[data-answer]")?.textContent !== "none");
     expect(container.querySelector("[data-answer]")?.textContent).toBe("true");
   });
 
@@ -287,6 +315,7 @@ describe("KitAppHost", () => {
     });
     expect(seen().version).toBe(SHARED_KIT_VERSION);
     render([app(), "w1"]);
+    await appIsThere();
     await settle();
     expect(container.querySelector('[data-kit-app="kit-notes"]')).not.toBeNull();
     expect(loads).toHaveBeenCalledOnce();
@@ -307,6 +336,7 @@ describe("KitAppHost", () => {
       await importKitModule(apiUrl("notes/app.mjs").href).catch(() => undefined);
     });
     render([app(), "w1"]);
+    await crashIsThere();
     await settle();
     expect(loads).toHaveBeenCalledTimes(2);
     expect(fallback()).toContain("notes/app.mjs");
@@ -315,6 +345,7 @@ describe("KitAppHost", () => {
   it("refuses an app built for another shared kit in a panel, not a crash, before fetching anything", async () => {
     writeBuild({ "notes/app.mjs": KIT_MODULE, "kit.css": "" });
     render([app({ sharedKit: 99, type: "service" }), "w1"]);
+    await refusalIsThere();
     await settle();
     expect(refusal()).toMatchObject({
       heading: "Cannot open Kit Notes",
@@ -334,6 +365,7 @@ describe("KitAppHost", () => {
   it("refuses an app that needs a newer system protocol in the same panel", async () => {
     writeBuild({ "notes/app.mjs": KIT_MODULE, "kit.css": "" });
     render([app({ minSystemVersion: 99 }), "w1"]);
+    await refusalIsThere();
     await settle();
     expect(refusal()).toMatchObject({
       heading: "Cannot open Kit Notes",
@@ -352,6 +384,7 @@ describe("KitAppHost", () => {
       "kit.css": "",
     });
     render([app(), "w1"]);
+    await crashIsThere();
     await settle();
     expect(fallback()).toBe("the kit app broke");
     expect(refusal()).toBeNull();
@@ -362,7 +395,7 @@ describe("KitAppHost", () => {
   it("shows a module without App as a crash of its own window", async () => {
     writeBuild({ "notes/app.mjs": "export function mount() {}\n", "kit.css": "" });
     render([app(), "w1"]);
-    await settle();
+    await crashIsThere();
     expect(fallback()).toBe("Kit Notes's module does not export App, a React component");
   });
 
@@ -371,6 +404,7 @@ describe("KitAppHost", () => {
     const notes = app();
     const other = app({ id: "kit-board", name: "Kit Board" });
     render([notes, "w1"], [notes, "w2"], [other, "w3"]);
+    await appears("three windows", () => seen().windowIds?.length === 3);
     await settle();
     expect(seen().windowIds?.sort()).toEqual(["w1", "w2", "w3"]);
     const links = kitLinks();
@@ -389,6 +423,7 @@ describe("KitAppHost", () => {
   it("renders a service kit app without taking a lease", async () => {
     writeBuild({ "notes/app.mjs": SERVER_MODULE, "kit.css": "" });
     render([app({ type: "service" }), "w1"]);
+    await appIsThere();
     await settle();
     expect(container.querySelector('[data-ask="w1"]')).not.toBeNull();
     expect(container.textContent).not.toContain("Starting its server");
@@ -399,7 +434,7 @@ describe("KitAppHost", () => {
   it("starts the server on its first ask, by the descriptor, and reuses it on the next", async () => {
     writeBuild({ "notes/app.mjs": SERVER_MODULE, "kit.css": "" });
     render([app({ type: "service" }), "w1"]);
-    await settle();
+    await appIsThere();
     await ask("w1");
     expect(post).toHaveBeenCalledExactlyOnceWith("/marketplace/apps/kit/lease", {});
     const [first] = seen().results!;
@@ -421,7 +456,7 @@ describe("KitAppHost", () => {
       }),
     );
     render([app({ type: "service" }), "w1"]);
-    await settle();
+    await appIsThere();
     await ask("w1");
     expect(seen().results).toEqual([
       {
@@ -445,7 +480,7 @@ describe("KitAppHost", () => {
       .mockResolvedValueOnce({ data: { lease: "lease-2", renewMs: 60_000 } });
     const a = app({ type: "service" });
     render([a, "w1"], [a, "w2"]);
-    await settle();
+    await appears("both windows", () => askButton("w1") !== null && askButton("w2") !== null);
     await ask("w1");
     await ask("w2");
     expect(post).toHaveBeenCalledTimes(2);
@@ -462,10 +497,12 @@ describe("KitAppHost", () => {
     let answer!: (value: unknown) => void;
     post.mockReturnValueOnce(new Promise((r) => (answer = r)));
     render([app({ type: "service" }), "w1"]);
+    await appIsThere();
+    press("w1");
     await settle();
-    await ask("w1");
     render();
     await act(async () => answer({ data: { lease: "late", renewMs: 60_000 } }));
+    await appears("the release", () => del.mock.calls.length > 0);
     await settle();
     expect(del).toHaveBeenCalledWith("/marketplace/apps/kit/lease/late");
     expect(seen().results).toEqual([{ windowId: "w1", error: "Kit Notes's window is closed." }]);
@@ -474,7 +511,7 @@ describe("KitAppHost", () => {
   it("never leases for a static kit app: asking says it has no server", async () => {
     writeBuild({ "notes/app.mjs": SERVER_MODULE, "kit.css": "" });
     render([app(), "w1"]);
-    await settle();
+    await appIsThere();
     await ask("w1");
     expect(seen().results).toEqual([{ windowId: "w1", error: "Kit Notes has no server: its descriptor runs none." }]);
     expect(post).not.toHaveBeenCalled();

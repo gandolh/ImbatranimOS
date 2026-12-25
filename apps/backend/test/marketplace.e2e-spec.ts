@@ -381,7 +381,16 @@ describe("the marketplace (e2e)", () => {
     await http.get("/api/marketplace/apps/sim/server/health").set("Cookie", cookie).expect(503);
     await http.post("/api/marketplace/apps/demo/lease").set("Cookie", cookie).expect(409);
 
-    const leased = await http.post("/api/marketplace/apps/sim/lease").set("Cookie", cookie).expect(201);
+    const leased = await http
+      .post("/api/marketplace/apps/sim/lease")
+      .set("Cookie", cookie)
+      .expect((res) => {
+        if (res.status < 400) return;
+        throw new Error(
+          `The lease was refused, ${res.status}: ${res.text}\nThe server wrote: ${app.get(MarketplaceServers).output("sim")}`,
+        );
+      })
+      .expect(201);
     const lease = (leased.body as { lease: string }).lease;
 
     const health = await http.get("/api/marketplace/apps/sim/server/health").set("Cookie", cookie).expect(200);

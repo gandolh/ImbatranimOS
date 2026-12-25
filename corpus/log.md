@@ -7841,7 +7841,7 @@ code before it became a brief. Nothing was built.
   and one after an escaped line break.
 - [Brief 257](briefs/done/257-the-settings-store-holds-a-limited-number-of-keys.md), The settings store holds a
   limited number of keys: a settings write that would take the store past 256 keys is refused whole.
-- [Brief 258](briefs/todo/258-a-linux-app-that-is-removed-fast-leaves-the-list.md), A Linux app that is removed
+- [Brief 258](briefs/done/258-a-linux-app-that-is-removed-fast-leaves-the-list.md), A Linux app that is removed
   quickly leaves the list: linux apps and updates in settings notice a job that ended before their first look at it.
 - [Brief 259](briefs/done/259-the-script-tests-run-in-the-gate.md), The tests of the root scripts run in the gate: the
   tests of the icon theme and verified list scripts run in npm run check.
@@ -8107,3 +8107,9 @@ one group name, it fails and names the one that is left out. Nothing to deploy.
 
 `PUT /api/prefs` refuses a write that adds a key past 256, whole and with a 400 (1.783.0). A change of a key that is there
 always goes through, and no stored row is removed. Ready for deploy.
+
+## [2026-12-25] done | A Linux app that is removed quickly leaves the list
+
+Linux apps and Updates read their lists again after every job, also one that ended before the first look and one from
+another tab (1.784.0). Both take the rule from `useJobEnded`. Opening Settings still reads the installed apps once. Ready
+for deploy.

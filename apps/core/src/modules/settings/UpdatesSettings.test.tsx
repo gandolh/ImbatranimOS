@@ -219,6 +219,40 @@ describe("Settings → Updates", () => {
     expect(container.querySelector('[data-linux-update-job="done"]')?.textContent).toBe(title);
   });
 
+  it("reads the offers again after a check that is over before anyone looked", async () => {
+    const turns = async (ready: () => boolean) => {
+      for (let turn = 0; turn < 400 && !ready(); turn++) {
+        await act(async () => {
+          await new Promise((r) => setTimeout(r, 5));
+        });
+      }
+    };
+    const job = { id: 1, action: "check", target: "", phase: null, log: "" };
+    const held: ((answer: object) => void)[] = [];
+    get.mockImplementation((path: string) =>
+      path === "/linux-apps/updates"
+        ? Promise.resolve({ data: updates })
+        : new Promise((resolve) => {
+            held.push(resolve);
+          }),
+    );
+    updates = { ...(updates as object), update: { ...B, changes: [], missing: [], rebuilt: 1 } };
+    await render();
+    expect(offerTitles()).toEqual(["Fixes for NixOS 26.05"]);
+
+    post.mockImplementation(() => {
+      updates = { ...(updates as object), update: null };
+      return Promise.resolve({ data: { ...job, state: "running", error: null } });
+    });
+    await act(async () => button("Check for updates")!.click());
+    await turns(() => container.textContent.includes("Checking for updates…"));
+    const failed = { ...job, state: "failed", error: "channels.nixos.org did not answer" };
+    await act(async () => held.forEach((answer) => answer({ data: { job: failed } })));
+    await turns(() => offerTitles().length === 0);
+    expect(container.querySelector('[data-linux-update-job="failed"]')?.textContent).toContain("did not answer");
+    expect(offerTitles()).toEqual([]);
+  });
+
   it("says so when the machine has no Linux apps", async () => {
     updates = { ...(updates as object), available: false, current: null };
     await render();

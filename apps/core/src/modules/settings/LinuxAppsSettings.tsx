@@ -2,6 +2,7 @@ import { required } from "../../shared/lib/required";
 import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button, Checkbox, Input, Select, desktopSessionId, useConfirm, useWindowVisible } from "@imbatranim/ui";
+import { useJobEnded } from "./jobEnded";
 import { useRefetchOnShow } from "./refetchOnShow";
 import { KEYBOARD_LAYOUTS, useLinuxAppsPrefs, type KeyboardLayoutId } from "../../shared/store/keyboardLayout";
 import { api } from "../../lib/axios";
@@ -106,18 +107,11 @@ export function LinuxAppsSettings() {
     enabled: !!status.data?.available,
   });
 
-  const lastJob = useRef<{ id: number; state: string } | null>(null);
-  useEffect(() => {
-    const j = job.data;
-    if (!j) return;
-    const prev = lastJob.current;
-    lastJob.current = { id: j.id, state: j.state };
-    if (j.state !== "running" && prev && prev.id === j.id && prev.state === "running") {
-      void qc.invalidateQueries({ queryKey: ["linux-apps", "installed"] });
-      void qc.invalidateQueries({ queryKey: ["linux-apps", "store"] });
-      void reloadLinuxLaunchers();
-    }
-  }, [job.data, qc]);
+  useJobEnded(job.data, () => {
+    void qc.invalidateQueries({ queryKey: ["linux-apps", "installed"] });
+    void qc.invalidateQueries({ queryKey: ["linux-apps", "store"] });
+    void reloadLinuxLaunchers();
+  });
 
   useEffect(() => {
     const el = logRef.current;
@@ -127,7 +121,8 @@ export function LinuxAppsSettings() {
   const start = async (path: string, body: object) => {
     setError(null);
     try {
-      await api.post(path, { ...body, session: desktopSessionId() });
+      const { data } = await api.post<Job>(path, { ...body, session: desktopSessionId() });
+      qc.setQueryData(["linux-apps", "job"], data);
       await qc.invalidateQueries({ queryKey: ["linux-apps", "job"] });
     } catch (err) {
       setError(errorMessage(err));

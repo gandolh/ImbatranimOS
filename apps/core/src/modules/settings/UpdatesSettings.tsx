@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowRight, CircleCheck, Download, RefreshCw } from "lucide-react";
 import { Button, desktopSessionId, useConfirm, useWindowVisible } from "@imbatranim/ui";
+import { useJobEnded } from "./jobEnded";
 import { useRefetchOnShow } from "./refetchOnShow";
 import { api } from "../../lib/axios";
 import { reloadLinuxLaunchers } from "../linux-windows/launchers";
@@ -163,20 +164,14 @@ export function UpdatesSettings() {
   useRefetchOnShow(visible, running, job.refetch);
   const ours = !!job.data && UPDATE_ACTIONS.has(job.data.action);
 
-  const lastJob = useRef<{ id: number; state: string } | null>(null);
-  useEffect(() => {
-    const j = job.data;
-    if (!j) return;
-    const prev = lastJob.current;
-    lastJob.current = { id: j.id, state: j.state };
-    if (j.state === "running" || !prev || prev.id !== j.id || prev.state !== "running") return;
+  useJobEnded(job.data, ({ action }) => {
     void qc.invalidateQueries({ queryKey: ["linux-apps", "updates"] });
-    if (j.action !== "check" && UPDATE_ACTIONS.has(j.action)) {
+    if (action !== "check" && UPDATE_ACTIONS.has(action)) {
       void qc.invalidateQueries({ queryKey: ["linux-apps", "status"] });
       void qc.invalidateQueries({ queryKey: ["linux-apps", "search"] });
       void reloadLinuxLaunchers();
     }
-  }, [job.data, qc]);
+  });
 
   useEffect(() => {
     const el = logRef.current;
@@ -186,7 +181,8 @@ export function UpdatesSettings() {
   const start = async (path: string, body: object) => {
     setError(null);
     try {
-      await api.post(path, body);
+      const { data } = await api.post<Job>(path, body);
+      qc.setQueryData(["linux-apps", "job"], data);
       await qc.invalidateQueries({ queryKey: ["linux-apps", "job"] });
     } catch (err) {
       setError(errorMessage(err));

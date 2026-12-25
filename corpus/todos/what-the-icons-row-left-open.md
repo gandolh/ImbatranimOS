@@ -7,7 +7,7 @@ tags: [icons, settings, linux-apps]
 
 # What the Icons row left open
 
-Promoted on 2026-12-24 to [brief 258](../briefs/todo/258-a-linux-app-that-is-removed-fast-leaves-the-list.md), [brief
+Promoted on 2026-12-24 to [brief 258](../briefs/done/258-a-linux-app-that-is-removed-fast-leaves-the-list.md), [brief
 260](../briefs/done/260-the-icon-sets-sizes-are-checked-when-the-pin-moves.md), [brief
 268](../briefs/todo/268-an-icon-set-is-applied-when-it-arrives.md), [brief
 269](../briefs/todo/269-an-icon-is-asked-for-again-after-a-lost-connection.md), [brief

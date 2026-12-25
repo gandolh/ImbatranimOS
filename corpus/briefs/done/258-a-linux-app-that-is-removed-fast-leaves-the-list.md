@@ -58,3 +58,27 @@ All settled. None is open.
   reload.
 - Opening Settings asks for the list of installed apps once, by the browser's network log.
 - `npm run check` exits 0.
+
+## Outcome (2026-12-25)
+
+Built as written, 1.784.0. A Linux app that is removed leaves the list and Start, however short its job was. Ready for
+deploy (`server`).
+
+- **Where things are.** `useJobEnded` in `apps/core/src/modules/settings/jobEnded.ts` has the rule, and Linux apps and
+  Updates both use it. A job that ended is news when it was seen running, or when its number is not the last one seen. What
+  each pane reads again is its own, as before. The button's request puts its answer into the shared job entry, so the
+  pane shows "Removing …" at once.
+- **What the first answer holds is not news,** also when it says that there was no job yet. On a machine that has just
+  started, the first job seen after that answer is news.
+- **Tests first:** five failed on the old code. A removal that is over at the first look, with and without a job before it, the
+  button's answer as the job the pane shows, a job from another tab, and in Updates a check that failed at once. A sixth
+  holds that opening the pane reads each list once. Then each rule was broken once and seen by a test: the answer not
+  kept, in either pane, another number not counted, the end of a running job not counted, the first answer counted.
+  The tests that `hiddenPolls.test.tsx` and `UpdatesSettings.test.tsx` had pass unchanged.
+- **By hand in the dev container,** on a throwaway home and Nix profile, with foot, a small terminal, installed and removed.
+  Before: the job took 113 ms, and the row and Start's entries were there 15 seconds later. Now: the job took 127 ms, the
+  row was gone 0.90 s after the click and Start's entry 0.88 s after it, with no reload.
+- **Opening Settings** and going down to Updates asked for the list of installed apps once.
+
+The full `npm run check` ran once in the dev container, with the code of briefs 259, 260, 249, 253, 254, 257 and this one:
+exit 0, with 11 script tests, 2,464 backend tests, 257 end-to-end tests and 1,192 tests of the desktop.

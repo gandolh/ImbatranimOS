@@ -1,50 +1,51 @@
 # ImbatranimOS
 
-A small Linux computer whose screen is a browser tab. One Docker container runs Alpine Linux with a real shell, real files and real processes, and you use it through a Windows-style desktop in any browser, on a computer or a phone. It is for anyone with Docker who wants a small computer of their own in a tab. It opens only on the computer that runs it until you publish it to your network or put a proxy in front ([docs/getting-started.md](docs/getting-started.md#where-it-runs)).
+A small Linux computer whose screen is a browser tab. It runs in one Docker container, with a shell, files and processes of its own, and you use it through a desktop with windows and a Start menu, from a computer or a phone.
 
 <p align="center">
-  <img src="docs/images/desktop.gif" width="100%" alt="The ImbatranimOS desktop in its default theme, Apricot, over a sunset-hills wallpaper: Start opens wide, with every app from A to Z on the left and pinned apps and three recent files on the right; a Terminal opens and runs whoami, which prints imbatranim, and ls, which lists the home folder; then File Manager and System Monitor open from their desktop icons and each window is dragged into place">
+  <img src="docs/images/desktop.gif" width="100%" alt="The desktop over a wallpaper of sunset hills. Start opens with every app from A to Z and three recent files. A Terminal runs whoami, which prints imbatranim, and ls, which lists the home folder. Then File Manager and System Monitor open from their icons, and each window is dragged into place">
 </p>
 
-**Status:** v1, declared on 2026-10-07; a personal project in daily use, still changing. The images show `main` on 2026-12-06. The project wiki records the redesign of 2026-11-13, the two themes, the Linux apps and the desktop folder as built but not deployed yet. The owner's machine runs on the production site at `/imbatranim-os/`, but it has one owner, so all you will see there is the sign-in screen. Run your own with the three commands below.
+**Status:** Personal project in daily use, still changing. The [status page](corpus/wiki/status.md) says what was built when, and what still waits for a deploy. The owner's machine is online, but it has a single owner, so a visitor sees only its sign-in screen. Yours takes the three commands below.
 
 The name is a joke: *îmbătrânim* is Romanian for "we're getting old".
 
 ## What it does
 
-- Gives you a real shell in the Terminal app: a PTY on the container, running as the unprivileged `imbatranim` user.
-- Opens the container's actual home folder in Files. It lives in a Docker volume, so it survives rebuilds, and Settings → Backup downloads it as one archive.
-- Keeps the desktop in `~/Desktop`: its icons are launchers, folders and files you can open, drag into a folder, rename or move to the Trash. Four workspaces switch with Ctrl+1 to 4.
-- Shows the container's real CPU, memory, disk and processes in System Monitor.
-- Comes with 16 apps besides Settings: Notepad, a Monaco code editor, a diff tool, Paint and more. The Browser app fetches pages from the machine, not from the browser you are sitting at.
-- Installs more from the reviewed catalog in [`marketplace/`](marketplace/README.md): Docs, Sheets, Slides, a PDF reader and a 2D CAD app come with Office, Minesweeper and Solitaire with Games, Todo and Bookmarks with Accessories, and Git and a REST client with Developer. Hollow, a simulation of a small town, is an entry of its own. Any GitHub repository can install an app too, once the app is verified or you trust it.
-- Runs Linux desktop programs such as Firefox in ordinary windows. You install them with Nix from Settings → Linux apps, without sudo; a Wayland host in the container draws them and the tab shows the pixels.
-- Fits a phone: below 600 px wide the taskbar is 56 px tall with 48 px touch targets, windows open maximized and Start becomes a full-screen sheet.
+- **A terminal** on the container, as a normal user without `sudo`.
+- **Your files**, in a home folder that survives an update. The icons on the desktop are files of its `Desktop` folder, and a backup is one download.
+- **16 apps**: File Manager, Notepad, a code editor, a diff tool, Paint, a media player, a calendar, System Monitor and more.
+- **A browser in the desktop** that loads pages from the machine, not from the computer you sit at.
+- **More apps from the Marketplace**: an [office suite with CAD, two games, a to-do list, a Git window](https://github.com/gandolh/imbatranim-apps), or an app from a GitHub repository that you trust.
+- **Linux programs** such as Firefox in ordinary windows, installed with Nix from Settings.
+- **Phones**: big touch targets, one window at a time, Start as a full screen.
 
-Web desktops such as daedalOS run entirely in the tab and keep their files in browser storage. Here the tab only draws the screen; the files, the shell and the processes belong to a Linux machine you own. It has one owner and no other accounts, no sudo, and no two-factor sign-in.
+Other web desktops keep everything inside the browser tab. Here the tab is only the screen, and the machine keeps running after you close it. It has one owner: no other accounts, and no two-factor sign-in.
 
 ## Screenshots
 
-| Terminal: a shell inside the machine | Files: the home folder |
+| Terminal | File Manager |
 |---|---|
-| ![Terminal window: whoami prints imbatranim, pwd prints /home/imbatranim, ls and cat notes.txt show the demo files, and ps lists only the shell and ps itself, both owned by imbatranim](docs/images/terminal.webp) | ![File Manager on the home folder showing Desktop, Projects, Sample folder and notes.txt, with notes.txt selected and its text in the preview pane](docs/images/files.webp) |
-| **System Monitor: live numbers from the machine** | **Marketplace: the catalog, and installs from a URL** |
-| ![System Monitor overview: CPU, memory, swap and disk bars with live graphs, plus uptime, load and network totals](docs/images/system-monitor.webp) | ![Settings, Marketplace section: a field for a GitHub URL, then the catalog: Accessories, Developer and Games with two apps each, and Hollow, each with an Install button](docs/images/marketplace.webp) |
+| ![A terminal window: whoami prints imbatranim, ls and cat show the demo files, and ps lists the seven processes of the container](docs/images/terminal.webp) | ![File Manager on the home folder, with notes.txt selected and its text in the preview on the right](docs/images/files.webp) |
+| **System Monitor** | **Marketplace** |
+| ![System Monitor with bars and graphs for processor, memory, swap and disk, then uptime, load and network totals](docs/images/system-monitor.webp) | ![Marketplace in Settings: a field for a GitHub address, then the catalog with Accessories, Developer, Games and Hollow, each with an Install button](docs/images/marketplace.webp) |
 
 On a phone, the desktop and Start:
 
 <p align="center">
-  <img src="docs/images/phone-desktop.webp" width="260" alt="The desktop on a phone: app icons in a three-column grid over the sunset-hills wallpaper, above a taskbar with Start, search, the workspace button, volume, notifications and the clock">
-  <img src="docs/images/phone-start.webp" width="260" alt="Start as a full-screen sheet on a phone: a search field, six pinned apps, three recent files, the start of the A to Z list, and Cover screen and Log off at the bottom">
+  <img src="docs/images/phone-desktop.webp" width="260" alt="The desktop on a phone: app icons in three columns above a taskbar">
+  <img src="docs/images/phone-start.webp" width="260" alt="Start on a phone: a search field, six pinned apps, three recent files and the start of the list from A to Z">
 </p>
+
+The files in the pictures are invented. [How each picture was made](docs/images/shots.md).
 
 ## How it works
 
-A NestJS server inside the container serves the React desktop and the API on one port. The desktop (`apps/core`) draws the windows, the Start menu and the taskbar; each app is its own package under `apps/add-ons/` and reaches the machine through a `system` handle the desktop gives it. The Terminal streams a node-pty shell over an authenticated WebSocket, Files and System Monitor call the REST API, and every route outside sign-in needs the owner's session. The server sends data, not pixels; the one exception is a Linux app's window, which the Wayland host (`apps/wayland-host`) draws and the backend relays to the tab as images. More in [docs/architecture.md](docs/architecture.md).
+A server in the container (NestJS) sends the desktop and answers its requests on one port. The desktop is a React app that draws the windows in your browser, so what travels is data and not pictures of a screen. Only the window of a Linux program is sent as images. Every app is its own package and reaches the machine through the desktop. [docs/architecture.md](docs/architecture.md) goes further.
 
 ## Run it locally
 
-Requires Docker with Compose. Everything is built from this repository; there is no published image.
+You need Docker with Compose. There is no ready-made image, so the first start builds one, which takes a few minutes.
 
 ```bash
 git clone https://github.com/gandolh/ImbatranimOS.git
@@ -52,31 +53,32 @@ cd ImbatranimOS
 docker compose -f infrastructure/docker-compose.yml up imbatranimos
 ```
 
-Then open <http://localhost:8080>. The first visit asks you to set up the machine: pick a name and a password of at least 10 characters. There is no default password.
+Open <http://localhost:8080> and choose a name and a password of at least 10 characters. Only your own computer can reach it until you [put it on the internet](infrastructure/README.md).
 
-For development, the tests and the dev container's sign-in, see [docs/getting-started.md](docs/getting-started.md). To put it behind HTTPS, see [infrastructure/README.md](infrastructure/README.md).
+[docs/getting-started.md](docs/getting-started.md) has the rest: running it without Compose, working on the code, and the tests.
 
 ## Project layout
 
 | Path | What lives there |
 |---|---|
-| `apps/core` | The desktop: shell, window manager, sign-in, Settings |
-| `apps/add-ons/` | One package per app: Terminal, Files, Notepad and the rest |
-| `apps/backend` | The NestJS API: shell, files, system stats, backup, marketplace, Linux apps |
-| `apps/wayland-host` | The Wayland host in Rust that shows Linux apps' windows in the tab |
-| `apps/docs` | The documentation site, built from `corpus/` and the code |
-| `packages/` | `@imbatranim/ui`, the kit apps are built with |
-| `infrastructure/` | Dockerfile, compose file, Caddy example, HTTPS and sign-in notes |
-| `marketplace/` | The catalog of installable apps |
-| `corpus/` | The project wiki: decisions, status, work specs |
+| `apps/core` | The desktop: windows, Start, sign-in, Settings |
+| `apps/add-ons/` | One package per app |
+| `apps/backend` | The server: shell, files, backup, marketplace |
+| `apps/wayland-host` | The part in Rust that shows the windows of Linux programs |
+| `apps/docs` | The documentation site |
+| `packages/` | `@imbatranim/ui`, the parts that apps are built from |
+| `infrastructure/` | The Dockerfile, the Compose file and the notes on HTTPS |
+| `marketplace/` | The catalog of apps to install |
+| `corpus/` | The project's wiki and work log |
 
 ## Docs
 
-- [docs/](docs/README.md): setup, architecture, backup and a lost password, adding an app, and how the images here were made
-- [infrastructure/README.md](infrastructure/README.md): HTTPS, the sign-in, the Browser's second port
-- [apps/docs](apps/docs/README.md): the documentation site's source, with a tour of the desktop and an API reference generated from the code (`npm run docs`)
-- [Project wiki](corpus/index.md): decisions, status and the log of how it was built
+- [docs/](docs/README.md): setup, architecture, backup and a lost password, adding an app
+- [infrastructure/README.md](infrastructure/README.md): HTTPS and the sign-in
+- [marketplace/README.md](marketplace/README.md): what an app needs to be installed from here
+- [apps/docs](apps/docs/README.md): the documentation site, with an API reference made from the code
+- [corpus/index.md](corpus/index.md): decisions, status and history
 
 ## License
 
-[AGPL-3.0-only](LICENSE). If you run a modified version as a network service, you must offer its source to the people who use it.
+[AGPL-3.0-only](LICENSE). If you run a changed version for other people over a network, you have to offer them its source.

@@ -4,13 +4,13 @@ How each image was made, so the next refresh is a re-run. Re-take an image when 
 
 | File | Shows | How to reach that state | Viewport | Data | Taken |
 |---|---|---|---|---|---|
-| desktop.gif | Start opens wide → Terminal runs `whoami` and `ls`; File Manager and System Monitor open from their icons; each window is dragged into place | the beats below, one Playwright screenshot per beat, joined with ffmpeg | 1280×800 @1x, GIF 960 px wide, 12 fps, 14 s | demo files and recents below | 2026-12-06 |
-| terminal.webp | Terminal after `whoami`, `pwd`, `ls`, `cat notes.txt`, `ps -o pid,user,comm` | Start → Terminal, move it to (200, 60), resize to about 700×316, type the commands, screenshot the `[data-app-id="terminal"]` element | 1440×900 @2x | demo files below | 2026-12-06 |
-| files.webp | File Manager on Home with the preview pane on and `notes.txt` selected | Start → File Manager, resize to about 816×344, click the preview-pane button, click `notes.txt`, screenshot the window element | 1440×900 @2x | demo files below | 2026-12-06 |
-| system-monitor.webp | System Monitor, Overview tab | Start → System Monitor, resize to about 622×617, wait 6 s for the graphs, screenshot the window, crop the empty bottom (`crop=iw:1036:0:0`) | 1440×900 @2x | live numbers | 2026-12-06 |
-| marketplace.webp | Settings, Marketplace section: install from a URL, and the catalog down to Hollow | Start → Settings, resize to about 721×761, scroll the Marketplace heading to 16 px below the top of its scroll box, screenshot the window, keep the top 1352 px (`crop=iw:1352:0:0`) | 1440×900 @2x | the catalog in `marketplace/` | 2026-12-06 |
-| phone-desktop.webp | The desktop on a phone: the icon grid and the phone taskbar | open the desktop, clear the notifications | Playwright `devices['iPhone 14']` (390×664 at 3×) | demo files below | 2026-12-06 |
-| phone-start.webp | Start as a full-screen sheet: search, pins, recent files, the A to Z list | tap Start, blur the search field so it shows no focus ring | `devices['iPhone 14']` | demo files and recents below | 2026-12-06 |
+| desktop.gif | Start opens wide → Terminal runs `whoami` and `ls`; File Manager and System Monitor open from their icons; each window is dragged into place | the beats below, one Playwright screenshot per beat, joined with ffmpeg | 1280×800 @1x, GIF 960 px wide, 12 fps, 11 s | demo files and recents below | 2026-12-25 |
+| terminal.webp | Terminal after `whoami`, `pwd`, `ls`, `cat notes.txt`, `ps -o pid,user,comm` | Start → Terminal, move it to (200, 60), resize to about 700×390, type the commands, screenshot the `[data-app-id="terminal"]` element | 1440×900 @2x | demo files below | 2026-12-25 |
+| files.webp | File Manager on Home with the preview pane on and `notes.txt` selected | Start → File Manager, resize to about 820×400, click the preview-pane button, click `notes.txt`, screenshot the window element | 1440×900 @2x | demo files below | 2026-12-25 |
+| system-monitor.webp | System Monitor, Overview tab | Start → System Monitor, resize to about 640×620, wait 9 s for the graphs, screenshot the window, crop the empty bottom (`crop=iw:1036:0:0`) | 1440×900 @2x | live numbers | 2026-12-25 |
+| marketplace.webp | Settings, Marketplace section before anything is installed: install from a URL, and the catalog down to Hollow | Start → Settings, resize to about 760×790, scroll the Marketplace heading to 24 px below the top of its scroll box, screenshot the window, keep the top 1352 px (`crop=iw:1352:0:0`) | 1440×900 @2x | the catalog in `marketplace/` | 2026-12-25 |
+| phone-desktop.webp | The desktop on a phone: the icon grid and the phone taskbar | open the desktop, clear the notifications | Playwright `devices['iPhone 14']` (390×664 at 3×) | demo files below | 2026-12-25 |
+| phone-start.webp | Start as a full-screen sheet: search, pins, recent files, the A to Z list | tap Start, blur the search field so it shows no focus ring | `devices['iPhone 14']` | demo files and recents below | 2026-12-25 |
 
 All images are in the default theme and mode, **Apricot light**, with the sunset-hills wallpaper, time zone Europe/Bucharest. Keep that look when retaking them, or say in the README which theme an image shows. Screenshots were converted with `ffmpeg -i shot.png -c:v libwebp -quality 82 shot.webp`.
 
@@ -18,7 +18,18 @@ All images are in the default theme and mode, **Apricot light**, with the sunset
 
 Every image comes from a machine whose user is `imbatranim`, so the Terminal, Files and System Monitor show that user, its home folder and its processes, not the host's.
 
-### In the dev container (the usual way)
+### In the production container (2026-12-25, the closest to what a visitor runs)
+
+1. `docker compose -p imbshots -f infrastructure/docker-compose.yml up -d imbatranimos`. The project name keeps its volumes apart from a real machine's. Set `TZ=Europe/Bucharest` for it.
+2. Make the demo files with the commands below, through `docker exec imbshots-imbatranimos-1 sh -c '…'`.
+3. Open <http://localhost:8080>, claim the machine as `Demo` with a random password, and keep the session with Playwright's `storageState`.
+4. When you are done, `docker compose -p imbshots -f infrastructure/docker-compose.yml down -v` removes the container and its volumes.
+
+Behind a proxy that inspects TLS, the image build fails on its first download. On 2026-12-25 it was built from an export of the commit, with the proxy's certificate copied into each build stage.
+
+The windows' ids are `terminal`, `file-manager`, `system-monitor` and `settings`, as in `[data-app-id="file-manager"]`.
+
+### In the dev container
 
 1. `docker compose -f infrastructure/docker-compose.yml --profile dev up -d --build dev`. Without `watch` nothing syncs your edits, so the image must hold the code you are shooting; `--build` costs seconds when only the code or the version changed, because the dependencies reinstall only when a dependency changes. Wait for Vite on <http://localhost:5173>.
 2. Make the demo files:

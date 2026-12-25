@@ -6,6 +6,7 @@ import { backUp, homeOf, type Place, startMachine } from "../../../test/fixtures
 import { LocalIdentityService } from "../local-identity/local-identity.service";
 
 const UNDO_FILE = ".imbatranim-undo.json";
+const OLD_DATABASE = ".imbatranim-undo-database";
 const refused = () => Object.assign(new Error("EIO: i/o error"), { code: "EIO" });
 
 describe("a restore's undo file", () => {
@@ -72,6 +73,9 @@ describe("a restore's undo file", () => {
     });
   };
 
+  const planOf = (entries: { name: string; existed: boolean }[], database: string | null) =>
+    JSON.stringify({ staging: ".imbatranim-restore-1", entries, database });
+
   /** What a stop leaves in the middle of a swap: the letters are parked, the backup's are in, Music is not yet. */
   const cutShort = async (): Promise<void> => {
     machine = await startMachine(place);
@@ -85,10 +89,7 @@ describe("a restore's undo file", () => {
       { name: "Music", existed: false },
       { name: ".imbatranim", existed: true },
     ];
-    await write(
-      join(".imbatranim-rollback-1", UNDO_FILE),
-      JSON.stringify({ staging: ".imbatranim-restore-1", entries, database: null }),
-    );
+    await write(join(".imbatranim-rollback-1", UNDO_FILE), planOf(entries, null));
   };
 
   it("goes when the restore undid itself, and no start touches what was made since", async () => {
@@ -172,24 +173,68 @@ describe("a restore's undo file", () => {
     expect(await leftovers()).toEqual([]);
   });
 
+  /** A database with its log and all, which isn't this machine's. */
+  const another = () => join(place.root, "another/db.sqlite");
+  const OF_ANOTHER = ["", "-wal", "-shm", "-journal"];
+
   it.each([
-    ["is no JSON", "{"],
-    [
-      "leads out of the home",
-      '{"staging":".imbatranim-restore-1","entries":[{"name":"../x","existed":false}],"database":null}',
-    ],
-    ["names no staging folder", '{"staging":"Documents","entries":[],"database":null}'],
+    ["is no JSON", () => "{"],
+    ["leads out of the home", () => planOf([{ name: "../x", existed: false }], null)],
+    ["names no staging folder", () => '{"staging":"Documents","entries":[],"database":null}'],
+    ["names another database", () => planOf([{ name: "Documents", existed: true }], another())],
   ])("keeps the desktop closed, and moves nothing, when it %s", async (_, text) => {
     await cutShort();
-    await write(join(".imbatranim-rollback-1", UNDO_FILE), text);
+    await write(join(".imbatranim-rollback-1", UNDO_FILE), text());
+    await write(join(".imbatranim-rollback-1", OLD_DATABASE), "the old database");
+    await fs.mkdir(dirname(another()));
+    for (const suffix of OF_ANOTHER) await fs.writeFile(another() + suffix, `another one's ${suffix}`);
 
     machine = await startMachine(place);
 
+    expect(machine.db.migrationFailure).toContain("putting the old files back failed");
     expect(machine.db.migrationFailure).toContain(".imbatranim-rollback-1");
+    expect(await read("Documents/letter.txt")).toBe("dear world");
+    expect(await read(".imbatranim-rollback-1/Documents/letter.txt")).toBe("edited since");
+    expect(await read(".imbatranim-rollback-1", OLD_DATABASE)).toBe("the old database");
+    expect(await leftovers()).toEqual([".imbatranim-restore-1", ".imbatranim-rollback-1"]);
+    for (const suffix of OF_ANOTHER) {
+      expect(await fs.readFile(another() + suffix, "utf8")).toBe(`another one's ${suffix}`);
+    }
+  });
+
+  it("keeps the desktop closed, and moves nothing, when it can't be read", async () => {
+    await cutShort();
+    await fs.rm(at(".imbatranim-rollback-1", UNDO_FILE));
+    await fs.mkdir(at(".imbatranim-rollback-1", UNDO_FILE));
+
+    machine = await startMachine(place);
+
+    expect(machine.db.migrationFailure).toContain("EISDIR");
     expect(await read("Documents/letter.txt")).toBe("dear world");
     expect(await read(".imbatranim-rollback-1/Documents/letter.txt")).toBe("edited since");
     expect(await leftovers()).toEqual([".imbatranim-restore-1", ".imbatranim-rollback-1"]);
   });
+
+  it.each(["data/db.sqlite", "home/db.sqlite"])(
+    "puts the old database back over the backup's at %s, which is this machine's own place",
+    async (db) => {
+      place.db = db;
+      const own = join(place.root, db);
+      await fs.mkdir(dirname(own), { recursive: true });
+      machine = await startMachine(place);
+      addTodo("the owner's");
+      machine.db.onModuleDestroy();
+      await write(join(".imbatranim-rollback-1", UNDO_FILE), planOf([], own));
+      await fs.rename(own, at(".imbatranim-rollback-1", OLD_DATABASE));
+      for (const suffix of ["", "-wal"]) await fs.writeFile(own + suffix, "the backup's");
+
+      machine = await startMachine(place);
+
+      expect(machine.db.migrationFailure).toBeNull();
+      expect(todos()).toEqual(["the owner's"]);
+      expect(await leftovers()).toEqual([]);
+    },
+  );
 
   it("leaves an old entry that never moved alone, also when somebody deleted the staged copy", async () => {
     await cutShort();

@@ -7984,3 +7984,9 @@ The change asks for the hash that the current password was checked against, and 
 transaction (1.763.0). Without a row the answer is "The current password is not right". A new password and a restore
 begin the list of known addresses again, and the address that made the change is the first one on it. The tables stay as
 they are. Ready for deploy.
+
+## [2026-12-25] done | An undone restore puts the database back in its own place
+
+The start tells the undo where the machine's database lies, and the undo file has to name the same place or none
+(1.764.0). The desktop stays closed otherwise, as with any undo file that is damaged, and nothing moves. The undo file's
+format stays as it is. Ready for deploy.

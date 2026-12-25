@@ -12,7 +12,7 @@ import {
   rmdirSync,
   rmSync,
 } from "fs";
-import { basename, dirname, isAbsolute, join } from "path";
+import { basename, dirname, join } from "path";
 
 /** How the folder begins, in the home, that holds the backup's files until they are moved in. */
 export const RESTORE_STAGING_PREFIX = ".imbatranim-restore-";
@@ -124,14 +124,15 @@ export function rollbackFolders(home: string): string[] {
 
 /**
  * Undo every restore that has its undo file still. Runs at a start, before the database opens.
+ * `database` is the path where it lies, as the plan names it.
  * The first step that fails ends it: the file stays, so the next start goes on from there.
  */
-export function undoCutShortRestores(home: string): CutShortRestores {
+export function undoCutShortRestores(home: string, database: string): CutShortRestores {
   let undone = false;
   for (const folder of rollbackFolders(home)) {
     try {
       if (!hasRestorePlan(home, folder)) continue;
-      undoRestore(home, folder);
+      undoRestore(home, folder, database);
       undone = true;
     } catch (err) {
       const reason = err instanceof Error ? err.message : String(err);
@@ -148,9 +149,9 @@ export function undoCutShortRestores(home: string): CutShortRestores {
  * Undo in reverse, and look at the disk before each step, so an undo that was cut short goes on where it
  * stopped. A backup's entry goes to the staging folder, which the start then deletes.
  */
-function undoRestore(home: string, folder: string): void {
+function undoRestore(home: string, folder: string, database: string): void {
   const rollback = join(home, folder);
-  const plan = readPlan(join(rollback, UNDO_FILE));
+  const plan = readPlan(join(rollback, UNDO_FILE), database);
   const staging = join(home, plan.staging);
   mkdirSync(staging, { recursive: true });
   if (plan.database !== null) putDatabaseBack(join(rollback, OLD_DATABASE), plan.database);
@@ -172,7 +173,8 @@ function undoRestore(home: string, folder: string): void {
 const isPlainName = (value: unknown): value is string =>
   typeof value === "string" && value !== "" && value !== "." && value !== ".." && basename(value) === value;
 
-function readPlan(path: string): RestorePlan {
+/** A plan names the machine's own database or none; with any other it is damaged. */
+function readPlan(path: string, ownDatabase: string): RestorePlan {
   const plan = JSON.parse(readFileSync(path, "utf8")) as Partial<RestorePlan> | null;
   const { staging, entries, database } = plan ?? {};
   if (
@@ -180,7 +182,7 @@ function readPlan(path: string): RestorePlan {
     !staging.startsWith(RESTORE_STAGING_PREFIX) ||
     !Array.isArray(entries) ||
     !entries.every((entry) => isPlainName(entry?.name) && typeof entry.existed === "boolean") ||
-    !(database === null || (typeof database === "string" && isAbsolute(database)))
+    !(database === null || database === ownDatabase)
   ) {
     throw new Error(`${basename(path)} is damaged`);
   }

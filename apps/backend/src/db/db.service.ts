@@ -2,6 +2,7 @@ import { Injectable, Optional, OnApplicationBootstrap, OnModuleInit, OnModuleDes
 import { ConfigService } from "@nestjs/config";
 import Database from "better-sqlite3";
 import { existsSync, renameSync, rmSync } from "fs";
+import { resolve } from "path";
 import type { Env } from "../config/env.schema";
 import { homeRoot } from "../modules/app-data/app-data.paths";
 import { putDatabaseBack, rollbackFolders, undoCutShortRestores } from "../modules/backup/restore-plan";
@@ -52,7 +53,7 @@ export class DbService implements OnModuleInit, OnApplicationBootstrap, OnModule
 
   /** The old files go back before the database opens, or it would be the wrong one. */
   private undoCutShortRestore(): void {
-    const { undone, failure } = undoCutShortRestores(homeRoot());
+    const { undone, failure } = undoCutShortRestores(homeRoot(), resolve(this.path()));
     this.restoreUndone = undone;
     if (failure !== null) throw new Error(failure);
   }

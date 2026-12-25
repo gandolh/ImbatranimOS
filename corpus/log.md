@@ -7867,7 +7867,7 @@ code before it became a brief. Nothing was built.
   once, and a test ties the open corner to the themes.
 - [Brief 268](briefs/done/268-an-icon-set-is-applied-when-it-arrives.md), An icon set is applied when it arrives, with
   Settings open or closed: a downloaded icon set is applied when it is here, also after settings was closed.
-- [Brief 269](briefs/todo/269-an-icon-is-asked-for-again-after-a-lost-connection.md), An icon is asked for again after
+- [Brief 269](briefs/done/269-an-icon-is-asked-for-again-after-a-lost-connection.md), An icon is asked for again after
   a lost connection: an icon of a theme that failed because the connection was lost is asked for again, and a missing
   one still isn't.
 - [Brief 270](briefs/done/270-an-apps-setting-survives-a-change-of-the-look.md), A Linux app's setting survives a
@@ -8192,3 +8192,9 @@ JSON escapes (1.797.0), with the function and the cases of the docs-site skill. 
 The files that name the icon set are read again just before the rename (1.798.0). When an app saved one meanwhile, our copy
 is thrown away and the name goes into the new text, three rounds at most. [ui-conventions](wiki/ui-conventions.md) no longer
 points at the removed Markdown editor. Ready for deploy.
+
+## [2026-12-26] done | An icon is asked for again after a lost connection
+
+When a theme's icon fails, the kit's `ThemeIcon` asks its address once why (1.799.0). A 404 stands until the set changes.
+Everything else waits for one timer and is asked for again, so the desktop no longer mixes two icon sets until it is loaded
+again. Ready for deploy.

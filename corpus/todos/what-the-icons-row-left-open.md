@@ -10,7 +10,7 @@ tags: [icons, settings, linux-apps]
 Promoted on 2026-12-24 to [brief 258](../briefs/done/258-a-linux-app-that-is-removed-fast-leaves-the-list.md), [brief
 260](../briefs/done/260-the-icon-sets-sizes-are-checked-when-the-pin-moves.md), [brief
 268](../briefs/done/268-an-icon-set-is-applied-when-it-arrives.md), [brief
-269](../briefs/todo/269-an-icon-is-asked-for-again-after-a-lost-connection.md), [brief
+269](../briefs/done/269-an-icon-is-asked-for-again-after-a-lost-connection.md) (built 2026-12-26), [brief
 278](../briefs/todo/278-a-linux-apps-icon-fills-its-tile.md) (approved, free to build) and [brief
 279](../briefs/todo/279-settings-list-of-apps-shows-icons-at-full-size.md) (approved, free to build).
 
@@ -25,8 +25,6 @@ blocks the row; each is a small call or a small change.
   pin). The package list carries no sizes, so the numbers drift when Updates moves the pin.
 - **A download is applied only while Settings is open.** Closing Settings during a download leaves the theme
   installed and the choice as it was; the next click on its card applies it at once.
-- **An icon that failed once stays ours until the choice changes or the page loads again.** A lost connection during
-  the first load of a theme's icons is not retried.
 - **The samples ask the backend.** With our own set chosen the desktop asks for no icon, but Settings → Appearance
   shows three sample icons of each installed theme and asks for those while it is open.
   Settled 2026-12-24 (planner): it stays. The samples show a set that is on the machine, and the desktop, Start and

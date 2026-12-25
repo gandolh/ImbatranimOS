@@ -42,7 +42,9 @@ the exact type, then the general one. `system.appearance.fileIconUrl?` (kit
 1.10.0) turns them into an address, null under our own set, and the kit's
 `ThemeIcon` draws it. The app icons go through the same `ThemeIcon`: one hidden
 image asks for an address, the others wait, and a 404 is not asked for again
-until the set changes.
+until the set changes. An image can't say why it failed, so a plain request asks
+once; what is no 404 is a lost connection, and one timer asks for all of those
+again, after 5 s and then at doubled steps up to a minute (brief 269, 2026-12-26).
 - Our own set keeps the line icons, and so does a name the theme lacks.
 - Up to 20 px the page asks for the 16 px drawing. At 24 both themes have a line
   folder but only full-colour files, and a phone's list draws at 20.

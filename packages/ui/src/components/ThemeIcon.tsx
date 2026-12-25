@@ -10,6 +10,14 @@ const shown = new Map<string, string>();
 const kept = new Map<string, HTMLImageElement>();
 const listeners = new Set<() => void>();
 
+/** Failed addresses that no 404 has settled, each with the request that asks why. They wait for the next round. */
+const lost = new Map<string, AbortController>();
+const RETRY_BASE_MS = 5_000;
+const RETRY_MAX_MS = 60_000;
+let retryDelay = RETRY_BASE_MS;
+/** One timer for all of `lost`, so a full folder is one round. */
+let retryTimer: ReturnType<typeof setTimeout> | undefined;
+
 function changed(): void {
   for (const listener of listeners) listener();
 }
@@ -22,6 +30,45 @@ function subscribe(onChange: () => void): () => void {
 }
 
 /**
+ * An image can't say why it failed, so a plain request asks its address once.
+ * A 404 means the theme lacks the icon, and that stands. Anything else, or no
+ * answer, is a lost connection.
+ */
+async function askWhy(url: string): Promise<void> {
+  const question = new AbortController();
+  lost.set(url, question);
+  retryTimer ??= setTimeout(askLostAgain, retryDelay);
+  try {
+    const { status } = await fetch(url, { signal: question.signal });
+    if (status === 404 && lost.get(url) === question) lost.delete(url);
+    question.abort(); // the body is not wanted
+  } catch {
+    // no answer: the address stays lost
+  }
+}
+
+/** Forgets that the lost addresses failed. The icons on the screen ask for theirs; one that nobody shows is left alone. */
+function askLostAgain(): void {
+  retryTimer = undefined;
+  if (lost.size === 0) return;
+  retryDelay = Math.min(retryDelay * 2, RETRY_MAX_MS);
+  for (const [url, question] of lost) {
+    question.abort();
+    answers.delete(url);
+  }
+  lost.clear();
+  changed();
+}
+
+function stopWaiting(): void {
+  clearTimeout(retryTimer);
+  retryTimer = undefined;
+  retryDelay = RETRY_BASE_MS;
+  for (const question of lost.values()) question.abort();
+  lost.clear();
+}
+
+/**
  * Asks for every icon again: a theme may have been removed, or downloaded,
  * since it last answered. With `keepPictures` each icon shows the picture it
  * has until the new one is here. The desktop calls it when another set is
@@ -29,6 +76,7 @@ function subscribe(onChange: () => void): () => void {
  */
 // eslint-disable-next-line react-refresh/only-export-components
 export function forgetThemeIcons({ keepPictures }: { keepPictures: boolean }): void {
+  stopWaiting();
   answers.clear();
   kept.clear();
   if (!keepPictures) shown.clear();
@@ -49,8 +97,9 @@ type ThemeIconProps = {
 /**
  * An icon drawn from a Linux icon theme. `children` is up while the theme's
  * file loads, for good when the theme has none, and always under the desktop's
- * own set. Many icons with one address ask for it once, and an address that
- * failed is not asked for again until the set changes.
+ * own set. Many icons with one address ask for it once. An address the theme
+ * lacks is not asked for again until the set changes; one that failed because
+ * the connection was lost is asked for again until an answer comes.
  *
  * The picture is an `<img>` marked `data-theme-icon`, never inline: a theme
  * comes from the internet.
@@ -83,6 +132,7 @@ export function ThemeIcon({ url, id, size, className, children }: ThemeIconProps
     onLoad: (event: React.SyntheticEvent<HTMLImageElement>) => {
       if (answers.get(url) === "loaded") return;
       answers.set(url, "loaded");
+      retryDelay = RETRY_BASE_MS;
       shown.set(id, url);
       kept.set(url, event.currentTarget);
       askers.delete(url);
@@ -93,6 +143,7 @@ export function ThemeIcon({ url, id, size, className, children }: ThemeIconProps
       shown.delete(id);
       kept.delete(url);
       askers.delete(url);
+      void askWhy(url);
       changed();
     },
   };

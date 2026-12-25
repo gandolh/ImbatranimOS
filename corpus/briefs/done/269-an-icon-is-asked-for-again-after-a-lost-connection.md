@@ -56,3 +56,26 @@ All settled. None is open.
 - In a real browser: choose Fluent, stop the backend while the desktop loads, start it again. Within a minute every
   icon is Fluent's, with no reload.
 - `npm run check` exits 0.
+
+## Outcome (2026-12-26)
+
+Built as written, 1.799.0, in `ThemeIcon.tsx` and a new test file beside it. The component's props are the same. A deploy
+brings it to the server.
+
+- **How it works.** An address whose image failed goes on a list at once and a plain request asks why. A 404 takes it off the
+  list. When the timer fires, the list is emptied and every icon on the screen asks for its address like a new one; an address
+  that no icon shows is left alone, and the next icon that shows it asks at once. An image that loads starts the steps at 5 s
+  again. Because an address waits from the moment it failed, a request that never gets an answer holds nothing up.
+- **Tests.** Eight, and all eight failed on the old code. The first failed there on what a person sees: no image is asked for
+  after 5 s. Each rule was broken once and at least one test failed: a 404 asked again, a late 404 of an earlier set, no
+  doubling, no limit of a minute, no new start after an answer, a wait that a change of set leaves running or leaves long, a
+  timer for each address, and a 503 taken for a final answer.
+- The three test files the Acceptance names pass as they are.
+- **In a browser** (headless Chromium, a backend of its own in the dev container): Fluent chosen, the page loaded again, and
+  the backend ended while 14 icon requests were on their way. On the old code no icon was Fluent's 62 s after the backend was
+  back. On the new one all 32 were within a second of its first answer, 17 s after the loss, with no reload. The page asked for
+  14 images, sent 14 plain requests, and asked for 14 images again.
+- **What it costs:** one more small request for each icon a theme lacks, once for each choice of a set.
+
+The full `npm run check` runs once for briefs 270, 269, 266 and 271 together; its result is in the outcome of [brief
+271](../todo/271-an-open-gtk-4-app-follows-a-new-icon-set.md).

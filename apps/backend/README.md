@@ -1,98 +1,56 @@
-<p align="center">
-  <a href="http://nestjs.com/" target="blank"><img src="https://nestjs.com/img/logo-small.svg" width="120" alt="Nest Logo" /></a>
-</p>
+# The server
 
-[circleci-image]: https://img.shields.io/circleci/build/github/nestjs/nest/master?token=abc123def456
-[circleci-url]: https://circleci.com/gh/nestjs/nest
+The half of ImbatranimOS that runs in the container. It serves the desktop's files, checks who is signed in, and does the
+real work behind every window: files, shells, processes, Linux apps.
 
-  <p align="center">A progressive <a href="http://nodejs.org" target="_blank">Node.js</a> framework for building efficient and scalable server-side applications.</p>
-    <p align="center">
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/v/@nestjs/core.svg" alt="NPM Version" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/l/@nestjs/core.svg" alt="Package License" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/dm/@nestjs/common.svg" alt="NPM Downloads" /></a>
-<a href="https://circleci.com/gh/nestjs/nest" target="_blank"><img src="https://img.shields.io/circleci/build/github/nestjs/nest/master" alt="CircleCI" /></a>
-<a href="https://discord.gg/G7Qnnhy" target="_blank"><img src="https://img.shields.io/badge/discord-online-brightgreen.svg" alt="Discord"/></a>
-<a href="https://opencollective.com/nest#backer" target="_blank"><img src="https://opencollective.com/nest/backers/badge.svg" alt="Backers on Open Collective" /></a>
-<a href="https://opencollective.com/nest#sponsor" target="_blank"><img src="https://opencollective.com/nest/sponsors/badge.svg" alt="Sponsors on Open Collective" /></a>
-  <a href="https://paypal.me/kamilmysliwiec" target="_blank"><img src="https://img.shields.io/badge/Donate-PayPal-ff3f59.svg" alt="Donate us"/></a>
-    <a href="https://opencollective.com/nest#sponsor"  target="_blank"><img src="https://img.shields.io/badge/Support%20us-Open%20Collective-41B883.svg" alt="Support us"></a>
-  <a href="https://twitter.com/nestframework" target="_blank"><img src="https://img.shields.io/twitter/follow/nestframework.svg?style=social&label=Follow" alt="Follow us on Twitter"></a>
-</p>
-  <!--[![Backers on Open Collective](https://opencollective.com/nest/backers/badge.svg)](https://opencollective.com/nest#backer)
-  [![Sponsors on Open Collective](https://opencollective.com/nest/sponsors/badge.svg)](https://opencollective.com/nest#sponsor)-->
+It's a NestJS app on SQLite. In production it is the only program you talk to: the desktop and the API share port 8080.
+The [main README](../../README.md) says how to run the whole thing.
 
-## Description
+## Run it
 
-[Nest](https://github.com/nestjs/nest) framework TypeScript starter repository.
-
-## Project setup
+It starts with the rest of the machine, from the repo root:
 
 ```bash
-$ npm install
+npm install
+npm run dev                        # the dev container; this server is on 3001 inside it
+npm test -w backend                # unit tests
+npm run test:e2e -w backend        # the whole server, over HTTP
 ```
 
-## Compile and run the project
+Both test commands run on your own computer, without the container. For why development happens in one, see
+[getting-started.md](../../docs/getting-started.md#develop).
 
-```bash
-# development
-$ npm run start
+## Where things are
 
-# watch mode
-$ npm run start:dev
-
-# production mode
-$ npm run start:prod
+```
+src/
+  main.ts                 starts the server: headers, the /api prefix, /health
+  app.module.ts           the list of modules
+  config/env.schema.ts    every setting, with its default; a bad one stops the start
+  db/                     the SQLite file and its migrations
+  child-env.ts            what a program started here may see of the server's environment
+  modules/<name>/         one folder per area
+test/                     the end-to-end tests
 ```
 
-## Run tests
+| Area | Modules |
+|---|---|
+| The owner and the session | `identity`, `local-identity`, `auth` |
+| What an installed app may do | `app-identity`, `app-data` |
+| Files | `files`, `archive`, `backup` |
+| Programs | `pty` (the Terminal's shells), `linux-apps`, `wayland`, `system`, `logs` |
+| Behind one app each | `browser`, `calendar`, `clock`, `git`, `sticky-notes`, `http-proxy` (the REST Client) |
+| The desktop's own | `prefs`, `schedule`, `marketplace` |
 
-```bash
-# unit tests
-$ npm run test
+## Three rules
 
-# e2e tests
-$ npm run test:e2e
+1. **Every route needs a session.** A guard covers all of them, and a route opts out with `@Public()`. Only setup, sign-in,
+   sign-out and the question "who am I?" do.
+2. **WebSockets check the session themselves,** when the connection opens. The guard doesn't see them.
+3. **A program started here gets a cleaned environment** from `child-env.ts`, so a shell can't read the server's secrets.
 
-# test coverage
-$ npm run test:cov
-```
+## Docs
 
-## Deployment
-
-When you're ready to deploy your NestJS application to production, there are some key steps you can take to ensure it runs as efficiently as possible. Check out the [deployment documentation](https://docs.nestjs.com/deployment) for more information.
-
-If you are looking for a cloud-based platform to deploy your NestJS application, check out [Mau](https://mau.nestjs.com), our official platform for deploying NestJS applications on AWS. Mau makes deployment straightforward and fast, requiring just a few simple steps:
-
-```bash
-$ npm install -g @nestjs/mau
-$ mau deploy
-```
-
-With Mau, you can deploy your application in just a few clicks, allowing you to focus on building features rather than managing infrastructure.
-
-## Resources
-
-Check out a few resources that may come in handy when working with NestJS:
-
-- Visit the [NestJS Documentation](https://docs.nestjs.com) to learn more about the framework.
-- For questions and support, please visit our [Discord channel](https://discord.gg/G7Qnnhy).
-- To dive deeper and get more hands-on experience, check out our official video [courses](https://courses.nestjs.com/).
-- Deploy your application to AWS with the help of [NestJS Mau](https://mau.nestjs.com) in just a few clicks.
-- Visualize your application graph and interact with the NestJS application in real-time using [NestJS Devtools](https://devtools.nestjs.com).
-- Need help with your project (part-time to full-time)? Check out our official [enterprise support](https://enterprise.nestjs.com).
-- To stay in the loop and get updates, follow us on [X](https://x.com/nestframework) and [LinkedIn](https://linkedin.com/company/nestjs).
-- Looking for a job, or have a job to offer? Check out our official [Jobs board](https://jobs.nestjs.com).
-
-## Support
-
-Nest is an MIT-licensed open source project. It can grow thanks to the sponsors and support by the amazing backers. If you'd like to join them, please [read more here](https://docs.nestjs.com/support).
-
-## Stay in touch
-
-- Author - [Kamil Myśliwiec](https://twitter.com/kammysliwiec)
-- Website - [https://nestjs.com](https://nestjs.com/)
-- Twitter - [@nestframework](https://twitter.com/nestframework)
-
-## License
-
-Nest is [MIT licensed](https://github.com/nestjs/nest/blob/master/LICENSE).
+- [Architecture](../../docs/architecture.md): what happens when you open the Terminal, step by step
+- [infrastructure/README.md](../../infrastructure/README.md): the settings for a real machine, and HTTPS
+- [corpus/](../../corpus/index.md): why things are the way they are

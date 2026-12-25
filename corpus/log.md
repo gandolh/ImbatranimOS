@@ -7956,20 +7956,24 @@ With `TRUST_PROXY` on, an address that gave the right password, at a sign-in or 
 wrong passwords for itself (1.758.0). All other addresses share one. The last 100 such addresses are kept in memory. An
 IPv6 address counts by its first 64 bits, and an IPv4 address written as IPv6 as the IPv4 address. Without `TRUST_PROXY`
 each address has a count, as before. The free tries, the growing wait and the number of tries that wait or run at once
-are the same. Ready for deploy.
+are the same.
 
 ## [2026-12-25] done | A sign-in opens its session in one statement
 
 One statement asks for the hash that the password was checked against and opens the session (1.759.0). So a session
-belongs to the password that is stored when it opens, after a change and after a restore. The tables stay as they are.
-Ready for deploy.
+belongs to the password that is stored when it opens. The tables stay as they are.
 
 ## [2026-12-25] done | The file sender has one guard for a browser that left
 
 `sendStream` closes the file in the `catch` around `pipeline`, for every reason `pipeline` has to throw (1.760.0). The
-look at the answer before it is gone. Nothing a person sees changes. Ready for deploy.
+look at the answer before it is gone. Nothing a person sees changes.
 
 ## [2026-12-25] docs | The docs name the desktop's own host
 
 The README says that the owner's machine runs on a host of its own (1.761.0). The hosting guide advises the same to
 whoever hosts it, and the compose file's comment says that only a proxy on the same machine reaches the port.
+
+## [2026-12-25] docs | What the docs say about the host and the proxy, once more
+
+The guard's comment and the architecture diagram name the desktop's own host too (1.762.0), and the README says when
+Caddy's `{client_ip}` is the visitor's address.

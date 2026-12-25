@@ -22,9 +22,8 @@ const MUTATING_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
  * requests is the backstop. It runs before `@Public()` is consulted on
  * purpose: the setup and sign-in routes are public and they mutate.
  *
- * It does not stop a script on another app of the same origin (the estate
- * shares `gandolh.ro`). That is an accepted risk, recorded in
- * `decisions-estate-era.md` (2026-10-06).
+ * It does not stop a script on another app of the same origin, so the desktop
+ * gets a host of its own (`infrastructure/README.md`).
  */
 @Injectable()
 export class SessionGuard implements CanActivate {

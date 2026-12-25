@@ -104,7 +104,7 @@
       "id": "c-n",
       "from": "caddy",
       "to": "nest",
-      "label": "/imbatranim-os",
+      "label": "its own host",
       "variant": "emphasis"
     },
     {

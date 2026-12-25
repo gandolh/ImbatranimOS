@@ -154,7 +154,7 @@ exist.
 
 | Env var       | Default | Effect |
 |---------------|---------|--------|
-| `TRUST_PROXY` | `false` | `true` takes a client's address from the last entry of `X-Forwarded-For`, which is the one the proxy wrote. Set it where every request comes through one proxy that writes this header, as Caddy does by default. If another proxy stands in front of Caddy, let Caddy write the client's address: `header_up X-Forwarded-For {client_ip}`. With it off, every client shares the proxy's address and therefore the sign-in backoff. |
+| `TRUST_PROXY` | `false` | `true` takes a client's address from the last entry of `X-Forwarded-For`, which is the one the proxy wrote. Set it where every request comes through one proxy that writes this header, as Caddy does by default. If another proxy stands in front of Caddy, let Caddy write the client's address: `header_up X-Forwarded-For {client_ip}`, with that proxy in Caddy's `trusted_proxies`. Without it `{client_ip}` is the other proxy's address. With it off, every client shares the proxy's address and therefore the sign-in backoff. |
 | `SETUP_TOKEN` | unset   | When set, claiming an unclaimed machine also needs this token. |
 
 ## Identity (what ships)

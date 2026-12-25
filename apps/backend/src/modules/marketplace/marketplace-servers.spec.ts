@@ -207,8 +207,42 @@ createServer((req, res) => res.end('${name}')).listen(Number(process.env.APP_POR
 
   it("lets a lease lapse when it is not renewed", async () => {
     await servers.acquire("game", spec(httpServer));
-    servers.sweep(Date.now() + 10 * 60_000);
+    servers.sweep(performance.now() + 10 * 60_000);
     expect(servers.status("game")).toEqual({ state: "stopped" });
+  });
+
+  describe("when the wall clock is set three minutes forward between any two looks at it", () => {
+    beforeEach(() => {
+      let wall = Date.now();
+      jest.spyOn(Date, "now").mockImplementation(() => (wall += 3 * 60_000));
+    });
+    afterEach(() => jest.restoreAllMocks());
+
+    it("waits for a server's health, and leaves the server of an open window running", async () => {
+      await servers.acquire("game", spec(httpServer));
+      servers.sweep();
+      expect(servers.status("game").state).toBe("up");
+    });
+
+    it("lets a server that is told to stop finish its work", async () => {
+      const saving = `import { writeFileSync } from 'fs';
+import { createServer } from 'http';
+process.on('SIGTERM', () => setTimeout(() => { writeFileSync('saved', ''); process.exit(0); }, 300));
+createServer((req, res) => res.end('ok')).listen(Number(process.env.APP_PORT), process.env.HOST);`;
+      await servers.acquire("game", spec(saving));
+      await servers.stop("game");
+      expect(readdirSync(dir)).toContain("saved");
+    });
+
+    it("gives up on a server that crashed five times in two minutes", async () => {
+      const wait = setTimeout;
+      jest
+        .spyOn(global, "setTimeout")
+        .mockImplementation(((run: () => void, ms: number) => wait(run, Math.min(ms, 5))) as typeof setTimeout);
+      await expect(servers.acquire("game", spec("process.exit(1)"))).rejects.toThrow(/exited with 1/);
+      await until("the service to give up", () => servers.status("game").state === "crashed", 15_000);
+      expect(servers.status("game")).toMatchObject({ reason: expect.stringMatching(/^It crashed 5 times/) as string });
+    }, 20_000);
   });
 
   it("keeps a server with an open socket even without a lease", async () => {

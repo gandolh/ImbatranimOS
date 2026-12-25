@@ -57,3 +57,21 @@ All settled. None is open.
 - The other tests of both files pass unchanged, and `apps/backend/test/marketplace.e2e-spec.ts` too.
 - A search for `Date.now` in the two files that are not tests finds nothing.
 - `npm run check` exits 0.
+
+## Outcome (2026-12-26)
+
+Built as written, 1.794.0. `performance.now()` in both files; no limit has another number. Ready for deploy (`server`).
+
+- **The tab** keeps its count of the decoder's failures when the wall clock moves.
+- **An app's server:** the lease, the sweep, the wait for its health, the crashes of the last two minutes and the grace
+  before a kill all go by one clock.
+- **Tests first.** In the tab: two failures, the wall clock a minute forward, a third failure, and VP8 is given up. In the
+  backend the wall clock jumps three minutes between any two looks at it: a server comes up and a sweep leaves it running;
+  one that is told to stop gets its 300 ms to save; one that crashes five times is given up. All four failed on the old
+  code, and so did "lets a lease lapse when it is not renewed" once it handed `sweep` a time of the new clock.
+- **Each of the five uses** was then put back on the wall clock alone, and each time one of these tests failed.
+- The other tests of both files pass unchanged, and so does `marketplace.e2e-spec.ts` (10). A search for `Date.now` in the
+  two files finds nothing.
+
+The full `npm run check` runs once for briefs 263, 261, 262, 255 and 256 together; its result is in the outcome of [brief
+256](../todo/256-the-docs-path-check-sees-three-more-shapes.md).

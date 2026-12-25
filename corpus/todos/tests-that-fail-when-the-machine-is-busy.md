@@ -7,7 +7,7 @@ tags: [tests, backend]
 
 # Some tests fail when the machine is busy
 
-Promoted on 2026-12-24 to [brief 261](../briefs/todo/261-a-clock-that-steps-changes-no-wait.md) and [brief
+Promoted on 2026-12-24 to [brief 261](../briefs/done/261-a-clock-that-steps-changes-no-wait.md) and [brief
 262](../briefs/todo/262-tests-wait-for-the-thing-on-a-busy-machine.md).
 
 Promoted to [brief 187](../briefs/done/187-tests-that-hold-on-a-busy-machine.md) on 2026-12-22, which repaired the tests
@@ -69,7 +69,7 @@ backend suite straight after:
 
 - `apps/backend/src/modules/marketplace/marketplace-servers.spec.ts`, "lets a lease lapse when it is not renewed": "The
   server did not answer /health within 30 s", though the whole file is done in seconds. The first of the two things below
-  explains it: a step of the clock ended the wait. Not proved. [Brief 261](../briefs/todo/261-a-clock-that-steps-changes-no-wait.md)
+  explains it: a step of the clock ended the wait. Not proved. [Brief 261](../briefs/done/261-a-clock-that-steps-changes-no-wait.md)
   mends that wait.
 
 Two things beside them, not tests:

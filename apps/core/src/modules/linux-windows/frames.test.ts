@@ -333,6 +333,18 @@ describe("VP8 video regions", () => {
       expect(fallBack).toHaveBeenCalledTimes(1);
     });
 
+    it("gives VP8 up at the third failure when the wall clock was set a minute forward before it", async () => {
+      vi.useFakeTimers();
+      FakeDecoder.mode = "errors";
+      const fallBack = vi.fn();
+      const videos = new VideoStreams(vi.fn(), fallBack);
+      await videos.decode(1, vp8(true));
+      await videos.decode(1, vp8(true));
+      vi.setSystemTime(Date.now() + 60_000);
+      await videos.decode(1, vp8(true));
+      expect(fallBack).toHaveBeenCalledTimes(1);
+    });
+
     it("keeps VP8 through failures spread out, as a browser taking decoders back makes", async () => {
       vi.useFakeTimers();
       FakeDecoder.mode = "errors";

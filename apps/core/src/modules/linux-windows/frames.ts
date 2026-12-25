@@ -248,7 +248,7 @@ export class VideoStreams {
     const s = this.streams.get(toplevel);
     if (s) this.close(toplevel, s);
     if (this.gaveUp) return;
-    const now = Date.now();
+    const now = performance.now();
     this.failures = [...this.failures.filter((t) => now - t < GIVE_UP_WITHIN_MS), now];
     if (this.failures.length < GIVE_UP_FAILURES) {
       this.ask(toplevel);

@@ -7848,7 +7848,7 @@ code before it became a brief. Nothing was built.
 - [Brief 260](briefs/done/260-the-icon-sets-sizes-are-checked-when-the-pin-moves.md), The download sizes of the icon
   sets are checked when the pin moves: a test asks for the icon sets' download sizes to be read again whenever the
   image's nixpkgs pin moves.
-- [Brief 261](briefs/todo/261-a-clock-that-steps-changes-no-wait.md), A clock that steps changes no wait and no count:
+- [Brief 261](briefs/done/261-a-clock-that-steps-changes-no-wait.md), A clock that steps changes no wait and no count:
   the tab's count of decoder failures and the app servers' waits run on a clock that never steps.
 - [Brief 262](briefs/todo/262-tests-wait-for-the-thing-on-a-busy-machine.md), The tests that measured the machine wait
   for the thing itself: eight more test files wait for what they check, or have a limit that fits their work.
@@ -8162,3 +8162,9 @@ are in the two outcomes.
 
 An app server's port is written into its entry before it is tried (1.793.0), in `takePort` of `marketplace-servers.service.ts`,
 so two searches that run side by side never try the same one. Ready for deploy.
+
+## [2026-12-26] done | A clock that steps changes no wait and no count
+
+The failures of the tab's video decoder (`frames.ts`) and the five lengths an app server is measured by
+(`marketplace-servers.service.ts`) go by `performance.now()` (1.794.0). A correction of the machine's clock no longer
+ends a lease or drops a failure. Ready for deploy.

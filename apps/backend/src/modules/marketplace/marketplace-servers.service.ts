@@ -41,7 +41,7 @@ interface Running {
   state: "starting" | "up" | "crashed";
   reason?: string;
   ready: Promise<void>;
-  /** Lease id → expiry. One per open window of any of the descriptor's apps. */
+  /** Lease id → expiry, by `performance.now()`. One per open window of any of the descriptor's apps. */
   leases: Map<string, number>;
   /** Proxied WebSockets open now. */
   sockets: number;
@@ -124,7 +124,7 @@ export class MarketplaceServers implements OnModuleInit, OnModuleDestroy {
       r = this.start(id, spec());
     }
     const id_ = lease && r.leases.has(lease) ? lease : randomUUID();
-    r.leases.set(id_, Date.now() + LEASE_MS);
+    r.leases.set(id_, performance.now() + LEASE_MS);
     try {
       await r.ready;
     } catch (err) {
@@ -157,7 +157,7 @@ export class MarketplaceServers implements OnModuleInit, OnModuleDestroy {
   }
 
   /** Stop every server nothing wants any more. */
-  sweep(now = Date.now()): void {
+  sweep(now = performance.now()): void {
     for (const r of [...this.running.values()]) {
       for (const [lease, expiry] of r.leases) {
         if (expiry <= now) r.leases.delete(lease);
@@ -253,8 +253,8 @@ export class MarketplaceServers implements OnModuleInit, OnModuleDestroy {
     });
 
     r.ready = (async () => {
-      const deadline = Date.now() + HEALTH_TIMEOUT_MS;
-      while (Date.now() < deadline) {
+      const deadline = performance.now() + HEALTH_TIMEOUT_MS;
+      while (performance.now() < deadline) {
         if (exited || r.stopping) break;
         if (await answers(r.port, r.spec.health)) {
           r.state = "up";
@@ -273,7 +273,7 @@ export class MarketplaceServers implements OnModuleInit, OnModuleDestroy {
     void exit.then((why) => {
       void killGroup(child);
       if (r.stopping || this.running.get(r.id) !== r) return;
-      const now = Date.now();
+      const now = performance.now();
       r.crashes = [...r.crashes.filter((t) => now - t < CRASH_WINDOW_MS), now];
       this.logger.warn(`${r.id}'s server ${why}`);
       if (r.crashes.length >= MAX_CRASHES) {
@@ -339,8 +339,8 @@ async function killGroup(child: ChildProcess | null): Promise<void> {
     }
   };
   if (!signal("SIGTERM")) return;
-  const deadline = Date.now() + STOP_GRACE_MS;
-  while (Date.now() < deadline) {
+  const deadline = performance.now() + STOP_GRACE_MS;
+  while (performance.now() < deadline) {
     await new Promise((res) => setTimeout(res, 100));
     if (!signal(0)) return;
   }

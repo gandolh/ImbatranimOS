@@ -179,28 +179,58 @@ function toolkitFiles(
 export function writeIconTheme(configDir: string, names: ToolkitIconThemes): string[] {
   const failed: string[] = [];
   for (const { file, group, key, value } of toolkitFiles(configDir, names)) {
-    let beside: string | undefined;
     try {
-      let target = file;
-      let before = "";
-      let mode: number | undefined;
-      if (existsSync(file)) {
-        target = realpathSync(file);
-        before = readFileSync(target, "latin1");
-        mode = statSync(target).mode & 0o777;
-      } else {
-        mkdirSync(dirname(file), { recursive: true });
-      }
-      const after = withKey(before, group, key, value);
-      if (after === before) continue;
-      beside = `${target}.${process.pid}.tmp`;
-      writeFileSync(beside, after, "latin1");
-      if (mode !== undefined) chmodSync(beside, mode);
-      renameSync(beside, target);
+      setKeyInFile(file, group, key, value);
     } catch (e) {
-      if (beside) rmSync(beside, { force: true });
       failed.push(`${file}: ${(e as Error).message}`);
     }
   }
   return failed;
+}
+
+/** How often a file that keeps changing under us is started over before we give up. */
+const ROUNDS = 3;
+
+/** A file as one look finds it: where it really is, its text and its permissions. A missing file has none. */
+interface Look {
+  target: string;
+  text: string;
+  mode?: number;
+}
+
+function lookAt(file: string): Look {
+  if (!existsSync(file)) return { target: file, text: "" };
+  const target = realpathSync(file);
+  const mode = statSync(target).mode & 0o777;
+  // the text last, so nothing but the rename follows the second read
+  return { target, mode, text: readFileSync(target, "latin1") };
+}
+
+const sameLook = (a: Look, b: Look) => a.target === b.target && a.text === b.text && a.mode === b.mode;
+
+/**
+ * Set one key of one file. An app that saves a setting replaces the whole
+ * file, as we do, so the file is looked at again just before the rename: when
+ * it isn't the one that was read, the copy is thrown away and the work starts
+ * over from the new text. GLib takes no lock, so ours would hold nobody back.
+ */
+function setKeyInFile(file: string, group: string, key: string, value: string): void {
+  for (let round = 0; round < ROUNDS; round++) {
+    const seen = lookAt(file);
+    const after = withKey(seen.text, group, key, value);
+    if (after === seen.text) return;
+    if (seen.mode === undefined) mkdirSync(dirname(file), { recursive: true });
+    const beside = `${seen.target}.${process.pid}.tmp`;
+    try {
+      writeFileSync(beside, after, "latin1");
+      if (seen.mode !== undefined) chmodSync(beside, seen.mode);
+      if (sameLook(seen, lookAt(file))) {
+        renameSync(beside, seen.target);
+        return;
+      }
+    } finally {
+      rmSync(beside, { force: true });
+    }
+  }
+  throw new Error(`it changed ${ROUNDS} times while its icon theme was written`);
 }

@@ -26,7 +26,6 @@ blocks them.
   refused with a message a developer sees.
 - The switch rows in Start's search ("Screen reader support in the Terminal", and the older notify switch) have an
   empty icon tile.
-- `corpus/wiki/ui-conventions.md` still shows `useUnsavedGuard(windowId, dirty, name)` and an old path.
 - `packages/ui/src/hooks/systemHooks.tsx` holds two NUL bytes (the separator in two `join()` calls), so git counts the
   file as binary: `git grep` and `git diff` hide its lines. Writing the separator as an escape in the source
   (`"\0"`) keeps the behaviour and gives the diff back.

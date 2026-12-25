@@ -15,6 +15,8 @@ import { tmpdir } from "os";
 import { dirname, join } from "path";
 import { configHome, iconThemeName, toolkitEnv, toolkitIconThemes, withKey, writeIconTheme } from "./toolkit-icons";
 
+const fs = jest.requireActual<typeof import("node:fs")>("node:fs");
+
 const blob = (state: Record<string, unknown>) => JSON.stringify({ state, version: 3 });
 
 describe("iconThemeName", () => {
@@ -182,6 +184,7 @@ describe("writeIconTheme", () => {
     gtk4 = join(config, "gtk-4.0", "settings.ini");
   });
   afterEach(() => {
+    jest.restoreAllMocks();
     rmSync(dirname(config), { recursive: true, force: true });
   });
 
@@ -272,5 +275,92 @@ describe("writeIconTheme", () => {
     expect(read(keyfile)).toBe("[org/gnome/desktop/interface]\nicon-theme='Fluent-dark'\n");
     expect(read(gtk4)).toBe("[Settings]\ngtk-icon-theme-name=Fluent-dark\n");
     expect(readdirSync(dirname(gtk3))).toEqual(["settings.ini"]);
+  });
+
+  /** An app that replaces `file` as GLib does, with the next of `texts` each time our copy beside it has been written. */
+  const savedMeanwhile = (file: string, texts: string[]) => {
+    const write = fs.writeFileSync;
+    jest.spyOn(fs, "writeFileSync").mockImplementation((path, data, options) => {
+      write(path, data, options);
+      const text = dirname(String(path)) === dirname(file) ? texts.shift() : undefined;
+      if (text === undefined) return;
+      write(join(config, "theirs"), text, { mode: 0o600 });
+      fs.renameSync(join(config, "theirs"), file);
+    });
+  };
+
+  it("keeps what an app saves while the name is written", () => {
+    put(keyfile, "[org/gnome/desktop/interface]\nicon-theme='Adwaita'\n");
+    chmodSync(keyfile, 0o600);
+    savedMeanwhile(keyfile, [
+      "[org/gnome/desktop/interface]\nicon-theme='Adwaita'\n\n[org/gtk/settings/file-chooser]\nshow-hidden=true\n",
+    ]);
+    expect(writeIconTheme(config, both("Fluent-dark"))).toEqual([]);
+    expect(read(keyfile)).toBe(
+      "[org/gnome/desktop/interface]\nicon-theme='Fluent-dark'\n\n[org/gtk/settings/file-chooser]\nshow-hidden=true\n",
+    );
+    expect(statSync(keyfile).mode & 0o777).toBe(0o600);
+    expect(readdirSync(dirname(keyfile))).toEqual(["keyfile"]);
+  });
+
+  it("keeps a file an app makes while ours is written, an empty one too", () => {
+    savedMeanwhile(keyfile, ["[org/gtk/settings/file-chooser]\nshow-hidden=true\n"]);
+    expect(writeIconTheme(config, both("Fluent-dark"))).toEqual([]);
+    expect(read(keyfile)).toBe(
+      "[org/gtk/settings/file-chooser]\nshow-hidden=true\n\n[org/gnome/desktop/interface]\nicon-theme='Fluent-dark'\n",
+    );
+    jest.restoreAllMocks();
+    rmSync(gtk4);
+    savedMeanwhile(gtk4, [""]);
+    expect(writeIconTheme(config, both("Fluent-dark"))).toEqual([]);
+    expect(statSync(gtk4).mode & 0o777).toBe(0o600);
+  });
+
+  it("gives up on a file that changes three times, keeps the app's text and still writes the others", () => {
+    put(keyfile, "[org/gtk/settings/file-chooser]\nwidth=0\n");
+    const theirs = [1, 2, 3, 4].map((width) => `[org/gtk/settings/file-chooser]\nwidth=${width}\n`);
+    savedMeanwhile(keyfile, theirs);
+    const failed = writeIconTheme(config, both("Fluent-dark"));
+    expect(failed).toHaveLength(1);
+    expect(failed[0]).toContain(keyfile);
+    expect(read(keyfile)).toBe("[org/gtk/settings/file-chooser]\nwidth=3\n");
+    expect(readdirSync(dirname(keyfile))).toEqual(["keyfile"]);
+    expect(read(gtk3)).toBe("[Settings]\ngtk-icon-theme-name=Fluent-dark\n");
+    expect(read(gtk4)).toBe("[Settings]\ngtk-icon-theme-name=Fluent-dark\n");
+  });
+
+  it("reads a file that stays as it was once more, and writes and renames once", () => {
+    for (const file of [keyfile, gtk3, gtk4]) put(file, "# by hand\n");
+    const read = jest.spyOn(fs, "readFileSync");
+    const write = jest.spyOn(fs, "writeFileSync");
+    const rename = jest.spyOn(fs, "renameSync");
+    expect(writeIconTheme(config, both("Fluent-dark"))).toEqual([]);
+    expect(read.mock.calls.filter(([file]) => file === keyfile)).toHaveLength(2);
+    expect(write).toHaveBeenCalledTimes(3);
+    expect(rename).toHaveBeenCalledTimes(3);
+  });
+
+  it("changes only the one key in ten changes of the look, byte for byte", () => {
+    const parts = {
+      [keyfile]: [
+        "# é kept\r\n[a/b]\nx = 'y' \n\n[org/gnome/desktop/interface]\nfont-name='Inter 11'\n",
+        "\ncursor-size=24",
+      ],
+      [gtk3]: ["[Settings]\r\ngtk-font-name=Inter 11\r\n", "\n\n\n# end\t\n[Other]\ngtk-icon-theme-name=mine\n"],
+      [gtk4]: ["; first\n[Settings]\n", "\n  gtk-cursor-theme-size = 24  \n\xff\xfe"],
+    };
+    const entry = (file: string, name: string) =>
+      file === keyfile ? `icon-theme='${name}'` : `gtk-icon-theme-name=${name}`;
+    for (const [file, [head, tail]] of Object.entries(parts)) {
+      mkdirSync(dirname(file), { recursive: true });
+      writeFileSync(file, `${head}${entry(file, "Papirus")}${tail}`, "latin1");
+    }
+    for (let i = 1; i <= 10; i++) {
+      expect(writeIconTheme(config, both(`Set-${i}`))).toEqual([]);
+      for (const [file, [head, tail]] of Object.entries(parts)) {
+        expect(readFileSync(file, "latin1")).toBe(`${head}${entry(file, `Set-${i}`)}${tail}`);
+        expect(readdirSync(dirname(file))).toHaveLength(1);
+      }
+    }
   });
 });

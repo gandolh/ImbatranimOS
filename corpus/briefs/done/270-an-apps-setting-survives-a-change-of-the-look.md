@@ -55,3 +55,29 @@ All settled. None is open.
   of the look, and nothing is left beside the files.
 - In the dev container a GTK 3 app that is open still follows a change of the icon set at once.
 - `npm run check` exits 0.
+
+## Outcome (2026-12-26)
+
+Built as written, 1.798.0. A deploy brings it to the server.
+
+- **Forced first.** In the spec another writer replaces the file, as GLib does, right after our copy beside it is written.
+  On the old code that writer's `show-hidden=true` is gone, and so is a file it makes where there was none.
+- **`setKeyInFile`** holds one file's work: read, write the copy, look again, rename. The look compares the text, the place a
+  link points at and the permissions, so an empty file that an app has just made counts as changed too. After three rounds it
+  gives up, and `writeIconTheme` answers that file with the reason, as for any other failure.
+- **Tests.** Five new ones; the 22 that were there pass unchanged. Four failed on the old code: a save while the name is
+  written, a file made in between, a file that changes every time, and one more read. The fifth, ten changes of the look byte
+  for byte, holds what was true before. Each rule was broken once: no look at the text, no look at a file that is there now,
+  four rounds, and a copy that stays. Each break failed at least one test.
+- **What is left, measured.** A second process saved about 2,600 times a second while the look changed without a pause. Of the
+  changes, 24 in 100 lost a save on the old code and 20 in 100 on the new one. The gap can't be closed without a lock that
+  GLib would honour. For one save of one app it is about 65 microseconds now, and was about 125: the copy is written before
+  the second look.
+- **In the dev container,** on a home of its own with invented settings: an open Mousepad (GTK 3) changed its close button
+  when the set changed, and looks as before after eleven changes. Every line but the one key has the same checksum, the
+  permissions are the same, and nothing is beside the files.
+- With it, what brief 255 left: the conventions page named the removed Markdown editor on five lines and spoke of office
+  editors that live in another repo, and a todo still listed a fault that 255 had repaired.
+
+The full `npm run check` runs once for briefs 270, 269, 266 and 271 together; its result is in the outcome of [brief
+271](271-an-open-gtk-4-app-follows-a-new-icon-set.md).

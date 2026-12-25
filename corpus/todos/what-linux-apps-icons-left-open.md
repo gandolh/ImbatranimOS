@@ -7,7 +7,7 @@ tags: [icons, linux-apps, gtk, qt]
 
 # What Linux apps' icons left open
 
-Promoted on 2026-12-24 to [brief 270](../briefs/todo/270-an-apps-setting-survives-a-change-of-the-look.md), [brief
+Promoted on 2026-12-24 to [brief 270](../briefs/done/270-an-apps-setting-survives-a-change-of-the-look.md) (built 2026-12-26), [brief
 271](../briefs/todo/271-an-open-gtk-4-app-follows-a-new-icon-set.md) and [brief
 283](../briefs/done/283-qt-apps-take-the-desktops-icons.md) (closed: the owner said no). What is still open is marked
 below.
@@ -24,9 +24,6 @@ GTK 3 and GTK 4 apps. The calls are in
   dark ground. GTK 3 has one name for all its apps.
 - **A running GTK 4 app** takes a new theme at its next start. GTK 4 would follow at once through the Settings portal,
   which it asks only when the portal's service file is installed.
-- **Two writers of the keyfile.** GLib rewrites the whole file when an app saves a setting, and the backend rewrites
-  it when the look changes. Each reads, then renames. A setting saved in the instant between the backend's read and
-  its rename would be lost. Nobody changes the look and an app's setting in the same millisecond, so nothing guards it.
 - **A plain GTK 4 app** (no libadwaita) was not tried. Whether its windows go dark with the desktop decides whether the
   dark variant is right for it.
 - **Section 7 of [the research](../wiki/research-linux-icon-themes.md)** says Qt needs `XDG_CURRENT_DESKTOP=KDE` and

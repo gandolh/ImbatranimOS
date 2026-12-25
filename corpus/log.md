@@ -7870,7 +7870,7 @@ code before it became a brief. Nothing was built.
 - [Brief 269](briefs/todo/269-an-icon-is-asked-for-again-after-a-lost-connection.md), An icon is asked for again after
   a lost connection: an icon of a theme that failed because the connection was lost is asked for again, and a missing
   one still isn't.
-- [Brief 270](briefs/todo/270-an-apps-setting-survives-a-change-of-the-look.md), A Linux app's setting survives a
+- [Brief 270](briefs/done/270-an-apps-setting-survives-a-change-of-the-look.md), A Linux app's setting survives a
   change of the desktop's look: the desktop looks again before it replaces the file that linux apps keep their
   settings in, so a setting saved meanwhile stays.
 - [Brief 271](briefs/todo/271-an-open-gtk-4-app-follows-a-new-icon-set.md), An open GTK 4 app follows a new icon set
@@ -8186,3 +8186,9 @@ before.
 
 `namesFolder` finds a folder of the building machine in a file address, at the end of a sentence and after a line break that
 JSON escapes (1.797.0), with the function and the cases of the docs-site skill. The docs README says what a hit means.
+
+## [2026-12-26] done | A Linux app's setting survives a change of the desktop's look
+
+The files that name the icon set are read again just before the rename (1.798.0). When an app saved one meanwhile, our copy
+is thrown away and the name goes into the new text, three rounds at most. [ui-conventions](wiki/ui-conventions.md) no longer
+points at the removed Markdown editor. Ready for deploy.

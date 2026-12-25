@@ -31,8 +31,8 @@ A real Linux desktop in the browser: a React desktop (`apps/core`), a UI kit (`p
 - `check:conventions` needs a git repository: a scratch copy of the tree gets `git init` and one commit first.
 - The image's `tar` is busybox and reads each name it is given as a pattern; never pass it names from an archive as they
   are. `fs.rm` with `recursive` and `force` stops at a read-only folder that holds a file, unless it runs as root.
-- Every git spec has a stand-in for `execa`, so what `execa` itself does (it drops the last line break and decodes as
-  UTF-8) shows only in a run.
+- Most git specs have a stand-in for `execa`, which hides what `execa` itself does: it drops the last line break and
+  decodes as UTF-8. `git.old-text.real.spec.ts` shows how a spec loads the real one.
 - To compare two docs builds, leave `reference/backend/` out: Compodoc changes file names and the order of graphs.
 - A test's `.click()` runs promises after the whole click, a real click between its listeners: walk anything that acts
   on a dialog's answer.

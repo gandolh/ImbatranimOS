@@ -16,6 +16,7 @@ describe("a restore's undo file", () => {
   let machine: Awaited<ReturnType<typeof startMachine>>;
   let program: ChildProcess | undefined;
   const prevRoot = process.env.FILES_ROOT;
+  const prevPath = process.env.PATH;
   const at = (...parts: string[]) => join(homeOf(place), ...parts);
   const read = (...parts: string[]) => fs.readFile(at(...parts), "utf8");
   const write = async (rel: string, content: string): Promise<void> => {
@@ -45,6 +46,7 @@ describe("a restore's undo file", () => {
     machine.db.onModuleDestroy();
     if (prevRoot === undefined) delete process.env.FILES_ROOT;
     else process.env.FILES_ROOT = prevRoot;
+    process.env.PATH = prevPath;
     await fs.rm(place.root, { recursive: true, force: true });
   });
 
@@ -87,6 +89,55 @@ describe("a restore's undo file", () => {
       return `${relative(homeOf(place), path)} ${mode.toString(8)} ${bytes.length} ${sum}`;
     });
     return (await Promise.all(lines)).filter((line) => !line.startsWith(".imbatranim/logs/system.log")).sort();
+  };
+
+  /** From here on the program `sync` is this script, in the folder of the test. */
+  const syncIs = async (script: string): Promise<void> => {
+    const bin = join(place.root, "bin");
+    await fs.mkdir(bin);
+    await fs.writeFile(join(bin, "sync"), `#!/bin/sh\n${script}\n`, { mode: 0o755 });
+    process.env.PATH = `${bin}:${prevPath}`;
+  };
+
+  /**
+   * What the restore moves and what it has written out, one line each, in one order for the program
+   * `sync` and for this process. The moves between two others are one line.
+   */
+  const watchDisk = async (): Promise<() => Promise<string[]>> => {
+    const log = join(place.root, "order.txt");
+    const undoFile = `rollback/${UNDO_FILE}`;
+    const short = (path: string) =>
+      relative(place.root, path).replace(/^home\/\.imbatranim-(restore|rollback)-[0-9a-f-]{36}/, "$1");
+    const note = (line: string) => nodeFs.appendFileSync(log, `${line}\n`);
+    const moved = (to: unknown) => {
+      const place = short(String(to));
+      note([undoFile, short(databaseAt())].includes(place) ? `rename to ${place}` : "moves");
+    };
+    const databaseAt = () => join(place.root, place.db);
+    const { renameSync, rmSync, fsyncSync } = nodeFs;
+    const { rename } = promises;
+    jest.spyOn(nodeFs, "renameSync").mockImplementation((from, to) => {
+      renameSync(from, to);
+      moved(to);
+    });
+    jest.spyOn(promises, "rename").mockImplementation(async (from, to) => {
+      await rename(from, to);
+      moved(to);
+    });
+    jest.spyOn(nodeFs, "rmSync").mockImplementation((path, options) => {
+      rmSync(path, options);
+      if (short(String(path)) === undoFile) note(`rm ${undoFile}`);
+    });
+    jest.spyOn(nodeFs, "fsyncSync").mockImplementation((fd) => {
+      fsyncSync(fd);
+      note(`sync ${short(nodeFs.readlinkSync(`/proc/self/fd/${fd}`))}`);
+    });
+    await syncIs(`/bin/sync "$@" && [ -f "$2/Music/song.txt" ] && echo "sync $1 $2" >> "${log}"`);
+    return async () => {
+      const lines = (await fs.readFile(log, "utf8")).trimEnd().split("\n");
+      const named = lines.map((line) => (line.startsWith("sync -f ") ? `sync -f ${short(line.slice(8))}` : line));
+      return named.filter((line, i) => line !== "moves" || named[i - 1] !== "moves");
+    };
   };
 
   /** The restore fails once the backup's database is in, as its last part does. */
@@ -350,6 +401,66 @@ describe("a restore's undo file", () => {
     expect((await fs.readdir(join(place.root, "data"))).filter((name) => !name.includes("db.sqlite"))).toEqual([]);
     await restart();
     expect(todos()).toHaveLength(3);
+  });
+
+  it.each([
+    ["data/db.sqlite", "data"],
+    ["home/.imbatranim/db.sqlite", "home/.imbatranim"],
+  ])("goes when the files, then their folders, are on the disk, with the database at %s", async (db, folder) => {
+    place.db = db;
+    await fs.mkdir(dirname(join(place.root, db)), { recursive: true });
+    const restore = await withBackup();
+    const order = await watchDisk();
+
+    await restore();
+
+    const lines = await order();
+    expect(lines.slice(0, lines.indexOf(`rm rollback/${UNDO_FILE}`) + 2)).toEqual([
+      "sync -f restore",
+      `rename to rollback/${UNDO_FILE}`,
+      "sync rollback",
+      "sync home",
+      "moves",
+      `rename to ${db}`,
+      `sync ${folder}`,
+      "sync home",
+      `rm rollback/${UNDO_FILE}`,
+      "sync rollback",
+    ]);
+    expect(await read("Music/song.txt")).toBe("la la");
+    expect(todos()).toEqual(["in the backup"]);
+  });
+
+  it("isn't written, and nothing moves, when the backup's files can't be written out", async () => {
+    const restore = await withBackup();
+    const before = await homeNow();
+    const order = await watchDisk();
+    await fs.writeFile(join(place.root, "bin/sync"), "#!/bin/sh\necho 'sync: I/O error' >&2; exit 1\n");
+
+    await expect(restore()).rejects.toThrow("I/O error");
+
+    await expect(order()).rejects.toThrow("ENOENT");
+    expect(await homeNow()).toEqual(before);
+    expect(todos()).toEqual(["in the backup", "since the backup"]);
+  });
+
+  it("brings the old database back when the new one's folder can't be written out", async () => {
+    place.db = "data/db.sqlite";
+    await fs.mkdir(join(place.root, "data"));
+    const restore = await withBackup();
+    const real = nodeFs.fsyncSync;
+    let refusals = 0;
+    jest.spyOn(nodeFs, "fsyncSync").mockImplementation((fd) => {
+      if (nodeFs.readlinkSync(`/proc/self/fd/${fd}`) === join(place.root, "data") && refusals++ === 0) throw refused();
+      real(fd);
+    });
+
+    await expect(restore()).rejects.toThrow("EIO");
+
+    expect(refusals).toBeGreaterThan(0);
+    expect(todos()).toEqual(["in the backup", "since the backup"]);
+    expect(await read("Documents/letter.txt")).toBe("edited since");
+    expect(await leftovers()).toEqual([]);
   });
 
   it("a file of the backup at the place of a database right in the home doesn't part it from its log", async () => {

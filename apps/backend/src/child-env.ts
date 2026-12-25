@@ -19,7 +19,7 @@ const SECRET_NAMES = new Set(["SETUP_TOKEN"]);
  * is that a future secret must be added here; the schema marks each one.
  *
  * A copy: `process.env` itself is never touched. Every spawn site uses this:
- * the terminal, git, and tar in backup and archive.
+ * the terminal, git, tar in backup and archive, and sync in backup.
  */
 export function childEnv(env: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv {
   const out: NodeJS.ProcessEnv = {};

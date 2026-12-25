@@ -51,7 +51,8 @@ function isThere(path: string): boolean {
   return lstatSync(path, { throwIfNoEntry: false }) !== undefined;
 }
 
-function syncFolder(path: string): void {
+/** Write out which names the folder has. What lies in its files is not part of that. */
+export function syncFolder(path: string): void {
   const fd = openSync(path, "r");
   try {
     fsyncSync(fd);

@@ -2,10 +2,10 @@ import { Injectable, Optional, OnApplicationBootstrap, OnModuleInit, OnModuleDes
 import { ConfigService } from "@nestjs/config";
 import Database from "better-sqlite3";
 import { existsSync, renameSync, rmSync } from "fs";
-import { resolve } from "path";
+import { dirname, resolve } from "path";
 import type { Env } from "../config/env.schema";
 import { homeRoot } from "../modules/app-data/app-data.paths";
-import { putDatabaseBack, rollbackFolders, undoCutShortRestores } from "../modules/backup/restore-plan";
+import { putDatabaseBack, rollbackFolders, syncFolder, undoCutShortRestores } from "../modules/backup/restore-plan";
 import { LogService } from "../modules/logs/log.service";
 
 const DUPLICATE_COLUMN = /duplicate column name/i;
@@ -157,6 +157,7 @@ export class DbService implements OnModuleInit, OnApplicationBootstrap, OnModule
     if (hadPrevious) renameSync(target, previous);
     try {
       renameSync(sourcePath, target);
+      syncFolder(dirname(target));
       this.open({ mustExist: true });
       if (this.migrationFailure) throw new Error(this.migrationFailure);
     } catch (err) {

@@ -7997,3 +7997,10 @@ format stays as it is. Ready for deploy.
 holds every row, also while another program has it open. When that program is in the middle of a read or a write, SQLite
 waits five seconds for it. Then the restore ends before the database is closed or moved, undoes itself, and the system
 log has the reason. Ready for deploy.
+
+## [2026-12-25] done | A restore writes the files out before it moves them
+
+After `tar` and the checks, the restore runs `sync -f` on the folder it unpacked into (1.766.0), one call for the whole
+file system. The undo file and the first move come after it, and a `sync` that fails ends the restore before anything in
+the home moved. `replaceWith` syncs the database's folder after the rename. Restoring 400 files on ext4 took as long as
+before, about half a second. Extract in File Manager stays as it is. Ready for deploy.

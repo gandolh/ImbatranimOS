@@ -477,7 +477,7 @@ export class BackupService implements OnApplicationBootstrap {
   /**
    * Apply a previously inspected backup.
    *
-   * The sequence is stage → verify → swap, and the swap is per top-level entry so
+   * The sequence is stage → verify → write out → swap, and the swap is per top-level entry so
    * that each individual step is an atomic same-filesystem rename with a recorded
    * inverse. A failure part-way therefore rolls back to the tree the user started
    * with, rather than leaving a home directory that is half one backup and half
@@ -543,6 +543,7 @@ export class BackupService implements OnApplicationBootstrap {
 
       await this.refuseStagedPlaces(stagingAbs, home);
       this.validateSnapshot(join(stagingAbs, DB_SNAPSHOT_MEMBER));
+      await this.writeOut(stagingAbs);
 
       await fs.mkdir(rollbackAbs, { recursive: true });
       const plan = planRestore(home, stagingVirtual, names, this.databaseBeside(home, names));
@@ -608,6 +609,14 @@ export class BackupService implements OnApplicationBootstrap {
         if (!oldTreeNeeded) await this.discard(rollbackAbs);
       }
     }
+  }
+
+  /**
+   * Have what `tar` wrote on the disk before the first move, because the steps after it sync folders alone.
+   * One call for the whole file system: a sync for each file takes minutes in a home of 200,000 files.
+   */
+  private async writeOut(stagingAbs: string): Promise<void> {
+    await execFileAsync("sync", ["-f", stagingAbs], { timeout: RESTORE_TAR_TIMEOUT_MS, env: childEnv() });
   }
 
   /** Where the database lies when none of `names` brings its folder along, else null. */

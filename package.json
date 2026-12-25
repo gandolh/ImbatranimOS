@@ -1,6 +1,6 @@
 {
   "name": "imbatranimos",
-  "version": "1.777.0",
+  "version": "1.778.0",
   "private": true,
   "license": "AGPL-3.0-only",
   "packageManager": "npm@11.21.3",
@@ -20,7 +20,7 @@
     "dev": "node scripts/dev.mjs",
     "dev:local": "turbo dev",
     "lint": "eslint . --concurrency=2",
-    "test": "turbo test test:e2e --concurrency=2",
+    "test": "node --test \"scripts/*.test.mjs\" && turbo test test:e2e --concurrency=2",
     "typecheck": "turbo typecheck --concurrency=2",
     "format": "prettier --write .",
     "format:check": "prettier --check . --cache --cache-location node_modules/.cache/prettier-check/.prettier-cache",

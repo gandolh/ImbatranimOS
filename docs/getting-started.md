@@ -81,7 +81,7 @@ All run from the repo root; `build`, `typecheck`, `test` and `docs` go through T
 | `npm run lint` | ESLint over the repo on two threads, with the house config in the root `eslint.config.mjs` |
 | `npm run typecheck` | Typechecks every package, two at a time |
 | `npm run check:conventions` | knip, dependency-cruiser over the source folders, and the house check on Base UI imports |
-| `npm test` | Every package's unit tests, plus the backend's end-to-end suite, two at a time (`--concurrency=2`): more at once ran a 16-core laptop out of memory beside other work, and failed tests on fixed timeouts that pass alone |
+| `npm test` | The tests of the root scripts, then every package's unit tests and the backend's end-to-end suite, two at a time (`--concurrency=2`): more at once ran a 16-core laptop out of memory beside other work, and failed tests on fixed timeouts that pass alone |
 | `npm run format` | Prettier writes every file it covers (Markdown stays out); `format:check` only checks |
 | `npm run docs` | Builds the documentation site in `apps/docs` (corpus pages plus the generated API reference) |
 | `npm run version:bump -- --stage` | Bumps the minor version; the project runs it before each commit |

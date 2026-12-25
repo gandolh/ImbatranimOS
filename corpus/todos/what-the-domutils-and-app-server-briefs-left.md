@@ -7,7 +7,7 @@ tags: [dependencies, docs, marketplace]
 
 # What the domutils and app-server briefs left
 
-Promoted on 2026-12-24 to [brief 259](../briefs/todo/259-the-script-tests-run-in-the-gate.md) and [brief
+Promoted on 2026-12-24 to [brief 259](../briefs/done/259-the-script-tests-run-in-the-gate.md) and [brief
 263](../briefs/todo/263-two-apps-that-start-together-get-two-ports.md). What is still open is marked below.
 
 Left by [brief 238](../briefs/done/238-the-docs-build-takes-domutils-through-a-layer-of-our-own.md) and

@@ -51,3 +51,20 @@ All settled. None is open.
 - With one expectation in `scripts/icon-themes.test.mjs` made wrong for a moment, `npm run check` exits with an error
   and names it.
 - `npm run check` exits 0.
+
+## Outcome (2026-12-25)
+
+Built as written, 1.778.0. Nothing to deploy.
+
+- **Both files passed as they were,** 10 tests in 0.4 s, before anything was changed. No test and no script needed a
+  repair.
+- **Where things are.** The root's `test` script runs `node --test "scripts/*.test.mjs"` and then turbo. A script test that
+  fails ends the step before turbo starts. A new `scripts/*.test.mjs` is picked up without another change.
+- **What the check shows.** `npm run check` prints one line a step, and a failing step's last lines. The names of the tests
+  that passed are in its log, `node_modules/.cache/check/last.log`.
+- **Tried once with a wrong expectation** (15 links where the theme has 14): `npm run check` ended with exit 1 and named
+  "holds 17 drawings, and every alias is a relative link to one of them", with the file and the line.
+- `docs/getting-started.md` says that `npm test` runs them too.
+
+The full `npm run check` runs once, after the last of briefs 259, 260, 249, 253, 254, 257 and 258; the last one's outcome
+has the result.

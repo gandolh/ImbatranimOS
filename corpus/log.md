@@ -7843,7 +7843,7 @@ code before it became a brief. Nothing was built.
   limited number of keys: a settings write that would take the store past 256 keys is refused whole.
 - [Brief 258](briefs/todo/258-a-linux-app-that-is-removed-fast-leaves-the-list.md), A Linux app that is removed
   quickly leaves the list: linux apps and updates in settings notice a job that ended before their first look at it.
-- [Brief 259](briefs/todo/259-the-script-tests-run-in-the-gate.md), The tests of the root scripts run in the gate: the
+- [Brief 259](briefs/done/259-the-script-tests-run-in-the-gate.md), The tests of the root scripts run in the gate: the
   tests of the icon theme and verified list scripts run in npm run check.
 - [Brief 260](briefs/todo/260-the-icon-sets-sizes-are-checked-when-the-pin-moves.md), The download sizes of the icon
   sets are checked when the pin moves: a test asks for the icon sets' download sizes to be read again whenever the
@@ -8077,3 +8077,8 @@ line of a Windows file keeps its `\r`. The todo about that line break is closed.
 
 [The todo](todos/specs-put-an-unset-files-root-back-as-text.md) names the specs. A test that runs out of time then writes
 into `apps/backend/undefined`, which was in git and is gone.
+
+## [2026-12-25] done | The tests of the root scripts run in the gate
+
+`npm test`, and so `npm run check`, starts with Node's test runner over `scripts/*.test.mjs` (1.778.0). Both files passed
+as they were. Nothing to deploy.

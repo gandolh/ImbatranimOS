@@ -23,6 +23,21 @@ files. The routes are under `/api`. A global guard refuses a call without a sess
 - Shared: `ConfigModule` checks the environment at start. `DbModule` opens the SQLite database and brings it to the
   newest schema. `UpgradeRoutesModule` finds the module that owns a WebSocket path.
 
+## Where things are
+
+```
+src/
+  main.ts                 starts the server: headers, the /api prefix, /health
+  app.module.ts           the list of modules
+  config/env.schema.ts    every setting, with its default; a bad one stops the start
+  db/                     the SQLite file and its migrations
+  child-env.ts            what a program started here may see of the server's environment
+  modules/<name>/         one folder per area
+test/                     the end-to-end tests
+```
+
+A program that the server starts gets its environment from `child-env.ts`, so a shell can't read the server's secrets.
+
 The commands to run it are in the README at the root of the repository.
 
 ## The reference

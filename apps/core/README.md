@@ -1,73 +1,59 @@
-# React + TypeScript + Vite
+# The desktop
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+The half of ImbatranimOS you see: windows, the Start menu, the taskbar, notifications, themes and Settings. It's a React
+page that asks the [server](../backend/README.md) for everything real.
 
-Currently, two official plugins are available:
+![The desktop: Start opens, the Terminal runs whoami and ls, then File Manager and System Monitor open and are dragged into place](../../docs/images/desktop.gif)
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+The apps aren't in here. Each one is a package under [`apps/add-ons/`](../add-ons/) or in the
+[marketplace](../../marketplace/README.md), and this folder gives it a window and a `system` handle.
 
-## React Compiler
+## Run it
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+It starts with the rest of the machine, from the repo root:
 
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
-
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
-
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+```bash
+npm install
+npm run dev                             # the dev container; the desktop is on http://localhost:5173
+npm test -w @imbatranim/core            # unit tests, on your own computer
 ```
 
-You can also install [eslint-plugin-react-x](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-dom) for React-specific lint rules:
+With the dev container up, the browser tests check the desktop at four sizes, two of them phones:
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
-
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+```bash
+OS_E2E_PASSWORD=<the dev owner's password> npm run e2e -w @imbatranim/core
 ```
+
+That password is in [infrastructure/README.md](../../infrastructure/README.md#the-dev-containers-sign-in).
+
+## Where things are
+
+```
+src/
+  App.tsx            the desktop, put together
+  manifest.ts        the list of built-in apps; the only file that may import one
+  contract.ts        what an app has to export to get a window
+  system/            the handle an app gets: files, network, notifications, its own data
+  shared/
+    components/      windows, taskbar, Start, search, the task switcher, notifications
+    store/           what is open, where, on which workspace, and the look
+    registry/        which apps exist, and which app opens which file
+  modules/
+    auth/            setup, sign-in and the cover screen
+    settings/        the Settings app
+    linux-windows/   windows of real Linux programs, drawn from the server's pictures
+    marketplace/     hosts for installed apps
+e2e/                 the browser tests
+```
+
+## The one rule
+
+An app never imports the desktop's code. It gets everything through the `system` handle and draws with
+[`@imbatranim/ui`](../../packages/ui/). From here it may take types only, and ESLint fails anything else. That is what lets
+an app be built, installed and removed without touching the desktop. [index.ts](src/index.ts) is the whole public surface.
+
+## Docs
+
+- [Adding an app](../../docs/adding-an-app.md)
+- [Architecture](../../docs/architecture.md): how the desktop, the server and the apps fit together
+- [corpus/](../../corpus/index.md): the design system, and why things are the way they are

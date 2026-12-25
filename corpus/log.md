@@ -7939,3 +7939,13 @@ folder, as Go's module cache has, didn't unpack (1.755.0). The server now makes 
 first, open to their owner alone, and gives them their modes when everything lies in its place, the deepest first. A
 folder that was in the target before keeps its mode. A restore doesn't ask for this yet: that is brief 274. Ready for
 deploy. [Brief 248](briefs/done/248-an-archive-with-a-read-only-folder-unpacks.md).
+
+## [2026-12-25] todo | A zip that holds one name twice keeps one file, and says nothing
+
+What brief 246 left. No such zip was seen. See [the todo](todos/a-zip-with-one-name-twice-keeps-one-file.md).
+
+## [2026-12-25] docs | The backend's README keeps its place as the reference's front page
+
+Two versions met: brief 240's, which opens the generated reference and so has no command and no link into the repository,
+and a new one from zero. Brief 240's stays, and takes the map of the folders and the rule about a program's environment
+from the new one. The core's README is the new one.

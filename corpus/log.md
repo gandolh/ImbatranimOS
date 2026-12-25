@@ -7822,7 +7822,7 @@ code before it became a brief. Nothing was built.
   unpacks in Files: Extract unpacks a tar with read-only folders, and the folders are read-only afterwards.
 - [Brief 249](briefs/todo/249-renaming-a-launcher-never-damages-its-file.md), Renaming a launcher never damages its
   file: a launcher file that isn't UTF-8 isn't rewritten when it is renamed.
-- [Brief 250](briefs/todo/250-files-preview-and-subtitles-read-old-text-files.md), Files' preview and the Media
+- [Brief 250](briefs/done/250-files-preview-and-subtitles-read-old-text-files.md), Files' preview and the Media
   Player's subtitles read old text files: the preview in Files and subtitles show Romanian letters from old Windows
   files.
 - [Brief 251](briefs/todo/251-a-calendar-file-in-an-old-encoding-is-imported-right.md), A calendar file in an old
@@ -8052,3 +8052,12 @@ letters are no longer in the diff is refused, unless every byte there is UTF-8. 
 ## [2026-12-25] todo | The last hunk of a file with Windows line breaks isn't staged right
 
 [The todo](todos/the-last-hunk-of-a-file-with-windows-line-breaks.md): git refuses it, or the last line loses its `\r`.
+
+## [2026-12-25] done | Files' preview and the Media Player's subtitles read old text files
+
+Both ask the server as before, and read the bytes only when it says that the file isn't UTF-8 (1.774.0). Then the kit's
+`decodeFileText` reads them, as in Notepad. A UTF-8 file costs one request. Ready for deploy.
+
+## [2026-12-25] todo | Files shows a card for a subtitle file, not its text
+
+[The todo](todos/files-previews-no-subtitles.md) asks the owner whether `.srt` and `.vtt` get a text preview.

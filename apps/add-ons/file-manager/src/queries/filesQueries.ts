@@ -49,10 +49,10 @@ export function fsPreviewContentKey(root: string, path: string) {
 }
 
 export function usePreviewContentQuery(root: string, path: string | null, enabled: boolean) {
-  const { http } = useSystem();
+  const system = useSystem();
   return useQuery({
     queryKey: fsPreviewContentKey(root, path ?? ""),
-    queryFn: () => readContent(http, root, path as string),
+    queryFn: () => readContent(system, root, path as string),
     enabled: enabled && path !== null,
     staleTime: 30_000,
   });

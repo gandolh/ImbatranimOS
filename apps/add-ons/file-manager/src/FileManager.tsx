@@ -428,7 +428,7 @@ export function FileManager({ windowId: _windowId }: { windowId: string }) {
   }
 
   async function openLauncher(entry: FsEntry) {
-    const appId = await readContent(system.http, root, entry.path)
+    const appId = await readContent(system, root, entry.path)
       .then(({ content }) => launcherApp(content))
       .catch(() => null);
     if (appId !== null && system.intents.associations.openerName(appId) !== null) {

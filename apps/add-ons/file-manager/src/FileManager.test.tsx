@@ -51,6 +51,7 @@ type FakeOpts = {
   intent?: unknown;
   post?: ReturnType<typeof vi.fn>;
   get?: ReturnType<typeof vi.fn>;
+  read?: SystemHandle["fs"]["read"];
   pickDirectory?: SystemHandle["fs"]["pickDirectory"];
   openApp?: SystemHandle["intents"]["openApp"];
   openerName?: (appId: string) => string | null;
@@ -72,7 +73,7 @@ function fakeSystem(opts: FakeOpts = {}): SystemHandle {
     appId: "file-manager",
     windowId: "w1",
     fs: {
-      read: vi.fn(),
+      read: opts.read ?? vi.fn(),
       readWithVersion: vi.fn(),
       upload: vi.fn(),
       downloadUrl: () => "",
@@ -700,6 +701,50 @@ describe("File Manager opening a launcher", () => {
     const openApp = vi.fn(() => "w2");
     await open("notepad.desktop", { openApp, openerName: () => null });
     expect(openApp).toHaveBeenCalledExactlyOnceWith("notepad", { openPath: "Desktop/notepad.desktop", root: "home" });
+  });
+});
+
+describe("File Manager previewing a text file", () => {
+  /** What the server answers for a file, and how the pane shows it. */
+  async function preview(answered: { content: string; utf8?: boolean }, read: SystemHandle["fs"]["read"]) {
+    const get = vi.fn(async (url: string) => ({
+      data: url === "/files/content" ? answered : ENTRIES,
+      status: 200,
+      headers: {},
+    }));
+    await renderFileManager({ get, read });
+    act(() => void container.querySelector<HTMLElement>('[aria-label="Show preview pane"]')!.click());
+    act(() => void container.querySelector<HTMLElement>('[data-entry-path="b.txt"]')!.click());
+    await vi.waitFor(async () => {
+      await act(() => new Promise((r) => setTimeout(r, 0)));
+      expect(container.querySelector("pre")).not.toBeNull();
+    });
+    const requests = get.mock.calls.filter(([url]) => url === "/files/content").length;
+    return { shown: container.querySelector("pre")?.textContent, requests };
+  }
+
+  // "Şedinţă" in windows-1250.
+  const old = Uint8Array.from([0xaa, 0x65, 0x64, 0x69, 0x6e, 0xfe, 0xe3]).buffer;
+  const lossy = { content: "\uFFFDedin\uFFFD\uFFFD", utf8: false };
+
+  it("reads an old one from its bytes", async () => {
+    const read = vi.fn(async () => old);
+    expect(await preview(lossy, read)).toEqual({ shown: "Şedinţă", requests: 1 });
+    expect(read).toHaveBeenCalledExactlyOnceWith("home", "b.txt");
+  });
+
+  it.each([
+    ["a server that says so", true],
+    ["an older server that doesn't say", undefined],
+  ])("reads a UTF-8 one once, from %s", async (_server, utf8) => {
+    const read = vi.fn(async () => old);
+    expect(await preview({ content: "Ședință", utf8 }, read)).toEqual({ shown: "Ședință", requests: 1 });
+    expect(read).not.toHaveBeenCalled();
+  });
+
+  it("shows the server's text when the bytes can't be read", async () => {
+    const shown = await preview(lossy, async () => Promise.reject(new Error("gone")));
+    expect(shown).toEqual({ shown: lossy.content, requests: 1 });
   });
 });
 

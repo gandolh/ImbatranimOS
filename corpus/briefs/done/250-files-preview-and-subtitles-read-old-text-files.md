@@ -59,3 +59,25 @@ All settled. None is open.
 - A UTF-8 `.srt` with the same words looks the same, and the network list shows one request for it.
 - `cmp` finds both files unchanged after they were shown.
 - `npm run check` exits 0. Deploy step: `server`, the owner's.
+
+## Outcome (2026-12-25)
+
+Built as written, 1.774.0. Old Romanian subtitles play with their letters, and Files previews an old text file with them.
+Ready for deploy (`server`).
+
+- **Where things are.** `readContent` in `filesApi.ts` takes the system's `http` and `fs`, asks as before, and reads the
+  bytes only when the answer says `utf8: false`. `lib/readSubtitles.ts` in the Media Player does the same for
+  `TrackStage.tsx`. An answer that says nothing about `utf8` is taken as UTF-8, as in Notepad.
+- **Tests first:** the old text failed in both apps, in the preview and as an `.srt` with one cue. The UTF-8 file and the
+  text shown when the second read fails passed already. Each rule was then broken once and seen by a test: the bytes
+  never read, always read, read for a server that doesn't say, and a failed second read that ends the whole.
+- **By hand in the running desktop,** on a throwaway home with an invented video: the `.srt` from `iconv -t WINDOWS-1250`
+  showed replacement signs under the video before, and shows the same line as its UTF-8 twin now. The UTF-8 file costs one
+  request, the old one two. All files kept their checksums.
+
+**One line of the acceptance can't hold: Files has no text preview for an `.srt`.** It shows a card with the name and the
+size, for a UTF-8 file too, because `fileKind.ts` doesn't list the ending. That is what a person sees, and the brief leaves
+the look alone, so it stays and is [a todo](../../todos/files-previews-no-subtitles.md). The preview was tried with a `.txt`
+of the same bytes.
+
+The full `npm run check` ran once, after the last of briefs 245, 244, 250 and 251.

@@ -19,6 +19,7 @@ import {
   clampSeek,
   elementLoudness,
 } from "../lib/transport";
+import { readSubtitles } from "../lib/readSubtitles";
 import { parseSubtitles, stripSsaOverrides } from "../lib/subtitles";
 import { shouldResume } from "../lib/resume";
 import type { RepeatMode } from "../lib/queueOrder";
@@ -191,11 +192,9 @@ export function TrackStage({
     let cancelled = false;
     void (async () => {
       try {
-        const res = await system.http.get<{ content: string }>("/files/content", {
-          params: { root, path: subtitlePath },
-        });
+        const text = await readSubtitles(system, root, subtitlePath);
         if (cancelled) return;
-        const cues = parseSubtitles(res.data.content);
+        const cues = parseSubtitles(text);
         if (cues.length === 0) return;
         const track = el.addTextTrack("subtitles", fileName(subtitlePath, "Subtitles"), "und");
         for (const cue of cues) {

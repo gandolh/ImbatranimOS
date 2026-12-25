@@ -1,4 +1,4 @@
-import type { SystemHttp } from "@imbatranim/ui";
+import { decodeFileText, type SystemHandle, type SystemHttp } from "@imbatranim/ui";
 import type { FsEntry } from "../types";
 
 export async function listDirectory(http: SystemHttp, root: string, path: string): Promise<FsEntry[]> {
@@ -6,15 +6,19 @@ export async function listDirectory(http: SystemHttp, root: string, path: string
   return res.data;
 }
 
+/** The text of a file. The server's text has lost the bytes that are not UTF-8, so an old file is read again as bytes. */
 export async function readContent(
-  http: SystemHttp,
+  { http, fs }: Pick<SystemHandle, "http" | "fs">,
   root: string,
   path: string,
 ): Promise<{ path: string; content: string }> {
-  const res = await http.get<{ path: string; content: string }>("/files/content", {
+  const res = await http.get<{ path: string; content: string; utf8?: boolean }>("/files/content", {
     params: { root, path },
   });
-  return res.data;
+  const { content, utf8 = true } = res.data;
+  if (utf8) return { path: res.data.path, content };
+  const bytes = await fs.read(root, path).catch(() => null);
+  return { path: res.data.path, content: bytes === null ? content : decodeFileText(bytes).text };
 }
 
 export async function createDirectory(http: SystemHttp, root: string, path: string): Promise<FsEntry> {

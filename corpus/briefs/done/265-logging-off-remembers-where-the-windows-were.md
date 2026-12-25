@@ -59,3 +59,29 @@ All settled. None is open.
 - In a real browser: move Files to a corner, log off, sign in, open Files. It is in that corner, and the stored record
   of an app that was not open is the same text as before.
 - `npm run check` exits 0.
+
+## Outcome (2026-12-25)
+
+Built as written, 1.787.0. A window that is open at a log-off leaves its place behind, and the app's next window opens there. Ready
+for deploy (`server`).
+
+- **Where it is.** `rememberPlaces` in `apps/core/src/shared/store/windowStore.ts`, which calls the `rememberPlace` that was
+  there, and one line in `endSession`. It runs after the last question about unsaved text.
+- **The window in front decides, as a person sees it.** Stacking order alone would let a minimised window, or one on another
+  workspace, decide over the one on the screen when it was raised later. So the windows that aren't on the screen are
+  written first, and the ones that are after them, the front one last.
+- **Tests first:** ten failed on the old code. Two windows of one app, one of them minimised or on another workspace, a
+  maximised one, a snapped one, a Linux window (place only), a phone and a touch-only screen, the records of the other apps
+  as text, a log-off and the next Notepad, and a Cancel at the second question. Then each rule was broken once and seen by a
+  test: the list's order, stacking order alone, and writing before the questions. The tests that `sessionActions.test.tsx`
+  had pass unchanged.
+- **By hand in the desktop,** on a throwaway home: Files moved to the bottom right corner and two Notepad windows, the front one
+  with text that wasn't saved. Log off and Cancel left the stored text as it was. Log off and Don't Save, then sign in: Files
+  opened in that corner and Notepad where the front one had been. The records of three made-up apps that were not open were the
+  same text the whole way.
+- **When two windows have unsaved text,** each question brings its window to the front, so the last one asked is the front one at
+  the log-off and decides for its app.
+
+The typecheck, lint and touched tests passed after this change. The full `npm run check` runs once for briefs 264, 265, 252, 267
+and 268 together; its result is in the outcome of [brief
+268](../todo/268-an-icon-set-is-applied-when-it-arrives.md).

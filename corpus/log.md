@@ -7857,7 +7857,7 @@ code before it became a brief. Nothing was built.
 - [Brief 264](briefs/done/264-a-maximised-window-that-is-snapped-keeps-its-own-size.md), A maximised window that is
   snapped goes back to its own size: snapping a maximised window keeps the floating size it had before, not the size
   of the whole desktop.
-- [Brief 265](briefs/todo/265-logging-off-remembers-where-the-windows-were.md), Logging off remembers where the open
+- [Brief 265](briefs/done/265-logging-off-remembers-where-the-windows-were.md), Logging off remembers where the open
   windows were: a log-off keeps the place of every window that was open, as a close does.
 - [Brief 266](briefs/todo/266-the-idle-cover-asks-every-covered-linux-window.md), The idle cover asks every covered
   Linux window before it comes: the idle cover looks at every covered linux window for four seconds before it comes,
@@ -8118,3 +8118,9 @@ for deploy.
 
 `snapWindow` keeps the floating place a window had before it was maximised, or the one un-maximising would give when a reload
 lost it (1.786.0). The next window of the app opens at that size too. Ready for deploy.
+
+## [2026-12-25] done | Logging off remembers where the open windows were
+
+`rememberPlaces` in the window store keeps the place of every open window, and `endSession` calls it before the windows go
+(1.787.0). It runs after every question about unsaved text, so a Cancel writes nothing. Of two windows of one app the one in
+front decides. Ready for deploy.

@@ -448,6 +448,11 @@ type WindowStore = {
   ) => string;
   /** Closes the window once its guard lets it; the app's next one opens there, unless `remember` is false. */
   closeWindow: (id: string, options?: { remember?: boolean }) => void;
+  /**
+   * Keep the place of every open window as its close would, for a session that ends without closing them. Of two
+   * windows of one app the one in front decides: a window that is on the screen comes before one that isn't.
+   */
+  rememberPlaces: () => void;
   /** Live-update a window's title bar / taskbar label (e.g. filename + dirty •). */
   updateTitle: (id: string, title: string) => void;
   /**
@@ -752,6 +757,14 @@ export const useWindowStore = create<WindowStore>((set, get) => ({
       },
       () => setPendingClose(id, false),
     );
+  },
+
+  rememberPlaces: () => {
+    const { activeWorkspace, getOrderedWindows } = get();
+    const ordered = getOrderedWindows();
+    const onScreen = (w: WindowInstance) => w.isVisible && w.workspaceId === activeWorkspace;
+    const frontLast = [...ordered.filter((w) => !onScreen(w)), ...ordered.filter(onScreen)];
+    for (const w of frontLast) rememberPlace(w, get());
   },
 
   updateTitle: (id, title) => {

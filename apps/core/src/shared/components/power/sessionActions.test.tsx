@@ -205,3 +205,51 @@ describe("Log off with unsaved text", () => {
     expect(endShell).not.toHaveBeenCalled();
   });
 });
+
+describe("the places of the windows that are open at a log-off", () => {
+  const PLACES = "imbatranimos:window-places:v1";
+  const NOTES = '["notes",{"position":{"x":7,"y":9},"size":{"width":500,"height":400},"maximized":false}]';
+  const stored = () => localStorage.getItem(PLACES);
+  const placeOf = (id: string) => {
+    const { position, size } = store().windows.find((w) => w.id === id)!;
+    return { position, size };
+  };
+
+  beforeEach(() => localStorage.setItem(PLACES, `[${NOTES}]`));
+  afterEach(() => localStorage.removeItem(PLACES));
+
+  it("the next window of the app opens where the open one was, and the other records stay as they were", () => {
+    const id = open("a.txt", 1);
+    store().updatePosition(id, { x: 300, y: 20 });
+    act(() => logOff());
+    expect(store().windows).toEqual([]);
+    expect(placeOf(open("b.txt", 1))).toEqual({ position: { x: 300, y: 20 }, size: SIZE });
+    expect(stored()).toBe(
+      `[${NOTES},["notepad",{"position":{"x":300,"y":20},"size":{"width":640,"height":480},"maximized":false}]]`,
+    );
+  });
+
+  it("are written only after the last question, and not at all after a Cancel", async () => {
+    const a = open("a.txt", 1);
+    const b = open("b.txt", 1);
+    store().updatePosition(a, { x: 300, y: 20 });
+    store().updatePosition(b, { x: 200, y: 60 });
+    mount([
+      { id: a, name: "a.txt" },
+      { id: b, name: "b.txt" },
+    ]);
+
+    await pressLogOff();
+    await answer("Don't Save");
+    expect(question()).toBe("b.txt");
+    expect(stored()).toBe(`[${NOTES}]`);
+    await answer("Cancel");
+    expect(stored()).toBe(`[${NOTES}]`);
+
+    await pressLogOff();
+    await answer("Don't Save");
+    await answer("Don't Save");
+    expect(loggedOff()).toBe(1);
+    expect(placeOf(open("c.txt", 1)).position).toEqual({ x: 200, y: 60 });
+  });
+});

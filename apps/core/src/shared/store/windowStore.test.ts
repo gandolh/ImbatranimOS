@@ -991,4 +991,89 @@ describe("a window opens where its app was last closed", () => {
     store().restoreWindow(again);
     expect(shown(again)).toEqual(floating(200, 119, 1200, 717));
   });
+
+  describe("with windows open when the session ends", () => {
+    const PLACES = "imbatranimos:window-places:v1";
+    const NOTES = ["notes", { position: { x: 7, y: 9 }, size: { width: 500, height: 400 }, maximized: false }];
+    const TERMINAL = ["linux:foot", { position: { x: 40, y: 60 } }];
+    const endSession = () => {
+      store().rememberPlaces();
+      useWindowStore.setState({ windows: [] });
+    };
+
+    it("two of one app: the one in front decides, also when it is not the last opened", () => {
+      const front = open();
+      put(front, 100, 50, 700, 500);
+      put(open(), 620, 30, 960, 700);
+      store().focusWindow(front);
+      endSession();
+      expect(shown(open())).toEqual(floating(100, 50, 700, 500));
+    });
+
+    it.each([
+      ["a minimised one", (id: string) => store().hideWindow(id)],
+      [
+        "one on another workspace",
+        (id: string) => {
+          store().moveWindowToWorkspace(id, 2);
+          store().setActiveWorkspace(1);
+        },
+      ],
+    ])("two of one app: the one on the screen comes before %s that was raised later", (_name, away) => {
+      put(open(), 100, 50, 700, 500);
+      const later = open();
+      put(later, 620, 30, 960, 700);
+      away(later);
+      endSession();
+      expect(shown(open())).toEqual(floating(100, 50, 700, 500));
+    });
+
+    it("maximised: maximised again, and un-maximising gives the floating place from before", () => {
+      const id = open();
+      put(id, 620, 30, 960, 700);
+      store().maximizeWindow(id);
+      endSession();
+      const again = open();
+      expect(shown(again)).toEqual({ ...floating(0, 0, 1600, 956), isMaximized: true });
+      store().restoreWindow(again);
+      expect(shown(again)).toEqual(floating(620, 30, 960, 700));
+    });
+
+    it("snapped: floating where un-snapping would have put it", () => {
+      const id = open();
+      put(id, 620, 30, 960, 700);
+      store().snapWindow(id, "left");
+      endSession();
+      expect(shown(open())).toEqual(floating(620, 30, 960, 700));
+    });
+
+    it("a Linux window: the place, and the size the app asks for", () => {
+      put(open("linux:gimp"), 300, 100, 1000, 700);
+      endSession();
+      expect(shown(open("linux:gimp"))).toEqual(floating(300, 100, 800, 600));
+    });
+
+    it("the record of an app with no open window is the same text as before", () => {
+      const before = JSON.stringify([NOTES, TERMINAL]);
+      localStorage.setItem(PLACES, before);
+      put(open(), 620, 30, 960, 700);
+      endSession();
+      expect(localStorage.getItem(PLACES)?.startsWith(before.slice(0, -1) + ",")).toBe(true);
+    });
+
+    it("a phone and a touch-only screen write nothing", () => {
+      const before = JSON.stringify([NOTES]);
+      localStorage.setItem(PLACES, before);
+      screen(390, 844);
+      open("notes");
+      endSession();
+      expect(localStorage.getItem(PLACES)).toBe(before);
+
+      screen(1600, 1000);
+      window.matchMedia = ((query: string) => ({ matches: query.includes("pointer: coarse"), media: query })) as never;
+      open("notes");
+      endSession();
+      expect(localStorage.getItem(PLACES)).toBe(before);
+    });
+  });
 });

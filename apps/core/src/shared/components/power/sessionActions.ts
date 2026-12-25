@@ -16,8 +16,9 @@ export function coverScreen(): void {
   useAuthStore.getState().lock();
 }
 
-/** The windows and their saved layout go, then the page reloads to sign-in. */
+/** The windows and their saved layout go, their places are kept for the next session, then the page reloads to sign-in. */
 function endSession(): void {
+  useWindowStore.getState().rememberPlaces();
   useWindowStore.setState({ windows: [] });
   clearLayout();
   useAuthStore.getState().resetToLoggedOut();

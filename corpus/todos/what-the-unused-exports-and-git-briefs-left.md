@@ -8,7 +8,7 @@ tags: [backend, notepad, git]
 # What the unused-exports and git briefs left
 
 Promoted on 2026-12-24 to [brief 253](../briefs/done/253-notepad-loses-its-last-unused-call.md) and [brief
-257](../briefs/todo/257-the-settings-store-holds-a-limited-number-of-keys.md). What is still open is marked below.
+257](../briefs/done/257-the-settings-store-holds-a-limited-number-of-keys.md). What is still open is marked below.
 
 Left by [brief 188](../briefs/done/188-exports-nobody-uses-go.md) and
 [brief 182](../briefs/done/182-git-works-in-a-folder-inside-a-repository.md). None of it is urgent.

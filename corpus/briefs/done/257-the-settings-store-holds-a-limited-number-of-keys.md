@@ -58,3 +58,24 @@ All settled. None is open.
 - On a throwaway copy with invented settings, every row is the same before and after a refused write.
 - In a real browser on a fresh machine, a change of the wallpaper and of the accent is still there after a reload.
 - `npm run check` exits 0.
+
+## Outcome (2026-12-25)
+
+Built as written, 1.783.0. The settings store holds at most 256 keys. Ready for deploy (`server`).
+
+- **Where things are.** `PrefsService.put` counts the rows before and after its writes, inside the transaction it had. When
+  the write added a key and there are more than `MAX_PREF_KEYS` (`prefs.dto.ts`), it throws a 400. Everything of that write
+  is rolled back, and no listener is told.
+- **No stored row is removed,** also not in a store that holds more than 256 already. There every change of a key goes
+  through, and only a new key is refused.
+- **Tests first,** in `prefs.key-limit.spec.ts` on a throwaway database: 300 new keys were all kept, the 257th was taken with
+  the rest of its write, and a store with 300 took another. Then each rule was broken once and seen by a test: the count
+  taken only before the writes, a change counted as a new key, one key too few, no transaction. The module's two spec
+  files pass unchanged.
+- **By hand in a real browser,** on a throwaway machine: another accent and another wallpaper were there after a reload with
+  the browser's own copy deleted. 300 new keys in one write gave a 400, and every row was the same before and after. In a
+  store filled up to 256, one new key was refused together with the change beside it, and choosing another accent in
+  Settings still worked.
+
+The full `npm run check` runs once, after the last of briefs 259, 260, 249, 253, 254, 257 and 258; the last one's outcome
+has the result.

@@ -7839,7 +7839,7 @@ code before it became a brief. Nothing was built.
 - [Brief 256](briefs/todo/256-the-docs-path-check-sees-three-more-shapes.md), The docs site's path check sees three
   more shapes of a path: the check on the generated backend reference sees a file address, a path that ends a sentence
   and one after an escaped line break.
-- [Brief 257](briefs/todo/257-the-settings-store-holds-a-limited-number-of-keys.md), The settings store holds a
+- [Brief 257](briefs/done/257-the-settings-store-holds-a-limited-number-of-keys.md), The settings store holds a
   limited number of keys: a settings write that would take the store past 256 keys is refused whole.
 - [Brief 258](briefs/todo/258-a-linux-app-that-is-removed-fast-leaves-the-list.md), A Linux app that is removed
   quickly leaves the list: linux apps and updates in settings notice a job that ended before their first look at it.
@@ -8102,3 +8102,8 @@ It goes along with the next deploy.
 
 `manifest.test.ts` finds every source that a built-in app or the shell declares in the registry (1.782.0). When two have
 one group name, it fails and names the one that is left out. Nothing to deploy.
+
+## [2026-12-25] done | The settings store holds a limited number of keys
+
+`PUT /api/prefs` refuses a write that adds a key past 256, whole and with a 400 (1.783.0). A change of a key that is there
+always goes through, and no stored row is removed. Ready for deploy.

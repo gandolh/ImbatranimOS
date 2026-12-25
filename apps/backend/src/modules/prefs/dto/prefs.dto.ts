@@ -12,6 +12,12 @@ import { IsArray, IsString, MaxLength, MinLength, ValidateNested } from "class-v
  */
 export const MAX_PREF_BYTES = 256 * 1024;
 
+/**
+ * Most keys the store holds. The desktop has about ten, so only a bug that
+ * makes up names comes near it, and 256 values of the longest kind are 64 MB.
+ */
+export const MAX_PREF_KEYS = 256;
+
 export class PrefEntryDto {
   @IsString()
   @MinLength(1)

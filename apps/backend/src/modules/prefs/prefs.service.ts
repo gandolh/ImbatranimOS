@@ -1,6 +1,6 @@
-import { Injectable } from "@nestjs/common";
+import { BadRequestException, Injectable } from "@nestjs/common";
 import { DbService } from "../../db/db.service";
-import type { PrefEntryDto, PrefsMap } from "./dto/prefs.dto";
+import { MAX_PREF_KEYS, type PrefEntryDto, type PrefsMap } from "./dto/prefs.dto";
 
 /** Told after a dotfile is written (value) or reset (null). */
 export type PrefListener = (key: string, value: string | null) => void;
@@ -75,6 +75,10 @@ export class PrefsService {
    * existed and the client ignored it; returning it gives a two-browser
    * conflict a timestamp to reason with. Whole-key last-writer-wins stays the
    * merge rule — this is durability information, not a version check.
+   *
+   * A batch that adds a key past {@link MAX_PREF_KEYS} is refused whole. A
+   * change of a key that is there goes through, also in a store that holds
+   * more than that.
    */
   put(entries: PrefEntryDto[]): {
     written: number;
@@ -86,9 +90,15 @@ export class PrefsService {
        ON CONFLICT(key) DO UPDATE
          SET value = excluded.value, updated_at = CURRENT_TIMESTAMP`,
     );
+    const count = this.db.db.prepare("SELECT COUNT(*) FROM prefs").pluck();
     this.db.db.transaction((batch: PrefEntryDto[]) => {
+      const before = count.get() as number;
       for (const entry of batch) {
         upsert.run({ key: entry.key, value: entry.value });
+      }
+      const after = count.get() as number;
+      if (after > before && after > MAX_PREF_KEYS) {
+        throw new BadRequestException(`The settings hold at most ${MAX_PREF_KEYS} keys`);
       }
     })(entries);
 

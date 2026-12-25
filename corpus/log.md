@@ -7810,7 +7810,7 @@ code before it became a brief. Nothing was built.
   in its name, and brings no other file along.
 - [Brief 244](briefs/todo/244-one-hunk-of-an-old-text-file-is-staged-as-it-is.md), Staging one hunk of an old text
   file keeps its letters: staging or unstaging one hunk of a file that isn't UTF-8 puts its own bytes into the index.
-- [Brief 245](briefs/todo/245-compare-with-head-shows-the-committed-file-as-it-is.md), Compare with HEAD shows the
+- [Brief 245](briefs/done/245-compare-with-head-shows-the-committed-file-as-it-is.md), Compare with HEAD shows the
   committed file as it is: Compare with HEAD shows no difference in the last line when there is none, and reads an old
   text file with its letters.
 - [Brief 246](briefs/done/246-a-zip-name-is-the-same-in-the-list-and-on-the-disk.md), A zip's names are the same in
@@ -8036,3 +8036,9 @@ A start that undid a restore leaves an empty file in the home, `.imbatranim-undo
 goes (1.770.0). Every start that finds it has the notice, and the first desktop that asks gets it and deletes the file.
 No backup holds the file. A disk that takes no new file doesn't end the undo: then only that start has the notice. The
 words are the same, and the system log has its line once, from the start that did the undo. Ready for deploy.
+
+## [2026-12-25] done | Compare with HEAD shows the committed file as it is
+
+`showAtHead` takes the bytes from git and reads them as UTF-8, else as windows-1250 (1.772.0). The last line break is
+there, so a file has only the differences it has, and an old Romanian file has its letters on both sides. Every other
+git call keeps its text. The spec runs the real `execa`, which Node loads for it. Ready for deploy.

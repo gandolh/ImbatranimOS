@@ -11,6 +11,7 @@ import { join, relative, sep } from "path";
 import type { AppIdentity } from "../app-identity/app-identity.types";
 import { FilesService } from "../files/files.service";
 import { childEnv } from "../../child-env";
+import { decodeText } from "./text-encoding";
 
 type ExecaFn = typeof import("execa").execa;
 let execaFn: ExecaFn | null = null;
@@ -61,8 +62,8 @@ export interface GitCommit {
   subject: string;
 }
 
-interface ExecResult {
-  stdout: string;
+interface ExecResult<Out = string> {
+  stdout: Out;
   stderr: string;
   exitCode: number;
 }
@@ -151,6 +152,29 @@ export class GitService {
   }
 
   async exec(cwd: string, args: string[], input?: string): Promise<ExecResult> {
+    const { stdout, stderr, exitCode } = await this.run(cwd, args, false, input);
+    return {
+      stdout: typeof stdout === "string" ? stdout : "",
+      stderr: typeof stderr === "string" ? stderr : "",
+      exitCode,
+    };
+  }
+
+  /**
+   * {@link exec} for a call whose output is a file's own bytes. execa's text is without
+   * its last line break and has a replacement sign for every byte that is not UTF-8.
+   */
+  private async execBytes(cwd: string, args: string[]): Promise<ExecResult<Buffer>> {
+    const { stdout, stderr, exitCode } = await this.run(cwd, args, true);
+    return {
+      stdout: Buffer.from(stdout ?? ""),
+      stderr: Buffer.from(stderr ?? "").toString("utf8"),
+      exitCode,
+    };
+  }
+
+  /** The one place that starts git, with the same limits for every call. */
+  private async run(cwd: string, args: string[], bytes: boolean, input?: string) {
     const execa = await getExeca();
     const result = await execa("git", args, {
       cwd,
@@ -160,6 +184,7 @@ export class GitService {
       extendEnv: false,
       reject: false,
       shell: false,
+      ...(bytes ? { encoding: "buffer" as const, stripFinalNewline: false } : {}),
       ...(input === undefined ? {} : { input }),
     });
     if (isBinaryMissing(result)) {
@@ -174,8 +199,8 @@ export class GitService {
       throw new RequestTimeoutException(`git took longer than ${Math.round(GIT_TIMEOUT_MS / 1000)}s and was stopped`);
     }
     return {
-      stdout: typeof result.stdout === "string" ? result.stdout : "",
-      stderr: typeof result.stderr === "string" ? result.stderr : "",
+      stdout: result.stdout,
+      stderr: result.stderr,
       exitCode: typeof result.exitCode === "number" ? result.exitCode : 1,
     };
   }
@@ -624,6 +649,9 @@ export class GitService {
    * answer, not an error: `{ content: '', exists: false }` lets the caller
    * diff against empty and say "new file" instead of showing a failure for a
    * file that is simply new.
+   *
+   * The text has every byte of the file, the last line break included: the other side
+   * of the comparison is the file itself, read as bytes.
    */
   async showAtHead(
     root: string,
@@ -632,7 +660,7 @@ export class GitService {
   ): Promise<{ content: string; exists: boolean }> {
     const cwd = await this.resolveRepo(root, path);
     this.assertRepoRelPath(file);
-    const res = await this.exec(cwd, this.git("show", `HEAD:${file}`));
+    const res = await this.execBytes(cwd, this.git("show", `HEAD:${file}`));
     if (res.exitCode !== 0) {
       const err = res.stderr.toLowerCase();
       if (
@@ -645,7 +673,7 @@ export class GitService {
       }
       throw new BadRequestException(res.stderr.trim() || "git show failed");
     }
-    return { content: res.stdout, exists: true };
+    return { content: decodeText(res.stdout), exists: true };
   }
 
   /**

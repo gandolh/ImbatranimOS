@@ -7957,3 +7957,9 @@ wrong passwords for itself (1.758.0). All other addresses share one. The last 10
 IPv6 address counts by its first 64 bits, and an IPv4 address written as IPv6 as the IPv4 address. Without `TRUST_PROXY`
 each address has a count, as before. The free tries, the growing wait and the number of tries that wait or run at once
 are the same. Ready for deploy.
+
+## [2026-12-25] done | A sign-in opens its session in one statement
+
+One statement asks for the hash that the password was checked against and opens the session (1.759.0). So a session
+belongs to the password that is stored when it opens, after a change and after a restore. The tables stay as they are.
+Ready for deploy.

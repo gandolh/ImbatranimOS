@@ -1,9 +1,12 @@
 import type { ConfigService } from "@nestjs/config";
+import { mkdtempSync, rmSync } from "fs";
+import { tmpdir } from "os";
+import { join } from "path";
 
 import type { Env } from "../../config/env.schema";
-import type { DbService } from "../../db/db.service";
+import { DbService } from "../../db/db.service";
 import { makeLocalIdentity, makeTestDb } from "../identity/testing";
-import { LocalIdentityService } from "./local-identity.service";
+import { LOCAL_SESSION_COOKIE, LocalIdentityService } from "./local-identity.service";
 
 const RIGHT = "correct horse battery";
 const HOME = "192.0.2.1";
@@ -167,6 +170,70 @@ describe("LocalIdentityService: tries at the owner's password", () => {
     expect(await inTurn(ipv4)).toEqual([...Array<End>(6).fill("wrong"), 1000]);
   });
 
+  describe("a session belongs to the password that is stored when it opens", () => {
+    const NEXT = "a brand new passphrase";
+    const ELSEWHERE = "192.0.2.2";
+    const sessions = () => db.db.prepare("SELECT count(*) FROM local_session").pluck().get();
+    /** A right password whose check is held, and what lets it end. */
+    async function heldSignIn(): Promise<() => Promise<End>> {
+      const attempt = signIn(RIGHT, ELSEWHERE);
+      await settle();
+      const [check] = running;
+      expect(running).toEqual([expect.objectContaining({ password: RIGHT })]);
+      return () => {
+        check.release();
+        return attempt;
+      };
+    }
+
+    it("with a password change, and counts nothing as wrong", async () => {
+      const opened = local.signIn(RIGHT, HOME);
+      await releaseAll();
+      const cookie = `${LOCAL_SESSION_COOKIE}=${(await opened).token}`;
+      const letGo = await heldSignIn();
+      const changed = local.changePassword(RIGHT, NEXT, cookie, HOME);
+      await settle();
+      running[1].release();
+      await changed;
+
+      expect(await letGo()).toBe("wrong");
+      expect(sessions()).toBe(1);
+      await expect(local.authenticate(cookie)).resolves.toMatchObject({ username: "Ana" });
+      const wrong = Array<() => Promise<End>>(7).fill(() => signIn("a slip", ELSEWHERE));
+      expect(await inTurn(wrong)).toEqual([...Array<End>(6).fill("wrong"), 1000]);
+    });
+
+    it("with a restored database", async () => {
+      const folder = mkdtempSync(join(tmpdir(), "local-identity-"));
+      const inFile = async (name: string, password: string) => {
+        const config = { get: (key: string) => (key === "DB_PATH" ? join(folder, name) : undefined) };
+        const opened = new DbService(config as unknown as ConfigService<Env, true>);
+        opened.onModuleInit();
+        await makeLocalIdentity(opened).setUp({ username: "Ana", password });
+        return opened;
+      };
+      try {
+        const backup = await inFile("backup", NEXT);
+        backup.snapshotTo(join(folder, "snapshot"));
+        backup.db.close();
+        db.db.close();
+        db = await inFile("live", RIGHT);
+        local = makeLocalIdentity(db);
+
+        const letGo = await heldSignIn();
+        // As a restore does.
+        db.replaceWith(join(folder, "snapshot"));
+        local.revokeAll();
+        expect(await letGo()).toBe("wrong");
+        expect(sessions()).toBe(0);
+        expect(await inTurn([() => signIn(NEXT)])).toEqual(["in"]);
+        expect(sessions()).toBe(1);
+      } finally {
+        rmSync(folder, { recursive: true, force: true });
+      }
+    });
+  });
+
   describe("behind a proxy that names the visitor's address", () => {
     /** Made-up addresses that nobody signed in from. */
     const elsewhere = (n: number) => `198.51.100.${n}`;
@@ -220,6 +287,24 @@ describe("LocalIdentityService: tries at the owner's password", () => {
         ...Array<End>(6).fill("wrong"),
       ]);
       expect(await inTurn([() => signIn(next), () => signIn(next, elsewhere(2))])).toEqual(["in", 1000]);
+    });
+
+    it("knows an address by the password that is stored then", async () => {
+      const next = "a brand new passphrase";
+      expect(await inTurn([() => signIn(RIGHT)])).toEqual(["in"]);
+      const late = signIn(RIGHT, elsewhere(1));
+      await settle();
+      const changed = change(RIGHT, next);
+      await settle();
+      running[1].release();
+      expect(await changed).toBe("in");
+      running[0].release();
+      expect(await late).toBe("wrong");
+      const others = Array<() => Promise<End>>(6).fill(() => signIn("a slip", elsewhere(2)));
+      expect(await inTurn([...others, () => signIn(next, elsewhere(1))])).toEqual([
+        ...Array<End>(6).fill("wrong"),
+        1000,
+      ]);
     });
 
     it("lets the right password in at a new place once the wait of all others is over", async () => {

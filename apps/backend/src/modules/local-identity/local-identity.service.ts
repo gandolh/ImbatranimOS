@@ -114,31 +114,43 @@ export class LocalIdentityService implements OnModuleInit {
 
   /**
    * One counted try at the owner's password. It may wait for its turn, so the
-   * stored hash is read when the check starts.
+   * stored hash is read when the check starts. A right password gives back the
+   * hash it was checked against.
    *
    * With TRUST_PROXY the address is the visitor's own, and only a known one has
    * a count for itself. Without it each address has one, and behind a proxy
    * that is one for everybody.
    */
-  private async tryPassword(password: string, address: string): Promise<boolean> {
+  private async tryPassword(password: string, address: string): Promise<string | undefined> {
     const count = this.trustProxy ? this.known.countFor(address) : connectionOf(address);
+    let checked: string | undefined;
     const ok = await this.throttle.attempt(count, async () => {
-      const owner = this.owner();
-      return owner !== undefined && (await verifyPassword(password, owner.password_hash));
+      checked = this.owner()?.password_hash;
+      return checked !== undefined && (await verifyPassword(password, checked));
     });
-    if (ok) this.known.add(address);
-    return ok;
+    return ok ? checked : undefined;
   }
 
-  /** Check the password and open a session. Returns the raw cookie value. */
+  /**
+   * Check the password and open a session. Returns the raw cookie value.
+   *
+   * One statement asks for the checked hash and opens the session, so a
+   * session belongs to the password that is stored when it opens.
+   */
   async signIn(password: string, address: string): Promise<{ token: string; expiresAt: number }> {
-    if (!(await this.tryPassword(password, address))) throw new AuthenticationError("Wrong password");
+    const checked = await this.tryPassword(password, address);
+    if (checked === undefined) throw new AuthenticationError("Wrong password");
     const now = Date.now();
     const token = randomBytes(32).toString("base64url");
     const expiresAt = now + LOCAL_SESSION_TTL_MS;
-    this.dbs.db
-      .prepare("INSERT INTO local_session (token_hash, created_at, last_seen, expires_at) VALUES (?, ?, ?, ?)")
-      .run(hash(token), now, now, expiresAt);
+    const { changes } = this.dbs.db
+      .prepare(
+        `INSERT INTO local_session (token_hash, created_at, last_seen, expires_at)
+         SELECT ?, ?, ?, ? FROM local_owner WHERE id = 1 AND password_hash = ?`,
+      )
+      .run(hash(token), now, now, expiresAt, checked);
+    if (changes === 0) throw new AuthenticationError("Wrong password");
+    this.known.add(address);
     return { token, expiresAt };
   }
 
@@ -195,9 +207,10 @@ export class LocalIdentityService implements OnModuleInit {
     cookieHeader: string | string[] | undefined,
     address: string,
   ): Promise<void> {
-    if (!(await this.tryPassword(current, address))) {
+    if ((await this.tryPassword(current, address)) === undefined) {
       throw new AuthenticationError("The current password is not right");
     }
+    this.known.add(address);
     this.checkPassword(next);
     this.dbs.db
       .prepare("UPDATE local_owner SET password_hash = ?, updated_at = ? WHERE id = 1")

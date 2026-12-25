@@ -1,11 +1,14 @@
 ---
 title: The last hunk of a file with Windows line breaks isn't staged right
 created: 2026-12-25
-status: open
+status: promoted
 tags: [git, files]
 ---
 
 # The last hunk of a file with Windows line breaks isn't staged right
+
+Promoted on 2026-12-25 to [brief 244](../briefs/done/244-one-hunk-of-an-old-text-file-is-staged-as-it-is.md), which repaired
+it on the same day: `diff` takes only git's `\n` off, for every file.
 
 Found while building [brief 244](../briefs/done/244-one-hunk-of-an-old-text-file-is-staged-as-it-is.md), and shown with real
 git on an invented repository. It has nothing to do with letters: plain ASCII is enough.

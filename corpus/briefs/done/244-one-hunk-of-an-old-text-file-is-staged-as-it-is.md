@@ -81,8 +81,8 @@ Built as written, 1.773.0. Git GUI shows the letters of an old Romanian file in 
 of it gives the same blob as git's own `add -p` or `reset -p`. Ready for deploy (`server`).
 
 - **Where things are.** `text-encoding.ts` has both directions and `splitDiff`. In `git.service.ts`, `diff` decodes each
-  file's part by itself. `patchBytes` and `fileBytes` turn the patch back into bytes. A patch of plain ASCII goes to git at
-  once, one with letters costs two more git calls, and four for an old file.
+  file's part by itself. `patchBytes` and `fileBytes` turn the patch back into bytes. A patch of plain ASCII needs no
+  question to git. A part with letters costs a few more calls.
 - **One check more than the brief has.** The patch's lines with letters must be in the diff that is asked for again, byte
   for byte. Without it, a hunk of an old file that was changed or put back since would go into the index as UTF-8, among
   the old letters. Now it is refused with the same sentence. A UTF-8 file that changed since goes to git as before, and git
@@ -92,8 +92,8 @@ of it gives the same blob as git's own `add -p` or `reset -p`. Ready for deploy 
 - **A file's name is looked for in both encodings.** With `core.quotePath` off, git writes the name's own bytes into the
   diff, beside the old letters. A name that is windows-1250 itself can't be an argument, so then the whole diff is asked
   for.
-- **The `\r` before the last line break stays** where the last file of a diff is windows-1250. It belongs to the file, and
-  without it a hunk at the end of a Windows file isn't exact.
+- **The `\r` before the last line break stays,** for every file. It belongs to the file's line, and without it a hunk at the
+  end of a Windows file is refused or staged with another line break.
 - **Tests first,** with the real `execa` and real git beside it: 25 of the first 30 cases failed on the old code. Git
   refused the patch, or the index had `EF BF BD`. Four of the other five hold what a UTF-8 file has today: a small program
   in git's place keeps what `git apply` reads, and the bytes are the patch as it was sent.
@@ -107,10 +107,26 @@ of it gives the same blob as git's own `add -p` or `reset -p`. Ready for deploy 
   `git diff --cached` has no byte of a replacement sign. The Terminal itself is UTF-8, so the letters were read there
   through `iconv`.
 
-**Not repaired, and older than this brief:** the last hunk of any other file with Windows line breaks. That is every
-UTF-8 file, and an old file whose changed part is plain ASCII. Git refuses it, or stages its last line without the `\r`.
-The brief wants a UTF-8 file's patch as it is today, so this is [a todo](../../todos/the-last-hunk-of-a-file-with-windows-line-breaks.md).
+**Added after a review, on the same day (1.776.0):**
+
+- **One file at a time, and only files of the repository.** Every name that a patch gives goes through the check of
+  Compare with HEAD (`assertRepoRelPath`), and git is asked for the diff of one file in a call. `git diff` with two paths, one of them
+  outside the repository, compares the two files.
+- **The diff is git's own:** `--no-ext-diff`, `--no-textconv` and the prefixes `a/` and `b/`, whatever the person's settings
+  are. Someone with a text conversion for pictures or documents now sees "Binary file, nothing to show" there, as in
+  `git add -p`.
+- **A hunk goes to its own place.** Git GUI sends a hunk with the numbers of the whole diff, and `git apply` looks for it
+  from the line in `+` on. Without the hunks before it, it could land in a later block of equal lines. `patch-parts.ts`
+  counts each hunk's place anew for the patch it is in: from the old side for staging, from the new side for unstaging.
+  A whole diff keeps its numbers.
+- **At most 50 files with letters in one patch.** Each costs a few git calls. Git GUI sends one file.
+- **Compared with `git add -p` and `git reset -p` by blob, with three lines of context there.** With `diff.context=0`, git
+  2.54's own `add -p` puts a hunk that only adds lines somewhere else and refuses one that only takes lines away. Here
+  both land where they belong.
+- **24 cases failed on the code before,** and 15 rules were broken once, each seen by a test.
+- `apps/backend/undefined/docs/notes.txt`, which a spec had written, is gone, with
+  [a todo](../../todos/specs-put-an-unset-files-root-back-as-text.md) for the cause.
 
 The size limit of the diff now counts bytes, as for Compare with HEAD.
 
-The full `npm run check` ran once, after the last of briefs 245, 244, 250 and 251.
+The full `npm run check` ran once, after the last of briefs 245, 244, 250 and 251, and once more after what the review added.

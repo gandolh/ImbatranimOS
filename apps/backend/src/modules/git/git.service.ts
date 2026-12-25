@@ -12,6 +12,7 @@ import { join, relative, sep } from "path";
 import type { AppIdentity } from "../app-identity/app-identity.types";
 import { FilesService } from "../files/files.service";
 import { childEnv } from "../../child-env";
+import { patchParts } from "./patch-parts";
 import { decodeText, encodeOldText, isOldText, splitDiff } from "./text-encoding";
 
 type ExecaFn = typeof import("execa").execa;
@@ -28,6 +29,8 @@ const GIT_MAX_BUFFER = Number(process.env.GIT_MAX_BUFFER) || 10 * 1024 * 1024;
 const DEFAULT_LOG_LIMIT = 50;
 const MAX_LOG_LIMIT = 500;
 const MAX_PATCH_BYTES = 1024 * 1024;
+/** How many files of one patch git is asked about. Each one costs a few calls. */
+const MAX_FILES_ASKED = 50;
 const HUNK_IS_STALE = "That hunk no longer applies because the file changed underneath it. Refresh and try again.";
 
 const GIT_ENV = {
@@ -133,12 +136,15 @@ export function isTimeout(result: unknown): boolean {
   return /timed out/i.test(typeof r.shortMessage === "string" ? r.shortMessage : "");
 }
 
-/** Whether the lines of a patch that name its file or have a letter outside ASCII are all in this part of a diff. */
+/**
+ * Whether the lines of a patch that name its file or have a letter outside ASCII are all in
+ * this part of a diff. What stands behind a hunk's numbers is no line of the file.
+ */
 function hasLinesOf(part: Buffer, patch: Buffer): boolean {
   const lines = (bytes: Buffer) => bytes.toString("latin1").split("\n");
   const there = new Set(lines(part));
   return lines(patch)
-    .filter((line) => /^(---|\+\+\+) |[\x80-\xff]/.test(line))
+    .filter((line) => !line.startsWith("@@ ") && /^(---|\+\+\+) |[\x80-\xff]/.test(line))
     .every((line) => there.has(line));
 }
 
@@ -298,24 +304,29 @@ export class GitService {
   /**
    * The diff as text, each file's part of it in that file's own encoding.
    *
-   * It comes without its last line break, and Git GUI, which cuts one hunk out of it for
-   * {@link applyPatch}, adds one. Where the last file is windows-1250 that is the `\n`
-   * alone: a `\r` before it belongs to the file.
+   * It comes without git's last `\n`, and Git GUI, which cuts one hunk out of it for
+   * {@link applyPatch}, adds one. A `\r` before it stays: it belongs to the file's line.
    */
   async diff(root: string, path?: string, staged?: boolean, file?: string): Promise<{ diff: string }> {
     const cwd = await this.resolveRepo(root, path);
     if (file) this.assertPathspec(file);
-    const res = await this.diffBytes(cwd, staged === true, file ? [file] : []);
+    const res = await this.diffBytes(cwd, staged === true, file);
     if (res.exitCode !== 0) {
       throw new BadRequestException(res.stderr.trim() || "git diff failed");
     }
-    const parts = splitDiff(res.stdout);
-    const lastBreak = isOldText(parts[parts.length - 1]) ? /\n$/ : /\r?\n$/;
-    return { diff: parts.map(decodeText).join("").replace(lastBreak, "") };
+    return { diff: splitDiff(res.stdout).map(decodeText).join("").replace(/\n$/, "") };
   }
 
-  private diffBytes(cwd: string, staged: boolean, files: string[]): Promise<ExecResult<Buffer>> {
-    return this.execBytes(cwd, this.git("diff", ...(staged ? ["--staged"] : []), "--", ...files));
+  /**
+   * Git's own diff of one file or of the whole repository, whatever the person's settings
+   * are: a hunk of it can be staged only when it is the file's own lines, under the names
+   * that `git apply` reads. Never two files in one call: git compares two paths with each
+   * other when one is outside the repository.
+   */
+  private diffBytes(cwd: string, staged: boolean, file?: string): Promise<ExecResult<Buffer>> {
+    const own = ["--no-ext-diff", "--no-textconv", "--src-prefix=a/", "--dst-prefix=b/"];
+    const paths = file ? [file] : [];
+    return this.execBytes(cwd, this.git("diff", ...own, ...(staged ? ["--staged"] : []), "--", ...paths));
   }
 
   async stage(root: string, paths: string[], path?: string): Promise<GitStatus> {
@@ -551,7 +562,8 @@ export class GitService {
    * `--reverse` unstages: applying the same hunk backwards is exactly "take this
    * back out of the index", so one code path serves both directions.
    *
-   * The patch arrives as text, and {@link patchBytes} finds out which bytes it was.
+   * The patch arrives as text cut out of a longer diff. {@link patchBytes} finds out which
+   * bytes it was and where each hunk belongs.
    */
   async applyPatch(root: string, patch: string, reverse?: boolean, path?: string): Promise<GitStatus> {
     const cwd = await this.resolveRepo(root, path);
@@ -566,12 +578,27 @@ export class GitService {
     return this.status(root, path);
   }
 
-  /** The patch in the bytes of the diff it was cut from, file by file. Plain ASCII is the same in both encodings. */
+  /**
+   * The patch as git reads it: each hunk with its own place, see {@link patchParts}, and
+   * each file's part in the bytes of the diff it was cut from. Plain ASCII is the same in
+   * both encodings, so git is asked only about the parts with other letters.
+   */
   private async patchBytes(cwd: string, patch: string, staged: boolean): Promise<string | Buffer> {
-    if (isAscii(Buffer.from(patch))) return patch;
-    const parts: Buffer[] = [];
-    for (const part of splitDiff(Buffer.from(patch))) parts.push(await this.fileBytes(cwd, part, staged));
-    return Buffer.concat(parts);
+    const parts = patchParts(patch, staged);
+    const asked = parts.filter((part) => !isAscii(Buffer.from(part))).length;
+    if (asked === 0) return parts.join("");
+    if (asked > MAX_FILES_ASKED) {
+      throw new BadRequestException(
+        `That patch changes more than ${MAX_FILES_ASKED} files with letters outside ASCII. Stage the files whole`,
+      );
+    }
+    // Every name in the patch is checked before git is asked about any of them.
+    await this.filesOf(cwd, Buffer.from(patch));
+    const bytes: Buffer[] = [];
+    for (const part of parts.map((text) => Buffer.from(text))) {
+      bytes.push(isAscii(part) ? part : await this.fileBytes(cwd, part, staged));
+    }
+    return Buffer.concat(bytes);
   }
 
   /**
@@ -587,15 +614,15 @@ export class GitService {
     let allUtf8 = true;
     for (const bytes of [patch, encodeOldText(patch.toString("utf8"))]) {
       if (bytes === null) continue;
-      const named = await this.filesOf(cwd, bytes);
+      const [file] = await this.filesOf(cwd, bytes);
       // Git can't read such a patch, and says so when it is given it.
-      if (named?.length === 0) return patch;
+      if (file === undefined) return patch;
       // A name that is not UTF-8 can't be an argument, and then every file's diff is looked through.
-      const { stdout } = await this.diffBytes(cwd, staged, named ?? []);
+      const { stdout } = await this.diffBytes(cwd, staged, file ?? undefined);
       const isOld = bytes !== patch;
       if (splitDiff(stdout).some((part) => isOldText(part) === isOld && hasLinesOf(part, bytes))) return bytes;
-      allUtf8 &&= named !== null && isUtf8(stdout);
-      named?.forEach((file) => files.add(file));
+      allUtf8 &&= file !== null && isUtf8(stdout);
+      if (file !== null) files.add(file);
     }
     for (const file of files) {
       if (!allUtf8) break;
@@ -605,13 +632,16 @@ export class GitService {
     return patch;
   }
 
-  /** The files a patch names, or null when a name is not UTF-8. */
-  private async filesOf(cwd: string, patch: Buffer): Promise<string[] | null> {
+  /** The files a patch names, each one inside the repository; null for a name that is not UTF-8. */
+  private async filesOf(cwd: string, patch: Buffer): Promise<(string | null)[]> {
     const { stdout } = await this.execBytes(cwd, this.git("apply", "--numstat", "-z", "-"), patch);
-    if (!isUtf8(stdout)) return null;
     // Each record is the lines added, the lines taken out and the name, with a tab between them.
-    const records = stdout.toString("utf8").split(RECORD_SEP).filter(Boolean);
-    return records.map((record) => record.split("\t").slice(2).join("\t"));
+    const records = stdout.toString("latin1").split(RECORD_SEP).filter(Boolean);
+    return records.map((record) => {
+      const name = Buffer.from(record.split("\t").slice(2).join("\t"), "latin1");
+      this.assertRepoRelPath(name.toString("utf8"));
+      return isUtf8(name) ? name.toString("utf8") : null;
+    });
   }
 
   /**

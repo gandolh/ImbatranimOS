@@ -8066,3 +8066,14 @@ Both ask the server as before, and read the bytes only when it says that the fil
 
 The Calendar's import reads an `.ics` with the kit's `decodeFileText` and takes a byte order mark off (1.775.0). A file
 whose folded lines cut a UTF-8 letter in two is still read as UTF-8. Export stays UTF-8. Ready for deploy.
+
+## [2026-12-25] done | Stage hunk asks git for one file's plain diff, and puts each hunk where it belongs (brief 244)
+
+After a review of brief 244 (1.776.0). Only names inside the repository are asked about, one file in a call, and the diff
+is git's own whatever the settings are. A hunk that is sent alone goes to its own place among equal blocks, and the last
+line of a Windows file keeps its `\r`. The todo about that line break is closed. Ready for deploy.
+
+## [2026-12-25] todo | Specs put an unset FILES_ROOT back as the text "undefined"
+
+[The todo](todos/specs-put-an-unset-files-root-back-as-text.md) names the specs. A test that runs out of time then writes
+into `apps/backend/undefined`, which was in git and is gone.

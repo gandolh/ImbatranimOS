@@ -97,29 +97,35 @@ describe("files that git keeps, read through the real execa", () => {
     });
   });
 
-  /** The nth hunk of a diff as a patch of its own, the way Git GUI cuts it. */
-  function hunk(diff: string, nth: number): string {
+  /** Hunks of a one-file diff as a patch of their own, the way Git GUI cuts one: with the numbers of the whole diff. */
+  function hunk(diff: string, ...wanted: number[]): string {
     const lines = diff.split("\n");
     const starts = lines.flatMap((line, at) => (line.startsWith("@@ ") ? [at] : []));
-    const [, from, to] = /^@@ -(\d+)(?:,\d+)? \+(\d+)/.exec(lines[starts[nth]]) ?? [];
-    const body = lines.slice(starts[nth] + 1, starts[nth + 1]).filter((line) => line !== "");
-    const count = (marks: string) => body.filter((line) => marks.includes(line[0])).length;
-    const header = `@@ -${from},${count(" -")} +${to},${count(" +")} @@`;
-    return [...lines.slice(0, starts[0]), header, ...body, ""].join("\n");
+    const cut = wanted.flatMap((nth) => {
+      const [, from, to] = /^@@ -(\d+)(?:,\d+)? \+(\d+)/.exec(lines[starts[nth]]) ?? [];
+      const body = lines.slice(starts[nth] + 1, starts[nth + 1]).filter((line) => line !== "");
+      const count = (marks: string) => body.filter((line) => marks.includes(line[0])).length;
+      return [`@@ -${from},${count(" -")} +${to},${count(" +")} @@`, ...body];
+    });
+    return [...lines.slice(0, starts[0]), ...cut, ""].join("\n");
   }
 
   /** Every file of the index with its blob id. */
   const index = (cwd = repo) =>
     execFileSync("git", ["ls-files", "-s", "-z"], { cwd, env: process.env }).toString("latin1");
 
-  /** The index after git's own `add -p`, or `reset -p`, took that hunk in a copy of the repository. */
-  async function byHand(file: string[], nth: number, staged: boolean): Promise<string> {
+  /**
+   * The index after git's own `add -p`, or `reset -p`, took those hunks in a copy of the
+   * repository. Always with three lines of context: with none, git 2.54 itself puts a hunk
+   * that only adds lines somewhere else, and refuses one that only takes lines away.
+   */
+  async function byHand(file: string[], wanted: number[], staged: boolean): Promise<string> {
     const cwd = join(home, "by-hand");
     await fs.cp(repo, cwd, { recursive: true });
-    execFileSync("git", [...(staged ? ["reset", "-q"] : ["add"]), "-p", "--", ...file], {
+    execFileSync("git", ["-c", "diff.context=3", ...(staged ? ["reset", "-q"] : ["add"]), "-p", "--", ...file], {
       cwd,
       env: process.env,
-      input: `${"n\n".repeat(nth)}y\nq\n`,
+      input: `${Array.from({ length: Math.max(...wanted) + 1 }, (_, nth) => (wanted.includes(nth) ? "y\n" : "n\n")).join("")}q\n`,
       stdio: ["pipe", "ignore", "ignore"],
     });
     const after = index(cwd);
@@ -127,23 +133,30 @@ describe("files that git keeps, read through the real execa", () => {
     return after;
   }
 
-  async function folder(): Promise<string[]> {
-    const names = (await fs.readdir(repo, { encoding: "buffer" })).filter((name) => name.toString() !== ".git");
-    const at = (name: Buffer) => Buffer.concat([Buffer.from(repo + "/"), name]);
-    return Promise.all(names.map(async (name) => name.toString("hex") + (await fs.readFile(at(name), "hex"))));
+  /** Every file outside `.git`, its path and its bytes. */
+  async function folder(at = Buffer.from(repo)): Promise<string[]> {
+    const entries = await fs.readdir(at, { encoding: "buffer", withFileTypes: true });
+    const found = entries
+      .filter((entry) => entry.name.toString() !== ".git")
+      .map(async (entry) => {
+        const path = Buffer.concat([at, utf8("/"), entry.name]);
+        return entry.isDirectory() ? folder(path) : [path.toString("hex") + (await fs.readFile(path, "hex"))];
+      });
+    return (await Promise.all(found)).flat();
   }
 
   /**
-   * Stages or unstages the hunk through the service, from the diff it shows. `ours` is the
+   * Stages or unstages hunks through the service, from the diff it shows. `ours` is the
    * index and the folder after it, `byGit` the index as git's own answer has it and the
    * folder before.
    */
-  async function take(file: string | undefined, nth: number, staged: boolean) {
+  async function take(file: string | undefined, nth: number | number[], staged: boolean) {
+    const wanted = [nth].flat();
     const { diff } = await service.diff("home", "repo", staged, file);
     const before = { index: index(), folder: await folder() };
-    const byGit = { ...before, index: await byHand(file === undefined ? [] : [file], nth, staged) };
+    const byGit = { ...before, index: await byHand(file === undefined ? [] : [file], wanted, staged) };
     expect(byGit).not.toEqual(before);
-    await service.applyPatch("home", hunk(diff, nth), staged, "repo");
+    await service.applyPatch("home", hunk(diff, ...wanted), staged, "repo");
     return { diff, byGit, ours: { index: index(), folder: await folder() } };
   }
 
@@ -207,7 +220,7 @@ describe("files that git keeps, read through the real execa", () => {
       const { diff } = await service.diff("home", "repo");
       expect(diff).toContain("\n ţară\n-Masina\n+Maşina\n");
       expect(diff).toContain("\n țară\n-Masina\n+Mașina");
-      const expected = await byHand([["a.txt", "b.txt"][nth]], 0, false);
+      const expected = await byHand([["a.txt", "b.txt"][nth]], [0], false);
       const parts = diff.split(/(?<=\n)(?=diff --git )/);
       await service.applyPatch("home", hunk(parts[nth], 0), false, "repo");
       expect(index()).toBe(expected);
@@ -342,6 +355,158 @@ describe("files that git keeps, read through the real execa", () => {
     });
   });
 
+  // Files whose lines come again and again, so that a hunk fits in more places than its own.
+  const blocks = Array.from({ length: 80 }, (_, i) => `line ${(i % 10) + 1}`);
+  const ten = Array.from({ length: 10 }, (_, i) => `new ${i}`);
+  const edit = (lines: string[], at: number, gone: number, ...put: string[]) => [
+    ...lines.slice(0, at),
+    ...put,
+    ...lines.slice(at + gone),
+  ];
+  const text = (lines: string[]) => utf8(`${lines.join("\n")}\n`);
+
+  describe("a hunk that is taken without the ones before it", () => {
+    const places: [string, string, string[], string[], number[]][] = [
+      ["after one that adds lines", "3", blocks, [...ten, ...edit(blocks, 44, 1, "other")], [1]],
+      ["after one that takes lines away", "3", [...ten, ...blocks], edit(blocks, 44, 1, "other"), [1]],
+      ["when it only adds lines", "0", blocks, [...ten, ...edit(blocks, 45, 0, "x", "y")], [1]],
+      ["when it only takes lines away", "0", blocks, [...ten, ...edit(blocks, 44, 2)], [1]],
+      [
+        "with the first of three, without the second",
+        "3",
+        blocks,
+        [...ten, ...edit(edit(blocks, 64, 1, "other"), 34, 0, ...ten)],
+        [0, 2],
+      ],
+    ];
+
+    it.each(places)("is staged where git add -p stages it, %s", async (_what, context, before, after, wanted) => {
+      git(["config", "diff.context", context]);
+      await commit("a.txt", text(before));
+      await write("a.txt", text(after));
+      const { ours, byGit } = await take("a.txt", wanted, false);
+      expect(ours).toEqual(byGit);
+    });
+
+    // The same changes the other way round, so that the lines to take out are the ones that come again.
+    it.each(places)("is unstaged where git reset -p unstages it, %s", async (_what, context, after, before, wanted) => {
+      git(["config", "diff.context", context]);
+      await commit("a.txt", text(before));
+      await write("a.txt", text(after));
+      git(["add", "."]);
+      const { ours, byGit } = await take("a.txt", wanted, true);
+      expect(ours).toEqual(byGit);
+    });
+
+    it("is staged and unstaged in its place in a windows-1250 file", async () => {
+      const old = (lines: string[]) =>
+        Buffer.concat(lines.map((line) => Buffer.concat([utf8(line), country, utf8("\n")])));
+      const [odd, even] = [old(edit(blocks, 44, 1, "other")), old([...ten, ...blocks])];
+      await commit("a.txt", odd);
+      await write("a.txt", even);
+      git(["add", "."]);
+      const unstaged = await take("a.txt", 1, true);
+      expect(unstaged.ours).toEqual(unstaged.byGit);
+      git(["add", "."]);
+      await write("a.txt", odd);
+      const staged = await take("a.txt", 1, false);
+      expect(staged.ours).toEqual(staged.byGit);
+    });
+
+    it("is found when git wrote a line of the file behind its numbers", async () => {
+      // One byte far away that is not UTF-8: git decides about a patch only when there is none.
+      const mixed = (lines: string[]) => Buffer.concat([text(lines.map((line) => `${line} țară`)), hex("fe 0a")]);
+      await commit("a.txt", mixed(blocks));
+      await write("a.txt", mixed([...ten, ...edit(blocks, 44, 1, "other")]));
+      const expected = await byHand(["a.txt"], [1], false);
+      const { diff } = await service.diff("home", "repo", false, "a.txt");
+      const [first, second] = [...diff.matchAll(/^@@ /gm)].map((header) => header.index);
+      const patch = `${diff.slice(0, first)}${diff.slice(second)}\n`;
+      expect(patch).toContain("@@ line 1 țară\n");
+      await service.applyPatch("home", patch, false, "repo");
+      expect(index()).toBe(expected);
+    });
+
+    it("is counted from the hunk before it, whose lines look like the header of a file", async () => {
+      await commit("a.txt", text(["-- a/b.txt", ...blocks]));
+      await write("a.txt", text([...ten, "++ b/b.txt", ...edit(edit(blocks, 64, 1, "other"), 34, 0, ...ten)]));
+      const expected = await byHand(["a.txt"], [0, 2], false);
+      const patch = hunk((await service.diff("home", "repo", false, "a.txt")).diff, 0, 2);
+      expect(patch).toContain("\n--- a/b.txt\n");
+      await service.applyPatch("home", patch.slice(patch.indexOf("--- a/a.txt")), false, "repo");
+      expect(index()).toBe(expected);
+    });
+  });
+
+  describe("whatever the person's settings are, one hunk is staged as git add -p stages it", () => {
+    const settings: [string, string, string][] = [
+      ["a text conversion", "diff.up.textconv", "tr a-z A-Z <"],
+      ["a diff program", "diff.external", "echo"],
+      ["names without a prefix", "diff.noprefix", "true"],
+      ["names with other prefixes", "diff.mnemonicPrefix", "true"],
+    ];
+
+    it.each(settings)("with %s", async (_what, name, value) => {
+      await commit(".gitattributes", utf8("*.txt diff=up\n"));
+      await commit("folder/a.txt", lines(country, plain, plain));
+      await write("folder/a.txt", lines(country, car, car));
+      git(["config", name, value]);
+      const { diff, ours, byGit } = await take("folder/a.txt", 1, false);
+      expect(ours).toEqual(byGit);
+      expect(diff).toContain("+Maşina");
+    });
+
+    it.each(settings)("with %s, in a new file", async (_what, name, value) => {
+      await commit(".gitattributes", utf8("*.txt diff=up\n"));
+      await write("a.txt", lines(country, car, car));
+      git(["add", "-N", "--", "a.txt"]);
+      git(["config", name, value]);
+      const { ours, byGit } = await take("a.txt", 0, false);
+      expect(ours).toEqual(byGit);
+    });
+  });
+
+  describe("a file with the line breaks of Windows", () => {
+    it.each([
+      ["when the file goes on after it", "a\r\nb\r\nc\r\nd\r\n", "a\r\nB\r\nc\r\nd\r\n"],
+      ["when it is the end of the file", "a\r\nb\r\n", "a\r\nB\r\n"],
+      ["when it adds the last line", "ș\r\nb\r\n", "ș\r\nb\r\nc\r\n"],
+    ])("has its last hunk staged as git add -p stages it, %s", async (_what, before, after) => {
+      await commit("a.txt", utf8(before));
+      await write("a.txt", utf8(after));
+      const { ours, byGit } = await take("a.txt", 0, false);
+      expect(ours).toEqual(byGit);
+    });
+  });
+
+  describe("a patch of many files", () => {
+    /** The diff of 51 changed files, of which the first ones have a letter in their change. */
+    async function manyFiles(withLetter: number): Promise<string> {
+      const names = Array.from({ length: 51 }, (_, i) => `f${i}.txt`);
+      await Promise.all(names.map((name) => write(name, utf8("one\n"))));
+      git(["add", "."]);
+      git(["commit", "-q", "-m", "many"]);
+      await Promise.all(names.map((name, i) => write(name, utf8(i < withLetter ? "doi ă\n" : "two\n"))));
+      return `${(await service.diff("home", "repo")).diff}\n`;
+    }
+
+    it("is refused when more than 50 of them have letters outside ASCII", async () => {
+      const patch = await manyFiles(51);
+      const before = index();
+      await expect(service.applyPatch("home", patch, false, "repo")).rejects.toThrow(
+        "That patch changes more than 50 files with letters outside ASCII. Stage the files whole",
+      );
+      expect(index()).toBe(before);
+    });
+
+    it("is staged when only one of them has", async () => {
+      await service.applyPatch("home", await manyFiles(1), false, "repo");
+      const staged = index();
+      git(["add", "."]);
+      expect(staged).toBe(index());
+    });
+  });
+
   describe("the patch for a UTF-8 file", () => {
     /** What the last `git apply` read, as it came. */
     let given: () => Promise<Buffer>;
@@ -365,9 +530,48 @@ describe("files that git keeps, read through the real execa", () => {
       await commit("a.txt", lines(letters[0], letters[1], letters[1], end));
       await write("a.txt", lines(letters[0], word, word, end));
       const { diff } = await service.diff("home", "repo", false, "a.txt");
-      expect(`${diff}${end}`).toBe(git(["diff", "--", "a.txt"]).toString("utf8"));
+      expect(`${diff}\n`).toBe(git(["diff", "--", "a.txt"]).toString("utf8"));
       await service.applyPatch("home", hunk(diff, 0), false, "repo");
       expect((await given()).toString("hex")).toBe(utf8(hunk(diff, 0)).toString("hex"));
+    });
+
+    it("keeps every number when the whole diff is sent as it came", async () => {
+      git(["config", "diff.context", "0"]);
+      const before = ["-- a/b.txt", ...blocks, "ț"];
+      await commit("a.txt", text(before));
+      await commit("b.txt", text(blocks));
+      const after = [
+        ["++ b/b.txt", 70, 1],
+        ["ș", 50, 1],
+        ["x", 30, 0],
+      ] as const;
+      await write(
+        "a.txt",
+        text(
+          edit(
+            after.reduce((all, [put, at, gone]) => edit(all, at, gone, put), before),
+            10,
+            2,
+          ),
+        ),
+      );
+      await write("b.txt", text(["-- a/a.txt", ...edit(blocks, 40, 3)]));
+      const patch = `${(await service.diff("home", "repo")).diff}\n`;
+      expect(patch.match(/^@@ .*? @@/gm)).toEqual([
+        "@@ -11,2 +10,0 @@",
+        "@@ -30,0 +29 @@",
+        "@@ -51 +50 @@",
+        "@@ -71 +70 @@",
+        "@@ -0,0 +1 @@",
+        "@@ -41,3 +41,0 @@",
+      ]);
+      await service.applyPatch("home", patch, false, "repo");
+      expect((await given()).toString("utf8")).toBe(patch);
+      const staged = index();
+      git(["add", "."]);
+      expect(staged).toBe(index());
+      await service.applyPatch("home", patch, true, "repo");
+      expect((await given()).toString("utf8")).toBe(patch);
     });
 
     it("reaches git byte for byte when the file changed since, and git decides", async () => {

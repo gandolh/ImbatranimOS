@@ -271,6 +271,24 @@ describe("git against a real repository", () => {
     });
   });
 
+  describe("a patch that names a file outside the repository", () => {
+    it("is refused in the same words whether that file is there or not", async () => {
+      await commitFile("a.txt", "one\n", "init");
+      await fs.writeFile(join(repoAbs(), "a.txt"), "onș\n");
+      const outside = join(jail, "outside.txt");
+      await fs.writeFile(outside, "one\n");
+      const patch = ["a.txt", "../outside.txt"]
+        .map((name) => `--- a/${name}\n+++ b/${name}\n@@ -1 +1 @@\n-one\n+onș\n`)
+        .join("");
+
+      const refusal = "Path must not leave the repository";
+      await expect(service.applyPatch("home", patch, false, repoRel)).rejects.toThrow(refusal);
+      await fs.rm(outside);
+      await expect(service.applyPatch("home", patch, false, repoRel)).rejects.toThrow(refusal);
+      expect((await service.diff("home", repoRel, true)).diff).toBe("");
+    });
+  });
+
   describe("showAtHead against real git", () => {
     it("returns the COMMITTED text, not the working copy", async () => {
       await commitFile("a.txt", "committed\n", "init");

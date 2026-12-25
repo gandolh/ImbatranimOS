@@ -9,10 +9,11 @@ CONSTANTS
   DatabaseBeside,       \* TRUE: the database lies in no entry that the backup brings
   Stops,
   Refusals,
-  WritesPlan,           \* the four rules of the code, TRUE as it is: the undo file comes before the first move,
+  WritesPlan,           \* the five rules of the code, TRUE as it is: the undo file comes before the first move,
   KeepsDatabase,        \* the old database stays until the undo file goes,
   PlanBeforeCopy,       \* the staged copy stays as long as the undo file is there,
-  ForgetsAfterOwnUndo   \* and the restore's own undo ends without the file, also when a step failed
+  ForgetsAfterOwnUndo,  \* the restore's own undo ends without the file, also when a step failed,
+  KeepsNewer            \* and an undo puts what lies in an old entry's place beside the old files
 
 (* The backup's entries, in the order of the swap. The home had the first two; `system` holds the database. *)
 Entries == <<"system", "letters", "music">>
@@ -24,22 +25,23 @@ VARIABLES
   pc,                   \* what the process does next; "off" when there is none
   at,                   \* the entry it is at
   live, parked, staged, \* what lies in the home, in the rollback folder and in the staging folder
-  spare,                \* what an undo moved into the staging folder under a name of its own
+  spare,                \* what an undo moved into the staging folder under a name of its own,
+  newer,                \* and what into the rollback folder, which no start deletes while something lies in it
   plan,                 \* the undo file is there
   done,                 \* the restore counts as done
   kept,                 \* the restore told that some old files could not go back
   mine,                 \* what the person made or changed since the desktop opened again
   stops, refusals
 
-vars == <<pc, at, live, parked, staged, spare, plan, done, kept, mine, stops, refusals>>
-disk == <<live, parked, staged, spare, plan>>
+vars == <<pc, at, live, parked, staged, spare, newer, plan, done, kept, mine, stops, refusals>>
+disk == <<live, parked, staged, spare, newer, plan>>
 
 Init ==
   /\ pc = "plan" /\ at = 1
   /\ live = [i \in Items |-> IF i \in HadOld THEN "old" ELSE "none"]
   /\ parked = [i \in Items |-> "none"]
   /\ staged = [i \in Items |-> "new"]
-  /\ spare = {} /\ plan = FALSE /\ done = FALSE /\ kept = FALSE /\ mine = {}
+  /\ spare = {} /\ newer = {} /\ plan = FALSE /\ done = FALSE /\ kept = FALSE /\ mine = {}
   /\ stops = 0 /\ refusals = 0
 
 n == Order[at]
@@ -50,14 +52,14 @@ n == Order[at]
 (* writeRestorePlan *)
 WritePlan ==
   /\ pc = "plan" /\ pc' = "park" /\ plan' = WritesPlan
-  /\ UNCHANGED <<at, live, parked, staged, spare, done, kept, mine, stops, refusals>>
+  /\ UNCHANGED <<at, live, parked, staged, spare, newer, done, kept, mine, stops, refusals>>
 
 (* swapIn, its first rename; for the database, the first rename of DbService.replaceWith *)
 Park ==
   /\ pc = "park" /\ pc' = "move"
   /\ live' = [live EXCEPT ![n] = "none"]
   /\ parked' = [parked EXCEPT ![n] = live[n]]
-  /\ UNCHANGED <<at, staged, spare, plan, done, kept, mine, stops, refusals>>
+  /\ UNCHANGED <<at, staged, spare, newer, plan, done, kept, mine, stops, refusals>>
 
 (* swapIn, its second rename; for the database, the second one of replaceWith *)
 Move ==
@@ -66,18 +68,18 @@ Move ==
   /\ staged' = [staged EXCEPT ![n] = "none"]
   /\ parked' = IF n = "database" /\ ~KeepsDatabase THEN [parked EXCEPT ![n] = "none"] ELSE parked
   /\ IF at < Len(Order) THEN pc' = "park" /\ at' = at + 1 ELSE pc' = "forget" /\ at' = at
-  /\ UNCHANGED <<spare, plan, done, kept, mine, stops, refusals>>
+  /\ UNCHANGED <<spare, newer, plan, done, kept, mine, stops, refusals>>
 
 (* removeRestorePlan, the last step of installDatabase *)
 Forget ==
   /\ pc = "forget" /\ pc' = "tidy staged" /\ plan' = FALSE /\ done' = TRUE
-  /\ UNCHANGED <<at, live, parked, staged, spare, kept, mine, stops, refusals>>
+  /\ UNCHANGED <<at, live, parked, staged, spare, newer, kept, mine, stops, refusals>>
 
 (* Any of those fails: the restore undoes itself, with what it has in memory *)
 Fails ==
   /\ pc \in {"park", "move", "forget"} /\ refusals < Refusals
   /\ pc' = "own away" /\ refusals' = refusals + 1
-  /\ UNCHANGED <<at, live, parked, staged, spare, plan, done, kept, mine, stops>>
+  /\ UNCHANGED <<at, live, parked, staged, spare, newer, plan, done, kept, mine, stops>>
 
 (* runUndo, the inverse of the second rename. The old database goes over the new one instead. *)
 OwnAway ==
@@ -90,9 +92,10 @@ OwnAway ==
         /\ UNCHANGED <<live, staged>>
      \/ /\ live[n] # "new" \/ n = "database"
         /\ UNCHANGED <<live, staged, kept, refusals>>
-  /\ UNCHANGED <<at, parked, spare, plan, done, mine, stops>>
+  /\ UNCHANGED <<at, parked, spare, newer, plan, done, mine, stops>>
 
-(* runUndo, the inverse of the first rename; it goes on after a step that failed *)
+(* runUndo, the inverse of the first rename; it goes on after a step that failed. A folder that could not go away
+   fails it again, without the disk refusing anything. *)
 OwnBack ==
   /\ pc = "own back"
   /\ IF at > 1 THEN pc' = "own away" /\ at' = at - 1 ELSE pc' = "own forget" /\ at' = at
@@ -102,9 +105,12 @@ OwnBack ==
      \/ /\ parked[n] # "none" /\ refusals < Refusals
         /\ refusals' = refusals + 1 /\ kept' = TRUE
         /\ UNCHANGED <<live, parked>>
+     \/ /\ parked[n] # "none" /\ live[n] = "new" /\ n # "database"
+        /\ kept' = TRUE
+        /\ UNCHANGED <<live, parked, refusals>>
      \/ /\ parked[n] = "none"
         /\ UNCHANGED <<live, parked, kept, refusals>>
-  /\ UNCHANGED <<staged, spare, plan, done, mine, stops>>
+  /\ UNCHANGED <<staged, spare, newer, plan, done, mine, stops>>
 
 (* removeRestorePlan after runUndo. When the disk refuses it, both folders stay. *)
 OwnForget ==
@@ -114,18 +120,18 @@ OwnForget ==
      \/ /\ refusals < Refusals /\ refusals' = refusals + 1
         /\ pc' = IF PlanBeforeCopy THEN "open" ELSE "tidy staged"
         /\ UNCHANGED plan
-  /\ UNCHANGED <<at, live, parked, staged, spare, done, kept, mine, stops>>
+  /\ UNCHANGED <<at, live, parked, staged, spare, newer, done, kept, mine, stops>>
 
 (* applyUpload's `finally` *)
 TidyStaged ==
   /\ pc = "tidy staged" /\ pc' = "tidy parked"
   /\ staged' = [i \in Items |-> "none"] /\ spare' = {}
-  /\ UNCHANGED <<at, live, parked, plan, done, kept, mine, stops, refusals>>
+  /\ UNCHANGED <<at, live, parked, newer, plan, done, kept, mine, stops, refusals>>
 
 TidyParked ==
   /\ pc = "tidy parked" /\ pc' = "open"
   /\ parked' = IF kept THEN parked ELSE [i \in Items |-> "none"]
-  /\ UNCHANGED <<at, live, staged, spare, plan, done, kept, mine, stops, refusals>>
+  /\ UNCHANGED <<at, live, staged, spare, newer, plan, done, kept, mine, stops, refusals>>
 
 ------------------------------------------------------------------------------
 (* A stop, and the start after it: DbService.onModuleInit, then BackupService.onApplicationBootstrap *)
@@ -145,12 +151,14 @@ TakesAway == IF parked[n] # "none" THEN n # "database" /\ live[n] # "none"
              ELSE n \notin HadOld /\ staged[n] = "none" /\ live[n] # "none"
 PutsBack == ~TakesAway /\ parked[n] # "none"
 
-(* undoRestore: the live entry goes to the staging folder *)
+(* undoRestore: the live entry goes to the staging folder. When the staged copy is back there already, what lies
+   in the entry's place is somebody's new work or a closed start's log, and goes to the rollback folder. *)
 UndoAway ==
   /\ pc = "undo" /\ at > 0 /\ TakesAway
   /\ live' = [live EXCEPT ![n] = "none"]
-  /\ IF staged[n] = "none" THEN staged' = [staged EXCEPT ![n] = live[n]] /\ UNCHANGED spare
-                           ELSE spare' = spare \cup {live[n]} /\ UNCHANGED staged
+  /\ \/ staged[n] = "none" /\ staged' = [staged EXCEPT ![n] = live[n]] /\ UNCHANGED <<spare, newer>>
+     \/ staged[n] # "none" /\ KeepsNewer /\ newer' = newer \cup {live[n]} /\ UNCHANGED <<staged, spare>>
+     \/ staged[n] # "none" /\ ~KeepsNewer /\ spare' = spare \cup {live[n]} /\ UNCHANGED <<staged, newer>>
   /\ UNCHANGED <<pc, at, parked, plan, done, kept, mine, stops, refusals>>
 
 (* undoRestore: the old one goes back, the database over the new one *)
@@ -158,7 +166,7 @@ UndoBack ==
   /\ pc = "undo" /\ at > 0 /\ PutsBack
   /\ live' = [live EXCEPT ![n] = parked[n]] /\ parked' = [parked EXCEPT ![n] = "none"]
   /\ at' = at - 1
-  /\ UNCHANGED <<pc, staged, spare, plan, done, kept, mine, stops, refusals>>
+  /\ UNCHANGED <<pc, staged, spare, newer, plan, done, kept, mine, stops, refusals>>
 
 UndoNothing ==
   /\ pc = "undo" /\ at > 0 /\ ~TakesAway /\ ~PutsBack
@@ -167,7 +175,7 @@ UndoNothing ==
 
 UndoForget ==
   /\ pc = "undo" /\ at = 0 /\ pc' = "sweep" /\ at' = 1 /\ plan' = FALSE
-  /\ UNCHANGED <<live, parked, staged, spare, done, kept, mine, stops, refusals>>
+  /\ UNCHANGED <<live, parked, staged, spare, newer, done, kept, mine, stops, refusals>>
 
 (* A refused step ends the undo there, and the desktop stays closed *)
 UndoRefused ==
@@ -180,20 +188,26 @@ UndoRefused ==
 LogFolder ==
   /\ pc = "closed" /\ live["system"] = "none"
   /\ live' = [live EXCEPT !["system"] = "log"]
-  /\ UNCHANGED <<pc, at, parked, staged, spare, plan, done, kept, mine, stops, refusals>>
+  /\ UNCHANGED <<pc, at, parked, staged, spare, newer, plan, done, kept, mine, stops, refusals>>
+
+(* Somebody writes in a free place of the home while no desktop is open, from outside the container say *)
+Writes(i) ==
+  /\ pc \in {"off", "closed"} /\ i # "database" /\ live[i] = "none"
+  /\ live' = [live EXCEPT ![i] = "mine"]
+  /\ UNCHANGED <<pc, at, parked, staged, spare, newer, plan, done, kept, mine, stops, refusals>>
 
 (* onApplicationBootstrap deletes the staged copy, unless an undo file is there *)
 Sweep ==
   /\ pc = "sweep" /\ pc' = "open"
   /\ staged' = [i \in Items |-> "none"] /\ spare' = {}
-  /\ UNCHANGED <<at, live, parked, plan, done, kept, mine, stops, refusals>>
+  /\ UNCHANGED <<at, live, parked, newer, plan, done, kept, mine, stops, refusals>>
 
 ------------------------------------------------------------------------------
 (* The person works on: a new entry, or a change in one that the backup brought *)
 Works(i) ==
   /\ pc = "open" /\ i # "database" /\ live[i] \in {"none", "new"}
-  /\ live' = [live EXCEPT ![i] = "mine"] /\ mine' = mine \cup {i}
-  /\ UNCHANGED <<pc, at, parked, staged, spare, plan, done, kept, stops, refusals>>
+  /\ live' = [live EXCEPT ![i] = IF live[i] = "none" THEN "mine" ELSE "changed"] /\ mine' = mine \cup {i}
+  /\ UNCHANGED <<pc, at, parked, staged, spare, newer, plan, done, kept, stops, refusals>>
 
 Rests == pc \in {"open", "closed"} /\ UNCHANGED vars
 
@@ -201,7 +215,7 @@ Next ==
   \/ WritePlan \/ Park \/ Move \/ Forget \/ Fails
   \/ OwnAway \/ OwnBack \/ OwnForget \/ TidyStaged \/ TidyParked
   \/ Stop \/ Start \/ UndoAway \/ UndoBack \/ UndoNothing \/ UndoForget \/ UndoRefused \/ LogFolder \/ Sweep
-  \/ \E i \in Items : Works(i)
+  \/ \E i \in Items : Works(i) \/ Writes(i)
   \/ Rests
 
 Spec == Init /\ [][Next]_vars
@@ -211,7 +225,7 @@ Spec == Init /\ [][Next]_vars
 OldOnce ==
   ~done => \A i \in HadOld : /\ (live[i] = "old") # (parked[i] = "old")
                              /\ staged[i] # "old"
-                             /\ "old" \notin spare
+                             /\ "old" \notin spare \cup newer
 
 (* An open desktop has all the old files in their places and nothing of the backup, unless the restore was done
    or said itself that some could not go back *)
@@ -219,6 +233,9 @@ OpenMeansWhole ==
   pc = "open" /\ ~done /\ ~kept => /\ \A i \in HadOld : live[i] = "old"
                                    /\ live["music"] \in {"none", "mine"}
 
-(* No start moves what the person made since *)
-MineStays == \A i \in mine : live[i] = "mine"
+(* No start moves what the person made or changed since *)
+MineStays == \A i \in mine : live[i] \in {"mine", "changed"}
+
+(* Nothing that the person or a closed start made in a free place is in a folder that a start deletes *)
+NewWorkKept == \A i \in Items : {"mine", "log"} \cap (spare \cup {staged[i]}) = {}
 =============================================================================

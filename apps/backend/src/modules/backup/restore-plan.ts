@@ -147,8 +147,17 @@ export function undoCutShortRestores(home: string, database: string): CutShortRe
 }
 
 /**
+ * Where something new goes that lies in the place of an old entry: beside the old files, where no start deletes
+ * it. The name is a new one each time, and short enough for the 255 bytes that a file system takes.
+ */
+function newerPlace(rollback: string, name: string): string {
+  return join(rollback, `newer-${randomUUID()}-${name.slice(0, 60)}`);
+}
+
+/**
  * Undo in reverse, and look at the disk before each step, so an undo that was cut short goes on where it
- * stopped. A backup's entry goes to the staging folder, which the start then deletes.
+ * stopped. A backup's entry goes to the staging folder, which the start then deletes. When it is there
+ * already, what lies in its place is the person's, or the log of a start that stayed closed.
  */
 function undoRestore(home: string, folder: string, database: string): void {
   const rollback = join(home, folder);
@@ -161,7 +170,7 @@ function undoRestore(home: string, folder: string, database: string): void {
     const parked = join(rollback, name);
     const staged = join(staging, name);
     if (isThere(parked)) {
-      if (isThere(live)) renameSync(live, isThere(staged) ? join(staging, randomUUID()) : staged);
+      if (isThere(live)) renameSync(live, isThere(staged) ? newerPlace(rollback, name) : staged);
       renameSync(parked, live);
     } else if (!existed && !isThere(staged) && isThere(live)) {
       renameSync(live, staged);

@@ -6,7 +6,8 @@ description: Model-checks a restore of a backup and the start after a stop, so t
 # Verify a restore
 
 One small TLA+ model of a restore and of the start after it, checked by TLC in every order the steps can happen. The
-process may stop after any change on the disk, three times, and the disk may refuse a change, twice.
+process may stop after any change on the disk, three times, and the disk may refuse a change, twice, or three times where
+a config says so.
 
 A restore moves each entry of the home into `.imbatranim-rollback-…` and the backup's entry from
 `.imbatranim-restore-…` into its place, then the database. Before the first move it writes `.imbatranim-undo.json` into
@@ -16,12 +17,15 @@ the rollback folder. That file goes as the last step. A start that finds it undo
 |---|---|
 | `OldOnce`: until the restore is done, every old file is in exactly one place, the home or the rollback folder | The person's only copy is gone |
 | `OpenMeansWhole`: an open desktop has every old file in its place and nothing of the backup, unless the restore was done or said that some files could not go back | The person works in a home that is half old and half backup |
-| `MineStays`: no start moves what the person made or changed since the desktop opened again | New work ends in a folder that the start deletes |
+| `MineStays`: no start moves what the person made or changed since the desktop opened again | Work done after a failed restore is gone from its place |
+| `NewWorkKept`: nothing that the person or a closed start made in a free place is in a folder that a start deletes | New work is deleted with the backup's files |
 
 ## What it says
 
 Every rule holds for the code as it is, with the database inside an entry that the backup brings (`Restore.today.cfg`)
-and beside them (`Restore.today-database-beside.cfg`). Four configs each take one rule of the code away:
+and beside them (`Restore.today-database-beside.cfg`). With three refusals (`Restore.three-refusals.cfg`) the undo file can
+stay although the desktop opens, so the next start does move newer work. It goes into the rollback folder, under a name
+that begins with `newer-`. All rules but `MineStays` hold there too. Five configs each take one rule of the code away:
 
 | Config | Without this | Breaks |
 |---|---|---|
@@ -29,13 +33,14 @@ and beside them (`Restore.today-database-beside.cfg`). Four configs each take on
 | `Restore.database-not-kept.cfg` | the old database staying until the undo file goes | `OldOnce` |
 | `Restore.copy-goes-first.cfg` | the staged copy staying as long as the undo file is there | `MineStays` |
 | `Restore.undo-file-stays.cfg` | the undo file going when the restore undid itself, also after a step that failed | `MineStays` |
+| `Restore.newer-in-staging.cfg` | newer work going beside the old files, and not to the staged copy | `NewWorkKept` |
 
 What it leaves out: what the person does while a restore runs, an entry that comes or goes between the undo file and its
 move, the rows in the database's log (`replaceWith` writes them into the file before it moves that), the order in which
 a power cut loses changes that were not synced (the code syncs the restored files before the undo file is written, then
-the undo file and the folders, and the end of the backup's sessions before the undo file goes), and three refusals in one
-restore. With three, the undo file can stay after a restore that could not undo itself, and the next start undoes over
-newer work.
+the undo file and the folders, and the end of the backup's sessions before the undo file goes), and four refusals in one
+restore. `NewWorkKept` is about a free place. A change inside an entry of the backup, before that entry is out of the
+home again, goes away with it: the disk doesn't tell the two apart. In an open desktop that takes three refusals.
 
 ## Run it
 

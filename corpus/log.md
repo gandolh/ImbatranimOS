@@ -8021,3 +8021,11 @@ deploy.
 when the write throws (1.768.0). `installDatabase` ends the sessions that came with the backup in it, so that is on the
 disk before the undo file goes. Every other write keeps the driver's "normal". A `sync` that says "No space left on
 device", or the words of glibc or musl for a used-up quota, gives the sentence about a full disk. Ready for deploy.
+
+## [2026-12-25] done | An undone restore keeps what lies in an old folder's place
+
+When a start undoes a restore and the backup's copy of a folder is out of the home already, what lies in the folder's
+place is the person's, or the log of a start that stayed closed. It goes into the `.imbatranim-rollback-…` folder under
+a name that begins with `newer-` (1.769.0). The start then has its line for files that an earlier restore left behind,
+and no start deletes that folder. The restore's model has the rule `NewWorkKept` for it, also with three refusals of the
+disk. Ready for deploy.

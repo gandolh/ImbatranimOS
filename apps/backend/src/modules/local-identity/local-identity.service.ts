@@ -191,15 +191,19 @@ export class LocalIdentityService implements OnModuleInit {
     this.dbs.db.prepare("DELETE FROM local_session WHERE token_hash = ?").run(hash(token));
   }
 
-  /** End every local session: after a restore, or a password change elsewhere. */
+  /** After a restore: end every local session, and know no address any more. */
   revokeAll(): void {
     this.dbs.db.prepare("DELETE FROM local_session").run();
+    this.known.forgetAll();
   }
 
   /**
    * Change the owner's password. Every other session ends; the one that asked
    * keeps going, so changing a password does not throw you out. A wrong current
    * password counts as a wrong sign-in from that address does.
+   *
+   * The statement asks for the checked hash, so a change belongs to the password
+   * that is stored when it is made. After it, only this address is known.
    */
   async changePassword(
     current: string,
@@ -207,16 +211,21 @@ export class LocalIdentityService implements OnModuleInit {
     cookieHeader: string | string[] | undefined,
     address: string,
   ): Promise<void> {
-    if ((await this.tryPassword(current, address)) === undefined) {
-      throw new AuthenticationError("The current password is not right");
-    }
-    this.known.add(address);
+    const checked = await this.tryPassword(current, address);
+    if (checked === undefined) throw new AuthenticationError("The current password is not right");
     this.checkPassword(next);
-    this.dbs.db
-      .prepare("UPDATE local_owner SET password_hash = ?, updated_at = ? WHERE id = 1")
-      .run(await hashPassword(next), Date.now());
+    const nextHash = await hashPassword(next);
     const keep = readCookie(cookieHeader, LOCAL_SESSION_COOKIE);
-    this.dbs.db.prepare("DELETE FROM local_session WHERE token_hash <> ?").run(keep ? hash(keep) : "");
+    const { db } = this.dbs;
+    db.transaction(() => {
+      const { changes } = db
+        .prepare("UPDATE local_owner SET password_hash = ?, updated_at = ? WHERE id = 1 AND password_hash = ?")
+        .run(nextHash, Date.now(), checked);
+      if (changes === 0) throw new AuthenticationError("The current password is not right");
+      db.prepare("DELETE FROM local_session WHERE token_hash <> ?").run(keep ? hash(keep) : "");
+    })();
+    this.known.forgetAll();
+    this.known.add(address);
   }
 
   private checkPassword(password: string): void {

@@ -23,7 +23,8 @@ export function connectionOf(address: string): string {
  * The addresses that gave the right password. Tries from each of them have a
  * count of their own (`throttle.ts`), and all other addresses share one.
  *
- * In memory, like the counts: after a restart no address is known.
+ * In memory, like the counts: after a restart no address is known. A new
+ * password and a restore begin the list again.
  */
 export class KnownAddresses {
   /** The one whose last right password is the oldest comes first. */
@@ -44,5 +45,9 @@ export class KnownAddresses {
       if (this.known.size <= MOST_KNOWN) break;
       this.known.delete(oldest);
     }
+  }
+
+  forgetAll(): void {
+    this.known.clear();
   }
 }

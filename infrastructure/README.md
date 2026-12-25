@@ -173,8 +173,9 @@ deploy all use it.
 - **Backoff:** in memory. The first 5 failures are free, then the wait
   doubles from 1 s, capped at 15 min. It resets on a successful sign-in and
   on restart. With `TRUST_PROXY` on, each address that gave the right
-  password has a count of its own (the last 100 of them, until a restart),
-  and all other addresses share one. With it off, each address has a count.
+  password has a count of its own (the last 100 of them, until a new password,
+  a restore or a restart), and all other addresses share one. With it off, each
+  address has a count.
   An IPv6 address counts by its first 64 bits.
 - No two-factor.
 - **CSRF:** the `SameSite=Lax` cookie **plus** an Origin check on all

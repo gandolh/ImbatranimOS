@@ -50,4 +50,15 @@ describe("KnownAddresses", () => {
     known.add(address(101));
     expect(forgotten()).toEqual([1, 2, 102]);
   });
+
+  it("knows nobody once it forgot them all, and learns again", () => {
+    const known = new KnownAddresses();
+    const others = known.countFor(address(1));
+    known.add(address(1));
+    known.add(address(2));
+    known.forgetAll();
+    expect([1, 2].map((n) => known.countFor(address(n)))).toEqual([others, others]);
+    known.add(address(2));
+    expect(known.countFor(address(2))).not.toBe(others);
+  });
 });

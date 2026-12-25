@@ -5,6 +5,7 @@ import { join } from "path";
 
 import type { Env } from "../../config/env.schema";
 import { DbService } from "../../db/db.service";
+import { AuthenticationError } from "../identity/identity.types";
 import { makeLocalIdentity, makeTestDb } from "../identity/testing";
 import { LOCAL_SESSION_COOKIE, LocalIdentityService } from "./local-identity.service";
 
@@ -170,10 +171,43 @@ describe("LocalIdentityService: tries at the owner's password", () => {
     expect(await inTurn(ipv4)).toEqual([...Array<End>(6).fill("wrong"), 1000]);
   });
 
+  const NEXT = "a brand new passphrase";
+  const ELSEWHERE = "192.0.2.2";
+  const sessions = () => db.db.prepare("SELECT count(*) FROM local_session").pluck().get();
+  /** The cookie of a new session. */
+  async function signedIn(from: string): Promise<string> {
+    const opened = local.signIn(RIGHT, from);
+    await releaseAll();
+    return `${LOCAL_SESSION_COOKIE}=${(await opened).token}`;
+  }
+
+  /** Runs `test` on a database in a file, with a restore of a backup whose password is NEXT. */
+  async function withBackup(test: (restore: () => void) => Promise<void>): Promise<void> {
+    const folder = mkdtempSync(join(tmpdir(), "local-identity-"));
+    const inFile = async (name: string, password: string) => {
+      const config = { get: (key: string) => (key === "DB_PATH" ? join(folder, name) : undefined) };
+      const opened = new DbService(config as unknown as ConfigService<Env, true>);
+      opened.onModuleInit();
+      await makeLocalIdentity(opened).setUp({ username: "Ana", password });
+      return opened;
+    };
+    try {
+      const backup = await inFile("backup", NEXT);
+      backup.snapshotTo(join(folder, "snapshot"));
+      backup.db.close();
+      db.db.close();
+      db = await inFile("live", RIGHT);
+      local = makeLocalIdentity(db);
+      await test(() => {
+        db.replaceWith(join(folder, "snapshot"));
+        local.revokeAll();
+      });
+    } finally {
+      rmSync(folder, { recursive: true, force: true });
+    }
+  }
+
   describe("a session belongs to the password that is stored when it opens", () => {
-    const NEXT = "a brand new passphrase";
-    const ELSEWHERE = "192.0.2.2";
-    const sessions = () => db.db.prepare("SELECT count(*) FROM local_session").pluck().get();
     /** A right password whose check is held, and what lets it end. */
     async function heldSignIn(): Promise<() => Promise<End>> {
       const attempt = signIn(RIGHT, ELSEWHERE);
@@ -187,9 +221,7 @@ describe("LocalIdentityService: tries at the owner's password", () => {
     }
 
     it("with a password change, and counts nothing as wrong", async () => {
-      const opened = local.signIn(RIGHT, HOME);
-      await releaseAll();
-      const cookie = `${LOCAL_SESSION_COOKIE}=${(await opened).token}`;
+      const cookie = await signedIn(HOME);
       const letGo = await heldSignIn();
       const changed = local.changePassword(RIGHT, NEXT, cookie, HOME);
       await settle();
@@ -203,34 +235,74 @@ describe("LocalIdentityService: tries at the owner's password", () => {
       expect(await inTurn(wrong)).toEqual([...Array<End>(6).fill("wrong"), 1000]);
     });
 
-    it("with a restored database", async () => {
-      const folder = mkdtempSync(join(tmpdir(), "local-identity-"));
-      const inFile = async (name: string, password: string) => {
-        const config = { get: (key: string) => (key === "DB_PATH" ? join(folder, name) : undefined) };
-        const opened = new DbService(config as unknown as ConfigService<Env, true>);
-        opened.onModuleInit();
-        await makeLocalIdentity(opened).setUp({ username: "Ana", password });
-        return opened;
-      };
-      try {
-        const backup = await inFile("backup", NEXT);
-        backup.snapshotTo(join(folder, "snapshot"));
-        backup.db.close();
-        db.db.close();
-        db = await inFile("live", RIGHT);
-        local = makeLocalIdentity(db);
-
+    it("with a restored database", () =>
+      withBackup(async (restore) => {
         const letGo = await heldSignIn();
-        // As a restore does.
-        db.replaceWith(join(folder, "snapshot"));
-        local.revokeAll();
+        restore();
         expect(await letGo()).toBe("wrong");
         expect(sessions()).toBe(0);
         expect(await inTurn([() => signIn(NEXT)])).toEqual(["in"]);
         expect(sessions()).toBe(1);
-      } finally {
-        rmSync(folder, { recursive: true, force: true });
-      }
+      }));
+  });
+
+  describe("a password change belongs to the password it was checked against", () => {
+    const LATER = "a passphrase that comes second";
+
+    it("with another change, and counts nothing as wrong", async () => {
+      const [first, second] = [await signedIn(HOME), await signedIn(ELSEWHERE)];
+      const changes = [
+        local.changePassword(RIGHT, NEXT, first, HOME),
+        local.changePassword(RIGHT, LATER, second, ELSEWHERE),
+      ];
+      const ends = Promise.allSettled(changes);
+      await settle();
+      expect(running.map((check) => check.password)).toEqual([RIGHT, RIGHT]);
+      await releaseAll();
+
+      expect(await ends).toEqual([
+        { status: "fulfilled", value: undefined },
+        { status: "rejected", reason: new AuthenticationError("The current password is not right") },
+      ]);
+      expect(sessions()).toBe(1);
+      await expect(local.authenticate(first)).resolves.toMatchObject({ username: "Ana" });
+      const wrong = Array<() => Promise<End>>(7).fill(() => signIn(LATER, ELSEWHERE));
+      expect(await inTurn([...wrong, () => signIn(NEXT)])).toEqual([...Array<End>(6).fill("wrong"), 1000, "in"]);
+    });
+
+    it("with another change, when both checks end in the same moment", async () => {
+      const both = [change(RIGHT, NEXT), change(RIGHT, LATER, ELSEWHERE)];
+      await settle();
+      for (const check of [...running]) check.release();
+
+      expect(await Promise.all(both)).toEqual(["in", "wrong"]);
+      expect(await inTurn([() => signIn(LATER), () => signIn(NEXT)])).toEqual(["wrong", "in"]);
+    });
+
+    it("with a restored database", () =>
+      withBackup(async (restore) => {
+        const cookie = await signedIn(HOME);
+        const late = endOf(local.changePassword(RIGHT, LATER, cookie, HOME));
+        await settle();
+        restore();
+        await releaseAll();
+
+        expect(await late).toBe("wrong");
+        expect(sessions()).toBe(0);
+        expect(await inTurn([() => signIn(LATER), () => signIn(NEXT)])).toEqual(["wrong", "in"]);
+      }));
+
+    it("and keeps the old password when the other sessions can't end", async () => {
+      const cookie = await signedIn(HOME);
+      await signedIn(ELSEWHERE);
+      db.db.exec(
+        "CREATE TRIGGER stuck BEFORE DELETE ON local_session BEGIN SELECT RAISE(ABORT, 'injected: a session stays'); END",
+      );
+      const reason = local.changePassword(RIGHT, NEXT, cookie, HOME).catch((err: Error) => err.message);
+      await releaseAll();
+      expect(await reason).toContain("injected");
+
+      expect(await inTurn([() => signIn(NEXT), () => signIn(RIGHT)])).toEqual(["wrong", "in"]);
     });
   });
 
@@ -287,6 +359,37 @@ describe("LocalIdentityService: tries at the owner's password", () => {
         ...Array<End>(6).fill("wrong"),
       ]);
       expect(await inTurn([() => signIn(next), () => signIn(next, elsewhere(2))])).toEqual(["in", 1000]);
+    });
+
+    /** Six wrong ones, after which every address without a count of its own waits. */
+    const strangers = Array<() => Promise<End>>(6).fill(() => signIn("a slip", elsewhere(9)));
+    const allWrong = Array<End>(6).fill("wrong");
+
+    it("knows only the address that made a change after it", async () => {
+      expect(await inTurn([1, 2].map((n) => () => signIn(RIGHT, elsewhere(n))))).toEqual(["in", "in"]);
+      const both = [change(RIGHT, NEXT), change(RIGHT, "a passphrase that comes second", elsewhere(1))];
+      await settle();
+      for (const check of [...running]) check.release();
+      expect(await Promise.all(both)).toEqual(["in", "wrong"]);
+
+      const after = [HOME, elsewhere(1), elsewhere(2)].map((from) => () => signIn(NEXT, from));
+      expect(await inTurn([...strangers, ...after])).toEqual([...allWrong, "in", 1000, 1000]);
+    });
+
+    it("knows no address after a restore", async () => {
+      expect(await inTurn([() => signIn(RIGHT)])).toEqual(["in"]);
+      local.revokeAll();
+      expect(await inTurn([...strangers, () => signIn(RIGHT)])).toEqual([...allWrong, 1000]);
+    });
+
+    it("knows the same addresses as before when the new password is too short", async () => {
+      expect(await inTurn([() => signIn(RIGHT)])).toEqual(["in"]);
+      const tooShort = local.changePassword(RIGHT, "short", undefined, elsewhere(1));
+      const reason = tooShort.catch((err: Error) => err.message);
+      await releaseAll();
+      expect(await reason).toBe("Use at least 10 characters");
+      const after = [HOME, elsewhere(1)].map((from) => () => signIn(RIGHT, from));
+      expect(await inTurn([...strangers, ...after])).toEqual([...allWrong, "in", 1000]);
     });
 
     it("knows an address by the password that is stored then", async () => {

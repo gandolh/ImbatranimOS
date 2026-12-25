@@ -7977,3 +7977,10 @@ whoever hosts it, and the compose file's comment says that only a proxy on the s
 
 The guard's comment and the architecture diagram name the desktop's own host too (1.762.0), and the README says when
 Caddy's `{client_ip}` is the visitor's address.
+
+## [2026-12-25] done | A password change is one statement on the password it checked
+
+The change asks for the hash that the current password was checked against, and ends the other sessions in the same
+transaction (1.763.0). Without a row the answer is "The current password is not right". A new password and a restore
+begin the list of known addresses again, and the address that made the change is the first one on it. The tables stay as
+they are. Ready for deploy.

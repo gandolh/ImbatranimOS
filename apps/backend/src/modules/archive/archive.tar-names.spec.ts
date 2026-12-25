@@ -352,7 +352,13 @@ describe.each(PROGRAMS)("Extract — the names in a tar archive, with %s", (prog
 });
 
 it("counts every file and folder once, with the folders tar makes by itself", () => {
-  const entry = (name: string, kind: TarEntry["kind"] = "file"): TarEntry => ({ name, kind, size: 0, target: "" });
+  const entry = (name: string, kind: TarEntry["kind"] = "file"): TarEntry => ({
+    name,
+    kind,
+    mode: 0o755,
+    size: 0,
+    target: "",
+  });
   const entries = [entry("./", "folder"), entry("./a/", "folder"), entry("./a/b/c"), entry("a/b/d"), entry("a/b/d")];
 
   expect(refuseUnsafeEntries(entries, 4)).toBe(4);

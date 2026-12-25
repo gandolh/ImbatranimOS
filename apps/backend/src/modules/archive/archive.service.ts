@@ -21,7 +21,14 @@ import { basename, dirname, join, posix, relative, sep } from "path";
 import { randomUUID } from "crypto";
 import { openZipEntry, readZipDirectory, ZipFormatError } from "./zip-reader";
 import { DEFLATE_LEVEL, ZipWriter } from "./zip-writer";
-import { entryPath, entrySegments, readTarListing, refuseUnsafeEntries, type TarEntry } from "./tar-listing";
+import {
+  closedFolders,
+  entryPath,
+  entrySegments,
+  readTarListing,
+  refuseUnsafeEntries,
+  type TarEntry,
+} from "./tar-listing";
 import { FilesService } from "../files/files.service";
 import { numberedName } from "../files/numbered-name";
 import { childEnv } from "../../child-env";
@@ -65,6 +72,47 @@ async function removeMade(leaf: string, top: string): Promise<void> {
       return;
     }
     if (dir === top || dirname(dir) === dir) return;
+  }
+}
+
+/** What a folder's owner needs to put files into it, find them and move them. Nobody else gets in meanwhile. */
+const OWNER_ONLY = 0o700;
+
+const parentsFirst = (paths: Iterable<string>): string[] => [...paths].sort((a, b) => a.length - b.length);
+
+/** Open a folder to its owner. Anything else at `abs`, a link too, stays as it is. */
+async function openFolder(abs: string): Promise<void> {
+  if ((await fs.lstat(abs)).isDirectory()) await fs.chmod(abs, OWNER_ONLY);
+}
+
+/** Open every folder of a tree to its owner. No link is followed. */
+async function openTree(abs: string): Promise<void> {
+  await openFolder(abs);
+  for (const d of await fs.readdir(abs, { withFileTypes: true })) {
+    if (d.isDirectory()) await openTree(join(abs, d.name));
+  }
+}
+
+/** Delete a tree that was unpacked from an archive. `fs.rm` stops at a folder its owner can't write into. */
+async function removeUnpacked(abs: string): Promise<void> {
+  await fs.rm(abs, { recursive: true, force: true }).catch(async (err: NodeJS.ErrnoException) => {
+    if (err.code !== "EACCES" && err.code !== "EPERM") throw err;
+    await openTree(abs);
+    await fs.rm(abs, { recursive: true, force: true });
+  });
+}
+
+/** Give the folder at `abs` its mode. If there is a link or nothing by now, someone changed it, and it stays that way. */
+async function giveMode(abs: string, mode: number): Promise<void> {
+  const flags = fsConstants.O_RDONLY | fsConstants.O_DIRECTORY | fsConstants.O_NOFOLLOW;
+  const folder = await fs.open(abs, flags).catch((err: NodeJS.ErrnoException) => {
+    if (err.code === "ENOENT" || err.code === "ENOTDIR" || err.code === "ELOOP") return null;
+    throw err;
+  });
+  try {
+    await folder?.chmod(mode);
+  } finally {
+    await folder?.close();
   }
 }
 
@@ -630,6 +678,7 @@ export class ArchiveService {
    *   (c) walk the extracted tree: reject any symlink whose target escapes the
    *       temp root — so a symlink-escape entry never reaches the real dest.
    *   (d) only then move the validated tree into the destination.
+   *   (e) last, give the folders their modes that had to stay open until then.
    */
   private async extractTar(
     root: string,
@@ -650,12 +699,13 @@ export class ArchiveService {
       archiveAbs,
       flavour,
       only,
+      openFolders: true,
     });
     try {
-      const entries = await this.mergeTree(staged.stagingAbs, destAbs);
+      const entries = await this.mergeTree(staged.stagingAbs, destAbs, staged.folderModes);
       return { dest: destVirtual, entries, totalBytes: staged.totalBytes };
     } finally {
-      await fs.rm(staged.stagingAbs, { recursive: true, force: true });
+      await removeUnpacked(staged.stagingAbs);
     }
   }
 
@@ -684,6 +734,10 @@ export class ArchiveService {
    *
    * A choice with a {@link PATTERN_LETTER} in it can't be left to `tar`. Then the whole archive is unpacked into a
    * folder beside the staging folder, only the chosen entries go on, and the rest is gone before the check of the tree.
+   *
+   * With `openFolders` an archive may hold folders that their owner can't write into. In the staging folder they and
+   * the ones above them are open to the owner alone, because Linux moves no read-only folder into another one. The
+   * caller gives them their modes, `folderModes`, once they lie in their place: the deepest first.
    */
   async stageTarExtraction(opts: {
     root: string;
@@ -698,8 +752,14 @@ export class ArchiveService {
     maxEntries?: number;
     timeoutMs?: number;
     keepLinks?: boolean;
-  }): Promise<{ stagingAbs: string; members: string[]; totalBytes: number }> {
-    const { root, destVirtual, tmpVirtual, archiveAbs, flavour, only, keepLinks = false } = opts;
+    openFolders?: boolean;
+  }): Promise<{
+    stagingAbs: string;
+    members: string[];
+    totalBytes: number;
+    folderModes: ReadonlyMap<string, number>;
+  }> {
+    const { root, destVirtual, tmpVirtual, archiveAbs, flavour, only, keepLinks = false, openFolders = false } = opts;
     const maxEntries = opts.maxEntries ?? MAX_ENTRIES();
     const maxTotalBytes = opts.maxTotalBytes ?? MAX_TOTAL_BYTES();
     const timeout = opts.timeoutMs ?? TAR_TIMEOUT_MS;
@@ -731,6 +791,9 @@ export class ArchiveService {
 
     try {
       await fs.mkdir(unpackedAbs, { recursive: true });
+      let folderModes = openFolders
+        ? await this.makeClosedFolders(unpackedAbs, entries, picked ? undefined : only)
+        : new Map<string, number>();
       const extractArgs = [
         `-x${flag}f`,
         archiveAbs,
@@ -743,18 +806,48 @@ export class ArchiveService {
         timeout,
         env: childEnv(),
       });
+      // GNU tar has given these their modes by now, and the archive's own folder too.
+      if (openFolders) {
+        for (const path of ["", ...parentsFirst(folderModes.keys())]) await openFolder(join(unpackedAbs, path));
+      }
       if (picked) {
-        await this.moveChosen(unpackedAbs, stagingAbs, picked);
-        await fs.rm(unpackedAbs, { recursive: true, force: true });
+        const moved = await this.moveChosen(unpackedAbs, stagingAbs, picked);
+        folderModes = new Map([...folderModes].filter(([path]) => isAtOrBelow(path, moved)));
+        await removeUnpacked(unpackedAbs);
       }
 
       const totalBytes = await this.verifyExtractedTree(stagingAbs, { maxTotalBytes, maxEntries, keepLinks });
-      return { stagingAbs, members, totalBytes };
+      return { stagingAbs, members, totalBytes, folderModes };
     } catch (err) {
-      await fs.rm(unpackedAbs, { recursive: true, force: true });
-      await fs.rm(stagingAbs, { recursive: true, force: true });
+      await removeUnpacked(unpackedAbs);
+      await removeUnpacked(stagingAbs);
       throw err;
     }
+  }
+
+  /**
+   * Make the folders that their owner couldn't write into, before `tar` does. busybox's gives a folder its mode when it
+   * makes it, and then can't put anything into it. A folder that is there already it leaves as it is.
+   *
+   * Returns the mode that `tar` would give each: the listed one, without what the umask takes off a new folder.
+   */
+  private async makeClosedFolders(
+    toAbs: string,
+    entries: readonly TarEntry[],
+    only: ReadonlySet<string> | undefined,
+  ): Promise<Map<string, number>> {
+    const folders = entries.filter((entry) => entry.kind === "folder");
+    if (closedFolders(folders.map(({ name, mode }) => ({ path: entryPath(name), mode }))).size === 0) return new Map();
+    const onDisk = await readerOfListedNames();
+    const chosen = only && new Set([...only].map((name) => entryPath(onDisk(name))));
+    const closed = closedFolders(
+      folders
+        .map(({ name, mode }) => ({ path: entryPath(onDisk(name)), mode }))
+        .filter(({ path }) => !chosen || isAtOrBelow(path, chosen)),
+    );
+    const { mode: ofANewFolder } = await fs.stat(toAbs);
+    for (const path of parentsFirst(closed.keys())) await fs.mkdir(join(toAbs, path), { mode: OWNER_ONLY });
+    return new Map([...closed].map(([path, mode]) => [path, mode & ofANewFolder]));
   }
 
   /** The whole archive is unpacked for such a choice, so all of it has to stay under the cap. */
@@ -768,8 +861,9 @@ export class ArchiveService {
   /**
    * Move the chosen entries, each with what is below it, out of a whole unpacked archive. The folders above them are
    * made as `tar` makes one that wasn't asked for. The names were checked before `tar` ran, so they work as paths.
+   * Returns the paths it moved.
    */
-  private async moveChosen(fromAbs: string, toAbs: string, chosen: ReadonlySet<string>): Promise<void> {
+  private async moveChosen(fromAbs: string, toAbs: string, chosen: ReadonlySet<string>): Promise<Set<string>> {
     const onDisk = await readerOfListedNames();
     const paths = [...chosen].map((name) => ({ name, path: entryPath(onDisk(name)) }));
     const moved = new Set<string>();
@@ -783,6 +877,7 @@ export class ArchiveService {
         throw new BadRequestException(`That archive does not contain an entry named ${name}`);
       });
     }
+    return moved;
   }
 
   /**
@@ -862,9 +957,17 @@ export class ArchiveService {
    * no prompt and no Trash. Now an existing directory is merged
    * into, a same-path file is replaced by `rename` (atomic), and nothing that
    * the archive does not contain is touched.
+   *
+   * At the end the folders in `folderModes` get their modes, the deepest first: a closed folder keeps its owner out
+   * too. A folder that was here before keeps the mode it has.
    */
-  private async mergeTree(fromAbs: string, toAbs: string): Promise<number> {
+  private async mergeTree(
+    fromAbs: string,
+    toAbs: string,
+    folderModes: ReadonlyMap<string, number> = new Map(),
+  ): Promise<number> {
     let files = 0;
+    const movedIn = new Set<string>();
     const merge = async (from: string, to: string): Promise<void> => {
       for (const d of await fs.readdir(from, { withFileTypes: true })) {
         const src = join(from, d.name);
@@ -878,6 +981,7 @@ export class ArchiveService {
           files += await countFiles(src);
           if (existing) await fs.rm(dst);
           await fs.rename(src, dst);
+          movedIn.add(relative(toAbs, dst));
           continue;
         }
         if (existing?.isDirectory()) {
@@ -896,7 +1000,13 @@ export class ArchiveService {
       }
       return n;
     };
-    await merge(fromAbs, toAbs);
+    try {
+      await merge(fromAbs, toAbs);
+    } finally {
+      for (const path of parentsFirst(folderModes.keys()).reverse()) {
+        if (isAtOrBelow(path, movedIn)) await giveMode(join(toAbs, path), folderModes.get(path) ?? OWNER_ONLY);
+      }
+    }
     return files;
   }
 

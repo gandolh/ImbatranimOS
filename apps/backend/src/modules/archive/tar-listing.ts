@@ -9,12 +9,14 @@ export interface TarEntry {
   /** As `tar` prints it. GNU's escapes a line break in it, busybox's doesn't. */
   name: string;
   kind: "folder" | "file" | "link" | "second name" | "other";
+  /** Who may read, write and enter it. The special bits are left out, as `tar` leaves them out for an ordinary user. */
+  mode: number;
   size: number;
   /** What a link points to, or the name a second name stands for. */
   target: string;
 }
 
-type Reading = Pick<TarEntry, "kind" | "size" | "target"> & { continues: boolean };
+type Reading = Omit<TarEntry, "name"> & { continues: boolean };
 
 const KINDS: Partial<Record<string, TarEntry["kind"]>> = { d: "folder", "-": "file", l: "link", h: "second name" };
 const TARGET = /^(?: -> | link to )([^]*)$/;
@@ -72,12 +74,13 @@ function readEntries(names: string[], details: string[]): TarEntry[] {
 /** Every way to read `line` as the one that ends with, or goes on with, `name`. */
 function readingsOf(name: string, line: string, last: TarEntry | undefined): Reading[] {
   const readings: Reading[] = [];
-  const read = (rest: string, letter: string, size: number, continues: boolean): void => {
+  const read = (rest: string, letter: string, mode: number, size: number, continues: boolean): void => {
     const target = TARGET.exec(rest)?.[1];
     if (rest !== "" && target === undefined) return;
     const kind = KINDS[letter] ?? "other";
     readings.push({
       kind: kind === "file" && target !== undefined ? "second name" : kind,
+      mode,
       size,
       target: target ?? "",
       continues,
@@ -85,13 +88,34 @@ function readingsOf(name: string, line: string, last: TarEntry | undefined): Rea
   };
   if (last && line.startsWith(name)) {
     const letter = Object.keys(KINDS).find((key) => KINDS[key] === last.kind) ?? "";
-    read(line.slice(name.length), letter, last.size, true);
+    read(line.slice(name.length), letter, last.mode, last.size, true);
   }
   for (let at = line.indexOf(` ${name}`); at !== -1; at = line.indexOf(` ${name}`, at + 1)) {
     const size = BEFORE_THE_NAME.exec(line.slice(Math.max(0, at - LONGEST_BEFORE_THE_NAME), at))?.[1];
-    if (size !== undefined) read(line.slice(at + 1 + name.length), line[0], Number(size), false);
+    if (size !== undefined) read(line.slice(at + 1 + name.length), line[0], modeOf(line), Number(size), false);
   }
   return readings;
+}
+
+/** `drwxr-x--x` is 0751. An `s` or a `t` is an `x` with a special bit, and an `S` or a `T` is that bit alone. */
+function modeOf(line: string): number {
+  return [...line.slice(1, 10)].reduce((mode, letter) => mode * 2 + (/[-ST]/.test(letter) ? 0 : 1), 0);
+}
+
+/**
+ * The folders that their owner can't list, enter or write into, and the ones above them, each with the mode it has in
+ * the archive. A folder that comes twice has the mode of the last one, and one that no entry names has a new folder's.
+ */
+export function closedFolders(folders: readonly { path: string; mode: number }[]): Map<string, number> {
+  const listed = new Map(folders.map(({ path, mode }) => [path, mode]));
+  const found = new Map<string, number>();
+  for (const { path, mode } of folders) {
+    if ((mode & 0o700) === 0o700) continue;
+    for (let at = path; at !== "" && !found.has(at); at = at.slice(0, Math.max(at.lastIndexOf("/"), 0))) {
+      found.set(at, listed.get(at) ?? 0o777);
+    }
+  }
+  return found;
 }
 
 function unreadable(): BadRequestException {

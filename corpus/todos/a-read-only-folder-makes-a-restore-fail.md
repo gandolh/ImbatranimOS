@@ -7,7 +7,7 @@ tags: [backup, backend]
 
 # A read-only folder makes a restore fail
 
-Promoted on 2026-12-24 to [brief 248](../briefs/todo/248-an-archive-with-a-read-only-folder-unpacks.md), [brief
+Promoted on 2026-12-24 to [brief 248](../briefs/done/248-an-archive-with-a-read-only-folder-unpacks.md), [brief
 274](../briefs/todo/274-a-home-with-a-read-only-folder-restores.md) and [brief
 275](../briefs/todo/275-a-read-only-folder-at-the-top-of-the-home-restores.md).
 

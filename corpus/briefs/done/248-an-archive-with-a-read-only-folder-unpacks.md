@@ -81,3 +81,47 @@ All settled. None is open.
   and after.
 - The existing specs of the archive and backup folders pass unchanged.
 - `npm run check` exits 0. Deploy step: `server`, the owner's.
+
+## Outcome (2026-12-25)
+
+Built as written, 1.755.0. A tar with read-only folders in it unpacks in Files, and the folders are read-only again when
+everything is in its place. Ready for deploy (`server`).
+
+- **Where things are.** `tar-listing.ts`: `TarEntry.mode`, and `closedFolders`, which picks the folders to make first and
+  the ones above them. `archive.service.ts`: `makeClosedFolders` makes them with 0700 before `tar` runs, `mergeTree` gives
+  the modes at the end, and `removeUnpacked` deletes a staging folder that has closed folders in it.
+- **For brief 274:** ask with `openFolders: true`. The answer has `folderModes`, a map from the path in the tree to the
+  mode, with the umask and the special bits already taken off. Without the question the map is empty and `tar` does what
+  it did. Give them the deepest first, with `giveMode`, which follows no link.
+- **"Couldn't write into" is taken as anything less than 0700 for the owner.** A folder without r can't be looked through
+  for the size check, and one without x can't be entered, so 0666, 0333 and 0000 go the same way as 0555.
+- **Two cases the brief didn't name.** An archive's own folder (`./`) can be read-only: GNU `tar` closes the staging folder
+  with it, so that is opened again too, and the target keeps its own mode, as before. And where an archive names a folder
+  twice, once closed and once open, it is made first as well, because busybox stops at the closed one.
+- **What GNU `tar -xzf` gives** in an empty folder is checked by the spec itself, for the six archives that the tests
+  expect it of. By hand on the image's busybox 1.37.0 one difference was seen, and it is as old as the image: a folder that
+  isn't closed keeps its sticky bit there (1755, GNU 0755).
+- **Tests first:** 26 of the first 42 cases failed on the old code, 15 of them with busybox. They ran as an ordinary user
+  (id 1000), once with GNU tar 1.35 first in the path and once with the image's busybox first. Every case of the new spec
+  passes in both. In the second run 15 older cases of the folder fail: six expect GNU's answers from the first `tar`, and
+  nine pack with `xz`, which the image doesn't have.
+- **Each rule broken once, and seen by a test** (17): not made first, made with an ordinary mode, not opened again after
+  `tar`, nor the archive's own folder, a file in a folder's place opened too, the modes from the top down, a folder that was
+  there given the archive's mode, the umask left out, no modes after a merge that stopped, a staging folder deleted without
+  opening it, links followed while opening, a choice that makes every closed folder, one file's folders given the archive's
+  modes, the restore asked too, the first of two entries counting, a special bit read as an x, and only folders without w
+  counting. The one for links wasn't caught at first: the link has to lie in the closed folder. Not shown by a test: that
+  `giveMode` leaves a link alone which someone puts in a folder's place in that moment.
+- **By hand in the running desktop,** on a throwaway home and with the image's busybox: `Mod/cache` at 0555 and a private
+  folder with a read-only one, packed with `tar -czf` in the Terminal, unpacked with Extract… in Files. `ls -ld` in the
+  Terminal shows `dr-xr-xr-x` for `Mod/cache` and `private/ro`, and `drwx------` for `private`. Then the same archive into a
+  folder with things of its own, a `private` among them: every row that was in the home had the same name, size, mode and
+  checksum after. No staging folder was left.
+- **One older test changed by a word:** the entry that `archive.tar-names.spec.ts` makes by hand has a mode now, because
+  `TarEntry` has one.
+
+**As it was:** a read-only folder in the target that the archive has a file for still stops the unpacking, with the raw
+"EACCES" as its message. GNU `tar` refuses that too. Nothing in that folder changes.
+
+**Brief 243's rest is gone:** a choice with a bracket or a star works with a read-only folder in the archive, and leaves no
+folder behind with either program.

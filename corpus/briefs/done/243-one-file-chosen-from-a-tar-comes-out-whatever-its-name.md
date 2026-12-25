@@ -115,7 +115,7 @@ the same name as another entry is left as it was. Ready for deploy (`server`).
 now says that the archive has no such entry.
 
 **A read-only folder in the archive still stops such a choice,** until
-[brief 248](../todo/248-an-archive-with-a-read-only-folder-unpacks.md). The whole archive is unpacked for it, so the
+[brief 248](248-an-archive-with-a-read-only-folder-unpacks.md). The whole archive is unpacked for it, so the
 folder counts also when nobody chose it. Run with both programs: busybox can't unpack it and nothing is left behind. GNU
 `tar` unpacks it, and then the first folder can't be deleted, so both staging folders stay. `n[1].txt` failed with
 busybox before too, but `p*.txt` came out of such an archive, with the others. An ordinary name comes out as before.

@@ -7818,7 +7818,7 @@ code before it became a brief. Nothing was built.
   alone.
 - [Brief 247](briefs/done/247-a-refused-archive-leaves-no-empty-folder.md), A refused archive leaves no empty folder
   behind: an archive that is refused or damaged leaves no new, empty folder.
-- [Brief 248](briefs/todo/248-an-archive-with-a-read-only-folder-unpacks.md), An archive with a read-only folder
+- [Brief 248](briefs/done/248-an-archive-with-a-read-only-folder-unpacks.md), An archive with a read-only folder
   unpacks in Files: Extract unpacks a tar with read-only folders, and the folders are read-only afterwards.
 - [Brief 249](briefs/todo/249-renaming-a-launcher-never-damages-its-file.md), Renaming a launcher never damages its
   file: a launcher file that isn't UTF-8 isn't rewritten when it is renamed.
@@ -7931,3 +7931,11 @@ Extract made the new folder before it looked into the archive, so a refused or d
 try made `name (2)` beside it (1.754.0). Now the folders that this call made go again when the unpacking failed, as long
 as they are empty. A folder that was there before stays, empty or not. Empty folders from earlier tries aren't looked
 for. Ready for deploy. [Brief 247](briefs/done/247-a-refused-archive-leaves-no-empty-folder.md).
+
+## [2026-12-25] done | Brief 248: an archive with a read-only folder unpacks in Files
+
+The image's busybox `tar` gives a folder its mode at once and then can't write into it, so an archive with a read-only
+folder, as Go's module cache has, didn't unpack (1.755.0). The server now makes such folders and the ones above them
+first, open to their owner alone, and gives them their modes when everything lies in its place, the deepest first. A
+folder that was in the target before keeps its mode. A restore doesn't ask for this yet: that is brief 274. Ready for
+deploy. [Brief 248](briefs/done/248-an-archive-with-a-read-only-folder-unpacks.md).

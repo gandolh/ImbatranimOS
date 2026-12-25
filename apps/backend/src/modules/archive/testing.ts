@@ -7,6 +7,8 @@ export interface PackedEntry {
   type: "file" | "folder" | "link" | "second name" | "pipe";
   target?: string;
   content?: Buffer;
+  /** 0755 for a folder and 0644 for the rest, when it isn't given. */
+  mode?: number;
   owner?: string;
   /** In seconds. GNU tar prints one it can't write as a date as a bare number. */
   time?: bigint;
@@ -22,6 +24,7 @@ function block({
   type,
   target = "",
   content = Buffer.alloc(0),
+  mode = type === "folder" ? 0o755 : 0o644,
   owner = "",
   time = 1_766_000_000n,
 }: Block): Buffer {
@@ -29,7 +32,7 @@ function block({
   const octal = (value: number, at: number, length: number) =>
     header.write(value.toString(8).padStart(length - 1, "0"), at);
   header.write(name.slice(0, LONGEST_NAME_IN_A_HEADER), 0);
-  octal(type === "folder" ? 0o755 : 0o644, 100, 8);
+  octal(mode, 100, 8);
   octal(0, 108, 8);
   octal(0, 116, 8);
   octal(content.length, 124, 12);

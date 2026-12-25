@@ -7963,3 +7963,8 @@ are the same. Ready for deploy.
 One statement asks for the hash that the password was checked against and opens the session (1.759.0). So a session
 belongs to the password that is stored when it opens, after a change and after a restore. The tables stay as they are.
 Ready for deploy.
+
+## [2026-12-25] done | The file sender has one guard for a browser that left
+
+`sendStream` closes the file in the `catch` around `pipeline`, for every reason `pipeline` has to throw (1.760.0). The
+look at the answer before it is gone. Nothing a person sees changes. Ready for deploy.

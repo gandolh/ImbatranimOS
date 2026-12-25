@@ -13,10 +13,6 @@ import { pipeline, type Readable } from "stream";
 export function sendStream(res: ServerResponse, source: Readable): void {
   // A file that can't be opened says so even after it was destroyed, and an error nobody hears ends the process.
   source.on("error", () => undefined);
-  if (res.destroyed || res.closed) {
-    source.destroy();
-    return;
-  }
   try {
     // Destroys both when either ends early.
     pipeline(source, res, () => undefined);

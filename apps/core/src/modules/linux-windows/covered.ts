@@ -14,6 +14,13 @@ export type StackWindow = Box & {
   popup: boolean;
 };
 
+/**
+ * The largest corner radius a theme gives a floating window (`--k-radius-window`).
+ * A theme with square corners covers a little more than this says, which only
+ * keeps a window drawing that needn't.
+ */
+export const WINDOW_CORNER_PX = 12;
+
 /** What is left of `box` outside `cover`, as up to four boxes. */
 function outside(box: Box, cover: Box): Box[] {
   const left = Math.max(box.x, cover.x);

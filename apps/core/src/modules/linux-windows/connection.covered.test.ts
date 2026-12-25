@@ -272,6 +272,37 @@ describe("a Linux window that nothing can be seen of", () => {
   });
 });
 
+describe("a Linux window that comes back when the tab takes its session back", () => {
+  /** The tab loses its connection with the window on workspace `at`, and takes the session back with 1 open. */
+  function takenBack(at: 1 | 2) {
+    const { socket, linux } = desk();
+    useWindowStore.getState().moveWindowToWorkspace(linux, at);
+    useWindowStore.getState().setActiveWorkspace(1);
+    socket.onclose?.({ code: 1006 });
+    vi.advanceTimersByTime(1000);
+    const second = FakeSocket.all[1]!;
+    second.onopen?.();
+    second.say({ type: "session", resumed: true });
+    second.say(created(5));
+    return second;
+  }
+
+  it("is hidden from the host at once on a workspace that isn't open, and shown when that one opens", () => {
+    const socket = takenBack(2);
+    expect(told(socket)).toEqual(["5:hide"]);
+    useWindowStore.getState().setActiveWorkspace(2);
+    expect(told(socket)).toEqual(["5:hide", "5:show"]);
+  });
+
+  it("sends no message in sight, and neither does a new window", () => {
+    const socket = takenBack(1);
+    socket.say(created(6));
+    vi.advanceTimersByTime(3000);
+    expect(useWindowStore.getState().windows.map((w) => w.workspaceId)).toEqual([1, 1]);
+    expect(told(socket)).toEqual([]);
+  });
+});
+
 describe("the idle cover and a covered Linux window", () => {
   const FIVE_MINUTES = 300_000;
 

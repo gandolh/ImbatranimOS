@@ -7862,7 +7862,7 @@ code before it became a brief. Nothing was built.
 - [Brief 266](briefs/todo/266-the-idle-cover-asks-every-covered-linux-window.md), The idle cover asks every covered
   Linux window before it comes: the idle cover looks at every covered linux window for four seconds before it comes,
   so a build that starts late holds it off.
-- [Brief 267](briefs/todo/267-a-linux-window-nobody-sees-is-quiet-from-its-first-moment.md), A Linux window that opens
+- [Brief 267](briefs/done/267-a-linux-window-nobody-sees-is-quiet-from-its-first-moment.md), A Linux window that opens
   out of sight is quiet from its first moment: a linux window that comes back on another workspace is told hidden at
   once, and a test ties the open corner to the themes.
 - [Brief 268](briefs/todo/268-an-icon-set-is-applied-when-it-arrives.md), An icon set is applied when it arrives, with
@@ -8129,3 +8129,9 @@ front decides. Ready for deploy.
 
 A folder that is opened in Files shows the kept list at once and is read again behind it, and the window reads the folder it
 shows when it comes to the front (1.788.0). One request each time; the selection and the scroll place stay. Ready for deploy.
+
+## [2026-12-25] done | A Linux window that opens out of sight is quiet from its first moment
+
+The tab tells the host at once that nobody sees a window that comes back on another workspace (1.789.0): `created()` calls
+`syncShown()` after it has added the window. The 12 px that a floating window's corner leaves open stand in `covered.ts`, and a
+test holds them to the themes' largest corner. Ready for deploy.

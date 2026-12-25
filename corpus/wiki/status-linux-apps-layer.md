@@ -71,7 +71,9 @@ round corners; a window with a menu open is never covered; a window dragged by i
 drop, because the store learns its place only then.
 
 - **Hide late, show at once.** The host is told 500 ms after a window is covered, and in the same update that uncovers
-  it. A minimised window and one on another workspace are told at once, as before. A new socket starts from "shown".
+  it. A minimised window and one on another workspace are told at once, as before, also one that comes back there after
+  a reload ([brief 267](../briefs/done/267-a-linux-window-nobody-sees-is-quiet-from-its-first-moment.md), 2026-12-25). A new socket starts from "shown". The 12 px are `WINDOW_CORNER_PX` in
+  `covered.ts`, and a test holds them to the largest `--k-radius-window` in the stylesheet.
 - **The idle cover comes no sooner.** The cover freezes the session's apps, and a covered window sends no frames, so
   the tab remembers whether the window sent any frame in the 3 s before it was covered. When the idle check asks, such a
   window answers "drawing" and is shown for 4 s: the first second is the host's resend and the app catching up, and a

@@ -17,7 +17,7 @@ import { cursorCss, type LinuxCursorImage } from "./cursor";
 import { linuxSound } from "./sound";
 import { soundGain, useSoundStore } from "../../shared/store/soundStore";
 import { LinuxNotifications, notifyAppStopped } from "./linuxNotifications";
-import { coveredWindows } from "./covered";
+import { coveredWindows, WINDOW_CORNER_PX } from "./covered";
 import {
   canvasFor,
   dropAllCanvases,
@@ -47,13 +47,6 @@ const DRAWING_MS = 3000;
 const LOOK_SETTLE_MS = 1000;
 /** A look at a covered window: its first second, then the three seconds in which a frame counts as drawing. */
 const LOOK_MS = LOOK_SETTLE_MS + DRAWING_MS;
-/**
- * The largest corner radius a theme gives a floating window (`--k-radius-window`).
- * A theme with square corners covers a little more than this says, which only
- * keeps a window drawing that needn't.
- */
-const WINDOW_CORNER_PX = 12;
-
 /**
  * A look in progress: when it began, whether the window drew in it, and the
  * timer that ends it. `any` counts a frame of any size as drawing, where only
@@ -660,6 +653,7 @@ export class LinuxWindowsConnection {
     });
     useLinuxWindowsStore.getState().add({ toplevel: m.toplevel, windowId, ...s });
     this.syncFocus();
+    this.syncShown();
   }
 
   private updated(m: ToplevelMessage): void {

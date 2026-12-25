@@ -1,5 +1,8 @@
+/// <reference types="node" />
+import { readFileSync } from "fs";
+import { join } from "path";
 import { describe, expect, it } from "vitest";
-import { coveredWindows, type StackWindow } from "./covered";
+import { coveredWindows, WINDOW_CORNER_PX, type StackWindow } from "./covered";
 
 const CORNER = 12;
 
@@ -84,5 +87,15 @@ describe("which windows nothing can be seen of", () => {
 
   it("is not a window that is being dragged itself: the store has its old place", () => {
     expect(covered([{ ...film, dragged: true }, maximised])).toEqual([]);
+  });
+});
+
+describe("the corner a floating window leaves open", () => {
+  it("is the largest one a theme of the desktop draws", () => {
+    const css = readFileSync(join(__dirname, "../../index.css"), "utf8");
+    const drawn = [...css.matchAll(/--k-radius-window:([^;]*);/g)].map(([, value]) => value.trim());
+    expect(drawn.length).toBeGreaterThan(0);
+    expect(drawn.filter((value) => !/^\d+px$/.test(value))).toEqual([]);
+    expect(WINDOW_CORNER_PX).toBe(Math.max(...drawn.map((value) => parseInt(value, 10))));
   });
 });

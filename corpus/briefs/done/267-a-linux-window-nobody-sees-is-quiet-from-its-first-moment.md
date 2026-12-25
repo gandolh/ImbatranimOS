@@ -61,3 +61,23 @@ All settled. None is open.
 - In the dev container: a Linux window that moves all the time on workspace 2, then a reload with workspace 1 open.
   The stream stats count no frame until workspace 2 is opened.
 - `npm run check` exits 0.
+
+## Outcome (2026-12-25)
+
+Built as written, 1.789.0. A Linux window that comes back on a workspace that isn't open is hidden from the host in the moment it
+arrives. Ready for deploy (`server`).
+
+- **Where it is.** One call of `syncShown()` at the end of `created()` in `connection.ts`, after the `add`. `WINDOW_CORNER_PX` is
+  in `covered.ts` now, exported.
+- **Tests first:** the window taken back on workspace 2 with workspace 1 open failed on the old code, with no message at all.
+  Beside it, a window that comes back in sight and a new one send none, as before. The corner's test reads every
+  `--k-radius-window` in `index.css`; with `12px` set to `16px` for a moment it failed, "expected 12 to be 16". The tests that
+  both files had pass unchanged.
+- **By hand in the dev container,** on a throwaway home and Nix profile: foot, a small terminal, running `yes`, moved to
+  workspace 2, then a reload with workspace 1 open. The frames counted on the connection, which are the ones the stream stats
+  count: 2 on their way before the message arrived, then 0 in ten seconds, and 24 in the first three seconds of workspace 2.
+  With the one call taken out: 77 in the same ten seconds.
+
+The typecheck, lint and touched tests passed after this change. The full `npm run check` runs once for briefs 264, 265, 252, 267
+and 268 together; its result is in the outcome of [brief
+268](../todo/268-an-icon-set-is-applied-when-it-arrives.md).

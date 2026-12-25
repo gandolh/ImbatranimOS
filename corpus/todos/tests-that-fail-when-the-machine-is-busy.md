@@ -64,6 +64,14 @@ suite straight after:
   the last ten seconds with `Date.now()`. A step of more than ten seconds between two of them makes the tab forget the
   first, in the test and for a person. `performance.now()` doesn't step.
 
+A fifth failed once on 2026-12-25, in the forced run of every suite. It passed in eight runs alone and in the whole
+backend suite straight after:
+
+- `apps/backend/src/modules/marketplace/marketplace-servers.spec.ts`, "lets a lease lapse when it is not renewed": "The
+  server did not answer /health within 30 s", though the whole file is done in seconds. The first of the two things below
+  explains it: a step of the clock ended the wait. Not proved. [Brief 261](../briefs/todo/261-a-clock-that-steps-changes-no-wait.md)
+  mends that wait.
+
 Two things beside them, not tests:
 
 - `apps/backend/src/modules/marketplace/marketplace-servers.service.ts` measures how long it waits for a server's health

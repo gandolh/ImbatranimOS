@@ -279,7 +279,12 @@ nix profile add nixpkgs#firefox    # `nix profile install` is the older name
   `https://releases.nixos.org/nixos/<version>/<snapshot>/`, copy the snapshot
   name and its `git-revision` into the file, and rebuild. The build stops
   with that instruction while the snapshot is empty. Installed apps stay at
-  their old commit until the next Update.
+  their old commit until the next Update. `npm test` then fails until the two
+  download sizes that Settings shows for its icon sets are read again at the
+  new commit: `nix path-info --json --eval-store auto --store
+  https://cache.nixos.org nixpkgs/<commit>#fluent-icon-theme
+  nixpkgs/<commit>#whitesur-icon-theme` gives each `downloadSize` in bytes, on
+  any machine that has Nix.
 - **Updates.** Settings → Updates moves the pin without a new image. Check
   asks `channels.nixos.org` for the newest snapshot of the release, and of
   the next release, and lists the installed apps whose versions change.

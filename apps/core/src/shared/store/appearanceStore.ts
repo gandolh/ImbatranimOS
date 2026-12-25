@@ -31,6 +31,9 @@ export const DEFAULT_ICON_SET: IconSetId = "imbatranimos";
  * installs (with `-light` and `-dark` beside it), the package that brings it
  * and that package's download size at the pin
  * (research-linux-icon-themes.md, section 5).
+ *
+ * The sizes were read at nixpkgs commit ff8c1669a92f2e940794464130164ea73ed8c9a6.
+ * `scripts/icon-set-sizes.test.mjs` compares it with the pin.
  */
 export type IconTheme = { name: string; folder: string; attr: string; download: string };
 

@@ -53,3 +53,20 @@ All settled. None is open.
 - With one character of the pin's commit changed for a moment, the gate fails with that message.
 - The command in the guide, run at today's pin, gives 4.3 and 4.9 MB.
 - `npm run check` exits 0.
+
+## Outcome (2026-12-25)
+
+Built as written, 1.779.0. The words in Settings are the same, so there is nothing to deploy.
+
+- **Where things are.** The comment above `ICON_THEMES`' type in `appearanceStore.ts` names the commit, and
+  `scripts/icon-set-sizes.test.mjs` compares it with `NIXPKGS_COMMIT` in the pin file. The test is one of the root's script
+  tests, so it runs without a cache.
+- **When the pin moves,** `npm test` fails and says what to do: read both sizes at the new commit with the command in
+  `infrastructure/README.md` ("The pin"), change the numbers if they moved, and write the new commit into the comment.
+- **The command has `--eval-store auto` in it.** Without it, Nix also takes the binary cache for the store it evaluates in,
+  tries to write the package list there, and ends with a 404. With it, Nix still says "don't know how to build these
+  paths" on stderr; the answer is right and the exit code 0.
+- **Run at today's pin** in the dev container, with one question to the cache and no install: Fluent 4,255,453 bytes and
+  WhiteSur 4,862,561, so 4.3 and 4.9 MB. The first run on a machine also downloads the package list of that commit.
+- **Tests first:** the test failed while the comment had no commit. With one character of the pin's commit changed,
+  `npm run check` ended with exit 1 and that message.

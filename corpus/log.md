@@ -7845,7 +7845,7 @@ code before it became a brief. Nothing was built.
   quickly leaves the list: linux apps and updates in settings notice a job that ended before their first look at it.
 - [Brief 259](briefs/done/259-the-script-tests-run-in-the-gate.md), The tests of the root scripts run in the gate: the
   tests of the icon theme and verified list scripts run in npm run check.
-- [Brief 260](briefs/todo/260-the-icon-sets-sizes-are-checked-when-the-pin-moves.md), The download sizes of the icon
+- [Brief 260](briefs/done/260-the-icon-sets-sizes-are-checked-when-the-pin-moves.md), The download sizes of the icon
   sets are checked when the pin moves: a test asks for the icon sets' download sizes to be read again whenever the
   image's nixpkgs pin moves.
 - [Brief 261](briefs/todo/261-a-clock-that-steps-changes-no-wait.md), A clock that steps changes no wait and no count:
@@ -8082,3 +8082,8 @@ into `apps/backend/undefined`, which was in git and is gone.
 
 `npm test`, and so `npm run check`, starts with Node's test runner over `scripts/*.test.mjs` (1.778.0). Both files passed
 as they were. Nothing to deploy.
+
+## [2026-12-25] done | The download sizes of the icon sets are checked when the pin moves
+
+The commit at which Fluent's 4.3 MB and WhiteSur's 4.9 MB were read stands beside them, and a script test compares it with
+the pin (1.779.0). Its message says what to do, and the guide has the command that reads the sizes. Nothing to deploy.

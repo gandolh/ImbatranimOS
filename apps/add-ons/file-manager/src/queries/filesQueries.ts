@@ -26,11 +26,14 @@ function dirOf(p: string): string {
   return i === -1 ? "" : p.slice(0, i);
 }
 
-export function useDirectoryQuery(root: string, path: string) {
+export function useDirectoryQuery(root: string, path: string, { refetchOnMount = true } = {}) {
   const { http } = useSystem();
   return useQuery({
     queryKey: fsListKey(root, path),
     queryFn: () => listDirectory(http, root, path),
+    // The Terminal and the other apps change folders too: the kept list shows at once, and is read again behind that.
+    staleTime: 0,
+    refetchOnMount,
   });
 }
 

@@ -52,7 +52,8 @@ type TreeChildrenProps = {
 };
 
 function TreeChildren({ root, parentPath, depth, currentPath, onNavigate, roomy }: TreeChildrenProps) {
-  const query = useDirectoryQuery(root, parentPath);
+  // The listing beside the tree reads the folder it shows; one request is enough for both.
+  const query = useDirectoryQuery(root, parentPath, { refetchOnMount: parentPath !== currentPath });
   const dirs = (query.data ?? []).filter((e) => e.type === "directory");
 
   if (query.isLoading) {

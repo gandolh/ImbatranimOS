@@ -57,6 +57,7 @@ type FakeOpts = {
   openerName?: (appId: string) => string | null;
   fileIconUrl?: SystemHandle["appearance"]["fileIconUrl"];
   staleTime?: number;
+  on?: SystemHandle["on"];
 };
 
 const answer = async (url: string) => ({
@@ -118,7 +119,7 @@ function fakeSystem(opts: FakeOpts = {}): SystemHandle {
     appearance: { get: () => ({ theme: "light", accent: "#000" }), fileIconUrl: opts.fileIconUrl },
     schedule: { claim: async () => true },
     notify: () => "",
-    on: unsubscribe,
+    on: opts.on ?? unsubscribe,
   };
 }
 
@@ -769,5 +770,145 @@ describe("under an icon theme", () => {
     await renderFileManager({ fileIconUrl });
     press("Switch to icons view");
     expect(asked()).toEqual(["/icon/32/text-plain"]);
+  });
+});
+
+describe("a folder that changed while another window was in front", () => {
+  const DOCS: FsEntry = { name: "docs", path: "docs", type: "directory", size: 4096, modifiedAt: "" };
+  const DEEP: FsEntry = { name: "deep", path: "docs/deep", type: "directory", size: 4096, modifiedAt: "" };
+  const NEW: FsEntry = { name: "new.txt", path: "new.txt", type: "file", size: 1, modifiedAt: "2026-11-03T10:00:00Z" };
+  const DESKTOP = { queries: { retry: false, staleTime: 30_000 } };
+
+  let folders: Record<string, FsEntry[]>;
+  let client: QueryClient;
+  let toFront: Record<string, () => void>;
+  let get: ReturnType<typeof vi.fn<(url: string, config?: { params?: { path?: string } }) => Promise<unknown>>>;
+
+  const listed = (path = "") =>
+    get.mock.calls.filter(([url, config]) => url === "/files" && (config?.params?.path ?? "") === path).length;
+  /** Lets every answer that is ready arrive and be drawn. */
+  const quiet = async () => {
+    for (let i = 0; i < 5; i++) await act(async () => new Promise((r) => setTimeout(r)));
+  };
+  /** The windows with these ids, over the one store of lists that the desktop's windows share. */
+  const windows = async (...ids: string[]) => {
+    act(() =>
+      root.render(
+        <QueryClientProvider client={client}>
+          {ids.map((id) => (
+            <section key={id} data-window={id}>
+              <SystemProvider system={systems[id]}>
+                <FileManager windowId={id} />
+              </SystemProvider>
+            </section>
+          ))}
+        </QueryClientProvider>,
+      ),
+    );
+    await quiet();
+  };
+  let systems: Record<string, SystemHandle>;
+  const system = (id: string, intent?: unknown) =>
+    fakeSystem({
+      get,
+      intent,
+      on: ((event: string, changed: () => void) => {
+        if (event === "focus") toFront[id] = changed;
+        return () => {};
+      }) as SystemHandle["on"],
+    });
+  const rows = (id: string) =>
+    [...container.querySelectorAll<HTMLElement>(`[data-window="${id}"] tr[data-entry-path]`)].map(
+      (row) => row.dataset.entryPath,
+    );
+  const row = (id: string, path: string) =>
+    container.querySelector<HTMLElement>(`[data-window="${id}"] tr[data-entry-path="${path}"]`)!;
+  const selected = (id: string) =>
+    [...container.querySelectorAll<HTMLElement>(`[data-window="${id}"] tr.bg-primary-container`)].map(
+      (el) => el.dataset.entryPath,
+    );
+
+  beforeEach(() => {
+    folders = { "": [DOCS, ...ENTRIES], docs: [DEEP], "docs/deep": [] };
+    client = new QueryClient({ defaultOptions: DESKTOP });
+    toFront = { one: () => {}, two: () => {} };
+    get = vi.fn(async (url, config) => ({
+      data: url === "/files" ? folders[config?.params?.path ?? ""] : url === "/archive/list" ? LISTING : [],
+      status: 200,
+      headers: {},
+    }));
+    systems = { one: system("one"), two: system("two") };
+  });
+
+  it("is read again when its window comes to the front, once", async () => {
+    await windows("one");
+    expect([rows("one"), listed()]).toEqual([["docs", "a.txt", "b.txt"], 1]);
+    folders[""] = [...folders[""], NEW];
+    act(() => toFront.one());
+    await quiet();
+    expect([rows("one"), listed()]).toEqual([["docs", "a.txt", "b.txt", "new.txt"], 2]);
+  });
+
+  it("is read again for a second window that opens on it", async () => {
+    await windows("one");
+    folders[""] = [...folders[""], NEW];
+    await windows("one", "two");
+    expect([rows("two"), listed()]).toEqual([["docs", "a.txt", "b.txt", "new.txt"], 2]);
+  });
+
+  it("keeps the selected rows when the answer comes, the same list or a longer one", async () => {
+    await windows("one");
+    act(() => row("one", "b.txt").click());
+    expect(selected("one")).toEqual(["b.txt"]);
+    act(() => toFront.one());
+    await quiet();
+    expect(selected("one")).toEqual(["b.txt"]);
+    folders[""] = [NEW, ...folders[""]];
+    act(() => toFront.one());
+    await quiet();
+    expect([rows("one").length, selected("one")]).toEqual([4, ["b.txt"]]);
+  });
+
+  it("is not asked for twice when the window comes to the front while the list is being read", async () => {
+    await windows("one");
+    const answers: (() => void)[] = [];
+    get.mockImplementation((_url, config) => {
+      const data = folders[config?.params?.path ?? ""];
+      return new Promise((resolve) => answers.push(() => resolve({ data, status: 200, headers: {} })));
+    });
+    act(() => toFront.one());
+    act(() => toFront.one());
+    await quiet();
+    expect([listed(), answers.length]).toEqual([2, 1]);
+    answers[0]();
+    await quiet();
+    expect(rows("one")).toEqual(["docs", "a.txt", "b.txt"]);
+  });
+
+  it("is asked for once when it is opened, and not by a click on a row", async () => {
+    await windows("one");
+    act(() => row("one", "a.txt").click());
+    act(() => row("one", "docs").click());
+    await quiet();
+    expect([listed(), listed("docs")]).toEqual([1, 0]);
+    act(() => void row("one", "docs").dispatchEvent(new MouseEvent("dblclick", { bubbles: true })));
+    await quiet();
+    expect([rows("one"), listed(), listed("docs")]).toEqual([["docs/deep"], 1, 1]);
+  });
+
+  it("is asked for once when a window opens deep inside the tree", async () => {
+    systems.one = system("one", { navigatePath: "docs/deep", root: "home" });
+    await windows("one");
+    expect([listed(), listed("docs"), listed("docs/deep")]).toEqual([1, 1, 1]);
+  });
+
+  it("asks for nothing when a window that shows an archive comes to the front", async () => {
+    systems.one = system("one", { openPath: "old.zip", root: "home" });
+    await windows("one");
+    expect(container.textContent).toContain("top.txt");
+    const before = get.mock.calls.length;
+    act(() => toFront.one());
+    await quiet();
+    expect(get.mock.calls.length).toBe(before);
   });
 });

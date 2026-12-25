@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   FolderPlus,
@@ -241,6 +241,10 @@ export function FileManager({ windowId: _windowId }: { windowId: string }) {
     () => (archiveListing ? folderEntries(archiveListing, inner) : []),
     [archiveListing, inner],
   );
+  const readShownFolder = useEffectEvent(() => {
+    if (!inArchive) void dirQuery.refetch({ cancelRefetch: false });
+  });
+  useEffect(() => system.on("focus", () => readShownFolder()), [system]);
   const createDirMutation = useCreateDirectoryMutation(root, path);
   const { prompt: promptName, promptDialog } = usePrompt();
   const { confirm, confirmDialog } = useConfirm();

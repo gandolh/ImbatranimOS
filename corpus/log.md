@@ -7827,7 +7827,7 @@ code before it became a brief. Nothing was built.
   files.
 - [Brief 251](briefs/done/251-a-calendar-file-in-an-old-encoding-is-imported-right.md), A calendar file in an old
   encoding is imported with its letters: Calendar imports an old Windows .ics file with its Romanian letters.
-- [Brief 252](briefs/todo/252-files-lists-a-folder-again-when-you-come-back-to-it.md), Files lists a folder again when
+- [Brief 252](briefs/done/252-files-lists-a-folder-again-when-you-come-back-to-it.md), Files lists a folder again when
   you come back to it: Files reads a folder again when its window opens or comes to the front, so a file made in the
   Terminal is there.
 - [Brief 253](briefs/done/253-notepad-loses-its-last-unused-call.md), Notepad has no call that nobody uses: notepad's
@@ -8124,3 +8124,8 @@ lost it (1.786.0). The next window of the app opens at that size too. Ready for 
 `rememberPlaces` in the window store keeps the place of every open window, and `endSession` calls it before the windows go
 (1.787.0). It runs after every question about unsaved text, so a Cancel writes nothing. Of two windows of one app the one in
 front decides. Ready for deploy.
+
+## [2026-12-25] done | Files lists a folder again when you come back to it
+
+A folder that is opened in Files shows the kept list at once and is read again behind it, and the window reads the folder it
+shows when it comes to the front (1.788.0). One request each time; the selection and the scroll place stay. Ready for deploy.

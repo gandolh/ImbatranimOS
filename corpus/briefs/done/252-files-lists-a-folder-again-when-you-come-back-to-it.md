@@ -69,3 +69,31 @@ All settled. None is open.
   network list shows it.
 - The existing tests of Files pass unchanged.
 - `npm run check` exits 0. Deploy step: `server`, the owner's.
+
+## Outcome (2026-12-25)
+
+Built as written, 1.788.0, with one line more in the folder tree. A file made in the Terminal is in Files after a click on its
+window, and in a window that opens on the folder. Ready for deploy (`server`).
+
+- **Where it is.** `staleTime: 0` in `useDirectoryQuery` (`apps/add-ons/file-manager/src/queries/filesQueries.ts`), and the
+  system's `focus` event in `FileManager.tsx`. The event starts no second read while one is on its way, and none at all in
+  a window that shows the inside of an archive.
+- **The tree beside the list doesn't ask again for the folder the list shows.** With the option alone, a window that opened
+  deep inside the tree sent two requests for its folder: the tree reaches that folder only after the list has it. So
+  `FolderTree.tsx`, which the brief doesn't name, passes `refetchOnMount: false` for the folder that is shown.
+- **Tests first,** with the desktop's own 30 seconds: four failed on the old code. The first window after `focus`, a second
+  window that opens on the folder, the same with a row selected, and two events during one read. Three more hold what must
+  stay: a click on a row sends nothing, a folder deep in the tree is asked for once (it failed with the option alone), and
+  an archive asks for nothing. Then each rule was broken once and seen by a test. The tests that were there pass unchanged.
+- **By hand in the desktop,** on a throwaway home. A file made with `touch` in the Terminal: not in Files before the click on its
+  window, there after it, with one request. A second Files window, opened a few seconds after another `touch`: it shows the
+  file, with one request. The folder with 200 files: one request when it is opened, none for two clicks on rows before it,
+  three clicks inside it and the wheel. Three rows chosen in the middle of the list, then the Terminal and back: one
+  request, the same three rows, the same place to the pixel. With a new first file made meanwhile: 201 items, the same
+  three rows, and the place moved by that one row, so the rows on the screen stayed where they were.
+- **A search asks more often,** read in the code and not walked: a click on a hit in another folder reads that folder's
+  list each time, and closing the search after it reads the shown one, where the kept list served for 30 seconds before.
+
+The typecheck, lint and touched tests passed after this change. The full `npm run check` runs once for briefs 264, 265, 252, 267
+and 268 together; its result is in the outcome of [brief
+268](../todo/268-an-icon-set-is-applied-when-it-arrives.md).

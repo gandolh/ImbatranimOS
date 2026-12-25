@@ -385,6 +385,35 @@ describe("a restore's undo file", () => {
     expect(todos()).toHaveLength(4);
   });
 
+  describe("with another program in the middle of a read, and the database in a folder that moves along", () => {
+    const reading = async () => {
+      const restore = await withBackup();
+      await openElsewhere("BEGIN; SELECT * FROM todos");
+      addTodo("written last");
+      machine.db.db.pragma("busy_timeout = 0");
+      return restore;
+    };
+
+    it("goes through", async () => {
+      const restore = await reading();
+
+      await restore();
+
+      expect(todos()).toEqual(["in the backup"]);
+    });
+
+    it("has every row when it fails late", async () => {
+      const restore = await reading();
+      failLate();
+
+      await expect(restore()).rejects.toThrow("injected");
+
+      expect(todos()).toEqual(["in the backup", "since the backup", "written last"]);
+      await restart();
+      expect(todos()).toHaveLength(3);
+    });
+  });
+
   it("has every row, and the home is as before, when another program is in the middle of a read", async () => {
     place.db = "data/db.sqlite";
     await fs.mkdir(join(place.root, "data"));

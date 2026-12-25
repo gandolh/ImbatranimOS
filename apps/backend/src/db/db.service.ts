@@ -140,17 +140,18 @@ export class DbService implements OnModuleInit, OnApplicationBootstrap, OnModule
    * The `-wal`/`-shm` sidecars of the *old* database are removed: they belong to
    * the file being replaced, and leaving them next to a different database is how
    * you get a "file is not a database" on the next boot. Their rows are in the
-   * file by then ({@link emptyLog}). `migrate()` runs after reopening so a backup
-   * taken by an older image is brought forward.
+   * file by then ({@link emptyLog}). When no file lies here, the old one has moved
+   * along with its folder and its sidecars. `migrate()` runs after reopening so a
+   * backup taken by an older image is brought forward.
    *
    * With `keepAt`, the old database stays there, for {@link putBack}.
    */
   replaceWith(sourcePath: string, keepAt?: string): void {
     const target = this.path();
     const previous = keepAt ?? `${target}.previous`;
-    this.emptyLog();
-    this.db.close();
     const hadPrevious = existsSync(target);
+    if (hadPrevious) this.emptyLog();
+    this.db.close();
     for (const suffix of ["-wal", "-shm"]) {
       rmSync(target + suffix, { force: true });
     }

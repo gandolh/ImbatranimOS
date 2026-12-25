@@ -8004,3 +8004,13 @@ After `tar` and the checks, the restore runs `sync -f` on the folder it unpacked
 file system. The undo file and the first move come after it, and a `sync` that fails ends the restore before anything in
 the home moved. `replaceWith` syncs the database's folder after the rename. Restoring 400 files on ext4 took as long as
 before, about half a second. Extract in File Manager stays as it is. Ready for deploy.
+
+## [2026-12-25] done | A restore empties the log only of a database that stays where it is
+
+When the database lies in the folder that the restore moves, its log moves along and nothing can be lost, so another
+program's read no longer ends the restore there (1.767.0). With the database elsewhere all stays as it was. Ready for
+deploy.
+
+## [2026-12-25] todo | Some backend tests leave folders in the temp folder
+
+[The todo](todos/some-backend-tests-leave-folders-in-tmp.md) names the four.

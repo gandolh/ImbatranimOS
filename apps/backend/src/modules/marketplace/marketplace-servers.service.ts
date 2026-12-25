@@ -171,10 +171,10 @@ export class MarketplaceServers implements OnModuleInit, OnModuleDestroy {
   }
 
   /**
-   * Writes the entry before the first wait, its port still open, so a second
-   * request of the same moment finds it and waits for the same start. When no
-   * port is found the entry goes and every waiting request gets the error. A
-   * stop that came during the search for a port starts no process.
+   * Writes the entry before the first wait, so a second request of the same
+   * moment finds it and waits for the same start. When no port is found the
+   * entry goes and every waiting request gets the error. A stop that came
+   * during the search for a port starts no process.
    */
   private start(id: string, spec: ServerSpec): Running {
     const r: Running = {
@@ -192,9 +192,8 @@ export class MarketplaceServers implements OnModuleInit, OnModuleDestroy {
       restartTimer: null,
     };
     this.running.set(id, r);
-    r.ready = this.freePort().then(
-      (port) => {
-        r.port = port;
+    r.ready = this.takePort(r).then(
+      () => {
         if (r.stopping) throw new Error(NOT_STARTED);
         this.spawn(r);
         return r.ready;
@@ -291,14 +290,18 @@ export class MarketplaceServers implements OnModuleInit, OnModuleDestroy {
     });
   }
 
-  private async freePort(): Promise<number> {
-    const taken = new Set([...this.running.values()].map((r) => r.port));
+  /**
+   * Writes each port into the entry before it tries it. Nothing between the look at the others and the write waits, so
+   * two searches that run side by side never try the same port.
+   */
+  private async takePort(r: Running): Promise<void> {
     const span = PORT_LAST - PORT_FIRST + 1;
     const offset = Math.floor(Math.random() * span);
     for (let i = 0; i < span; i += 1) {
       const port = PORT_FIRST + ((offset + i) % span);
-      if (taken.has(port)) continue;
-      if (await isFree(port)) return port;
+      if ([...this.running.values()].some((other) => other !== r && other.port === port)) continue;
+      r.port = port;
+      if (await isFree(port)) return;
     }
     throw new ServiceUnavailableException("No free port for the app server");
   }

@@ -1,7 +1,7 @@
 import { ServiceUnavailableException } from "@nestjs/common";
 import { mkdtempSync, readdirSync, rmSync, writeFileSync } from "fs";
 import { request } from "http";
-import type { Server } from "net";
+import { createServer, type Server } from "net";
 import { tmpdir } from "os";
 import { join } from "path";
 
@@ -150,6 +150,44 @@ createServer((req, res) => res.end('ok')).listen(Number(process.env.APP_PORT), p
     await stopped;
     expect(servers.status("game")).toEqual({ state: "stopped" });
     await until("every process it started to end", () => started().every((pid) => !alive(pid)), 2_000);
+  });
+
+  describe("two apps that start in the same moment", () => {
+    /** Answers with its name, so that a port tells whose server it is. */
+    const named = (name: string) =>
+      spec(`import { createServer } from 'http';
+createServer((req, res) => res.end('${name}')).listen(Number(process.env.APP_PORT), process.env.HOST);`);
+    const answer = async (id: string) => (await fetch(`http://127.0.0.1:${servers.portFor(id)}/`)).text();
+
+    /** Both searches begin at port 41500, the second one `ticks` turns of the tick queue after the first. */
+    const startBoth = async (ticks: number) => {
+      const [game, tool] = [named("game"), named("tool")];
+      const random = jest.spyOn(Math, "random").mockReturnValue(0.5);
+      const first = servers.acquire("game", game);
+      for (let i = 0; i < ticks; i++) await new Promise<void>((r) => process.nextTick(r));
+      const both = await Promise.allSettled([first, servers.acquire("tool", tool)]);
+      random.mockRestore();
+      return both.map((r) => (r.status === "rejected" ? String(r.reason) : r.status));
+    };
+
+    it.each([0, 1, 2])("come up on two ports, %i ticks apart", async (ticks) => {
+      expect(await startBoth(ticks)).toEqual(["fulfilled", "fulfilled"]);
+      expect(servers.portFor("game")).not.toBe(servers.portFor("tool"));
+      expect([await answer("game"), await answer("tool")]).toEqual(["game", "tool"]);
+    });
+
+    it.each([0, 1, 2])("go on past a port another program holds, %i ticks apart", async (ticks) => {
+      const other = createServer();
+      // An error means that some other program has the port already, which serves as well.
+      await new Promise<void>((r) => other.once("error", () => r()).listen(41500, "127.0.0.1", r));
+      try {
+        expect(await startBoth(ticks)).toEqual(["fulfilled", "fulfilled"]);
+        expect(new Set([41500, servers.portFor("game"), servers.portFor("tool")]).size).toBe(3);
+        expect([await answer("game"), await answer("tool")]).toEqual(["game", "tool"]);
+      } finally {
+        await new Promise((r) => other.close(r));
+      }
+    });
   });
 
   it("gives both windows the error and keeps nothing when no port is free", async () => {

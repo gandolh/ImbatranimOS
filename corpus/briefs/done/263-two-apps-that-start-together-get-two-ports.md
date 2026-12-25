@@ -54,3 +54,21 @@ All settled. None is open.
   "gives both windows the error and keeps nothing when no port is free" among them.
 - `apps/backend/test/marketplace-suite.e2e-spec.ts` passes unchanged.
 - `npm run check` exits 0.
+
+## Outcome (2026-12-26)
+
+Built as written, 1.793.0. Two apps that start in the same moment come up on two ports. Ready for deploy (`server`).
+
+- **The fault, shown first.** With `Math.random` fixed, two asks in the very same turn of Node's tick queue got two ports
+  on the old code too: the first search still held the port when the second one tried it. One turn later the first had
+  let go and not yet written its port down, and one of the two was refused with "The server exited with 1 before it was
+  ready". The whole search runs in one drain of that queue, which is why it is rare.
+- **The fix.** `takePort` looks at the other entries, writes the candidate into its own entry and then tries it, for each
+  port again. While an app starts, its status now shows the port being tried, where it showed 0. Nothing reads that.
+- **Tests:** two real servers, asked for 0, 1 and 2 turns apart, with the port free and with it held by another program.
+  Three of the six failed on the old code. Each rule was then broken once and seen: the port written after the try, only
+  the first candidate written before, and the others read once. The nine tests the file had pass unchanged, and so does
+  `marketplace-suite.e2e-spec.ts` (11).
+
+The full `npm run check` runs once for briefs 263, 261, 262, 255 and 256 together; its result is in the outcome of [brief
+256](../todo/256-the-docs-path-check-sees-three-more-shapes.md).

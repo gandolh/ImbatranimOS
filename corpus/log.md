@@ -7852,7 +7852,7 @@ code before it became a brief. Nothing was built.
   the tab's count of decoder failures and the app servers' waits run on a clock that never steps.
 - [Brief 262](briefs/todo/262-tests-wait-for-the-thing-on-a-busy-machine.md), The tests that measured the machine wait
   for the thing itself: eight more test files wait for what they check, or have a limit that fits their work.
-- [Brief 263](briefs/todo/263-two-apps-that-start-together-get-two-ports.md), Two apps that start at the same moment
+- [Brief 263](briefs/done/263-two-apps-that-start-together-get-two-ports.md), Two apps that start at the same moment
   get two ports: two marketplace apps that start in the same moment can no longer be given the same port.
 - [Brief 264](briefs/done/264-a-maximised-window-that-is-snapped-keeps-its-own-size.md), A maximised window that is
   snapped goes back to its own size: snapping a maximised window keeps the floating size it had before, not the size
@@ -8157,3 +8157,8 @@ pictures are in `design/`, one folder for each. In the folder tree each folder k
 for 40 ms and the next ones worse, so nothing changes. [283](briefs/done/283-qt-apps-take-the-desktops-icons.md): Qt
 apps keep their own icons, because the way to the desktop's brings a file dialog that fills the screen. The numbers
 are in the two outcomes.
+
+## [2026-12-26] done | Two apps that start at the same moment get two ports
+
+An app server's port is written into its entry before it is tried (1.793.0), in `takePort` of `marketplace-servers.service.ts`,
+so two searches that run side by side never try the same one. Ready for deploy.

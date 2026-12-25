@@ -53,7 +53,7 @@ restarted at 01 on 2026-11-02 (see [log.md](../log.md), "Briefs reset").
   shared UI kit, refuse plainly, rebuild at the same ref, start loading when
   their window opens, and open at sign-in when they are startup apps
   ([decisions-marketplace.md](decisions-marketplace.md),
-  [decisions-marketplace-suites.md](decisions-marketplace-suites.md)). Git's backend works in a folder inside a repository ([brief 182](../briefs/done/182-git-works-in-a-folder-inside-a-repository.md), 2026-12-24, ready for deploy).
+  [decisions-marketplace-suites.md](decisions-marketplace-suites.md)). Git's backend works in a folder inside a repository ([brief 182](../briefs/done/182-git-works-in-a-folder-inside-a-repository.md), 2026-12-24, ready for deploy). Two apps that start in the same moment get two ports ([brief 263](../briefs/done/263-two-apps-that-start-together-get-two-ports.md), 2026-12-26, ready for deploy).
 - **Office** (2026-10-28). The built-in Docs, Slides, Sheets, PDF Viewer and
   norPDF are retired for imbatranim-office's apps through the Marketplace
   (pinned at `909c321`); an office file with Office not installed says where to

@@ -74,3 +74,43 @@ All settled. None is open.
 - In the running desktop with Git GUI from the catalog, the diff of such a file shows its Romanian letters, one hunk
   is staged, and `git diff --cached` in the Terminal shows no replacement sign.
 - `npm run check` exits 0. Deploy step: `server`, the owner's.
+
+## Outcome (2026-12-25)
+
+Built as written, 1.773.0. Git GUI shows the letters of an old Romanian file in its diff, and staging or unstaging one hunk
+of it gives the same blob as git's own `add -p` or `reset -p`. Ready for deploy (`server`).
+
+- **Where things are.** `text-encoding.ts` has both directions and `splitDiff`. In `git.service.ts`, `diff` decodes each
+  file's part by itself. `patchBytes` and `fileBytes` turn the patch back into bytes. A patch of plain ASCII goes to git at
+  once, one with letters costs two more git calls, and four for an old file.
+- **One check more than the brief has.** The patch's lines with letters must be in the diff that is asked for again, byte
+  for byte. Without it, a hunk of an old file that was changed or put back since would go into the index as UTF-8, among
+  the old letters. Now it is refused with the same sentence. A UTF-8 file that changed since goes to git as before, and git
+  decides.
+- **A part also starts at `diff --cc` and at `* Unmerged path`,** which git writes in a merge with conflicts. Else a UTF-8
+  file before such a part would be read as windows-1250 with it.
+- **A file's name is looked for in both encodings.** With `core.quotePath` off, git writes the name's own bytes into the
+  diff, beside the old letters. A name that is windows-1250 itself can't be an argument, so then the whole diff is asked
+  for.
+- **The `\r` before the last line break stays** where the last file of a diff is windows-1250. It belongs to the file, and
+  without it a hunk at the end of a Windows file isn't exact.
+- **Tests first,** with the real `execa` and real git beside it: 25 of the first 30 cases failed on the old code. Git
+  refused the patch, or the index had `EF BF BD`. Four of the other five hold what a UTF-8 file has today: a small program
+  in git's place keeps what `git apply` reads, and the bytes are the patch as it was sent.
+- **Each rule broken once, and seen by a test:** the diff not split, the `\r` taken off or kept everywhere, the patch
+  sent as it came, the encoding of the part not asked, its lines not looked for, the index or the new diff not looked at,
+  the unstaged diff asked for a reverse, a name that isn't UTF-8 read as text, a changed UTF-8 file refused. The
+  encoding of the part wasn't caught at first, so a case was added: the same word new in both encodings.
+- **By hand in the running desktop,** with Git GUI from the catalog, on a throwaway home: a file with two changed lines
+  showed replacement signs, and "Stage hunk" ended with "patch does not apply". Now both hunks show their letters, one is
+  staged, and the blob is the one that `git add -p` gives. Both files in the folder kept their checksums. In the Terminal
+  `git diff --cached` has no byte of a replacement sign. The Terminal itself is UTF-8, so the letters were read there
+  through `iconv`.
+
+**Not repaired, and older than this brief:** the last hunk of any other file with Windows line breaks. That is every
+UTF-8 file, and an old file whose changed part is plain ASCII. Git refuses it, or stages its last line without the `\r`.
+The brief wants a UTF-8 file's patch as it is today, so this is [a todo](../../todos/the-last-hunk-of-a-file-with-windows-line-breaks.md).
+
+The size limit of the diff now counts bytes, as for Compare with HEAD.
+
+The full `npm run check` ran once, after the last of briefs 245, 244, 250 and 251.

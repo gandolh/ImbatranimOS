@@ -6,12 +6,13 @@ import {
   RequestTimeoutException,
   ServiceUnavailableException,
 } from "@nestjs/common";
+import { isAscii, isUtf8 } from "buffer";
 import * as fs from "fs/promises";
 import { join, relative, sep } from "path";
 import type { AppIdentity } from "../app-identity/app-identity.types";
 import { FilesService } from "../files/files.service";
 import { childEnv } from "../../child-env";
-import { decodeText } from "./text-encoding";
+import { decodeText, encodeOldText, isOldText, splitDiff } from "./text-encoding";
 
 type ExecaFn = typeof import("execa").execa;
 let execaFn: ExecaFn | null = null;
@@ -27,6 +28,7 @@ const GIT_MAX_BUFFER = Number(process.env.GIT_MAX_BUFFER) || 10 * 1024 * 1024;
 const DEFAULT_LOG_LIMIT = 50;
 const MAX_LOG_LIMIT = 500;
 const MAX_PATCH_BYTES = 1024 * 1024;
+const HUNK_IS_STALE = "That hunk no longer applies because the file changed underneath it. Refresh and try again.";
 
 const GIT_ENV = {
   GIT_TERMINAL_PROMPT: "0",
@@ -131,6 +133,15 @@ export function isTimeout(result: unknown): boolean {
   return /timed out/i.test(typeof r.shortMessage === "string" ? r.shortMessage : "");
 }
 
+/** Whether the lines of a patch that name its file or have a letter outside ASCII are all in this part of a diff. */
+function hasLinesOf(part: Buffer, patch: Buffer): boolean {
+  const lines = (bytes: Buffer) => bytes.toString("latin1").split("\n");
+  const there = new Set(lines(part));
+  return lines(patch)
+    .filter((line) => /^(---|\+\+\+) |[\x80-\xff]/.test(line))
+    .every((line) => there.has(line));
+}
+
 @Injectable()
 export class GitService {
   /** The app a call is made for; null is the user. Set by {@link as}. */
@@ -151,7 +162,7 @@ export class GitService {
     return Object.create(this, { caller: { value: caller } }) as GitService;
   }
 
-  async exec(cwd: string, args: string[], input?: string): Promise<ExecResult> {
+  async exec(cwd: string, args: string[], input?: string | Buffer): Promise<ExecResult> {
     const { stdout, stderr, exitCode } = await this.run(cwd, args, false, input);
     return {
       stdout: typeof stdout === "string" ? stdout : "",
@@ -164,8 +175,8 @@ export class GitService {
    * {@link exec} for a call whose output is a file's own bytes. execa's text is without
    * its last line break and has a replacement sign for every byte that is not UTF-8.
    */
-  private async execBytes(cwd: string, args: string[]): Promise<ExecResult<Buffer>> {
-    const { stdout, stderr, exitCode } = await this.run(cwd, args, true);
+  private async execBytes(cwd: string, args: string[], input?: Buffer): Promise<ExecResult<Buffer>> {
+    const { stdout, stderr, exitCode } = await this.run(cwd, args, true, input);
     return {
       stdout: Buffer.from(stdout ?? ""),
       stderr: Buffer.from(stderr ?? "").toString("utf8"),
@@ -174,7 +185,7 @@ export class GitService {
   }
 
   /** The one place that starts git, with the same limits for every call. */
-  private async run(cwd: string, args: string[], bytes: boolean, input?: string) {
+  private async run(cwd: string, args: string[], bytes: boolean, input?: string | Buffer) {
     const execa = await getExeca();
     const result = await execa("git", args, {
       cwd,
@@ -284,20 +295,27 @@ export class GitService {
     return { commits: this.parseLog(res.stdout) };
   }
 
+  /**
+   * The diff as text, each file's part of it in that file's own encoding.
+   *
+   * It comes without its last line break, and Git GUI, which cuts one hunk out of it for
+   * {@link applyPatch}, adds one. Where the last file is windows-1250 that is the `\n`
+   * alone: a `\r` before it belongs to the file.
+   */
   async diff(root: string, path?: string, staged?: boolean, file?: string): Promise<{ diff: string }> {
     const cwd = await this.resolveRepo(root, path);
-    const rest: string[] = [];
-    if (staged) rest.push("--staged");
-    rest.push("--");
-    if (file) {
-      this.assertPathspec(file);
-      rest.push(file);
-    }
-    const res = await this.exec(cwd, this.git("diff", ...rest));
+    if (file) this.assertPathspec(file);
+    const res = await this.diffBytes(cwd, staged === true, file ? [file] : []);
     if (res.exitCode !== 0) {
       throw new BadRequestException(res.stderr.trim() || "git diff failed");
     }
-    return { diff: res.stdout };
+    const parts = splitDiff(res.stdout);
+    const lastBreak = isOldText(parts[parts.length - 1]) ? /\n$/ : /\r?\n$/;
+    return { diff: parts.map(decodeText).join("").replace(lastBreak, "") };
+  }
+
+  private diffBytes(cwd: string, staged: boolean, files: string[]): Promise<ExecResult<Buffer>> {
+    return this.execBytes(cwd, this.git("diff", ...(staged ? ["--staged"] : []), "--", ...files));
   }
 
   async stage(root: string, paths: string[], path?: string): Promise<GitStatus> {
@@ -532,6 +550,8 @@ export class GitService {
    *
    * `--reverse` unstages: applying the same hunk backwards is exactly "take this
    * back out of the index", so one code path serves both directions.
+   *
+   * The patch arrives as text, and {@link patchBytes} finds out which bytes it was.
    */
   async applyPatch(root: string, patch: string, reverse?: boolean, path?: string): Promise<GitStatus> {
     const cwd = await this.resolveRepo(root, path);
@@ -539,14 +559,59 @@ export class GitService {
     const rest = ["--cached"];
     if (reverse) rest.push("--reverse");
     rest.push("--unidiff-zero", "-");
-    const res = await this.exec(cwd, this.git("apply", ...rest), patch);
+    const res = await this.exec(cwd, this.git("apply", ...rest), await this.patchBytes(cwd, patch, reverse === true));
     if (res.exitCode !== 0) {
-      throw new BadRequestException(
-        res.stderr.trim() ||
-          "That hunk no longer applies because the file changed underneath it. Refresh and try again.",
-      );
+      throw new BadRequestException(res.stderr.trim() || HUNK_IS_STALE);
     }
     return this.status(root, path);
+  }
+
+  /** The patch in the bytes of the diff it was cut from, file by file. Plain ASCII is the same in both encodings. */
+  private async patchBytes(cwd: string, patch: string, staged: boolean): Promise<string | Buffer> {
+    if (isAscii(Buffer.from(patch))) return patch;
+    const parts: Buffer[] = [];
+    for (const part of splitDiff(Buffer.from(patch))) parts.push(await this.fileBytes(cwd, part, staged));
+    return Buffer.concat(parts);
+  }
+
+  /**
+   * One file's part of a patch. The client doesn't say which encoding the text had, so
+   * the diff that was on screen is asked for again: the patch is right in the encoding
+   * of that diff, and only when each of its lines with a letter is there byte for byte.
+   *
+   * When neither encoding fits, the file changed since. Git looks at a UTF-8 patch
+   * itself, as long as the index has no other bytes that it would be mixed with.
+   */
+  private async fileBytes(cwd: string, patch: Buffer, staged: boolean): Promise<Buffer> {
+    const files = new Set<string>();
+    let allUtf8 = true;
+    for (const bytes of [patch, encodeOldText(patch.toString("utf8"))]) {
+      if (bytes === null) continue;
+      const named = await this.filesOf(cwd, bytes);
+      // Git can't read such a patch, and says so when it is given it.
+      if (named?.length === 0) return patch;
+      // A name that is not UTF-8 can't be an argument, and then every file's diff is looked through.
+      const { stdout } = await this.diffBytes(cwd, staged, named ?? []);
+      const isOld = bytes !== patch;
+      if (splitDiff(stdout).some((part) => isOldText(part) === isOld && hasLinesOf(part, bytes))) return bytes;
+      allUtf8 &&= named !== null && isUtf8(stdout);
+      named?.forEach((file) => files.add(file));
+    }
+    for (const file of files) {
+      if (!allUtf8) break;
+      allUtf8 = isUtf8((await this.execBytes(cwd, this.git("show", `:0:${file}`))).stdout);
+    }
+    if (!allUtf8) throw new BadRequestException(HUNK_IS_STALE);
+    return patch;
+  }
+
+  /** The files a patch names, or null when a name is not UTF-8. */
+  private async filesOf(cwd: string, patch: Buffer): Promise<string[] | null> {
+    const { stdout } = await this.execBytes(cwd, this.git("apply", "--numstat", "-z", "-"), patch);
+    if (!isUtf8(stdout)) return null;
+    // Each record is the lines added, the lines taken out and the name, with a tab between them.
+    const records = stdout.toString("utf8").split(RECORD_SEP).filter(Boolean);
+    return records.map((record) => record.split("\t").slice(2).join("\t"));
   }
 
   /**

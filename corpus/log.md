@@ -7808,7 +7808,7 @@ code before it became a brief. Nothing was built.
 - [Brief 243](briefs/done/243-one-file-chosen-from-a-tar-comes-out-whatever-its-name.md), One file chosen from a tar
   comes out alone, whatever its name is: a file chosen from a tar comes out also with a backslash, a bracket or a star
   in its name, and brings no other file along.
-- [Brief 244](briefs/todo/244-one-hunk-of-an-old-text-file-is-staged-as-it-is.md), Staging one hunk of an old text
+- [Brief 244](briefs/done/244-one-hunk-of-an-old-text-file-is-staged-as-it-is.md), Staging one hunk of an old text
   file keeps its letters: staging or unstaging one hunk of a file that isn't UTF-8 puts its own bytes into the index.
 - [Brief 245](briefs/done/245-compare-with-head-shows-the-committed-file-as-it-is.md), Compare with HEAD shows the
   committed file as it is: Compare with HEAD shows no difference in the last line when there is none, and reads an old
@@ -8042,3 +8042,13 @@ words are the same, and the system log has its line once, from the start that di
 `showAtHead` takes the bytes from git and reads them as UTF-8, else as windows-1250 (1.772.0). The last line break is
 there, so a file has only the differences it has, and an old Romanian file has its letters on both sides. Every other
 git call keeps its text. The spec runs the real `execa`, which Node loads for it. Ready for deploy.
+
+## [2026-12-25] done | One hunk of an old text file is staged as it is
+
+`diff` reads each file's part of git's output in that file's own encoding, and `applyPatch` asks for that diff again to
+turn the patch back into its bytes (1.773.0). The index has the same blob as after `git add -p`. A hunk whose lines with
+letters are no longer in the diff is refused, unless every byte there is UTF-8. Ready for deploy.
+
+## [2026-12-25] todo | The last hunk of a file with Windows line breaks isn't staged right
+
+[The todo](todos/the-last-hunk-of-a-file-with-windows-line-breaks.md): git refuses it, or the last line loses its `\r`.

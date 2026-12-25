@@ -7,7 +7,7 @@ tags: [files, encoding]
 
 # Other places that read an old text file as UTF-8
 
-Promoted on 2026-12-24 to [brief 244](../briefs/todo/244-one-hunk-of-an-old-text-file-is-staged-as-it-is.md), [brief
+Promoted on 2026-12-24 to [brief 244](../briefs/done/244-one-hunk-of-an-old-text-file-is-staged-as-it-is.md), [brief
 245](../briefs/done/245-compare-with-head-shows-the-committed-file-as-it-is.md), [brief
 249](../briefs/todo/249-renaming-a-launcher-never-damages-its-file.md), [brief
 250](../briefs/todo/250-files-preview-and-subtitles-read-old-text-files.md) and [brief

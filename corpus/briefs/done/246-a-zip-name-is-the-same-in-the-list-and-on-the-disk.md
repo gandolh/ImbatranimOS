@@ -78,3 +78,29 @@ All settled. None is open.
   as before.
 - The specs of the archive folder that this brief doesn't name pass unchanged.
 - `npm run check` exits 0. Deploy step: `server`, the owner's.
+
+## Outcome (2026-12-25)
+
+Built as written, 1.753.0. A zip's name in the list is now the name on the disk, and choosing that entry gives that
+file. Ready for deploy (`server`).
+
+- **Where things are.** `entryName` in `zip-reader.ts` names an entry: valid UTF-8 as UTF-8, everything else as latin1.
+  `ZipEntry` has `name` and `nameIsUtf8`, and no longer the stored bytes. `decodeEntryName` is gone. `nameRepaired` is
+  true for a name that isn't UTF-8.
+- **What changes.** On the disk: `ţ.txt` without the flag is no longer `Å£.txt`. In the list: `caf�` is now `café`, as on
+  the disk, and a byte order mark is no longer dropped. The brief says that the list kept the mark; it didn't.
+- **One case more than the brief named:** a name that has the flag and still isn't UTF-8. The disk had the replacement
+  sign there too, so such names could land over each other. They are latin1 now, like the ones without the flag.
+- **Tests first:** 12 of 54 failed on the old code. Each rule was broken once and seen by a test: the flag deciding again
+  (4 tests failed), every name as UTF-8 (9, the 128 names among them), the mark dropped (4), `nameRepaired` never true (4),
+  and a list that spells old names its own way (6). The specs ran as an ordinary user (id 1000), with GNU tar 1.35 first
+  in the path; a zip needs no `tar`.
+- **Real zips:** made in the dev container by Info-ZIP's `zip` 3.0 (ASCII names, and `ţ.txt` with `docs/mâine.txt`, which
+  it flags by itself) and by Python 3.14's `zipfile` (ASCII and flagged). The old and the new code gave the same 37 lines
+  for the six zips: the list, the disk, each file chosen alone, and unpacking into a folder with files of its own. Those
+  files kept their name, size, mode and checksum.
+- **Beside the files named above,** the comment over `nameRepaired` in `dto/archive.dto.ts` said that the screen shows it.
+  It now says what is true.
+
+**Not solved:** a zip that holds the same name twice, once in UTF-8 and once in latin1, gives one file, the later one.
+Two entries with the same stored name have always done that. No such zip was seen.

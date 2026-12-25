@@ -5,7 +5,8 @@ import * as fs from "fs/promises";
 import * as os from "os";
 import { join } from "path";
 import { FilesService } from "../files/files.service";
-import { ArchiveService, decodeEntryName, dosDateToIso, parseTarListLine } from "./archive.service";
+import { ArchiveService, dosDateToIso, parseTarListLine } from "./archive.service";
+import { filesBelow, zipFile } from "./testing";
 
 const execFileAsync = promisify(execFile);
 const tar = async (args: string[]): Promise<void> => {
@@ -253,35 +254,102 @@ describe("ArchiveService (list, selective extract, jobs)", () => {
       await expect(service.extract("home", "a.rar")).rejects.toThrow(/Unsupported archive format/);
     });
   });
-});
+  describe("a zip's names — the same in the list, on the disk and for a choice", () => {
+    /** Unpacks `zip` into a folder of its own, all of it or what is chosen. What lies there then, with its words. */
+    const unpack = async (zip: Buffer, only?: string[]): Promise<Record<string, string>> => {
+      await fs.writeFile(join(jail, "made.zip"), zip);
+      await fs.rm(join(jail, "out"), { recursive: true, force: true });
+      await service.extract("home", "made.zip", "out", only);
+      const names = await filesBelow(join(jail, "out"));
+      const words = await Promise.all(names.map(async (name) => fs.readFile(join(jail, "out", name), "utf8")));
+      return Object.fromEntries(names.map((name, i) => [name, words[i] ?? ""]));
+    };
+    const latin1 = (name: string): Buffer => Buffer.from(name, "latin1");
 
-describe("archive pure helpers", () => {
-  describe("decodeEntryName", () => {
-    it("decodes valid UTF-8 unchanged", () => {
-      const bytes = new TextEncoder().encode("café/naïve.txt");
-      expect(decodeEntryName(bytes, true)).toEqual({
-        name: "café/naïve.txt",
-        repaired: false,
+    const NAMES: [what: string, stored: Buffer, name: string, repaired: boolean][] = [
+      ["in UTF-8", Buffer.from("ţ.txt"), "ţ.txt", false],
+      ["that isn't UTF-8", latin1("caf\xe9"), "café", true],
+      ["that isn't UTF-8, in a folder", latin1("caf\xe9/\xfe.txt"), "café/þ.txt", true],
+      ["with a byte order mark", Buffer.from([0xef, 0xbb, 0xbf, 0x61]), "\ufeffa", false],
+    ];
+    const FLAGS = [
+      ["says it is UTF-8", true],
+      ["doesn't", false],
+    ] as const;
+
+    describe.each(FLAGS)("in a zip that %s", (_, saysUtf8) => {
+      it.each(NAMES)("a name %s", async (_what, stored, name, repaired) => {
+        const files: [Buffer | string, string][] = [
+          [stored, "the words"],
+          ["plain.txt", "other words"],
+        ];
+        const zip = zipFile(0, files, saysUtf8);
+
+        expect(await unpack(zip)).toEqual({ [name]: "the words", "plain.txt": "other words" });
+        const { entries, refused } = await service.list("home", "made.zip");
+        expect(entries.map((entry) => [entry.name, entry.nameRepaired])).toEqual([
+          [name, repaired],
+          ["plain.txt", false],
+        ]);
+        expect(refused).toEqual([]);
+        expect(await unpack(zip, [name])).toEqual({ [name]: "the words" });
+      });
+
+      it("128 names that differ in one byte are 128 files, each with its own words", async () => {
+        const bytes = Array.from({ length: 128 }, (_unused, i) => 0x80 + i);
+        const files = bytes.map((byte): [Buffer, string] => [Buffer.from([byte]), `words of ${byte}`]);
+
+        const found = await unpack(zipFile(0, files, saysUtf8));
+
+        expect(Object.keys(found)).toHaveLength(128);
+        for (const byte of bytes) expect(found[String.fromCharCode(byte)]).toBe(`words of ${byte}`);
+        const names = (await service.list("home", "made.zip")).entries.map((entry) => entry.name);
+        expect([...names].sort()).toEqual(Object.keys(found).sort());
+        expect(await unpack(zipFile(0, files, saysUtf8), ["\xe9"])).toEqual({ "\xe9": "words of 233" });
+      });
+
+      it.each(["../caf\xe9", "a/../../caf\xe9", "/caf\xe9", "..\\caf\xe9"])("%s still leads nowhere", async (name) => {
+        await expect(unpack(zipFile(0, [[latin1(name), "x"]], saysUtf8))).rejects.toThrow(/^Refusing /);
+        const { entries, refused } = await service.list("home", "made.zip");
+        expect([entries.length, refused.length]).toEqual([0, 1]);
+        expect(await filesBelow(jail)).toEqual(["made.zip", "out/"]);
       });
     });
 
-    it("repairs invalid bytes and SAYS it repaired them", () => {
-      const bytes = new Uint8Array([0x63, 0x61, 0x66, 0xe9, 0x2e, 0x74, 0x78, 0x74]);
-      const result = decodeEntryName(bytes, false);
-      expect(result.repaired).toBe(true);
-      expect(result.name).toContain("�");
-      expect(result.name).not.toContain("..");
-      expect(result.name).not.toContain("\0");
-    });
+    it("leaves every file that isn't in the zip as it was, one with an old wrong name too", async () => {
+      const mine: [string, string, number][] = [
+        ["Å£.txt", "unpacked long ago", 0o600],
+        ["caf\ufffd", "mine too", 0o644],
+        ["notes/list.txt", "my notes", 0o640],
+      ];
+      await fs.mkdir(join(jail, "keep", "notes"), { recursive: true });
+      for (const [name, words, mode] of mine) await fs.writeFile(join(jail, "keep", name), words, { mode });
+      const state = async () =>
+        Promise.all(
+          mine.map(async ([name]) => {
+            const { ino, mode, mtimeMs, size } = await fs.stat(join(jail, "keep", name));
+            return { name, ino, mode, mtimeMs, size, words: await fs.readFile(join(jail, "keep", name), "utf8") };
+          }),
+        );
+      const before = await state();
+      const files: [Buffer, string][] = [
+        [Buffer.from("ţ.txt"), "new"],
+        [latin1("caf\xe9"), "new"],
+        [Buffer.from("notes/ţ.txt"), "new"],
+      ];
+      await fs.writeFile(join(jail, "made.zip"), zipFile(0, files, false));
 
-    it("a repaired name never gains a path separator", () => {
-      const bytes = new Uint8Array([0xff, 0xfe, 0xfd]);
-      const result = decodeEntryName(bytes, false);
-      expect(result.name.includes("/")).toBe(false);
-      expect(result.name.includes("\\")).toBe(false);
+      await service.extract("home", "made.zip", "keep");
+
+      expect(await state()).toEqual(before);
+      expect(await filesBelow(join(jail, "keep"))).toEqual(
+        ["café", "notes/ţ.txt", "ţ.txt", ...mine.map(([name]) => name)].sort(),
+      );
     });
   });
+});
 
+describe("archive pure helpers", () => {
   describe("dosDateToIso", () => {
     it("converts a real DOS timestamp", () => {
       const dosDate = ((2026 - 1980) << 9) | (8 << 5) | 5;

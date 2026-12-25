@@ -127,34 +127,6 @@ const JOB_TTL_MS = 5 * 60 * 1000;
 const MAX_JOBS = 50;
 
 /**
- * Decode a stored entry name into something the jail can reason about.
- *
- * The brief asks for a decision on non-UTF8 names (legacy Windows zips) and for
- * it to be stated. The decision: **decode as UTF-8, replace invalid sequences,
- * and tell the user the name was repaired.** Never write a filename the jail
- * cannot reason about.
- *
- * Why not decode CP437 properly when the UTF-8 flag is unset? Because the flag is
- * frequently wrong in the wild, and a mis-guessed legacy codepage produces a
- * *different* wrong name with no warning attached. A replacement character is
- * visibly wrong, which is the honest failure — and `repaired` is surfaced in the
- * listing so the user knows the extracted name will differ from the original.
- *
- * The replacement character is also NUL-free and slash-free, so a repaired name
- * cannot become a traversal that the raw bytes were not.
- */
-export function decodeEntryName(bytes: Uint8Array, utf8Flag: boolean): { name: string; repaired: boolean } {
-  const strict = new TextDecoder("utf-8", { fatal: true });
-  try {
-    return { name: strict.decode(bytes), repaired: false };
-  } catch {
-    const lossy = new TextDecoder("utf-8", { fatal: false }).decode(bytes);
-    void utf8Flag;
-    return { name: lossy, repaired: true };
-  }
-}
-
-/**
  * The path that a zip entry's name stands for, in the list and on the disk alike.
  *
  * Some programs on Windows put backslashes between the folders, against the format's rules. So in a name from there
@@ -443,19 +415,18 @@ export class ArchiveService {
     let encrypted = false;
     for (const e of directory.entries) {
       if ((e.flags & 0x1) !== 0) encrypted = true;
-      const { name, repaired } = decodeEntryName(e.nameBytes, (e.flags & 0x800) !== 0);
       try {
-        const path = zipEntryPath(name, e.madeOnWindows);
+        const path = zipEntryPath(e.name, e.madeOnWindows);
         entries.push({
           name: path,
           size: e.size,
           compressedSize: e.compressedSizeIsZip64 ? null : e.compressedSize,
           directory: path.endsWith("/"),
           modified: dosDateToIso(e.dosDate, e.dosTime),
-          nameRepaired: repaired,
+          nameRepaired: !e.nameIsUtf8,
         });
       } catch (err) {
-        refused.push(refusal(name, err));
+        refused.push(refusal(e.name, err));
       }
     }
     return { entries, refused, encrypted, truncated: declared > total };

@@ -64,27 +64,29 @@ export function tarball(entries: PackedEntry[]): Buffer {
 
 /**
  * A zip written by hand, its files stored as they are. `madeOn` is the upper byte of "version made by": 0 for DOS and
- * Windows, 3 for Unix.
+ * Windows, 3 for Unix. A name may be given as the bytes to store. With `saysUtf8` each entry has the flag for a UTF-8
+ * name, whatever its bytes are.
  */
-export function zipFile(madeOn: number, files: [name: string, text: string][]): Buffer {
+export function zipFile(madeOn: number, files: [name: string | Buffer, text: string][], saysUtf8 = true): Buffer {
   const locals: Buffer[] = [];
   const directory: Buffer[] = [];
   let at = 0;
-  for (const [name, text] of files) {
+  for (const [given, text] of files) {
+    const name = Buffer.from(given);
     const content = Buffer.from(text);
     // From "version needed" to the lengths, which the two headers have in common.
     const common = Buffer.alloc(26);
     common.writeUInt16LE(20, 0);
-    common.writeUInt16LE(0x0800, 2);
+    if (saysUtf8) common.writeUInt16LE(0x0800, 2);
     common.writeUInt32LE(crc32(content), 10);
     common.writeUInt32LE(content.length, 14);
     common.writeUInt32LE(content.length, 18);
-    common.writeUInt16LE(Buffer.byteLength(name), 22);
+    common.writeUInt16LE(name.length, 22);
     const place = Buffer.alloc(14);
     place.writeUInt32LE(at, 10);
-    const local = Buffer.concat([Buffer.from("PK\x03\x04"), common, Buffer.from(name), content]);
+    const local = Buffer.concat([Buffer.from("PK\x03\x04"), common, name, content]);
     locals.push(local);
-    directory.push(Buffer.from("PK\x01\x02"), Buffer.from([20, madeOn]), common, place, Buffer.from(name));
+    directory.push(Buffer.from("PK\x01\x02"), Buffer.from([20, madeOn]), common, place, name);
     at += local.length;
   }
   const end = Buffer.alloc(22);

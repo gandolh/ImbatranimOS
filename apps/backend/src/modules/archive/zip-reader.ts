@@ -1,13 +1,13 @@
+import { isUtf8 } from "buffer";
 import { createReadStream, promises as fs } from "fs";
 import { PassThrough, type Readable } from "stream";
 import { createInflateRaw } from "zlib";
 
 /** One entry of a zip's central directory, as extraction needs it. */
 export interface ZipEntry {
-  /** Decoded as fflate decodes it: UTF-8 when the entry says so (flag bit 11), latin1 otherwise. */
+  /** What {@link entryName} makes of the stored bytes. The list and the unpacking both take this one. */
   name: string;
-  /** The name as stored, for a listing that repairs legacy names its own way. */
-  nameBytes: Buffer;
+  nameIsUtf8: boolean;
   /** Made by a program for DOS or Windows, some of which put backslashes between the folders. */
   madeOnWindows: boolean;
   flags: number;
@@ -28,6 +28,18 @@ export interface ZipEntry {
  */
 const WINDOWS_HOSTS: ReadonlySet<number> = new Set([0, 10, 11, 14]);
 const MAX_DIRECTORY_BYTES = 64 * 1024 * 1024;
+
+/**
+ * The name that an entry's stored bytes stand for. Bytes that are valid UTF-8 are read as that. All others are read as
+ * latin1, where each byte is a letter of its own, so that two of them never become one file.
+ *
+ * What the entry says about its name (flag bit 11) isn't asked, because programs often set it wrong. An old code page
+ * isn't guessed either: a wrong guess looks like a right name.
+ */
+function entryName(stored: Buffer): Pick<ZipEntry, "name" | "nameIsUtf8"> {
+  const nameIsUtf8 = isUtf8(stored);
+  return { name: stored.toString(nameIsUtf8 ? "utf8" : "latin1"), nameIsUtf8 };
+}
 
 /**
  * Reads a zip's central directory from the file at `path`: the tail (to find the end record) and the directory,
@@ -72,11 +84,9 @@ export async function readZipDirectory(
       const extraLength = directory.readUInt16LE(at + 30);
       const commentLength = directory.readUInt16LE(at + 32);
       if (at + 46 + nameLength > directory.length) throw new ZipFormatError("Corrupt zip central directory");
-      const nameBytes = directory.subarray(at + 46, at + 46 + nameLength);
       const uncompressed = directory.readUInt32LE(at + 24);
       entries.push({
-        name: flags & 0x800 ? nameBytes.toString("utf8") : nameBytes.toString("latin1"),
-        nameBytes: Buffer.from(nameBytes),
+        ...entryName(directory.subarray(at + 46, at + 46 + nameLength)),
         madeOnWindows: WINDOWS_HOSTS.has(directory.readUInt8(at + 5)),
         flags,
         dosTime: directory.readUInt16LE(at + 12),

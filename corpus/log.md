@@ -7813,7 +7813,7 @@ code before it became a brief. Nothing was built.
 - [Brief 245](briefs/todo/245-compare-with-head-shows-the-committed-file-as-it-is.md), Compare with HEAD shows the
   committed file as it is: Compare with HEAD shows no difference in the last line when there is none, and reads an old
   text file with its letters.
-- [Brief 246](briefs/todo/246-a-zip-name-is-the-same-in-the-list-and-on-the-disk.md), A zip's names are the same in
+- [Brief 246](briefs/done/246-a-zip-name-is-the-same-in-the-list-and-on-the-disk.md), A zip's names are the same in
   the list and on the disk: a zip entry with ș or ț unpacks under the name that the list shows, and can be chosen
   alone.
 - [Brief 247](briefs/todo/247-a-refused-archive-leaves-no-empty-folder.md), A refused archive leaves no empty folder
@@ -7917,3 +7917,10 @@ the whole archive beside the target and keeps only what was chosen. The size cap
 Every other choice goes to `tar` as before. GNU `tar` spells such names in its list, so the server turns them back when
 that is the program it has. Ready for deploy.
 [Brief 243](briefs/done/243-one-file-chosen-from-a-tar-comes-out-whatever-its-name.md).
+
+## [2026-12-25] done | Brief 246: a zip's names are the same in the list and on the disk
+
+A name from an older zip could show as `ţ.txt` and unpack as `Å£.txt`, and choosing it alone failed (1.753.0). One
+function in `zip-reader.ts` now names an entry for the list and the unpacking: valid UTF-8 is read as UTF-8, whatever the
+entry says about itself, and all other bytes as latin1. No old code page is guessed. Files that were unpacked before keep
+their names. Ready for deploy. [Brief 246](briefs/done/246-a-zip-name-is-the-same-in-the-list-and-on-the-disk.md).

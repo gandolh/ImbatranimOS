@@ -77,8 +77,8 @@ export interface ArchiveEntry {
   /** ISO date, when the format records one. */
   modified: string | null;
   /**
-   * True when the stored name was not valid UTF-8 and had to be repaired. The UI
-   * shows this, because the extracted filename will not match the original.
+   * True when a zip's stored name isn't valid UTF-8. `name` is then read as latin1, which is the name on the disk too,
+   * but it may not be the one the file had before. No screen shows this.
    */
   nameRepaired: boolean;
 }

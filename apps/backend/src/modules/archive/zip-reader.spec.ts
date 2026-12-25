@@ -53,6 +53,24 @@ describe("zip-reader", () => {
     expect(windows).toEqual([0, 10, 11, 14]);
   });
 
+  it.each([true, false])("reads a name by its bytes, when the entry says it is UTF-8: %s", async (saysUtf8) => {
+    const stored: [bytes: number[], name: string, isUtf8: boolean][] = [
+      [[0x61, 0x2e, 0x74, 0x78, 0x74], "a.txt", true],
+      [[0xc5, 0xa3, 0x2e, 0x74, 0x78, 0x74], "ţ.txt", true],
+      [[0xef, 0xbb, 0xbf, 0x61], "\ufeffa", true],
+      [[0x63, 0x61, 0x66, 0xe9], "café", false],
+      // One letter too many, in a form that UTF-8 forbids for it, and half a letter.
+      [[0xc0, 0xaf], "À¯", false],
+      [[0xc5, 0xa3, 0xc5], "Å£Å", false],
+    ];
+    const files = stored.map(([bytes]): [Buffer, string] => [Buffer.from(bytes), "x"]);
+    writeFileSync(join(work, "x.zip"), zipFile(0, files, saysUtf8));
+
+    const { entries } = await readZipDirectory(join(work, "x.zip"), 100);
+
+    expect(entries.map((e) => [e.name, e.nameIsUtf8])).toEqual(stored.map(([, name, isUtf8]) => [name, isUtf8]));
+  });
+
   it("refuses a directory that is cut off between that field's two bytes", async () => {
     const whole = zipFile(0, [["a.txt", "x"]]);
     const cut = Buffer.concat([whole.subarray(0, whole.indexOf("PK\x01\x02") + 5), whole.subarray(-22)]);

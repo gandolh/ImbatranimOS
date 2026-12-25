@@ -79,6 +79,9 @@ for deploy (`server`).
   with text that wasn't saved. Log off and Cancel left the stored text as it was. Log off and Don't Save, then sign in: Files
   opened in that corner and Notepad where the front one had been. The records of three made-up apps that were not open were the
   same text the whole way.
+- **Keeping a place never stops a log-off.** `endSession` goes on when `rememberPlaces` throws. No window of the desktop makes
+  it throw; the bare stand-in window of `PowerDialog.test.tsx` does, and its log-off test failed in the first full check,
+  after the commit. The guard came in a second commit, 1.790.0, and that test holds it, unchanged.
 - **When two windows have unsaved text,** each question brings its window to the front, so the last one asked is the front one at
   the log-off and decides for its app.
 

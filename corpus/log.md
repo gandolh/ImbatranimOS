@@ -7830,7 +7830,7 @@ code before it became a brief. Nothing was built.
 - [Brief 252](briefs/todo/252-files-lists-a-folder-again-when-you-come-back-to-it.md), Files lists a folder again when
   you come back to it: Files reads a folder again when its window opens or comes to the front, so a file made in the
   Terminal is there.
-- [Brief 253](briefs/todo/253-notepad-loses-its-last-unused-call.md), Notepad has no call that nobody uses: notepad's
+- [Brief 253](briefs/done/253-notepad-loses-its-last-unused-call.md), Notepad has no call that nobody uses: notepad's
   unused create folder query and its request are gone.
 - [Brief 254](briefs/todo/254-two-command-sources-of-one-name-fail-a-test.md), Two built-in command sources with one
   name fail a test: a built-in app whose command source would be dropped now fails a test that names it.
@@ -8092,3 +8092,8 @@ the pin (1.779.0). Its message says what to do, and the guide has the command th
 
 `renameOnDesktop` writes nothing when the server says that the launcher's file isn't UTF-8 (1.780.0). The desktop shows
 the sentence it has, Could not rename "X". Ready for deploy.
+
+## [2026-12-25] done | Notepad has no call that nobody uses
+
+`useCreateDirectoryMutation` and the `createDirectory` it called are gone from Notepad (1.781.0). Files keeps its own two.
+It goes along with the next deploy.

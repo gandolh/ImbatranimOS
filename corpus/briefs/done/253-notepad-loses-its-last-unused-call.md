@@ -43,3 +43,16 @@ All settled. None is open.
 
 - Notepad's tests pass unchanged, and Files still makes a folder in the desktop.
 - `npm run check` exits 0.
+
+## Outcome (2026-12-25)
+
+Built as written, 1.781.0. A person sees nothing of it, so it goes along with the next deploy.
+
+- **Searched first,** for both names in the whole repository. Files has its own two (`filesApi.ts` and `filesQueries.ts`),
+  and `FileManager.tsx` uses them. The backend's `createDirectory` is the route they call. Notepad's two had no caller.
+- **Gone:** `useCreateDirectoryMutation` in `notepadQueries.ts`, `createDirectory` in `notepadApi.ts`, and its import. The
+  other imports of both files are still needed.
+- **By hand in the running desktop:** New Folder in Files still makes a folder on the disk.
+
+Notepad's tests pass unchanged. The full `npm run check` runs once, after the last of briefs 259, 260, 249, 253, 254, 257
+and 258; the last one's outcome has the result.

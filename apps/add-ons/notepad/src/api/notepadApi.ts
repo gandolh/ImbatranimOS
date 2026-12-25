@@ -84,10 +84,6 @@ export async function updateFile(
   }
 }
 
-export async function createDirectory(http: SystemHttp, root: NotepadRoot, path: string): Promise<void> {
-  await http.post("/files/directory", { root, path });
-}
-
 export async function notesRootHasFiles(_http: SystemHttp): Promise<boolean> {
   return false;
 }

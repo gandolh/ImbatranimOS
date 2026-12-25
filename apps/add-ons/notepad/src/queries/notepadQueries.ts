@@ -1,6 +1,6 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { queryClient, useSystem, type FileEncoding } from "@imbatranim/ui";
-import { createDirectory, notesRootHasFiles, readFile, updateFile } from "../api/notepadApi";
+import { notesRootHasFiles, readFile, updateFile } from "../api/notepadApi";
 import type { NotepadRoot } from "../lib/notepadRoot";
 import type { LineEnding } from "../lib/lineEndings";
 
@@ -48,16 +48,6 @@ export function useUpdateFileMutation() {
     }) => updateFile(system, root, path, content, eol, bom, encoding, expected),
     onSuccess: (data, variables) => {
       queryClient.setQueryData(["notes", "file", variables.root, data.path], data);
-    },
-  });
-}
-
-export function useCreateDirectoryMutation() {
-  const system = useSystem();
-  return useMutation({
-    mutationFn: ({ root, path }: { root: NotepadRoot; path: string }) => createDirectory(system.http, root, path),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ["notes", "list"] });
     },
   });
 }

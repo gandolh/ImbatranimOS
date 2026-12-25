@@ -1,24 +1,29 @@
-import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useId, useRef, type CSSProperties, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, Download, Image, Monitor, Moon, Sun } from "lucide-react";
 import { BrowserIcon, FileManagerIcon, Radio, RadioGroup, TerminalIcon } from "@imbatranim/ui";
-import { cn, desktopSessionId, useWindowVisible } from "@imbatranim/ui";
+import { cn } from "@imbatranim/ui";
 import {
   ACCENT_PRESETS,
   ICON_SET_IDS,
   ICON_THEMES,
   THEME_IDS,
   accentSwatch,
-  hasIconTheme,
   useAppearanceStore,
   type IconSetId,
   type ModePreference,
   type ThemeId,
 } from "../../shared/store/appearanceStore";
-import { api } from "../../lib/axios";
 import { THEME_ICON_NAMES } from "../../manifest";
 import { themeIconUrl } from "../linux-windows/themeIcon";
-import { useRefetchOnShow } from "./refetchOnShow";
+import {
+  downloadIconTheme,
+  iconThemesQuery,
+  installedThemes,
+  linuxAppsJobQuery,
+  useIconDownload,
+} from "./iconDownload";
+import { useJobEnded } from "./jobEnded";
 import { useCurrentWallpaper, useWallpaperStore } from "../../shared/store/wallpaperStore";
 import { WALLPAPERS, wallpaperById } from "../../shared/components/desktop/wallpapers";
 
@@ -29,11 +34,6 @@ const MODES: { id: ModePreference; name: string; icon: typeof Moon }[] = [
   { id: "dark", name: "Dark", icon: Moon },
   { id: "system", name: "System", icon: Monitor },
 ];
-
-type IconThemeId = Exclude<IconSetId, "imbatranimos">;
-
-/** The backend's job, as far as a theme's download reads it. */
-type Job = { id: number; state: "running" | "done" | "failed"; log: string; error: string | null };
 
 const OWN_ICONS = "ImbatranimOS";
 
@@ -50,37 +50,6 @@ const SAMPLE_ROW =
 
 function iconSetName(id: IconSetId): string {
   return id === "imbatranimos" ? OWN_ICONS : ICON_THEMES[id].name;
-}
-
-function errorMessage(err: unknown): string {
-  const data = (err as { response?: { data?: { message?: unknown } } }).response?.data;
-  return typeof data?.message === "string" ? data.message : "No reply from the server. Try again.";
-}
-
-function logLines(job: Job): string[] {
-  return job.log
-    .split("\n")
-    .map((line) => line.trim())
-    .filter((line) => line !== "");
-}
-
-/** The themes Settings offers that the backend's list of installed themes holds. */
-function installedThemes(list: unknown): IconThemeId[] {
-  return Array.isArray(list)
-    ? ICON_SET_IDS.filter(
-        (id): id is IconThemeId => id !== "imbatranimos" && hasIconTheme(id, list as { id: string }[]),
-      )
-    : [];
-}
-
-/** Why a download failed: nix's last `error:` line, or how its command ended. */
-function failureReason(job: Job | null | undefined): string {
-  if (!job) return "No reply from the server. Try again.";
-  const errors = logLines(job)
-    .filter((line) => line.startsWith("error:"))
-    .map((line) => line.slice("error:".length).trim())
-    .filter((line) => line !== "");
-  return errors.at(-1) ?? job.error ?? "The download stopped.";
 }
 
 const FOCUS_RING =
@@ -210,7 +179,7 @@ export function AppearanceSettings() {
       <Group
         label="Icons"
         value={icons}
-        onValueChange={(id) => void iconSets.choose(id)}
+        onValueChange={iconSets.choose}
         className="gap-double phone:gap-2 grid grid-cols-3"
         last
       >
@@ -278,94 +247,49 @@ export function AppearanceSettings() {
 }
 
 /**
- * The Icons row's dealings with the backend: which themes are installed, and the download of one that isn't. A
- * theme comes from the pinned package list through the job that installs a Linux app; it is applied when its job
- * ends, and a job that fails leaves the choice as it was.
+ * The Icons row's dealings with the backend: which themes are installed, and the download of one that isn't, which
+ * iconDownload.ts carries on with Settings closed. A job started elsewhere, by Linux apps in this same window, may have
+ * taken a theme away: a choice whose theme is gone goes back to our own.
  */
 function useIconSets() {
   const qc = useQueryClient();
-  const visible = useWindowVisible();
   const setIcons = useAppearanceStore((s) => s.setIcons);
-  const [download, setDownload] = useState<{ id: IconThemeId; job: number } | null>(null);
-  const [failure, setFailure] = useState<string | null>(null);
-
-  const themes = useQuery({
-    queryKey: ["linux-apps", "icon-themes"],
-    queryFn: async () => (await api.get<{ id: string }[]>("/linux-apps/icon-themes")).data,
-  });
+  const download = useIconDownload();
+  const themes = useQuery(iconThemesQuery);
   const installed = installedThemes(themes.data);
 
-  const job = useQuery({
-    queryKey: ["linux-apps", "job"],
-    queryFn: async () => (await api.get<{ job: Job | null }>("/linux-apps/job")).data.job,
-    enabled: download !== null,
-    refetchInterval: visible && download !== null ? 1000 : false,
-  });
-  useRefetchOnShow(visible, download !== null, job.refetch);
-
-  const current = job.data;
-  const refetchThemes = themes.refetch;
-  const handled = useRef<string | null>(null);
-  /**
-   * A job that ended may have brought a theme or taken one away: ours, or one Linux apps started in this same
-   * window, whose answer arrives here through the query both panes share. Such a job can end before anyone saw it
-   * run, so this reads any ended job once, not a change from running. The list of themes is then read again; our
-   * download is applied or its failure said, and a choice whose theme is gone goes back to our own.
-   */
-  useEffect(() => {
-    if (current === undefined) return;
-    const ours = download !== null && current?.id === download.job ? current : null;
-    if (ours?.state === "running") return;
-    const ended = current && current.state !== "running" ? `${current.id} ${current.state}` : null;
-    if (download === null && (ended === null || ended === handled.current)) return;
-    let stale = false;
-    void refetchThemes({ cancelRefetch: false }).then((answer) => {
-      if (stale) return;
-      handled.current = ended;
-      const now = installedThemes(answer.data);
-      if (download !== null) {
-        setDownload(null);
-        void qc.invalidateQueries({ queryKey: ["linux-apps", "installed"] });
-        void qc.invalidateQueries({ queryKey: ["linux-apps", "store"] });
-        if (now.includes(download.id)) setIcons(download.id);
-        else setFailure(`${ICON_THEMES[download.id].name} was not downloaded: ${failureReason(ours)}`);
-        return;
-      }
+  // The pane asks for no job itself: it reads the answers that Linux apps and a download get.
+  const job = useQuery({ ...linuxAppsJobQuery, enabled: false });
+  useJobEnded(job.data ?? null, () => {
+    void themes.refetch({ cancelRefetch: false }).then(({ data }) => {
       const { icons } = useAppearanceStore.getState();
-      if (Array.isArray(answer.data) && icons !== "imbatranimos" && !now.includes(icons)) setIcons("imbatranimos");
+      if (Array.isArray(data) && icons !== "imbatranimos" && !installedThemes(data).includes(icons)) {
+        setIcons("imbatranimos");
+      }
     });
+  });
+
+  // A failure that was on the screen goes when Settings closes; one that comes later waits for the next opening.
+  const open = useRef(false);
+  useEffect(() => {
+    open.current = true;
     return () => {
-      stale = true;
-    };
-  }, [current, download, refetchThemes, qc, setIcons]);
-
-  const choose = async (id: IconSetId) => {
-    if (download !== null) return;
-    setFailure(null);
-    if (id === "imbatranimos" || installed.includes(id)) {
-      setIcons(id);
-      return;
-    }
-    try {
-      const { data } = await api.post<Job>("/linux-apps/install", {
-        attr: ICON_THEMES[id].attr,
-        session: desktopSessionId(),
+      open.current = false;
+      // After React's strict mode has mounted the pane a second time.
+      setTimeout(() => {
+        if (!open.current) useIconDownload.setState({ failure: null });
       });
-      qc.setQueryData(["linux-apps", "job"], data);
-      setDownload({ id, job: data.id });
-    } catch (err) {
-      setFailure(`${ICON_THEMES[id].name} was not downloaded: ${errorMessage(err)}`);
-    }
+    };
+  }, []);
+
+  const choose = (id: IconSetId) => {
+    if (download.downloading !== null) return;
+    useIconDownload.setState({ failure: null });
+    if (id === "imbatranimos" || installed.includes(id)) setIcons(id);
+    else void downloadIconTheme(id, qc);
   };
 
-  const running = download !== null && current?.id === download.job ? current : null;
-  return {
-    installed,
-    downloading: download?.id ?? null,
-    progress: running ? (logLines(running).at(-1) ?? null) : null,
-    failure,
-    choose,
-  };
+  return { ...download, installed, choose };
 }
 
 function ThemeCard({ id, chosen }: { id: ThemeId; chosen: boolean }) {

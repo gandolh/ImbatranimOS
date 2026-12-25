@@ -7865,7 +7865,7 @@ code before it became a brief. Nothing was built.
 - [Brief 267](briefs/done/267-a-linux-window-nobody-sees-is-quiet-from-its-first-moment.md), A Linux window that opens
   out of sight is quiet from its first moment: a linux window that comes back on another workspace is told hidden at
   once, and a test ties the open corner to the themes.
-- [Brief 268](briefs/todo/268-an-icon-set-is-applied-when-it-arrives.md), An icon set is applied when it arrives, with
+- [Brief 268](briefs/done/268-an-icon-set-is-applied-when-it-arrives.md), An icon set is applied when it arrives, with
   Settings open or closed: a downloaded icon set is applied when it is here, also after settings was closed.
 - [Brief 269](briefs/todo/269-an-icon-is-asked-for-again-after-a-lost-connection.md), An icon is asked for again after
   a lost connection: an icon of a theme that failed because the connection was lost is asked for again, and a missing
@@ -8135,3 +8135,9 @@ shows when it comes to the front (1.788.0). One request each time; the selection
 The tab tells the host at once that nobody sees a window that comes back on another workspace (1.789.0): `created()` calls
 `syncShown()` after it has added the window. The 12 px that a floating window's corner leaves open stand in `covered.ts`, and a
 test holds them to the themes' largest corner. Ready for deploy.
+
+## [2026-12-26] done | An icon set is applied when it arrives, with Settings open or closed
+
+The running download of an icon set is a small store of the tab, `iconDownload.ts` in Settings (1.791.0). It asks for the job once a
+second until the job ends, with Settings open or closed, and then chooses the set or keeps the reason of the failure for
+the next opening. Ready for deploy.

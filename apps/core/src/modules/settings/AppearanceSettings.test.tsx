@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act } from "react";
+import { StrictMode, act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { SystemProvider, type SystemHandle } from "@imbatranim/ui";
@@ -371,5 +371,110 @@ describe("Appearance → Icons", () => {
       "WhiteSur was not downloaded: Another install or removal is running. Wait for it to finish.",
     );
     expect(card("WhiteSur").textContent).toBe("WhiteSurDownloads 4.9 MB");
+  });
+
+  describe("with Settings closed during a download", () => {
+    const RUNNING = {
+      id: 21,
+      state: "running",
+      log: "$ nix profile add --priority 8 nixpkgs#fluent-icon-theme\n",
+      error: null,
+    };
+    const close = () => act(() => root.unmount());
+    const asked = () => get.mock.calls.filter(([path]) => path === "/linux-apps/job").length;
+    /** Settings again in the same tab, mounted twice over as the dev server does. */
+    const openAgain = async () => {
+      root = createRoot(host);
+      act(() =>
+        root.render(
+          <StrictMode>
+            <SystemProvider system={system}>
+              <QueryClientProvider client={client}>
+                <AppearanceSettings />
+              </QueryClientProvider>
+            </SystemProvider>
+          </StrictMode>,
+        ),
+      );
+      await settle();
+    };
+    const start = async () => {
+      await open();
+      post.mockResolvedValue({ data: RUNNING });
+      job = RUNNING;
+      await act(async () => card("Fluent").click());
+      await settle();
+    };
+
+    it("applies the set when it arrives, and asks for the job no more", async () => {
+      await start();
+      close();
+      await second();
+      expect(useAppearanceStore.getState().icons).toBe("imbatranimos");
+      expect(asked()).toBeGreaterThan(0);
+
+      job = { ...RUNNING, state: "done" };
+      themes = FLUENT;
+      await second();
+      expect(useAppearanceStore.getState().icons).toBe("fluent");
+
+      const before = asked();
+      await act(async () => void (await vi.advanceTimersByTimeAsync(60_000)));
+      expect(asked()).toBe(before);
+    });
+
+    it("applies the set also when Settings is closed before the server has answered the click", async () => {
+      await open();
+      let answer = (_: unknown) => {};
+      post.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+      await act(async () => card("Fluent").click());
+      close();
+      answer({ data: RUNNING });
+      job = { ...RUNNING, state: "done" };
+      themes = FLUENT;
+      await settle();
+      await second();
+      expect(useAppearanceStore.getState().icons).toBe("fluent");
+    });
+
+    it("says that the set is downloading when Settings is opened again", async () => {
+      await start();
+      close();
+      await openAgain();
+      expect(card("Fluent").textContent).toBe("FluentDownloading…");
+      expect(host.querySelector('[role="status"]')?.textContent).toBe(
+        "Downloading Fluent. The icons change when it is here.$ nix profile add --priority 8 nixpkgs#fluent-icon-theme",
+      );
+      await act(async () => card("WhiteSur").click());
+      expect(post).toHaveBeenCalledTimes(1);
+
+      job = { ...RUNNING, state: "done" };
+      themes = FLUENT;
+      await second();
+      expect(chosen()).toEqual(["FluentDownloaded"]);
+      expect(host.querySelector('[role="status"]')).toBeNull();
+    });
+
+    it("says why a download failed when Settings is opened again, and not a second time", async () => {
+      await start();
+      close();
+      job = {
+        ...RUNNING,
+        state: "failed",
+        error: "nix exited with 1",
+        log: RUNNING.log + "error: unable to download 'https://cache.nixos.org/nar/x.nar.xz'\n",
+      };
+      await second();
+      await openAgain();
+      expect(chosen()).toEqual(["ImbatranimOSBuilt in"]);
+      expect(host.querySelector('[role="status"]')).toBeNull();
+      expect(host.querySelector('[role="alert"]')?.textContent).toBe(
+        "Fluent was not downloaded: unable to download 'https://cache.nixos.org/nar/x.nar.xz'",
+      );
+      close();
+      await settle();
+      await openAgain();
+      expect(host.querySelector('[role="alert"]')).toBeNull();
+    });
   });
 });

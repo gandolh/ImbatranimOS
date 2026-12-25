@@ -96,4 +96,4 @@ window, and in a window that opens on the folder. Ready for deploy (`server`).
 
 The typecheck, lint and touched tests passed after this change. The full `npm run check` runs once for briefs 264, 265, 252, 267
 and 268 together; its result is in the outcome of [brief
-268](../todo/268-an-icon-set-is-applied-when-it-arrives.md).
+268](268-an-icon-set-is-applied-when-it-arrives.md).

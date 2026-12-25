@@ -61,3 +61,32 @@ All settled. None is open.
   when the job ends.
 - No request for the job is sent once no download runs and Settings is closed.
 - `npm run check` exits 0.
+
+## Outcome (2026-12-26)
+
+Built as written, 1.791.0. Pick a set, close Settings, and the desktop's icons change when it is here. Ready for deploy (`server`).
+
+- **Where it is.** `iconDownload.ts` beside the pane holds which set is on its way, the last line of its log and why the last
+  one failed. It starts the job, asks for it once a second and stops with it. The job's number stays inside the running
+  download. `AppearanceSettings.tsx` shows that store in the words it had.
+- **A job the pane didn't start** is noticed by `useJobEnded` (brief 258). The pane asks for no job itself. A choice whose set
+  was removed goes back to our own icons, as before.
+- **A lost connection is not a failure.** A request for the job or for the list of themes that gets no answer is sent again a
+  second later. The list of themes is always read after the job's end: one that was asked for before it could lack the set.
+  Under the cover screen the download waits, as the desktop's own look at its folder does, and goes on after it.
+- **A failure is shown once.** It waits for the next opening of Settings when it came meanwhile, and goes when Settings, having
+  shown it, closes. In a store of the tab it would otherwise stay on the pane until the next download.
+- **Tests first:** four failed on the old code. Settings closed during the download, closed before the server had answered the
+  click, opened again during it, and opened again after a failure. Seven tests of the store itself: once a second and never
+  after the end, lost answers, another job's number, a server that knows no job, the cover screen, a list asked for too early,
+  and the lists that are read again. Then each rule was broken once and seen by a test. The tests that
+  `AppearanceSettings.test.tsx` had pass unchanged, those about a download among them.
+- **By hand in the dev container,** on a throwaway home and Nix profile, with the packages already in the store, so nothing big
+  was fetched. WhiteSur clicked and Settings closed at once: the icons changed 1.1 seconds later with no window open, 13 of
+  them on the desktop. Fluent with a slow job (the answers said "running" for longer than the job did): five requests in six
+  seconds with Settings closed, "Downloading Fluent." with its log line when Settings was opened again, and the icons changed
+  with it closed once more. In the 15 seconds after either end no request for the job went out.
+
+The full `npm run check` ran in the dev container with the code of briefs 264, 265, 252, 267 and this one: exit 0, with 11
+script tests, 2,464 backend tests, 257 end-to-end tests, 1,219 tests of the desktop and 169 of Files. A first run had failed
+in one test, `PowerDialog.test.tsx`; brief 265's outcome says why.

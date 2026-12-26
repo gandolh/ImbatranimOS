@@ -94,6 +94,9 @@ class FakeXTerm {
   input(data: string) {
     for (const listener of this.dataListeners) listener(data);
   }
+  onRender() {
+    return { dispose: () => undefined };
+  }
   bellListener: (() => void) | null = null;
   onBell(listener: () => void) {
     this.bellListener = listener;
@@ -158,9 +161,9 @@ vi.mock("@xterm/addon-web-links", () => ({
 }));
 const sendInput = vi.fn();
 const sendClose = vi.fn();
-let hookArgs: { start?: unknown } = {};
+let hookArgs: { start?: unknown; onOutput?: (data: string) => void } = {};
 vi.mock("./hooks/usePtyConnection", () => ({
-  usePtyConnection: (args: { start?: unknown }) => {
+  usePtyConnection: (args: typeof hookArgs) => {
     hookArgs = args;
     return { status: { kind: "open" }, sendInput, sendResize: () => {}, sendClose, reconnect: () => {} };
   },
@@ -295,6 +298,57 @@ describe("the shell's marks and titles", () => {
     expect(setTitle).toHaveBeenLastCalledWith("vim notes.txt");
     act(() => term().titleListener?.(""));
     expect(setTitle).toHaveBeenLastCalledWith("Terminal");
+  });
+});
+
+describe("letters shown before the shell answers", () => {
+  const shown = () => pane().querySelector("[data-type-ahead]")?.textContent ?? null;
+
+  /** Ten letters answered 100 ms after they were typed, then a new prompt. */
+  function onASlowLink() {
+    let time = 0;
+    const clock = vi.spyOn(performance, "now").mockImplementation(() => time);
+    const prompt = "\x1b]133;A\x07$ \x1b]133;B\x07";
+    hookArgs.onOutput?.(prompt);
+    for (const letter of "abcdefghij") {
+      term().input(letter);
+      time += 100;
+      hookArgs.onOutput?.(letter);
+    }
+    term().input("\r");
+    hookArgs.onOutput?.(`\r\n${prompt}`);
+    return clock;
+  }
+
+  it("shows a typed letter until its answer comes, and sends the key all the same", () => {
+    const clock = onASlowLink();
+    term().input("l");
+    expect(shown()).toBe("l ");
+    expect(sendInput).toHaveBeenLastCalledWith("l");
+    hookArgs.onOutput?.("l");
+    expect(shown()).toBeNull();
+    clock.mockRestore();
+  });
+
+  it("shows nothing more once a click moved the cursor", () => {
+    const clock = onASlowLink();
+    const t = term();
+    t.line = "$ abc";
+    t.buffer.active.cursorX = 2;
+    act(() => {
+      t.emitOsc(133, "A");
+      t.emitOsc(133, "B");
+    });
+    t.buffer.active.cursorX = 5;
+    const at = { bubbles: true, button: 0, clientX: 25, clientY: 5 };
+    act(() => {
+      pane().dispatchEvent(new MouseEvent("pointerdown", at));
+      pane().dispatchEvent(new MouseEvent("pointerup", at));
+    });
+    expect(sendInput).toHaveBeenLastCalledWith("\x1b[D".repeat(3));
+    t.input("x");
+    expect(shown()).toBeNull();
+    clock.mockRestore();
   });
 });
 

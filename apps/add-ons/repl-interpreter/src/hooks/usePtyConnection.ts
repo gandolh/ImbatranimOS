@@ -14,6 +14,8 @@ type UsePtyConnectionArgs = {
   generation: number;
   keep?: ShellTokenKeep;
   start?: StartFolder | null;
+  /** The shell's output, after the terminal has taken it in. Never the lines this hook writes itself. */
+  onOutput?: (data: string | Uint8Array) => void;
 };
 
 export type ShellTokenKeep = {
@@ -27,7 +29,7 @@ function newToken(): string {
 
 const REPLAY = "\x1bc";
 
-export function usePtyConnection({ getTerm, generation, keep, start }: UsePtyConnectionArgs) {
+export function usePtyConnection({ getTerm, generation, keep, start, onOutput }: UsePtyConnectionArgs) {
   const [status, setStatus] = useState<PtyStatus>({ kind: "connecting" });
 
   const apiRef = useRef<{
@@ -51,8 +53,7 @@ export function usePtyConnection({ getTerm, generation, keep, start }: UsePtyCon
     if (kept === null) keep?.save(token);
     let replaying = false;
 
-    const write = (data: string | Uint8Array) => getTerm()?.write(data);
-    const writeStatus = (text: string) => write(`\r\n\x1b[2m${text}\x1b[0m\r\n`);
+    const writeStatus = (text: string) => getTerm()?.write(`\r\n\x1b[2m${text}\x1b[0m\r\n`);
 
     const sendFrame = (frame: string) => {
       if (socket && socket.readyState === WebSocket.OPEN) socket.send(frame);
@@ -104,15 +105,16 @@ export function usePtyConnection({ getTerm, generation, keep, start }: UsePtyCon
         const data = typeof ev.data === "string" ? ev.data : new Uint8Array(ev.data as ArrayBuffer);
         const replay = first && typeof data === "string" && data.startsWith(REPLAY);
         first = false;
-        if (!replay) {
-          write(data);
-          return;
-        }
         const live = getTerm();
         if (!live) return;
+        if (!replay) {
+          live.write(data, () => onOutput?.(data));
+          return;
+        }
         replaying = true;
         live.write(data, () => {
           replaying = false;
+          onOutput?.(data);
         });
       };
 

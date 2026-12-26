@@ -40,6 +40,7 @@ class FakeSocket {
 }
 
 const written: string[] = [];
+const heard: (string | Uint8Array)[] = [];
 let parsed: (() => void) | undefined;
 const fakeTerm = {
   cols: 80,
@@ -62,7 +63,8 @@ function Probe({
   expose: (api: Api) => void;
 }) {
   const getTerm = useCallback(() => fakeTerm, []);
-  const api = usePtyConnection({ getTerm, generation: 1, keep, start });
+  const onOutput = useCallback((data: string | Uint8Array) => heard.push(data), []);
+  const api = usePtyConnection({ getTerm, generation: 1, keep, start, onOutput });
   useEffect(() => expose(api));
   return null;
 }
@@ -105,6 +107,7 @@ beforeEach(() => {
   vi.useFakeTimers();
   FakeSocket.all = [];
   written.length = 0;
+  heard.length = 0;
   vi.stubGlobal("WebSocket", FakeSocket);
   container = document.createElement("div");
   root = createRoot(container);
@@ -224,6 +227,25 @@ describe("coming back to a shell", () => {
       exposed.api?.sendInput("l");
     });
     expect(socket.sent).toContain(JSON.stringify({ type: "input", data: "l" }));
+  });
+});
+
+describe("what is handed on as the shell's output", () => {
+  it("is each message once the terminal has taken it in, and none of the hook's own lines", () => {
+    mount(windowState("kept-token-1"));
+    act(() => last().open());
+    act(() => last().onmessage?.({ data: "\x1bc~ # " }));
+    expect(heard).toEqual([]);
+    act(() => parsed?.());
+    act(() => last().onmessage?.({ data: "ls" }));
+    expect(heard).toEqual(["\x1bc~ # "]);
+    act(() => parsed?.());
+    expect(heard).toEqual(["\x1bc~ # ", "ls"]);
+    parsed = undefined;
+    act(() => last().end(1006));
+    expect(written.at(-1)).toContain("reconnecting");
+    act(() => parsed?.());
+    expect(heard).toHaveLength(2);
   });
 });
 

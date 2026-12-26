@@ -20,6 +20,7 @@ import { finishedToast, loadNotifyLong } from "./lib/commandNotify";
 import { loadScreenReader, onScreenReaderChange } from "./lib/screenReader";
 import { arrowKeys, arrowsTo, type Cell } from "./lib/promptCursor";
 import { progressReporter } from "./lib/progress";
+import { TypeAheadOverlay } from "./lib/TypeAheadOverlay";
 import { colorSchemeReports, type ColorMode, type ColorSchemeReports } from "./lib/colorSchemeReports";
 import { buildXtermTheme, documentVarResolver } from "./lib/xtermTheme";
 import {
@@ -73,6 +74,7 @@ export function Terminal(_props: { windowId: string }) {
   const colorReportsRef = useRef<ColorSchemeReports | null>(null);
   const colorModeRef = useRef<ColorMode>("dark");
   const titleRef = useRef("Terminal");
+  const typeAheadRef = useRef<TypeAheadOverlay | null>(null);
 
   const { theme, accent } = useSystemAppearance();
   const screenReader = useSyncExternalStore(onScreenReaderChange, loadScreenReader);
@@ -96,12 +98,21 @@ export function Terminal(_props: { windowId: string }) {
     [system],
   );
   const [start] = useState(() => startFolderFrom(system.intents.consume()));
+  const onOutput = useCallback((data: string | Uint8Array) => typeAheadRef.current?.output(data), []);
   const { status, sendInput, sendResize, sendClose, reconnect } = usePtyConnection({
     getTerm,
     generation,
     keep,
     start,
+    onOutput,
   });
+  const sendKeys = useCallback(
+    (data: string) => {
+      typeAheadRef.current?.key(data);
+      sendInput(data);
+    },
+    [sendInput],
+  );
 
   const attachHost = useCallback((host: HTMLDivElement | null) => {
     hostRef.current = host;
@@ -230,9 +241,21 @@ export function Terminal(_props: { windowId: string }) {
   useEffect(() => {
     const instance = termRef.current;
     if (!instance) return;
-    const sub = instance.onData((data) => sendInput(applyModifiers(data)));
+    const sub = instance.onData((data) => sendKeys(applyModifiers(data)));
     return () => sub.dispose();
-  }, [generation, sendInput, applyModifiers]);
+  }, [generation, sendKeys, applyModifiers]);
+
+  useEffect(() => {
+    const instance = termRef.current;
+    const host = hostRef.current;
+    if (!instance || !host) return;
+    const typeAhead = new TypeAheadOverlay(instance, host);
+    typeAheadRef.current = typeAhead;
+    return () => {
+      typeAheadRef.current = null;
+      typeAhead.dispose();
+    };
+  }, [generation]);
 
   useEffect(() => {
     const instance = termRef.current;
@@ -576,9 +599,9 @@ export function Terminal(_props: { windowId: string }) {
         { rows, startCol: start.col, cursor: { row: buf.baseY + buf.cursorY - first, col: buf.cursorX } },
         { row: buf.viewportY + row - first, col },
       );
-      if (n) sendInput(arrowKeys(n, instance.modes.applicationCursorKeysMode));
+      if (n) sendKeys(arrowKeys(n, instance.modes.applicationCursorKeysMode));
     },
-    [sendInput],
+    [sendKeys],
   );
 
   const onAuxClick = useCallback(

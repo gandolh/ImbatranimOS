@@ -9,6 +9,8 @@ const ERASED = "\b\x1b[K";
 const RIGHT_EDGE = " \r";
 /** Enter, Ctrl+C and Ctrl+D: the keys a new prompt can be the answer to. */
 const BRINGS_PROMPT = "\r\n\x03\x04";
+/** What a replayed screen starts with. The prompts in it are old: none is the answer to a key sent since. */
+const RESET = "\x1bc";
 
 // eslint-disable-next-line no-control-regex -- the shell's marks are escape sequences
 const MARK = /\x1b\]133;([ABC])[^\x07\x1b]*(?:\x07|\x1b\\)/;
@@ -80,9 +82,10 @@ export class TypeAhead {
   }
 
   output(data: string): void {
+    const answersKeys = !data.startsWith(RESET);
     let rest = this.cutMark + data;
     this.cutMark = "";
-    while (rest !== "") rest = this.atPrompt ? this.readAnswers(rest) : this.findPrompt(rest);
+    while (rest !== "") rest = this.atPrompt ? this.readAnswers(rest) : this.findPrompt(rest, answersKeys);
   }
 
   /** When the oldest letter has waited too long, or null when none waits. */
@@ -114,7 +117,7 @@ export class TypeAhead {
     return { line, kept };
   }
 
-  private findPrompt(data: string): string {
+  private findPrompt(data: string, answersKeys: boolean): string {
     const mark = MARK.exec(data);
     if (!mark) {
       this.cutMark = CUT_MARK.exec(data)?.[0] ?? "";
@@ -123,7 +126,7 @@ export class TypeAhead {
     this.sent = this.sent.filter(({ at }) => this.now() - at < ANSWER_LIMIT_MS);
     if (mark[1] === "A") {
       this.promptBegun = true;
-      this.sent = this.sent.slice(this.sent.findIndex(({ bringsPrompt }) => bringsPrompt) + 1);
+      if (answersKeys) this.sent = this.sent.slice(this.sent.findIndex(({ bringsPrompt }) => bringsPrompt) + 1);
     }
     if (mark[1] === "C") this.promptBegun = false;
     if (mark[1] === "B" && this.promptBegun && this.sent.length === 0) {

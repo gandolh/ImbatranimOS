@@ -181,6 +181,30 @@ describe("where nothing is guessed", () => {
     expect(typeAhead.guess).toEqual({ from: 0, text: "y" });
   });
 
+  it("doesn't take the old prompts in a replayed screen for answers to keys sent while the line was down", () => {
+    const { typeAhead, wait, type } = slowPrompt();
+    type("read -s x\r");
+    typeAhead.output(`\x1bc${PROMPT}ls${ENTER_RUNS}a b\r\n${PROMPT}`);
+    type("secret");
+    expect(typeAhead.guess).toBeNull();
+    wait(2000);
+    type("\r");
+    typeAhead.output(`read -s x${ENTER_RUNS}${PROMPT}`);
+    type("a");
+    expect(typeAhead.guess).toEqual({ from: 0, text: "a" });
+  });
+
+  it("guesses at the prompt that a replayed screen ends with, when no key is on its way", () => {
+    const { typeAhead, wait, type } = slowPrompt();
+    wait(2000);
+    typeAhead.output(`\x1bc${PROMPT}ls${ENTER_RUNS}a b\r\n${PROMPT}`);
+    type("a");
+    expect(typeAhead.guess).toEqual({ from: 0, text: "a" });
+    typeAhead.output(`a\x1bc${PROMPT}ab`);
+    type("c");
+    expect(typeAhead.guess).toBeNull();
+  });
+
   it("guesses again right after a program that took keys more than 2 s ago", () => {
     const { typeAhead, wait, type } = slowPrompt();
     type("python3\r");

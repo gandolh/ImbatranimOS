@@ -8,6 +8,7 @@ import { FilesService } from "../src/modules/files/files.service";
 import { LocalIdentityService } from "../src/modules/auth/ws-auth";
 import { UpgradeRoutes } from "../src/upgrade-routes";
 import { WaylandGateway } from "../src/modules/wayland/wayland.gateway";
+import { DesktopSessions } from "../src/modules/desktop-sessions/desktop-sessions.service";
 
 describe("PtyGateway (e2e)", () => {
   let app: INestApplication<Server>;
@@ -19,6 +20,7 @@ describe("PtyGateway (e2e)", () => {
     sid: "sid_good",
   };
   const identityMock = {
+    onSignInsEnded: () => undefined,
     authenticate: (cookieHeader: string | undefined) =>
       cookieHeader?.includes("imb_session=good")
         ? Promise.resolve(fakeSession)
@@ -30,13 +32,15 @@ describe("PtyGateway (e2e)", () => {
       providers: [
         PtyGateway,
         FilesService,
+        DesktopSessions,
         UpgradeRoutes,
         { provide: LocalIdentityService, useValue: identityMock },
         { provide: WaylandGateway, useValue: { x11Display: () => null } },
         {
           provide: ConfigService,
           useValue: {
-            get: (key: string) => (key === "FRONTEND_URL" ? "http://localhost:5173" : undefined),
+            get: (key: string) =>
+              key === "FRONTEND_URL" ? "http://localhost:5173" : key === "DESKTOP_KEEP_HOURS" ? 24 : undefined,
           },
         },
       ],

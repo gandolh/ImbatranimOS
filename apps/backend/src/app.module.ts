@@ -20,6 +20,7 @@ import { LogsModule } from "./modules/logs/logs.module";
 import { PrefsModule } from "./modules/prefs/prefs.module";
 import { BrowserModule } from "./modules/browser/browser.module";
 import { MarketplaceModule } from "./modules/marketplace/marketplace.module";
+import { DesktopSessionsModule } from "./modules/desktop-sessions/desktop-sessions.module";
 import { WaylandModule } from "./modules/wayland/wayland.module";
 import { LinuxAppsModule } from "./modules/linux-apps/linux-apps.module";
 import { UpgradeRoutesModule } from "./upgrade-routes";
@@ -59,6 +60,7 @@ const staticModules: DynamicModule[] = process.env.STATIC_ROOT
     BackupModule,
     BrowserModule,
     MarketplaceModule,
+    DesktopSessionsModule,
     WaylandModule,
     LinuxAppsModule,
   ],

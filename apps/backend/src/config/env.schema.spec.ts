@@ -101,3 +101,18 @@ describe("EXTRA_ADDRESSES", () => {
     expect(envSchema.safeParse({ EXTRA_ADDRESSES: "https://desk.example.ts.net" }).success).toBe(true);
   });
 });
+
+describe("DESKTOP_KEEP_HOURS", () => {
+  const hours = (value?: string) => {
+    const parsed = envSchema.safeParse(value === undefined ? {} : { DESKTOP_KEEP_HOURS: value });
+    return parsed.success ? parsed.data.DESKTOP_KEEP_HOURS : "refused";
+  };
+
+  it("is a day when it is unset or empty, and 0 only when it says 0", () => {
+    expect([hours(), hours(""), hours("0"), hours("0.5"), hours("500")]).toEqual([24, 24, 0, 0.5, 500]);
+  });
+
+  it("refuses what no timer could hold, a negative number and a word", () => {
+    expect([hours("501"), hours("-1"), hours("a day")]).toEqual(["refused", "refused", "refused"]);
+  });
+});

@@ -42,12 +42,8 @@ export const BACKPRESSURE_HIGH_WATER = 1024 * 1024;
 export const BACKPRESSURE_LOW_WATER = 256 * 1024;
 export const BACKPRESSURE_POLL_MS = 50;
 
-/**
- * How long a shell whose socket closed without the tab's `close` frame waits for the tab to come back: a
- * reload, a dropped network, a backgrounded phone tab. After it the shell is hung up as a closed window's
- * is (decisions-terminal.md, 2026-11-20).
- */
-export const DETACH_MS = 30_000;
+/** A desktop's shells are hung up when it ends; what is left of their jobs this much later gets SIGKILL. */
+export const SHELL_KILL_AFTER_MS = 5_000;
 
 /**
  * What a shell keeps of its latest output, attached or not: the last 256 KiB. A detached shell is read into it,

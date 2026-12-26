@@ -376,10 +376,16 @@ nix profile add nixpkgs#firefox    # `nix profile install` is the older name
   `XDG_RUNTIME_DIR` (`/run/user/1000`). There is no session D-Bus. The
   backend's own `PATH` leaves the profile out, so a Nix copy of `git` or `tar`
   never replaces the image's.
-- **Their lifetime.** A tab's Linux apps live with its desktop session:
-  a reload within 30 s finds them again, closing the tab stops them 30 s
-  later (SIGTERM to each app's process group, SIGKILL 5 s after), and the
-  cover screen pauses them (SIGSTOP) until it lifts. PID 1 is `tini`, so
+- **Their lifetime.** Linux apps live with their desktop, as its Terminal
+  shells do. Closing the tab leaves the desktop: the shells and their jobs run
+  on, and the apps freeze 30 s later (SIGSTOP), as they do under the cover
+  screen, until the tab is back. `DESKTOP_KEEP_HOURS` says how long a left
+  desktop waits: `24` when unset, `500` at most, and `0` for 30 s with
+  nothing frozen. After it, and at once on a log off, the shells are hung up
+  and each app's process group gets SIGTERM, then SIGKILL 5 s later. A frozen
+  app costs memory and no CPU, so set fewer hours on a small server. A new
+  password ends every desktop but the ones open on the sign-in that changed
+  it, and a restore ends them all. PID 1 is `tini`, so
   the processes an app leaves behind when its parent dies are reaped
   rather than left as zombies.
 - **Their windows.** A Linux app's display is the Wayland host
@@ -387,8 +393,7 @@ nix profile add nixpkgs#firefox    # `nix profile install` is the older name
   starts it when the first tab signs in, and each tab gets its own socket,
   `$XDG_RUNTIME_DIR/wayland-<tab's session id>`, which that tab's Terminal
   shells have in `WAYLAND_DISPLAY`. Windows reach the tab as lossless images
-  over `/api/wayland`, behind the same sign-in as the Terminal; closing the
-  tab disconnects its apps. The dev image adds `foot` to test with:
+  over `/api/wayland`, behind the same sign-in as the Terminal. The dev image adds `foot` to test with:
   `foot &` in the Terminal opens a window. How the pieces talk:
   [`apps/wayland-host/PROTOCOL.md`](../apps/wayland-host/PROTOCOL.md).
 - **X11 apps.** Each tab also reserves an X display (`/tmp/.X11-unix/X<n>`,

@@ -32,25 +32,35 @@ flowchart LR
 3. Start → Terminal. The desktop opens a window and mounts the Terminal app, handing it the `system` handle.
 4. The app opens a WebSocket to `/api/pty`. The server checks the session on the upgrade and starts a shell with node-pty, as the `imbatranim` user.
 5. Keystrokes go up the socket and the shell's output comes back; xterm.js draws it.
-6. The window keeps a token that names its shell, and keeps it across a reload. If the socket closes without the window closing (a reload, a dropped connection, a phone tab put away), the server keeps the shell running for 30 seconds, and the window that comes back within that time gets the same shell, its recent output and its running command. Closing the window tells the server first, and the shell ends at once. A duplicated tab gets a shell of its own.
+6. The window keeps a token that names its shell, and keeps it across a reload. If the socket closes without the window closing (a reload, a dropped connection, a phone tab put away, a closed tab), the server keeps the shell running with its desktop, for 24 hours unless it is set otherwise, and the window that comes back within that time gets the same shell, its recent output and its running command. Closing the window tells the server first, and the shell ends at once. Log off ends every shell of the desktop. A duplicated tab gets a shell of its own.
 7. Files and System Monitor work the same way over REST (`/api/files`, `/api/system`), and every API route needs the session except `GET /api/identity`, setup, sign-in, sign-out and the health check.
 
 ### Linux apps started from the Terminal
 
 A Linux app you start in the Terminal shows its windows in the tab whose
 Terminal started it. One running in the foreground (`foot`, without `&`)
-ends with its shell: at once when you close the Terminal window, and 30
-seconds after you close the tab, as on any Linux desktop when a terminal
-closes (a program that ignores the hang-up, as foot does, keeps running). A
-reload is not a close: the window comes back to the same shell within 30
-seconds, the app still running. The Terminal's
+ends with its shell when you close the Terminal window, as on any Linux
+desktop when a terminal closes (a program that ignores the hang-up, as foot
+does, keeps running). The Terminal's
 shell is bash, which hangs up its background jobs when it ends: an app
 started with a bare `&` ends with the shell too. One started with `nohup`,
-`disown` or `setsid` keeps running as long as the tab's desktop session: a
-reload finds it again within about 30 seconds, and closing the tab ends it
-30 seconds later. An app
+`disown` or `setsid` keeps running as long as the desktop does. An app
 started from Start lives that long too. While the cover screen is up, the
 tab's Linux apps are paused, and they carry on when you uncover the desktop.
+
+### After the tab is closed
+
+Closing the tab leaves the desktop on the server. Its shells and their jobs
+run on, so a build finishes. Its Linux apps freeze 30 seconds later and wake
+when the tab is back. Nobody can see or hear them meanwhile, and a frozen app
+uses no processor time, but one that was playing or downloading stops too.
+
+The server keeps a left desktop for 24 hours (`DESKTOP_KEEP_HOURS`, see
+[infrastructure/README.md](../infrastructure/README.md)), then ends all of it.
+Log off does that at once. A sign-in that runs out ends nothing: the desktop
+waits for the next one. When the machine already has as many desktops or
+shells as it takes, a new one ends the desktop that was left the longest ago,
+and never one that is open. A restart of the server ends them all.
 
 ### X11 apps
 

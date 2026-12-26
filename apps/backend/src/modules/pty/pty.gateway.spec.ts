@@ -11,9 +11,21 @@ import { LocalIdentityService } from "../auth/ws-auth";
 import type { Caller } from "../identity/identity.types";
 import { UpgradeRoutes } from "../../upgrade-routes";
 import { FilesService } from "../files/files.service";
+import { DesktopSessions } from "../desktop-sessions/desktop-sessions.service";
 import { mkdtempSync, rmSync } from "fs";
 import { tmpdir } from "os";
 import { join } from "path";
+
+/** Timers a test's own waits keep while the gateway's clocks are moved by hand. */
+const realTimeout = setTimeout;
+const pause = (ms: number) => new Promise((r) => realTimeout(r, ms));
+
+const settings = (hours: number) => ({
+  get: (key: string) =>
+    ({ FRONTEND_URL: "http://localhost:5173", DESKTOP_KEEP_HOURS: hours })[
+      key as "FRONTEND_URL" | "DESKTOP_KEEP_HOURS"
+    ],
+});
 
 describe("PtyGateway upgrade handler", () => {
   let app: INestApplication<Server>;
@@ -38,6 +50,7 @@ describe("PtyGateway upgrade handler", () => {
   };
 
   const identityMock = {
+    onSignInsEnded: () => undefined,
     authenticate: (cookieHeader: string | undefined) => {
       if (!cookieHeader?.includes("imb_session=good")) {
         return Promise.reject(new Error("session is not active"));
@@ -55,14 +68,10 @@ describe("PtyGateway upgrade handler", () => {
         PtyGateway,
         UpgradeRoutes,
         FilesService,
+        DesktopSessions,
         { provide: LocalIdentityService, useValue: identityMock },
         { provide: WaylandGateway, useValue: { x11Display: () => null } },
-        {
-          provide: ConfigService,
-          useValue: {
-            get: (key: string) => (key === "FRONTEND_URL" ? "http://localhost:5173" : undefined),
-          },
-        },
+        { provide: ConfigService, useValue: settings(24) },
       ],
     }).compile();
 
@@ -150,6 +159,7 @@ describe("PtyGateway upgrade handler", () => {
 describe("PtyGateway revocation sweep", () => {
   let app: INestApplication<Server>;
   let gateway: PtyGateway;
+  let desktops: DesktopSessions;
   let url: string;
   const open: WebSocket[] = [];
 
@@ -160,36 +170,41 @@ describe("PtyGateway revocation sweep", () => {
     sid: "sid_a",
   };
   const identityMock = {
+    onSignInsEnded: () => undefined,
     authenticate: (cookieHeader: string | undefined) =>
-      live.has(cookieHeader ?? "") ? Promise.resolve(caller) : Promise.reject(new Error("session is not active")),
+      live.has(cookieHeader ?? "")
+        ? Promise.resolve({ ...caller, sid: `sid of ${cookieHeader}` })
+        : Promise.reject(new Error("session is not active")),
   };
 
   const sweep = () => (gateway as unknown as { sweepRevoked: () => Promise<void> }).sweepRevoked();
 
-  beforeEach(async () => {
-    live.clear();
+  const start = async (hours: number) => {
     const moduleRef = await Test.createTestingModule({
       providers: [
         PtyGateway,
         UpgradeRoutes,
         FilesService,
+        DesktopSessions,
         { provide: LocalIdentityService, useValue: identityMock },
         { provide: WaylandGateway, useValue: { x11Display: () => null } },
-        {
-          provide: ConfigService,
-          useValue: {
-            get: (key: string) => (key === "FRONTEND_URL" ? "http://localhost:5173" : undefined),
-          },
-        },
+        { provide: ConfigService, useValue: settings(hours) },
       ],
     }).compile();
     app = moduleRef.createNestApplication({ logger: false });
     await app.listen(0);
     gateway = moduleRef.get(PtyGateway);
+    desktops = moduleRef.get(DesktopSessions);
     url = `ws://127.0.0.1:${(app.getHttpServer().address() as AddressInfo).port}/api/pty`;
+  };
+
+  beforeEach(async () => {
+    live.clear();
+    await start(24);
   });
 
   afterEach(async () => {
+    jest.useRealTimers();
     for (const ws of open.splice(0)) ws.terminate();
     texts.clear();
     await app.close();
@@ -267,18 +282,48 @@ describe("PtyGateway revocation sweep", () => {
     const closed = closeCode(ws);
     ws.close();
     await closed;
-    await new Promise((r) => setTimeout(r, 50));
+    await pause(50);
   };
 
   const T = "token-for-window-1";
+  const TAB1 = "desktop-of-tab-1";
+  const TAB2 = "desktop-of-tab-2";
+  const HOUR = 3_600_000;
+
+  /** The clocks of what a tab left are moved by hand from here on; sockets and shells stay real. */
+  const holdClocks = () =>
+    jest.useFakeTimers({
+      doNotFake: [
+        "Date",
+        "hrtime",
+        "nextTick",
+        "queueMicrotask",
+        "setImmediate",
+        "clearImmediate",
+        "setInterval",
+        "clearInterval",
+      ],
+    });
+  const alive = (pid: number) => {
+    try {
+      process.kill(pid, 0);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  const until = async (check: () => boolean) => {
+    for (let i = 0; i < 200 && !check(); i++) await pause(10);
+    expect(check()).toBe(true);
+  };
 
   it("(e) gives a tab that comes back with its token the same shell", async () => {
     live.add("imb_session=A");
-    const first = await shell("imb_session=A", `?session=tab1&shell=${T}`);
+    const first = await shell("imb_session=A", `?session=${TAB1}&shell=${T}`);
     const pid = await pidOf(first, "FIRST", received(first));
     await drop(first);
 
-    const again = await shell("imb_session=A", `?session=tab1&resume=${T}`);
+    const again = await shell("imb_session=A", `?session=${TAB1}&resume=${T}`);
     const got = received(again);
     expect(await pidOf(again, "AGAIN", got)).toBe(pid);
     expect(got.text.startsWith("\x1bc")).toBe(true);
@@ -287,19 +332,19 @@ describe("PtyGateway revocation sweep", () => {
 
   it("(f) refuses a second socket for a shell a live socket holds with 4409", async () => {
     live.add("imb_session=A");
-    await shell("imb_session=A", `?session=tab1&shell=${T}`);
-    const copy = await shell("imb_session=A", `?session=tab1&resume=${T}`);
+    await shell("imb_session=A", `?session=${TAB1}&shell=${T}`);
+    const copy = await shell("imb_session=A", `?session=${TAB1}&resume=${T}`);
     expect(await closeCode(copy, 4000)).toBe(CLOSE_SHELL_ATTACHED);
   }, 10_000);
 
   it("(g) ends the shell at once when the tab says its window closed", async () => {
     live.add("imb_session=A");
-    const first = await shell("imb_session=A", `?session=tab1&shell=${T}`);
+    const first = await shell("imb_session=A", `?session=${TAB1}&shell=${T}`);
     const pid = await pidOf(first, "FIRST", received(first));
     first.send(JSON.stringify({ type: "close" }));
     await drop(first);
 
-    const again = await shell("imb_session=A", `?session=tab1&resume=${T}`);
+    const again = await shell("imb_session=A", `?session=${TAB1}&resume=${T}`);
     const got = received(again);
     expect(await pidOf(again, "AGAIN", got)).not.toBe(pid);
     expect(got.text).toContain("previous shell had ended");
@@ -307,36 +352,134 @@ describe("PtyGateway revocation sweep", () => {
 
   it("(h) finds a shell only from the tab it was started in", async () => {
     live.add("imb_session=A");
-    const first = await shell("imb_session=A", `?session=tab1&shell=${T}`);
+    const first = await shell("imb_session=A", `?session=${TAB1}&shell=${T}`);
     const pid = await pidOf(first, "FIRST", received(first));
     await drop(first);
 
-    const other = await shell("imb_session=A", `?session=tab2&resume=${T}`);
+    const other = await shell("imb_session=A", `?session=${TAB2}&resume=${T}`);
     expect(await pidOf(other, "OTHER", received(other))).not.toBe(pid);
   }, 20_000);
 
-  it("(i) ends a detached shell whose session was revoked", async () => {
+  it("(i) closes the socket of a sign-in that ended, and keeps the shell for the next one", async () => {
     live.add("imb_session=A");
-    const first = await shell("imb_session=A", `?session=tab1&shell=${T}`);
+    const first = await shell("imb_session=A", `?session=${TAB1}&shell=${T}`);
+    const pid = await pidOf(first, "FIRST", received(first));
+
+    live.clear();
+    const closed = closeCode(first);
+    await sweep();
+    expect(await closed).toBe(4401);
+    await expect(shell("imb_session=A", `?session=${TAB1}&resume=${T}`)).rejects.toThrow("refused 401");
+    await sweep();
+
+    live.add("imb_session=B");
+    const again = await shell("imb_session=B", `?session=${TAB1}&resume=${T}`);
+    expect(await pidOf(again, "AGAIN", received(again))).toBe(pid);
+    await sweep();
+    expect(await closeCode(again, 300)).toBe("open");
+  }, 20_000);
+
+  it("(l) gives a signed-in tab with another token, or none, a shell of its own", async () => {
+    live.add("imb_session=A");
+    const first = await shell("imb_session=A", `?session=${TAB1}&shell=${T}`);
     const pid = await pidOf(first, "FIRST", received(first));
     await drop(first);
 
-    live.clear();
-    await sweep();
-    live.add("imb_session=A");
-    const again = await shell("imb_session=A", `?session=tab1&resume=${T}`);
-    const got = received(again);
-    expect(await pidOf(again, "AGAIN", got)).not.toBe(pid);
-    expect(got.text).toContain("previous shell had ended");
+    const guess = await shell("imb_session=A", `?session=${TAB1}&resume=token-for-window-2`);
+    expect(await pidOf(guess, "GUESS", received(guess))).not.toBe(pid);
+    const unnamed = await shell("imb_session=A", `?session=${TAB1}`);
+    expect(await pidOf(unnamed, "UNNAMED", received(unnamed))).not.toBe(pid);
   }, 20_000);
+
+  it("(m) keeps a shell and its job for 24 hours, then ends them", async () => {
+    live.add("imb_session=A");
+    const first = await shell("imb_session=A", `?session=${TAB1}&shell=${T}`);
+    const pid = await pidOf(first, "FIRST", received(first));
+    first.send(JSON.stringify({ type: "input", data: "sleep 1000 & echo JOB=$!\r" }));
+    await until(() => /JOB=\d+/.test(received(first).text));
+    const job = Number(/JOB=(\d+)/.exec(received(first).text)![1]);
+    holdClocks();
+    await drop(first);
+    jest.advanceTimersByTime(23 * HOUR);
+    const again = await shell("imb_session=A", `?session=${TAB1}&resume=${T}`);
+    expect(await pidOf(again, "AGAIN", received(again))).toBe(pid);
+
+    await drop(again);
+    jest.advanceTimersByTime(24 * HOUR - 1);
+    await pause(100);
+    expect([alive(pid), alive(job)]).toEqual([true, true]);
+    jest.advanceTimersByTime(1);
+    await until(() => !alive(pid) && !alive(job));
+  }, 20_000);
+
+  it("(n) with DESKTOP_KEEP_HOURS=0 ends a shell 30 seconds after its socket went", async () => {
+    await app.close();
+    await start(0);
+    live.add("imb_session=A");
+    const first = await shell("imb_session=A", `?session=${TAB1}&shell=${T}`);
+    const pid = await pidOf(first, "FIRST", received(first));
+    holdClocks();
+    await drop(first);
+    jest.advanceTimersByTime(29_999);
+    await pause(100);
+    expect(alive(pid)).toBe(true);
+    jest.advanceTimersByTime(1);
+    await until(() => !alive(pid));
+  }, 20_000);
+
+  it("(o) leaves no process of a desktop that ended, a job that ignores the hang-up included", async () => {
+    live.add("imb_session=A");
+    const mine = await shell("imb_session=A", `?session=${TAB1}&shell=${T}`);
+    const pid = await pidOf(mine, "MINE", received(mine));
+    mine.send(JSON.stringify({ type: "input", data: "(trap '' HUP; exec sleep 1000) & echo JOB=$!\r" }));
+    await until(() => /JOB=\d+/.test(received(mine).text));
+    const job = Number(/JOB=(\d+)/.exec(received(mine).text)![1]);
+    const other = await shell("imb_session=A", `?session=${TAB2}&shell=${T}`);
+    const otherPid = await pidOf(other, "OTHER", received(other));
+
+    holdClocks();
+    const closed = closeCode(mine);
+    desktops.end(TAB1);
+    expect(await closed).toBe(1000);
+    await until(() => !alive(pid));
+    expect(alive(job)).toBe(true);
+    jest.advanceTimersByTime(5_000);
+    await until(() => !alive(job));
+    expect(alive(otherPid)).toBe(true);
+  }, 20_000);
+
+  it("(p) on a full machine a new shell ends the desktop left the longest ago, and never an open one", async () => {
+    live.add("imb_session=A");
+    const pids: number[] = [];
+    const left: WebSocket[] = [];
+    for (const desktop of ["left-first-abcdef", "left-second-abcde"]) {
+      const ws = await shell("imb_session=A", `?session=${desktop}&shell=${T}`);
+      pids.push(await pidOf(ws, "P", received(ws)));
+      left.push(ws);
+    }
+    for (let i = left.length; i < MAX_SESSIONS; i++) {
+      await shell("imb_session=A", `?session=${TAB1}&shell=${T}-${i}`);
+    }
+    await expect(shell("imb_session=A", `?session=${TAB2}&shell=${T}`)).rejects.toThrow("refused 503");
+
+    holdClocks();
+    await drop(left[0]);
+    jest.advanceTimersByTime(60_000);
+    await drop(left[1]);
+    jest.advanceTimersByTime(60_000);
+    const fresh = await shell("imb_session=A", `?session=${TAB2}&shell=${T}`);
+    await pidOf(fresh, "FRESH", received(fresh));
+    await until(() => !alive(pids[0]));
+    expect(alive(pids[1])).toBe(true);
+  }, 30_000);
 
   it("(j) counts detached shells toward MAX_SESSIONS, and lets a tab come back to one", async () => {
     live.add("imb_session=A");
     for (let i = 0; i < MAX_SESSIONS; i++) {
-      await drop(await shell("imb_session=A", `?session=tab1&shell=${T}-${i}`));
+      await drop(await shell("imb_session=A", `?session=${TAB1}&shell=${T}-${i}`));
     }
-    await expect(shell("imb_session=A", "?session=tab1&shell=one-too-many")).rejects.toThrow("refused 503");
-    const again = await shell("imb_session=A", `?session=tab1&resume=${T}-0`);
+    await expect(shell("imb_session=A", `?session=${TAB1}&shell=one-too-many`)).rejects.toThrow("refused 503");
+    const again = await shell("imb_session=A", `?session=${TAB1}&resume=${T}-0`);
     expect(await closeCode(again, 300)).toBe("open");
   }, 30_000);
 

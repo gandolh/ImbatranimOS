@@ -1,5 +1,5 @@
 import { Injectable } from "@nestjs/common";
-import { readFileSync } from "fs";
+import { readdirSync, readFileSync } from "fs";
 
 /** What `/proc/<pid>/stat` says about a process's groups. */
 export interface ProcGroups {
@@ -45,6 +45,16 @@ export function clientGroups(pids: readonly number[], own: number | null = ownGr
     if (!g || g.pgrp <= 1 || g.pgrp === own) continue;
     if (g.pgrp === g.session && g.tty !== 0) continue;
     out.add(g.pgrp);
+  }
+  return [...out];
+}
+
+/** The groups of a terminal's jobs: every process in the session its shell, `leader`, started, the shell gone or not. */
+export function terminalGroups(leader: number): number[] {
+  const out = new Set<number>();
+  for (const name of readdirSync("/proc")) {
+    const g = /^\d+$/.test(name) ? procGroups(Number(name)) : null;
+    if (g?.session === leader) out.add(g.pgrp);
   }
   return [...out];
 }

@@ -18,6 +18,8 @@ const linuxWindow = (windowId: string, appId: string, pid: number): LinuxTopleve
   toplevel: pid,
   windowId,
   pid,
+  parent: null,
+  modal: false,
   title: windowId,
   appId,
   width: 400,
@@ -80,7 +82,16 @@ describe("the force quit question", () => {
   });
 
   it("asks first when it comes from the taskbar menu, and counts the windows that close with it", async () => {
-    open([linuxWindow("w1", "gimp", 41), linuxWindow("w2", "gimp", 41), linuxWindow("w3", "gimp", 41)], "w1", "asked");
+    open(
+      [
+        linuxWindow("w1", "gimp", 41),
+        linuxWindow("w2", "gimp", 41),
+        linuxWindow("w3", "gimp", 41),
+        { ...linuxWindow("w4", "gimp", 41), parent: 41 },
+      ],
+      "w1",
+      "asked",
+    );
     expect(dialog()?.querySelector("h2")?.textContent).toBe("Force quit GIMP?");
     expect(dialog()?.textContent).toContain("Unsaved work in it is lost. This closes its 3 windows.");
     expect(dialog()?.textContent).not.toContain("You can wait");

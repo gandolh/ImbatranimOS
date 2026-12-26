@@ -1,4 +1,5 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type PointerEvent as ReactPointerEvent } from "react";
+import { pressTarget } from "../../shared/store/windowDialogs";
 import { taskbarHeight, TITLEBAR_MIN_VISIBLE, useWindowStore } from "../../shared/store/windowStore";
 import { isPasteKey, linuxKeys } from "./clipboard";
 import { isDesktopShortcut } from "./desktopKeys";
@@ -218,19 +219,67 @@ export function LinuxWindowBody({ windowId }: { windowId: string }) {
   }, [request, windowId]);
 
   return (
-    <div
-      ref={holder}
-      tabIndex={0}
-      className="relative h-full w-full overflow-hidden bg-black outline-none"
-      style={{ cursor, touchAction: "none" }}
-      data-linux-window=""
-      data-linux-toplevel-id={toplevel}
-      aria-label="Linux app window"
-    >
-      {toplevel !== undefined && (
-        <StreamStatsOverlay toplevel={toplevel} visible={isVisible} scale={scale} offset={{ x: gx, y: gy }} />
-      )}
+    <div className="relative h-full w-full">
+      <div
+        ref={holder}
+        tabIndex={0}
+        className="relative h-full w-full overflow-hidden bg-black outline-none"
+        style={{ cursor, touchAction: "none" }}
+        data-linux-window=""
+        data-linux-toplevel-id={toplevel}
+        aria-label="Linux app window"
+      >
+        {toplevel !== undefined && (
+          <StreamStatsOverlay toplevel={toplevel} visible={isVisible} scale={scale} offset={{ x: gx, y: gy }} />
+        )}
+      </div>
+      <DialogCover windowId={windowId} />
     </div>
+  );
+}
+
+/** How far down a window that draws its own title bar still moves by it under the cover: a GTK header bar is about 46 px high. */
+const OWN_TITLE_BAR = 46;
+const DRAG_THRESHOLD = 3;
+
+/**
+ * Over a window's body while a modal dialog of it is open: a press goes to the window's frame, which brings the dialog
+ * forward (`focusWindow`), and nothing reaches the app. The app can't start a drag from a title bar of its own then, so
+ * the cover's top does.
+ */
+function DialogCover({ windowId }: { windowId: string }) {
+  const covered = useWindowStore((s) => pressTarget(s.windows, windowId) !== windowId);
+  const drag = useRef<{ pointerId: number; started: boolean; grab: Grab } | null>(null);
+  if (!covered) return null;
+
+  const onPointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
+    const win = useWindowStore.getState().windows.find((w) => w.id === windowId);
+    const ownTitleBar = useLinuxWindowsStore.getState().byWindow[windowId]?.decorations === "client";
+    const down = e.clientY - e.currentTarget.getBoundingClientRect().top;
+    if (e.button !== 0 || !win || win.isMaximized || !ownTitleBar || down > OWN_TITLE_BAR) return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    const grab: Grab = { kind: "move", x: e.clientX, y: e.clientY, posX: win.position.x, posY: win.position.y };
+    drag.current = { pointerId: e.pointerId, started: false, grab };
+  };
+  const onPointerMove = (e: ReactPointerEvent<HTMLDivElement>) => {
+    const d = drag.current;
+    if (!d || d.pointerId !== e.pointerId) return;
+    d.started ||= Math.hypot(e.clientX - d.grab.x, e.clientY - d.grab.y) >= DRAG_THRESHOLD;
+    if (d.started) runGrab(windowId, d.grab, e.clientX, e.clientY);
+  };
+  const stop = () => {
+    drag.current = null;
+  };
+  return (
+    <div
+      data-dialog-cover=""
+      className="absolute inset-0 touch-none"
+      onMouseDown={(e) => e.preventDefault()}
+      onPointerDown={onPointerDown}
+      onPointerMove={onPointerMove}
+      onPointerUp={stop}
+      onPointerCancel={stop}
+    />
   );
 }
 

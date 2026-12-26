@@ -7,7 +7,7 @@ const { focusIntoWindowSoon } = vi.hoisted(() => ({ focusIntoWindowSoon: vi.fn()
 vi.mock("../window/focusIntoWindow", () => ({ focusIntoWindowSoon }));
 vi.mock("../../../manifest", () => ({ APP_REGISTRY: [] }));
 
-import { useWindowStore, type WindowInstance } from "../../store/windowStore";
+import { topVisibleWindowId, useWindowStore, type WindowInstance } from "../../store/windowStore";
 import { useLinuxWindowsStore, type LinuxToplevel } from "../../../modules/linux-windows/linuxWindowsStore";
 import { WindowsSheet } from "./WindowsSheet";
 
@@ -32,6 +32,8 @@ const linuxToplevel = (windowId: string, pid: number): LinuxToplevel => ({
   toplevel: 1,
   windowId,
   pid,
+  parent: null,
+  modal: false,
   title: "foot",
   appId: "foot",
   width: 400,
@@ -215,6 +217,21 @@ describe("the windows sheet", () => {
       press(menuItem("Minimise"));
       await act(async () => {});
     }
+  });
+
+  it("lists no dialog, and picking its window hands the keyboard to the dialog", async () => {
+    act(() =>
+      useWindowStore.setState({
+        windows: [win("a", 1), win("save", 2, { parentId: "a", modal: true }), win("b", 3)],
+        nextZIndex: 4,
+      }),
+    );
+    await show();
+    const rows = [...document.body.querySelectorAll<HTMLElement>("[data-window-row]")];
+    expect(rows.map((r) => r.dataset.windowRow)).toEqual(["b", "a"]);
+    press(document.body.querySelector('[data-window-press="a"]'));
+    expect(topVisibleWindowId()).toBe("save");
+    expect(focusIntoWindowSoon).toHaveBeenCalledExactlyOnceWith("save");
   });
 
   it("says so when no window is open", async () => {

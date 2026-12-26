@@ -50,6 +50,8 @@ describe("the Wayland host control protocol", () => {
           session: "abcdefghijklmnop",
           toplevel: 7,
           pid: 4242,
+          parent: 3,
+          modal: true,
           title: "foot",
           app_id: "foot",
           width: 640,

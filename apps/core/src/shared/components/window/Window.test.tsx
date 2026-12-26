@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { useWindowStore, topVisibleWindowId, type WindowInstance } from "../../store/windowStore";
 import { useAuthStore } from "../../../modules/auth/store/authStore";
@@ -114,6 +114,38 @@ describe("a click in a window", () => {
     click("body");
     expect(useWindowStore.getState().nextZIndex).toBe(3);
     expect(topVisibleWindowId()).toBe("a");
+  });
+});
+
+describe("a window with a modal dialog", () => {
+  it("hands a press to the dialog, with the keyboard", async () => {
+    useWindowStore.setState({
+      windows: [win("a", 1), win("save", 2, { parentId: "a", modal: true }), win("b", 3)],
+      nextZIndex: 4,
+      activeWorkspace: 1,
+    });
+    renderA(() => undefined);
+    const dialog = document.createElement("div");
+    dialog.dataset.windowId = "save";
+    dialog.innerHTML = '<div data-window-content="" tabindex="-1"><input /></div>';
+    container.appendChild(dialog);
+    click("body");
+    expect(topVisibleWindowId()).toBe("save");
+    await vi.waitFor(() => expect(dialog.contains(document.activeElement)).toBe(true));
+
+    // A drag by the title bar can be dropped over the dialog, and then there is no click.
+    const pointer = (type: string, x: number) =>
+      Object.assign(new MouseEvent(type, { bubbles: true, button: 0, clientX: x, clientY: 200 }), { pointerId: 1 });
+    (document.activeElement as HTMLElement).blur();
+    act(() => {
+      container
+        .querySelector<HTMLButtonElement>('button[title="Close"]')!
+        .parentElement!.parentElement!.dispatchEvent(pointer("pointerdown", 10));
+      window.dispatchEvent(pointer("pointermove", 60));
+      window.dispatchEvent(pointer("pointerup", 60));
+    });
+    expect(useWindowStore.getState().windows.map((w) => w.position.x)).toEqual([50, 0, 0]);
+    await vi.waitFor(() => expect(dialog.contains(document.activeElement)).toBe(true));
   });
 });
 

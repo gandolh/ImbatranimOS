@@ -2,7 +2,8 @@ import { useCallback, useEffect, useLayoutEffect, useState, useRef } from "react
 import { useShallow } from "zustand/shallow";
 import { Search } from "lucide-react";
 import { cn, useLongPress, useTouchOnly } from "@imbatranim/ui";
-import { topVisibleWindowId, useWindowStore, type WorkspaceId } from "../../store/windowStore";
+import { chosenWindowId, focusedTaskId, useWindowStore, type WorkspaceId } from "../../store/windowStore";
+import { taskWindows } from "../../store/windowDialogs";
 import { usePaletteStore } from "../../store/paletteStore";
 import { APP_REGISTRY } from "../../../manifest";
 import { openApp } from "../../intents/openApp";
@@ -103,7 +104,7 @@ export function Taskbar() {
 
   const allTasks = useWindowStore(
     useShallow((s) =>
-      s.windows.map(
+      taskWindows(s.windows).map(
         (w) =>
           `${w.id}${SEP}${w.appId}${SEP}${w.isVisible ? 1 : 0}${SEP}${w.isMaximized ? 1 : 0}${SEP}${w.workspaceId}${SEP}${w.progress?.state ?? ""}${SEP}${w.progress?.value ?? ""}${SEP}${w.attention ? 1 : 0}${SEP}${w.title}`,
       ),
@@ -127,7 +128,7 @@ export function Taskbar() {
 
   const visibleWindows = allTasks.filter((w) => w.workspaceId === activeWorkspace);
 
-  const focusedId = useWindowStore(() => topVisibleWindowId());
+  const focusedId = useWindowStore(() => focusedTaskId());
   // A phone is touch-only and under 600 px, both: a touch tablet and a narrow mouse window keep the strip.
   const touchOnly = useTouchOnly();
   const narrow = useMedia(PHONE);
@@ -144,15 +145,16 @@ export function Taskbar() {
   function handleTaskClick(id: string) {
     const win = useWindowStore.getState().windows.find((w) => w.id === id);
     if (!win) return;
+    const chosen = chosenWindowId(id);
     if (!win.isVisible) {
-      showWindow(id);
-      focusWindow(id);
-      focusIntoWindowSoon(id);
-    } else if (win.id === topVisibleWindowId()) {
+      showWindow(chosen);
+      focusWindow(chosen);
+      focusIntoWindowSoon(chosen);
+    } else if (win.id === focusedTaskId()) {
       hideWindow(id);
     } else {
-      focusWindow(id);
-      focusIntoWindowSoon(id);
+      focusWindow(chosen);
+      focusIntoWindowSoon(chosen);
     }
   }
 

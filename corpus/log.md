@@ -7275,7 +7275,7 @@ Filed from [the Hyprland research](wiki/research-hyprland.md), at the owner's wo
   sent for a window nobody can see, which on a phone is every window but the front one.
 - [Brief 209](briefs/done/209-a-linux-app-that-hangs-can-be-closed.md), A Linux app that hangs can be closed: × on an app
   that doesn't answer for 5 s brings a question with Force quit.
-- [Brief 210](briefs/todo/210-a-dialog-stays-with-its-window.md), A dialog stays with its window: centred over it, never
+- [Brief 210](briefs/done/210-a-dialog-stays-with-its-window.md), A dialog stays with its window: centred over it, never
   behind it, and with one taskbar button for both.
 - [Brief 211](briefs/todo/211-an-app-opens-where-you-started-it.md), An app opens where you started it: on that workspace,
   and without taking the keyboard from someone who is typing.
@@ -8365,3 +8365,9 @@ folder once, at Save. A folder that can't be read saves nothing, and a typed fol
 × on a Linux window also asks the app whether it answers (1.827.0). After 5 s without an answer the desktop offers Wait and Force quit, and
 a late answer closes the dialog. "Force quit…" is in every Linux window's taskbar menu too, which is the way out for an X11 app. The rules are on
 [the decisions page](wiki/decisions-linux-apps-built.md#a-linux-app-that-hangs-is-ended-only-by-the-owner). Ready for deploy.
+
+## [2026-12-27] done | A Linux app's dialog stays with its window
+
+"Save as" in a Linux app opens centred on its window, stays above it, and is raised, minimised and moved with it, as one taskbar button
+(1.828.0). A press on a window with a modal dialog goes to the dialog. An X11 app's dialog, and a GTK 3 app's, never says it is modal. The rules are on
+[the decisions page](wiki/decisions-linux-apps-built.md#a-linux-apps-dialog-and-its-window-act-as-one). Ready for deploy.

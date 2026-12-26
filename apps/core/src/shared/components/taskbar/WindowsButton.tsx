@@ -2,7 +2,8 @@ import { useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useShallow } from "zustand/shallow";
 import { cn } from "@imbatranim/ui";
-import { topVisibleWindowId, useWindowStore } from "../../store/windowStore";
+import { focusedTaskId, useWindowStore } from "../../store/windowStore";
+import { taskWindows } from "../../store/windowDialogs";
 import { lazyPart } from "../lazyPart";
 
 const WindowsSheet = lazyPart("Windows", () => import("./WindowsSheet").then((m) => m.WindowsSheet));
@@ -15,10 +16,10 @@ export function WindowsButton() {
   const [open, setOpen] = useState(false);
   const layer = useRef<HTMLDivElement>(null);
   const activeWorkspace = useWindowStore((s) => s.activeWorkspace);
-  const focusedId = useWindowStore(() => topVisibleWindowId());
+  const focusedId = useWindowStore(() => focusedTaskId());
   const { count, attention } = useWindowStore(
     useShallow((s) => {
-      const here = s.windows.filter((w) => w.workspaceId === activeWorkspace);
+      const here = taskWindows(s.windows).filter((w) => w.workspaceId === activeWorkspace);
       return { count: here.length, attention: here.some((w) => w.attention && w.id !== focusedId) };
     }),
   );

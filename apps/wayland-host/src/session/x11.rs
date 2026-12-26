@@ -362,16 +362,20 @@ impl SessionState {
                 _ => None,
             })
             .collect();
-        if let Some(owner) = window.is_transient_for() {
-            let named = toplevels.iter().find(|(_, x)| x.window_id() == owner || x.mapped_window_id() == Some(owner));
-            if let Some((id, _)) = named {
-                return Some(*id);
-            }
+        if let Some(i) = self.x11_transient_for(window) {
+            return Some(self.windows[i].id);
         }
         if let Some(focused) = self.focused.filter(|f| toplevels.iter().any(|(id, _)| id == f)) {
             return Some(focused);
         }
         toplevels.last().map(|(id, _)| *id)
+    }
+
+    /// The window an X11 one says it belongs to (`WM_TRANSIENT_FOR`), when that is a window of the session.
+    pub(super) fn x11_transient_for(&self, window: &X11Surface) -> Option<usize> {
+        let owner = window.is_transient_for()?;
+        let named = |x: &X11Surface| x.window_id() == owner || x.mapped_window_id() == Some(owner);
+        self.windows.iter().position(|w| !w.is_popup() && w.x11().is_some_and(named))
     }
 
     fn x11_relative(&self, parent: u32, at: Point<i32, Logical>) -> (i32, i32) {
@@ -537,6 +541,8 @@ impl XwmHandler for SessionState {
             self.refresh_clients();
         }
         let Some(i) = self.x11_toplevel(&window) else { return };
+        // Nothing tells the host that a window's modal state changed, so it is read at every property that does.
+        self.relate();
         if property == WmWindowProperty::Pid {
             let pid = window.pid().unwrap_or(0);
             if std::mem::replace(&mut self.windows[i].pid, pid) != pid {

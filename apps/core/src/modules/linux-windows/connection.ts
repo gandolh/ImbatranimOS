@@ -53,6 +53,8 @@ type ToplevelMessage = {
   type: "toplevel_created" | "toplevel_updated";
   toplevel: number;
   pid: number;
+  parent: number | null;
+  modal: boolean;
   title: string;
   app_id: string;
   width: number;
@@ -134,6 +136,8 @@ export function buildWaylandUrl(session: string, size: Viewport, codecs: readonl
 function shape(m: ToplevelMessage): Omit<LinuxToplevel, "windowId" | "toplevel"> {
   return {
     pid: m.pid ?? 0,
+    parent: m.parent ?? null,
+    modal: m.modal ?? false,
     title: m.title || m.app_id || "Linux app",
     appId: m.app_id,
     width: m.width,
@@ -164,6 +168,8 @@ export class LinuxWindowsConnection {
   private renewedOnce = false;
   private viewportTimer: ReturnType<typeof setTimeout> | null = null;
   /** One paint at a time per toplevel, so frames land in order. */
+  /** The toplevels that are dialogs, or were one when their window went. */
+  private dialogs = new Set<number>();
   private painting = new Map<number, Promise<void>>();
   /**
    * Each window's VP8 decoder; a lost one asks the host for a keyframe, and
@@ -609,6 +615,7 @@ export class LinuxWindowsConnection {
       },
       { width: 120, height: 80 },
       place?.position,
+      { parentId: s.parent === null ? undefined : windowForToplevel(s.parent)?.windowId, modal: s.modal },
     );
     windows.adoptLinuxWindow(windowId, key, place);
     windows.registerCloseGuard(windowId, () => {
@@ -616,6 +623,7 @@ export class LinuxWindowsConnection {
       return false;
     });
     useLinuxWindowsStore.getState().add({ toplevel: m.toplevel, windowId, ...s });
+    this.linkDialogs();
     this.syncFocus();
     this.syncShown();
   }
@@ -626,6 +634,22 @@ export class LinuxWindowsConnection {
     const s = shape(m);
     if (s.title !== t.title) useWindowStore.getState().updateTitle(t.windowId, s.title);
     useLinuxWindowsStore.getState().update(t.windowId, s);
+    // The app took the parent back itself, so this is no dialog that outlived its window.
+    if (s.parent === null && t.parent !== null && windowForToplevel(t.parent)) this.dialogs.delete(t.toplevel);
+    this.linkDialogs();
+  }
+
+  /** Give the window manager every dialog's window, by the ids the host names them with. */
+  private linkDialogs(): void {
+    const all = Object.values(useLinuxWindowsStore.getState().byWindow);
+    for (const t of all) if (t.parent !== null) this.dialogs.add(t.toplevel);
+    useWindowStore.getState().linkDialogs(
+      all.map((t) => ({
+        id: t.windowId,
+        parentId: t.parent === null ? undefined : windowForToplevel(t.parent)?.windowId,
+        modal: t.modal,
+      })),
+    );
   }
 
   private destroyed(toplevel: number): void {
@@ -639,7 +663,8 @@ export class LinuxWindowsConnection {
     dropCanvas(toplevel);
     const windows = useWindowStore.getState();
     windows.unregisterCloseGuard(t.windowId);
-    windows.closeWindow(t.windowId);
+    // A dialog leaves the app's next window no place, also when its own window went first, as in an app that quits.
+    windows.closeWindow(t.windowId, { remember: !this.dialogs.delete(toplevel) });
   }
 
   /** The app of a window whose × was pressed doesn't answer the host, or does after all (ForceQuitDialog.tsx asks). */
@@ -716,6 +741,7 @@ export class LinuxWindowsConnection {
     const ids = new Set(all.map((t) => t.windowId));
     keepLinuxPlaces(useWindowStore.getState().windows.filter((w) => ids.has(w.id)));
     useLinuxWindowsStore.getState().clear();
+    this.dialogs.clear();
     this.painting.clear();
     this.videos.dropAll();
     this.focused = null;

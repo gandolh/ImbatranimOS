@@ -182,6 +182,11 @@ _2026-12-27_ — The host asks an app whether it answers only when × is pressed
 "isn't responding" with Wait and Force quit; one that answers is left alone, however long it asks about unsaved work. "Force quit…" is in every
 Linux window's taskbar menu too, the only way for an X11 app, which can't be asked. Rejected: ending a hung app by itself (unsaved work).
 
+## A Linux app's dialog and its window act as one
+_2026-12-27_ — A dialog opens centred on the window the app names, stays above it, and is raised, minimised, restored and moved with it, as one
+taskbar button. A press on a window with a modal dialog goes to the dialog; nothing dims or shakes. The window still moves by its title bar and
+the dialog stays, since a dialog often hides what the owner wants to read. Rejected: a taskbar button of its own for a dialog.
+
 The calls of 2026-11-06 on the phone's keyboard, Open with and the Settings
 portal (briefs 45-47) are in
 [decisions-linux-apps-input-files-look.md](decisions-linux-apps-input-files-look.md).

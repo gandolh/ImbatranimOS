@@ -19,7 +19,7 @@ vi.mock("./StartMenu", () => ({
   ),
 }));
 
-import { useWindowStore, type WindowInstance } from "../../store/windowStore";
+import { topVisibleWindowId, useWindowStore, type WindowInstance } from "../../store/windowStore";
 import { Taskbar } from "./Taskbar";
 import { startKeyboardWatch } from "../../lib/keyboardUp";
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -161,6 +161,50 @@ describe("a task button's progress and request for attention", () => {
     act(() => useWindowStore.getState().requestAttention("a"));
     act(() => useWindowStore.getState().hideWindow("b"));
     expect(useWindowStore.getState().windows.find((w) => w.id === "a")?.attention).toBe(false);
+  });
+});
+
+describe("a window with a dialog", () => {
+  const buttons = () => [...container.querySelectorAll<HTMLElement>("[data-task-id]")].map((b) => b.dataset.taskId);
+  const focused = () => container.querySelector("[data-task-id] .opacity-100")?.closest<HTMLElement>("[data-task-id]");
+  beforeEach(() => {
+    act(() =>
+      useWindowStore.setState({
+        windows: [
+          win("a", 1),
+          win("save", 2, { parentId: "a", modal: true, focusedAt: 2 }),
+          win("b", 3),
+          win("c", 4, { isVisible: false }),
+        ],
+        nextZIndex: 5,
+      }),
+    );
+  });
+
+  it("has one button, whose press brings the dialog on top with the keyboard, and then minimises both", () => {
+    expect(buttons()).toEqual(["a", "b", "c"]);
+    click("Window a");
+    expect(topVisibleWindowId()).toBe("save");
+    expect(focusIntoWindowSoon).toHaveBeenCalledExactlyOnceWith("save");
+    expect(focused()?.dataset.taskId).toBe("a");
+
+    const shown = () =>
+      useWindowStore
+        .getState()
+        .windows.filter((w) => w.isVisible)
+        .map((w) => w.id);
+    click("Window a");
+    expect(shown()).toEqual(["b"]);
+    click("Window a");
+    expect(shown()).toEqual(["a", "save", "b"]);
+    expect(topVisibleWindowId()).toBe("save");
+  });
+
+  it("shows the dialog's request for attention on its button", () => {
+    act(() => useWindowStore.getState().requestAttention("save"));
+    const wants = container.querySelector<HTMLElement>("[data-attention]");
+    expect(wants?.dataset.taskId).toBe("a");
+    expect(wants?.getAttribute("aria-label")).toBe("Window a, wants attention");
   });
 });
 

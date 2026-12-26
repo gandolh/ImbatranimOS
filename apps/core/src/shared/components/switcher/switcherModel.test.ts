@@ -25,6 +25,11 @@ describe("switcherOrder", () => {
     const order = switcherOrder([win("a", 1), win("other", 9, { ws: 2 }), win("c", 3)], 1);
     expect(order.map((w) => w.id)).toEqual(["c", "a"]);
   });
+
+  it("leaves a dialog out: it goes with its window", () => {
+    const order = switcherOrder([win("a", 1), win("b", 2), { ...win("save", 3), parentId: "b" }], 1);
+    expect(order.map((w) => w.id)).toEqual(["b", "a"]);
+  });
 });
 
 describe("openOrAdvance", () => {

@@ -78,7 +78,7 @@ refused on both sides.
 | `hello` | `version` (10) |
 | `session_ready` | `session`, `display` (the socket name, `wayland-<session>`), `x11_display` (the X display number reserved for the session's X11 apps, or `null`) |
 | `session_failed` | `session`, `reason` |
-| `toplevel_created`, `toplevel_updated` | `session`, `toplevel`, `pid`, `title`, `app_id`, `width`, `height`, `scale`, `geometry`, `decorations`, `min_width`, `min_height`, `max_width`, `max_height` |
+| `toplevel_created`, `toplevel_updated` | `session`, `toplevel`, `pid`, `parent`, `modal`, `title`, `app_id`, `width`, `height`, `scale`, `geometry`, `decorations`, `min_width`, `min_height`, `max_width`, `max_height` |
 | `toplevel_destroyed` | `session`, `toplevel` |
 | `responding` | `session`, `toplevel`, `responding` |
 | `popup_created`, `popup_updated` | `session`, `popup`, `parent`, `x`, `y`, `width`, `height`, `scale`, `geometry`, `grab` |
@@ -100,6 +100,17 @@ limits are the app's on its geometry, 0 for none. Toplevel ids are unique
 within a session. `pid` is the app's process: the peer of its Wayland
 connection, or the `_NET_WM_PID` an X11 app set on its window. It is 0 when
 the host doesn't know it. The tab ends an app that hangs by it.
+
+`parent` is the toplevel this one is a dialog of, or `null`: what the app says
+with `xdg_toplevel.set_parent`, or an X11 app with `WM_TRANSIENT_FOR`. It names
+only a toplevel the tab knows. One that isn't announced yet goes out as `null`,
+and a `toplevel_updated` follows once it is. When the parent goes first, one
+follows with `null`. `modal` says the app wants the parent out of use while the
+dialog is open (`xdg_dialog_v1.set_modal`). For an X11 window the host reads
+smithay's `_NET_WM_STATE_MODAL` with each property the window changes, but
+smithay doesn't read the state an app sets itself, so today it stays `false`.
+Both can change at any time. An X11 app can send parents that go in a circle;
+the tab leaves out the link that closes it.
 
 `responding` answers "is this app still alive?", which the host asks only when
 the owner presses × (a `close`), never on a timer. It sends the app

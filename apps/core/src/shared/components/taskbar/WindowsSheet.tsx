@@ -1,7 +1,7 @@
 import { useState, type RefObject } from "react";
 import { useShallow } from "zustand/shallow";
 import { BottomSheet, cn, useLongPress } from "@imbatranim/ui";
-import { topVisibleWindowId, useWindowStore, type WorkspaceId } from "../../store/windowStore";
+import { chosenWindowId, focusedTaskId, useWindowStore, type WorkspaceId } from "../../store/windowStore";
 import { APP_REGISTRY } from "../../../manifest";
 import { focusIntoWindowSoon } from "../window/focusIntoWindow";
 import { TaskbarContextMenu } from "./TaskbarContextMenu";
@@ -23,7 +23,7 @@ function useOpenWindows() {
   const keys = useWindowStore(
     useShallow((s) =>
       s.windows
-        .filter((w) => w.workspaceId === activeWorkspace)
+        .filter((w) => w.workspaceId === activeWorkspace && !w.parentId)
         .sort((a, b) => b.zIndex - a.zIndex)
         .map(
           (w) =>
@@ -52,7 +52,7 @@ function rowOf(target: EventTarget | null): HTMLElement | null {
 /** The windows button's list on a phone: a bottom sheet with a row for each open window. */
 export function WindowsSheet({ open, onOpenChange, layer }: WindowsSheetProps) {
   const windows = useOpenWindows();
-  const focusedId = useWindowStore(() => topVisibleWindowId());
+  const focusedId = useWindowStore(() => focusedTaskId());
   const showWindow = useWindowStore((s) => s.showWindow);
   const focusWindow = useWindowStore((s) => s.focusWindow);
   const closeWindow = useWindowStore((s) => s.closeWindow);
@@ -69,10 +69,11 @@ export function WindowsSheet({ open, onOpenChange, layer }: WindowsSheetProps) {
   );
 
   function pick(id: string) {
-    showWindow(id);
-    focusWindow(id);
+    const chosen = chosenWindowId(id);
+    showWindow(chosen);
+    focusWindow(chosen);
     onOpenChange(false);
-    focusIntoWindowSoon(id);
+    focusIntoWindowSoon(chosen);
   }
 
   // A window that asks before it closes puts its question in the window; the sheet's backdrop would sit over it.

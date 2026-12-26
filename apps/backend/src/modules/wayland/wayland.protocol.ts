@@ -207,6 +207,8 @@ export type ToplevelMessage =
       toplevel: number;
       /** The app's process, 0 when the host doesn't know it. */
       pid: number;
+      parent: number | null;
+      modal: boolean;
       title: string;
       app_id: string;
       /** The image's size in surface coordinates (CSS pixels). */

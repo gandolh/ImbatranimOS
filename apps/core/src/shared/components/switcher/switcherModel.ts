@@ -12,6 +12,8 @@ export type SwitcherWindow = {
   isVisible: boolean;
   workspaceId: number;
   zIndex: number;
+  /** Set on a dialog, which goes with its window and gets no cell. */
+  parentId?: string;
 };
 
 /**
@@ -25,7 +27,7 @@ export type SwitcherWindow = {
  * workspace, like the per-workspace taskbar.
  */
 export function switcherOrder<W extends SwitcherWindow>(windows: readonly W[], activeWorkspace: number): W[] {
-  return windows.filter((w) => w.workspaceId === activeWorkspace).sort((a, b) => b.zIndex - a.zIndex);
+  return windows.filter((w) => w.workspaceId === activeWorkspace && !w.parentId).sort((a, b) => b.zIndex - a.zIndex);
 }
 
 export type SwitcherState = {

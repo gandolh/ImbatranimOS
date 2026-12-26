@@ -87,7 +87,7 @@ export class LinuxNotifications {
     const want = LINUX_APP_PREFIX + app.trim().toLowerCase();
     if (want === LINUX_APP_PREFIX) return;
     const store = useWindowStore.getState();
-    const matches = store.windows.filter((w) => w.appId.toLowerCase() === want);
+    const matches = store.windows.filter((w) => w.appId.toLowerCase() === want && !w.parentId);
     if (matches.length !== 1) return;
     store.focusWindow(matches[0].id);
     if (!matches[0].isVisible) store.showWindow(matches[0].id);

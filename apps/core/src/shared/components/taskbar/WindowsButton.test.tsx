@@ -87,6 +87,18 @@ describe("the windows button", () => {
     expect(button()?.textContent).toBe("2");
   });
 
+  it("counts no dialog, and shows the request of one for its window", async () => {
+    act(() =>
+      useWindowStore.setState((s) => ({
+        windows: [{ ...s.windows[0]!, id: "save", parentId: "a", zIndex: 0 }, ...s.windows],
+      })),
+    );
+    await mount();
+    expect(button()?.textContent).toBe("3");
+    act(() => useWindowStore.getState().requestAttention("save"));
+    expect(button()?.getAttribute("aria-label")).toBe("Windows, 3 open, one wants attention");
+  });
+
   it("shows 0 with no windows and still opens the sheet, which says so", async () => {
     useWindowStore.setState({ windows: [] });
     await mount();

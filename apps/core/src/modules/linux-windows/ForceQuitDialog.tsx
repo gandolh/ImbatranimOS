@@ -13,7 +13,7 @@ export function ForceQuitDialog() {
   const ask = useLinuxWindowsStore((s) => s.forceQuits[0]);
   const app = useLinuxWindowsStore((s) => (ask ? s.byWindow[ask.windowId]?.appId : undefined));
   const windows = useLinuxWindowsStore((s) =>
-    ask ? Object.values(s.byWindow).filter((t) => t.pid === ask.pid).length : 0,
+    ask ? Object.values(s.byWindow).filter((t) => t.pid === ask.pid && t.parent === null).length : 0,
   );
   const endForceQuit = useLinuxWindowsStore((s) => s.endForceQuit);
   if (!ask) return null;

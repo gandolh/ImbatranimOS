@@ -150,6 +150,9 @@ struct Window {
     id: u32,
     /// The app's process, 0 when it isn't known.
     pid: u32,
+    /// The window it is a dialog of, one the tab knows (see `relate`).
+    parent: Option<u32>,
+    modal: bool,
     root: WlSurface,
     role: Role,
     size: (u32, u32),
@@ -179,6 +182,8 @@ impl Window {
         Window {
             id,
             pid,
+            parent: None,
+            modal: false,
             root,
             role,
             size: (0, 0),
@@ -223,6 +228,8 @@ impl Window {
         Some(ToplevelInfo {
             toplevel: self.id,
             pid: self.pid,
+            parent: self.parent,
+            modal: self.modal,
             title: title.clone(),
             app_id: app_id.clone(),
             width: self.size.0,
@@ -336,6 +343,12 @@ impl KeyboardTarget<SessionState> for KeyboardFocus {
             KeyboardFocus::X11(x) => KeyboardTarget::modifiers(x, seat, data, modifiers, serial),
         }
     }
+}
+
+fn is_modal(toplevel: &ToplevelSurface) -> bool {
+    with_states(toplevel.wl_surface(), |states| {
+        states.data_map.get::<XdgToplevelSurfaceData>().is_some_and(|d| d.lock().expect("toplevel data lock").modal)
+    })
 }
 
 fn root_of(surface: &WlSurface) -> WlSurface {
@@ -765,10 +778,12 @@ impl SessionState {
         for popups in [false, true] {
             for i in 0..self.windows.len() {
                 if self.windows[i].mapped && self.windows[i].is_popup() == popups {
+                    self.read_relation(i, i);
                     self.announce(i, true);
                 }
             }
         }
+        self.relate();
         for w in self.windows.iter_mut() {
             w.in_flight = false;
             w.sent_at = None;
@@ -900,6 +915,32 @@ impl SessionState {
         self.outbox.push(msg);
     }
 
+    /// Read again which window each one is a dialog of and whether it blocks it, and tell the tab what changed. A parent
+    /// the tab doesn't know counts as none, so this runs again whenever a window comes or goes.
+    pub(crate) fn relate(&mut self) {
+        for i in 0..self.windows.len() {
+            if self.read_relation(i, self.windows.len()) {
+                self.announce_if_mapped(i);
+            }
+        }
+    }
+
+    /// Whether the relation of a window changed. The tab knows the windows before `known`.
+    fn read_relation(&mut self, index: usize, known: usize) -> bool {
+        let Role::Toplevel { shell, .. } = &self.windows[index].role else {
+            return false;
+        };
+        let (parent, modal) = match shell {
+            ToplevelShell::Xdg(t) => (t.parent().and_then(|p| self.index_of_root(&p)), is_modal(t)),
+            ToplevelShell::X11(x) => (self.x11_transient_for(x), x.is_popup()),
+        };
+        let parent = parent.filter(|&p| p != index && p < known && self.windows[p].mapped).map(|p| self.windows[p].id);
+        let w = &mut self.windows[index];
+        let changed = (w.parent, w.modal) != (parent, modal);
+        (w.parent, w.modal) = (parent, modal);
+        changed
+    }
+
     fn announce_if_mapped(&mut self, index: usize) {
         if self.windows[index].mapped {
             self.announce(index, false);
@@ -918,6 +959,7 @@ impl SessionState {
             } else {
                 Outbound::ToplevelDestroyed { session, toplevel: id }
             });
+            self.relate();
         }
         let id = self.windows[index].id;
         if self.focused == Some(id) {
@@ -1006,7 +1048,10 @@ impl SessionState {
         let resized = before != (size, scale);
         if !w.mapped {
             w.mapped = true;
+            // An X11 window's is read here for the first time.
+            self.read_relation(index, self.windows.len());
             self.announce(index, true);
+            self.relate();
         } else if resized {
             self.announce(index, false);
         }
@@ -1694,6 +1739,10 @@ impl XdgShellHandler for SessionState {
 
     fn app_id_changed(&mut self, surface: ToplevelSurface) {
         self.read_names(&surface);
+    }
+
+    fn parent_changed(&mut self, _surface: ToplevelSurface) {
+        self.relate();
     }
 }
 

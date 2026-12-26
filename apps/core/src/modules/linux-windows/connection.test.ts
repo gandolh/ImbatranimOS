@@ -2,7 +2,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { buildWaylandUrl, LinuxWindowsConnection } from "./connection";
 import { useLinuxWindowsStore } from "./linuxWindowsStore";
-import { useWindowStore } from "../../shared/store/windowStore";
+import { readWindowPlace } from "../../shared/store/windowPlaces";
+import { topVisibleWindowId, useWindowStore } from "../../shared/store/windowStore";
 import { streamStats, useStreamStatsSwitch } from "./streamStats";
 
 class FakeSocket {
@@ -56,6 +57,8 @@ const created = (toplevel: number) => ({
   type: "toplevel_created",
   toplevel,
   pid: 700 + toplevel,
+  parent: null as number | null,
+  modal: false,
   title: "firefox",
   app_id: "firefox",
   width: 800,
@@ -211,18 +214,98 @@ describe("a Linux app that asks for attention", WITH_WAITS, () => {
   });
 });
 
+async function connected(): Promise<FakeSocket> {
+  connection = new LinuxWindowsConnection();
+  connection.start();
+  await vi.waitFor(() => expect(FakeSocket.all).toHaveLength(1), SOON);
+  const socket = FakeSocket.all[0]!;
+  socket.onopen?.();
+  socket.say({ type: "session", resumed: false });
+  return socket;
+}
+
+describe("a Linux app's dialog", WITH_WAITS, () => {
+  const dialog = (toplevel: number, parent: number | null, more: object = {}) => ({
+    ...created(toplevel),
+    parent,
+    width: 400,
+    height: 200,
+    geometry: { x: 0, y: 0, width: 400, height: 200 },
+    ...more,
+  });
+  const links = () => linuxWindows().map((w) => [w.linux?.toplevel, w.parentId ?? null, w.modal ?? false]);
+  const idOf = (toplevel: number) => linuxWindows().find((w) => w.linux?.toplevel === toplevel)?.id ?? "";
+
+  it("belongs to the window the app names, and focuses the dialog in the app", async () => {
+    const socket = await connected();
+    socket.say(created(5));
+    socket.say(dialog(6, 5, { modal: true }));
+    expect(links()).toEqual([
+      [5, null, false],
+      [6, idOf(5), true],
+    ]);
+    socket.sent.length = 0;
+    useWindowStore.getState().focusWindow(idOf(5));
+    expect(socket.sent.filter((m) => m.type === "focus")).toEqual([]);
+    expect(topVisibleWindowId()).toBe(idOf(6));
+  });
+
+  it("follows a parent that comes, changes or goes in an update", async () => {
+    const socket = await connected();
+    socket.say(dialog(6, null));
+    socket.say(created(5));
+    socket.say({ ...dialog(6, 5), type: "toplevel_updated" });
+    expect(links()).toEqual([
+      [6, idOf(5), false],
+      [5, null, false],
+    ]);
+    socket.say({ ...dialog(6, 5, { modal: true }), type: "toplevel_updated" });
+    expect(links()[0]).toEqual([6, idOf(5), true]);
+    socket.say({ ...dialog(6, null), type: "toplevel_updated" });
+    expect(links()[0]).toEqual([6, null, false]);
+  });
+
+  it("becomes an ordinary window when its window goes first", async () => {
+    const socket = await connected();
+    socket.say(created(5));
+    socket.say(dialog(6, 5, { modal: true }));
+    socket.say({ type: "toplevel_destroyed", toplevel: 5 });
+    expect(links()).toEqual([[6, null, false]]);
+  });
+
+  it("leaves the app's next window no place, also when its window went first", async () => {
+    localStorage.clear();
+    const place = () => readWindowPlace("linux:firefox")?.position ?? null;
+    const socket = await connected();
+    socket.say(created(5));
+    useWindowStore.getState().updatePosition(idOf(5), { x: 30, y: 40 });
+    socket.say(dialog(6, 5));
+    socket.say(dialog(7, 5));
+    useWindowStore.getState().updatePosition(idOf(6), { x: 300, y: 200 });
+    useWindowStore.getState().updatePosition(idOf(7), { x: 310, y: 210 });
+    socket.say({ type: "toplevel_destroyed", toplevel: 6 });
+    expect(place()).toBeNull();
+    socket.say({ type: "toplevel_destroyed", toplevel: 5 });
+    expect(place()).toEqual({ x: 30, y: 40 });
+    socket.say({ ...dialog(7, null), type: "toplevel_updated" });
+    socket.say({ type: "toplevel_destroyed", toplevel: 7 });
+    expect(place()).toEqual({ x: 30, y: 40 });
+  });
+
+  it("keeps a place once the app says it is a window of its own", async () => {
+    const socket = await connected();
+    socket.say(created(5));
+    socket.say(dialog(6, 5));
+    socket.say({ ...dialog(6, null), type: "toplevel_updated" });
+    useWindowStore.getState().updatePosition(idOf(6), { x: 300, y: 200 });
+    socket.say({ type: "toplevel_destroyed", toplevel: 6 });
+    expect(readWindowPlace("linux:firefox")?.position).toEqual({ x: 300, y: 200 });
+  });
+});
+
 describe("a Linux app that doesn't answer", WITH_WAITS, () => {
   const asks = () => useLinuxWindowsStore.getState().forceQuits.map((a) => [a.windowId, a.why]);
 
-  async function connected(): Promise<FakeSocket> {
-    connection = new LinuxWindowsConnection();
-    connection.start();
-    await vi.waitFor(() => expect(FakeSocket.all).toHaveLength(1), SOON);
-    const socket = FakeSocket.all[0]!;
-    socket.onopen?.();
-    socket.say({ type: "session", resumed: false });
-    return socket;
-  }
   const said = (toplevel: number, responding: boolean) => ({ type: "responding", toplevel, responding });
 
   it("brings a question about its window, which a late answer takes away", async () => {

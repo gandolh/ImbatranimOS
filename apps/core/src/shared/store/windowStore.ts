@@ -6,6 +6,15 @@ import { isShellSuspended } from "../../modules/auth/store/authStore";
 import { v4 as uuidv4 } from "uuid";
 import { useIntentStore } from "./intentStore";
 import { isLinuxWindow } from "../../modules/linux-windows/kind";
+import {
+  keyboardHolder,
+  linkFamilies,
+  pressTarget,
+  raiseFamily,
+  dialogFamily,
+  taskOf,
+  type DialogLink,
+} from "./windowDialogs";
 import { readWindowPlace, rememberWindowPlace } from "./windowPlaces";
 
 export type SnapRegion = "left" | "right" | "top" | "tl" | "tr" | "bl" | "br";
@@ -36,10 +45,12 @@ export function clampWorkspace(value: unknown): WorkspaceId {
   return (n > WORKSPACE_COUNT ? WORKSPACE_COUNT : n) as WorkspaceId;
 }
 
-/** Which workspaces currently hold at least one window. */
-export function workspaceOccupancy(windows: { workspaceId: WorkspaceId }[]): Record<WorkspaceId, number> {
+/** How many windows each workspace holds; a dialog counts with the window it belongs to. */
+export function workspaceOccupancy(
+  windows: { workspaceId: WorkspaceId; parentId?: string }[],
+): Record<WorkspaceId, number> {
   const out = { 1: 0, 2: 0, 3: 0, 4: 0 } as Record<WorkspaceId, number>;
-  for (const w of windows) out[clampWorkspace(w.workspaceId)]++;
+  for (const w of windows) if (!w.parentId) out[clampWorkspace(w.workspaceId)]++;
   return out;
 }
 
@@ -65,6 +76,12 @@ export type WindowInstance = {
   title: string;
   /** Set on a Linux window: which running window it shows. */
   linux?: LinuxWindowKey;
+  /** Set on a Linux app's dialog: the window it belongs to and stays above (windowDialogs.ts). */
+  parentId?: string;
+  /** The dialog takes its parent out of use while it is open. */
+  modal?: boolean;
+  /** When the keyboard last went to it, among a window and its dialogs. */
+  focusedAt?: number;
   /** Which virtual desktop this window lives on. Never undefined. */
   workspaceId: WorkspaceId;
   isVisible: boolean;
@@ -487,6 +504,8 @@ type WindowStore = {
   /** Ordered windows on one workspace — defaults to the active one. */
   getWorkspaceWindows: (workspaceId?: WorkspaceId) => WindowInstance[];
   setActiveWorkspace: (workspaceId: WorkspaceId) => void;
+  /** Say which windows are dialogs of which (windowDialogs.ts, `linkFamilies`). */
+  linkDialogs: (links: readonly DialogLink[]) => void;
   moveWindowToWorkspace: (id: string, workspaceId: WorkspaceId) => void;
   snapWindow: (id: string, region: SnapRegion) => void;
   unsnap: (id: string) => void;
@@ -523,6 +542,13 @@ export type OpenWindowOptions = {
    * catalog's kit apps (Docs, Sheets, Slides, PDF and the rest) ask for it.
    */
   fill?: boolean;
+  /**
+   * The window is a dialog of this one: it opens centred on it, on its workspace, and at no remembered place. On a
+   * phone it keeps its own size when that fits. When its window isn't on the screen it asks for attention instead.
+   */
+  parentId?: string | undefined;
+  /** The dialog takes its parent out of use while it is open. */
+  modal?: boolean;
 };
 
 const FILL_BELOW_WIDTH = 1280;
@@ -573,7 +599,18 @@ export function topVisibleWindowId(): string | null {
     if (!w.isVisible || w.workspaceId !== activeWorkspace) continue;
     if (!top || w.zIndex > top.zIndex) top = w;
   }
-  return top?.id ?? null;
+  return top && keyboardHolder(windows, top.id);
+}
+
+/** The window whose taskbar button is the focused one: the focused window, or the one its dialog belongs to. */
+export function focusedTaskId(): string | null {
+  const top = topVisibleWindowId();
+  return top && taskOf(useWindowStore.getState().windows, top);
+}
+
+/** Which window gets the keyboard when `id` is chosen in the taskbar, the phone's list or the switcher: it or a dialog of it. */
+export function chosenWindowId(id: string): string {
+  return keyboardHolder(useWindowStore.getState().windows, id);
 }
 
 /** True when `windowId` is the top-most visible window (owns global hotkeys). */
@@ -643,6 +680,24 @@ function rememberPlace(w: WindowInstance, { preMaximizeStates, preSnapStates }: 
 }
 
 /** While an id is pending, its guard has asked and `closeWindow` ignores further requests for it. */
+/** `id` and every dialog that goes with it, changed. */
+function withFamily(windows: WindowInstance[], id: string, change: Partial<WindowInstance>): WindowInstance[] {
+  const ids = new Set(dialogFamily(windows, id).map((w) => w.id));
+  return windows.map((w) => (ids.has(w.id) ? { ...w, ...change } : w));
+}
+
+/** The same with the family brought to the front. */
+function raised(
+  { windows, nextZIndex }: WindowStore,
+  id: string,
+  change: Partial<WindowInstance>,
+): Pick<WindowStore, "windows" | "nextZIndex"> {
+  return {
+    windows: raiseFamily(withFamily(windows, id, change), id, nextZIndex),
+    nextZIndex: nextZIndex + Math.max(1, dialogFamily(windows, id).length),
+  };
+}
+
 function setPendingClose(id: string, pending: boolean): void {
   useWindowStore.setState((state) => {
     const next = new Set(state.pendingCloses);
@@ -682,12 +737,20 @@ export const useWindowStore = create<WindowStore>((set, get) => ({
     const viewport = { width: window.innerWidth, height: window.innerHeight };
     const desktop = { width: viewport.width, height: viewport.height - taskbarHeight() };
 
-    const place = openingPlace(viewport, minSize, options);
-    const remembered = place || initialPosition ? null : readWindowPlace(appId);
+    const parent = options?.parentId ? windows.find((w) => w.id === options.parentId) : undefined;
+    const workspaceId = parent?.workspaceId ?? activeWorkspace;
+    const fits = defaultSize.width <= desktop.width && defaultSize.height <= desktop.height;
+    const place = parent && fits ? null : openingPlace(viewport, minSize, options);
+    const remembered = place || initialPosition || parent ? null : readWindowPlace(appId);
 
     const size = clampToDesktop(remembered?.size ?? defaultSize, minSize, viewport);
     const last = { x: Math.max(0, desktop.width - size.width), y: Math.max(0, desktop.height - size.height) };
-    const centre = { x: Math.floor(last.x / 2), y: Math.floor(last.y / 2) };
+    const centre = parent
+      ? {
+          x: Math.floor(parent.position.x + (parent.size.width - size.width) / 2),
+          y: Math.floor(parent.position.y + (parent.size.height - size.height) / 2),
+        }
+      : { x: Math.floor(last.x / 2), y: Math.floor(last.y / 2) };
     const wanted = initialPosition ?? remembered?.position ?? centre;
     const fitted = {
       x: Math.max(0, Math.min(wanted.x, last.x)),
@@ -696,7 +759,7 @@ export const useWindowStore = create<WindowStore>((set, get) => ({
     const taken = windows
       .filter((w) => w.appId === appId && w.workspaceId === activeWorkspace)
       .map((w) => (w.isMaximized && preMaximizeStates[w.id]?.position) || w.position);
-    const position = initialPosition ? fitted : besideOthers(fitted, last, taken);
+    const position = initialPosition || parent ? fitted : besideOthers(fitted, last, taken);
 
     const isMaximized = place?.maximized ?? remembered?.maximized ?? false;
     const whole = { position: { x: 0, y: 0 }, size: desktop };
@@ -705,16 +768,18 @@ export const useWindowStore = create<WindowStore>((set, get) => ({
       id,
       appId,
       title,
-      workspaceId: activeWorkspace,
-      isVisible: true,
+      workspaceId,
+      isVisible: parent?.isVisible ?? true,
       isMaximized,
+      ...(parent ? { parentId: parent.id, modal: options?.modal ?? false } : {}),
+      ...(parent && !(parent.isVisible && workspaceId === activeWorkspace) ? { attention: true } : {}),
       ...(place ? { position: place.position, size: place.size } : isMaximized ? whole : { position, size }),
       zIndex: nextZIndex,
     };
 
     set((state) => ({
-      windows: [...state.windows, instance],
-      nextZIndex: state.nextZIndex + 1,
+      windows: raiseFamily([...state.windows, instance], id, nextZIndex),
+      nextZIndex: nextZIndex + dialogFamily([...state.windows, instance], id).length,
       ...(isMaximized ? { preMaximizeStates: { ...state.preMaximizeStates, [id]: { position, size } } } : {}),
     }));
 
@@ -731,7 +796,10 @@ export const useWindowStore = create<WindowStore>((set, get) => ({
         const { [id]: _removedSnap, ...remainingPreSnap } = state.preSnapStates;
         const { [id]: _removedGuard, ...remainingGuards } = state.closeGuards;
         return {
-          windows: state.windows.filter((w) => w.id !== id),
+          windows: linkFamilies(
+            state.windows.filter((w) => w.id !== id),
+            [],
+          ) as WindowInstance[],
           preMaximizeStates: remainingPreMax,
           preSnapStates: remainingPreSnap,
           closeGuards: remainingGuards,
@@ -764,7 +832,7 @@ export const useWindowStore = create<WindowStore>((set, get) => ({
     const ordered = getOrderedWindows();
     const onScreen = (w: WindowInstance) => w.isVisible && w.workspaceId === activeWorkspace;
     const frontLast = [...ordered.filter((w) => !onScreen(w)), ...ordered.filter(onScreen)];
-    for (const w of frontLast) rememberPlace(w, get());
+    for (const w of frontLast) if (!w.parentId) rememberPlace(w, get());
   },
 
   updateTitle: (id, title) => {
@@ -791,7 +859,7 @@ export const useWindowStore = create<WindowStore>((set, get) => ({
   },
 
   requestAttention: (id) => {
-    if (topVisibleWindowId() === id) return;
+    if (focusedTaskId() === taskOf(get().windows, id)) return;
     set((state) => ({ windows: state.windows.map((w) => (w.id === id ? { ...w, attention: true } : w)) }));
   },
 
@@ -861,17 +929,11 @@ export const useWindowStore = create<WindowStore>((set, get) => ({
   },
 
   hideWindow: (id) => {
-    set((state) => ({
-      windows: state.windows.map((w) => (w.id === id ? { ...w, isVisible: false } : w)),
-    }));
+    set((state) => ({ windows: withFamily(state.windows, id, { isVisible: false }) }));
   },
 
   showWindow: (id) => {
-    const { nextZIndex } = get();
-    set((state) => ({
-      windows: state.windows.map((w) => (w.id === id ? { ...w, isVisible: true, zIndex: nextZIndex } : w)),
-      nextZIndex: state.nextZIndex + 1,
-    }));
+    set((state) => raised(state, id, { isVisible: true }));
   },
 
   maximizeWindow: (id) => {
@@ -936,19 +998,15 @@ export const useWindowStore = create<WindowStore>((set, get) => ({
     });
   },
 
-  focusWindow: (id) => {
+  focusWindow: (pressed) => {
+    const id = pressTarget(get().windows, pressed);
     if (topVisibleWindowId() === id) return;
-    const { nextZIndex } = get();
     set((state) => {
       const target = state.windows.find((w) => w.id === id);
       const activeWorkspace =
         target && target.workspaceId !== state.activeWorkspace ? target.workspaceId : state.activeWorkspace;
       if (activeWorkspace !== state.activeWorkspace) saveActiveWorkspace(activeWorkspace);
-      return {
-        windows: state.windows.map((w) => (w.id === id ? { ...w, zIndex: nextZIndex, attention: false } : w)),
-        nextZIndex: state.nextZIndex + 1,
-        activeWorkspace,
-      };
+      return { ...raised(state, id, { attention: false }), activeWorkspace };
     });
   },
 
@@ -979,15 +1037,16 @@ export const useWindowStore = create<WindowStore>((set, get) => ({
     set({ activeWorkspace: next });
   },
 
+  linkDialogs: (links) => {
+    const windows = linkFamilies(get().windows, links);
+    if (windows !== get().windows) set({ windows: [...windows] });
+  },
+
   moveWindowToWorkspace: (id, workspaceId) => {
     const next = clampWorkspace(workspaceId);
-    const { nextZIndex } = get();
     saveActiveWorkspace(next);
     set((state) => ({
-      windows: state.windows.map((w) =>
-        w.id === id ? { ...w, workspaceId: next, isVisible: true, zIndex: nextZIndex } : w,
-      ),
-      nextZIndex: state.nextZIndex + 1,
+      ...raised(state, id, { workspaceId: next, isVisible: true }),
       activeWorkspace: next,
     }));
   },
@@ -1201,6 +1260,6 @@ export const useWindowStore = create<WindowStore>((set, get) => ({
 useWindowStore.subscribe((state) => {
   const top = topVisibleWindowId();
   if (top === null) return;
-  if (!state.windows.some((w) => w.id === top && w.attention)) return;
-  useWindowStore.setState({ windows: state.windows.map((w) => (w.id === top ? { ...w, attention: false } : w)) });
+  if (!dialogFamily(state.windows, top).some((w) => w.attention)) return;
+  useWindowStore.setState({ windows: withFamily(state.windows, top, { attention: false }) });
 });

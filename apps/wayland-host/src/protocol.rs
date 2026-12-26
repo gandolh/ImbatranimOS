@@ -148,6 +148,10 @@ pub struct ToplevelInfo {
     pub toplevel: u32,
     /// The app's process, 0 when the host doesn't know it.
     pub pid: u32,
+    /// The window it is a dialog of, one the tab knows already.
+    pub parent: Option<u32>,
+    /// The app wants its parent out of use while it is open.
+    pub modal: bool,
     pub title: String,
     pub app_id: String,
     pub width: u32,
@@ -445,6 +449,8 @@ mod tests {
             info: ToplevelInfo {
                 toplevel: 7,
                 pid: 4242,
+                parent: Some(3),
+                modal: true,
                 title: "foot".into(),
                 app_id: "foot".into(),
                 width: 640,

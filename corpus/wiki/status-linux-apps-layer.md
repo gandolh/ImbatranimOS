@@ -113,6 +113,19 @@ with it. The question is one for an app, not for a window. "Force quit…" in th
 - **A frozen session drops the question.** Under the cover screen an app is stopped by us, so it is not "not responding". × asks again afterwards.
 - **At rest nothing runs:** 0 ms of CPU over 20 s with no window open.
 
+## Later: a dialog stays with its window (2026-12-27)
+
+Since [brief 210](../briefs/done/210-a-dialog-stays-with-its-window.md) (ready for deploy) the host passes on which window a dialog belongs to and
+whether it is modal (`parent` and `modal` in its `PROTOCOL.md`). `apps/core/src/shared/store/windowDialogs.ts` answers "this window and its dialogs,
+in order", and the window store raises, hides, shows and moves by it. A family has one taskbar button, one row in the phone's list, one cell in
+Alt+Tab and one attention mark. A modal dialog puts a transparent cover over its window's body. A window that draws its own title bar has that under
+the cover too, so the cover's top 46 px move it.
+
+- **On a phone** a dialog that fits opens at its own size, centred; one that doesn't covers the screen, as before.
+- **A dialog of a window out of sight** (minimised, or on another workspace) waits there and marks the window's button.
+- **Who says modal:** a Qt 6 app does (`xdg-dialog`). A GTK 3 app on Wayland doesn't, and smithay doesn't read an X11 app's modal state. For those
+  a press on the window still leaves the dialog above it; the keyboard goes to the window, and the app decides what it does with the keys.
+
 ## Later: NixOS 26.11 (2026-12-14)
 
 Brief 170 (0f6e67ec, 1.630.0, ready for deploy) moved the pin to `nixos-26.11.2320.ff8c1669a92f` before 26.05's end of

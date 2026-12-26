@@ -13,8 +13,9 @@ import {
   TITLEBAR_MIN_VISIBLE,
   topVisibleWindowId,
 } from "../../store/windowStore";
+import { pressTarget } from "../../store/windowDialogs";
 import { SnapOverlay } from "./SnapOverlay";
-import { forgetWindowFocus, rememberWindowFocus } from "./focusIntoWindow";
+import { focusIntoWindowSoon, forgetWindowFocus, rememberWindowFocus } from "./focusIntoWindow";
 import { useLinuxWindowsStore } from "../../../modules/linux-windows/linuxWindowsStore";
 
 type ResizeDirection = "n" | "s" | "e" | "w" | "ne" | "nw" | "se" | "sw";
@@ -157,6 +158,12 @@ function ResizeHandle({ direction, instanceId, minSize }: ResizeHandleProps) {
   );
 }
 
+/** A press on a window with a modal dialog was for the dialog, and took the keyboard off it. */
+function keyboardToDialog(windowId: string): void {
+  const target = pressTarget(useWindowStore.getState().windows, windowId);
+  if (target !== windowId) focusIntoWindowSoon(target);
+}
+
 export const Window = React.memo(function Window({
   windowId,
   minSize,
@@ -231,6 +238,7 @@ export const Window = React.memo(function Window({
         stop();
         if (!origin) return;
         setSnapPreview(null);
+        keyboardToDialog(id);
         settling.current = true;
         if (region) snapWindow(id, region);
         else updatePosition(id, at);
@@ -279,6 +287,7 @@ export const Window = React.memo(function Window({
       before !== null && useWindowStore.getState().nextZIndex !== before && topVisibleWindowId() !== windowId;
     if (raisedAnother) return;
     focusWindow(windowId);
+    keyboardToDialog(windowId);
   }, [focusWindow, windowId]);
 
   const handleMaximizeToggle = useCallback(

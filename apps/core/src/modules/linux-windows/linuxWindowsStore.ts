@@ -8,6 +8,9 @@ export type LinuxToplevel = {
   windowId: string;
   /** The app's process, 0 when the host doesn't know it. */
   pid: number;
+  /** The toplevel this one is a dialog of, and whether it takes that one out of use, as the app says. */
+  parent: number | null;
+  modal: boolean;
   title: string;
   appId: string;
   /** The app's image, in CSS pixels. */

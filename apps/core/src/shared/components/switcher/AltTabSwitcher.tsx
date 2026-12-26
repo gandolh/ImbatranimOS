@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { useWindowStore } from "../../store/windowStore";
+import { chosenWindowId, useWindowStore } from "../../store/windowStore";
 import { isShellSuspended } from "../../../modules/auth/store/authStore";
 import { APP_REGISTRY } from "../../../manifest";
 import { useDocumentedShortcuts } from "../../hooks/useRegisteredHotkeys";
@@ -69,9 +69,10 @@ export function AltTabSwitcher() {
       const store = useWindowStore.getState();
       const win = store.windows.find((w) => w.id === id);
       if (!win) return;
-      if (!win.isVisible) store.showWindow(id);
-      store.focusWindow(id);
-      focusIntoWindowSoon(id);
+      const chosen = chosenWindowId(id);
+      if (!win.isVisible) store.showWindow(chosen);
+      store.focusWindow(chosen);
+      focusIntoWindowSoon(chosen);
     };
 
     const take = (e: KeyboardEvent) => {

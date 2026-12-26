@@ -72,6 +72,15 @@ describe("a click on a notification", () => {
 
   const click = () => activateNotification(store().notifications[0]);
 
+  it("counts a window and its dialog as one window of the app", () => {
+    useWindowStore.setState({
+      windows: [win("w1", "linux:firefox", false), { ...win("w2", "linux:firefox"), parentId: "w1" }],
+    } as never);
+    bridge.show({ id: 4, app: "Firefox", summary: "Hi", body: "", hasDefault: true });
+    click();
+    expect(focusWindow).toHaveBeenCalledWith("w1");
+  });
+
   it("runs the default action and raises the app's only window", () => {
     useWindowStore.setState({
       windows: [win("w1", "linux:firefox", false), win("w2", "linux:foot")],

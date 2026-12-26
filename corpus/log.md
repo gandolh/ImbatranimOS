@@ -8274,7 +8274,7 @@ recorded with how many items went and how many stayed (1.811.0). The correction 
 ## [2026-12-26] brief | What the review of the restore briefs left
 
 A read-only review of briefs 272 to 276 and 284 gave two briefs and one todo.
-[Brief 285](briefs/todo/285-a-cut-restore-tells-what-became-of-it.md): a restore whose request was cut tells a failure
+[Brief 285](briefs/done/285-a-cut-restore-tells-what-became-of-it.md): a restore whose request was cut tells a failure
 at the next desktop, counts only the server's own 401, and ends at the server's 503.
 [Brief 286](briefs/done/286-files-deletes-a-read-only-folder-for-good.md): the delete for good in Files and the
 clean-up of a half copy delete a read-only folder as the Trash does. The todo
@@ -8312,3 +8312,9 @@ tile was empty for all three before. Ready for deploy.
 
 Under Fluent or WhiteSur they draw the pictures that the list in Files has, at 16 px (1.818.0). An open folder in the tree keeps its own
 picture. With our own set nothing changes. Ready for deploy.
+
+## [2026-12-26] done | A cut restore tells what became of it
+
+A restore that fails after its request was cut leaves "Restore failed" and the reason for the next desktop (1.819.0). Before, one that failed after the
+sessions had ended was told as done. Settings takes only the server's own 401 for the end, stops at its 503 and after five minutes without an answer,
+and tells a second try whose request never arrived apart from the first. Ready for deploy.

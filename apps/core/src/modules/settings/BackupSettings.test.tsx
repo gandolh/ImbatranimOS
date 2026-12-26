@@ -179,7 +179,7 @@ describe("when the request is cut", () => {
   const serverSays = (statusCode: number, message: string) => ({ statusCode, message });
 
   /** What each question gets, in this order: an error, or a status with its body, as axios would take it. */
-  let answers: (AxiosError | [number, unknown])[];
+  let answers: (AxiosError | [number, unknown] | "hangs")[];
   let asked: string[];
 
   const cutWith = (err: unknown) =>
@@ -194,9 +194,14 @@ describe("when the request is cut", () => {
     answers = [];
     asked = [];
     post.mockClear();
-    get.mockImplementation((path: string, how?: { validateStatus?: (status: number) => boolean }) => {
+    get.mockImplementation((path: string, how?: { validateStatus?: (status: number) => boolean; timeout?: number }) => {
       asked.push(path);
       const answer = answers.shift() ?? [200, { state: "running" }];
+      if (answer === "hangs") {
+        return new Promise((_, reject) => {
+          if (how?.timeout) setTimeout(() => reject(new AxiosError("timeout", "ECONNABORTED", config)), how.timeout);
+        });
+      }
       if (answer instanceof AxiosError) return Promise.reject(answer);
       const [status, data] = answer;
       const taken = how?.validateStatus?.(status) ?? (status >= 200 && status < 300);
@@ -300,6 +305,129 @@ describe("when the request is cut", () => {
 
     expect(asked).toHaveLength(6);
     expect(told()).toEqual([]);
+  });
+
+  it("asks again when a proxy's own sign-in answers 401, and takes no word of it for the end", async () => {
+    cutWith(nothing);
+    answers = [
+      [401, PROXY_PAGE],
+      [401, ""],
+      [401, { message: "Sign in to the network" }],
+      [200, { state: "failed", message: FULL }],
+    ];
+
+    await restore();
+    await later(6000);
+    expect(told()).toEqual([]);
+    await later(2000);
+
+    expect(asked).toHaveLength(4);
+    expect(told()).toEqual([`Restore failed: ${FULL}`]);
+  });
+
+  it("ends with the server's own 503, in its words, because it can't go on", async () => {
+    const closed = "System storage needs attention: a restore did not finish. Your files are in .imbatranim-rollback-1";
+    cutWith(nothing);
+    answers = [
+      [503, PROXY_PAGE],
+      [503, serverSays(503, closed)],
+    ];
+
+    await restore();
+    await later(4000);
+
+    expect(told()).toEqual([`Restore failed: ${closed}`]);
+    expect(container.textContent).toContain(closed);
+    expect(box()).toBeNull();
+    await later(10_000);
+    expect(asked).toHaveLength(2);
+  });
+
+  describe("and the server is silent", () => {
+    const MINUTE = 60_000;
+    const SILENT = "The server doesn't answer. Reload this page to see what became of the restore.";
+    /** What the next `n` questions get. */
+    const next = (n: number, answer: (typeof answers)[number]) =>
+      answers.push(...Array.from({ length: n }, () => answer));
+
+    it.each<[string, (typeof answers)[number]]>([
+      ["no connection", nothing],
+      ["a proxy's page", [502, PROXY_PAGE]],
+      ["a proxy's sign-in", [401, PROXY_PAGE]],
+      ["a question that hangs", "hangs"],
+    ])("ends after five minutes, and not before: %s", async (_, answer) => {
+      cutWith(nothing);
+      next(200, answer);
+
+      await restore();
+      await later(5 * MINUTE - 1);
+      expect(told()).toEqual([]);
+      expect(button()?.disabled).toBe(true);
+      await later(1);
+
+      expect(told()).toEqual([`Restore failed: ${SILENT}`]);
+      expect(container.textContent).toContain(SILENT);
+      expect(box()).toBeNull();
+      const before = asked.length;
+      await later(MINUTE);
+      expect(asked).toHaveLength(before);
+    });
+
+    it.each<[string, (typeof answers)[number]]>([
+      ["it runs", [200, { state: "running" }]],
+      ["an error of its own", [500, serverSays(500, "x")]],
+    ])("counts the five minutes anew from each answer of the server: %s", async (_, answer) => {
+      cutWith(nothing);
+      next(120, nothing);
+      next(1, answer);
+      next(150, nothing);
+
+      await restore();
+      await later(242_000 + 5 * MINUTE - 1);
+      expect(told()).toEqual([]);
+      await later(1);
+
+      expect(told()).toEqual([`Restore failed: ${SILENT}`]);
+    });
+
+    it("never ends while the server says that it runs", async () => {
+      cutWith(nothing);
+
+      await restore();
+      await later(30 * MINUTE);
+
+      expect(told()).toEqual([]);
+      expect(asked).toHaveLength(900);
+    });
+  });
+
+  it("doesn't show the end of the first try as that of the second, whose request never got there", async () => {
+    // What the server remembers: the last try that it got.
+    let known: { attempt: unknown; message: string } | undefined;
+    const lost = [false, true, false];
+    post.mockImplementation((path: string, _: unknown, how?: { params?: { attempt?: unknown } }) => {
+      if (path === "/backup/restore/inspect") return Promise.resolve({ data: preview });
+      if (!lost.shift()) known = { attempt: how?.params?.attempt, message: known ? "The disk broke." : FULL };
+      return Promise.reject(nothing);
+    });
+    get.mockImplementation((_: string, how?: { params?: { attempt?: unknown } }) =>
+      known && known.attempt === how?.params?.attempt
+        ? Promise.resolve({ status: 200, data: { state: "failed", message: known.message, retry: true } })
+        : Promise.reject(errorOf(404, { ...serverSays(404, "No such restore"), retry: true })),
+    );
+
+    await restore();
+    await later(2000);
+    expect(told()).toEqual([`Restore failed: ${FULL}`]);
+    await confirm();
+    await later(2000);
+
+    expect(told()[0]).toBe("Restore failed: The restore failed");
+    expect(container.textContent).not.toContain(FULL);
+    expect(box()?.value).toBe("");
+    await confirm();
+    await later(2000);
+    expect(told()[0]).toBe("Restore failed: The disk broke.");
   });
 
   it("has failed when the server doesn't know of it, because it was started anew", async () => {

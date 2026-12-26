@@ -18,6 +18,7 @@ import { backUp, homeOf, type Place, startMachine } from "../../../test/fixtures
 import { ConfigModule } from "../../config/config.module";
 import { ArchiveService } from "../archive/archive.service";
 import { IdentityTestModule, TEST_COOKIE } from "../identity/testing";
+import { LocalIdentityService } from "../local-identity/local-identity.service";
 import { AuditExceptionFilter } from "../logs/audit-exception.filter";
 import { LogService } from "../logs/log.service";
 import { BackupController } from "./backup.controller";
@@ -100,8 +101,10 @@ describe("a restore whose request is cut", () => {
     await fs.copyFile(tarball, copy);
     return (await machine.service.inspect(copy)).id;
   };
-  const apply = (id: string) => send("POST", "/restore/apply", { id, confirm: "RESTORE" });
-  const stateOf = (id: string) => send("GET", `/restore/${id}`).answer;
+  const nth = (attempt?: number) => (attempt === undefined ? "" : `?attempt=${attempt}`);
+  const apply = (id: string, attempt?: number) =>
+    send("POST", `/restore/apply${nth(attempt)}`, { id, confirm: "RESTORE" });
+  const stateOf = (id: string, attempt?: number) => send("GET", `/restore/${id}${nth(attempt)}`).answer;
 
   /** From here on the unpacking waits for {@link letGo}. Resolves when a restore has come that far. */
   const holdUnpacking = () => {
@@ -118,17 +121,22 @@ describe("a restore whose request is cut", () => {
     });
   };
 
-  /** Start the restore of an upload, cut its request while it unpacks, and wait until it is over. */
-  const cutAndFinish = async (uploaded?: string) => {
-    const id = uploaded ?? (await upload());
-    const reached = holdUnpacking();
-    const { sent, answer } = apply(id);
-    await reached;
+  /** Cut the newest request, and wait until the server has seen that. */
+  const cut = async ({ sent, answer }: ReturnType<typeof apply>) => {
     const connection = connections[connections.length - 1];
     const gone = new Promise((resolve) => connection.once("close", resolve));
     sent.destroy();
     await gone;
     await expect(answer).rejects.toThrow();
+  };
+
+  /** Start the restore of an upload, cut its request while it unpacks, and wait until it is over. */
+  const cutAndFinish = async (uploaded?: string) => {
+    const id = uploaded ?? (await upload());
+    const reached = holdUnpacking();
+    const started = apply(id);
+    await reached;
+    await cut(started);
     expect(await stateOf(id)).toEqual({ status: 200, body: { state: "running" } });
     letGo();
     let state = await stateOf(id);
@@ -303,6 +311,108 @@ describe("a restore whose request is cut", () => {
 
     expect(await stateOf(first)).toMatchObject({ status: 404, body: { statusCode: 404 } });
     expect((await stateOf(second)).status).toBe(200);
+  });
+
+  const FULL =
+    "The disk filled up while restoring. Your home directory was left unchanged. Free some space and try again.";
+  const failed = { title: "Restore failed", body: FULL };
+
+  /** The disk refuses a step after the one that ends every session. Tells what the home was like by then. */
+  const failAfterTheSessionsEnded = () => {
+    const ended = jest.spyOn(LocalIdentityService.prototype, "revokeAll");
+    const seen: { letter: string; sessionsEnded: boolean }[] = [];
+    const { rm } = promises;
+    jest.spyOn(promises, "rm").mockImplementation(async (path, options) => {
+      if (path !== at(".imbatranim/backup-staging")) return rm(path, options);
+      seen.push({
+        letter: await fs.readFile(at("Documents/letter.txt"), "utf8"),
+        sessionsEnded: ended.mock.calls.length === 1,
+      });
+      throw Object.assign(new Error("write"), { code: "ENOSPC" });
+    });
+    return seen;
+  };
+
+  it("has a failure after the sessions ended told to the next desktop, once, in the sentence of its state", async () => {
+    const id = await upload();
+    const seen = failAfterTheSessionsEnded();
+
+    const { state } = await cutAndFinish(id);
+
+    expect(seen).toEqual([{ letter: "dear world", sessionsEnded: true }]);
+    expect(await fs.readFile(at("Documents/letter.txt"), "utf8")).toBe("edited since");
+    expect(state.body).toEqual({ state: "failed", message: FULL, retry: true });
+    expect(await send("POST", "/notice/claim").answer).toEqual({ status: 200, body: { notice: failed } });
+    expect(machine.service.claimNotice()).toBeNull();
+  });
+
+  it("leaves a failure to the page when the page got the answer", async () => {
+    const id = await upload();
+    failAfterTheSessionsEnded();
+
+    expect((await apply(id).answer).body).toMatchObject({ message: FULL });
+
+    expect(machine.service.claimNotice()).toBeNull();
+  });
+
+  it("tells no failure of a request that started nothing", async () => {
+    const { statfs } = promises;
+    let goOn: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => (goOn = resolve));
+    const reached = new Promise<void>((resolve) => {
+      jest.spyOn(promises, "statfs").mockImplementationOnce((async (path: string) => {
+        resolve();
+        await gate;
+        return statfs(path);
+      }) as typeof statfs);
+    });
+    const refused = jest.spyOn(machine.service, "apply");
+    const started = apply(NEVER_SEEN);
+    await reached;
+
+    await cut(started);
+    goOn();
+
+    await expect(refused.mock.results[0].value).rejects.toThrow("That upload has expired");
+    expect(machine.service.claimNotice()).toBeNull();
+  });
+
+  it("tells no older failure once the next restore has started", async () => {
+    const id = await upload();
+    failAfterTheSessionsEnded();
+    await cutAndFinish(id);
+    jest.restoreAllMocks();
+
+    expect((await apply(id).answer).status).toBe(200);
+
+    expect(machine.service.claimNotice()).toBeNull();
+  });
+
+  it("still tells the folder of an older restore after the next one", async () => {
+    await keepOneFile();
+    await cutAndFinish();
+    const [folder] = await keptFolder();
+    jest.restoreAllMocks();
+
+    expect((await apply(await upload()).answer).status).toBe(200);
+
+    expect(machine.service.claimNotice()?.body).toContain(folder);
+  });
+
+  it("is told apart from an earlier try with the same upload", async () => {
+    const id = await upload();
+    jest.spyOn(ArchiveService.prototype, "stageTarExtraction").mockRejectedValueOnce(EIO);
+    await apply(id, 1).answer;
+    const unknown = { message: "No such restore", error: "Not Found", statusCode: 404 };
+
+    expect((await stateOf(id, 1)).body).toMatchObject({ state: "failed" });
+    // The second request never came: the backup is still there, and nothing is known of that try.
+    expect(await stateOf(id, 2)).toEqual({ status: 404, body: { ...unknown, retry: true } });
+
+    expect((await apply(id, 2).answer).status).toBe(200);
+
+    expect((await stateOf(id, 2)).body).toMatchObject({ state: "done" });
+    expect(await stateOf(id, 1)).toEqual({ status: 404, body: unknown });
   });
 
   it("tells nobody without a session", async () => {

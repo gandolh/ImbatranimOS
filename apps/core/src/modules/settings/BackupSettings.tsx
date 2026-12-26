@@ -33,8 +33,15 @@ type RestoreAnswer = { keptIn?: string };
 type RestoreState =
   { state: "running" } | { state: "done"; result: RestoreAnswer } | { state: "failed"; message: string; retry?: true };
 
+/** What a question about a restore gets: its state, an error of the server that isn't thrown, or anything else. */
+type FollowAnswer =
+  (RestoreState & { statusCode?: undefined }) | { statusCode?: number; state?: undefined } | undefined;
+
 const CONFIRM_WORD = "RESTORE";
 const ASK_EVERY_MS = 2000;
+/** A deploy starts the server anew in less time. */
+const SILENT_FOR_MS = 5 * 60_000;
+const SILENT = "The server doesn't answer. Reload this page to see what became of the restore.";
 
 /** Every error of the server has a `statusCode`. Without one, no answer came, or something in between gave its own. */
 function isFromServer(err: unknown): err is AxiosError {
@@ -52,34 +59,54 @@ class RestoreFailed extends Error {
 
 /**
  * Follow a restore whose request was cut to its end. A restore ends every session on its way, once the backup's
- * database is in, so a 401 says that it is done. That one isn't an error here: as one it would cover the desktop
- * with the sign-in before the person reads what happened.
+ * database is in, so the server's 401 says that it is done. When a later step fails all the same, the next desktop
+ * tells. That 401 isn't an error here: as one it would cover the desktop with the sign-in before the person reads
+ * what happened. A proxy with a sign-in of its own answers 401 too, and says nothing about the restore.
+ *
+ * A server that is silent for {@link SILENT_FOR_MS} ends it. One that says "running" never does: a large home takes
+ * its time.
  */
-async function followRestore(id: string): Promise<RestoreAnswer> {
+async function followRestore(id: string, attempt: number): Promise<RestoreAnswer> {
+  let heardAt = performance.now();
   for (;;) {
     await new Promise((resolve) => window.setTimeout(resolve, ASK_EVERY_MS));
     try {
-      const { status, data } = await api.get<RestoreState | undefined>(`/backup/restore/${id}`, {
+      const { status, data } = await api.get<FollowAnswer>(`/backup/restore/${id}`, {
+        params: { attempt },
+        // A question that hangs ends with the silence. One that comes late, after a laptop slept, still gets its time.
+        timeout: Math.max(heardAt + SILENT_FOR_MS - performance.now(), ASK_EVERY_MS),
         validateStatus: (code) => code === 401 || (code >= 200 && code < 300),
       });
-      if (status === 401) return {};
+      if (status === 401 && data?.statusCode === 401) return {};
       if (data?.state === "done") return data.result;
       if (data?.state === "failed") throw new RestoreFailed(data.message, data.retry);
+      if (data?.state === "running") heardAt = performance.now();
     } catch (err) {
       if (err instanceof RestoreFailed) throw err;
-      // The server was started anew and knows of no restore. The notice after the next sign-in has the rest.
-      if (isFromServer(err) && err.response?.status === 404) throw new RestoreFailed("The restore failed");
+      if (isFromServer(err)) {
+        // It could not undo the restore when it started, and answers nothing else until somebody helps.
+        if (err.response?.status === 503) throw err;
+        // It was started anew and knows of no restore, or this request never got there. After a start, the notice
+        // at the next sign-in has the rest.
+        if (err.response?.status === 404) throw new RestoreFailed("The restore failed", mayRetry(err));
+        heardAt = performance.now();
+      }
     }
+    if (performance.now() - heardAt >= SILENT_FOR_MS) throw new RestoreFailed(SILENT);
   }
 }
 
-/** Restore the upload `id`. Something in between may cut the one request that takes as long as the restore. */
-async function runRestore(id: string): Promise<RestoreAnswer> {
+/**
+ * Restore the upload `id`. Something in between may cut the one request that takes as long as the restore. The number
+ * of the try keeps the end of an earlier one from being read as the end of this one.
+ */
+async function runRestore(id: string, attempt: number): Promise<RestoreAnswer> {
   try {
-    return (await api.post<RestoreAnswer>("/backup/restore/apply", { id, confirm: CONFIRM_WORD })).data;
+    const body = { id, confirm: CONFIRM_WORD };
+    return (await api.post<RestoreAnswer>("/backup/restore/apply", body, { params: { attempt } })).data;
   } catch (err) {
     if (isFromServer(err)) throw err;
-    return followRestore(id);
+    return followRestore(id, attempt);
   }
 }
 
@@ -123,6 +150,7 @@ export function BackupSettings() {
   const [confirmText, setConfirmText] = useState("");
   const [error, setError] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  const attempts = useRef(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -185,7 +213,8 @@ export function BackupSettings() {
     setApplying(true);
     setError(null);
     try {
-      const { keptIn } = await runRestore(preview.id);
+      attempts.current += 1;
+      const { keptIn } = await runRestore(preview.id, attempts.current);
       notify({
         title: "Restore complete",
         body: `The folders from the backup are back in place. The desktop reloads; sign in with the password the backup was taken with.${

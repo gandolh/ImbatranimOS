@@ -75,6 +75,9 @@ const UNDONE: BackupNotice = {
   body: "Your files are as they were before it.",
 };
 
+/** The title of the notice about a restore that failed when nobody was there to read its answer. */
+const FAILED_TITLE = "Restore failed";
+
 /** More links than any system follows on one way. */
 const MAX_LINKS = 100;
 
@@ -208,8 +211,8 @@ export class BackupService implements OnApplicationBootstrap {
   private running: "backup" | "restore" | null = null;
   private readonly pending = new Map<string, PendingUpload>();
   private notice: BackupNotice | null = null;
-  /** The last restore, by its upload, until the next one or the end of the process. */
-  private last: { id: string; state: RestoreState } | null = null;
+  /** The last restore, by its upload and the page's number for the try, until the next one or the end of the process. */
+  private last: { id: string; attempt: number | undefined; state: RestoreState } | null = null;
 
   constructor(
     private readonly files: FilesService,
@@ -264,17 +267,21 @@ export class BackupService implements OnApplicationBootstrap {
   }
 
   /**
-   * The next desktop tells which folder has the files that could not go back. For a restore whose request
-   * was gone when it ended: its page is signed out by then, so it can't ask.
+   * The next desktop tells why a restore failed, or which folder has the files that could not go back. For a
+   * restore whose request was gone when it ended: its page may be signed out by then, so it can't ask. A page
+   * that was signed out has said "Restore complete", also when a later step failed and the restore undid itself.
    */
-  tellNextDesktop({ keptIn }: RestoreResult): void {
-    if (keptIn === undefined) return;
-    this.notice = { title: "Restore complete", body: `Some newer files could not go back. ${whereKept(keptIn)}` };
+  private tellNextDesktop(state: RestoreState): void {
+    if (state.state === "failed") this.notice = { title: FAILED_TITLE, body: state.message };
+    if (state.state === "done" && state.result.keptIn !== undefined) {
+      const body = `Some newer files could not go back. ${whereKept(state.result.keptIn)}`;
+      this.notice = { title: "Restore complete", body };
+    }
   }
 
-  /** What became of the restore of the upload `id`. Null when it isn't the last one of this process. */
-  restoreState(id: string): RestoreState | null {
-    return this.last?.id === id ? this.last.state : null;
+  /** What became of that try to restore the upload `id`. Null when it isn't the last one of this process. */
+  restoreState(id: string, attempt?: number): RestoreState | null {
+    return this.last?.id === id && this.last.attempt === attempt ? this.last.state : null;
   }
 
   /** Whether the upload `id` is there to be restored, for the first time or once more. */
@@ -542,13 +549,19 @@ export class BackupService implements OnApplicationBootstrap {
    *
    * The upload is there for another try when the home is as it was and the backup isn't the reason
    * ({@link hasUpload}). Otherwise its file is deleted.
+   *
+   * `isCut` says whether the request is gone, so that nobody gets the answer.
    */
-  async apply(id: string): Promise<RestoreResult> {
+  async apply(id: string, attempt?: number, isCut: () => boolean = () => false): Promise<RestoreResult> {
     this.begin("restore");
     // The same request sent again finds no upload. It starts nothing, so it says nothing about the last restore.
     const starts = this.pending.has(id);
+    // The next desktop would take an older failure for the end of this one.
+    if (starts && this.notice?.title === FAILED_TITLE) this.notice = null;
     const remember = (state: RestoreState) => {
-      if (starts) this.last = { id, state };
+      if (!starts) return;
+      this.last = { id, attempt, state };
+      if (isCut()) this.tellNextDesktop(state);
     };
     remember({ state: "running" });
     try {

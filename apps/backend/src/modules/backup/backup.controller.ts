@@ -9,7 +9,9 @@ import {
   Logger,
   NotFoundException,
   Param,
+  ParseIntPipe,
   Post,
+  Query,
   Res,
   UploadedFile,
   UseFilters,
@@ -109,15 +111,18 @@ export class BackupController {
 
   /**
    * POST /api/backup/restore/apply { id, confirm: 'RESTORE' } → what was restored, once it is done.
-   * An error has `retry: true` when the same id can be sent again, without another upload.
+   * An error has `retry: true` when the same id can be sent again, without another upload. `?attempt=` is the page's
+   * own number for each time it does, and it asks for what became of that one with the same number.
    */
   @Post("restore/apply")
   @HttpCode(HttpStatus.OK)
-  async apply(@Body() dto: RestoreApplyDto, @Res({ passthrough: true }) res?: Response) {
+  async apply(
+    @Body() dto: RestoreApplyDto,
+    @Res({ passthrough: true }) res?: Response,
+    @Query("attempt", new ParseIntPipe({ optional: true })) attempt?: number,
+  ) {
     try {
-      const result = await this.backup.apply(dto.id);
-      if (res?.destroyed) this.backup.tellNextDesktop(result);
-      return result;
+      return await this.backup.apply(dto.id, attempt, () => res?.destroyed === true);
     } catch (err) {
       throw this.backup.hasUpload(dto.id) ? this.withRetry(err) : err;
     }
@@ -137,14 +142,18 @@ export class BackupController {
   }
 
   /**
-   * GET /api/backup/restore/:id → what became of the restore of that upload, for a page whose request was cut
-   * by something in between. A restore ends every session, so a page that asks gets a 401 once the backup's
-   * database is in.
+   * GET /api/backup/restore/:id?attempt= → what became of that try to restore the upload, for a page whose request
+   * was cut by something in between. A restore ends every session, so a page that asks gets a 401 once the backup's
+   * database is in. A try whose request never came gets a 404, with `retry: true` when the upload is still there.
    */
   @Get("restore/:id")
-  restoreState(@Param("id") id: string): RestoreState {
-    const state = this.backup.restoreState(id);
-    if (state === null) throw new NotFoundException("No such restore");
-    return state;
+  restoreState(
+    @Param("id") id: string,
+    @Query("attempt", new ParseIntPipe({ optional: true })) attempt?: number,
+  ): RestoreState {
+    const state = this.backup.restoreState(id, attempt);
+    if (state !== null) return state;
+    const unknown = new NotFoundException("No such restore");
+    throw this.backup.hasUpload(id) ? this.withRetry(unknown) : unknown;
   }
 }

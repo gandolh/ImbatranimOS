@@ -7859,7 +7859,7 @@ code before it became a brief. Nothing was built.
   of the whole desktop.
 - [Brief 265](briefs/done/265-logging-off-remembers-where-the-windows-were.md), Logging off remembers where the open
   windows were: a log-off keeps the place of every window that was open, as a close does.
-- [Brief 266](briefs/todo/266-the-idle-cover-asks-every-covered-linux-window.md), The idle cover asks every covered
+- [Brief 266](briefs/done/266-the-idle-cover-asks-every-covered-linux-window.md), The idle cover asks every covered
   Linux window before it comes: the idle cover looks at every covered linux window for four seconds before it comes,
   so a build that starts late holds it off.
 - [Brief 267](briefs/done/267-a-linux-window-nobody-sees-is-quiet-from-its-first-moment.md), A Linux window that opens
@@ -8198,3 +8198,9 @@ points at the removed Markdown editor. Ready for deploy.
 When a theme's icon fails, the kit's `ThemeIcon` asks its address once why (1.799.0). A 404 stands until the set changes.
 Everything else waits for one timer and is asked for again, so the desktop no longer mixes two icon sets until it is loaded
 again. Ready for deploy.
+
+## [2026-12-26] done | The idle cover asks every covered Linux window before it comes
+
+At the deadline the tab shows every covered Linux window for 4 s and decides after it (1.800.0). A build that starts to print
+long after its window was covered holds the cover off now, and a terminal that stopped printing no longer holds it off for one
+period too many. Ready for deploy.

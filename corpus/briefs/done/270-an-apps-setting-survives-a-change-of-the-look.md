@@ -79,5 +79,5 @@ Built as written, 1.798.0. A deploy brings it to the server.
 - With it, what brief 255 left: the conventions page named the removed Markdown editor on five lines and spoke of office
   editors that live in another repo, and a todo still listed a fault that 255 had repaired.
 
-The full `npm run check` runs once for briefs 270, 269, 266 and 271 together; its result is in the outcome of [brief
-271](271-an-open-gtk-4-app-follows-a-new-icon-set.md).
+The full `npm run check` ran once for briefs 270, 269 and 266 together; its result is in the outcome of [brief
+266](266-the-idle-cover-asks-every-covered-linux-window.md).

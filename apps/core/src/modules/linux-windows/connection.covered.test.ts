@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { LinuxWindowsConnection } from "./connection";
-import { linuxWindowsDrawing, useLinuxWindowsStore } from "./linuxWindowsStore";
+import { linuxWindowsDrawing, lookAtCoveredWindows, useLinuxWindowsStore } from "./linuxWindowsStore";
 import { useWindowStore } from "../../shared/store/windowStore";
 import { createIdleLock } from "../../shared/hooks/idleLock";
+import { useAuthStore } from "../auth/store/authStore";
 
 type Sent = { type: string; toplevel?: number; visible?: boolean };
 
@@ -313,11 +314,26 @@ describe("the idle cover and a covered Linux window", () => {
       timeoutMs: FIVE_MINUTES,
       onLock: () => locks.push(Date.now() - from),
       isMediaPlaying: () => linuxWindowsDrawing(),
+      startLook: lookAtCoveredWindows,
     });
-    return { locks, dispose: () => lock.dispose() };
+    return { locks, move: () => lock.markActivity(), dispose: () => lock.dispose() };
   }
 
-  it("is held off by a covered terminal that prints every second, and comes at the second check after it stops", () => {
+  it("is held off by a covered terminal that starts to print long after it was covered at rest", () => {
+    const { socket } = desk();
+    const foot = terminal(socket, 5);
+    socket.draw(5, 400, 270);
+    vi.advanceTimersByTime(8000);
+    const idle = idleLock();
+    maximisedCover();
+    vi.advanceTimersByTime(120_000);
+    foot.print(1000);
+    vi.advanceTimersByTime(1_000_000);
+    expect(idle.locks).toEqual([]);
+    idle.dispose();
+  });
+
+  it("is held off by a covered terminal that prints every second, and comes at the first check after it stops", () => {
     const { socket } = desk();
     const foot = terminal(socket, 5);
     foot.print(1000);
@@ -327,17 +343,11 @@ describe("the idle cover and a covered Linux window", () => {
 
     vi.advanceTimersByTime(1_210_000);
     expect(idle.locks).toEqual([]);
-    expect(told(socket)).toEqual([
-      "5:hide",
-      ...["5:show", "5:hide"],
-      ...["5:show", "5:hide"],
-      ...["5:show", "5:hide"],
-      ...["5:show", "5:hide"],
-    ]);
+    expect(told(socket)).toEqual(["5:hide", ...["5:show", "5:hide"], ...["5:show", "5:hide"], ...["5:show", "5:hide"]]);
 
     foot.rest();
-    vi.advanceTimersByTime(600_000);
-    expect(idle.locks).toEqual([1_800_000]);
+    vi.advanceTimersByTime(FIVE_MINUTES);
+    expect(idle.locks).toEqual([4 * (FIVE_MINUTES + 4000)]);
     idle.dispose();
   });
 
@@ -371,12 +381,11 @@ describe("the idle cover and a covered Linux window", () => {
     vi.advanceTimersByTime(100);
     socket.draw(5, 20, 20);
     vi.advanceTimersByTime(FIVE_MINUTES + 10_000);
-    expect(idle.locks).toEqual([FIVE_MINUTES]);
-    expect(told(socket)).toEqual(["5:hide"]);
+    expect(idle.locks).toEqual([FIVE_MINUTES + 4000]);
     idle.dispose();
   });
 
-  it("is held off for one check, no longer, by a covered window that only blinks a cursor", () => {
+  it("is not held off by a covered window that only blinks a cursor", () => {
     const { socket } = desk();
     let shown = true;
     socket.onSend = (m) => {
@@ -388,77 +397,139 @@ describe("the idle cover and a covered Linux window", () => {
     vi.advanceTimersByTime(5000);
     const idle = idleLock();
     maximisedCover();
-    vi.advanceTimersByTime(700_000);
-    expect(idle.locks).toEqual([600_000]);
+    vi.advanceTimersByTime(FIVE_MINUTES + 10_000);
+    expect(idle.locks).toEqual([FIVE_MINUTES + 4000]);
     clearInterval(blink);
     idle.dispose();
   });
 
-  it("comes at the first check when the covered terminal is at rest, and nobody looks at it", () => {
+  it("comes four seconds after the first deadline when the covered terminal is at rest: it is looked at once", () => {
     const { socket } = desk();
+    terminal(socket, 5);
     socket.draw(5, 400, 270);
     vi.advanceTimersByTime(5000);
     const idle = idleLock();
     maximisedCover();
     vi.advanceTimersByTime(FIVE_MINUTES + 10_000);
-    expect(idle.locks).toEqual([FIVE_MINUTES]);
-    expect(told(socket)).toEqual(["5:hide"]);
+    expect(idle.locks).toEqual([FIVE_MINUTES + 4000]);
+    expect(told(socket)).toEqual(["5:hide", "5:show", "5:hide"]);
     idle.dispose();
   });
 
-  it("shows a covered window that was drawing for four seconds when the idle check asks", () => {
+  it("comes at the deadline itself when no Linux window is covered, also with one minimised", () => {
+    const { linux } = desk();
+    const idle = idleLock();
+    vi.advanceTimersByTime(FIVE_MINUTES);
+    expect(idle.locks).toEqual([FIVE_MINUTES]);
+    useWindowStore.getState().hideWindow(linux);
+    expect(lookAtCoveredWindows()).toBeNull();
+    idle.dispose();
+  });
+
+  it("is held off by a window in sight that draws, and the covered one is left hidden", () => {
     const { socket } = desk();
-    socket.draw(5, 400, 17);
+    socket.say(created(6));
+    const second = useWindowStore.getState().windows[1]!.id;
+    useWindowStore.getState().updatePosition(second, { x: 100, y: 50 });
+    useWindowStore.getState().updateSize(second, { width: 400, height: 300 });
+    useWindowStore.getState().maximizeWindow(second);
+    const film = setInterval(() => socket.draw(6, 400, 270), 1000);
+    const idle = idleLock();
+    vi.advanceTimersByTime(3 * FIVE_MINUTES + 10_000);
+    expect(idle.locks).toEqual([]);
+    expect(told(socket)).toEqual(["5:hide"]);
+    clearInterval(film);
+    idle.dispose();
+  });
+
+  it("comes a whole period after someone moved during the look, not at the end of the look", () => {
+    const { socket } = desk();
+    terminal(socket, 5);
+    const idle = idleLock();
+    maximisedCover();
+    vi.advanceTimersByTime(FIVE_MINUTES + 2000);
+    expect(told(socket)).toEqual(["5:hide", "5:show"]);
+    idle.move();
+    vi.advanceTimersByTime(FIVE_MINUTES + 3999);
+    expect(idle.locks).toEqual([]);
+    vi.advanceTimersByTime(1);
+    expect(idle.locks).toEqual([2 * FIVE_MINUTES + 6000]);
+    idle.dispose();
+  });
+
+  it("shows every covered window for four seconds when the idle check looks", () => {
+    const { socket } = desk();
+    socket.say(created(6));
     maximisedCover();
     vi.advanceTimersByTime(60_000);
-    expect(told(socket)).toEqual(["5:hide"]);
+    expect(told(socket)).toEqual(["5:hide", "6:hide"]);
 
-    expect(linuxWindowsDrawing()).toBe(true);
-    expect(told(socket)).toEqual(["5:hide", "5:show"]);
+    expect(lookAtCoveredWindows()).toBe(4000);
+    expect(told(socket).slice(2)).toEqual(["5:show", "6:show"]);
     vi.advanceTimersByTime(3999);
-    expect(told(socket)).toEqual(["5:hide", "5:show"]);
+    expect(told(socket).slice(4)).toEqual([]);
     vi.advanceTimersByTime(1);
-    expect(told(socket)).toEqual(["5:hide", "5:show", "5:hide"]);
+    expect(told(socket).slice(4)).toEqual(["5:hide", "6:hide"]);
+  });
+
+  it("leaves a window alone that is uncovered during a look: it is not hidden at its end", () => {
+    const { socket } = desk();
+    const cover = maximisedCover();
+    vi.advanceTimersByTime(60_000);
+    lookAtCoveredWindows();
+    vi.advanceTimersByTime(2000);
+    useWindowStore.getState().hideWindow(cover);
+    vi.advanceTimersByTime(60_000);
+    expect(told(socket)).toEqual(["5:hide", "5:show"]);
+  });
+
+  it("does not look in a hidden tab or behind the cover", () => {
+    const { socket } = desk();
+    maximisedCover();
+    vi.advanceTimersByTime(60_000);
+    const visibility = vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
+    expect(lookAtCoveredWindows()).toBeNull();
+    visibility.mockReturnValue("visible");
+    useAuthStore.setState({ locked: true });
+    expect(lookAtCoveredWindows()).toBeNull();
+    expect(told(socket)).toEqual(["5:hide"]);
+    useAuthStore.setState({ locked: false });
+    expect(lookAtCoveredWindows()).toBe(4000);
   });
 
   it("takes what arrives in a look's first second as the host's resend and the app catching up, not as drawing", () => {
     const { socket } = desk();
-    socket.draw(5, 400, 17);
     maximisedCover();
     vi.advanceTimersByTime(60_000);
 
-    expect(linuxWindowsDrawing()).toBe(true);
+    lookAtCoveredWindows();
     vi.advanceTimersByTime(30);
     socket.draw(5, 400, 270);
     vi.advanceTimersByTime(170);
     socket.draw(5, 400, 270);
     vi.advanceTimersByTime(1800);
     socket.draw(5, 20, 20);
-    vi.advanceTimersByTime(60_000);
-
+    vi.advanceTimersByTime(2000);
     expect(linuxWindowsDrawing()).toBe(false);
-    expect(told(socket)).toEqual(["5:hide", "5:show", "5:hide"]);
   });
 
   it("counts a frame in the three seconds after a look's first one, up to its last moment", () => {
     const { socket } = desk();
-    socket.draw(5, 400, 17);
     maximisedCover();
     vi.advanceTimersByTime(60_000);
 
-    expect(linuxWindowsDrawing()).toBe(true);
-    vi.advanceTimersByTime(3900);
-    socket.draw(5, 400, 17);
-    vi.advanceTimersByTime(60_000);
-    expect(linuxWindowsDrawing()).toBe(true);
-
-    vi.advanceTimersByTime(1000);
-    socket.draw(5, 400, 17);
-    vi.advanceTimersByTime(60_000);
-    expect(linuxWindowsDrawing()).toBe(true);
+    for (const at of [1001, 3900]) {
+      lookAtCoveredWindows();
+      vi.advanceTimersByTime(at);
+      socket.draw(5, 400, 17);
+      vi.advanceTimersByTime(4000 - at);
+      expect(linuxWindowsDrawing()).toBe(true);
+      vi.advanceTimersByTime(60_000);
+      expect(linuxWindowsDrawing()).toBe(false);
+    }
   });
 
-  it("forgets what a window drew once it is uncovered: it answers by its frames again", () => {
+  it("answers by the frames in sight once a window is uncovered", () => {
     const { socket } = desk();
     socket.draw(5, 400, 17);
     const cover = maximisedCover();
@@ -466,39 +537,29 @@ describe("the idle cover and a covered Linux window", () => {
     useWindowStore.getState().hideWindow(cover);
     vi.advanceTimersByTime(10_000);
     expect(linuxWindowsDrawing()).toBe(false);
+    expect(lookAtCoveredWindows()).toBeNull();
     expect(told(socket)).toEqual(["5:hide", "5:show"]);
   });
 
-  it("looks at a covered window when its workspace comes back, and keeps what it saw", () => {
+  it("leaves a covered window hidden when its workspace comes back, and looks at it at the next deadline", () => {
     const { socket } = desk();
+    const foot = terminal(socket, 5);
     maximisedCover();
     vi.advanceTimersByTime(60_000);
     useWindowStore.getState().setActiveWorkspace(2);
+    vi.advanceTimersByTime(60_000);
+    const idle = idleLock();
+    useWindowStore.getState().setActiveWorkspace(1);
     vi.advanceTimersByTime(60_000);
     expect(told(socket)).toEqual(["5:hide"]);
-    expect(linuxWindowsDrawing()).toBe(false);
 
-    useWindowStore.getState().setActiveWorkspace(1);
-    expect(told(socket)).toEqual(["5:hide", "5:show"]);
-    vi.advanceTimersByTime(1500);
-    socket.draw(5, 20, 20);
-    vi.advanceTimersByTime(2500);
+    foot.print(1000);
+    vi.advanceTimersByTime(FIVE_MINUTES);
+    expect(idle.locks).toEqual([]);
     expect(told(socket)).toEqual(["5:hide", "5:show", "5:hide"]);
-    vi.advanceTimersByTime(60_000);
-    expect(linuxWindowsDrawing()).toBe(true);
-  });
-
-  it("does not hold the cover off for a covered window whose workspace came back and that drew nothing", () => {
-    const { socket } = desk();
-    maximisedCover();
-    vi.advanceTimersByTime(60_000);
-    useWindowStore.getState().setActiveWorkspace(2);
-    useWindowStore.getState().setActiveWorkspace(1);
-    vi.advanceTimersByTime(30);
-    socket.draw(5, 400, 270);
-    vi.advanceTimersByTime(60_000);
-    expect(told(socket)).toEqual(["5:hide", "5:show", "5:hide"]);
-    expect(linuxWindowsDrawing()).toBe(false);
-    expect(told(socket)).toEqual(["5:hide", "5:show", "5:hide"]);
+    foot.rest();
+    vi.advanceTimersByTime(FIVE_MINUTES);
+    expect(idle.locks).toEqual([2 * (FIVE_MINUTES + 4000)]);
+    idle.dispose();
   });
 });

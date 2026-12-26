@@ -2,7 +2,7 @@ import { useEffect } from "react";
 import { createIdleLock } from "./idleLock";
 import { useSecurityStore } from "../store/securityStore";
 import { useAuthStore } from "../../modules/auth/store/authStore";
-import { linuxWindowsDrawing } from "../../modules/linux-windows/linuxWindowsStore";
+import { linuxWindowsDrawing, lookAtCoveredWindows } from "../../modules/linux-windows/linuxWindowsStore";
 import { linuxSound } from "../../modules/linux-windows/sound";
 
 /**
@@ -29,6 +29,7 @@ export function useIdleLock(): void {
         Array.from(document.querySelectorAll<HTMLMediaElement>("audio, video")).some((m) => !m.paused && !m.ended) ||
         linuxWindowsDrawing() ||
         linuxSound.playing(),
+      startLook: lookAtCoveredWindows,
     });
 
     let lastStamp = 0;

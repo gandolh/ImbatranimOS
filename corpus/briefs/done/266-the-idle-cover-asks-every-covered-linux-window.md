@@ -83,3 +83,41 @@ All settled. None is open.
 - In the same walk, a covered terminal that stopped printing after 100 s is covered at the first check, not the
   second.
 - `npm run check` exits 0.
+
+## Outcome (2026-12-26)
+
+Built as written, 1.800.0. A deploy brings it to the server.
+
+- **How it works.** The controller in `idleLock.ts` has a second, optional question, `startLook`: it starts a look and answers
+  how long to wait, or null. The controller asks it only at the deadline, and only when no media plays and no window in sight
+  draws. At the end of the wait it asks everything again, activity first, and doesn't look twice. The connection's look is one
+  timer over all quiet windows, and quiet windows are only a set of ids now: the remembered `drawing`, the look for each window
+  and the time of each window's last frame are gone.
+- **Someone at the desktop is never covered earlier than before.** Three tests hold it: a window in sight that draws (the covered
+  one is not even shown), media, and activity during the look, which starts the period again from that moment.
+- **Tests.** The nine in `idleLock.test.ts` pass unchanged, with eight new ones beside them. In `connection.covered.test.ts` 14
+  of 26 fail on the old code, the first of them a terminal at rest that is covered and prints two minutes later. Each rule was
+  broken once, 13 breaks, and at least one test failed each time: no look, a look without an end, a look on the return to a tab,
+  in a hidden tab, behind the cover, before the question about media or with nothing covered, activity or drawing that isn't
+  asked again after the look, a window that stays in the look after it was uncovered, one shown as it comes back covered, windows
+  not hidden at the end, and a look of three seconds.
+- **Tests that held the old memory,** changed one by one:
+  - A terminal that stops printing is covered at the first check after it, not the second.
+  - A blinking cursor no longer holds the cover off for one check.
+  - A terminal at rest is looked at, and covered 4 s after the deadline. "Nobody looks at it" was the gap.
+  - A window whose workspace comes back stays hidden and is looked at at the next deadline. The test beside it, for one that
+    drew nothing, is part of this one now.
+  - The brief didn't name five more that asked through the memory: the redraw at losing the focus (4 s later), the four seconds of
+    a look (every covered window now), its first second, its last three, and a window that is uncovered.
+- **In the dev container,** a tab for each, the cover at five minutes, headless Chromium with a clock that can't step:
+
+  | Covered terminal | Covered at |
+  | --- | --- |
+  | `sleep 200`, then a line every second | not in 756 s; looked at twice |
+  | at rest | 304.05 s |
+  | a line every second for 100 s, then at rest | 304.05 s, the first check |
+  | in sight, a line every second (not covered, to compare) | not in 690 s |
+
+The full `npm run check` ran once for briefs [270](270-an-apps-setting-survives-a-change-of-the-look.md),
+[269](269-an-icon-is-asked-for-again-after-a-lost-connection.md) and this one, in the dev container: exit 0. Every workspace's
+typecheck, `test` and `test:e2e` ran beside it with nothing replayed: 39 of 39 tasks, 5,424 tests, exit 0.

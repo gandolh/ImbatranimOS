@@ -165,32 +165,30 @@ export function dropAllCanvases(): void {
 const DRAWING_AREA = 64 * 64;
 let lastDrawnAt = -Infinity;
 
-/** Whether the frame is big enough to count as the window drawing. */
-export function noteLinuxFrame(area: number): boolean {
-  if (area < DRAWING_AREA) return false;
-  lastDrawnAt = performance.now();
-  return true;
+/** A window sent a frame. One of 64 by 64 pixels or more counts as drawing; a blinking cursor doesn't. */
+export function noteLinuxFrame(area: number): void {
+  if (area >= DRAWING_AREA) lastDrawnAt = performance.now();
 }
 
-let coveredDrawing: (() => boolean) | null = null;
-
-/**
- * The connection answers for the windows it keeps quiet because nothing of
- * them can be seen: they send no frames, so `lastDrawnAt` knows nothing of
- * them. Asking makes it look at them (connection.ts).
- */
-export function setCoveredDrawing(ask: (() => boolean) | null): void {
-  coveredDrawing = ask;
-}
-
-/**
- * A Linux window drew within `ms`: it holds the idle cover off, as a playing
- * video does. So does a covered window that was drawing when it went quiet.
- * Only the idle check calls this: the call shows such windows for a moment.
- */
+/** A Linux window drew within `ms`: it holds the idle cover off, as a playing video does. */
 export function linuxWindowsDrawing(ms = 3000): boolean {
-  const covered = coveredDrawing?.() ?? false;
-  return covered || performance.now() - lastDrawnAt < ms;
+  return performance.now() - lastDrawnAt < ms;
+}
+
+let coveredLook: (() => number | null) | null = null;
+
+export function setCoveredLook(start: (() => number | null) | null): void {
+  coveredLook = start;
+}
+
+/**
+ * The windows that the connection keeps quiet, because nothing of them can be
+ * seen, send no frames, so `linuxWindowsDrawing` knows nothing of them. This
+ * shows them for a moment and answers how many ms later to ask it, or null
+ * when there is no such window. Only the idle check calls it.
+ */
+export function lookAtCoveredWindows(): number | null {
+  return coveredLook?.() ?? null;
 }
 
 let sender: ((message: object) => void) | null = null;

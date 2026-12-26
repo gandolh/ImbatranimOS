@@ -74,28 +74,26 @@ drop, because the store learns its place only then.
   it. A minimised window and one on another workspace are told at once, as before, also one that comes back there after
   a reload ([brief 267](../briefs/done/267-a-linux-window-nobody-sees-is-quiet-from-its-first-moment.md), 2026-12-25). A new socket starts from "shown". The 12 px are `WINDOW_CORNER_PX` in
   `covered.ts`, and a test holds them to the largest `--k-radius-window` in the stylesheet.
-- **The idle cover comes no sooner.** The cover freezes the session's apps, and a covered window sends no frames, so
-  the tab remembers whether the window sent any frame in the 3 s before it was covered. When the idle check asks, such a
-  window answers "drawing" and is shown for 4 s: the first second is the host's resend and the app catching up, and a
-  frame of 64 by 64 pixels or more in the next three says it still draws. Any frame is remembered, whatever its size,
-  because a terminal's first rows are smaller than that and fill the window once it scrolls; the look keeps the idle
-  check's own size, or a blinking cursor would hold the cover off for good. What a window sends in the half second
-  after it was covered doesn't count: a resting terminal redraws its cursor for the focus it lost. A window that comes
-  back covered from
-  another workspace is looked at the same way. So a covered window that stopped drawing costs one idle period more
-  than a visible one, never one less.
+- **The idle cover asks every covered window first.** The cover freezes the session's apps, and a covered window sends no
+  frames. So at the deadline the idle check asks as always whether media plays or a window in sight draws, and if not, the
+  tab shows every covered Linux window for 4 s and asks again ([brief
+  266](../briefs/done/266-the-idle-cover-asks-every-covered-linux-window.md), 2026-12-26; until then the tab only
+  remembered whether a window drew just before it was covered). A frame of 64 by 64 pixels or more in the last 3 s counts:
+  the first second of a look is the host's resend and the app catching up, and a blinking cursor is too small. One that
+  draws starts a new period. Somebody who moves during a look stops it, and a window uncovered during it stays shown.
+  Without a covered window the cover comes at the deadline itself. It also decides at once in a hidden tab, which gets no
+  frames, on the return to a tab, and while the cover is up.
 - **Measured** in the dev container with mpv playing a generated 960x540 picture at 30 frames a second, three runs of
   20 s for each state: visible 458 to 463 frames and 30.5 to 31.0% of a core in the host, covered 0 frames and 3.9 to
   4.0%, minimised 0 frames and 3.9 to 4.0%. An earlier pass of the same walk had the visible window at 547 to 553
   frames and 14.7 to 15.0%, with the other two states unchanged; what puts a session in one or the other was not
   looked for. Uncovering painted the first new frame 30 to 81 ms after the store changed, also while the cover was
-  dragged and not dropped. With the idle cover at 5 minutes, a covered terminal that prints a line every second held it
-  off through two checks as before, one at rest was covered at the first check as before, and one that stopped
-  printing was covered at the second check, where it was the first before.
-- **The limit.** A window that sent nothing in the 3 s before it was covered and starts drawing by itself later (a
-  build after a long `sleep`, a build that was between two lines) is not seen: it holds the cover off today and no
-  longer does while it stays covered. The idle check asks once an idle period and cannot wait for a look; closing this
-  needs a check that can ask again a few seconds later (`idleLock.ts`).
+  dragged and not dropped. With the idle cover at 5 minutes (2026-12-26, a tab for each), a covered terminal
+  that rested for 200 s and then printed a line every second was not covered in 12 minutes, one at rest was covered at
+  304.1 s, and one that stopped printing after 100 s at 304.1 s too.
+- **The limit.** A covered window is asked as one in sight is: by what it drew in 3 s at the deadline. A build that prints
+  a line every ten seconds can be between two lines just then, and the cover comes, whether its window is covered or not.
+  A tab that is hidden at the deadline is covered at once, whatever its windows draw.
 
 ## Later: NixOS 26.11 (2026-12-14)
 

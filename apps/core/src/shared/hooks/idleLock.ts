@@ -9,6 +9,9 @@
  * stamp may have arrived while the timer was pending) and either locks,
  * re-arms for the remainder, or — when media is playing — treats playback as
  * activity and re-arms a full period.
+ *
+ * Before it locks it may look at what it can't see from here: `startLook`
+ * says how long that takes, and at its end everything is asked again.
  */
 export type IdleLockDeps = {
   /** Idle period before locking. `null` disables the controller. */
@@ -16,6 +19,11 @@ export type IdleLockDeps = {
   onLock: () => void;
   /** A playing <audio>/<video> holds the lock, like a screensaver inhibitor. */
   isMediaPlaying: () => boolean;
+  /**
+   * Start a look at what `isMediaPlaying` can't see yet, and answer how many
+   * ms to wait before asking it again. Null: nothing to look at, lock now.
+   */
+  startLook?: () => number | null;
   now?: () => number;
 };
 
@@ -24,7 +32,8 @@ export type IdleLockController = {
   markActivity: () => void;
   /**
    * Re-evaluate immediately (visibilitychange → visible). A background tab's
-   * throttled timer may fire late; this locks on time when the tab returns.
+   * throttled timer may fire late; this locks on time when the tab returns,
+   * without a look.
    */
   checkNow: () => void;
   /** Change the period (Settings edit mid-countdown). `null` disables. */
@@ -46,13 +55,13 @@ export function createIdleLock(deps: IdleLockDeps): IdleLockController {
     }
   }
 
-  function arm(delayMs: number) {
+  function arm(delayMs: number, mayLook = true) {
     clearTimer();
-    timer = setTimeout(fire, delayMs);
+    timer = setTimeout(() => fire(mayLook), delayMs);
   }
 
-  function fire() {
-    timer = undefined;
+  function fire(mayLook: boolean) {
+    clearTimer();
     if (disposed || timeoutMs === null) return;
     const remaining = lastActivity + timeoutMs - now();
     if (remaining > 0) {
@@ -62,6 +71,11 @@ export function createIdleLock(deps: IdleLockDeps): IdleLockController {
     if (deps.isMediaPlaying()) {
       lastActivity = now();
       arm(timeoutMs);
+      return;
+    }
+    const lookMs = mayLook ? (deps.startLook?.() ?? null) : null;
+    if (lookMs !== null) {
+      arm(lookMs, false);
       return;
     }
     deps.onLock();
@@ -82,7 +96,7 @@ export function createIdleLock(deps: IdleLockDeps): IdleLockController {
     },
     checkNow: () => {
       if (disposed || timeoutMs === null) return;
-      if (lastActivity + timeoutMs - now() <= 0) fire();
+      if (lastActivity + timeoutMs - now() <= 0) fire(false);
     },
     setTimeoutMs: (ms) => {
       timeoutMs = ms;

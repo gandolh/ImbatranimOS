@@ -54,6 +54,23 @@ The recipe, the `TRUST_PROXY` and `SETUP_TOKEN` settings, and the reasons built-
 
 What protects an exposed machine: a single owner, an scrypt-hashed password, a session in an `httpOnly`, `SameSite=Lax` cookie (only a hash of it is stored), per-address backoff on failed sign-ins, the optional setup token, and an Origin check on every state-changing request. There is no two-factor sign-in. If the machine shares a domain with other apps, a script on any of them can send requests your browser signs with this session, so share the origin only with code you trust.
 
+## Reach it over Tailscale
+
+A desktop behind a public tunnel sends every key press out to the internet and back. The machine can have a second address on a private network, such as Tailscale's, beside the public one:
+
+```bash
+tailscale serve --bg --https=443 localhost:8080
+tailscale serve --bg --https=8443 localhost:8081
+```
+
+Then name it in `infrastructure/.env` and start the container again:
+
+```bash
+EXTRA_ADDRESSES=https://desk.example.ts.net|https://desk.example.ts.net:8443
+```
+
+The first address is the desktop, the second the Browser app's proxy. You sign in once at each address of the machine. The certificate puts the machine's name in a public log. Tailscale Serve itself is untested. The rest is in [infrastructure/README.md](../infrastructure/README.md#reach-it-over-tailscale): what the setting refuses, why HTTPS is needed, and how to see whether a connection is direct.
+
 ## Develop
 
 ```bash

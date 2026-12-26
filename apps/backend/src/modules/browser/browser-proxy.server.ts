@@ -8,7 +8,7 @@ import type { Duplex } from "stream";
 import { WebSocketServer, type WebSocket } from "ws";
 import { logging, server as wisp } from "@mercuryworkshop/wisp-js/server";
 
-import { browserProxyOriginOf, type Env } from "../../config/env.schema";
+import { browserProxyOriginOf, extraAddressAt, type Address, type Env } from "../../config/env.schema";
 import { FRAME_EMBEDDER_POLICY } from "../../security-headers";
 import { LocalIdentityService } from "../auth/ws-auth";
 import { authorizeUpgrade } from "../pty/pty-upgrade";
@@ -56,9 +56,10 @@ export class BrowserProxyServer implements OnApplicationBootstrap, OnModuleDestr
   private readonly live = new Set<LiveRelay>();
   private sweepTimer: NodeJS.Timeout | null = null;
   private assets: ReadonlyMap<string, ProxyAsset> = new Map();
-  /** The proxy origin, or null when the Browser is off. */
+  /** The main address's proxy origin, or null when the Browser is off. */
   readonly origin: string | null;
   private readonly frontendOrigin: string;
+  private readonly extraAddresses: readonly Address[];
 
   constructor(
     private readonly identity: LocalIdentityService,
@@ -75,6 +76,16 @@ export class BrowserProxyServer implements OnApplicationBootstrap, OnModuleDestr
         infer: true,
       }),
     });
+    this.extraAddresses = this.config.get("EXTRA_ADDRESSES", { infer: true }) ?? [];
+  }
+
+  /**
+   * The proxy origin of the desktop at `host`, or null when the Browser is off
+   * at that address.
+   */
+  originFor(host: string | undefined): string | null {
+    const extra = extraAddressAt(this.extraAddresses, "desktop", host);
+    return extra ? extra.proxy : this.origin;
   }
 
   async onApplicationBootstrap(): Promise<void> {
@@ -129,7 +140,7 @@ export class BrowserProxyServer implements OnApplicationBootstrap, OnModuleDestr
     res.setHeader("ETag", etag);
     res.setHeader("Cache-Control", "no-cache");
     if (path === "/host.html") {
-      res.setHeader("Content-Security-Policy", this.hostPolicy());
+      res.setHeader("Content-Security-Policy", this.hostPolicy(req.headers.host));
     }
     if (req.headers["if-none-match"] === etag) {
       res.writeHead(304).end();
@@ -148,15 +159,16 @@ export class BrowserProxyServer implements OnApplicationBootstrap, OnModuleDestr
 
   /**
    * The host page's policy. What it is for is `frame-ancestors`: only the
-   * desktop may frame it, so no other site can wrap a signed-in proxy in its
-   * own UI. Proxied pages are served by the service worker and carry their own
-   * headers, not this.
+   * desktop of the same address may frame it, so no other site can wrap a
+   * signed-in proxy in its own UI. Proxied pages are served by the service
+   * worker and carry their own headers, not this.
    *
    * `'unsafe-eval'` because Scramjet's controller compiles code from strings.
    * It costs little here: every proxied site's own scripts run on this origin
    * by design, which is why it is not the desktop's.
    */
-  private hostPolicy(): string {
+  private hostPolicy(host: string | undefined): string {
+    const desktop = extraAddressAt(this.extraAddresses, "proxy", host)?.desktop ?? this.frontendOrigin;
     return [
       "default-src 'self'",
       "script-src 'self' 'unsafe-eval' 'wasm-unsafe-eval'",
@@ -165,7 +177,7 @@ export class BrowserProxyServer implements OnApplicationBootstrap, OnModuleDestr
       "object-src 'none'",
       "base-uri 'none'",
       "form-action 'none'",
-      `frame-ancestors ${this.frontendOrigin}`,
+      `frame-ancestors ${desktop}`,
     ].join("; ");
   }
 
@@ -180,7 +192,7 @@ export class BrowserProxyServer implements OnApplicationBootstrap, OnModuleDestr
       return;
     }
 
-    const origin = this.origin;
+    const origin = extraAddressAt(this.extraAddresses, "proxy", req.headers.host)?.proxy ?? this.origin;
     void (async () => {
       const record =
         req.headers.origin === undefined || req.headers.origin === origin

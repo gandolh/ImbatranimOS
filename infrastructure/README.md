@@ -208,7 +208,8 @@ prod, 3002 dev), which serves only the proxy's fixed files and the relay.
 - **Behind a TLS proxy**, give the second port its own site or port and set
   `BROWSER_PROXY_ORIGIN` to where browsers reach it, for example
   `https://web.example.com`. It must differ from the desktop's origin (the
-  backend refuses to start otherwise). Proxy WebSockets to it too: the relay
+  backend refuses to start otherwise). A second address of the desktop needs a
+  proxy address of its own: see [Reach it over Tailscale](#reach-it-over-tailscale). Proxy WebSockets to it too: the relay
   is `/wisp/`.
 - The Browser needs a secure context for its service worker: HTTPS, or
   `localhost`. Over plain HTTP on a LAN address it reports that and stops.
@@ -222,6 +223,53 @@ prod, 3002 dev), which serves only the proxy's fixed files and the relay.
   `.imbatranim/browser-profile.key` beside it. Backups leave the key out, so a
   backup carries only ciphertext; restoring one elsewhere signs the Browser
   out of every site.
+
+## Reach it over Tailscale
+
+Behind a public tunnel, every key press goes out to the internet and back, also when you sit beside the machine. A
+second address on a private network is the short way, and the public address stays as it is. Tailscale is the example
+here. It runs on the machine, not in the image, and forwards to the two ports the compose file already publishes on
+`127.0.0.1`. A WireGuard network with a proxy and a certificate of your own works the same way.
+
+1. Turn on HTTPS certificates for your Tailscale network
+   ([Tailscale's steps](https://tailscale.com/docs/how-to/set-up-https-certificates)). The machine's name then ends
+   up in a public certificate log that anyone can read, so rename the machine first if its name says too much.
+2. On the machine, forward the desktop and the Browser app's proxy, each to a port of its own
+   ([the command's page](https://tailscale.com/docs/reference/tailscale-cli/serve), read on 2026-12-27):
+
+   ```bash
+   tailscale serve --bg --https=443 localhost:8080
+   tailscale serve --bg --https=8443 localhost:8081
+   ```
+
+   `--bg` keeps both running after a restart. `tailscale serve status` lists them, and the same command with `off` at
+   the end stops one. Only devices in your Tailscale network reach them. `tailscale funnel` isn't wanted here: it
+   opens a port to the whole internet.
+3. Name the address in `infrastructure/.env`, and start the container again with the `up` command you use:
+
+   ```bash
+   EXTRA_ADDRESSES=https://desk.example.ts.net|https://desk.example.ts.net:8443
+   ```
+
+4. Open `https://desk.example.ts.net` and sign in. Each address has its own cookie, so you sign in once at each.
+
+**`EXTRA_ADDRESSES`** is a comma-separated list. An entry is the desktop's address, then after a `|` the address of
+its Browser proxy. Without the second part the Browser app is off at that address and says so. The host a request asks
+for picks the entry, and a host that isn't listed gets the main address's answers (`FRONTEND_URL`). Every address in
+the list is `https://`, a name and at most a port, and none is used twice: a page shown in the Browser app would
+otherwise run with a desktop's rights. The backend refuses to start on a list that breaks this and says which entry.
+Unset, nothing changes.
+
+- **HTTPS is part of it.** On plain HTTP a browser turns off the video decoder, the sound of Linux apps and part of
+  the clipboard.
+- **The machine's own sign-in stays.** Tailscale adds headers that say who is asking. The backend ignores them,
+  because anything between the browser and the machine could send them too.
+- **Direct or relayed.** `tailscale status` on the machine shows `direct` beside a device that is connected straight
+  to it, and `relay` or `peer-relay` beside one whose traffic takes a detour. A relayed connection can be as slow as
+  the tunnel.
+
+Tailscale Serve itself is untested, and so is whether live connections (the Terminal, Linux apps, the Browser app)
+pass through it.
 
 ## Linux apps and Nix
 

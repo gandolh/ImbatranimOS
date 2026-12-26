@@ -2,10 +2,11 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { QueryClientProvider } from "@tanstack/react-query";
+import { AxiosError, type AxiosResponse } from "axios";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const entry = (path: string, type: "file" | "directory" = "file") => ({
-  name: path,
+  name: path.split("/").pop()!,
   path,
   type,
   size: 1,
@@ -25,9 +26,16 @@ const ANSWERS: Record<string, unknown> = {
     { id: 2, root: "notes", path: "ideas.md", appId: "notepad", lastOpened: "" },
   ],
 };
+/** What the server answers for a folder, where a test says so. */
+let folder: ((path: string, root?: string) => Promise<unknown>) | null = null;
 vi.mock("../../../lib/axios", () => ({
   api: {
-    get: (url: string) => Promise.resolve({ data: ANSWERS[url] ?? {} }),
+    get: async (url: string, config?: { params?: { path?: string; root?: string } }) => ({
+      data:
+        url === "/files" && folder
+          ? await folder(config?.params?.path ?? "", config?.params?.root)
+          : (ANSWERS[url] ?? {}),
+    }),
     put: () => Promise.resolve({ data: {} }),
     delete: () => Promise.resolve({ data: null }),
   },
@@ -244,5 +252,193 @@ describe("choosing several files", () => {
     expect(opens()).toEqual([]);
     click("draft.txt", { ctrlKey: true });
     expect(picked).toEqual([home("draft.txt")]);
+  });
+});
+
+describe("saving under a typed name", () => {
+  const refusal = (status: number) =>
+    new AxiosError("refused", undefined, undefined, undefined, { status } as AxiosResponse);
+  const IN_WORK = { root: "home", path: "Work" };
+  let disk: Record<string, unknown>;
+  let picked: { root: string; path: string }[][];
+
+  beforeEach(() => {
+    picked = [];
+    disk = {
+      "": [entry("Garden 2027", "directory"), entry("Work", "directory"), entry("draft.txt")],
+      "Garden 2027": [entry("Garden 2027/photos", "directory"), entry("Garden 2027/plan.txt")],
+      "Garden 2027/photos": [],
+      Work: [entry("Work/tax.txt")],
+    };
+    folder = async (path, root) => {
+      const answer = disk[root === "home" ? path : `${root}:${path}`] ?? refusal(404);
+      if (answer instanceof Error) throw answer;
+      return answer;
+    };
+  });
+  afterEach(() => {
+    folder = null;
+  });
+
+  const field = () => host.querySelector<HTMLInputElement>('input[aria-label="File name"]')!;
+  const type = (name: string) =>
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(field(), name);
+      field().dispatchEvent(new Event("input", { bubbles: true }));
+    });
+  const question = () => document.querySelector('[role="alertdialog"][data-open]');
+  const words = () => question()?.textContent ?? "no question";
+  const press = async (label: string) => {
+    const place = question() ?? host;
+    act(() => [...place.querySelectorAll("button")].find((b) => b.textContent === label)!.click());
+    await settle();
+  };
+
+  async function show(startIn?: { root: string; path: string }) {
+    act(() =>
+      root.render(
+        <QueryClientProvider client={queryClient}>
+          <FilePicker mode="save" startIn={startIn} onPick={(choices) => picked.push(choices)} />
+        </QueryClientProvider>,
+      ),
+    );
+    await settle();
+  }
+
+  async function save(name: string) {
+    type(name);
+    await press("Save");
+  }
+
+  it("asks before it replaces a file in another folder, by the path as typed", async () => {
+    await show();
+    await save("Garden 2027/plan.txt");
+    expect(words()).toContain("A file already exists at Garden 2027/plan.txt. Replace it?");
+    await press("Cancel");
+    expect([question(), picked, field().value]).toEqual([null, [], "Garden 2027/plan.txt"]);
+    await press("Save");
+    await press("Replace");
+    expect(picked).toEqual([[{ root: "home", path: "Garden 2027/plan.txt" }]]);
+  });
+
+  it.each(["draft.txt", "./draft.txt"])("asks in today's words for a file in the folder shown: %s", async (name) => {
+    await show();
+    await save(name);
+    expect(words()).toContain("Replace file?");
+    expect(words()).toContain("A file named draft.txt already exists in this folder. Replace it?");
+    await press("Replace");
+    expect(picked).toEqual([[{ root: "home", path: "draft.txt" }]]);
+  });
+
+  it("asks for a file in another folder of Notes too", async () => {
+    disk["notes:"] = [entry("old", "directory")];
+    disk["notes:old"] = [entry("old/ideas.md")];
+    await show({ root: "notes", path: "" });
+    await save("old/ideas.md");
+    expect(words()).toContain("A file already exists at old/ideas.md. Replace it?");
+    await press("Replace");
+    expect(picked).toEqual([[{ root: "notes", path: "old/ideas.md" }]]);
+  });
+
+  it("asks for a file that came after the folder was read", async () => {
+    await show();
+    disk[""] = [entry("new.txt")];
+    await save("new.txt");
+    expect([words(), picked]).toEqual([expect.stringContaining("A file named new.txt already exists"), []]);
+  });
+
+  it.each([
+    ["draft.txt", "Work/draft.txt"],
+    ["../Garden 2027/new.txt", "Work/../Garden 2027/new.txt"],
+    ["Nowhere/tax.txt", "Work/Nowhere/tax.txt"],
+    [" Nowhere//./deep/ tax.txt ", "Work/Nowhere/deep/ tax.txt"],
+  ])("saves without a question where there is no such file: %s", async (name, path) => {
+    disk["Work/../Garden 2027"] = disk["Garden 2027"];
+    await show(IN_WORK);
+    await save(name);
+    expect([question(), picked]).toEqual([null, [[{ root: "home", path }]]]);
+  });
+
+  it("asks for a file that `..` leads to", async () => {
+    disk["Work/.."] = disk[""];
+    await show(IN_WORK);
+    await save("../draft.txt");
+    expect([words(), picked]).toEqual([expect.stringContaining("A file already exists at ../draft.txt."), []]);
+  });
+
+  it.each([
+    ["the server fails", refusal(500)],
+    ["the path leaves the home", refusal(400)],
+    ["nothing answers", new AxiosError("Network Error")],
+    ["the answer is no list of files", "<!doctype html>"],
+  ])("saves nothing when the folder can't be read, and says so: %s", async (_why, answer) => {
+    await show();
+    disk["Garden 2027"] = answer;
+    await save("Garden 2027/plan.txt");
+    expect([question(), picked]).toEqual([null, []]);
+    expect(host.textContent).toContain("Could not read that folder.");
+    type("new.txt");
+    expect(host.textContent).not.toContain("Could not read that folder.");
+    expect(button("draft.txt")).toBeDefined();
+    await press("Save");
+    expect(picked).toEqual([[{ root: "home", path: "new.txt" }]]);
+  });
+
+  it.each([
+    ["Garden 2027", "/Garden 2027", "plan.txt"],
+    ["Garden 2027/", "/Garden 2027", "plan.txt"],
+    ["Garden 2027/photos", "/Garden 2027/photos", "Nothing here"],
+    ["Work/../Garden 2027", "/Garden 2027", "plan.txt"],
+    ["./", "/", "draft.txt"],
+  ])("opens a folder that is typed, and empties the name: %s", async (name, place, row) => {
+    disk["Work/.."] = disk[""];
+    await show();
+    await save(name);
+    expect([question(), picked, field().value]).toEqual([null, [], ""]);
+    expect([...host.querySelectorAll("span")].map((s) => s.textContent)).toContain(place);
+    expect(host.textContent).toContain(row);
+  });
+
+  describe("while the look at the folder takes its time", () => {
+    let answers: (() => void)[];
+
+    beforeEach(async () => {
+      await show();
+      answers = [];
+      const read = folder!;
+      folder = (path, root) =>
+        new Promise((resolve, reject) => answers.push(() => void read(path, root).then(resolve, reject)));
+    });
+    const answer = async () => {
+      answers.splice(0).forEach((a) => a());
+      await settle();
+    };
+
+    it("picks once for two presses of Save", async () => {
+      await save("Nowhere/new.txt");
+      await press("Save");
+      await answer();
+      expect(picked).toEqual([[{ root: "home", path: "Nowhere/new.txt" }]]);
+    });
+
+    it.each([
+      ["another name", () => type("other.txt")],
+      ["a file that is clicked", () => act(() => button("draft.txt").click())],
+      ["another place", () => act(() => button("Notes").click())],
+      ["the dialog's end", () => act(() => root.render(null))],
+    ])("is taken back by %s", async (_what, change) => {
+      await save("Nowhere/new.txt");
+      change();
+      await answer();
+      expect([picked, question()]).toEqual([[], null]);
+    });
+
+    it("tells nobody that it failed once it is taken back", async () => {
+      disk["Garden 2027"] = refusal(500);
+      await save("Garden 2027/plan.txt");
+      type("other.txt");
+      await answer();
+      expect(host.textContent).not.toContain("Could not read that folder.");
+    });
   });
 });

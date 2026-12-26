@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
+import { isAxiosError } from "axios";
 import { ArrowUp, File as FileIcon, Folder, HardDrive, History } from "lucide-react";
 import { api } from "../../../lib/axios";
 import { PHONE } from "../../../lib/phone";
@@ -57,6 +58,11 @@ type Selection = { keys: ReadonlySet<string>; anchor: string | null };
 const CHOSEN_ROW = "bg-primary-container text-on-primary-container";
 const NOTHING: Selection = { keys: new Set(), anchor: null };
 
+const UNREADABLE = "Could not read that folder.";
+
+/** A path's parts, without the empty ones and `.`. What `..` leads to is the server's to say. */
+const partsOf = (path: string) => path.split("/").filter((p) => p !== "" && p !== ".");
+
 type Start = { root: string; dir: string; entries: PickerEntry[] };
 
 async function listFolder(root: string, path: string): Promise<PickerEntry[] | null> {
@@ -70,7 +76,7 @@ async function listFolder(root: string, path: string): Promise<PickerEntry[] | n
 
 async function resolveStart(start: { root: string; path: string }): Promise<Start | null> {
   if (!ROOTS.some((r) => r.id === start.root)) return null;
-  const parts = start.path.split("/").filter((p) => p !== "" && p !== ".");
+  const parts = partsOf(start.path);
   if (parts.includes("..")) return null;
   const path = parts.join("/");
   const folder = await listFolder(start.root, path);
@@ -148,7 +154,8 @@ export function FilePicker({
   } | null>(null);
   const loading = loaded?.location !== location;
   const entries = loaded?.location === location ? loaded.entries : [];
-  const error = loaded?.location === location ? loaded.error : null;
+  const [unseen, setUnseen] = useState(false);
+  const error = unseen ? UNREADABLE : loaded?.location === location ? loaded.error : null;
 
   useEffect(() => {
     if (!startIn) return;
@@ -182,7 +189,7 @@ export function FilePicker({
         if (!cancelled) setLoaded({ location, entries: res.data, error: null });
       })
       .catch(() => {
-        if (!cancelled) setLoaded({ location, entries: [], error: "Could not read that folder." });
+        if (!cancelled) setLoaded({ location, entries: [], error: UNREADABLE });
       });
     return () => {
       cancelled = true;
@@ -238,31 +245,82 @@ export function FilePicker({
       },
     };
 
+  /** The save that waits for its look at the folder. Another save, name or place takes it back, or the dialog's end. */
+  const saving = useRef<symbol | null>(null);
+  useEffect(
+    () => () => {
+      saving.current = null;
+    },
+    [],
+  );
+
+  function takeSaveBack() {
+    saving.current = null;
+    setUnseen(false);
+  }
+
+  function changeName(to: string) {
+    takeSaveBack();
+    setName(to);
+  }
+
   function go(to: { root?: string; dir?: string; recent?: boolean }) {
+    takeSaveBack();
     setSelection(NOTHING);
     setShowRecent(to.recent ?? false);
     if (to.root !== undefined) setRoot(to.root);
     if (to.dir !== undefined) setDir(to.dir);
   }
 
+  function openTyped(folder: string) {
+    go({ dir: folder });
+    setName("");
+  }
+
   async function handleSave() {
-    const trimmed = name.trim();
-    if (!trimmed) return;
-    const clash = entries.some((e) => e.type === "file" && e.name === trimmed);
-    if (clash) {
+    const typed = name.trim();
+    if (!typed) return;
+    const parts = partsOf(typed);
+    if (parts.length === 0) return openTyped(dir);
+    const file = parts[parts.length - 1];
+    const folder = [...partsOf(dir), ...parts.slice(0, -1)].join("/");
+
+    takeSaveBack();
+    const save = Symbol();
+    saving.current = save;
+    let there: PickerEntry | undefined;
+    try {
+      const res = await api.get<PickerEntry[]>("/files", { params: { root, path: folder } });
+      there = res.data.find((e) => e.name === file);
+    } catch (err) {
+      const missing = isAxiosError(err) && err.response?.status === 404;
+      if (!missing) {
+        if (saving.current === save) setUnseen(true);
+        return;
+      }
+    }
+    if (saving.current !== save) return;
+
+    if (there?.type === "directory") return openTyped(there.path);
+    if (there) {
       const ok = await confirm({
         title: "Replace file?",
-        message: (
-          <>
-            A file named <strong>{trimmed}</strong> already exists in this folder. Replace it?
-          </>
-        ),
+        message:
+          parts.length === 1 ? (
+            <>
+              A file named <strong>{file}</strong> already exists in this folder. Replace it?
+            </>
+          ) : (
+            <>
+              A file already exists at <strong className="wrap-anywhere">{typed}</strong>. Replace it?
+            </>
+          ),
         confirmLabel: "Replace",
         destructive: true,
       });
       if (!ok) return;
     }
-    onPick([{ root, path: dir ? `${dir}/${trimmed}` : trimmed }]);
+    onPick([{ root, path: folder ? `${folder}/${file}` : file }]);
   }
 
   return (
@@ -393,7 +451,7 @@ export function FilePicker({
                   onClick={(ev) => {
                     if (e.type === "directory") go({ dir: e.path });
                     else if (mode === "open") pressFile(file, ev);
-                    else if (mode === "save") setName(e.name);
+                    else if (mode === "save") changeName(e.name);
                   }}
                   {...(e.type === "file" && fileRow(file))}
                 >
@@ -455,7 +513,7 @@ export function FilePicker({
               value={name}
               placeholder="File name"
               aria-label="File name"
-              onChange={(ev) => setName(ev.target.value)}
+              onChange={(ev) => changeName(ev.target.value)}
             />
             <Button
               size="sm"

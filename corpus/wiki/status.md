@@ -80,7 +80,7 @@ image; 47 (`6113d57`, 1.176.0, ready for deploy) Linux apps follow the
 desktop's mode and accent through the Settings portal on the session bus. The
 wave's verify gate found the kit map missing `useSystemSound` (`8b371ae`,
 1.174.0). Decisions in
-[decisions-linux-apps-input-files-look.md](decisions-linux-apps-input-files-look.md). Since 1.823.0 (brief 226, 2026-12-26, ready for deploy) Firefox and GTK 4 apps use the desktop's own file dialog; the table is there.
+[decisions-linux-apps-input-files-look.md](decisions-linux-apps-input-files-look.md). Since 1.823.0 (brief 226, 2026-12-26, ready for deploy) Firefox and GTK 4 apps use the desktop's own file dialog; the table is there. Since 1.826.0 (brief 288, 2026-12-26, ready for deploy) its Save asks before it replaces a file in another folder too.
 
 48 (2026-11-06, `7378699`, 1.185.0, ready for deploy): X11 apps share the clipboard (CLIPBOARD text both ways) and
 show their own cursors (a PNG and hotspot, protocol 9). A paste over 64 KiB into xterm stalled until brief 83

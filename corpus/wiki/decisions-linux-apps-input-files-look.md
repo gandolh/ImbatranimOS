@@ -1,5 +1,5 @@
 ---
-summary: Linux apps calls made while building briefs 45-49 (2026-11-06) - cursor images and the X11 clipboard bridge (48), a notification click via a source and an activation registry (49), the host speaks text-input-v3 itself and the phone's hidden input focuses on tap, launchers carry file types and launch takes a home-jailed file, shared-mime-info joins the image, the backend serves the Settings portal as a second bus service and the FileChooser portal beside it, with the table of who uses our file dialog (2026-12-26, brief 226), and the fonts file answers the names apps ask for (2026-12-24, brief 242). The icon calls are in decisions-linux-apps-icons.md.
+summary: Linux apps calls made while building briefs 45-49 (2026-11-06) - cursor images and the X11 clipboard bridge (48), a notification click via a source and an activation registry (49), the host speaks text-input-v3 itself and the phone's hidden input focuses on tap, launchers carry file types and launch takes a home-jailed file, shared-mime-info joins the image, the backend serves the Settings portal as a second bus service and the FileChooser portal beside it, with the table of who uses our file dialog (2026-12-26, brief 226), a save asks before it replaces any file its name points at (brief 288), and the fonts file answers the names apps ask for (2026-12-24, brief 242). The icon calls are in decisions-linux-apps-icons.md.
 updated: 2026-12-26
 ---
 
@@ -87,6 +87,13 @@ the connection of the Settings portal; the tab shows `FilePicker`, and the app g
   say which of its windows asks.
 - **Several files**: the picker takes Files' selection rules, which moved to the kit (`packages/ui`, `selectionModel`).
   On a touch screen a tap opens and a held finger chooses, as in Files.
+- **A save asks for every file its name points at** (brief 288, _2026-12-26_), because an app takes the dialog's answer as
+  the person's yes. At Save the picker reads the folder the typed name points into, once, by the call that lists a folder.
+  A 404 means no file is there; any other failure saves nothing and shows "Could not read that folder." In another folder
+  than the one shown the question names the path as typed. A typed folder opens, and the name is emptied. A later Save,
+  name or place takes back a save that still waits for its look, so a second press never answers another app's request.
+- **`..` in a typed name goes to the server as it is**, in the look and in the save. The server follows it inside the home
+  and refuses it only where it leads out, so the picker asks for `../draft.txt` too.
 **Why**: a file window streamed as pictures is small on a phone and unlike Files, and the desktop had the dialog already.
 
 ## Cursor images: a PNG and a hotspot on the existing message

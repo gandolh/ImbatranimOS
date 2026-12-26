@@ -8350,7 +8350,12 @@ switch for ours changes an app's font and title bar, and brought Mousepad no oth
 
 Two briefs are filed. [Brief 287](briefs/todo/287-a-trial-of-chromiums-sandbox-in-the-container.md) measures the three
 known ways for Chromium and VSCodium to start in the container, in throwaway containers, and ships nothing: it ends with
-the owner's choice. [Brief 288](briefs/todo/288-saving-over-a-file-in-another-folder-asks-first.md) comes from a note of
+the owner's choice. [Brief 288](briefs/done/288-saving-over-a-file-in-another-folder-asks-first.md) comes from a note of
 brief 226's builder: the Save dialog asks before it replaces a file only in the folder it shows, and Linux apps save
 through it now.
 
+## [2026-12-26] done | A save over a file in another folder asks first
+
+The desktop's Save dialog asks before it replaces any file the typed name points at (1.826.0), not only one in the folder shown. It reads that
+folder once, at Save. A folder that can't be read saves nothing, and a typed folder opens. The rules are on
+[the decisions page](wiki/decisions-linux-apps-input-files-look.md#linux-apps-ask-for-files-in-the-desktops-own-dialog). Ready for deploy.

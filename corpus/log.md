@@ -7878,7 +7878,7 @@ code before it became a brief. Nothing was built.
 - [Brief 272](briefs/done/272-a-failed-unpacking-says-why-and-not-its-command.md), A failed unpacking says why, not
   which command ran: a full disk and a damaged tar are named in words when an archive is unpacked or a backup
   restored, never with the raw command.
-- [Brief 273](briefs/todo/273-a-backup-with-long-file-names-can-be-read.md), A backup with long file names can be
+- [Brief 273](briefs/done/273-a-backup-with-long-file-names-can-be-read.md), A backup with long file names can be
   read: a backup of up to 200,000 files is read also when their names are long.
 - [Brief 274](briefs/todo/274-a-home-with-a-read-only-folder-restores.md), A home with a read-only folder restores
   from its own backup: a backup of a home with read-only folders inside its folders restores, and they are read-only
@@ -8224,3 +8224,9 @@ approved pictures are in `design/271-an-open-gtk-4-app-follows-a-new-icon-set/`.
 A full disk, the time limit and a damaged file each have their own sentence in Files, and a full disk has one in a restore
 (1.803.0). `tar` is another program, so the reason is read from the error lines it wrote, and those go to the server's log.
 What still shows a raw error is in [a todo](todos/raw-errors-an-unpacking-can-still-show.md). Ready for deploy.
+
+## [2026-12-26] done | A backup with long file names can be read
+
+`readTarListing` takes the list of an archive line by line (1.804.0), so the number of entries ends it, as the docs say, and not
+a buffer of 32 MB. One list may have 128 MB; a made-up backup near that takes the server to 1.3 GB for some seconds. Ready for
+deploy.

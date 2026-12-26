@@ -46,6 +46,7 @@ const execFileAsync = promisify(execFile);
 
 const TAR_TIMEOUT_MS = Number(process.env.ARCHIVE_TAR_TIMEOUT_MS) || 60_000;
 const TAR_MAX_BUFFER = Number(process.env.ARCHIVE_TAR_MAX_BUFFER) || 32 * 1024 * 1024;
+const TAR_LISTING_MAX_BYTES = Number(process.env.ARCHIVE_TAR_MAX_BUFFER) || 128 * 1024 * 1024;
 
 const ZIP_SMALL_FILE_BYTES = 2 * 1024 * 1024;
 const ZIP_EXTRACT_AT_ONCE = 4;
@@ -810,7 +811,7 @@ export class ArchiveService {
     const flag = this.tarFlag(flavour);
     const { lines, entries } = await readTarListing(archiveAbs, flag, {
       timeout,
-      maxBuffer: TAR_MAX_BUFFER,
+      maxBytes: TAR_LISTING_MAX_BYTES,
       maxEntries,
     });
     const members = lines.filter((l) => l.length > 0);

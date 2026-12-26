@@ -1,9 +1,7 @@
 import { BadRequestException, PayloadTooLargeException } from "@nestjs/common";
 import { execFile } from "child_process";
-import { promisify } from "util";
+import { StringDecoder } from "string_decoder";
 import { childEnv } from "../../child-env";
-
-const execFileAsync = promisify(execFile);
 
 export interface TarEntry {
   /** As `tar` prints it. GNU's escapes a line break in it, busybox's doesn't. */
@@ -30,6 +28,54 @@ const LONGEST_BEFORE_THE_NAME = 80;
 const LONGEST_LINE = 40_000;
 
 /**
+ * The lines that `tar` writes, taken one by one: a list of 200,000 names is longer than one would keep whole. Only `\n`
+ * ends a line, because a name may have an `\r` in it. `tar` is stopped as soon as there is more than the limits allow.
+ */
+function linesOfTar(
+  args: string[],
+  { timeout, maxBytes, maxLines }: { timeout: number; maxBytes: number; maxLines: number },
+  tooManyLines: () => Error,
+): Promise<string[]> {
+  return new Promise((resolve, reject) => {
+    const lines: string[] = [];
+    // A letter of several bytes may come in two pieces.
+    const letters = new StringDecoder("utf8");
+    let begun = "";
+    let bytes = 0;
+    let refusal: Error | undefined;
+    const tar = execFile(
+      "tar",
+      args,
+      { timeout, env: childEnv(), encoding: "buffer" },
+      (err: Error | null, _, stderr) => {
+        if (refusal) reject(refusal);
+        else if (err) reject(Object.assign(err, { stderr: stderr.toString() }));
+        else resolve(lines);
+      },
+    );
+    const stop = (why: Error): void => {
+      refusal = why;
+      tar.kill();
+    };
+    const take = (piece: Buffer): void => {
+      bytes += piece.length;
+      const ended = (begun + letters.write(piece)).split("\n");
+      begun = ended.pop() ?? "";
+      for (const line of ended) lines.push(line);
+      if (lines.length > maxLines) stop(tooManyLines());
+      else if (begun.length > LONGEST_LINE || ended.some((line) => line.length > LONGEST_LINE)) {
+        stop(new BadRequestException("Refusing an archive with a name that is too long for any file"));
+      } else if (bytes > maxBytes) {
+        // As `execFile` says it, so that whoever asked takes it for a failure of `tar`.
+        stop(Object.assign(new Error(`tar listed more than ${maxBytes} bytes`), { cmd: "tar" }));
+      }
+    };
+    // `execFile` has a listener of its own, which would keep the whole list.
+    tar.stdout?.removeAllListeners("data").on("data", take);
+  });
+}
+
+/**
  * What an archive holds, from two listings by the program that unpacks it. The short one
  * has the names and nothing else, so it says where in a line of the long one the name is:
  * a name, an owner and a link's target may each look like the rest of a line.
@@ -37,23 +83,12 @@ const LONGEST_LINE = 40_000;
 export async function readTarListing(
   archiveAbs: string,
   compression: string,
-  limits: { timeout: number; maxBuffer: number; maxEntries: number },
+  { maxEntries, ...limits }: { timeout: number; maxBytes: number; maxEntries: number },
 ): Promise<{ lines: string[]; entries: TarEntry[] }> {
-  const { maxEntries, ...options } = limits;
-  const list = async (flags: string): Promise<string[]> => {
-    const { stdout } = await execFileAsync("tar", [`-${flags}${compression}f`, archiveAbs], {
-      ...options,
-      env: childEnv(),
-    });
-    const lines = stdout.split("\n").slice(0, -1);
-    if (lines.some((line) => line.length > LONGEST_LINE)) {
-      throw new BadRequestException("Refusing an archive with a name that is too long for any file");
-    }
-    return lines;
-  };
-  const lines = await list("t");
-  if (lines.length > maxEntries) throw tooMany(maxEntries);
-  return { lines, entries: readEntries(lines, await list("tv")) };
+  const list = (flags: string, maxLines: number, tooManyLines: () => Error) =>
+    linesOfTar([`-${flags}${compression}f`, archiveAbs], { ...limits, maxLines }, tooManyLines);
+  const lines = await list("t", maxEntries, () => tooMany(maxEntries));
+  return { lines, entries: readEntries(lines, await list("tv", lines.length, unreadable)) };
 }
 
 function readEntries(names: string[], details: string[]): TarEntry[] {

@@ -8,7 +8,7 @@ tags: [backup, backend]
 # Four loose ends of a restore
 
 Promoted on 2026-12-24 to [brief 272](../briefs/done/272-a-failed-unpacking-says-why-and-not-its-command.md), [brief
-273](../briefs/todo/273-a-backup-with-long-file-names-can-be-read.md), [brief
+273](../briefs/done/273-a-backup-with-long-file-names-can-be-read.md), [brief
 276](../briefs/todo/276-a-restore-goes-on-when-its-request-is-cut.md) and [brief
 277](../briefs/todo/277-a-failed-restore-keeps-the-uploaded-backup.md) (approved, free to build).
 

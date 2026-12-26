@@ -48,7 +48,7 @@ import {
 const execFileAsync = promisify(execFile);
 
 const TAR_TIMEOUT_MS = Number(process.env.BACKUP_TAR_TIMEOUT_MS) || 120_000;
-const TAR_MAX_BUFFER = Number(process.env.BACKUP_TAR_MAX_BUFFER) || 32 * 1024 * 1024;
+const TAR_LISTING_MAX_BYTES = Number(process.env.BACKUP_TAR_MAX_BUFFER) || 128 * 1024 * 1024;
 const MAX_MEMBERS = Number(process.env.BACKUP_MAX_MEMBERS) || 200_000;
 const RESTORE_TAR_TIMEOUT_MS = 10 * 60 * 1000;
 const UPLOAD_TTL_MS = 30 * 60 * 1000;
@@ -843,7 +843,7 @@ export class BackupService implements OnApplicationBootstrap {
     try {
       ({ entries: members } = await readTarListing(tarballPath, "z", {
         timeout: TAR_TIMEOUT_MS,
-        maxBuffer: TAR_MAX_BUFFER,
+        maxBytes: TAR_LISTING_MAX_BYTES,
         maxEntries: MAX_MEMBERS,
       }));
     } catch (err) {

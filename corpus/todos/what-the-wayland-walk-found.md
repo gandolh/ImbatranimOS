@@ -8,8 +8,9 @@ tags: [linux-apps, wayland, chromium, sdl, sound]
 # What the Wayland walk found
 
 Left by the walk of [brief 205](../briefs/blocked/205-linux-apps-start-on-wayland.md), which installed Chromium,
-VSCodium and two SDL games in the dev container and tried them before and after. The brief has the tables. None of
-these is planned.
+VSCodium and two SDL games in the dev container and tried them before and after. The brief has the tables. The first
+point has [brief 287](../briefs/todo/287-a-trial-of-chromiums-sandbox-in-the-container.md), a trial that ships nothing.
+None of the others is planned.
 
 - **Chromium doesn't start.** Its sandbox needs user namespaces or a setuid helper, and the container gives neither.
   It starts with `--no-sandbox`, which takes away what keeps a web page from the person's files. VSCodium was only

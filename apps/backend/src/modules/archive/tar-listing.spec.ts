@@ -129,7 +129,7 @@ describe.each(PROGRAMS)("the list of what an archive holds, with %s", (program) 
   });
 
   it("stops tar at the time limit", async () => {
-    await tarIs("sleep 1000; echo late");
+    await tarIs("sleep 20; echo late");
 
     await expect(readTarListing(archive, "z", { ...LIMITS, timeout: 100 })).rejects.toMatchObject({ killed: true });
 

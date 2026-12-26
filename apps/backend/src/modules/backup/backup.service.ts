@@ -25,7 +25,14 @@ import { homeRoot, KIND_DIRS, VENDOR_DIR } from "../app-data/app-data.paths";
 import { DataMovesService } from "../app-data/data-moves.service";
 import { FilesService } from "../files/files.service";
 import { TRASH_DIR, TrashService } from "../files/trash.service";
-import { ArchiveService, forTheLog, isDiskFull } from "../archive/archive.service";
+import {
+  ArchiveService,
+  forTheLog,
+  giveMode,
+  isDiskFull,
+  openFolder,
+  removeUnpacked,
+} from "../archive/archive.service";
 import { entryPath, readTarListing, refuseUnsafeEntries, type TarEntry } from "../archive/tar-listing";
 import { LogService } from "../logs/log.service";
 import { LocalIdentityService } from "../local-identity/local-identity.service";
@@ -545,6 +552,7 @@ export class BackupService implements OnApplicationBootstrap {
         maxEntries: MAX_MEMBERS,
         timeoutMs: RESTORE_TAR_TIMEOUT_MS,
         keepLinks: true,
+        openFolders: true,
       });
       stagingAbs = staged.stagingAbs;
 
@@ -586,6 +594,10 @@ export class BackupService implements OnApplicationBootstrap {
       }
 
       oldTreeNeeded = !(await this.putBackNewer(home, rollbackAbs));
+      // Newer files went into these folders too. The deepest goes first, because a closed folder may keep its owner out.
+      for (const [path, mode] of [...staged.folderModes].sort(([a], [b]) => b.length - a.length)) {
+        await this.closeFolder(join(home, path), mode);
+      }
 
       this.logs.record("warn", "backup.restored", "The home directory was restored from a backup", {
         from: upload.manifest.createdAt,
@@ -659,10 +671,19 @@ export class BackupService implements OnApplicationBootstrap {
     this.logs.record("warn", "backup.old-files-kept", message, { folder });
   }
 
+  /** Give a folder its mode, once everything lies in it. Failing to is logged: the files are where they belong. */
+  private async closeFolder(abs: string, mode: number): Promise<void> {
+    try {
+      await giveMode(abs, mode);
+    } catch (err) {
+      this.logger.warn(`Could not give ${abs} its mode: ${String(err)}`);
+    }
+  }
+
   /** Delete a folder a restore made. Failing to is logged, never the restore's answer. */
   private async discard(abs: string): Promise<void> {
     try {
-      await fs.rm(abs, { recursive: true, force: true });
+      await removeUnpacked(abs);
     } catch (err) {
       this.logger.warn(`Could not delete ${basename(abs)}: ${String(err)}`);
     }
@@ -732,7 +753,12 @@ export class BackupService implements OnApplicationBootstrap {
         if (replaced.has(rel)) continue;
         const restoredIsFolder = restored.get(old.name);
         if (restoredIsFolder === undefined) {
-          await attempt(rel, () => fs.rename(join(rollbackAbs, rel), join(home, rel)));
+          await attempt(rel, () =>
+            this.takeOut(join(rollbackAbs, rel), async (abs) => {
+              await fs.rename(abs, join(home, rel));
+              return join(home, rel);
+            }),
+          );
         } else if (restoredIsFolder !== old.isDirectory()) {
           displaced.push(rel);
         } else if (restoredIsFolder) {
@@ -742,11 +768,37 @@ export class BackupService implements OnApplicationBootstrap {
     };
     await attempt("", () => walk(""));
     for (const rel of displaced) {
-      await attempt(rel, async () => {
-        await this.trash.moveIn(join(rollbackAbs, rel), rel);
-      });
+      await attempt(rel, () =>
+        this.takeOut(join(rollbackAbs, rel), async (abs) => {
+          const { id } = await this.trash.moveIn(abs, rel);
+          return join(home, TRASH_DIR, "files", id);
+        }),
+      );
     }
     return complete;
+  }
+
+  /**
+   * Take `abs` out of the old tree with `move`, which returns where it lies then. Linux lets nothing out of a folder that
+   * its owner can't write into, and moves no such folder into another one. Only when it refuses, both are opened, and
+   * they get their modes back after the move.
+   */
+  private async takeOut(abs: string, move: (abs: string) => Promise<string>): Promise<void> {
+    try {
+      await move(abs);
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code !== "EACCES") throw err;
+      const modeAround = await openFolder(dirname(abs));
+      let mode: number | null = null;
+      let place = abs;
+      try {
+        mode = await openFolder(abs);
+        place = await move(abs);
+      } finally {
+        if (mode !== null) await this.closeFolder(place, mode);
+        if (modeAround !== null) await this.closeFolder(dirname(abs), modeAround);
+      }
+    }
   }
 
   /**

@@ -82,21 +82,31 @@ const OWNER_ONLY = 0o700;
 
 const parentsFirst = (paths: Iterable<string>): string[] => [...paths].sort((a, b) => a.length - b.length);
 
-/** Open a folder to its owner. Anything else at `abs`, a link too, stays as it is. */
-async function openFolder(abs: string): Promise<void> {
-  if ((await fs.lstat(abs)).isDirectory()) await fs.chmod(abs, OWNER_ONLY);
+/** Open a folder to its owner, and return the mode it had. Anything else at `abs`, a link too, stays as it is: null. */
+export async function openFolder(abs: string): Promise<number | null> {
+  const stat = await fs.lstat(abs);
+  if (!stat.isDirectory()) return null;
+  await fs.chmod(abs, OWNER_ONLY);
+  return stat.mode & 0o7777;
 }
 
-/** Open every folder of a tree to its owner. No link is followed. */
+/** Open every folder of a tree to its owner. No link is followed, and what is gone by now is passed over. */
 async function openTree(abs: string): Promise<void> {
-  await openFolder(abs);
-  for (const d of await fs.readdir(abs, { withFileTypes: true })) {
-    if (d.isDirectory()) await openTree(join(abs, d.name));
+  try {
+    await openFolder(abs);
+    for (const d of await fs.readdir(abs, { withFileTypes: true })) {
+      if (d.isDirectory()) await openTree(join(abs, d.name));
+    }
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code !== "ENOENT") throw err;
   }
 }
 
-/** Delete a tree that was unpacked from an archive. `fs.rm` stops at a folder its owner can't write into. */
-async function removeUnpacked(abs: string): Promise<void> {
+/**
+ * Delete a tree that this program made, or moved aside. `fs.rm` stops at a folder its owner can't write into, and says so
+ * while it still deletes other parts of the tree.
+ */
+export async function removeUnpacked(abs: string): Promise<void> {
   await fs.rm(abs, { recursive: true, force: true }).catch(async (err: NodeJS.ErrnoException) => {
     if (err.code !== "EACCES" && err.code !== "EPERM") throw err;
     await openTree(abs);
@@ -105,7 +115,7 @@ async function removeUnpacked(abs: string): Promise<void> {
 }
 
 /** Give the folder at `abs` its mode. If there is a link or nothing by now, someone changed it, and it stays that way. */
-async function giveMode(abs: string, mode: number): Promise<void> {
+export async function giveMode(abs: string, mode: number): Promise<void> {
   const flags = fsConstants.O_RDONLY | fsConstants.O_DIRECTORY | fsConstants.O_NOFOLLOW;
   const folder = await fs.open(abs, flags).catch((err: NodeJS.ErrnoException) => {
     if (err.code === "ENOENT" || err.code === "ENOTDIR" || err.code === "ELOOP") return null;

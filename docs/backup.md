@@ -27,6 +27,7 @@ What a restore does with your files:
 - **A file the backup contains** goes back to how it was, also when you changed it since.
 - **Everything else stays where it is:** files and folders you made since, the Trash, and on the same machine the Browser's encryption key and the builds of your marketplace apps.
 - **A folder whose place is a file in the backup** goes to the Trash.
+- **A read-only folder is read-only again** after the restore, with everything in it, also what you put into it since.
 - **Links come back as links,** also one to a system file or to a file that is gone. The restore never follows them. A file with two names, as a local `git clone` makes, keeps both.
 - **When something can't be put back,** the old files stay in a folder named `.imbatranim-rollback-…` in your home. The message after the restore names it, and so does the Logs app. Take out what you need, then delete the folder. The system never deletes it by itself.
 - **When a restore is cut short,** because the container stopped in the middle of it, the next start undoes it. The first desktop that opens after that says "A restore was interrupted. Your files are as they were before it.", also when the system started again in between, and so does the Logs app. Restore the backup again if you still want it. If something new lies in the place of an old folder by then, it goes into the `.imbatranim-rollback-…` folder under a name that begins with `newer-`, and the Logs app names the folder. What was changed inside a folder from the backup goes away with that folder.

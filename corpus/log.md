@@ -7880,7 +7880,7 @@ code before it became a brief. Nothing was built.
   restored, never with the raw command.
 - [Brief 273](briefs/done/273-a-backup-with-long-file-names-can-be-read.md), A backup with long file names can be
   read: a backup of up to 200,000 files is read also when their names are long.
-- [Brief 274](briefs/todo/274-a-home-with-a-read-only-folder-restores.md), A home with a read-only folder restores
+- [Brief 274](briefs/done/274-a-home-with-a-read-only-folder-restores.md), A home with a read-only folder restores
   from its own backup: a backup of a home with read-only folders inside its folders restores, and they are read-only
   again.
 - [Brief 275](briefs/todo/275-a-read-only-folder-at-the-top-of-the-home-restores.md), A read-only folder at the top of
@@ -8230,3 +8230,9 @@ What still shows a raw error is in [a todo](todos/raw-errors-an-unpacking-can-st
 `readTarListing` takes the list of an archive line by line (1.804.0), so the number of entries ends it, as the docs say, and not
 a buffer of 32 MB. One list may have 128 MB; a made-up backup near that takes the server to 1.3 GB for some seconds. Ready for
 deploy.
+
+## [2026-12-26] done | A home with a read-only folder restores from its own backup
+
+The restore opens such folders while it works and gives each its mode at the end, also what was put into them since (1.805.0). The
+delete of a working folder no longer stops at a part that is already gone, which Extract had too. The Trash can't delete a
+read-only folder: [a todo](todos/the-trash-keeps-a-read-only-folder-for-good.md). Ready for deploy.

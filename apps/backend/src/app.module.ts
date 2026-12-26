@@ -23,6 +23,7 @@ import { BrowserModule } from "./modules/browser/browser.module";
 import { MarketplaceModule } from "./modules/marketplace/marketplace.module";
 import { WaylandModule } from "./modules/wayland/wayland.module";
 import { LinuxAppsModule } from "./modules/linux-apps/linux-apps.module";
+import { ThumbnailsModule } from "./modules/thumbnails/thumbnails.module";
 import { UpgradeRoutesModule } from "./upgrade-routes";
 import { staticHeadersFor } from "./static-assets";
 
@@ -55,6 +56,7 @@ const staticModules: DynamicModule[] = process.env.STATIC_ROOT
     GitModule,
     HttpProxyModule,
     ArchiveModule,
+    ThumbnailsModule,
     ClockModule,
     CalendarModule,
     ScheduleModule,

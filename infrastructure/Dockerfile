@@ -115,7 +115,7 @@ RUN cd node_modules \
  && mkdir -p /app/apps/backend/node_modules
 
 FROM node:26.15.0-alpine3.24 AS runtime-base
-RUN apk add --no-cache git libxkbcommon libvpx tini dbus shared-mime-info bash \
+RUN apk add --no-cache git libxkbcommon libvpx tini dbus shared-mime-info bash vips-tools \
     && rm -f /usr/libexec/dbus-daemon-launch-helper
 RUN deluser node 2>/dev/null || true; delgroup node 2>/dev/null || true; \
     addgroup -g 1000 imbatranim && adduser -D -s /bin/bash -u 1000 -G imbatranim imbatranim

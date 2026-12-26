@@ -59,6 +59,36 @@ function jpegWithDate(date: string): ArrayBuffer {
   return Uint8Array.from(bytes).buffer;
 }
 
+/** A photo as a camera writes it, turned a quarter, with a 320 by 240 preview inside. */
+function jpegWithPreview(): ArrayBuffer {
+  const u16 = (n: number) => [n & 0xff, n >> 8];
+  const entry = (tag: number, type: number, value: number) => [
+    ...u16(tag),
+    ...u16(type),
+    ...u16(1),
+    0,
+    0,
+    ...u16(value),
+    0,
+    0,
+  ];
+  const frame = [0xff, 0xc0, 0, 11, 8, 0, 240, 1, 64, 1, 1, 0x11, 0];
+  const preview = [0xff, 0xd8, 0xff, 0xdb, 0, 4, 0, 0, ...frame, 0xff, 0xda, 0, 2, 0xff, 0xd9];
+  // Three directories one after the other: the photo's, its size's and the preview's.
+  const size = 8 + 2 + 2 * 12 + 4;
+  const second = size + 2 + 2 * 12 + 4;
+  const at = second + 2 + 3 * 12 + 4;
+  const tiff = [
+    ...[0x49, 0x49, 42, 0, 8, 0, 0, 0],
+    ...[2, 0, ...entry(0x0112, 3, 6), ...entry(0x8769, 4, size), second, 0, 0, 0],
+    ...[2, 0, ...entry(0xa002, 4, 4000), ...entry(0xa003, 4, 3000), 0, 0, 0, 0],
+    ...[3, 0, ...entry(0x0103, 3, 6), ...entry(0x0201, 4, at), ...entry(0x0202, 4, preview.length), 0, 0, 0, 0],
+    ...preview,
+  ];
+  const payload = [0x45, 0x78, 0x69, 0x66, 0, 0, ...tiff];
+  return Uint8Array.from([0xff, 0xd8, 0xff, 0xe1, 0, payload.length + 2, ...payload, 0xff, 0xda, 0, 2]).buffer;
+}
+
 const file = (name: string, modifiedAt: string): FsEntry => ({
   name,
   path: `pics/${name}`,
@@ -88,6 +118,8 @@ type Opts = {
   listFails?: number;
   opens?: boolean;
   state?: string;
+  /** The photos with a preview inside; the download addresses are the machine's own then. */
+  previews?: string[];
 };
 
 function setup(opts: Opts = {}) {
@@ -108,6 +140,7 @@ function setup(opts: Opts = {}) {
     maxInFlight = Math.max(maxInFlight, inFlight);
     await new Promise<void>((resolve) => (opts.hold ? held.push(resolve) : setTimeout(resolve, 0)));
     inFlight -= 1;
+    if (opts.previews?.includes(path)) return { data: jpegWithPreview(), status: 206, headers: {} };
     const date = (opts.exif ?? EXIF)[path];
     return { data: date ? jpegWithDate(date) : new ArrayBuffer(0), status: 206, headers: {} };
   });
@@ -123,7 +156,8 @@ function setup(opts: Opts = {}) {
       read: vi.fn(),
       readWithVersion: vi.fn(),
       upload: vi.fn(),
-      downloadUrl: (_root: string, path: string) => `/dl/${path}`,
+      downloadUrl: (_root: string, path: string) =>
+        opts.previews ? `/api/files/download?path=${path}` : `/dl/${path}`,
       pickOpen: vi.fn(),
       pickSave: vi.fn(),
       pickDirectory: vi.fn(),
@@ -254,6 +288,39 @@ describe("the grid", () => {
     expect(img.getAttribute("loading")).toBe("lazy");
     expect(img.getAttribute("decoding")).toBe("async");
     expect(img.getAttribute("src")).toBe("/dl/pics/d.jpg");
+  });
+
+  it("asks the machine for a small version of a big picture that has none inside, and only for that", async () => {
+    vi.stubGlobal("URL", { createObjectURL: () => "blob:inside", revokeObjectURL: () => undefined });
+    const sized = (name: string, size: number) => ({ ...file(name, "2025-06-10T12:00:00"), size });
+    const big = 2_000_000;
+    await render({
+      open: "pics/shot.png",
+      previews: ["pics/camera.jpg"],
+      entries: [
+        sized("shot.png", big),
+        sized("chat.jpg", 65_536),
+        sized("small.png", 65_535),
+        sized("moving.GIF", big),
+        sized("drawing.svg", big),
+        sized("camera.jpg", big),
+      ],
+    });
+    await showGrid();
+    const src = (name: string) => tile(name).querySelector("img")?.getAttribute("src");
+    expect(src("shot.png")).toBe("/api/thumbnails?path=pics/shot.png");
+    expect(src("chat.jpg")).toBe("/api/thumbnails?path=pics/chat.jpg");
+    expect(src("small.png")).toBe("/api/files/download?path=pics/small.png");
+    expect(src("moving.GIF")).toBe("/api/files/download?path=pics/moving.GIF");
+    expect(src("drawing.svg")).toBe("/api/files/download?path=pics/drawing.svg");
+    expect(src("camera.jpg")).toBe("blob:inside");
+    expect(tile("camera.jpg").querySelector("img")!.style.transform).toBe("rotate(90deg)");
+
+    // One that can't be made is the file itself, and the others stay.
+    act(() => void tile("shot.png").querySelector("img")!.dispatchEvent(new Event("error")));
+    expect(src("shot.png")).toBe("/api/files/download?path=pics/shot.png");
+    expect(src("chat.jpg")).toBe("/api/thumbnails?path=pics/chat.jpg");
+    vi.unstubAllGlobals();
   });
 
   it("shows the progress line while dates are read, then regroups once", async () => {

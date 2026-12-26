@@ -41,6 +41,7 @@ import { isImagePath, parentDir, clamp } from "./lib/imagePath";
 import { canPan, clampPan, NO_PAN, renderedSize, type Offset } from "./lib/pan";
 import { isJpeg, useFolderDates } from "./lib/useFolderDates";
 import { orientationTransform } from "./lib/exifThumbnail";
+import { thumbnailUrl } from "./lib/thumbnailUrl";
 import { canSaveInPlace, copyName, encodeMime, noSaveReason, rotatedCanvasSize } from "./lib/encode";
 
 const MIN_ZOOM = 0.1;
@@ -107,12 +108,15 @@ export function ImageViewer({ windowId: _windowId }: { windowId: string }) {
   const currentRoot = source?.root ?? null;
   const dates = useFolderDates(system, currentRoot, siblings, datesWanted);
   const dateList = useMemo(() => dates.groups.flatMap((g) => g.items.map((i) => i.entry)), [dates.groups]);
-  const tileSource = (path: string): TileSource | null => {
+  const tileSource = (entry: FsEntry): TileSource | null => {
     if (!currentRoot) return null;
+    const { path } = entry;
     const preview = dates.previews.get(path);
     if (preview) return { src: preview.url, transform: orientationTransform(preview.orientation) };
     if (preview === undefined && dates.reading && isJpeg(path)) return null;
-    return { src: system.fs.downloadUrl(currentRoot, path) };
+    const file = system.fs.downloadUrl(currentRoot, path);
+    const small = thumbnailUrl(file, entry);
+    return small ? { src: small, fallback: file } : { src: file };
   };
   const stepList = useMemo(
     () => (siblings && siblings.length > 0 ? (dateOrder ?? siblings) : []),

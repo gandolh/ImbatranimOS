@@ -35,6 +35,10 @@ flowchart LR
 6. The window keeps a token that names its shell, and keeps it across a reload. If the socket closes without the window closing (a reload, a dropped connection, a phone tab put away), the server keeps the shell running for 30 seconds, and the window that comes back within that time gets the same shell, its recent output and its running command. Closing the window tells the server first, and the shell ends at once. A duplicated tab gets a shell of its own.
 7. Files and System Monitor work the same way over REST (`/api/files`, `/api/system`), and every API route needs the session except `GET /api/identity`, setup, sign-in, sign-out and the health check.
 
+### Small pictures for a folder of large ones
+
+Image Viewer's date grid shows the preview a camera stores inside its photo. For a picture without one, such as a screenshot, it asks `GET /api/thumbnails`, which answers a WebP of at most 256 px, turned upright. The path is checked as Files checks it. The server doesn't decode pictures itself: it starts `vipsthumbnail` once per picture, at most two at a time, and ends one that takes 10 seconds or wants more than 256 MiB. The result stays in `~/.cache/imbatranim/thumbnails/` under a hash of the file's path, size and modified time, at most 200 MiB, and what was used longest ago goes first. When no small picture can be made the answer is 404, and the grid shows the file itself. SVG, GIF and files under 64 KiB are shown as they are from the start.
+
 ### Linux apps started from the Terminal
 
 A Linux app you start in the Terminal shows its windows in the tab whose

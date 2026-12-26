@@ -7273,7 +7273,7 @@ Filed from [the Hyprland research](wiki/research-hyprland.md), at the owner's wo
 
 - [Brief 208](briefs/done/208-a-covered-linux-window-goes-quiet.md), A covered Linux window goes quiet: no pictures are
   sent for a window nobody can see, which on a phone is every window but the front one.
-- [Brief 209](briefs/todo/209-a-linux-app-that-hangs-can-be-closed.md), A Linux app that hangs can be closed: × on an app
+- [Brief 209](briefs/done/209-a-linux-app-that-hangs-can-be-closed.md), A Linux app that hangs can be closed: × on an app
   that doesn't answer for 5 s brings a question with Force quit.
 - [Brief 210](briefs/todo/210-a-dialog-stays-with-its-window.md), A dialog stays with its window: centred over it, never
   behind it, and with one taskbar button for both.
@@ -8359,3 +8359,9 @@ through it now.
 The desktop's Save dialog asks before it replaces any file the typed name points at (1.826.0), not only one in the folder shown. It reads that
 folder once, at Save. A folder that can't be read saves nothing, and a typed folder opens. The rules are on
 [the decisions page](wiki/decisions-linux-apps-input-files-look.md#linux-apps-ask-for-files-in-the-desktops-own-dialog). Ready for deploy.
+
+## [2026-12-27] done | A Linux app that hangs can be closed
+
+× on a Linux window also asks the app whether it answers (1.827.0). After 5 s without an answer the desktop offers Wait and Force quit, and
+a late answer closes the dialog. "Force quit…" is in every Linux window's taskbar menu too, which is the way out for an X11 app. The rules are on
+[the decisions page](wiki/decisions-linux-apps-built.md#a-linux-app-that-hangs-is-ended-only-by-the-owner). Ready for deploy.

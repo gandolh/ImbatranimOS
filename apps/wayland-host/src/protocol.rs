@@ -146,6 +146,8 @@ pub struct Geometry {
 #[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
 pub struct ToplevelInfo {
     pub toplevel: u32,
+    /// The app's process, 0 when the host doesn't know it.
+    pub pid: u32,
     pub title: String,
     pub app_id: String,
     pub width: u32,
@@ -247,6 +249,11 @@ pub enum Outbound {
     ToplevelDestroyed {
         session: String,
         toplevel: u32,
+    },
+    Responding {
+        session: String,
+        toplevel: u32,
+        responding: bool,
     },
     PopupCreated {
         session: String,
@@ -437,6 +444,7 @@ mod tests {
             session: "abcdefghijklmnop".into(),
             info: ToplevelInfo {
                 toplevel: 7,
+                pid: 4242,
                 title: "foot".into(),
                 app_id: "foot".into(),
                 width: 640,
@@ -465,6 +473,10 @@ mod tests {
             action: "attention".into(),
             edges: None,
         })
+    }
+
+    fn sample_responding() -> Vec<u8> {
+        encode_json(&Outbound::Responding { session: "abcdefghijklmnop".into(), toplevel: 7, responding: false })
     }
 
     fn sample_clipboard() -> Vec<u8> {
@@ -722,6 +734,7 @@ mod tests {
             ("text-input.bin", sample_text_input()),
             ("cursor-image.bin", sample_cursor_image()),
             ("request-attention.bin", sample_attention()),
+            ("responding.bin", sample_responding()),
         ];
         for (name, bytes) in cases {
             let path = fixtures_dir().join(name);

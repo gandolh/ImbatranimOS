@@ -21,6 +21,7 @@ export function TaskbarContextMenu({
   onToggleMaximize,
   onMinimize,
   onClose,
+  onForceQuit,
   onDismiss,
   appActions = [],
 }: {
@@ -35,6 +36,8 @@ export function TaskbarContextMenu({
   onToggleMaximize: () => void;
   onMinimize: () => void;
   onClose: () => void;
+  /** Only for a Linux app whose process is known: it asks before it ends the app. */
+  onForceQuit?: (() => void) | undefined;
   onDismiss: () => void;
 }) {
   const items: ContextMenuItem[] = [
@@ -80,6 +83,7 @@ export function TaskbarContextMenu({
     { label: isMaximized ? "Restore" : "Maximise", onSelect: onToggleMaximize },
     { label: "Minimise", onSelect: onMinimize },
     { label: "Close", onSelect: onClose, danger: true },
+    ...(onForceQuit ? [{ label: "Force quit…", onSelect: onForceQuit, danger: true }] : []),
   ];
 
   return <ContextMenu x={x} y={y} items={items} onClose={onDismiss} label={`Actions for ${windowTitle}`} />;

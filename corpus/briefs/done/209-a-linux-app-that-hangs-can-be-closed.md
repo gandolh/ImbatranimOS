@@ -65,3 +65,23 @@ All settled. None is open.
   X11 app by its taskbar menu. A live editor with unsaved text shows its own question and never ours.
 - With no window open the host uses no CPU: 0 ms over 20 s.
 - The host's `cargo test --locked` and `npm run check` exit 0. Deploy step: `server`, the owner's.
+
+## Outcome (2026-12-27)
+
+Built, 1.827.0. × on a Linux window asks the app whether it still answers, and after 5 s without an answer the desktop offers Wait and Force
+quit. Ready for deploy (`server`).
+
+- **How it works** is on [the decisions page](../../wiki/decisions-linux-apps-built.md#a-linux-app-that-hangs-is-ended-only-by-the-owner) and in
+  the host's `PROTOCOL.md`, under `responding`.
+- **After Wait the next × brings the dialog at once.** The host's question of the first press is still out, and smithay keeps one per app, so a
+  second five seconds would tell nothing new. In the walk it came after 156 ms.
+- **A second window of an app that hangs** is told of at once too. The tab still shows one question for an app.
+- **The words of the taskbar menu's question** are "Force quit Foot?" and "Unsaved work in it is lost.", with Cancel and Force quit. A process that
+  is gone already says nothing; any other refusal of the kill route shows as a notification.
+- **An X11 app's process** is what the app writes on its window (`_NET_WM_PID`). An app that leaves it out has no row.
+- **A new option of the host, `--answer-limit-ms`,** is for its own tests, which wait half a second. The five seconds are asserted as a constant.
+- **Walked in the dev container** at 1280x800 and 390x844, in light and dark. Two foot terminals were stopped with `kill -STOP`: the dialog came
+  5.06 s after ×, one went on with `kill -CONT` and its dialog closed by itself, the other was gone after Force quit. xterm (X11), stopped too, got
+  no dialog in 7 s and was ended from its taskbar menu. Mousepad with unsaved text showed its own "Save Changes", and 8 s later nothing of ours.
+- **At rest:** 0 ms of CPU in the host over 20 s with no window open, three times.
+- **Tests:** the host's eight end-to-end cases, eleven rules broken once in the host and eleven in the tab, each seen by a test.

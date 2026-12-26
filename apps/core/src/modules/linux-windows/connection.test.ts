@@ -55,6 +55,7 @@ class BrokenDecoder {
 const created = (toplevel: number) => ({
   type: "toplevel_created",
   toplevel,
+  pid: 700 + toplevel,
   title: "firefox",
   app_id: "firefox",
   width: 800,
@@ -207,6 +208,79 @@ describe("a Linux app that asks for attention", WITH_WAITS, () => {
 
     useWindowStore.getState().focusWindow(first!.id);
     expect(state()?.attention).toBe(false);
+  });
+});
+
+describe("a Linux app that doesn't answer", WITH_WAITS, () => {
+  const asks = () => useLinuxWindowsStore.getState().forceQuits.map((a) => [a.windowId, a.why]);
+
+  async function connected(): Promise<FakeSocket> {
+    connection = new LinuxWindowsConnection();
+    connection.start();
+    await vi.waitFor(() => expect(FakeSocket.all).toHaveLength(1), SOON);
+    const socket = FakeSocket.all[0]!;
+    socket.onopen?.();
+    socket.say({ type: "session", resumed: false });
+    return socket;
+  }
+  const said = (toplevel: number, responding: boolean) => ({ type: "responding", toplevel, responding });
+
+  it("brings a question about its window, which a late answer takes away", async () => {
+    const socket = await connected();
+    socket.say(created(5));
+    const id = linuxWindows()[0]!.id;
+    useWindowStore.getState().closeWindow(id);
+    expect(socket.sent.at(-1)).toEqual({ type: "close", toplevel: 5 });
+    expect(asks()).toEqual([]);
+
+    socket.say(said(5, false));
+    expect(asks()).toEqual([[id, "hangs"]]);
+    expect(linuxWindows()).toHaveLength(1);
+    socket.say(said(5, true));
+    expect(asks()).toEqual([]);
+  });
+
+  it("takes the question along when the window goes", async () => {
+    const socket = await connected();
+    socket.say(created(5));
+    socket.say(said(5, false));
+    socket.say({ type: "toplevel_destroyed", toplevel: 5 });
+    expect(asks()).toEqual([]);
+  });
+
+  it("asks once about an app with several windows, and once more after Wait", async () => {
+    const socket = await connected();
+    socket.say({ ...created(5), pid: 900 });
+    socket.say({ ...created(6), pid: 900 });
+    socket.say(created(7));
+    const [one, two, other] = linuxWindows().map((w) => w.id);
+    socket.say(said(6, false));
+    socket.say(said(5, false));
+    expect(asks()).toEqual([[two, "hangs"]]);
+    socket.say(said(7, false));
+    expect(asks()).toEqual([
+      [two, "hangs"],
+      [other, "hangs"],
+    ]);
+
+    useLinuxWindowsStore.getState().endForceQuit(900);
+    socket.say(said(5, false));
+    expect(asks()).toEqual([
+      [other, "hangs"],
+      [one, "hangs"],
+    ]);
+    socket.say(said(6, true));
+    expect(asks()).toEqual([[other, "hangs"]]);
+  });
+
+  it("leaves the question from the taskbar menu when the app answers", async () => {
+    const socket = await connected();
+    socket.say(created(5));
+    const id = linuxWindows()[0]!.id;
+    useLinuxWindowsStore.getState().askForceQuit(id, "asked");
+    socket.say(said(5, false));
+    socket.say(said(5, true));
+    expect(asks()).toEqual([[id, "asked"]]);
   });
 });
 

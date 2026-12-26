@@ -31,7 +31,7 @@ use pixels::Encoding;
 use protocol::{
     encode_audio, encode_frame, encode_json, valid_session_id, Decoder, Inbound, Outbound, PROTOCOL_VERSION,
 };
-use session::{ClientState, SessionState};
+use session::{ClientState, SessionState, ANSWER_LIMIT};
 use sound::Sound;
 use xwayland::XwaylandConfig;
 
@@ -125,6 +125,10 @@ struct Host {
     sound_clock: Option<RegistrationToken>,
     frame_clock: Option<RegistrationToken>,
     last_tick: Instant,
+    /// How long an app may take to answer after × (`ANSWER_LIMIT`).
+    answer_limit: Duration,
+    /// Runs out when the next app that was asked is late; none while no app is asked.
+    answer_clock: Option<(RegistrationToken, Instant)>,
 }
 
 fn log(msg: &str) {
@@ -162,7 +166,10 @@ impl Host {
             Inbound::Configure { session, toplevel, width, height, maximized } => {
                 self.with(&session, |s| s.configure(toplevel, width, height, maximized))
             }
-            Inbound::Close { session, toplevel } => self.with(&session, |s| s.close(toplevel)),
+            Inbound::Close { session, toplevel } => {
+                let limit = self.answer_limit;
+                self.with(&session, |s| s.close(toplevel, limit))
+            }
             Inbound::Position { session, toplevel, x, y } => self.with(&session, |s| s.position(toplevel, x, y)),
             Inbound::PressOutside { session } => self.with(&session, |s| s.press_outside()),
             Inbound::Resync { session, codecs } => self.with(&session, |s| {
@@ -460,7 +467,28 @@ impl Host {
         }
         self.ensure_sound_clock();
         self.ensure_frame_clock();
+        self.ensure_answer_clock();
         self.flush_control();
+    }
+
+    fn ensure_answer_clock(&mut self) {
+        let next = self.sessions.values().filter_map(|s| s.borrow().state.next_answer_due()).min();
+        if self.answer_clock.as_ref().map(|(_, at)| *at) == next {
+            return;
+        }
+        if let Some((token, _)) = self.answer_clock.take() {
+            self.handle.remove(token);
+        }
+        let Some(at) = next else { return };
+        let token = self.handle.insert_source(Timer::from_deadline(at), |_, _, host: &mut Host| {
+            host.answer_clock = None;
+            let now = Instant::now();
+            for session in host.sessions.values() {
+                session.borrow_mut().state.tell_late_answers(now);
+            }
+            TimeoutAction::Drop
+        });
+        self.answer_clock = token.ok().map(|token| (token, at));
     }
 
     fn ensure_frame_clock(&mut self) {
@@ -573,13 +601,14 @@ struct Args {
     control: String,
     encoding: Encoding,
     xwayland: Option<PathBuf>,
+    answer_limit: Duration,
 }
 
-fn parse_args() -> Result<Args, String> {
+fn parse_args(mut args: impl Iterator<Item = String>) -> Result<Args, String> {
     let mut control = None;
     let mut encoding = Encoding::Deflate;
     let mut xwayland = None;
-    let mut args = std::env::args().skip(1);
+    let mut answer_limit = ANSWER_LIMIT;
     while let Some(a) = args.next() {
         match a.as_str() {
             "--control" => control = args.next(),
@@ -588,16 +617,21 @@ fn parse_args() -> Result<Args, String> {
                 let v = args.next().unwrap_or_default();
                 encoding = Encoding::parse(&v).ok_or(format!("unknown encoding {v}"))?;
             }
+            // Only the end-to-end tests pass it: the backend never does.
+            "--answer-limit-ms" => {
+                let v = args.next().unwrap_or_default();
+                answer_limit = Duration::from_millis(v.parse().map_err(|_| format!("not a time: {v}"))?);
+            }
             other => return Err(format!("unknown argument {other}")),
         }
     }
-    Ok(Args { control: control.ok_or("--control <socket path> is required")?, encoding, xwayland })
+    Ok(Args { control: control.ok_or("--control <socket path> is required")?, encoding, xwayland, answer_limit })
 }
 
 fn main() {
     // Started by smithay as `Xwayland`: become the real one (xwayland.rs).
     xwayland::run_as_launcher_if_called();
-    let args = match parse_args() {
+    let args = match parse_args(std::env::args().skip(1)) {
         Ok(a) => a,
         Err(e) => {
             log(&e);
@@ -646,6 +680,8 @@ fn main() {
         sound_clock: None,
         frame_clock: None,
         last_tick: Instant::now(),
+        answer_limit: args.answer_limit,
+        answer_clock: None,
     };
     host.send(&Outbound::Hello { version: PROTOCOL_VERSION });
     host.flush_control();
@@ -664,5 +700,19 @@ fn main() {
     let ids: Vec<String> = host.sessions.keys().cloned().collect();
     for id in ids {
         host.close(&id);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::parse_args;
+    use std::time::Duration;
+
+    #[test]
+    fn an_app_has_five_seconds_to_answer_unless_a_test_says_otherwise() {
+        let limit = |args: &[&str]| parse_args(args.iter().map(|a| a.to_string())).map(|a| a.answer_limit);
+        assert_eq!(limit(&["--control", "/srv/x"]), Ok(Duration::from_secs(5)));
+        assert_eq!(limit(&["--control", "/srv/x", "--answer-limit-ms", "500"]), Ok(Duration::from_millis(500)));
+        assert!(limit(&["--control", "/srv/x", "--answer-limit-ms", "soon"]).is_err());
     }
 }

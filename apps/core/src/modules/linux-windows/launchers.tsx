@@ -67,6 +67,11 @@ export function linuxLauncherActions(appId: string): LinuxAction[] {
   return launcherActions.get(appId) ?? [];
 }
 
+/** What a Linux app is called: its launcher's name, or the id the app gives itself. */
+export function linuxAppName(appId: string): string {
+  return APP_REGISTRY.find((a) => a.id === appId)?.name ?? (appId.slice(LINUX_APP_PREFIX.length) || "This app");
+}
+
 function languages(): string {
   const list = typeof navigator === "undefined" ? [] : (navigator.languages ?? [navigator.language]);
   return list.filter(Boolean).join(",");
@@ -192,7 +197,7 @@ export type LinuxFile = { root: string; path: string };
  */
 export async function launchLinuxApp(appId: string, actionId?: string, file?: LinuxFile): Promise<void> {
   const id = appId.slice(LINUX_APP_PREFIX.length);
-  const name = APP_REGISTRY.find((a) => a.id === appId)?.name ?? id;
+  const name = linuxAppName(appId);
   const path =
     actionId === undefined
       ? `/linux-apps/launchers/${encodeURIComponent(id)}/launch`
@@ -203,11 +208,23 @@ export async function launchLinuxApp(appId: string, actionId?: string, file?: Li
       file ? { session: desktopSessionId(), path: file.path, root: file.root } : { session: desktopSessionId() },
     );
   } catch (err) {
-    const data = (err as { response?: { data?: { message?: unknown } } }).response?.data;
-    notify({
-      title: `${name} did not start`,
-      body: typeof data?.message === "string" ? data.message : "No reply from the server. Try again.",
-      level: "error",
-    });
+    notify({ title: `${name} did not start`, body: refusal(err), level: "error" });
+  }
+}
+
+type ServerError = { response?: { status?: number; data?: { message?: unknown } } };
+
+function refusal(err: unknown): string {
+  const message = (err as ServerError).response?.data?.message;
+  return typeof message === "string" ? message : "No reply from the server. Try again.";
+}
+
+/** End a Linux app that may not answer any more. Its windows close when the host says they are gone. */
+export async function forceQuitLinuxApp(pid: number, name: string): Promise<void> {
+  try {
+    await api.post(`/system/processes/${pid}/kill`, { signal: "SIGKILL" });
+  } catch (err) {
+    if ((err as ServerError).response?.status === 404) return;
+    notify({ title: `${name} did not quit`, body: refusal(err), level: "error" });
   }
 }

@@ -6,6 +6,8 @@ export type Geometry = { x: number; y: number; width: number; height: number };
 export type LinuxToplevel = {
   toplevel: number;
   windowId: string;
+  /** The app's process, 0 when the host doesn't know it. */
+  pid: number;
   title: string;
   appId: string;
   /** The app's image, in CSS pixels. */
@@ -66,6 +68,13 @@ export type LinuxTextInput = {
 /** A move or resize the app started from its own title bar or edge. */
 export type LinuxRequest = { windowId: string; action: string; edges?: string; seq: number };
 
+/**
+ * The question before a Linux app is ended, one for each app: it `hangs` (it
+ * didn't answer after its × was pressed), or the owner `asked` for it in the
+ * taskbar menu.
+ */
+export type ForceQuitAsk = { windowId: string; pid: number; why: "hangs" | "asked" };
+
 type LinuxWindowsState = {
   /** Keyed by the OS window's id. */
   byWindow: Record<string, LinuxToplevel>;
@@ -83,6 +92,8 @@ type LinuxWindowsState = {
    * drop, so until then such a window covers nothing.
    */
   dragged: readonly string[];
+  /** The questions waiting for an answer, the oldest first; the first one shows. */
+  forceQuits: readonly ForceQuitAsk[];
   add: (t: LinuxToplevel) => void;
   update: (windowId: string, patch: Partial<LinuxToplevel>) => void;
   remove: (windowId: string) => void;
@@ -93,6 +104,10 @@ type LinuxWindowsState = {
   removePopup: (popup: number) => void;
   setTextInput: (t: LinuxTextInput | null) => void;
   setDragged: (windowId: string, dragged: boolean) => void;
+  /** Asks about the window's app, unless a question about it waits already or its process isn't known. */
+  askForceQuit: (windowId: string, why: ForceQuitAsk["why"]) => void;
+  /** Takes the question about the app away; with `why`, only one that was asked for that reason. */
+  endForceQuit: (pid: number, why?: ForceQuitAsk["why"]) => void;
 };
 
 let requestSeq = 0;
@@ -104,6 +119,7 @@ export const useLinuxWindowsStore = create<LinuxWindowsState>()((set) => ({
   popups: {},
   textInput: null,
   dragged: [],
+  forceQuits: [],
   add: (t) => set((s) => ({ byWindow: { ...s.byWindow, [t.windowId]: t } })),
   update: (windowId, patch) =>
     set((s) => {
@@ -115,9 +131,9 @@ export const useLinuxWindowsStore = create<LinuxWindowsState>()((set) => ({
       if (!(windowId in s.byWindow)) return s;
       const next = { ...s.byWindow };
       delete next[windowId];
-      return { byWindow: next };
+      return { byWindow: next, forceQuits: s.forceQuits.filter((a) => a.windowId !== windowId) };
     }),
-  clear: () => set({ byWindow: {}, request: null, cursor: "default", popups: {}, textInput: null }),
+  clear: () => set({ byWindow: {}, request: null, cursor: "default", popups: {}, textInput: null, forceQuits: [] }),
   setCursor: (cursor) => set({ cursor }),
   setRequest: (r) => set({ request: { ...r, seq: ++requestSeq } }),
   setPopup: (p) => set((s) => ({ popups: { ...s.popups, [p.popup]: p } })),
@@ -134,6 +150,14 @@ export const useLinuxWindowsStore = create<LinuxWindowsState>()((set) => ({
       if (s.dragged.includes(windowId) === dragged) return s;
       return { dragged: dragged ? [...s.dragged, windowId] : s.dragged.filter((id) => id !== windowId) };
     }),
+  askForceQuit: (windowId, why) =>
+    set((s) => {
+      const pid = s.byWindow[windowId]?.pid ?? 0;
+      if (pid === 0 || s.forceQuits.some((a) => a.pid === pid)) return s;
+      return { forceQuits: [...s.forceQuits, { windowId, pid, why }] };
+    }),
+  endForceQuit: (pid, why) =>
+    set((s) => ({ forceQuits: s.forceQuits.filter((a) => a.pid !== pid || (why !== undefined && a.why !== why)) })),
 }));
 
 export function windowForToplevel(toplevel: number): LinuxToplevel | undefined {

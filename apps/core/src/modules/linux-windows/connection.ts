@@ -52,6 +52,7 @@ const LOOK_MS = 4000;
 type ToplevelMessage = {
   type: "toplevel_created" | "toplevel_updated";
   toplevel: number;
+  pid: number;
   title: string;
   app_id: string;
   width: number;
@@ -81,6 +82,7 @@ type ServerMessage =
   | PopupMessage
   | { type: "popup_destroyed"; popup: number }
   | { type: "toplevel_destroyed"; toplevel: number }
+  | { type: "responding"; toplevel: number; responding: boolean }
   | { type: "cursor"; name: string; image?: LinuxCursorImage }
   | { type: "request"; toplevel: number; action: string; edges?: string }
   | { type: "unavailable"; reason: string }
@@ -131,6 +133,7 @@ export function buildWaylandUrl(session: string, size: Viewport, codecs: readonl
 
 function shape(m: ToplevelMessage): Omit<LinuxToplevel, "windowId" | "toplevel"> {
   return {
+    pid: m.pid ?? 0,
     title: m.title || m.app_id || "Linux app",
     appId: m.app_id,
     width: m.width,
@@ -541,6 +544,7 @@ export class LinuxWindowsConnection {
     if (m.type === "toplevel_created") this.created(m);
     else if (m.type === "toplevel_updated") this.updated(m);
     else if (m.type === "toplevel_destroyed") this.destroyed(m.toplevel);
+    else if (m.type === "responding") this.responding(m.toplevel, m.responding);
     else if (m.type === "popup_created" || m.type === "popup_updated") this.popup(m);
     else if (m.type === "popup_destroyed") this.popupGone(m.popup);
     else if (m.type === "session") this.sessionStarted(m.resumed);
@@ -636,6 +640,15 @@ export class LinuxWindowsConnection {
     const windows = useWindowStore.getState();
     windows.unregisterCloseGuard(t.windowId);
     windows.closeWindow(t.windowId);
+  }
+
+  /** The app of a window whose × was pressed doesn't answer the host, or does after all (ForceQuitDialog.tsx asks). */
+  private responding(toplevel: number, responding: boolean): void {
+    const t = windowForToplevel(toplevel);
+    if (!t) return;
+    const { askForceQuit, endForceQuit } = useLinuxWindowsStore.getState();
+    if (responding) endForceQuit(t.pid, "hangs");
+    else askForceQuit(t.windowId, "hangs");
   }
 
   private popup(m: PopupMessage): void {

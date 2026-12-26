@@ -1,6 +1,6 @@
 ---
 summary: Linux apps calls made with the owner once the layer was built (grilled 2026-11-03) — a Terminal's background jobs live with the session (revising 2026-10-23's hang-up rule, since BusyBox sh passes no SIGHUP to jobs), installs, removals and launches only from the tab that holds the session, no window zoom while a Linux window is open (Chromium's renderer crashed beside one), and no CJK font in the image. Grilled again 2026-11-04: a tray volume over all sound (reversing the 2026-07-31 rejection), Linux apps on the VPS in a capped container, and the zoom beside Linux windows stays off for good. 2026-11-05: the session bus is Alpine's dbus, and the backend speaks D-Bus with a client of its own; Xwayland, for X11 apps, isn't in the image but comes with the first app that speaks X11. 2026-11-06: the Wayland host is each session's sound server, speaking PulseAudio's protocol itself, since PulseAudio or PipeWire would add about 250 MB to the image. Also 2026-11-06: Settings → Updates moves the nixpkgs pin at runtime in the user flake registry on the /nix volume, keeps two pins, goes back by rolling the profile back, and an image whose pin is at least as new wins. 2026-12-20: all three Updates offers count "from" off the installed versions, and the Rebuild keeps the previous pin's generation only while Go back can use it.
-updated: 2026-12-20
+updated: 2026-12-27
 ---
 
 # Decisions: Linux apps, after the build (2026-11-03)
@@ -176,6 +176,11 @@ the image to stay the floor (grill 2026-11-04).
   built shows the whole change it will get. The Rebuild keeps the previous
   pin's generation only while Go back can use it; when that pin is older
   than the image's, its generation goes with the other old builds.
+
+## A Linux app that hangs is ended only by the owner
+_2026-12-27_ — The host asks an app whether it answers only when × is pressed, never on a timer. An app that doesn't answer in 5 s brings
+"isn't responding" with Wait and Force quit; one that answers is left alone, however long it asks about unsaved work. "Force quit…" is in every
+Linux window's taskbar menu too, the only way for an X11 app, which can't be asked. Rejected: ending a hung app by itself (unsaved work).
 
 The calls of 2026-11-06 on the phone's keyboard, Open with and the Settings
 portal (briefs 45-47) are in

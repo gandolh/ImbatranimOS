@@ -146,6 +146,7 @@ describe("WaylandGateway", () => {
       type: "toplevel_created",
       session: SESSION,
       toplevel: 3,
+      pid: 4242,
       title: "foot",
       app_id: "foot",
       width: 700,
@@ -163,6 +164,7 @@ describe("WaylandGateway", () => {
     expect(c.messages[0].text).toEqual({
       type: "toplevel_created",
       toplevel: 3,
+      pid: 4242,
       title: "foot",
       app_id: "foot",
       width: 700,

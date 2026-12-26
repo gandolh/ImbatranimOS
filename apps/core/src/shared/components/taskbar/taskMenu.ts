@@ -1,6 +1,7 @@
 import type { ComponentProps } from "react";
 import { useWindowStore, type WorkspaceId } from "../../store/windowStore";
 import { launchLinuxApp, linuxLauncherActions } from "../../../modules/linux-windows/launchers";
+import { useLinuxWindowsStore } from "../../../modules/linux-windows/linuxWindowsStore";
 import type { TaskbarContextMenu } from "./TaskbarContextMenu";
 
 /** The window a task menu is for, as the strip and the windows sheet list it. */
@@ -14,7 +15,8 @@ export type TaskMenuWindow = {
 
 /**
  * What the menu did: `dismissed` (nothing chosen), `stays` (minimise, close or move: the window keeps or loses its
- * row) or `forward` (maximise, restore or a launcher action: the window comes to the front).
+ * row) or `forward` (maximise, restore or a launcher action: the window comes to the front; or a force quit, whose
+ * question comes up over the desktop).
  */
 export type TaskMenuOutcome = "dismissed" | "stays" | "forward";
 
@@ -27,6 +29,7 @@ export function useTaskMenu(): (win: TaskMenuWindow, done: (outcome: TaskMenuOut
   const restoreWindow = useWindowStore((s) => s.restoreWindow);
   const closeWindow = useWindowStore((s) => s.closeWindow);
   const moveWindowToWorkspace = useWindowStore((s) => s.moveWindowToWorkspace);
+  const askForceQuit = useLinuxWindowsStore((s) => s.askForceQuit);
 
   return (win, done) => ({
     windowTitle: win.title,
@@ -56,6 +59,12 @@ export function useTaskMenu(): (win: TaskMenuWindow, done: (outcome: TaskMenuOut
       closeWindow(win.id);
       done("stays");
     },
+    onForceQuit: useLinuxWindowsStore.getState().byWindow[win.id]?.pid
+      ? () => {
+          askForceQuit(win.id, "asked");
+          done("forward");
+        }
+      : undefined,
     onDismiss: () => done("dismissed"),
   });
 }

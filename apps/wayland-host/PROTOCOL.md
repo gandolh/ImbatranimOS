@@ -25,6 +25,8 @@ The backend listens on `$XDG_RUNTIME_DIR/imbatranim-wayland/control.sock`
 last naming the Xwayland binary in its Nix profile (see "X11 apps" below;
 without it, sessions get no X display). The host connects once; when either
 side closes, the host exits and the backend tells every open session.
+(`--answer-limit-ms <ms>` shortens the five seconds of `responding`. Only the
+host's own tests pass it.)
 
 Every message is:
 
@@ -52,7 +54,7 @@ Messages over 64 MiB are refused, and a malformed one ends the connection.
 | `key` | `session`, `keycode`, `pressed` | A Linux (evdev) key code, to the focused toplevel. The host's xkb state (the session's keymap, US until `keyboard_layout` says otherwise) tracks modifiers; apps repeat keys themselves. |
 | `keyboard_layout` | `session`, `layout` | The keyboard layout chosen in Settings → Linux apps: `us` or `ro` (Romanian, standard). The host builds its xkb keymap and sends it to every client (`wl_keyboard.keymap`), so running apps type in it at once. Keys stay physical; an unknown id changes nothing. |
 | `configure` | `session`, `toplevel`, `width`, `height`, `maximized` | The OS window's size for the app's window geometry, clamped to the app's limits, sent as `xdg_toplevel.configure`. |
-| `close` | `session`, `toplevel` | The OS close button: `xdg_toplevel.close`. The app decides. |
+| `close` | `session`, `toplevel` | The OS close button: `xdg_toplevel.close`. The app decides. A Wayland app is also asked whether it still answers (see `responding`). |
 | `position` | `session`, `toplevel`, `x`, `y` | Where the toplevel's window geometry starts on the output (the tab's viewport), after the OS window moved or resized. Popups are kept on the output from it. |
 | `press_outside` | `session` | The owner pressed outside every Linux window. The keyboard leaves the session's apps, which close the menus they track themselves, and popups holding a grab get `popup_done`. The next press in a Linux window or the next `focus` gives the keyboard back. |
 | `resync` | `session`, `codecs` | A tab took the session back after a reload: announce every mapped window again (toplevels, then popups), the cursor and the clients, and send each window whole. `codecs` as in `session_open`, for the tab that took it; every video stream starts again from a keyframe. |
@@ -76,8 +78,9 @@ refused on both sides.
 | `hello` | `version` (10) |
 | `session_ready` | `session`, `display` (the socket name, `wayland-<session>`), `x11_display` (the X display number reserved for the session's X11 apps, or `null`) |
 | `session_failed` | `session`, `reason` |
-| `toplevel_created`, `toplevel_updated` | `session`, `toplevel`, `title`, `app_id`, `width`, `height`, `scale`, `geometry`, `decorations`, `min_width`, `min_height`, `max_width`, `max_height` |
+| `toplevel_created`, `toplevel_updated` | `session`, `toplevel`, `pid`, `title`, `app_id`, `width`, `height`, `scale`, `geometry`, `decorations`, `min_width`, `min_height`, `max_width`, `max_height` |
 | `toplevel_destroyed` | `session`, `toplevel` |
+| `responding` | `session`, `toplevel`, `responding` |
 | `popup_created`, `popup_updated` | `session`, `popup`, `parent`, `x`, `y`, `width`, `height`, `scale`, `geometry`, `grab` |
 | `popup_destroyed` | `session`, `popup` |
 | `clients` | `session`, `pids` |
@@ -94,7 +97,20 @@ image that is the window, without shadows (the whole image when the app set
 none). `decorations` is `server` when the app asked for the OS title bar
 (xdg-decoration) and `client` when it draws its own or never asked. The
 limits are the app's on its geometry, 0 for none. Toplevel ids are unique
-within a session.
+within a session. `pid` is the app's process: the peer of its Wayland
+connection, or the `_NET_WM_PID` an X11 app set on its window. It is 0 when
+the host doesn't know it. The tab ends an app that hangs by it.
+
+`responding` answers "is this app still alive?", which the host asks only when
+the owner presses × (a `close`), never on a timer. It sends the app
+`xdg_wm_base.ping` along with the close. An app that answers brings no
+message, however long it takes to close: it may be asking about unsaved work.
+With no `pong` after 5 seconds (`ANSWER_LIMIT` in `session.rs`), the window
+still there and the session not frozen, `responding` goes with `false` for the
+window. A late `pong` sends it with `true`. One ping is out at a time for an
+app: while the host waits, another press asks nothing more, and once the app is
+late, each press sends `false` for its window at once. An X11 app is never
+asked, since smithay has no ping for one.
 
 A popup (a menu, a dropdown, a tooltip: `xdg_popup`) is created when it
 first shows a buffer. `parent` is the toplevel or popup it opened from; `x`
@@ -433,7 +449,7 @@ the socket when the sign-in ends). One socket per session id.
 Server to tab: binary frames (`[2] + body`) and sound packets (`[3] + body`,
 dropped while the socket holds over 1 MiB, never held back and never
 acknowledged), and JSON text: the host's
-toplevel, popup and `text_input` messages without `session`, and `{"type":"unavailable","reason"}`
+toplevel, popup, `responding` and `text_input` messages without `session`, and `{"type":"unavailable","reason"}`
 before a close with code 4503. First of all, `{"type":"session","resumed"}`:
 `true` when the socket took back a running session (below), so the windows the
 resync announces are ones the tab had and go back to their places, and `false`

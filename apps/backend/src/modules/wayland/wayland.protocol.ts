@@ -169,6 +169,7 @@ export type HostOutbound =
     }
   | { type: "session_failed"; session: string; reason: string }
   | ToplevelMessage
+  | RespondingMessage
   | PopupMessage
   | { type: "clients"; session: string; pids: number[] }
   | { type: "cursor"; session: string; name: string; image?: CursorImage }
@@ -204,6 +205,8 @@ export type ToplevelMessage =
       type: "toplevel_created" | "toplevel_updated";
       session: string;
       toplevel: number;
+      /** The app's process, 0 when the host doesn't know it. */
+      pid: number;
       title: string;
       app_id: string;
       /** The image's size in surface coordinates (CSS pixels). */
@@ -219,6 +222,13 @@ export type ToplevelMessage =
       max_height: number;
     }
   | { type: "toplevel_destroyed"; session: string; toplevel: number };
+
+/**
+ * The app of a window whose × was pressed didn't answer the host within five
+ * seconds (`false`), or did after all (`true`). An app that answers in time
+ * brings no message.
+ */
+export type RespondingMessage = { type: "responding"; session: string; toplevel: number; responding: boolean };
 
 /**
  * A menu, dropdown or tooltip. Its id shares the toplevels' id space, so

@@ -8,6 +8,7 @@ vi.mock("../window/focusIntoWindow", () => ({ focusIntoWindowSoon }));
 vi.mock("../../../manifest", () => ({ APP_REGISTRY: [] }));
 
 import { useWindowStore, type WindowInstance } from "../../store/windowStore";
+import { useLinuxWindowsStore, type LinuxToplevel } from "../../../modules/linux-windows/linuxWindowsStore";
 import { WindowsSheet } from "./WindowsSheet";
 
 Element.prototype.getAnimations ??= () => [];
@@ -26,6 +27,21 @@ function win(id: string, z: number, over: Partial<WindowInstance> = {}): WindowI
     ...over,
   };
 }
+
+const linuxToplevel = (windowId: string, pid: number): LinuxToplevel => ({
+  toplevel: 1,
+  windowId,
+  pid,
+  title: "foot",
+  appId: "foot",
+  width: 400,
+  height: 300,
+  scale: 1,
+  geometry: { x: 0, y: 0, width: 400, height: 300 },
+  decorations: "server",
+  min: { width: 0, height: 0 },
+  max: { width: 0, height: 0 },
+});
 
 let host: HTMLElement;
 let root: Root;
@@ -52,6 +68,7 @@ async function show() {
 beforeEach(() => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   vi.clearAllMocks();
+  useLinuxWindowsStore.getState().clear();
   onOpenChange = vi.fn<(open: boolean) => void>();
   useWindowStore.setState({
     windows: [win("a", 1), win("b", 3), win("c", 2, { isVisible: false }), win("w2", 9, { workspaceId: 2 })],
@@ -168,6 +185,36 @@ describe("the windows sheet", () => {
     await act(async () => menuItem("Maximise")?.click());
     expect(useWindowStore.getState().windows.find((w) => w.id === "a")?.isMaximized).toBe(true);
     expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(false);
+  });
+
+  it("closes the sheet when the menu asks about a force quit, and ends nothing yet", async () => {
+    act(() => {
+      useWindowStore.setState({ windows: [win("a", 1, { appId: "linux:foot" })] });
+      useLinuxWindowsStore.setState({ byWindow: { a: linuxToplevel("a", 4242) } });
+    });
+    await show();
+    press(document.body.querySelector('[aria-label="More for Window a"]'));
+    await act(async () => {});
+    expect(menuItems().slice(-2)).toEqual(["Close", "Force quit…"]);
+    press(menuItem("Force quit…"));
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+    expect(useLinuxWindowsStore.getState().forceQuits).toEqual([{ windowId: "a", pid: 4242, why: "asked" }]);
+    expect(useWindowStore.getState().windows).toHaveLength(1);
+  });
+
+  it("offers no force quit for a Linux window without a known process, nor for the desktop's own apps", async () => {
+    act(() => {
+      useWindowStore.setState({ windows: [win("a", 1, { appId: "linux:xeyes" }), win("b", 2)] });
+      useLinuxWindowsStore.setState({ byWindow: { a: linuxToplevel("a", 0) } });
+    });
+    await show();
+    for (const id of ["a", "b"]) {
+      press(document.body.querySelector(`[aria-label="More for Window ${id}"]`));
+      await act(async () => {});
+      expect(menuItems().at(-1)).toBe("Close");
+      press(menuItem("Minimise"));
+      await act(async () => {});
+    }
   });
 
   it("says so when no window is open", async () => {

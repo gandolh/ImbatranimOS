@@ -49,6 +49,7 @@ describe("the Wayland host control protocol", () => {
           type: "toplevel_created",
           session: "abcdefghijklmnop",
           toplevel: 7,
+          pid: 4242,
           title: "foot",
           app_id: "foot",
           width: 640,
@@ -90,6 +91,14 @@ describe("the Wayland host control protocol", () => {
     expect(d).toEqual({
       kind: "json",
       message: { type: "request", session: "abcdefghijklmnop", toplevel: 7, action: "attention" },
+    });
+  });
+
+  it("decodes the host's word that an app doesn't answer", () => {
+    const [d] = new Decoder().push(fixture("responding.bin"));
+    expect(d).toEqual({
+      kind: "json",
+      message: { type: "responding", session: "abcdefghijklmnop", toplevel: 7, responding: false },
     });
   });
 

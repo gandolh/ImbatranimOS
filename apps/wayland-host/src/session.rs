@@ -56,9 +56,10 @@ use smithay::wayland::selection::primary_selection::{
 use smithay::wayland::selection::{SelectionHandler, SelectionSource, SelectionTarget};
 use smithay::wayland::shell::xdg::decoration::{XdgDecorationHandler, XdgDecorationState};
 use smithay::wayland::shell::xdg::{
-    PopupSurface, PositionerState, SurfaceCachedState, ToplevelSurface, XdgShellHandler, XdgShellState,
-    XdgToplevelSurfaceData,
+    PopupSurface, PositionerState, ShellClient, SurfaceCachedState, ToplevelSurface, XdgShellHandler,
+    XdgShellState, XdgToplevelSurfaceData,
 };
+use smithay::wayland::shell::PingError;
 use smithay::wayland::shm::{with_buffer_contents, ShmHandler, ShmState};
 use smithay::wayland::seat::WaylandFocus;
 use smithay::wayland::tablet_manager::TabletSeatHandler;
@@ -88,6 +89,9 @@ pub fn xkb_config(id: &str) -> Option<XkbConfig<'static>> {
         .find(|(known, _, _)| *known == id)
         .map(|(_, layout, variant)| XkbConfig { layout, variant, ..XkbConfig::default() })
 }
+
+/// How long an app may take to answer the ping it gets when the owner presses ×.
+pub const ANSWER_LIMIT: Duration = Duration::from_secs(5);
 
 const REPEAT_DELAY_MS: i32 = 500;
 const REPEAT_RATE_HZ: i32 = 25;
@@ -133,8 +137,19 @@ enum Role {
     },
 }
 
+/// An app that was asked whether it still answers (`xdg_wm_base.ping`), when the owner pressed × on a window of it.
+struct Question {
+    app: ShellClient,
+    /// The windows whose × was pressed since.
+    closing: Vec<u32>,
+    /// When the answer is late; None once the tab was told that it is.
+    due: Option<Instant>,
+}
+
 struct Window {
     id: u32,
+    /// The app's process, 0 when it isn't known.
+    pid: u32,
     root: WlSurface,
     role: Role,
     size: (u32, u32),
@@ -160,9 +175,10 @@ struct Placed {
 }
 
 impl Window {
-    fn new(id: u32, root: WlSurface, role: Role) -> Window {
+    fn new(id: u32, pid: u32, root: WlSurface, role: Role) -> Window {
         Window {
             id,
+            pid,
             root,
             role,
             size: (0, 0),
@@ -206,6 +222,7 @@ impl Window {
         };
         Some(ToplevelInfo {
             toplevel: self.id,
+            pid: self.pid,
             title: title.clone(),
             app_id: app_id.clone(),
             width: self.size.0,
@@ -411,6 +428,7 @@ pub struct SessionState {
     output_size: (i32, i32),
     output_scale: u32,
     windows: Vec<Window>,
+    questions: Vec<Question>,
     next_window: u32,
     images: HashMap<ObjectId, SurfaceImage>,
     focused: Option<u32>,
@@ -492,6 +510,7 @@ impl SessionState {
             output_size: (1, 1),
             output_scale: output_scale(ratio),
             windows: Vec::new(),
+            questions: Vec::new(),
             next_window: 1,
             images: HashMap::new(),
             focused: None,
@@ -775,7 +794,10 @@ impl SessionState {
             return;
         }
         self.frozen = frozen;
-        if !frozen {
+        if frozen {
+            // Stopped apps answer nothing.
+            self.questions.retain(|q| q.due.is_none());
+        } else {
             self.redraw_all();
         }
     }
@@ -897,9 +919,14 @@ impl SessionState {
                 Outbound::ToplevelDestroyed { session, toplevel: id }
             });
         }
-        if self.focused == Some(self.windows[index].id) {
+        let id = self.windows[index].id;
+        if self.focused == Some(id) {
             self.focused = None;
         }
+        for q in self.questions.iter_mut() {
+            q.closing.retain(|c| *c != id);
+        }
+        self.questions.retain(|q| !q.closing.is_empty());
     }
 
     fn remove_window(&mut self, index: usize) {
@@ -1336,13 +1363,61 @@ impl SessionState {
         }
     }
 
-    pub fn close(&mut self, toplevel: u32) {
+    /// The owner pressed ×: the app is asked to close the window, and a Wayland app whether it still answers, within
+    /// `limit`. An X11 app is not asked: smithay has no ping for it.
+    pub fn close(&mut self, toplevel: u32, limit: Duration) {
         match self.index_of(toplevel).map(|i| &self.windows[i].role) {
-            Some(Role::Toplevel { shell: ToplevelShell::Xdg(surface), .. }) => surface.send_close(),
+            Some(Role::Toplevel { shell: ToplevelShell::Xdg(surface), .. }) => {
+                surface.send_close();
+                let app = surface.client();
+                self.ask_whether_it_answers(app, toplevel, limit);
+            }
             Some(Role::Toplevel { shell: ToplevelShell::X11(window), .. }) => {
                 let _ = window.close();
             }
             _ => {}
+        }
+    }
+
+    fn ask_whether_it_answers(&mut self, app: ShellClient, toplevel: u32, limit: Duration) {
+        if self.frozen {
+            return;
+        }
+        if let Some(q) = self.questions.iter_mut().find(|q| q.app == app) {
+            if !q.closing.contains(&toplevel) {
+                q.closing.push(toplevel);
+            }
+            if q.due.is_none() {
+                self.say_responding(toplevel, false);
+            }
+            return;
+        }
+        // A ping from before a freeze can still be out: its answer counts for this press too.
+        match app.send_ping(SERIAL_COUNTER.next_serial()) {
+            Ok(()) | Err(PingError::PingAlreadyPending(_)) => {
+                self.questions.push(Question { app, closing: vec![toplevel], due: Some(Instant::now() + limit) });
+            }
+            Err(_) => {}
+        }
+    }
+
+    fn say_responding(&mut self, toplevel: u32, responding: bool) {
+        self.outbox.push(Outbound::Responding { session: self.id.clone(), toplevel, responding });
+    }
+
+    /// When the next app that was asked is late.
+    pub fn next_answer_due(&self) -> Option<Instant> {
+        self.questions.iter().filter_map(|q| q.due).min()
+    }
+
+    pub fn tell_late_answers(&mut self, now: Instant) {
+        let mut late = Vec::new();
+        for q in self.questions.iter_mut().filter(|q| q.due.is_some_and(|due| due <= now)) {
+            q.due = None;
+            late.extend_from_slice(&q.closing);
+        }
+        for toplevel in late {
+            self.say_responding(toplevel, false);
         }
     }
 }
@@ -1462,6 +1537,18 @@ impl XdgShellHandler for SessionState {
         &mut self.xdg
     }
 
+    fn client_pong(&mut self, client: ShellClient) {
+        let Some(i) = self.questions.iter().position(|q| q.app == client) else {
+            return;
+        };
+        let q = self.questions.remove(i);
+        if q.due.is_none() {
+            for toplevel in q.closing {
+                self.say_responding(toplevel, true);
+            }
+        }
+    }
+
     fn new_toplevel(&mut self, surface: ToplevelSurface) {
         let id = self.new_id();
         surface.with_pending_state(|s| {
@@ -1479,7 +1566,9 @@ impl XdgShellHandler for SessionState {
             max: (0, 0),
             origin: (0, 0),
         };
-        self.windows.push(Window::new(id, root, role));
+        let credentials = root.client().and_then(|c| c.get_credentials(&self.dh).ok());
+        let pid = credentials.map_or(0, |c| c.pid.max(0) as u32);
+        self.windows.push(Window::new(id, pid, root, role));
     }
 
     fn new_popup(&mut self, surface: PopupSurface, positioner: PositionerState) {
@@ -1504,7 +1593,7 @@ impl XdgShellHandler for SessionState {
             position: (geometry.loc.x, geometry.loc.y),
             grab: false,
         };
-        self.windows.push(Window::new(id, root, role));
+        self.windows.push(Window::new(id, 0, root, role));
     }
 
     fn grab(&mut self, surface: PopupSurface, _seat: WlSeat, _serial: Serial) {

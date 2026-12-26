@@ -1,6 +1,6 @@
 ---
 summary: The first Linux apps layer (briefs 01-06) as built, 2026-11-03 - Nix in the image with Firefox, the Wayland host, input and title bars, popups, the Linux apps pane, lifecycle and sleep - moved unchanged out of status.md to keep it under its line cap. Branch, sizes and what each brief proved. Later: 89 (2026-11-17, fixed 2026-11-19), a playing video as VP8, JPEG when the tab can't decode it. On 2026-12-14 (brief 170) the pin moved to NixOS 26.11; since 2026-12-16 (brief 173) Updates offers Rebuild when a newer image pin left the apps on an older build. Since 2026-12-24 (brief 208) a Linux window that nothing can be seen of goes quiet too, and the idle cover comes no sooner for it. Since 2026-12-26 (brief 271) an open GTK 4 app follows the icon set and the mode.
-updated: 2026-12-26
+updated: 2026-12-27
 ---
 
 > Moved here unchanged from [status.md](status.md) on 2026-11-06.
@@ -101,6 +101,17 @@ Since [brief 271](../briefs/done/271-an-open-gtk-4-app-follows-a-new-icon-set.md
 shows a new icon set within two seconds, as the desktop and GTK 3 apps do, and a plain one goes dark with the desktop. It
 takes all its settings from our Settings portal, which answers what the app's own file says or else GTK 4's own value
 ([decisions-linux-apps-icons.md](decisions-linux-apps-icons.md#gtk-4-takes-every-setting-from-our-settings-portal)).
+
+## Later: a Linux app that hangs can be closed (2026-12-27)
+
+Since [brief 209](../briefs/done/209-a-linux-app-that-hangs-can-be-closed.md) (ready for deploy) × on a Linux window also asks the app whether it
+still answers (`xdg_wm_base.ping`). After 5 s without an answer the desktop says "Foot isn't responding", with Wait and Force quit. A late answer
+closes the dialog. Force quit sends `SIGKILL` to the window's one process through System Monitor's route, and the dialog says how many windows go
+with it. The question is one for an app, not for a window. "Force quit…" in the taskbar menu, and in the phone's windows list, asks first.
+
+- **No ping for an X11 app:** smithay has none, so the taskbar menu is the way out for one. The row is missing when an app doesn't say its process.
+- **A frozen session drops the question.** Under the cover screen an app is stopped by us, so it is not "not responding". × asks again afterwards.
+- **At rest nothing runs:** 0 ms of CPU over 20 s with no window open.
 
 ## Later: NixOS 26.11 (2026-12-14)
 

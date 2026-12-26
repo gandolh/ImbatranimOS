@@ -346,7 +346,9 @@ impl SessionState {
             return;
         };
         let id = self.new_id();
-        self.windows.push(Window::new(id, root, role));
+        // Never the surface's own client, which is Xwayland.
+        let pid = window.pid().unwrap_or(0);
+        self.windows.push(Window::new(id, pid, root, role));
         self.refresh_window(self.windows.len() - 1, &[]);
         self.refresh_clients();
     }
@@ -533,9 +535,15 @@ impl XwmHandler for SessionState {
     fn property_notify(&mut self, _xwm: XwmId, window: X11Surface, property: WmWindowProperty) {
         if property == WmWindowProperty::Pid {
             self.refresh_clients();
-            return;
         }
         let Some(i) = self.x11_toplevel(&window) else { return };
+        if property == WmWindowProperty::Pid {
+            let pid = window.pid().unwrap_or(0);
+            if std::mem::replace(&mut self.windows[i].pid, pid) != pid {
+                self.announce_if_mapped(i);
+            }
+            return;
+        }
         if property == WmWindowProperty::Hints {
             let urgent = window.hints().is_some_and(|h| h.urgent);
             let was = std::mem::replace(&mut self.windows[i].urgent, urgent);

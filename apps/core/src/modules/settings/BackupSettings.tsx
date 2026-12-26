@@ -28,9 +28,56 @@ type RestorePreview = {
   fits: boolean;
 };
 
+type RestoreAnswer = { keptIn?: string };
+
+type RestoreState =
+  { state: "running" } | { state: "done"; result: RestoreAnswer } | { state: "failed"; message: string };
+
 const CONFIRM_WORD = "RESTORE";
+const ASK_EVERY_MS = 2000;
+
+/** Every error of the server has a `statusCode`. Without one, no answer came, or something in between gave its own. */
+function isFromServer(err: unknown): err is AxiosError {
+  return err instanceof AxiosError && typeof err.response?.data?.statusCode === "number";
+}
+
+class RestoreFailed extends Error {}
+
+/**
+ * Follow a restore whose request was cut to its end. A restore ends every session on its way, once the backup's
+ * database is in, so a 401 says that it is done. That one isn't an error here: as one it would cover the desktop
+ * with the sign-in before the person reads what happened.
+ */
+async function followRestore(id: string): Promise<RestoreAnswer> {
+  for (;;) {
+    await new Promise((resolve) => window.setTimeout(resolve, ASK_EVERY_MS));
+    try {
+      const { status, data } = await api.get<RestoreState | undefined>(`/backup/restore/${id}`, {
+        validateStatus: (code) => code === 401 || (code >= 200 && code < 300),
+      });
+      if (status === 401) return {};
+      if (data?.state === "done") return data.result;
+      if (data?.state === "failed") throw new RestoreFailed(data.message);
+    } catch (err) {
+      if (err instanceof RestoreFailed) throw err;
+      // The server was started anew and knows of no restore. The notice after the next sign-in has the rest.
+      if (isFromServer(err) && err.response?.status === 404) throw new RestoreFailed("The restore failed");
+    }
+  }
+}
+
+/** Restore the upload `id`. Something in between may cut the one request that takes as long as the restore. */
+async function runRestore(id: string): Promise<RestoreAnswer> {
+  try {
+    return (await api.post<RestoreAnswer>("/backup/restore/apply", { id, confirm: CONFIRM_WORD })).data;
+  } catch (err) {
+    if (isFromServer(err)) throw err;
+    return followRestore(id);
+  }
+}
 
 function errMessage(err: unknown, fallback: string): string {
+  if (err instanceof RestoreFailed) return err.message;
   if (err instanceof AxiosError) {
     const m = err.response?.data?.message as string | string[] | undefined;
     return Array.isArray(m) ? m.join(", ") : (m ?? fallback);
@@ -125,16 +172,13 @@ export function BackupSettings() {
     setApplying(true);
     setError(null);
     try {
-      const { data } = await api.post<{ keptIn?: string }>("/backup/restore/apply", {
-        id: preview.id,
-        confirm: CONFIRM_WORD,
-      });
+      const { keptIn } = await runRestore(preview.id);
       notify({
         title: "Restore complete",
         body: `The folders from the backup are back in place. The desktop reloads; sign in with the password the backup was taken with.${
-          data.keptIn ? ` Some newer files could not go back. They are in ${data.keptIn}, in your home folder.` : ""
+          keptIn ? ` Some newer files could not go back. They are in ${keptIn}, in your home folder.` : ""
         }`,
-        level: data.keptIn ? "warning" : "success",
+        level: keptIn ? "warning" : "success",
         appId: "settings",
       });
       window.setTimeout(() => window.location.reload(), 1500);

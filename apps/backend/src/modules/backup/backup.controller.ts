@@ -5,6 +5,8 @@ import {
   Get,
   HttpCode,
   HttpStatus,
+  NotFoundException,
+  Param,
   Post,
   Res,
   UploadedFile,
@@ -19,7 +21,7 @@ import { pipeline } from "stream/promises";
 import type { Response } from "express";
 import { UserOnlyGuard } from "../app-identity/calling-app";
 import { MulterExceptionFilter } from "../files/multer-exception.filter";
-import { BackupService } from "./backup.service";
+import { BackupService, type RestoreState } from "./backup.service";
 import { type BackupNotice, RestoreApplyDto } from "./dto/backup.dto";
 
 const MAX_BACKUP_UPLOAD_BYTES = Number(process.env.BACKUP_MAX_UPLOAD_BYTES) || 4 * 1024 * 1024 * 1024;
@@ -101,10 +103,24 @@ export class BackupController {
     return { notice: this.backup.claimNotice() };
   }
 
-  /** POST /api/backup/restore/apply { id, confirm: 'RESTORE' } → what was restored */
+  /** POST /api/backup/restore/apply { id, confirm: 'RESTORE' } → what was restored, once it is done */
   @Post("restore/apply")
   @HttpCode(HttpStatus.OK)
-  async apply(@Body() dto: RestoreApplyDto) {
-    return this.backup.apply(dto.id);
+  async apply(@Body() dto: RestoreApplyDto, @Res({ passthrough: true }) res?: Response) {
+    const result = await this.backup.apply(dto.id);
+    if (res?.destroyed) this.backup.tellNextDesktop(result);
+    return result;
+  }
+
+  /**
+   * GET /api/backup/restore/:id → what became of the restore of that upload, for a page whose request was cut
+   * by something in between. A restore ends every session, so a page that asks gets a 401 once the backup's
+   * database is in.
+   */
+  @Get("restore/:id")
+  restoreState(@Param("id") id: string): RestoreState {
+    const state = this.backup.restoreState(id);
+    if (state === null) throw new NotFoundException("No such restore");
+    return state;
   }
 }

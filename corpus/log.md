@@ -7886,7 +7886,7 @@ code before it became a brief. Nothing was built.
 - [Brief 275](briefs/done/275-a-read-only-folder-at-the-top-of-the-home-restores.md), A read-only folder at the top of
   the home restores too: a restore moves a read-only folder at the top of the home, and an undone one gives it its
   mode back.
-- [Brief 276](briefs/todo/276-a-restore-goes-on-when-its-request-is-cut.md), A long restore is followed to its end
+- [Brief 276](briefs/done/276-a-restore-goes-on-when-its-request-is-cut.md), A long restore is followed to its end
   when its request is cut: Settings follows a restore to its end also when a proxy cuts the request that started it.
 - [Brief 277](briefs/todo/277-a-failed-restore-keeps-the-uploaded-backup.md), waits for its drawing, A failed
   restore keeps the uploaded backup, ready for another try: after a restore that failed with the home unchanged, the
@@ -8247,3 +8247,9 @@ builder wrote: a read-only folder in the Trash can't be deleted or given back, a
 Linux moves no such folder into another one, so the restore opens it first, and the undo file has its mode (1.807.0). An undo gives
 the mode back whether it moved the folder or found it in its place. The model of the restore has that as a rule, and a real
 process was stopped after each step. Ready for deploy.
+
+## [2026-12-26] done | A long restore is followed to its end when its request is cut
+
+The request still answers at the end. When something in between cuts it, Settings asks the server every two seconds what became of
+the restore (1.808.0). A 401 means that it is done, because a restore ends every session. A folder with files that could not go back is
+named after the next sign-in. Ready for deploy.

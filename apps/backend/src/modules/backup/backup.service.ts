@@ -145,6 +145,10 @@ export interface RestoreResult {
   keptIn?: string;
 }
 
+/** What became of a restore. `message` is what its answer said, or would have. */
+export type RestoreState =
+  { state: "running" } | { state: "done"; result: RestoreResult } | { state: "failed"; message: string };
+
 type UndoStep = () => Promise<void> | void;
 
 interface PendingUpload {
@@ -199,6 +203,8 @@ export class BackupService implements OnApplicationBootstrap {
   private running: "backup" | "restore" | null = null;
   private readonly pending = new Map<string, PendingUpload>();
   private notice: BackupNotice | null = null;
+  /** The last restore, by its upload, until the next one or the end of the process. */
+  private last: { id: string; state: RestoreState } | null = null;
 
   constructor(
     private readonly files: FilesService,
@@ -250,6 +256,20 @@ export class BackupService implements OnApplicationBootstrap {
       this.logger.warn(`Could not delete the file of the notice about the restore: ${String(err)}`);
     }
     return notice;
+  }
+
+  /**
+   * The next desktop tells which folder has the files that could not go back. For a restore whose request
+   * was gone when it ended: its page is signed out by then, so it can't ask.
+   */
+  tellNextDesktop({ keptIn }: RestoreResult): void {
+    if (keptIn === undefined) return;
+    this.notice = { title: "Restore complete", body: `Some newer files could not go back. ${whereKept(keptIn)}` };
+  }
+
+  /** What became of the restore of the upload `id`. Null when it isn't the last one of this process. */
+  restoreState(id: string): RestoreState | null {
+    return this.last?.id === id ? this.last.state : null;
   }
 
   private begin(work: "backup" | "restore"): void {
@@ -512,8 +532,19 @@ export class BackupService implements OnApplicationBootstrap {
    */
   async apply(id: string): Promise<RestoreResult> {
     this.begin("restore");
+    // The same request sent again finds no upload. It starts nothing, so it says nothing about the last restore.
+    const starts = this.pending.has(id);
+    const remember = (state: RestoreState) => {
+      if (starts) this.last = { id, state };
+    };
+    remember({ state: "running" });
     try {
-      return await this.applyUpload(id);
+      const result = await this.applyUpload(id);
+      remember({ state: "done", result });
+      return result;
+    } catch (err) {
+      remember({ state: "failed", message: err instanceof HttpException ? err.message : "Internal server error" });
+      throw err;
     } finally {
       this.running = null;
     }

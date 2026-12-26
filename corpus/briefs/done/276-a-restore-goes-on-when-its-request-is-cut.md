@@ -81,3 +81,50 @@ All settled. None is open.
 - With one old file that can't go back, behind the proxy, the next sign-in names the folder.
 - The listing of the invented home after the restore is the same with the proxy and without it.
 - `npm run check` exits 0. Deploy step: `server`, the owner's.
+
+## Outcome (2026-12-26)
+
+Built as written, 1.808.0. When something in between cuts the request of a long restore, Settings follows the restore to its end and
+says what became of it. Ready for deploy (`server`).
+
+- **Shown first.** A real backend on a throwaway home, a `tar` that waits 12 seconds before it unpacks, and a proxy that answers
+  504 after 5 seconds. At 5.5 s Settings said "Restore failed" and dropped the backup. The restore went on, every folder of the
+  backup was in place, and the desktop was signed out without a word.
+- **Where things are.** `apply` in `backup.service.ts` remembers the last restore, `restoreState` tells it, and
+  `GET /api/backup/restore/:id` gives it out, behind the session. An id that isn't the last restore's gets a 404. In
+  `BackupSettings.tsx`, `runRestore` sends the one `POST`, and `followRestore` asks when the answer wasn't the server's own.
+- **The same request sent twice,** as a proxy may do, says nothing about the restore: 409 while it runs and 404 after it, and what
+  is remembered stays.
+- **A raw error doesn't go out.** The state says "Internal server error" then, which is what the `POST` answers.
+- **The 401 and the sign-in.** The page's own question takes a 401 as an answer and not as an error, so it doesn't cover the
+  desktop, and "Restore complete" can be read. When another part of the desktop gets a 401 first, the sign-in covers the desktop.
+  Settings lives on behind it, and the reload came all the same (walked, with a picture of each step).
+- **The notice for the next desktop** has today's title "Restore complete" and the one sentence about the files: "Some newer files
+  could not go back. They are in …, in your home folder." It leaves out that the desktop reloads, because the person has signed
+  in by then. The server sees that a request is gone only when the proxy closes its side too, as the usual ones do. It is in
+  memory; the Logs app has the folder as before.
+- **What a 401 can't tell.** A restore that ended the sessions and then failed at one of its last two steps undoes itself, and a
+  page that asks in that moment reads "Restore complete". The Decisions take that.
+- **Tests first.** `backup.followed-restore.spec.ts`, 8 cases over HTTP, all red on the old code; its requests are cut for real and
+  the unpacking is held by hand. `BackupSettings.test.tsx` has 10 new cases, 7 of them red before; the other three hold that nothing is
+  asked when the server answered, and today's words for a server that was started anew.
+- **Each rule broken once, and seen by a test** (19). On the server: a second request that says something, no "running", no
+  "failed", the raw error, any id, the notice without a folder, when the page got its answer or never, and an open route. On the
+  page: a question after the server's own error, a 401 as an error, a proxy's 404 taken for the server's, the server's 404 asked
+  again, any error as the end, a failure or an end asked again, the server's words lost, another pace, and no question at all.
+- **Walked in a browser,** the same restore each time:
+
+  | | Settings says | Requests |
+  | --- | --- | --- |
+  | Cut after 5 s | "Restore complete", the sign-in 2 s later | one `POST` (504), four `GET` (three 200, then 401) |
+  | Cut, and the disk is full | "The disk filled up while restoring. Your home directory was left unchanged. Free some space and try again." | one `POST` (504), four `GET` |
+  | Cut, with a folder of another user in the old files | "Restore complete"; after the sign-in the notice names the folder | one `POST` (504), four `GET` |
+  | Not cut | "Restore complete", the sign-in 2 s later | one `POST` (200) |
+
+  The list of the home with names, modes, sizes and checksums was the same after the first and the last one, 34 rows. After the
+  failed one it was as before.
+- **The model of the restore** gives its recorded results. No change on the disk was added; `model.json` has the new contents of
+  `backup.service.ts`.
+
+The full `npm run check` runs once for [275](275-a-read-only-folder-at-the-top-of-the-home-restores.md), this brief and 284, after the
+last of them; that outcome has its result.

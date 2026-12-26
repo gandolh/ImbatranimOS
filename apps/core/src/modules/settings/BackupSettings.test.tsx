@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { act } from "react";
+import { AxiosError, AxiosHeaders, type AxiosResponse, type InternalAxiosRequestConfig } from "axios";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const { get, post } = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn() }));
 vi.mock("../../lib/axios", () => ({ api: { get, post } }));
@@ -81,4 +82,157 @@ it("says what a backup brings with it before RESTORE is typed", async () => {
   const text = container.textContent ?? "";
   expect(text).toContain("Restore only one you made yourself, or one from somebody you trust.");
   expect(text.indexOf("Restore only one")).toBeLessThan(text.indexOf("Type RESTORE"));
+});
+
+describe("when the request is cut", () => {
+  const PROXY_PAGE = "<html><h1>504 Gateway Time-out</h1></html>";
+  const config: InternalAxiosRequestConfig = { headers: new AxiosHeaders() };
+  const errorOf = (status: number, data: unknown) => {
+    const response: AxiosResponse = { status, statusText: "", data, headers: {}, config };
+    return new AxiosError(`status ${status}`, "ERR", config, undefined, response);
+  };
+  /** No answer at all. */
+  const nothing = new AxiosError("Network Error", "ERR_NETWORK", config);
+  const serverSays = (statusCode: number, message: string) => ({ statusCode, message });
+
+  /** What each question gets, in this order: an error, or a status with its body, as axios would take it. */
+  let answers: (AxiosError | [number, unknown])[];
+  let asked: string[];
+
+  const cutWith = (err: unknown) =>
+    post.mockImplementation((path: string) =>
+      path === "/backup/restore/inspect" ? Promise.resolve({ data: preview }) : Promise.reject(err),
+    );
+  const later = (ms: number) => act(async () => vi.advanceTimersByTimeAsync(ms));
+  const told = () => useNotificationStore.getState().notifications.map((n) => `${n.title}: ${n.body}`);
+  const button = () => [...container.querySelectorAll("button")].find((b) => b.textContent === "Restore and reload");
+
+  beforeEach(() => {
+    answers = [];
+    asked = [];
+    post.mockClear();
+    get.mockImplementation((path: string, how?: { validateStatus?: (status: number) => boolean }) => {
+      asked.push(path);
+      const answer = answers.shift() ?? [200, { state: "running" }];
+      if (answer instanceof AxiosError) return Promise.reject(answer);
+      const [status, data] = answer;
+      const taken = how?.validateStatus?.(status) ?? (status >= 200 && status < 300);
+      return taken ? Promise.resolve({ status, data }) : Promise.reject(errorOf(status, data));
+    });
+  });
+
+  it.each([
+    ["nothing came back", nothing],
+    ["a proxy answered with its own page", errorOf(504, PROXY_PAGE)],
+    ["a proxy answered with nothing in it", errorOf(502, "")],
+  ])("asks every two seconds, and shows what it shows during a restore: %s", async (_, err) => {
+    cutWith(err);
+
+    await restore();
+    await later(1999);
+    expect(asked).toEqual([]);
+    await later(1);
+    expect(asked).toEqual(["/backup/restore/upload-1"]);
+    await later(4000);
+
+    expect(asked).toHaveLength(3);
+    expect(told()).toEqual([]);
+    expect(button()?.disabled).toBe(true);
+    expect(button()?.querySelector("svg")?.getAttribute("class")).toContain("animate-spin");
+    expect(post.mock.calls.filter(([path]) => path === "/backup/restore/apply")).toHaveLength(1);
+  });
+
+  it("takes a 401 for the end, because a restore ends every session, and loads the page again", async () => {
+    cutWith(nothing);
+    answers = [
+      [200, { state: "running" }],
+      [401, serverSays(401, "Session is not active")],
+    ];
+    const reload = vi.fn();
+    Object.defineProperty(window, "location", { configurable: true, value: { ...window.location, reload } });
+
+    await restore();
+    await later(4000);
+
+    expect(told()).toEqual([expect.stringMatching(/^Restore complete: The folders .* taken with\.$/)]);
+    await later(1499);
+    expect(reload).not.toHaveBeenCalled();
+    await later(1);
+    expect(reload).toHaveBeenCalledOnce();
+    await later(10_000);
+    expect(asked).toHaveLength(2);
+  });
+
+  it("names the folder with the files that could not go back when it still can ask", async () => {
+    cutWith(nothing);
+    answers = [[200, { state: "done", result: { restored: [], keptIn: ".imbatranim-rollback-1" } }]];
+
+    await restore();
+    await later(2000);
+
+    expect(told()).toEqual([expect.stringContaining("They are in .imbatranim-rollback-1, in your home folder.")]);
+  });
+
+  it("says why it failed, in the server's words, and asks no more", async () => {
+    cutWith(errorOf(504, PROXY_PAGE));
+    answers = [[200, { state: "failed", message: "The disk filled up while restoring." }]];
+
+    await restore();
+    await later(2000);
+
+    expect(told()).toEqual(["Restore failed: The disk filled up while restoring."]);
+    expect(container.textContent).toContain("The disk filled up while restoring.");
+    await later(10_000);
+    expect(asked).toHaveLength(1);
+  });
+
+  it("asks again when an answer isn't the server's own", async () => {
+    cutWith(nothing);
+    answers = [
+      nothing,
+      [502, PROXY_PAGE],
+      [404, PROXY_PAGE],
+      [200, PROXY_PAGE],
+      [200, ""],
+      [500, serverSays(500, "x")],
+    ];
+
+    await restore();
+    await later(12_000);
+
+    expect(asked).toHaveLength(6);
+    expect(told()).toEqual([]);
+  });
+
+  it("has failed when the server doesn't know of it, because it was started anew", async () => {
+    cutWith(nothing);
+    answers = [nothing, [404, serverSays(404, "No such restore")]];
+
+    await restore();
+    await later(4000);
+
+    expect(told()).toEqual(["Restore failed: The restore failed"]);
+  });
+});
+
+it.each([
+  ["answers", undefined],
+  ["fails with the server's own words", { statusCode: 413, message: "Free some space and try again." }],
+])("asks nothing when the request %s", async (_, body) => {
+  answer = { restored: ["Documents"] };
+  if (body !== undefined) {
+    const response = { status: 413, statusText: "", data: body, headers: {}, config: { headers: new AxiosHeaders() } };
+    post.mockImplementation((path: string) =>
+      path === "/backup/restore/inspect"
+        ? Promise.resolve({ data: preview })
+        : Promise.reject(new AxiosError("status 413", "ERR", response.config, undefined, response)),
+    );
+  }
+  get.mockClear();
+
+  const said = await restore();
+  await act(async () => vi.advanceTimersByTimeAsync(1000));
+
+  expect(said.body).toContain(body?.message ?? "are back in place");
+  expect(get).not.toHaveBeenCalled();
 });

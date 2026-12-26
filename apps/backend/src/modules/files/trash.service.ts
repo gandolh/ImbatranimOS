@@ -367,7 +367,10 @@ export class TrashService {
     });
   }
 
-  /** Delete everything. An item that can't be deleted stays listed, the others go, and the first error is the answer. */
+  /**
+   * Delete everything. An item that can't be deleted stays listed, the others go, and the first error is the answer. The
+   * log says how many went, and how many stayed.
+   */
   async empty(): Promise<{ removed: number }> {
     const { filesDir, infoDir } = await trashDirs(this.files);
     const names = await fs.readdir(filesDir).catch(() => [] as string[]);
@@ -385,8 +388,8 @@ export class TrashService {
         const there = await exists(join(filesDir, id));
         // Its delete ended after the folder was read, so it is newer than this emptying.
         if (there && !listed.has(id)) continue;
-        if (there) removed++;
         await removeUnpacked(join(filesDir, id));
+        if (there) removed++;
         await fs.rm(join(infoDir, `${id}.trashinfo`), { force: true });
       } catch (err) {
         refusals.push(err);
@@ -394,13 +397,14 @@ export class TrashService {
         this.busy.delete(id);
       }
     }
+    this.logs?.record("warn", "files.trash.emptied", "The Trash was emptied", {
+      items: removed,
+      ...(refusals.length > 0 && { stayed: refusals.length }),
+    });
     for (const stray of infos.filter((info) => !info.endsWith(".trashinfo") || NO_ENTRY.has(info))) {
       await fs.rm(join(infoDir, stray), { recursive: true, force: true });
     }
     if (refusals.length > 0) throw refusals[0];
-    this.logs?.record("warn", "files.trash.emptied", "The Trash was emptied", {
-      items: removed,
-    });
     return { removed };
   }
 

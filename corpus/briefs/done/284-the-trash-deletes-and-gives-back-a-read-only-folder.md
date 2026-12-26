@@ -139,3 +139,16 @@ on after an item that can't be deleted. Ready for deploy (`server`).
 **The full `npm run check`** ran after the last change of code of [275](275-a-read-only-folder-at-the-top-of-the-home-restores.md),
 [276](276-a-restore-goes-on-when-its-request-is-cut.md) and this brief, and exits 0. No test came from the cache: 2,617 backend tests
 and 257 end-to-end ones are among them. The touched specs ran after each brief.
+
+**Correction (2026-12-26, 1.811.0).** The full check above is that of 1.809.0.
+
+- **A delete that is refused leaves the modes as they were.** `openTree` opens only a folder that its owner can't read, write or
+  search. When the tree can't go with those open either, because another user's folder is in it, `removeUnpacked` gives every
+  folder that is still there its mode back, the inner ones first, and the delete's error is the answer. What was deleted until
+  then is gone: the item stays listed with the rest, and Restore brings that back. A stop of the server in the middle of a delete
+  leaves the folders open.
+- **An emptying that is refused in part is in the log.** `files.trash.emptied` has `items`, how many went, and `stayed`, how many
+  didn't, when there are any. It is written before the error is the answer.
+- **Over HTTP, with a real folder of another user** at 0755, 0700 and 0555 in an item with folders at 0755, 2775 and 0555: "delete
+  for good" and Empty Trash answer 500, each folder that is left has its mode, and so it has after Restore.
+- The specs of the archive and backup folders pass unchanged by this.

@@ -8264,3 +8264,9 @@ one file that the archive, the restore and the Trash share. Ready for deploy.
 
 A start gives no mode to an old folder that has it already (1.810.0), because only its owner may do that. The correction is in
 [brief 275](briefs/done/275-a-read-only-folder-at-the-top-of-the-home-restores.md). Ready for deploy.
+
+## [2026-12-26] done | A refused delete in the Trash leaves the modes, and is in the log
+
+When an item in the Trash can't go whole, the folders that are left keep their modes, and an emptying that is refused in part is
+recorded with how many items went and how many stayed (1.811.0). The correction is in
+[brief 284](briefs/done/284-the-trash-deletes-and-gives-back-a-read-only-folder.md). Ready for deploy.

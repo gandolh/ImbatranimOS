@@ -166,14 +166,73 @@ describe("read-only folders and the Trash", () => {
     expect(await fs.readFile(inTrash(first, "x.txt"), "utf8")).toBe("x");
   });
 
-  it("keeps an item listed whose delete ended half way", async () => {
-    await write("Sealed/s.txt", "sealed");
-    const { id } = await trash.trash("Sealed");
-    jest.spyOn(promises, "rm").mockRejectedValue(refused("EACCES", "rm"));
+  describe.each([
+    ["is deleted for good", (id: string) => trash.remove(id)],
+    ["is emptied with the Trash", () => trash.empty()],
+  ])("an item that %s and can't go whole", (_, act) => {
+    let id: string;
+    let before: string[];
+    /** Each folder in the one before it, so that whatever opens the last one has passed the others. */
+    const chain = async (): Promise<void> => {
+      await write("item/shared/closed/theirs/t.txt", "another user's");
+      await fs.chmod(at("item/shared/closed/theirs"), 0o555);
+      await fs.chmod(at("item/shared/closed"), 0o555);
+      await fs.chmod(at("item/shared"), 0o2775);
+      await fs.chmod(at("item"), 0o755);
+    };
+    const comesBack = async (list: string[]): Promise<void> => {
+      jest.restoreAllMocks();
+      expect(await listed()).toEqual([id]);
+      expect(await listOf(inTrash(id))).toEqual(list);
+      await trash.restore(id);
+      expect(await listOf(at("item"))).toEqual(list);
+    };
 
-    await expect(trash.remove(id)).rejects.toThrow("EACCES");
+    it("stays listed and comes back with every mode, when a folder in it is another user's", async () => {
+      await chain();
+      before = await listOf(at("item"));
+      ({ id } = await trash.trash("item"));
+      const { chmod } = promises;
+      jest.spyOn(promises, "chmod").mockImplementation((path, mode) => {
+        return String(path).endsWith("/theirs") ? Promise.reject(refused("EPERM", "chmod")) : chmod(path, mode);
+      });
 
-    expect(await listed()).toEqual([id]);
+      await expect(act(id)).rejects.toThrow("EPERM: chmod");
+
+      await comesBack(before);
+    });
+
+    it("comes back with what is left and its modes, when the second try ends half way", async () => {
+      await chain();
+      await write("item/shut/s.txt", "goes in the second try");
+      await fs.chmod(at("item/shut"), 0o500);
+      before = await listOf(at("item"));
+      ({ id } = await trash.trash("item"));
+      const { rm } = promises;
+      let tries = 0;
+      jest.spyOn(promises, "rm").mockImplementation(async () => {
+        if (++tries === 2) await rm(inTrash(id, "shut"), { recursive: true });
+        throw refused("EACCES", `rm ${tries}`);
+      });
+
+      await expect(act(id)).rejects.toThrow("EACCES: rm 2");
+
+      await comesBack(before.filter((line) => !line.startsWith("/shut")));
+    });
+
+    it("is refused with the delete's own error when a mode can't be given back either", async () => {
+      await chain();
+      ({ id } = await trash.trash("item"));
+      const { open } = promises;
+      jest.spyOn(promises, "rm").mockRejectedValue(refused("EACCES", "rm"));
+      jest.spyOn(promises, "open").mockImplementation((path, ...rest) => {
+        return String(path).endsWith("/theirs") ? Promise.reject(refused("EIO", "open")) : open(path, ...rest);
+      });
+
+      await expect(act(id)).rejects.toThrow("EACCES: rm");
+
+      expect(await modeOf(inTrash(id, "shared/closed"))).toBe("555");
+    });
   });
 
   describe("when the move fails also for the open folder", () => {

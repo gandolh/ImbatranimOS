@@ -13,12 +13,22 @@ export async function openFolder(abs: string): Promise<number | null> {
   return stat.mode & 0o7777;
 }
 
-/** Open every folder of a tree to its owner. No link is followed, and what is gone by now is passed over. */
-async function openTree(abs: string): Promise<void> {
+type Opened = { folder: string; mode: number };
+
+/**
+ * Open the folders of a tree that their owner can't read, write or search, and note in `opened` the mode each had. No
+ * link is followed, and what is gone by now is passed over.
+ */
+async function openTree(abs: string, opened: Opened[]): Promise<void> {
   try {
-    if ((await openFolder(abs)) === null) return;
+    const stat = await fs.lstat(abs);
+    if (!stat.isDirectory()) return;
+    if ((stat.mode & OWNER_ONLY) !== OWNER_ONLY) {
+      await fs.chmod(abs, OWNER_ONLY);
+      opened.push({ folder: abs, mode: stat.mode & 0o7777 });
+    }
     for (const d of await fs.readdir(abs, { withFileTypes: true })) {
-      if (d.isDirectory()) await openTree(join(abs, d.name));
+      if (d.isDirectory()) await openTree(join(abs, d.name), opened);
     }
   } catch (err) {
     if ((err as NodeJS.ErrnoException).code !== "ENOENT") throw err;
@@ -26,14 +36,22 @@ async function openTree(abs: string): Promise<void> {
 }
 
 /**
- * Delete a tree that this program made, moved aside, or has in the Trash. `fs.rm` stops at a folder its owner can't write into, and says so
- * while it still deletes other parts of the tree.
+ * Delete a tree that this program made, moved aside, or has in the Trash. `fs.rm` stops at a folder its owner can't write
+ * into, and says so while it still deletes other parts of the tree. When the tree can't go with its folders open either,
+ * another user's folder is in it, say, those that are left get their modes back, and the delete's error is the answer.
  */
 export async function removeUnpacked(abs: string): Promise<void> {
   await fs.rm(abs, { recursive: true, force: true }).catch(async (err: NodeJS.ErrnoException) => {
     if (err.code !== "EACCES" && err.code !== "EPERM") throw err;
-    await openTree(abs);
-    await fs.rm(abs, { recursive: true, force: true });
+    const opened: Opened[] = [];
+    try {
+      await openTree(abs, opened);
+      await fs.rm(abs, { recursive: true, force: true });
+    } catch (refusal) {
+      // The inner ones first: nobody gets to them through a folder that is closed.
+      for (const { folder, mode } of opened.reverse()) await giveMode(folder, mode).catch(() => undefined);
+      throw refusal;
+    }
   });
 }
 

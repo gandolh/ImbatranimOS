@@ -1,3 +1,4 @@
+import { promises } from "fs";
 import * as fs from "fs/promises";
 import * as os from "os";
 import { join } from "path";
@@ -366,5 +367,28 @@ describe("audit call sites", () => {
       .map((l) => parseEntry(l))
       .find((l) => l.event === "files.trash.emptied");
     expect(entry?.meta?.items).toBe(2);
+  });
+
+  it("an emptying that was refused in part is recorded with what went and what stayed", async () => {
+    const trash = new TrashService(new FilesService(), logs);
+    for (const name of ["a.txt", "b.txt", "c.txt"]) {
+      await fs.writeFile(join(home, name), name);
+      await trash.trash(name);
+    }
+    const { rm } = promises;
+    const refusal = jest.spyOn(promises, "rm").mockImplementation((path, options) => {
+      return String(path).endsWith("files/b.txt") ? Promise.reject(new Error("EIO: rm")) : rm(path, options);
+    });
+
+    await expect(trash.empty()).rejects.toThrow("EIO: rm");
+    refusal.mockRestore();
+    await logs.flush();
+
+    const entry = (await fs.readFile(logPath(), "utf8"))
+      .trim()
+      .split("\n")
+      .map((l) => parseEntry(l))
+      .find((l) => l.event === "files.trash.emptied");
+    expect(entry?.meta).toEqual({ items: 2, stayed: 1 });
   });
 });

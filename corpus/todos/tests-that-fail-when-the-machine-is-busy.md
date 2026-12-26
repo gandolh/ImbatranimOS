@@ -72,6 +72,15 @@ backend suite straight after:
   explains it: a step of the clock ended the wait. Not proved. [Brief 261](../briefs/done/261-a-clock-that-steps-changes-no-wait.md)
   mends that wait.
 
+A sixth failed once on 2026-12-26, in the test step of `npm run check`. It passed in the forced run of every suite
+straight after and in twelve runs alone:
+
+- `apps/backend/src/modules/marketplace/marketplace-servers.spec.ts`, one of the three cases of "go on past a port another
+  program holds": "The server exited with 1 before it was ready" for the first of the two apps. `takePort` in
+  `marketplace-servers.service.ts` looks whether a port is free and lets it go before the app's server binds it, so a
+  program outside the backend can take the port in between. Which program did wasn't found, and the test doesn't keep
+  what the server wrote as it ended. Not proved.
+
 Two things beside them, not tests:
 
 - `apps/backend/src/modules/marketplace/marketplace-servers.service.ts` measures how long it waits for a server's health

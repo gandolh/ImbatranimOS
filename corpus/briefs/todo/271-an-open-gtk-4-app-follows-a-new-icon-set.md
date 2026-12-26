@@ -1,51 +1,69 @@
 # Brief 271: An open GTK 4 app follows a new icon set at once
 
-**Depends on:** none. Not beside 226, which answers on the same D-Bus name, nor 270.
+**Depends on:** none. Not beside 226, which answers on the same D-Bus name.
 
-**Builder:** Opus: what a toolkit does with a new answer is only known from a run, and more than icons could move.
+**Builder:** Opus: the portal answers for every setting of GTK 4 after this, and one wrong value changes the text or the
+title bar of every GTK 4 app.
 
-**Stopped 2026-12-26 by its own rule, nothing built:** more than icons moved. What moved and the question for the owner are
-in the note at the end.
+**Drawing:** design/271-an-open-gtk-4-app-follows-a-new-icon-set/, approved 2026-12-26.
 
 **Before you start:** run `brief-board guide`.
 
-Filed 2026-12-24 from this repo's open todos, which the owner had read and asked to be built: stored data stays as it
-is, and nothing a person sees changes without an approved drawing. The code was read again before filing. Line numbers
-are from that day.
+Written again on 2026-12-26. The first version stopped by its own rule, because more than the icons moved. The owner
+then said yes to the one change a person sees that the working way brings. What the first try measured is in the note
+at the end, and its code was not kept in the repo.
 
 ## Context
 
 Change the icon set, or go from light to dark, with a GTK 4 app open: the desktop and GTK 3 apps follow at once, and
-the GTK 4 app keeps its old icons until it is started again. After this it follows too.
+the GTK 4 app keeps its old icons until it is started again. After this it follows within two seconds.
 
-GTK 4 reads the name from a file at its start (`apps/backend/src/modules/linux-apps/toolkit-icons.ts:162`). It would
-ask our Settings portal, but only when the bus lists `org.freedesktop.portal.Desktop` as a service it can start, and
-the image has no such service file (section 7 of `corpus/wiki/research-linux-icon-themes.md`, read there from GTK
-4.24.1's source). Our portal is on every session's bus already and answers `org.freedesktop.appearance` only
-(`apps/backend/src/modules/linux-apps/dbus/settings.ts:60` and `:164-173`). Not tried.
+GTK 4 asks our Settings portal only when the bus lists `org.freedesktop.portal.Desktop` as a service it can start, and
+the image has no such service file. Once the bus lists it, GTK 4.24.1 takes every setting from the portal. A setting
+that the portal lacks gets GNOME's default, not the value from GTK 4's own file. So the portal has to answer every
+setting with the value that GTK 4 uses today. The first try did that by hand for eleven keys, and in light mode both
+GTK 4 apps were the same to the pixel.
+
+One change comes with the icons and can't be left out. On a dark desktop a plain GTK 4 app, one without libadwaita,
+gets a dark window, because GTK 4 reads the mode from the same answer that libadwaita needs. Today such an app stays
+light and takes its icons from the dark variant, so with Fluent they are pale on a light ground.
 
 ## Decisions
 
 All settled. None is open.
 
-- **The backend writes the service file into the session's runtime folder,** where D-Bus looks for services that come
-  and go, before it starts the bus. So the image, the home folder and the dev container stay as they are.
-- **Its command is one that fails.** The backend owns the name itself; an app that asks a moment too early then gets a
-  quick error, and does what it does today.
-- **The portal also answers `icon-theme` under `org.gnome.desktop.interface`,** with the name that the GTK 4 file
-  gets, and signals a change. It answers no other key of that group: a key it doesn't give stays with the app's own
+- **The backend writes the service file into the session's runtime folder,** under `dbus-1/services/`, before it
+  starts the bus. Its command is one that fails. The backend owns the name itself, so an app that asks a moment too
+  early gets a quick error and does what it does today.
+- **The portal answers every key that GTK 4 asks a portal for.** The list is the table in GTK 4.24.1's Wayland
+  backend, which pairs each key with a name of `GtkSettings`. Read it in the source, as section 7 of
+  `corpus/wiki/research-linux-icon-themes.md` did, and write the list on the decisions page.
+- **A value comes from GTK 4's own file when the file has it,** and otherwise it is the value GTK 4 uses today.
+  `gtk-4.0/settings.ini` in the session's config home holds what a person or an app wrote, and brief 270 keeps those
+  lines byte for byte. A font or a button layout written there shows in an app today, so it has to show after this
+  too. The portal reads the file at each `Read` and `ReadAll`, so an app started later gets what the file says at that
+  moment, as it does today.
+- **Today's values are measured, not copied.** `gtk4-query-settings` on a bus without the service file gives them, in
+  light and in dark. The first try's eleven are in the note at the end and are a place to start.
+- **The measure is that list.** With the change, `gtk4-query-settings` prints the same lines as without it in light
+  mode. In dark mode only the lines that carry the mode differ.
+- **A plain GTK 4 app goes dark with the desktop** (owner, 2026-12-26). Its icons then fit, and `toolkitIconThemes`
+  gives GTK 4 the mode's variant already. Nothing else may move. If a font, a title bar, the cursor, a file dialog or
+  the opening of links changes in any app of the walk, stop and write what moved.
+- **The text editor's file dialog sat one pixel higher in the first try.** Find the cause before anything else is
+  built. A setting that differs gets its answer. If the lists are equal and the pixel stays, stop and report it with
+  both pictures.
+- **The portal signals a change for `icon-theme` alone,** when the set or the mode changes. It doesn't watch the
   file.
-- **Only icons may move.** If the fonts, the cursor, the file dialog or the opening of links change in any app of the
-  walk, stop and write what moved.
 - **The files stay.** An app outside a desktop session still reads them, and stored data stays as it is.
-- **No drawing:** the icons are the ones the same app shows today after a restart.
 
 ## Files you OWN
 
 - `apps/backend/src/modules/linux-apps/dbus/settings.ts`, `apps/backend/src/modules/linux-apps/dbus/settings.spec.ts`,
   `apps/backend/src/modules/linux-apps/dbus/bus.integration.spec.ts`
 - `apps/backend/src/modules/linux-apps/session-bus.service.ts`
-- `corpus/wiki/decisions-linux-apps-icons.md` (it has room)
+- A new file beside `settings.ts` that reads GTK 4's key file, with its spec
+- `corpus/wiki/decisions-linux-apps-icons.md` and `corpus/wiki/status-linux-apps-layer.md` (both have room)
 
 ## Files you must NOT touch
 
@@ -53,59 +71,86 @@ All settled. None is open.
 
 ## What to do
 
-1. Show it first in the dev container with a GTK 4 app that has icons in its header bar: change the set and capture.
-   Then write the service file by hand and ask the bus for its list of startable names. If the name isn't there, stop
-   and say so.
-2. Add the key and the signal to the server, then the file.
-3. Capture the same four apps before and after, in light and dark: one with libadwaita, one plain GTK 4 app, Firefox
-   and one Qt app.
-4. Write on the decisions page what the plain GTK 4 app does in dark mode: whether its window goes dark decides
-   whether the dark icons are right for it. Nobody has tried one yet.
+1. Measure today. Save the list of `gtk4-query-settings` in light and in dark, on a bus without the service file, and
+   capture the four apps of the walk: GNOME Text Editor, which has libadwaita, Transmission, which is plain GTK 4,
+   Firefox and FeatherPad, which is Qt. Take each in light and dark, freshly started, with its file dialog open.
+2. Read GTK 4.24.1's table and write down every key, its type and the `GtkSettings` name it stands for.
+3. Write the tests first: `ReadAll` answers every key of the table, a key that the file sets wins over today's value,
+   the change of set or mode sends one signal for `icon-theme`, and the bus lists the name as one it can start.
+4. Build it, and compare the two lists of step 1 with the new ones.
+5. Walk the four apps again. Change the set and the mode with both GTK 4 apps open. Then give the home a GTK 4 file
+   with a font and a button layout of its own, and start both apps again.
+6. Type a letter with a dead key in the text editor, and click a link in an About dialog, before and after.
+7. Write on the decisions page what the portal answers and why, and take "keeps its icons until its next start" off
+   the status page.
 
 ## Acceptance
 
 - `gdbus` reads `icon-theme` from the portal on a real session bus and prints the set's name.
-- The open GTK 4 app shows the new set within two seconds, by its captures.
-- Apart from the icons, the captures of the four apps are the same before and after.
+- An open GTK 4 app shows the new set within two seconds, by its captures.
+- `gtk4-query-settings` prints the same list before and after in light mode. In dark mode the outcome names each
+  line that differs, and each of them carries the mode.
+- In light mode the captures of the four apps are the same to the pixel before and after. In dark mode only
+  Transmission's window differs, and it looks as in the drawing.
+- With a font and a button layout in GTK 4's own file, a newly started app shows both, before and after.
+- The dead key gives the same letter and the link opens the same way, before and after.
 - `npm run check` exits 0.
 
-## Note (2026-12-26): stopped, more than icons moved
+## Owner steps
 
-The change was written and tried in the dev container, and its code is not in the repo. The icons do follow: an open GNOME
-Text Editor (libadwaita) and an open Transmission (plain GTK 4) showed Fluent's icons in the pictures taken two seconds after
-the change of set, and the portal answered the set's name to `gdbus`.
+- `node cli.ts imbatranim-os all` from vps-deploy. Then open Transmission, or another plain GTK 4 app, and change the
+  icon set and the mode in Settings.
 
-**What moved with them,** in both GTK 4 apps, because the decision "a key it doesn't give stays with the app's own file" is not
-what GTK 4.24.1 does. Once the bus lists the portal's service, GTK 4 takes every setting from the portal, and one that the
-portal lacks gets GNOME's default. With our service file and no new key at all the list of settings changed the same way.
+## Owner decisions
 
-| Setting | Today | With the portal |
-| --- | --- | --- |
-| Font | Sans 10 | Adwaita Sans 11: larger text, wider windows |
-| Title bar buttons | minimise, maximise, close | close alone |
-| Cursor theme | none named | Adwaita |
-| Font smoothing and hinting | the font files' own | both off |
-| Input method | chosen by GTK | `simple` |
-| A plain GTK 4 app in dark mode | light | dark |
+- Settled 2026-12-26 (owner): a plain GTK 4 app may go dark with the desktop. Which keys the portal answers and where
+  their values come from are the controller's calls.
 
-**How it was measured.** GTK's own `gtk4-query-settings` on a bus with and without the service file, in light and dark. Then the
-same walk on a build without and with the change: the two apps, Firefox and FeatherPad (Qt), a change of set and of mode with a
-GTK 4 app open, a fresh start in light and dark, and the file dialog. Firefox's window was the same to the pixel in dark. Its
-light pictures and its file dialog can't be compared, because its first-run pages differed. FeatherPad opens 10 px shorter at
-each start, without the change too, and nothing else was seen to move in it. The opening of links was not tried.
+## Note from the first try (2026-12-26)
 
-**Seen on the way, today's behaviour:** a plain GTK 4 app keeps a light window on a dark desktop, but its icons come from the
-dark variant. With Fluent they are pale on a light ground and hard to see.
+The first version of this brief had the portal answer `icon-theme` and nothing else, on the belief that a key it
+doesn't give stays with the app's own file. It was written and tried in the dev container. The icons did follow: an
+open GNOME Text Editor and an open Transmission showed Fluent's icons two seconds after the change of set, and the
+portal answered the set's name to `gdbus`.
 
-**What is open:**
-- **No way was found that moves only the icons.** A fixed theme name in GTK 4's file, whose own `Inherits` line changes, moves
-  nothing in an open app, after eight seconds and a click. It takes the new set at its next start, as today.
-- **One way moves the icons and one thing more.** The portal also answers the settings above with the values GTK 4 uses today.
-  Tried with the same pictures: in light mode both windows are the same to the pixel, with their three buttons, and the icons
-  follow within two seconds. In dark mode the plain GTK 4 app goes dark and its icons fit. libadwaita apps are as today; the
-  text editor's file dialog sat one pixel higher. It can't leave the plain app light, because GTK 4 reads the mode that
-  libadwaita needs. A font or cursor that a person wrote into GTK 4's own file would lose to the portal, unless the backend
-  reads that file and answers with it. Typing with an input method was not tried.
+**What moved with them,** in both GTK 4 apps. With the service file alone, and no new key at all, the list of settings
+changed the same way.
 
-**The question for the owner:** may a plain GTK 4 app go dark with the desktop? If yes, this brief is written again for the
-second way, with a drawing. If no, it is closed, and an open GTK 4 app keeps its icons until its next start.
+| Setting                        | Today                     | With the portal                             |
+| ------------------------------ | ------------------------- | ------------------------------------------- |
+| Font                           | Sans 10                   | Adwaita Sans 11: larger text, wider windows |
+| Title bar buttons              | minimise, maximise, close | close alone                                 |
+| Cursor theme                   | none named                | Adwaita                                     |
+| Font smoothing and hinting     | the font files' own       | both off                                    |
+| Input method                   | chosen by GTK             | `simple`                                    |
+| A plain GTK 4 app in dark mode | light                     | dark                                        |
+
+**How it was measured.** GTK's own `gtk4-query-settings` on a bus with and without the service file, in light and
+dark. Then the same walk on a build without and with the change: the two apps, Firefox and FeatherPad, a change of set
+and of mode with a GTK 4 app open, a fresh start in light and dark, and the file dialog. Firefox's window was the same
+to the pixel in dark. Its light pictures and its file dialog can't be compared, because its first-run pages differed.
+FeatherPad opens 10 px shorter at each start, without the change too, and nothing else was seen to move in it.
+
+**The second try, which this brief builds.** The portal also answered these keys, with the values on the right. In
+light mode both windows were the same to the pixel, with their three buttons, and the icons followed within two
+seconds. In dark mode Transmission went dark and its icons fitted. The text editor was as today, but its file dialog
+sat one pixel higher.
+
+| Group                              | Key                     | Value                          |
+| ---------------------------------- | ----------------------- | ------------------------------ |
+| `org.gnome.desktop.interface`      | `font-name`             | `Sans 10`                      |
+| `org.gnome.desktop.interface`      | `gtk-theme`             | `Default`                      |
+| `org.gnome.desktop.interface`      | `cursor-theme`          | `default`                      |
+| `org.gnome.desktop.interface`      | `cursor-size`           | 24                             |
+| `org.gnome.desktop.interface`      | `cursor-blink-timeout`  | 10                             |
+| `org.gnome.desktop.interface`      | `font-antialiasing`     | `grayscale`                    |
+| `org.gnome.desktop.interface`      | `font-hinting`          | `slight`                       |
+| `org.gnome.desktop.interface`      | `gtk-im-module`         | empty                          |
+| `org.gnome.desktop.wm.preferences` | `button-layout`         | `menu:minimize,maximize,close` |
+| `org.gnome.desktop.sound`          | `input-feedback-sounds` | true                           |
+
+**Not tried in either:** typing with an input method, the opening of links, and a GTK 4 file with a person's own
+values.
+
+**What does not work.** A fixed theme name in GTK 4's file, whose own `Inherits` line changes, moves nothing in an
+open app, after eight seconds and a click. The app takes the new set at its next start, as today.

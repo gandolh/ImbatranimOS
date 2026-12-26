@@ -8,7 +8,7 @@ tags: [icons, linux-apps, gtk, qt]
 # What Linux apps' icons left open
 
 Promoted on 2026-12-24 to [brief 270](../briefs/done/270-an-apps-setting-survives-a-change-of-the-look.md) (built 2026-12-26), [brief
-271](../briefs/todo/271-an-open-gtk-4-app-follows-a-new-icon-set.md) (tried 2026-12-26, stopped, waits for the owner) and [brief
+271](../briefs/todo/271-an-open-gtk-4-app-follows-a-new-icon-set.md) (tried 2026-12-26 and written again after the owner's yes) and [brief
 283](../briefs/done/283-qt-apps-take-the-desktops-icons.md) (closed: the owner said no). What is still open is marked
 below.
 

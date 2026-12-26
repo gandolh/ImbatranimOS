@@ -8211,3 +8211,10 @@ period too many. Ready for deploy.
 changed. Once the bus lists our Settings portal, GTK 4 takes every setting from it: larger text, a title bar with the close
 button alone, and a plain GTK 4 app that goes dark. A portal that also answers today's values leaves only the last of these. The
 brief stays in todo with the question for the owner.
+
+## [2026-12-26] decision | A plain GTK 4 app may go dark with the desktop
+
+The owner said yes to the one change a person sees when an open GTK 4 app follows a new icon set. [Brief
+271](briefs/todo/271-an-open-gtk-4-app-follows-a-new-icon-set.md) is written again for that way: the portal answers every
+setting that GTK 4 asks it for, from GTK 4's own file where the file has the value and with today's value otherwise. The
+approved pictures are in `design/271-an-open-gtk-4-app-follows-a-new-icon-set/`.

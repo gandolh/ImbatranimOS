@@ -85,8 +85,9 @@ The rules:
   it started.
 - A plain GTK 4 app (no libadwaita) stays light on a dark desktop, so the dark variant's pale icons are wrong for it. Seen
   with Transmission 4.1.5 and Fluent on 2026-12-26. The Settings portal would make it dark and let open GTK 4 apps follow,
-  but it moves fonts, title bar buttons and more: [brief 271](../briefs/todo/271-an-open-gtk-4-app-follows-a-new-icon-set.md)
-  stopped there and waits for the owner.
+  but it moves fonts, title bar buttons and more unless it answers every setting that GTK 4 asks for. The owner said yes
+  to the dark window on 2026-12-26, and [brief 271](../briefs/todo/271-an-open-gtk-4-app-follows-a-new-icon-set.md) builds
+  it that way.
 - Our own themes hold app icons only. A GTK app's toolbar and file dialog draw from Adwaita as before, where GTK looks
   after the named theme. No icon went missing in the captures, with our set or with Fluent, in light or dark.
 

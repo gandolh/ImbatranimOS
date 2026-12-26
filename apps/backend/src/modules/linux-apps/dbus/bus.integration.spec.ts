@@ -6,7 +6,12 @@ import { join } from "node:path";
 import { promisify } from "node:util";
 import { BUS, DbusConnection } from "./connection";
 import { CLOSED_BY_CALL, NOTIFICATIONS, NotificationsServer, type ShownNotification } from "./notifications";
-import { APPEARANCE, SETTINGS, SettingsServer } from "./settings";
+import { APPEARANCE, GTK_INTERFACE, SETTINGS, SettingsServer } from "./settings";
+import { SessionBusService } from "../session-bus.service";
+import { sessionBusPath } from "../session-bus.paths";
+import type { PrefsService } from "../../prefs/prefs.service";
+import type { SessionApps } from "../../wayland/session-apps";
+import type { WaylandGateway } from "../../wayland/wayland.gateway";
 import type { Message } from "./wire";
 
 const has = (cmd: string) => spawnSync("sh", ["-c", `command -v ${cmd}`]).status === 0;
@@ -147,7 +152,7 @@ withBus("the notification service on a real session bus", () => {
 
   it("answers GLib's Settings reads, and signals a change", async () => {
     const bus = await DbusConnection.open(path, process.getuid!());
-    const server = new SettingsServer((m) => bus.signal(m), null);
+    const server = new SettingsServer((m) => bus.signal(m), null, join(dir, "config"));
     bus.onMethodCall((call) => server.handle(call));
     const owned = await bus.call({
       destination: BUS.name,
@@ -195,21 +200,88 @@ withBus("the notification service on a real session bus", () => {
     expect(await gdbus("ReadOne", APPEARANCE, "accent-color")).toMatch(/^\(<\(0\.62\d*, 0\.29\d*, 0\.13\d*\)>,\)$/);
     expect(await gdbus("Read", APPEARANCE, "contrast")).toBe("(<<uint32 0>>,)");
     expect(await gdbus("ReadAll", "[]")).toContain("'color-scheme': <uint32 2>");
-    expect(await gdbus("ReadAll", "['org.gnome.*']")).toBe("(@a{sa{sv}} {},)");
+    expect(await gdbus("ReadOne", GTK_INTERFACE, "icon-theme")).toBe("(<'ImbatranimOS-Apricot-Light'>,)");
+    expect(await gdbus("ReadAll", "['org.gnome.desktop.wm.*']")).toContain(
+      "'button-layout': <'menu:minimize,maximize,close'>",
+    );
+    expect(await gdbus("ReadAll", "['org.kde.*']")).toBe("(@a{sa{sv}} {},)");
 
     server.update(
       JSON.stringify({
         state: { theme: "apricot", mode: "dark", accents: {} },
       }),
     );
-    for (let i = 0; i < 50 && signals.length < 2; i++) {
+    for (let i = 0; i < 50 && signals.length < 3; i++) {
       await new Promise((r) => setTimeout(r, 20));
     }
     expect(signals.map((m) => [m.member, m.body[0], m.body[1]])).toEqual([
       ["SettingChanged", APPEARANCE, "color-scheme"],
       ["SettingChanged", APPEARANCE, "accent-color"],
+      ["SettingChanged", GTK_INTERFACE, "icon-theme"],
     ]);
     bus.close();
     listener.close();
+  });
+});
+
+withBus("the bus the backend starts for a desktop session", () => {
+  let runtimeDir: string;
+  const kept = process.env;
+  const pids: number[] = [];
+
+  beforeEach(() => {
+    runtimeDir = mkdtempSync(join(tmpdir(), "imb-run-"));
+    process.env = { ...kept, XDG_RUNTIME_DIR: runtimeDir, XDG_CONFIG_HOME: join(runtimeDir, "config") };
+  });
+  afterEach(() => {
+    for (const pid of pids.splice(0)) process.kill(pid);
+    process.env = kept;
+    rmSync(runtimeDir, { recursive: true, force: true });
+  });
+
+  const ask = (address: string, method: string) =>
+    run("gdbus", [
+      ...["call", "--address", address, "--dest", BUS.name, "--object-path", BUS.path],
+      ...["--method", `${BUS.interface}.${method}`],
+    ]).then((r) => r.stdout);
+
+  /** Start the session's bus as the backend does, and answer its address once the portal is on it. */
+  async function started(): Promise<string> {
+    let start: (session: string) => void = () => undefined;
+    const service = new SessionBusService(
+      { addSessionHooks: (hooks: { started: typeof start }) => (start = hooks.started) } as unknown as WaylandGateway,
+      { record: (_: string, pid: number) => pids.push(pid), exited: () => undefined } as unknown as SessionApps,
+      { get: () => null, onChange: () => undefined } as unknown as PrefsService,
+    );
+    service.onModuleInit();
+    start("one");
+    const address = `unix:path=${sessionBusPath(runtimeDir, "one")}`;
+    for (let i = 0; i < 100; i++) {
+      const names = await ask(address, "ListNames").catch(() => "");
+      if (names.includes(SETTINGS.name)) return address;
+      await new Promise((r) => setTimeout(r, 20));
+    }
+    throw new Error("the portal never came to the bus");
+  }
+
+  it("lists the portal as a service it can start, or GTK 4 would not ask it", async () => {
+    expect(await ask(await started(), "ListActivatableNames")).toContain(SETTINGS.name);
+  });
+
+  it("gives an app that asks before the portal is there an error, and no wait", async () => {
+    await started();
+    const early = `unix:path=${join(runtimeDir, "early")}`;
+    const daemon = spawn(
+      "dbus-daemon",
+      ["--session", `--address=${early}`, "--nofork", "--nopidfile", "--print-address=1"],
+      { stdio: ["ignore", "pipe", "ignore"], env: process.env },
+    );
+    pids.push(daemon.pid!);
+    await once(daemon.stdout, "data");
+    const asked = run("gdbus", [
+      ...["call", "--address", early, "--dest", SETTINGS.name, "--object-path", SETTINGS.path],
+      ...["--method", `${SETTINGS.interface}.ReadAll`, "[]"],
+    ]);
+    await expect(asked).rejects.toThrow(/Spawn/);
   });
 });

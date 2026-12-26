@@ -1,12 +1,17 @@
 import type { HandlerResult } from "./connection";
+import { gtk4Settings, type Setting } from "./gtk4-settings";
+import { toolkitIconThemes } from "../toolkit-icons";
 import { Variant, type Message } from "./wire";
 import type { SignalSender } from "./notifications";
 
 /**
  * `org.freedesktop.portal.Settings` on a session's bus: the desktop's light
  * or dark mode and accent colour, for Linux apps whose toolkit reads them
- * (libadwaita does, and restyles live on `SettingChanged`). Only the
- * `org.freedesktop.appearance` namespace exists; any other answers empty.
+ * (libadwaita does, and restyles live on `SettingChanged`), and the icon
+ * theme for GTK 4, which follows it while it runs. GTK 4 then takes all its
+ * settings from here, so its others are answered too (`gtk4-settings.ts`).
+ * Only what the desktop decides is signalled: the rest is GTK 4's own file,
+ * read at each question. Any other namespace answers empty.
  *
  * https://flatpak.github.io/xdg-desktop-portal/docs/doc-org.freedesktop.portal.Settings.html
  */
@@ -18,6 +23,8 @@ export const SETTINGS = {
 } as const;
 
 export const APPEARANCE = "org.freedesktop.appearance";
+/** GNOME's settings for toolkits, where GTK 4 looks for the icon theme. */
+export const GTK_INTERFACE = "org.gnome.desktop.interface";
 
 /** The prefs key of the desktop's appearance dotfile. */
 export const APPEARANCE_PREF = "imbatranimos:appearance";
@@ -57,8 +64,6 @@ export type Appearance = {
   contrast: number;
 };
 
-const KEYS = ["color-scheme", "accent-color", "contrast"] as const;
-
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null;
 
 const hexToRgb = (hex: string): [number, number, number] => [
@@ -93,8 +98,16 @@ export function appearanceFrom(raw: string | null | undefined): Appearance {
   };
 }
 
-const variantOf = (key: (typeof KEYS)[number], a: Appearance): Variant =>
-  key === "accent-color" ? new Variant("(ddd)", a["accent-color"]) : new Variant("u", a[key]);
+/** What the desktop decides. A change of any of these is signalled. */
+function desktopSettings(stored: string | null): Setting[] {
+  const a = appearanceFrom(stored);
+  return [
+    [APPEARANCE, "color-scheme", new Variant("u", a["color-scheme"])],
+    [APPEARANCE, "accent-color", new Variant("(ddd)", a["accent-color"])],
+    [APPEARANCE, "contrast", new Variant("u", a.contrast)],
+    [GTK_INTERFACE, "icon-theme", new Variant("s", toolkitIconThemes(stored).gtk4)],
+  ];
+}
 
 function matches(pattern: string, namespace: string): boolean {
   if (pattern === "") return true;
@@ -132,30 +145,36 @@ const INTROSPECTION = `<!DOCTYPE node PUBLIC "-//freedesktop//DTD D-BUS Object I
 `;
 
 export class SettingsServer {
-  private current: Appearance;
+  private desktop: Setting[];
 
   constructor(
     private readonly signal: SignalSender,
     stored: string | null,
+    /** The user's config folder, which holds GTK 4's own file. */
+    private readonly configDir: string,
   ) {
-    this.current = appearanceFrom(stored);
+    this.desktop = desktopSettings(stored);
   }
 
   /** The appearance dotfile changed (or was reset: null): tell the apps. */
   update(stored: string | null): void {
-    const next = appearanceFrom(stored);
-    const before = this.current;
-    this.current = next;
-    for (const key of KEYS) {
-      if (JSON.stringify(before[key]) === JSON.stringify(next[key])) continue;
+    const before = this.desktop;
+    this.desktop = desktopSettings(stored);
+    this.desktop.forEach((setting, i) => {
+      if (JSON.stringify(before[i]) === JSON.stringify(setting)) return;
       this.signal({
         path: SETTINGS.path,
         interface: SETTINGS.interface,
         member: "SettingChanged",
         signature: "ssv",
-        body: [APPEARANCE, key, variantOf(key, next)],
+        body: setting,
       });
-    }
+    });
+  }
+
+  /** Every setting the portal answers, as it is now. */
+  private all(): Setting[] {
+    return [...this.desktop, ...gtk4Settings(this.configDir)];
   }
 
   handle(call: Message): HandlerResult | undefined {
@@ -164,12 +183,14 @@ export class SettingsServer {
       case "org.freedesktop.portal.Settings.ReadAll": {
         if (call.signature !== "as") return badArgs("ReadAll", "as");
         const patterns = call.body[0] as string[];
-        const all = patterns.length === 0 || patterns.some((p) => matches(p, APPEARANCE));
-        const entries = KEYS.map((k) => [k, variantOf(k, this.current)]);
-        return {
-          signature: "a{sa{sv}}",
-          body: [all ? [[APPEARANCE, entries]] : []],
-        };
+        const asked = new Map<string, [key: string, value: Variant][]>();
+        for (const [namespace, key, value] of this.all()) {
+          if (patterns.length > 0 && !patterns.some((p) => matches(p, namespace))) continue;
+          const entries = asked.get(namespace);
+          if (entries) entries.push([key, value]);
+          else asked.set(namespace, [[key, value]]);
+        }
+        return { signature: "a{sa{sv}}", body: [[...asked]] };
       }
       case "org.freedesktop.portal.Settings.ReadOne":
         return this.read(call, "ReadOne", false);
@@ -199,10 +220,8 @@ export class SettingsServer {
   private read(call: Message, member: string, wrap: boolean): HandlerResult {
     if (call.signature !== "ss") return badArgs(member, "ss");
     const [namespace, key] = call.body as [string, string];
-    if (namespace !== APPEARANCE || !(KEYS as readonly string[]).includes(key)) {
-      return notFound(`Requested setting not found: ${namespace} ${key}`);
-    }
-    const v = variantOf(key as (typeof KEYS)[number], this.current);
+    const v = this.all().find(([n, k]) => n === namespace && k === key)?.[2];
+    if (!v) return notFound(`Requested setting not found: ${namespace} ${key}`);
     return { signature: "v", body: [wrap ? new Variant("v", v) : v] };
   }
 }

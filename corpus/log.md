@@ -7873,7 +7873,7 @@ code before it became a brief. Nothing was built.
 - [Brief 270](briefs/done/270-an-apps-setting-survives-a-change-of-the-look.md), A Linux app's setting survives a
   change of the desktop's look: the desktop looks again before it replaces the file that linux apps keep their
   settings in, so a setting saved meanwhile stays.
-- [Brief 271](briefs/todo/271-an-open-gtk-4-app-follows-a-new-icon-set.md), An open GTK 4 app follows a new icon set
+- [Brief 271](briefs/done/271-an-open-gtk-4-app-follows-a-new-icon-set.md), An open GTK 4 app follows a new icon set
   at once: an open gtk 4 app takes the desktop's icon set and mode for its icons at once, as a gtk 3 app does.
 - [Brief 272](briefs/done/272-a-failed-unpacking-says-why-and-not-its-command.md), A failed unpacking says why, not
   which command ran: a full disk and a damaged tar are named in words when an archive is unpacked or a backup
@@ -8207,7 +8207,7 @@ period too many. Ready for deploy.
 
 ## [2026-12-26] finding | An open GTK 4 app can follow a new icon set, but not with its icons alone
 
-[Brief 271](briefs/todo/271-an-open-gtk-4-app-follows-a-new-icon-set.md) was tried and stopped by its own rule; no code
+[Brief 271](briefs/done/271-an-open-gtk-4-app-follows-a-new-icon-set.md) was tried and stopped by its own rule; no code
 changed. Once the bus lists our Settings portal, GTK 4 takes every setting from it: larger text, a title bar with the close
 button alone, and a plain GTK 4 app that goes dark. A portal that also answers today's values leaves only the last of these. The
 brief stays in todo with the question for the owner.
@@ -8215,7 +8215,7 @@ brief stays in todo with the question for the owner.
 ## [2026-12-26] decision | A plain GTK 4 app may go dark with the desktop
 
 The owner said yes to the one change a person sees when an open GTK 4 app follows a new icon set. [Brief
-271](briefs/todo/271-an-open-gtk-4-app-follows-a-new-icon-set.md) is written again for that way: the portal answers every
+271](briefs/done/271-an-open-gtk-4-app-follows-a-new-icon-set.md) is written again for that way: the portal answers every
 setting that GTK 4 asks it for, from GTK 4's own file where the file has the value and with today's value otherwise. The
 approved pictures are in `design/271-an-open-gtk-4-app-follows-a-new-icon-set/`.
 
@@ -8318,3 +8318,8 @@ picture. With our own set nothing changes. Ready for deploy.
 A restore that fails after its request was cut leaves "Restore failed" and the reason for the next desktop (1.819.0). Before, one that failed after the
 sessions had ended was told as done. Settings takes only the server's own 401 for the end, stops at its 503 and after five minutes without an answer,
 and tells a second try whose request never arrived apart from the first. Ready for deploy.
+
+## [2026-12-26] done | An open GTK 4 app follows a new icon set
+
+It takes the new set and the mode within two seconds (1.820.0), and a plain GTK 4 app is dark on a dark desktop. GTK 4 reads all its settings
+from our Settings portal now, which answers what the app's own file says or else GTK 4's own value. Ready for deploy.

@@ -154,3 +154,32 @@ values.
 
 **What does not work.** A fixed theme name in GTK 4's file, whose own `Inherits` line changes, moves nothing in an
 open app, after eight seconds and a click. The app takes the new set at its next start, as today.
+
+## Outcome (2026-12-26)
+
+Built, 1.820.0. An open GTK 4 app follows a change of the icon set or of the mode within two seconds, and a plain one is dark on a dark
+desktop, as drawn. One line of the acceptance can't be met as it is written: the list of settings in light mode. Ready for deploy (`all`).
+
+- **Where things are.** `dbus/gtk4-settings.ts` reads GTK 4's own file and holds today's values, `dbus/settings.ts` answers them beside the
+  desktop's four, and `session-bus.service.ts` writes the service file before it starts the bus. What the portal answers and why is on
+  [the decisions page](../../wiki/decisions-linux-apps-icons.md#gtk-4-takes-every-setting-from-our-settings-portal).
+- **The one pixel was no setting.** GTK 4 saves one size of the file dialog for all its apps: the text editor saves a height of 372, and
+  Transmission's dialog raises it to 374. The desktop opens a window in the middle at first, so 2 px more height is 1 px further up. Today's
+  build with 374 in the home gives the first try's second picture to the pixel. The first try had walked twice on one home.
+- **The list in light mode isn't the same: 10 of its 57 lines differ,** because a portal can't say "not set". Seven change nothing that is
+  drawn, by GTK's source: `gtk-xft-antialias` and `gtk-xft-hinting` (-1, now 1), `gtk-xft-hintstyle` (now `hintslight`), `gtk-xft-rgba` (now
+  `none`), `gtk-xft-dpi` (-1, now 98304), `gtk-cursor-theme-name` (now `default`) and `gtk-im-module` (now empty). Three are the desktop's
+  look: `gtk-interface-color-scheme` (now light), `gtk-interface-contrast` (now no preference) and `gtk-accent-color` (now a colour). In dark
+  mode the same ten differ. Of these, two have another value than in light: the mode, and the accent, which has a shade for each mode.
+- **Cursor size 0, not the first try's 24:** that number came from a line another walk had left in the home.
+- **Four apps, light and dark, each with its file dialog, before and after.** Both walks started from the same home. In light mode all
+  four are the same to the pixel. In dark mode only Transmission differs, and its window is the drawing's to the pixel. In the walk three
+  dialogs also differed in the minute of the walk's own folder and in a blinking caret. Taken again with the folder's time fixed, they are the same.
+- **Both GTK 4 apps open through a change of set and of mode:** two seconds later each is, to the pixel, what a fresh start draws. Before,
+  they kept their old icons.
+- **A file with Serif 14, two buttons in another order and a resolution of its own:** both apps show it, the same to the pixel before and
+  after, and the file is unchanged.
+- **The dead key gives the same letter before and after, but the wrong one:** `e` for an acute accent and `e`, in the text editor. AltGr itself
+  works. The fault is older than this brief and is left as it was. The link in Transmission's About dialog opens Firefox with its address both times.
+- **Tests first:** eight were red on the old code. Then 25 rules broken one at a time, each seen by a test.
+- `npm run check` exits 0 (2,687 backend tests, 257 end-to-end ones, 1,271 of the shell).

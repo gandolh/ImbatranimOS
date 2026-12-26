@@ -1,8 +1,8 @@
 import { required } from "../../lib/required";
 import { Injectable, Logger, OnModuleInit } from "@nestjs/common";
 import { spawn } from "node:child_process";
-import { mkdirSync, rmSync } from "node:fs";
-import { dirname } from "node:path";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { BUS, DbusConnection } from "./dbus/connection";
 import { NOTIFICATIONS, NotificationsServer } from "./dbus/notifications";
 import { SETTINGS, APPEARANCE_PREF, SettingsServer } from "./dbus/settings";
@@ -16,6 +16,14 @@ import { configHome, toolkitIconThemes, writeIconTheme } from "./toolkit-icons";
 const DO_NOT_QUEUE = 4;
 const PRIMARY_OWNER = 1;
 const START_TIMEOUT_MS = 5_000;
+
+/**
+ * Says that the bus can start our Settings portal: GTK 4 asks the portal only
+ * then. The backend owns the name itself, so the command runs only for an app
+ * that asks too early, and fails: the app gets an error at once and reads its
+ * own settings file.
+ */
+const PORTAL_SERVICE = `[D-BUS Service]\nName=${SETTINGS.name}\nExec=/bin/false\n`;
 
 const isU32 = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v) && v > 0 && v <= 0xffffffff;
 
@@ -34,7 +42,8 @@ const isU32 = (v: unknown): v is number => typeof v === "number" && Number.isInt
  * The desktop's look reaches Linux apps from here: the mode and the accent
  * through each session's Settings portal, and the icon theme's name through
  * the toolkits' own files in the home (`toolkit-icons.ts`), written at start
- * and at every change of the look, the mode or the icon choice.
+ * and at every change of the look, the mode or the icon choice. A GTK 4 app
+ * asks the portal for every setting, and hears a change of these while it runs.
  */
 @Injectable()
 export class SessionBusService implements OnModuleInit {
@@ -95,7 +104,12 @@ export class SessionBusService implements OnModuleInit {
       this.logger.warn(`No session bus: ${(e as Error).message}`);
       return;
     }
-    const ready = await this.startDaemon(session, path);
+    try {
+      this.listPortal(runtimeDir);
+    } catch (e) {
+      this.logger.warn(`GTK 4 apps follow a new icon set at their next start only: ${(e as Error).message}`);
+    }
+    const ready = await this.startDaemon(session, path, runtimeDir);
     if (!ready) return;
     try {
       await this.serveNotifications(session, path);
@@ -109,13 +123,25 @@ export class SessionBusService implements OnModuleInit {
     }
   }
 
-  /** Start the session's `dbus-daemon`; true once it listens. */
-  private startDaemon(session: string, path: string): Promise<boolean> {
+  /** Put the portal's service file where a bus looks for services that come and go. A bus reads the folder as it starts. */
+  private listPortal(runtimeDir: string): void {
+    const file = join(runtimeDir, "dbus-1", "services", `${SETTINGS.name}.service`);
+    if (existsSync(file) && readFileSync(file, "utf8") === PORTAL_SERVICE) return;
+    mkdirSync(dirname(file), { recursive: true, mode: 0o700 });
+    writeFileSync(file, PORTAL_SERVICE);
+  }
+
+  /** Start the session's `dbus-daemon`, which reads the service files under `runtimeDir`; true once it listens. */
+  private startDaemon(session: string, path: string, runtimeDir: string): Promise<boolean> {
     return new Promise((resolve) => {
       const child = spawn(
         "dbus-daemon",
         ["--session", `--address=unix:path=${path}`, "--nofork", "--nopidfile", "--print-address=1"],
-        { detached: true, stdio: ["ignore", "pipe", "ignore"] },
+        {
+          detached: true,
+          stdio: ["ignore", "pipe", "ignore"],
+          env: { ...process.env, XDG_RUNTIME_DIR: runtimeDir },
+        },
       );
       let settled = false;
       const done = (ok: boolean) => {
@@ -181,7 +207,7 @@ export class SessionBusService implements OnModuleInit {
   /** Answer the Settings portal with the desktop's mode and accent. */
   private async serveSettings(session: string, path: string): Promise<void> {
     const bus = await DbusConnection.open(path, process.getuid?.() ?? 0);
-    const server = new SettingsServer((m) => bus.signal(m), this.prefs.get(APPEARANCE_PREF));
+    const server = new SettingsServer((m) => bus.signal(m), this.prefs.get(APPEARANCE_PREF), configHome());
     bus.onMethodCall((call) => server.handle(call));
     bus.onClose(() => {
       if (this.settings.get(session) === server) this.settings.delete(session);

@@ -1,5 +1,5 @@
 ---
-summary: How Linux icon themes are used (briefs 189, 192, 193 and 281, 2026-12-22 to 2026-12-26) - the backend's lookup of an icon in a theme and `hicolor` only for Linux apps, the folders and file types Files and the desktop draw from the theme, and the icon theme GTK apps read from their toolkits' own files while Qt stays as it is.
+summary: How Linux icon themes are used (briefs 189, 192, 193, 271 and 281, 2026-12-22 to 2026-12-26) - the backend's lookup of an icon in a theme and `hicolor` only for Linux apps, the folders and file types Files and the desktop draw from the theme, the icon theme GTK 3 apps read from their toolkit's own files, every setting that GTK 4 apps take from our Settings portal, and why Qt stays as it is.
 updated: 2026-12-26
 ---
 
@@ -87,13 +87,9 @@ The rules:
   kept, in the keyfile, and it was still there after every change of theme in the walk. A home whose config folder has
   `dconf/user` gets no variable, and a `GSETTINGS_BACKEND` the backend was started with stays.
 - The files are written only where Linux apps exist (`NIX_STATE_HOME` is set).
-- A running GTK 3 app follows a change at once: GLib watches the keyfile. A running GTK 4 app keeps what it read when
-  it started.
-- A plain GTK 4 app (no libadwaita) stays light on a dark desktop, so the dark variant's pale icons are wrong for it. Seen
-  with Transmission 4.1.5 and Fluent on 2026-12-26. The Settings portal would make it dark and let open GTK 4 apps follow,
-  but it moves fonts, title bar buttons and more unless it answers every setting that GTK 4 asks for. The owner said yes
-  to the dark window on 2026-12-26, and [brief 271](../briefs/todo/271-an-open-gtk-4-app-follows-a-new-icon-set.md) builds
-  it that way.
+- A running GTK 3 app follows a change at once: GLib watches the keyfile. A running GTK 4 app follows since brief 271,
+  through the Settings portal ([below](#gtk-4-takes-every-setting-from-our-settings-portal)). Outside a desktop session it
+  still reads its file, as it starts.
 - Our own themes hold app icons only. A GTK app's toolbar and file dialog draw from Adwaita as before, where GTK looks
   after the named theme. No icon went missing in the captures, with our set or with Fluent, in light or dark.
 
@@ -108,6 +104,40 @@ single click came out the same.
   changes colours).
 - *Consequence*: Qt apps keep Qt's own icons. What else is left is in [the
   todo](../todos/what-linux-apps-icons-left-open.md).
+
+## GTK 4 takes every setting from our Settings portal
+_2026-12-26_ — Brief 271, with [its drawing](../../design/271-an-open-gtk-4-app-follows-a-new-icon-set/README.md). An
+open GTK 4 app shows a new icon set, and a plain one (no libadwaita) the desktop's mode, within two seconds. A plain
+one was light on a dark desktop before, with the dark variant's pale icons on it; the owner said yes to its dark window.
+- **The bus lists our portal as a service it can start.** GTK 4 asks a portal only then (`gdk/gdk.c`, 449 to 492). The
+  backend writes `dbus-1/services/org.freedesktop.portal.Desktop.service` into the runtime folder before it starts a
+  session's bus. The command in it is `/bin/false`, because the backend owns the name itself: an app that asks too early
+  gets an error at once and reads its own file.
+- **Every key is answered,** the whole table of `gdk/wayland/gdksettings-wayland.c` in GTK 4.24.1 (lines 269 to 315).
+  With the portal there, GTK 4 reads nothing else, and a key it lacks gets GNOME's default: larger text, the close button
+  alone. The names are in `linux-apps/dbus/gtk4-settings.ts`: 17 in `org.gnome.desktop.interface`, 21 in nine other
+  groups of GNOME's, and four in `org.freedesktop.appearance`.
+- **A value is what the app would have used without the portal:** the line of `gtk-4.0/settings.ini`, else GTK 4's own.
+  The file is read at each question, by GLib's rules: the last line of a key counts, one line that is no entry spoils the
+  file, and a number out of GTK's range is left out. The portal never writes it.
+- **The desktop decides four:** the mode, the accent, the contrast and the icon theme. Only these are signalled, and a line
+  for them in the file no longer counts in a session. Libadwaita and Firefox read the first three from the same answer.
+- **A portal can't say "not set".** So ten lines of `gtk4-query-settings` differ from a session without it, in light mode
+  too: the four of the font smoothing, the resolution, the cursor theme's name, the input method, the mode, the contrast
+  and the accent. The first seven change nothing: with `gtk-font-rendering` on automatic GTK 4 doesn't use the smoothing
+  (`gtk/gtkwidget.c`, 6795 to 6830), 98304 is the 96 dpi it takes when none is set (`gtk/gtkcssinitialvalue.c`, 49 to 60),
+  on Wayland it uses the cursor's size and not the theme's name (`gdk/wayland/gdkdisplay-wayland.c`, 1144 to 1151), and an
+  empty input method is passed over (`gtk/gtkimmodule.c`). The last three are the desktop's look: a plain app whose own
+  style asks for `accent_color` now gets the desktop's.
+- *Limit*: with `gtk-font-rendering=manual` and no hint style of its own, a GTK 4 app hints slightly, and no longer as
+  fontconfig says.
+- *Trap in a comparison*: GTK 4 saves one size of the file dialog for all its apps, and the desktop opens a window where it
+  was last closed. Two walks on one home differ by a pixel without any change of code. Start each from the same home.
+- *What brief 226 has to keep*, which answers on the same name: the service file, every key here, and the signal. With
+  `GTK_USE_PORTAL=1` a GTK 3 app would take these settings from the portal as well, the dark variant of the icons among
+  them, and GTK 3's window stays light. That has to be tried first.
+- *Rejected*: the icon theme alone (it moves fonts and title bars); a fixed theme name whose `Inherits` line changes (an
+  open app doesn't look again); a watch on the file.
 
 ## Qt apps don't take GTK's platform theme either
 _2026-12-25_ — Brief 283, the owner's no to the drawing. `QT_QPA_PLATFORMTHEME=gtk3` was tried with FeatherPad and

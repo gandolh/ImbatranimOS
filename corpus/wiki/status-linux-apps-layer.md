@@ -1,6 +1,6 @@
 ---
-summary: The first Linux apps layer (briefs 01-06) as built, 2026-11-03 - Nix in the image with Firefox, the Wayland host, input and title bars, popups, the Linux apps pane, lifecycle and sleep - moved unchanged out of status.md to keep it under its line cap. Branch, sizes and what each brief proved. Later: 89 (2026-11-17, fixed 2026-11-19), a playing video as VP8, JPEG when the tab can't decode it. On 2026-12-14 (brief 170) the pin moved to NixOS 26.11; since 2026-12-16 (brief 173) Updates offers Rebuild when a newer image pin left the apps on an older build. Since 2026-12-24 (brief 208) a Linux window that nothing can be seen of goes quiet too, and the idle cover comes no sooner for it.
-updated: 2026-12-24
+summary: The first Linux apps layer (briefs 01-06) as built, 2026-11-03 - Nix in the image with Firefox, the Wayland host, input and title bars, popups, the Linux apps pane, lifecycle and sleep - moved unchanged out of status.md to keep it under its line cap. Branch, sizes and what each brief proved. Later: 89 (2026-11-17, fixed 2026-11-19), a playing video as VP8, JPEG when the tab can't decode it. On 2026-12-14 (brief 170) the pin moved to NixOS 26.11; since 2026-12-16 (brief 173) Updates offers Rebuild when a newer image pin left the apps on an older build. Since 2026-12-24 (brief 208) a Linux window that nothing can be seen of goes quiet too, and the idle cover comes no sooner for it. Since 2026-12-26 (brief 271) an open GTK 4 app follows the icon set and the mode.
+updated: 2026-12-26
 ---
 
 > Moved here unchanged from [status.md](status.md) on 2026-11-06.
@@ -94,6 +94,13 @@ drop, because the store learns its place only then.
 - **The limit.** A covered window is asked as one in sight is: by what it drew in 3 s at the deadline. A build that prints
   a line every ten seconds can be between two lines just then, and the cover comes, whether its window is covered or not.
   A tab that is hidden at the deadline is covered at once, whatever its windows draw.
+
+## Later: an open GTK 4 app follows the icon set (2026-12-26)
+
+Since [brief 271](../briefs/done/271-an-open-gtk-4-app-follows-a-new-icon-set.md) (ready for deploy) an open GTK 4 app
+shows a new icon set within two seconds, as the desktop and GTK 3 apps do, and a plain one goes dark with the desktop. It
+takes all its settings from our Settings portal, which answers what the app's own file says or else GTK 4's own value
+([decisions-linux-apps-icons.md](decisions-linux-apps-icons.md#gtk-4-takes-every-setting-from-our-settings-portal)).
 
 ## Later: NixOS 26.11 (2026-12-14)
 

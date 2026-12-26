@@ -1,13 +1,25 @@
-import { readFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { APPEARANCE, APPEARANCE_PREF, SETTINGS, STRONG, SettingsServer, appearanceFrom } from "./settings";
+import {
+  APPEARANCE,
+  APPEARANCE_PREF,
+  GTK_INTERFACE,
+  SETTINGS,
+  STRONG,
+  SettingsServer,
+  appearanceFrom,
+} from "./settings";
 import { MessageType, Variant, marshal, unmarshal, type Message } from "./wire";
 
 const stored = (state: object) => JSON.stringify({ state, version: 1 });
 
+const config = mkdtempSync(join(tmpdir(), "imb-config-"));
+afterAll(() => rmSync(config, { recursive: true, force: true }));
+
 function setup(raw: string | null = null) {
   const signals: Parameters<ConstructorParameters<typeof SettingsServer>[0]>[0][] = [];
-  const server = new SettingsServer((m) => signals.push(m), raw);
+  const server = new SettingsServer((m) => signals.push(m), raw, config);
   return { server, signals };
 }
 
@@ -113,22 +125,78 @@ describe("the settings service", () => {
       ["color-scheme", "u"],
       ["accent-color", "(ddd)"],
       ["contrast", "u"],
+      ["reduced-motion", "u"],
     ]);
     expect(back[0][0][1][0][1].value).toBe(1);
   });
 
+  it("answers GTK 4 everything it asks for: the theme in the desktop's mode, and each other key once", () => {
+    const { server } = setup(stored({ theme: "apricot", mode: "dark", icons: "fluent" }));
+    const r = server.handle(call("ReadAll", "as", [["org.gnome.*", APPEARANCE]])) as {
+      body: [string, [string, Variant][]][][];
+    };
+    // the names of GTK 4.24.1's table (gdk/wayland/gdksettings-wayland.c), one list for each namespace
+    expect(Object.fromEntries(r.body[0].map(([n, entries]) => [n, entries.map(([k]) => k).sort()]))).toEqual({
+      "org.freedesktop.appearance": ["accent-color", "color-scheme", "contrast", "reduced-motion"],
+      "org.gnome.desktop.a11y": ["always-show-text-caret"],
+      "org.gnome.desktop.a11y.interface": ["high-contrast", "keyboard-focus-visible-timeout", "show-status-shapes"],
+      "org.gnome.desktop.interface": [
+        ...["cursor-blink", "cursor-blink-time", "cursor-blink-timeout", "cursor-size", "cursor-theme"],
+        ...["enable-animations", "font-antialiasing", "font-hinting", "font-name", "font-rendering"],
+        ...["font-rgba-order", "gtk-enable-primary-paste", "gtk-im-module", "gtk-theme", "icon-theme"],
+        ...["overlay-scrolling", "text-scaling-factor"],
+      ],
+      "org.gnome.desktop.peripherals.mouse": ["double-click", "drag-threshold"],
+      "org.gnome.desktop.privacy": ["recent-files-max-age", "remember-recent-files"],
+      "org.gnome.desktop.sound": ["event-sounds", "input-feedback-sounds", "theme-name"],
+      "org.gnome.desktop.wm.preferences": [
+        ...["action-double-click-titlebar", "action-middle-click-titlebar", "action-right-click-titlebar"],
+        "button-layout",
+      ],
+      "org.gnome.fontconfig": ["serial"],
+      "org.gnome.settings-daemon.peripherals.mouse": ["double-click", "drag-threshold"],
+      "org.gnome.settings-daemon.plugins.xsettings": ["antialiasing", "hinting", "rgba-order"],
+    });
+    expect(server.handle(call("ReadOne", "ss", [GTK_INTERFACE, "icon-theme"]))).toEqual({
+      signature: "v",
+      body: [new Variant("s", "Fluent-dark")],
+    });
+  });
+
+  it("reads GTK 4's own file at each question, but the icon theme is the desktop's", () => {
+    const { server } = setup();
+    const ask = (key: string) =>
+      (server.handle(call("ReadOne", "ss", [GTK_INTERFACE, key])) as { body: Variant[] }).body[0].value;
+    expect(ask("font-name")).toBe("Sans 10");
+    mkdirSync(join(config, "gtk-4.0"));
+    writeFileSync(
+      join(config, "gtk-4.0/settings.ini"),
+      "[Settings]\ngtk-font-name=Serif 14\ngtk-icon-theme-name=Mine\n",
+    );
+    expect(ask("font-name")).toBe("Serif 14");
+    expect(ask("icon-theme")).toBe("ImbatranimOS-Apricot-Light");
+    rmSync(join(config, "gtk-4.0"), { recursive: true });
+    expect(ask("font-name")).toBe("Sans 10");
+  });
+
   it("matches ReadAll namespace patterns, and answers another namespace empty", () => {
     const { server } = setup();
-    const count = (patterns: string[]) =>
+    const namespaces = (patterns: string[]) =>
       (
         server.handle(call("ReadAll", "as", [patterns])) as {
-          body: unknown[][];
+          body: [string, unknown][][];
         }
-      ).body[0].length;
-    expect(count(["org.freedesktop.appearance"])).toBe(1);
-    expect(count(["org.freedesktop.*"])).toBe(1);
-    expect(count(["org.gnome.desktop.interface"])).toBe(0);
-    expect(count(["org.gnome.*"])).toBe(0);
+      ).body[0].map(([namespace]) => namespace);
+    expect(namespaces(["org.freedesktop.appearance"])).toEqual([APPEARANCE]);
+    expect(namespaces(["org.freedesktop.*"])).toEqual([APPEARANCE]);
+    expect(namespaces(["org.gnome.desktop.interface"])).toEqual([GTK_INTERFACE]);
+    expect(namespaces(["org.gnome.desktop.sound", "org.freedesktop.appearance"])).toEqual([
+      APPEARANCE,
+      "org.gnome.desktop.sound",
+    ]);
+    expect(namespaces([""])).toHaveLength(11);
+    expect(namespaces(["org.gnome.*"])).toHaveLength(10);
+    expect(namespaces(["org.kde.*"])).toEqual([]);
   });
 
   it("says NotFound for a setting it does not have", () => {
@@ -159,7 +227,9 @@ describe("the settings service", () => {
     expect(signals.map((s) => [s.member, s.body![1]])).toEqual([
       ["SettingChanged", "color-scheme"],
       ["SettingChanged", "accent-color"],
+      ["SettingChanged", "icon-theme"],
     ]);
+    expect(signals[2].body).toEqual([GTK_INTERFACE, "icon-theme", new Variant("s", "ImbatranimOS-Apricot-Dark")]);
     expect(signals[0]).toMatchObject({
       path: SETTINGS.path,
       interface: SETTINGS.interface,
@@ -172,7 +242,10 @@ describe("the settings service", () => {
     server.update(stored({ theme: "apricot", mode: "dark", accents: { apricot: "rose" } }));
     expect(signals.map((s) => s.body![1])).toEqual(["accent-color"]);
     server.update(null);
-    expect(signals.map((s) => s.body![1])).toEqual(["accent-color", "color-scheme", "accent-color"]);
+    expect(signals.map((s) => s.body![1])).toEqual(["accent-color", "color-scheme", "accent-color", "icon-theme"]);
+    signals.length = 0;
+    server.update(stored({ theme: "apricot", mode: "light", icons: "fluent" }));
+    expect(signals.map((s) => s.body)).toEqual([[GTK_INTERFACE, "icon-theme", new Variant("s", "Fluent-light")]]);
   });
 
   it("names the appearance dotfile", () => {

@@ -4,7 +4,9 @@ import {
   Controller,
   Get,
   HttpCode,
+  HttpException,
   HttpStatus,
+  Logger,
   NotFoundException,
   Param,
   Post,
@@ -45,6 +47,8 @@ const MAX_BACKUP_UPLOAD_BYTES = Number(process.env.BACKUP_MAX_UPLOAD_BYTES) || 4
 @Controller("backup")
 @UseGuards(UserOnlyGuard)
 export class BackupController {
+  private readonly logger = new Logger(BackupController.name);
+
   constructor(private readonly backup: BackupService) {}
 
   /** GET /api/backup/info → sizes and exclusions, before committing to a download */
@@ -103,13 +107,33 @@ export class BackupController {
     return { notice: this.backup.claimNotice() };
   }
 
-  /** POST /api/backup/restore/apply { id, confirm: 'RESTORE' } → what was restored, once it is done */
+  /**
+   * POST /api/backup/restore/apply { id, confirm: 'RESTORE' } → what was restored, once it is done.
+   * An error has `retry: true` when the same id can be sent again, without another upload.
+   */
   @Post("restore/apply")
   @HttpCode(HttpStatus.OK)
   async apply(@Body() dto: RestoreApplyDto, @Res({ passthrough: true }) res?: Response) {
-    const result = await this.backup.apply(dto.id);
-    if (res?.destroyed) this.backup.tellNextDesktop(result);
-    return result;
+    try {
+      const result = await this.backup.apply(dto.id);
+      if (res?.destroyed) this.backup.tellNextDesktop(result);
+      return result;
+    } catch (err) {
+      throw this.backup.hasUpload(dto.id) ? this.withRetry(err) : err;
+    }
+  }
+
+  /** The answer that `err` gets anyway, with `retry`. Nest gives an error of no kind it knows this answer, and logs it. */
+  private withRetry(err: unknown): HttpException {
+    if (err instanceof HttpException) {
+      return new HttpException({ ...(err.getResponse() as object), retry: true }, err.getStatus(), { cause: err });
+    }
+    this.logger.error(err);
+    const statusCode = HttpStatus.INTERNAL_SERVER_ERROR;
+    const answer = new HttpException({ statusCode, message: "Internal server error", retry: true }, statusCode);
+    // The system log takes this one, and the answer doesn't have it.
+    answer.message = String(err);
+    return answer;
   }
 
   /**

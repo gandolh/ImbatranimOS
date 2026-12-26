@@ -46,7 +46,7 @@ export interface RestoreEntry {
 
 /** What `POST /api/backup/restore/inspect` reports before anything is applied. */
 export interface RestorePreview {
-  /** Opaque handle for the staged upload, consumed by `apply`. */
+  /** Opaque handle for the staged upload. `apply` consumes it, but for a failure that another try may not have. */
   id: string;
   manifest: BackupManifest;
   entries: RestoreEntry[];
@@ -56,7 +56,7 @@ export interface RestorePreview {
   /** What `totalBytes` may take on the disk, which stores whole blocks. */
   neededBytes: number;
   freeBytes: number;
-  /** False when `neededBytes` will not fit; `apply` refuses in that case. */
+  /** False when `neededBytes` will not fit now. `apply` measures again. */
   fits: boolean;
 }
 

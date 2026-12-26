@@ -4,12 +4,22 @@ import { type IncomingMessage, request, type Server } from "http";
 import type { AddressInfo, Socket } from "net";
 import { tmpdir } from "os";
 import { dirname, join } from "path";
-import { type INestApplication, PayloadTooLargeException, ValidationPipe } from "@nestjs/common";
+import {
+  BadRequestException,
+  ConsoleLogger,
+  type INestApplication,
+  Logger,
+  PayloadTooLargeException,
+  ValidationPipe,
+} from "@nestjs/common";
+import { APP_FILTER } from "@nestjs/core";
 import { Test } from "@nestjs/testing";
 import { backUp, homeOf, type Place, startMachine } from "../../../test/fixtures/stopped-restore";
 import { ConfigModule } from "../../config/config.module";
 import { ArchiveService } from "../archive/archive.service";
 import { IdentityTestModule, TEST_COOKIE } from "../identity/testing";
+import { AuditExceptionFilter } from "../logs/audit-exception.filter";
+import { LogService } from "../logs/log.service";
 import { BackupController } from "./backup.controller";
 import { BackupService, type RestoreResult } from "./backup.service";
 
@@ -44,7 +54,11 @@ describe("a restore whose request is cut", () => {
     const module = await Test.createTestingModule({
       imports: [ConfigModule, IdentityTestModule],
       controllers: [BackupController],
-      providers: [{ provide: BackupService, useValue: machine.service }],
+      providers: [
+        { provide: BackupService, useValue: machine.service },
+        { provide: LogService, useValue: machine.logs },
+        { provide: APP_FILTER, useClass: AuditExceptionFilter },
+      ],
     }).compile();
     app = module.createNestApplication<INestApplication<Server>>({ logger: false });
     app.setGlobalPrefix("api");
@@ -104,13 +118,13 @@ describe("a restore whose request is cut", () => {
     });
   };
 
-  /** Start the restore of a new upload, cut its request while it unpacks, and wait until it is over. */
-  const cutAndFinish = async () => {
-    const id = await upload();
+  /** Start the restore of an upload, cut its request while it unpacks, and wait until it is over. */
+  const cutAndFinish = async (uploaded?: string) => {
+    const id = uploaded ?? (await upload());
     const reached = holdUnpacking();
     const { sent, answer } = apply(id);
     await reached;
-    const [connection] = connections;
+    const connection = connections[connections.length - 1];
     const gone = new Promise((resolve) => connection.once("close", resolve));
     sent.destroy();
     await gone;
@@ -177,17 +191,90 @@ describe("a restore whose request is cut", () => {
     expect(machine.service.claimNotice()).toBeNull();
   });
 
-  it.each([
-    ["the server's sentence", new PayloadTooLargeException("The disk is full"), "The disk is full"],
-    ["no more than its answer would", new Error("EIO: i/o error, open '/home/x'"), "Internal server error"],
-  ])("says %s when it failed", async (_, error, message) => {
+  const EIO = new Error("EIO: i/o error, open '/srv/x'");
+
+  it.each<[string, Error, string, { retry?: true }]>([
+    ["the server's sentence", new PayloadTooLargeException("Too many entries"), "Too many entries", {}],
+    ["no more than its answer would", EIO, "Internal server error", { retry: true }],
+  ])("says %s when it failed, and whether the backup is still there", async (_, error, message, retry) => {
     const id = await upload();
     jest.spyOn(ArchiveService.prototype, "stageTarExtraction").mockRejectedValueOnce(error);
 
     const { body } = await apply(id).answer;
 
     expect(body).toMatchObject({ message });
-    expect(await stateOf(id)).toEqual({ status: 200, body: { state: "failed", message } });
+    expect(await stateOf(id)).toEqual({ status: 200, body: { state: "failed", message, ...retry } });
+  });
+
+  it.each<[string, Error, number, object]>([
+    [
+      "a full disk",
+      Object.assign(new Error("write"), { code: "ENOSPC" }),
+      413,
+      {
+        message:
+          "The disk filled up while restoring. Your home directory was left unchanged. Free some space and try again.",
+        error: "Payload Too Large",
+        statusCode: 413,
+        retry: true,
+      },
+    ],
+    ["an error without words", EIO, 500, { statusCode: 500, message: "Internal server error", retry: true }],
+    [
+      "a refused backup",
+      new BadRequestException("That backup is damaged"),
+      400,
+      { message: "That backup is damaged", error: "Bad Request", statusCode: 400 },
+    ],
+  ])("answers for %s as ever, with `retry` where the backup is still there", async (_, error, status, body) => {
+    const id = await upload();
+    jest.spyOn(ArchiveService.prototype, "stageTarExtraction").mockRejectedValueOnce(error);
+
+    expect(await apply(id).answer).toEqual({ status, body });
+  });
+
+  it("has the error without words in the server's log and in the system log", async () => {
+    const logged: string[] = [];
+    const keep = (message: unknown) => logged.push(String(message));
+    Logger.overrideLogger({ log: keep, warn: keep, error: keep });
+    const id = await upload();
+    jest.spyOn(ArchiveService.prototype, "stageTarExtraction").mockRejectedValueOnce(EIO);
+
+    await apply(id).answer;
+    Logger.overrideLogger(new ConsoleLogger());
+
+    expect(logged).toEqual([String(EIO)]);
+    await machine.logs.flush();
+    expect(await fs.readFile(at(".imbatranim/logs/system.log"), "utf8")).toContain("EIO: i/o error, open");
+  });
+
+  it("is refused with `retry` while a backup is made, and without for an upload that isn't there", async () => {
+    const id = await upload();
+    const backup = await machine.service.openBackupStream();
+
+    const answers = [await apply(id).answer, await apply(NEVER_SEEN).answer];
+    backup.stream.resume();
+    await backup.done;
+    await backup.dispose();
+
+    const body = { message: "A backup is already running", error: "Conflict", statusCode: 409 };
+    expect(answers).toEqual([
+      { status: 409, body: { ...body, retry: true } },
+      { status: 409, body },
+    ]);
+    expect((await stateOf(id)).status).toBe(404);
+  });
+
+  it("is followed as well at the second try with the same upload", async () => {
+    const id = await upload();
+    jest.spyOn(ArchiveService.prototype, "stageTarExtraction").mockRejectedValueOnce(EIO);
+    await apply(id).answer;
+    expect((await stateOf(id)).body).toMatchObject({ state: "failed" });
+
+    const { state } = await cutAndFinish(id);
+
+    expect(state.body).toMatchObject({ state: "done" });
+    expect(await fs.readFile(at("Documents/letter.txt"), "utf8")).toBe("dear world");
   });
 
   it("isn't mixed up with the same request sent twice", async () => {

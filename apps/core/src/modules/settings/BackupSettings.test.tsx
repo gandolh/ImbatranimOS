@@ -50,8 +50,8 @@ const choose = async () => {
   await act(async () => file.dispatchEvent(new Event("change", { bubbles: true })));
 };
 
-const restore = async () => {
-  await choose();
+/** Type RESTORE and press the button. */
+const confirm = async () => {
   const word = container.querySelector<HTMLInputElement>("#restore-confirm")!;
   const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
   await act(async () => {
@@ -60,8 +60,31 @@ const restore = async () => {
   });
   const button = [...container.querySelectorAll("button")].find((b) => b.textContent === "Restore and reload")!;
   await act(async () => button.click());
+};
+
+const restore = async () => {
+  await choose();
+  await confirm();
   return useNotificationStore.getState().notifications[0];
 };
+
+const config: InternalAxiosRequestConfig = { headers: new AxiosHeaders() };
+const errorOf = (status: number, data: unknown) => {
+  const response: AxiosResponse = { status, statusText: "", data, headers: {}, config };
+  return new AxiosError(`status ${status}`, "ERR", config, undefined, response);
+};
+/** The backup can be uploaded, and each try to restore it ends in the next of these. */
+const failWith = (...errors: AxiosError[]) =>
+  post.mockImplementation((path: string) => {
+    const error = path === "/backup/restore/inspect" ? undefined : errors.shift();
+    if (error) return Promise.reject(error);
+    return Promise.resolve({ data: path === "/backup/restore/inspect" ? preview : answer });
+  });
+const applied = () => post.mock.calls.filter(([path]) => path === "/backup/restore/apply").map(([, body]) => body);
+const box = () => container.querySelector<HTMLInputElement>("#restore-confirm");
+const buttonNamed = (name: string) => [...container.querySelectorAll("button")].find((b) => b.textContent === name);
+
+const FULL = "The disk filled up while restoring.";
 
 it("names the folder that still holds newer files after a restore", async () => {
   answer = { restored: ["Documents"], keptIn: ".imbatranim-rollback-1" };
@@ -84,13 +107,73 @@ it("says what a backup brings with it before RESTORE is typed", async () => {
   expect(text.indexOf("Restore only one")).toBeLessThan(text.indexOf("Type RESTORE"));
 });
 
+describe("after a restore that failed", () => {
+  beforeEach(() => {
+    post.mockClear();
+    answer = { restored: ["Documents"] };
+  });
+
+  it("keeps the box with an empty field when the server still has the backup, and restores it without an upload", async () => {
+    failWith(errorOf(413, { statusCode: 413, message: FULL, retry: true }));
+
+    await restore();
+
+    expect(container.textContent).toContain(FULL);
+    expect(container.textContent).toContain("Documentsreplaces what is there now");
+    expect(box()?.value).toBe("");
+    expect(buttonNamed("Restore and reload")?.disabled).toBe(true);
+    expect(buttonNamed("Cancel")?.disabled).toBe(false);
+
+    await confirm();
+
+    expect(container.textContent).not.toContain(FULL);
+    expect(useNotificationStore.getState().notifications.map((n) => n.title)).toContain("Restore complete");
+    const again = { id: "upload-1", confirm: "RESTORE" };
+    expect(applied()).toEqual([again, again]);
+    expect(post.mock.calls.filter(([path]) => path === "/backup/restore/inspect")).toHaveLength(1);
+  });
+
+  it("closes the box when the server has the backup no more", async () => {
+    failWith(errorOf(400, { statusCode: 400, message: "That backup's database is damaged" }));
+
+    await restore();
+
+    expect(container.textContent).toContain("That backup's database is damaged");
+    expect(box()).toBeNull();
+    expect(buttonNamed("Restore and reload")).toBeUndefined();
+  });
+
+  it("closes the box at the second failure when only that one is the backup's own", async () => {
+    failWith(
+      errorOf(413, { statusCode: 413, message: FULL, retry: true }),
+      errorOf(404, { statusCode: 404, message: "That upload has expired" }),
+    );
+
+    await restore();
+    await confirm();
+
+    expect(container.textContent).toContain("That upload has expired");
+    expect(box()).toBeNull();
+  });
+});
+
+it("lets a person try a backup that didn't fit when it was uploaded", async () => {
+  post.mockClear();
+  answer = { restored: ["Documents"] };
+  post.mockImplementation((path: string) =>
+    Promise.resolve({ data: path === "/backup/restore/inspect" ? { ...preview, fits: false } : answer }),
+  );
+
+  await choose();
+  expect(container.textContent).toContain("Free some space first.");
+  expect(buttonNamed("Restore and reload")?.disabled).toBe(true);
+  await confirm();
+
+  expect(applied()).toEqual([{ id: "upload-1", confirm: "RESTORE" }]);
+});
+
 describe("when the request is cut", () => {
   const PROXY_PAGE = "<html><h1>504 Gateway Time-out</h1></html>";
-  const config: InternalAxiosRequestConfig = { headers: new AxiosHeaders() };
-  const errorOf = (status: number, data: unknown) => {
-    const response: AxiosResponse = { status, statusText: "", data, headers: {}, config };
-    return new AxiosError(`status ${status}`, "ERR", config, undefined, response);
-  };
   /** No answer at all. */
   const nothing = new AxiosError("Network Error", "ERR_NETWORK", config);
   const serverSays = (statusCode: number, message: string) => ({ statusCode, message });
@@ -184,6 +267,21 @@ describe("when the request is cut", () => {
     expect(container.textContent).toContain("The disk filled up while restoring.");
     await later(10_000);
     expect(asked).toHaveLength(1);
+  });
+
+  it.each([
+    ["keeps the box when the server still has the backup", { retry: true }, true],
+    ["closes the box when it has the backup no more", {}, false],
+  ])("%s after a failure", async (_, retry, open) => {
+    cutWith(nothing);
+    answers = [[200, { state: "failed", message: FULL, ...retry }]];
+
+    await restore();
+    await later(2000);
+
+    expect(container.textContent).toContain(FULL);
+    expect(box() !== null).toBe(open);
+    expect(box()?.value ?? "").toBe("");
   });
 
   it("asks again when an answer isn't the server's own", async () => {

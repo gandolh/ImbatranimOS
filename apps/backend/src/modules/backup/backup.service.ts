@@ -139,9 +139,20 @@ export interface RestoreResult {
   keptIn?: string;
 }
 
-/** What became of a restore. `message` is what its answer said, or would have. */
+/**
+ * What became of a restore. `message` is what its answer said, or would have. With `retry` the upload is still there,
+ * and the same id can be restored again.
+ */
 export type RestoreState =
-  { state: "running" } | { state: "done"; result: RestoreResult } | { state: "failed"; message: string };
+  { state: "running" } | { state: "done"; result: RestoreResult } | { state: "failed"; message: string; retry?: true };
+
+/**
+ * Whether the backup is the reason why a restore failed, so that another try would fail too. For the error as it came:
+ * a full disk gets one of these classes only for the answer.
+ */
+function isTheBackupsOwn(err: unknown): boolean {
+  return err instanceof BadRequestException || err instanceof PayloadTooLargeException;
+}
 
 type UndoStep = () => Promise<void> | void;
 
@@ -264,6 +275,11 @@ export class BackupService implements OnApplicationBootstrap {
   /** What became of the restore of the upload `id`. Null when it isn't the last one of this process. */
   restoreState(id: string): RestoreState | null {
     return this.last?.id === id ? this.last.state : null;
+  }
+
+  /** Whether the upload `id` is there to be restored, for the first time or once more. */
+  hasUpload(id: string): boolean {
+    return this.pending.has(id);
   }
 
   private begin(work: "backup" | "restore"): void {
@@ -523,6 +539,9 @@ export class BackupService implements OnApplicationBootstrap {
    * The old tree is deleted only once nothing in it is needed: everything the
    * backup doesn't hold went back to its place, or every step of the undo
    * worked. Otherwise it stays, and `keptIn` or the error names its folder.
+   *
+   * The upload is there for another try when the home is as it was and the backup isn't the reason
+   * ({@link hasUpload}). Otherwise its file is deleted.
    */
   async apply(id: string): Promise<RestoreResult> {
     this.begin("restore");
@@ -537,7 +556,8 @@ export class BackupService implements OnApplicationBootstrap {
       remember({ state: "done", result });
       return result;
     } catch (err) {
-      remember({ state: "failed", message: err instanceof HttpException ? err.message : "Internal server error" });
+      const message = err instanceof HttpException ? err.message : "Internal server error";
+      remember({ state: "failed", message, ...(this.hasUpload(id) ? { retry: true } : {}) });
       throw err;
     } finally {
       this.running = null;
@@ -545,21 +565,22 @@ export class BackupService implements OnApplicationBootstrap {
   }
 
   private async applyUpload(id: string): Promise<RestoreResult> {
+    const home = await this.homeRoot();
+    const free = await this.freeBytes();
     const upload = this.pending.get(id);
     if (!upload) {
       throw new NotFoundException("That upload has expired. Choose the backup file again");
     }
+    // Off the list while its file is read, or another upload could push it out.
     this.pending.delete(id);
 
-    const free = await this.freeBytes();
     if (upload.neededBytes + FREE_SPACE_MARGIN_BYTES > free) {
-      await fs.rm(upload.tarballPath, { force: true });
+      this.keepUpload(id, upload);
       throw new PayloadTooLargeException(
         `This backup needs ${upload.neededBytes} bytes but only ${free} are free. ` + "Free some space and try again.",
       );
     }
 
-    const home = await this.homeRoot();
     const token = randomUUID();
     const stagingVirtual = `${RESTORE_STAGING_PREFIX}${token}`;
     const rollbackName = `${RESTORE_ROLLBACK_PREFIX}${token}`;
@@ -567,6 +588,8 @@ export class BackupService implements OnApplicationBootstrap {
     let stagingAbs = "";
     let oldTreeNeeded = false;
     let planned = false;
+    let homeAsBefore = true;
+    let tryAgain = false;
 
     try {
       const staged = await this.archive.stageTarExtraction({
@@ -600,6 +623,7 @@ export class BackupService implements OnApplicationBootstrap {
       let swapped = false;
       oldTreeNeeded = true;
       planned = true;
+      homeAsBefore = false;
       try {
         await writeRestorePlan(home, rollbackName, plan);
         await this.swapIn(home, stagingAbs, rollbackAbs, plan.entries, undo);
@@ -611,6 +635,7 @@ export class BackupService implements OnApplicationBootstrap {
         oldTreeNeeded = !(await this.runUndo(undo));
         this.closeOldFolders(home, rollbackName, plan.entries);
         planned = !this.forgetPlan(home, rollbackName);
+        homeAsBefore = !oldTreeNeeded && !planned;
         if (swapped) {
           try {
             this.db.reopen();
@@ -651,13 +676,15 @@ export class BackupService implements OnApplicationBootstrap {
         ...(oldTreeNeeded ? { keptIn: rollbackName } : {}),
       };
     } catch (err) {
+      tryAgain = homeAsBefore && !isTheBackupsOwn(err);
       if (!oldTreeNeeded) throw this.translateDiskFull(err);
       this.logger.error(`The restore failed: ${String(err)}`);
       const message = `The restore failed, and some of your files could not go back. ${whereKept(rollbackName)}`;
       this.reportKept(rollbackName, message);
       throw new InternalServerErrorException(message);
     } finally {
-      await fs.rm(upload.tarballPath, { force: true });
+      if (tryAgain) this.keepUpload(id, upload);
+      else await fs.rm(upload.tarballPath, { force: true });
       if (!planned) {
         if (stagingAbs !== "") await this.discard(stagingAbs);
         if (!oldTreeNeeded) await this.discard(rollbackAbs);
@@ -1154,6 +1181,12 @@ export class BackupService implements OnApplicationBootstrap {
       );
     }
     return err instanceof Error ? err : new Error(String(err));
+  }
+
+  /** Put an upload back on the list, for its full time again. */
+  private keepUpload(id: string, upload: PendingUpload): void {
+    this.pending.set(id, { ...upload, at: Date.now() });
+    this.capUploads();
   }
 
   private sweepUploads(): void {

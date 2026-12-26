@@ -7888,7 +7888,7 @@ code before it became a brief. Nothing was built.
   mode back.
 - [Brief 276](briefs/done/276-a-restore-goes-on-when-its-request-is-cut.md), A long restore is followed to its end
   when its request is cut: Settings follows a restore to its end also when a proxy cuts the request that started it.
-- [Brief 277](briefs/todo/277-a-failed-restore-keeps-the-uploaded-backup.md), waits for its drawing, A failed
+- [Brief 277](briefs/done/277-a-failed-restore-keeps-the-uploaded-backup.md), waits for its drawing, A failed
   restore keeps the uploaded backup, ready for another try: after a restore that failed with the home unchanged, the
   backup is still there and can be restored without a new upload.
 - [Brief 278](briefs/todo/278-a-linux-apps-icon-fills-its-tile.md), waits for its drawing, A Linux app's icon is as
@@ -8144,7 +8144,7 @@ the next opening. Ready for deploy.
 
 ## [2026-12-25] approved | Briefs 277 to 281: the owner's yes to the drawings
 
-[277](briefs/todo/277-a-failed-restore-keeps-the-uploaded-backup.md),
+[277](briefs/done/277-a-failed-restore-keeps-the-uploaded-backup.md),
 [278](briefs/todo/278-a-linux-apps-icon-fills-its-tile.md),
 [279](briefs/todo/279-settings-list-of-apps-shows-icons-at-full-size.md),
 [280](briefs/todo/280-search-results-in-start-have-their-icon.md) and
@@ -8282,3 +8282,8 @@ clean-up of a half copy delete a read-only folder as the Trash does. The todo
 cap](todos/a-backup-with-very-long-names-needs-more-memory-than-the-cap.md) holds the measurements of brief 273
 beside the cap.
 
+## [2026-12-26] done | A failed restore keeps the uploaded backup
+
+When a restore fails and the home is as it was, the server keeps the upload for another half hour and says so, and the box in Settings stays
+(1.813.0). A person frees some space, types RESTORE again and uploads nothing. A backup that is the reason itself goes as before. One that
+didn't fit when it was uploaded can be tried too. Ready for deploy.

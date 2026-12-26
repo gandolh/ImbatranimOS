@@ -10,7 +10,7 @@ tags: [backup, backend]
 Promoted on 2026-12-24 to [brief 272](../briefs/done/272-a-failed-unpacking-says-why-and-not-its-command.md), [brief
 273](../briefs/done/273-a-backup-with-long-file-names-can-be-read.md), [brief
 276](../briefs/done/276-a-restore-goes-on-when-its-request-is-cut.md) and [brief
-277](../briefs/todo/277-a-failed-restore-keeps-the-uploaded-backup.md) (approved, free to build).
+277](../briefs/done/277-a-failed-restore-keeps-the-uploaded-backup.md).
 
 Seen while building [brief 194](../briefs/done/194-a-backup-of-an-ordinary-home-restores.md), outside its decisions. All
 four are in `apps/backend/src/modules/backup/`. They were read in the code or worked out, not seen in a run.

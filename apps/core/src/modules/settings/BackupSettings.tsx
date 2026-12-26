@@ -31,7 +31,7 @@ type RestorePreview = {
 type RestoreAnswer = { keptIn?: string };
 
 type RestoreState =
-  { state: "running" } | { state: "done"; result: RestoreAnswer } | { state: "failed"; message: string };
+  { state: "running" } | { state: "done"; result: RestoreAnswer } | { state: "failed"; message: string; retry?: true };
 
 const CONFIRM_WORD = "RESTORE";
 const ASK_EVERY_MS = 2000;
@@ -41,7 +41,14 @@ function isFromServer(err: unknown): err is AxiosError {
   return err instanceof AxiosError && typeof err.response?.data?.statusCode === "number";
 }
 
-class RestoreFailed extends Error {}
+class RestoreFailed extends Error {
+  readonly retry: boolean;
+
+  constructor(message: string, retry = false) {
+    super(message);
+    this.retry = retry;
+  }
+}
 
 /**
  * Follow a restore whose request was cut to its end. A restore ends every session on its way, once the backup's
@@ -57,7 +64,7 @@ async function followRestore(id: string): Promise<RestoreAnswer> {
       });
       if (status === 401) return {};
       if (data?.state === "done") return data.result;
-      if (data?.state === "failed") throw new RestoreFailed(data.message);
+      if (data?.state === "failed") throw new RestoreFailed(data.message, data.retry);
     } catch (err) {
       if (err instanceof RestoreFailed) throw err;
       // The server was started anew and knows of no restore. The notice after the next sign-in has the rest.
@@ -74,6 +81,12 @@ async function runRestore(id: string): Promise<RestoreAnswer> {
     if (isFromServer(err)) throw err;
     return followRestore(id);
   }
+}
+
+/** Whether the server still has the uploaded backup, so that another try needs no upload. */
+function mayRetry(err: unknown): boolean {
+  if (err instanceof RestoreFailed) return err.retry;
+  return isFromServer(err) && (err.response?.data as { retry?: unknown }).retry === true;
 }
 
 function errMessage(err: unknown, fallback: string): string {
@@ -186,7 +199,7 @@ export function BackupSettings() {
       const message = errMessage(err, "The restore failed");
       setError(message);
       notify({ title: "Restore failed", body: message, level: "error", appId: "settings" });
-      setPreview(null);
+      if (!mayRetry(err)) setPreview(null);
     } finally {
       setApplying(false);
       setConfirmText("");
@@ -318,7 +331,7 @@ export function BackupSettings() {
                 <Button
                   variant="primary"
                   onClick={() => void applyRestore()}
-                  disabled={confirmText !== CONFIRM_WORD || !preview.fits || applying}
+                  disabled={confirmText !== CONFIRM_WORD || applying}
                 >
                   {applying ? (
                     <Loader2 size={14} className="motion-safe:animate-spin" />

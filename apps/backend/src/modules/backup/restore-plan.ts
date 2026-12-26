@@ -1,6 +1,9 @@
 import { randomUUID } from "crypto";
 import {
+  accessSync,
+  chmodSync,
   closeSync,
+  constants,
   fsyncSync,
   lstatSync,
   mkdirSync,
@@ -30,14 +33,23 @@ const UNDO_FILE_PART = `${UNDO_FILE}.part`;
 /** The old database, when it lies in no entry that the backup brings. */
 export const OLD_DATABASE = `${UNDO_PREFIX}-database`;
 
+const ALL_MODES = 0o7777;
+
 /** An empty file right in the home: a start undid a restore, and the person still has to be told. */
 const NOTICE_FILE = `${UNDO_PREFIX}-notice`;
+
+/** One entry of the backup. Only an old folder that has to be opened before it moves brings its `mode`. */
+export interface PlannedEntry {
+  name: string;
+  existed: boolean;
+  mode?: number;
+}
 
 /** What a restore is about to do, in the order it does it. */
 interface RestorePlan {
   /** The folder with the backup's files, by its name in the home. */
   staging: string;
-  entries: { name: string; existed: boolean }[];
+  entries: PlannedEntry[];
   /** Where the database lies when no entry brings its folder along: the restore moves it by itself. */
   database: string | null;
 }
@@ -64,9 +76,28 @@ export function syncFolder(path: string): void {
   }
 }
 
+/**
+ * The mode of a folder that its owner can't write into: Linux moves no such folder into another one. Undefined for
+ * everything else, a link to such a folder too.
+ */
+function modeWhenClosed(path: string): number | undefined {
+  const stat = lstatSync(path, { throwIfNoEntry: false });
+  if (!stat?.isDirectory()) return undefined;
+  try {
+    accessSync(path, constants.W_OK);
+    return undefined;
+  } catch {
+    return stat.mode & ALL_MODES;
+  }
+}
+
 /** The plan for moving `names` from the staging folder into the home. */
 export function planRestore(home: string, staging: string, names: string[], database: string | null): RestorePlan {
-  return { staging, entries: names.map((name) => ({ name, existed: isThere(join(home, name)) })), database };
+  const entries = names.map((name) => {
+    const live = join(home, name);
+    return { name, existed: isThere(live), mode: modeWhenClosed(live) };
+  });
+  return { staging, entries, database };
 }
 
 /** Write the plan into the rollback folder, whole or not at all, and on the disk before anything moves. */
@@ -118,6 +149,21 @@ export function putDatabaseBack(kept: string, path: string): void {
   for (const suffix of ["-wal", "-shm", "-journal"]) rmSync(path + suffix, { force: true });
   renameSync(kept, path);
   syncFolder(dirname(path));
+}
+
+/**
+ * Close the old folders again that a restore opened to move them. That goes by what lies on the disk, not by what was
+ * moved: a stop may have come between the opening and the move, or in the middle of this. One that is not back in its
+ * place stays open, and so does what lies there instead.
+ */
+export function giveOldModes(home: string, folder: string, entries: PlannedEntry[]): void {
+  for (const { name, mode } of entries) {
+    const live = join(home, name);
+    if (mode === undefined || isThere(join(home, folder, name))) continue;
+    if (!lstatSync(live, { throwIfNoEntry: false })?.isDirectory()) continue;
+    chmodSync(live, mode);
+    if ((mode & constants.S_IRUSR) !== 0) syncFolder(live);
+  }
 }
 
 /**
@@ -205,6 +251,7 @@ function undoRestore(home: string, folder: string, database: string): void {
       renameSync(live, staged);
     }
   }
+  giveOldModes(home, folder, plan.entries);
   leaveNotice(home);
   removeRestorePlan(home, folder);
   dropUnusedRollback(home, folder);
@@ -212,6 +259,10 @@ function undoRestore(home: string, folder: string, database: string): void {
 
 const isPlainName = (value: unknown): value is string =>
   typeof value === "string" && value !== "" && value !== "." && value !== ".." && basename(value) === value;
+
+/** An older version wrote no modes. */
+const isMode = (value: unknown): boolean =>
+  value === undefined || (Number.isInteger(value) && (value as number) >= 0 && (value as number) <= ALL_MODES);
 
 /** A plan names the machine's own database or none; with any other it is damaged. */
 function readPlan(path: string, ownDatabase: string): RestorePlan {
@@ -221,7 +272,7 @@ function readPlan(path: string, ownDatabase: string): RestorePlan {
     !isPlainName(staging) ||
     !staging.startsWith(RESTORE_STAGING_PREFIX) ||
     !Array.isArray(entries) ||
-    !entries.every((entry) => isPlainName(entry?.name) && typeof entry.existed === "boolean") ||
+    !entries.every((entry) => isPlainName(entry?.name) && typeof entry.existed === "boolean" && isMode(entry.mode)) ||
     !(database === null || database === ownDatabase)
   ) {
     throw new Error(`${basename(path)} is damaged`);

@@ -7883,7 +7883,7 @@ code before it became a brief. Nothing was built.
 - [Brief 274](briefs/done/274-a-home-with-a-read-only-folder-restores.md), A home with a read-only folder restores
   from its own backup: a backup of a home with read-only folders inside its folders restores, and they are read-only
   again.
-- [Brief 275](briefs/todo/275-a-read-only-folder-at-the-top-of-the-home-restores.md), A read-only folder at the top of
+- [Brief 275](briefs/done/275-a-read-only-folder-at-the-top-of-the-home-restores.md), A read-only folder at the top of
   the home restores too: a restore moves a read-only folder at the top of the home, and an undone one gives it its
   mode back.
 - [Brief 276](briefs/todo/276-a-restore-goes-on-when-its-request-is-cut.md), A long restore is followed to its end
@@ -8241,3 +8241,9 @@ read-only folder: [a todo](todos/the-trash-keeps-a-read-only-folder-for-good.md)
 
 [Brief 284](briefs/todo/284-the-trash-deletes-and-gives-back-a-read-only-folder.md) is filed from the todo that brief 274's
 builder wrote: a read-only folder in the Trash can't be deleted or given back, and Empty Trash stops at it.
+
+## [2026-12-26] done | A read-only folder at the top of the home restores too
+
+Linux moves no such folder into another one, so the restore opens it first, and the undo file has its mode (1.807.0). An undo gives
+the mode back whether it moved the folder or found it in its place. The model of the restore has that as a rule, and a real
+process was stopped after each step. Ready for deploy.

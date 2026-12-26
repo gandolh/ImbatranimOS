@@ -26,9 +26,10 @@ const UNDONE = {
 
 /** Each stop is a real process that ends itself right after one change on the disk; the next start is a new one. */
 describe.each([
-  ["in the folder that the backup brings", "home/.imbatranim/db.sqlite"],
-  ["outside the home", "data/db.sqlite"],
-])("a restore that is cut short, with the database %s", (_, db) => {
+  ["the database in the folder that the backup brings", "home/.imbatranim/db.sqlite", false],
+  ["the database outside the home", "data/db.sqlite", false],
+  ["a read-only folder at the top of the home", "home/.imbatranim/db.sqlite", true],
+])("a restore that is cut short, with %s", (_, db, withLocked) => {
   let scratch: string;
   let tarball: string;
   let program: string;
@@ -48,6 +49,8 @@ describe.each([
     await write(root, "home/Documents/letter.txt", "dear world");
     await write(root, "home/Music/song.txt", "la la");
     await write(root, "home/shortcut/file.txt", "a folder in the backup");
+    if (withLocked) await write(root, "home/Locked/sealed.txt", "sealed in the backup");
+    if (withLocked) await fs.chmod(join(root, "home/Locked"), 0o555);
     await fs.mkdir(dirname(join(root, db)), { recursive: true });
     await fs.mkdir(join(root, "home/.imbatranim"), { recursive: true });
 
@@ -63,6 +66,7 @@ describe.each([
     await write(root, "home/Documents/a new one.txt", "written since");
     await write(root, "home/.imbatranim/apps/clock@b1/index.html", "an app since");
     await write(root, "home/Pictures/cat.txt", "in no backup");
+    if (withLocked) await fs.writeFile(join(root, "home/Locked/sealed.txt"), "sealed again since");
     await fs.rm(join(root, "home/Music"), { recursive: true });
     await fs.rm(join(root, "home/shortcut"), { recursive: true });
     await fs.symlink("nowhere/at/all", join(root, "home/shortcut"));
@@ -71,6 +75,7 @@ describe.each([
   afterAll(async () => {
     if (prevRoot === undefined) delete process.env.FILES_ROOT;
     else process.env.FILES_ROOT = prevRoot;
+    execFileSync("chmod", ["-R", "u+rwX", scratch]);
     await fs.rm(scratch, { recursive: true, force: true });
   });
 
@@ -118,6 +123,9 @@ describe.each([
     return { at, copy, ...run };
   };
 
+  const chmodsOf = (changes: string[]) => changes.filter((c) => c.startsWith("chmod"));
+  const LOCKED = withLocked ? ["chmod home/Locked"] : [];
+
   /** One process for each of `changes`, ended after it: two at a time. */
   const atEach = async <T>(changes: string[], cut: (last: number) => Promise<T>): Promise<T[]> => {
     const cuts: T[] = [];
@@ -145,7 +153,8 @@ describe.each([
       const lastStep = changes.indexOf(LAST_STEP);
       const written = changes.findIndex((c) => c.startsWith("rename") && c.endsWith("/.imbatranim-undo.json"));
       const moves = changes.filter((c, i) => i < lastStep && c.startsWith("rename") && c.includes("rollback-ID"));
-      expect(moves).toHaveLength(db.startsWith("home/") ? 5 : 6);
+      expect(moves).toHaveLength(db.startsWith("home/") && !withLocked ? 5 : 6);
+      expect(chmodsOf(changes.slice(written, lastStep))).toEqual(LOCKED);
 
       const stops = await atEach(changes.slice(0, lastStep + 3), (last) => cutShort(`stop-${last}`, last));
       for (const [i, { at, copy, changes: made, ended: cut }] of stops.entries()) {
@@ -182,7 +191,9 @@ describe.each([
       };
       const { again: undone, changes, ended } = await cutAgain("undone", 0);
       expect(ended).toBe(false);
-      expect(changes.filter((c) => c.startsWith("rename"))).toHaveLength(db.startsWith("home/") ? 9 : 10);
+      const renames = withLocked ? 11 : db.startsWith("home/") ? 9 : 10;
+      expect(changes.filter((c) => c.startsWith("rename"))).toHaveLength(renames);
+      expect(chmodsOf(changes)).toEqual(LOCKED);
       expect((await start(undone)).told).toEqual(UNDONE.told);
       expect(await isWhole(undone, copy)).toBe(true);
 

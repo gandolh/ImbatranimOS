@@ -117,7 +117,7 @@ Ready for deploy (`server`).
   folder with a read-only one inside it. Now a restore can put one there, by this brief's decision that it keeps its mode, and
   `trash.service.ts` was not to be touched: [a todo](../../todos/the-trash-keeps-a-read-only-folder-for-good.md).
 - A read-only folder at the top of the home still stops a restore, and everything is put back:
-  [brief 275](../todo/275-a-read-only-folder-at-the-top-of-the-home-restores.md).
+  [brief 275](275-a-read-only-folder-at-the-top-of-the-home-restores.md).
 
 **The full `npm run check`** ran after the last change of [272](272-a-failed-unpacking-says-why-and-not-its-command.md),
 [273](273-a-backup-with-long-file-names-can-be-read.md) and this brief, and exits 0, with 2,568 backend tests and 257 end-to-end

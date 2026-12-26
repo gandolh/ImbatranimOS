@@ -52,6 +52,7 @@ describe("a restore's undo file", () => {
     if (prevRoot === undefined) delete process.env.FILES_ROOT;
     else process.env.FILES_ROOT = prevRoot;
     process.env.PATH = prevPath;
+    execFileSync("chmod", ["-R", "u+rwX", place.root]);
     await fs.rm(place.root, { recursive: true, force: true });
   });
 
@@ -164,7 +165,7 @@ describe("a restore's undo file", () => {
   /** How SQLite writes a commit out: 2 is at once ("full"), 1 is when the system does it ("normal"). */
   const syncLevel = (db: Database.Database) => db.pragma("synchronous", { simple: true });
 
-  const planOf = (entries: { name: string; existed: boolean }[], database: string | null) =>
+  const planOf = (entries: { name: string; existed: boolean; mode?: unknown }[], database: string | null) =>
     JSON.stringify({ staging: ".imbatranim-restore-1", entries, database });
 
   /** What a stop leaves in the middle of a swap: the letters are parked, the backup's are in, Music is not yet. */
@@ -278,6 +279,8 @@ describe("a restore's undo file", () => {
     ["leads out of the home", () => planOf([{ name: "../x", existed: false }], null)],
     ["names no staging folder", () => '{"staging":"Documents","entries":[],"database":null}'],
     ["names another database", () => planOf([{ name: "Documents", existed: true }], another())],
+    ["has a mode in words", () => planOf([{ name: "Documents", existed: true, mode: "555" }], null)],
+    ["has a mode that is none", () => planOf([{ name: "Documents", existed: true, mode: 0o10000 }], null)],
   ])("keeps the desktop closed, and moves nothing, when it %s", async (_, text) => {
     await cutShort();
     await write(join(".imbatranim-rollback-1", UNDO_FILE), text());
@@ -503,6 +506,230 @@ describe("a restore's undo file", () => {
       (await fs.readdir(at(".imbatranim-rollback-1", n))).filter((f) => f !== "logs"),
     );
     expect((await Promise.all(files)).flat().sort()).toEqual(["first.txt", "second.txt"]);
+  });
+
+  describe("with a read-only folder at the top of the home", () => {
+    const CLOSED: [string, number][] = [
+      ["0555", 0o555],
+      ["1500", 0o1500],
+      ["0000", 0o000],
+    ];
+    const modeOf = async (...parts: string[]) => ((await fs.lstat(at(...parts))).mode & 0o7777).toString(8);
+    /** The disk refuses the mode of what lies at Locked, `times` times. */
+    const refuseMode = (times: number) => {
+      const real = nodeFs.chmodSync;
+      let left = times;
+      jest.spyOn(nodeFs, "chmodSync").mockImplementation((path, mode) => {
+        if (path === at("Locked") && left-- > 0) throw refused();
+        real(path, mode);
+      });
+    };
+
+    /** The backup has `Locked` at 0555. Its file is edited since, there is one more, and the folder is at `mode`. */
+    const withLocked = async (mode: number) => {
+      await write("Locked/sealed.txt", "sealed in the backup");
+      await fs.chmod(at("Locked"), 0o555);
+      const restore = await withBackup();
+      await fs.chmod(at("Locked"), 0o755);
+      await write("Locked/sealed.txt", "sealed again since");
+      await write("Locked/new.txt", "since");
+      await fs.chmod(at("Locked"), mode);
+      return restore;
+    };
+
+    /** What a stop leaves right before the first move: `Locked` is at `now`, and the file has the mode it had. */
+    const stoppedBeforeMoves = async (now: number, before: number): Promise<void> => {
+      machine = await startMachine(place);
+      machine.db.onModuleDestroy();
+      await write("Locked/sealed.txt", "the owner's");
+      await fs.chmod(at("Locked"), now);
+      await write(".imbatranim-restore-1/Locked/sealed.txt", "the backup's");
+      const entries = [{ name: "Locked", existed: true, mode: before }];
+      await write(join(".imbatranim-rollback-1", UNDO_FILE), planOf(entries, null));
+    };
+
+    it.each(CLOSED)("the backup's folder comes in, with its mode, for one at %s", async (_, mode) => {
+      const restore = await withLocked(mode);
+
+      const answer = await restore();
+
+      expect(answer).not.toHaveProperty("keptIn");
+      expect(await modeOf("Locked")).toBe("555");
+      expect(await fs.readdir(at("Locked"))).toEqual(["new.txt", "sealed.txt"]);
+      expect(await read("Locked/sealed.txt")).toBe("sealed in the backup");
+      expect(await leftovers()).toEqual([]);
+    });
+
+    it("sends it to the Trash with its mode where the backup has a file", async () => {
+      await write("Locked", "a file in the backup");
+      const restore = await withBackup();
+      await fs.rm(at("Locked"));
+      await write("Locked/sealed.txt", "a folder since");
+      await fs.chmod(at("Locked"), 0o555);
+
+      const answer = await restore();
+
+      expect(answer).not.toHaveProperty("keptIn");
+      expect(await read("Locked")).toBe("a file in the backup");
+      expect(await modeOf(".local/share/Trash/files/Locked")).toBe("555");
+      expect(await read(".local/share/Trash/files/Locked/sealed.txt")).toBe("a folder since");
+      expect(await leftovers()).toEqual([]);
+    });
+
+    it.each(CLOSED)("the restore's own undo gives %s back", async (_, mode) => {
+      const restore = await withLocked(mode);
+      failLate();
+
+      await expect(restore()).rejects.toThrow("injected");
+
+      expect(await modeOf("Locked")).toBe(mode.toString(8));
+      await fs.chmod(at("Locked"), 0o700);
+      expect(await read("Locked/sealed.txt")).toBe("sealed again since");
+      expect(await leftovers()).toEqual([]);
+    });
+
+    it("the restore's own undo gives the mode back also when another folder can't go back", async () => {
+      const restore = await withLocked(0o555);
+      failLate();
+      keepDocumentsAway();
+
+      await expect(restore()).rejects.toThrow("some of your files could not go back");
+
+      expect(await modeOf("Locked")).toBe("555");
+      expect(await read("Locked/sealed.txt")).toBe("sealed again since");
+    });
+
+    it("the restore's own undo gives the mode back when the folder was opened and didn't move", async () => {
+      const restore = await withLocked(0o555);
+      const real = promises.rename;
+      jest
+        .spyOn(promises, "rename")
+        .mockImplementation((from, to) => (from === at("Locked") ? Promise.reject(refused()) : real(from, to)));
+
+      await expect(restore()).rejects.toThrow("EIO");
+
+      expect(await modeOf("Locked")).toBe("555");
+      expect(await leftovers()).toEqual([]);
+    });
+
+    it("the backup's folder doesn't get the mode when it stays in the place of the old one", async () => {
+      const restore = await withLocked(0o500);
+      failLate();
+      const real = promises.rename;
+      jest
+        .spyOn(promises, "rename")
+        .mockImplementation((from, to) => (from === at("Locked") ? stay(from, to) : real(from, to)));
+      const stay = (from: string, to: Parameters<typeof real>[1]) =>
+        String(to).includes(".imbatranim-restore-") ? Promise.reject(refused()) : real(from, to);
+
+      await expect(restore()).rejects.toThrow("some of your files could not go back");
+
+      const [folder] = await leftovers();
+      expect(await read(folder, "Locked/sealed.txt")).toBe("sealed again since");
+      expect(await read("Locked/sealed.txt")).toBe("sealed in the backup");
+      expect(await modeOf("Locked")).toBe("700");
+    });
+
+    it("the restore undoes itself all the same when the disk refuses a mode, and gives the others", async () => {
+      await write("Shut/shut.txt", "shut");
+      await fs.chmod(at("Shut"), 0o555);
+      const restore = await withLocked(0o555);
+      failLate();
+      const real = nodeFs.chmodSync;
+      const refusedAt: string[] = [];
+      jest.spyOn(nodeFs, "chmodSync").mockImplementation((path, mode) => {
+        if (refusedAt.length === 0) {
+          refusedAt.push(relative(homeOf(place), String(path)));
+          throw refused();
+        }
+        real(path, mode);
+      });
+
+      await expect(restore()).rejects.toThrow("injected");
+
+      const [open] = refusedAt;
+      expect(await modeOf(open)).toBe("700");
+      expect(await modeOf(open === "Shut" ? "Locked" : "Shut")).toBe("555");
+      expect(await read("Locked/sealed.txt")).toBe("sealed again since");
+      expect(await leftovers()).toEqual([]);
+    });
+
+    it("a start gives the mode back to a folder that was opened and never moved", async () => {
+      await stoppedBeforeMoves(0o700, 0o555);
+
+      machine = await startMachine(place);
+
+      expect(machine.db.migrationFailure).toBeNull();
+      expect(await modeOf("Locked")).toBe("555");
+      expect(await read("Locked/sealed.txt")).toBe("the owner's");
+      expect(machine.service.claimNotice()).toEqual(UNDONE);
+    });
+
+    it("a start gives a mode again that shuts out the owner, when a stop came after it", async () => {
+      await stoppedBeforeMoves(0o000, 0o000);
+
+      machine = await startMachine(place);
+
+      expect(machine.db.migrationFailure).toBeNull();
+      expect(await modeOf("Locked")).toBe("0");
+      expect(await leftovers()).toEqual([]);
+    });
+
+    it("the desktop stays closed while the disk refuses the mode, and the next start gives it", async () => {
+      await stoppedBeforeMoves(0o700, 0o555);
+      refuseMode(1);
+
+      machine = await startMachine(place);
+
+      expect(machine.db.migrationFailure).toContain("putting the old files back failed: EIO");
+      expect(machine.service.claimNotice()).toBeNull();
+      expect(await leftovers()).toEqual([".imbatranim-restore-1", ".imbatranim-rollback-1"]);
+      machine = await startMachine(place);
+      expect(machine.db.migrationFailure).toBeNull();
+      expect(await modeOf("Locked")).toBe("555");
+      expect(machine.service.claimNotice()).toEqual(UNDONE);
+      expect(await leftovers()).toEqual([]);
+    });
+
+    it("the mode is on the disk before the undo file goes", async () => {
+      await stoppedBeforeMoves(0o700, 0o555);
+      const order: string[] = [];
+      const { fsyncSync, rmSync } = nodeFs;
+      jest.spyOn(nodeFs, "fsyncSync").mockImplementation((fd) => {
+        fsyncSync(fd);
+        const path = nodeFs.readlinkSync(`/proc/self/fd/${fd}`);
+        if (path === at("Locked")) order.push(`sync at ${(nodeFs.fstatSync(fd).mode & 0o777).toString(8)}`);
+      });
+      jest.spyOn(nodeFs, "rmSync").mockImplementation((path, options) => {
+        if (String(path).endsWith(UNDO_FILE)) order.push("the undo file goes");
+        rmSync(path, options);
+      });
+
+      machine = await startMachine(place);
+
+      expect(order).toEqual(["sync at 555", "the undo file goes"]);
+    });
+
+    it("changes nothing that a link in the folder's place leads to", async () => {
+      const outside = join(place.root, "outside");
+      await fs.mkdir(outside, { mode: 0o755 });
+      await fs.chmod(outside, 0o555);
+      await fs.symlink(outside, at("way-out"));
+      const restore = await withBackup();
+      failLate();
+      await expect(restore()).rejects.toThrow("injected");
+      jest.restoreAllMocks();
+      machine.db.onModuleDestroy();
+      await fs.mkdir(at(".imbatranim-restore-1"));
+      const entries = [{ name: "way-out", existed: true, mode: 0o700 }];
+      await write(join(".imbatranim-rollback-1", UNDO_FILE), planOf(entries, null));
+
+      machine = await startMachine(place);
+
+      expect(machine.db.migrationFailure).toBeNull();
+      expect(await fs.readlink(at("way-out"))).toBe(outside);
+      expect(((await fs.stat(outside)).mode & 0o7777).toString(8)).toBe("555");
+    });
   });
 
   it("was never written: a start removes the folder without a word", async () => {

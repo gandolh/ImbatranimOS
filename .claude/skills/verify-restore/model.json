@@ -13,14 +13,15 @@
     "Restore.copy-goes-first.cfg": "MineStays",
     "Restore.undo-file-stays.cfg": "MineStays",
     "Restore.newer-in-staging.cfg": "NewWorkKept",
-    "Restore.notice-in-memory.cfg": "NoticeWaits"
+    "Restore.notice-in-memory.cfg": "NoticeWaits",
+    "Restore.modes-of-moved-alone.cfg": "ModesBack"
   },
   "confirmed": {
     "code": {
-      "apps/backend/src/modules/backup/restore-plan.ts": "d7afa98051c30969bb16945956d0405bacf6706d",
-      "apps/backend/src/modules/backup/backup.service.ts": "6fab5542fa72b9c0730fee9f93ddb36f72a7c3e9",
+      "apps/backend/src/modules/backup/restore-plan.ts": "c5aa34ef7d95d2cac2475dd981b850e313124466",
+      "apps/backend/src/modules/backup/backup.service.ts": "1a0350a8c029873fe2295298cd872de5483062fe",
       "apps/backend/src/db/db.service.ts": "51b33831a3c95ae11ddf7198eb76769fb1148bbf"
     },
-    "model": "37a3be3da1f9f9714a10e49e1d167e581663e2a90f18380215bbf213a6dd56f5"
+    "model": "9f321192bc827f82152710cae3d5e53e8204cf55cfbca53b0604a495dadd2edb"
   }
 }

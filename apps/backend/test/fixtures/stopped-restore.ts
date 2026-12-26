@@ -56,7 +56,7 @@ export async function backUp(service: BackupService, to: string): Promise<void> 
   await promises.writeFile(to, Buffer.concat(chunks));
 }
 
-const CHANGES = ["rename", "rm", "rmdir", "mkdir"] as const;
+const CHANGES = ["rename", "rm", "rmdir", "mkdir", "chmod"] as const;
 
 /** From here on every change on the disk is printed, and the process ends right after the one with number `last`. */
 function endAfter(root: string, last: number): void {
@@ -127,7 +127,10 @@ export async function inAProcess(program: string, work: Work): Promise<{ changes
     child.on("close", (...how) => resolve(how));
   });
   if (code !== 0 && signal !== "SIGKILL") throw new Error(`the process failed by itself: ${err.slice(-2000)}`);
-  return { changes: out.split("\n").filter((line) => /^(rename|rm|rmdir|mkdir) /.test(line)), ended: signal !== null };
+  return {
+    changes: out.split("\n").filter((line) => /^(rename|rm|rmdir|mkdir|chmod) /.test(line)),
+    ended: signal !== null,
+  };
 }
 
 async function main(work: Work): Promise<void> {

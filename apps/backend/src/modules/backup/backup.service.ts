@@ -40,9 +40,11 @@ import { childEnv } from "../../child-env";
 import type { BackupInfo, BackupManifest, BackupNotice, RestoreEntry, RestorePreview } from "./dto/backup.dto";
 import {
   dropUnusedRollback,
+  giveOldModes,
   hasRestorePlan,
   isNoticeDue,
   OLD_DATABASE,
+  type PlannedEntry,
   planRestore,
   removeNotice,
   removeRestorePlan,
@@ -575,13 +577,14 @@ export class BackupService implements OnApplicationBootstrap {
       planned = true;
       try {
         await writeRestorePlan(home, rollbackName, plan);
-        await this.swapIn(home, stagingAbs, rollbackAbs, names, undo);
+        await this.swapIn(home, stagingAbs, rollbackAbs, plan.entries, undo);
         swapped = true;
         await this.installDatabase(home, plan.database === null ? undefined : join(rollbackAbs, OLD_DATABASE), undo);
         removeRestorePlan(home, rollbackName);
         planned = false;
       } catch (err) {
         oldTreeNeeded = !(await this.runUndo(undo));
+        this.closeOldFolders(home, rollbackName, plan.entries);
         planned = !this.forgetPlan(home, rollbackName);
         if (swapped) {
           try {
@@ -593,7 +596,7 @@ export class BackupService implements OnApplicationBootstrap {
         throw err;
       }
 
-      oldTreeNeeded = !(await this.putBackNewer(home, rollbackAbs));
+      oldTreeNeeded = !(await this.putBackNewer(home, rollbackAbs, plan.entries));
       // Newer files went into these folders too. The deepest goes first, because a closed folder may keep its owner out.
       for (const [path, mode] of [...staged.folderModes].sort(([a], [b]) => b.length - a.length)) {
         await this.closeFolder(join(home, path), mode);
@@ -651,6 +654,17 @@ export class BackupService implements OnApplicationBootstrap {
     return live !== undefined && names.includes(topLevelOf(live)) ? null : resolve(this.db.path());
   }
 
+  /** {@link giveOldModes} for a restore that undid itself. Failing to is logged: the files are where they belong. */
+  private closeOldFolders(home: string, rollbackName: string, entries: PlannedEntry[]): void {
+    for (const entry of entries) {
+      try {
+        giveOldModes(home, rollbackName, [entry]);
+      } catch (err) {
+        this.logger.warn(`Could not give ${join(home, entry.name)} its mode: ${String(err)}`);
+      }
+    }
+  }
+
   /**
    * The restore undid what it could, and the desktop goes on: a start must not undo over what the
    * person makes from here on. False when the plan could not go. Then the staged copy has to stay,
@@ -692,6 +706,8 @@ export class BackupService implements OnApplicationBootstrap {
   /**
    * Move each staged top-level entry into place, pushing the inverse of every
    * rename onto `undo` as it happens, so a failure part-way can be undone too.
+   * An old folder that is read-only is opened first and stays so: the undo closes
+   * it by the plan.
    *
    * Only the names the backup declares are touched. A file the user created
    * *after* the backup and that the backup knows nothing about is left alone —
@@ -703,13 +719,14 @@ export class BackupService implements OnApplicationBootstrap {
     home: string,
     stagingAbs: string,
     rollbackAbs: string,
-    names: string[],
+    entries: PlannedEntry[],
     undo: UndoStep[],
   ): Promise<void> {
-    for (const name of names) {
+    for (const { name, mode } of entries) {
       const live = join(home, name);
       if (await this.exists(live)) {
         const parked = join(rollbackAbs, name);
+        if (mode !== undefined) await openFolder(live);
         await fs.rename(live, parked);
         undo.push(() => fs.rename(parked, live));
       }
@@ -730,9 +747,11 @@ export class BackupService implements OnApplicationBootstrap {
    *
    * A folder where the backup has a file, or a file where it has a folder, was
    * made since, and has no place left: it goes to the Trash. That waits for the
-   * end, when the old Trash is back.
+   * end, when the old Trash is back. One that the swap had to open gets its mode
+   * there.
    */
-  private async putBackNewer(home: string, rollbackAbs: string): Promise<boolean> {
+  private async putBackNewer(home: string, rollbackAbs: string, entries: PlannedEntry[]): Promise<boolean> {
+    const opened = new Map(entries.map(({ name, mode }) => [name, mode]));
     const replaced = new Set([...this.databaseFiles(home), OLD_DATABASE, STAGING_REL]);
     const displaced: string[] = [];
     let complete = true;
@@ -771,7 +790,10 @@ export class BackupService implements OnApplicationBootstrap {
       await attempt(rel, () =>
         this.takeOut(join(rollbackAbs, rel), async (abs) => {
           const { id } = await this.trash.moveIn(abs, rel);
-          return join(home, TRASH_DIR, "files", id);
+          const place = join(home, TRASH_DIR, "files", id);
+          const mode = opened.get(rel);
+          if (mode !== undefined) await this.closeFolder(place, mode);
+          return place;
         }),
       );
     }

@@ -74,3 +74,43 @@ All settled. None is open.
   and checksums gives the same list as when the backup was taken, apart from the database and the logs.
 - An undo file as today's version writes it, saved before the change, is undone by the new version.
 - `npm run check` exits 0. Deploy step: `server`, the owner's.
+
+## Outcome (2026-12-26)
+
+Built as written, 1.807.0. A home with a read-only folder at its top comes back from its own backup, and a restore that fails or is
+stopped leaves that folder as it was. Ready for deploy (`server`).
+
+- **Where things are.** `planRestore` notes the `mode` of an old folder that its owner can't write into, and of nothing else.
+  `swapIn` opens such a folder with `openFolder` right before its move. `giveOldModes` in `restore-plan.ts` closes the old folders
+  that are in their place. A start's undo calls it for all of them, and the restore's own undo for one after another, so that a
+  mode the disk refuses doesn't keep the others from theirs. That case is in the server's log, and the restore's answer stays the
+  first error.
+- **The order in a start's undo** is: the moves, the modes, the notice's file, the undo file goes. The modes come before the
+  notice, because a mode that fails keeps the desktop closed, and "Your files are as they were before it" isn't true yet then.
+  The first version had it the other way round, and a test showed that.
+- **A folder that shuts out its owner** (0000) gets its mode by its path and not through an open folder, as `giveMode` does it. A
+  start that finds it closed already couldn't open it, and the desktop would stay closed for good.
+- **A folder that goes to the Trash,** because the backup has a file in its place, gets its mode there too.
+- **The model came first.** `Restore.tla` has three new actions, one for the opening and one for the closing in each undo, and the
+  rule `ModesBack`. It also knows now that Linux moves no closed folder. `Restore.modes-of-moved-alone.cfg` breaks `ModesBack`: a
+  folder is opened, its move is refused, and nobody closes it. All ten configs give their recorded results. One exception stands
+  in the rule: a mode that the disk refuses while the restore undoes itself.
+- **Tests first.** `backup.cut-short.spec.ts` has a third home and counts `chmod`. Both of its tests ended a real process after
+  every change there, and were red on the old code. The two homes of before give the same results, and a check says that they
+  have no `chmod` between the undo file and its end. `backup.undo-file.spec.ts` has 18 new cases, 14 of them red before. The four
+  others hold what must stay so.
+- **Each rule broken once, and seen by a test** (17): the folder not opened, no modes in either undo, modes only when every step
+  worked, a refused mode that ends the undo or keeps the others from theirs, modes only where a start moved something, the
+  notice before the modes, the mode given to the backup's folder in the old one's place, a link followed, the mode not written
+  out, a closed folder read, the step for every folder, the fourth digit lost, an open folder in the Trash, any mode taken from
+  the file, and a file without a mode refused.
+- **Undo files of the version before,** 21 of them, written by that version's code in processes stopped after each change, with and
+  without such a folder in the home: the new version undid all 21, and the lists with modes and checksums were the same.
+- **Over HTTP in the dev container,** a real backend on a throwaway home with `Locked` at 0555 and 41 files in it. Before: 500,
+  "Internal server error", and everything was put back. After, with busybox and with GNU `tar`: 200, and the list of names, modes,
+  sizes and checksums is that of the backup. With a new file in the folder since: 200, and the file is there.
+- **The commands in "A restore that could not be undone"** (`docs/backup.md`) still fit. They run as root, which moves such a
+  folder, open or not. A folder that the restore had opened comes back open that way. Its old mode is in the undo file, which the
+  last command deletes. The files in it are the same.
+
+The full `npm run check` runs once for this brief, 276 and 284, after the last of them; that outcome has its result.

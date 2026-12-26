@@ -9,7 +9,7 @@ tags: [backup, backend]
 
 Promoted on 2026-12-24 to [brief 248](../briefs/done/248-an-archive-with-a-read-only-folder-unpacks.md), [brief
 274](../briefs/done/274-a-home-with-a-read-only-folder-restores.md) and [brief
-275](../briefs/todo/275-a-read-only-folder-at-the-top-of-the-home-restores.md).
+275](../briefs/done/275-a-read-only-folder-at-the-top-of-the-home-restores.md).
 
 Found while building [brief 194](../briefs/done/194-a-backup-of-an-ordinary-home-restores.md). A home with a read-only
 folder that holds a file can't be restored from its own backup on the image. Go's module cache is made of such folders.

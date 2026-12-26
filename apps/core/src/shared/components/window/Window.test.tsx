@@ -3,7 +3,13 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { useWindowStore, topVisibleWindowId, type WindowInstance } from "../../store/windowStore";
+import {
+  setMinSizeResolver,
+  topVisibleWindowId,
+  useWindowStore,
+  type SnapRegion,
+  type WindowInstance,
+} from "../../store/windowStore";
 import { useAuthStore } from "../../../modules/auth/store/authStore";
 import { useLinuxWindowsStore } from "../../../modules/linux-windows/linuxWindowsStore";
 import { Window } from "./Window";
@@ -248,5 +254,188 @@ describe("a window dragged by its title bar", () => {
       root.render(<p>gone</p>);
     });
     expect(dragged()).toEqual([]);
+  });
+});
+
+describe("a full-screen window's frame", () => {
+  const { matchMedia } = window;
+  afterEach(() => {
+    window.matchMedia = matchMedia;
+  });
+  const frame = () => container.querySelector<HTMLElement>('[data-window-id="a"]')!;
+  const box = () => {
+    const { left, top, width, height } = frame().style;
+    return [left, top, width, height];
+  };
+  const titleBarShown = () => {
+    const bar = container.querySelector('[title="Close"]')!.closest<HTMLElement>("[style]")!;
+    return bar.style.display !== "none";
+  };
+  const place = { position: { x: 40, y: 30 }, size: { width: 400, height: 300 } };
+
+  it("is the app alone over the whole tab, and its own again at its place afterwards", () => {
+    useWindowStore.setState({ windows: [win("a", 1, place)], nextZIndex: 2, activeWorkspace: 1 });
+    renderA(() => undefined);
+    const edges = () => container.querySelectorAll('[class*="-resize"]').length;
+    const shape = () => ["border", "rounded-window"].filter((c) => frame().classList.contains(c));
+    const before = [box(), titleBarShown(), edges(), shape()];
+    expect(before).toEqual([["40px", "30px", "400px", "300px"], true, 8, ["border", "rounded-window"]]);
+
+    act(() => useWindowStore.getState().setFullScreen("a", true));
+    expect([titleBarShown(), edges(), shape()]).toEqual([false, 0, []]);
+    expect(box()).toEqual(["0px", "0px", "100%", "calc(100% - 0px)"]);
+
+    act(() => useWindowStore.getState().setFullScreen("a", false));
+    expect([box(), titleBarShown(), edges(), shape()]).toEqual(before);
+  });
+
+  it("ends above the taskbar on a touch-only screen", () => {
+    window.matchMedia = ((query: string) => ({
+      matches: query.includes("pointer: coarse"),
+      media: query,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+      addListener: () => undefined,
+      removeListener: () => undefined,
+    })) as never;
+    useWindowStore.setState({
+      windows: [win("a", 1, { ...place, fullScreen: true })],
+      nextZIndex: 2,
+      activeWorkspace: 1,
+    });
+    renderA(() => undefined);
+    expect(box()).toEqual(["0px", "0px", "100%", "calc(100% - 56px)"]);
+  });
+});
+
+describe("the edge that snapped windows share", () => {
+  const { innerWidth, innerHeight } = window;
+  let frames: FrameRequestCallback[];
+  const runFrames = () => act(() => frames.splice(0).forEach((f) => f(0)));
+
+  beforeEach(() => {
+    window.innerWidth = 1600;
+    window.innerHeight = 1000;
+    frames = [];
+    vi.stubGlobal("requestAnimationFrame", (f: FrameRequestCallback) => frames.push(f));
+    vi.stubGlobal("cancelAnimationFrame", () => frames.splice(0));
+    HTMLElement.prototype.setPointerCapture = () => undefined;
+    setMinSizeResolver((appId) => ({ width: appId === "b" ? 600 : 200, height: 100 }));
+    useWindowStore.setState({
+      windows: [win("a", 1), win("b", 2), win("c", 3)],
+      nextZIndex: 4,
+      activeWorkspace: 1,
+      snapSplits: {},
+      preSnapStates: {},
+    });
+  });
+  afterEach(() => {
+    window.innerWidth = innerWidth;
+    window.innerHeight = innerHeight;
+    vi.unstubAllGlobals();
+  });
+
+  const snap = (regions: Record<string, SnapRegion>) => {
+    for (const [id, region] of Object.entries(regions)) useWindowStore.getState().snapWindow(id, region);
+    act(() =>
+      root.render(
+        <Window windowId="a" minSize={{ width: 200, height: 100 }} isFocused>
+          <p />
+        </Window>,
+      ),
+    );
+  };
+  const handle = (edges: string) => container.querySelector<HTMLElement>(`[class*="cursor-${edges}-resize"]`)!;
+  const pointer = (target: EventTarget, type: string, x: number, y: number) =>
+    act(() => {
+      target.dispatchEvent(
+        Object.assign(new MouseEvent(type, { bubbles: true, button: 0, clientX: x, clientY: y }), { pointerId: 1 }),
+      );
+    });
+  const drag = (edges: string, from: [number, number], to: [number, number]) => {
+    pointer(handle(edges), "pointerdown", ...from);
+    pointer(window, "pointermove", ...to);
+    pointer(window, "pointerup", ...to);
+  };
+  const boxes = () =>
+    useWindowStore.getState().windows.map((w) => [w.position.x, w.position.y, w.size.width, w.size.height]);
+
+  it("moves both, once a frame and to where the pointer let go", () => {
+    snap({ a: "left", c: "right" });
+    pointer(handle("e"), "pointerdown", 799, 400);
+    pointer(window, "pointermove", 900, 400);
+    pointer(window, "pointermove", 1119, 420);
+    expect(boxes()[0]).toEqual([0, 0, 800, 956]);
+    expect(frames).toHaveLength(1);
+    runFrames();
+    expect([boxes()[0], boxes()[2]]).toEqual([
+      [0, 0, 1120, 956],
+      [1120, 0, 480, 956],
+    ]);
+
+    pointer(window, "pointermove", 639, 420);
+    pointer(window, "pointerup", 639, 420);
+    expect([boxes()[0], boxes()[2]]).toEqual([
+      [0, 0, 640, 956],
+      [640, 0, 960, 956],
+    ]);
+    pointer(window, "pointermove", 1000, 420);
+    runFrames();
+    expect(boxes()[0]![2]).toBe(640);
+    expect(useWindowStore.getState().windows.map((w) => w.snapState)).toEqual(["left", undefined, "right"]);
+  });
+
+  it("stops where the other side's window is at its smallest, unless that one is minimised", () => {
+    snap({ a: "left", b: "right" });
+    drag("e", [799, 400], [1590, 400]);
+    expect(boxes()[1]).toEqual([1000, 0, 600, 956]);
+    act(() => useWindowStore.getState().hideWindow("b"));
+    drag("e", [999, 400], [1590, 400]);
+    expect(boxes()[0]).toEqual([0, 0, 1280, 956]);
+  });
+
+  it("moves both lines from the corner where they meet", () => {
+    snap({ a: "tl", b: "bl", c: "right" });
+    drag("se", [799, 477], [699, 577]);
+    expect(boxes()).toEqual([
+      [0, 0, 700, 578],
+      [0, 578, 700, 378],
+      [700, 0, 900, 956],
+    ]);
+  });
+
+  it("goes back to the middle on a double click, and a click alone moves nothing", () => {
+    snap({ a: "left", c: "right" });
+    drag("e", [799, 400], [999, 400]);
+    pointer(handle("e"), "pointerdown", 999, 400);
+    pointer(window, "pointerup", 999, 400);
+    expect(boxes()[0]).toEqual([0, 0, 1000, 956]);
+    pointer(handle("e"), "dblclick", 999, 400);
+    expect([boxes()[0], boxes()[2]]).toEqual([
+      [0, 0, 800, 956],
+      [800, 0, 800, 956],
+    ]);
+  });
+
+  it("shows a window that is dragged to a side the room it will get there", () => {
+    snap({ b: "left" });
+    act(() => useWindowStore.getState().setSnapSplit(1, { x: 0.7, left: 0.5, right: 0.5 }));
+    const bar = container.querySelector('[title="Close"]')!.closest("[style]")!;
+    pointer(bar, "pointerdown", 100, 10);
+    pointer(window, "pointermove", 1595, 400);
+    const { left, width } = document.querySelector<HTMLElement>('[class~="bg-primary/10"]')!.style;
+    expect([left, width]).toEqual(["1120px", "480px"]);
+    pointer(window, "pointerup", 1595, 400);
+    expect(boxes()[0]).toEqual([1120, 0, 480, 956]);
+  });
+
+  it("is left alone by an outer edge, which takes the window off its half and resizes it", () => {
+    snap({ a: "left", c: "right" });
+    drag("s", [400, 955], [400, 755]);
+    expect([boxes()[0], boxes()[2]]).toEqual([
+      [0, 0, 800, 756],
+      [800, 0, 800, 956],
+    ]);
+    expect(useWindowStore.getState().windows[0]!.snapState).toBeUndefined();
   });
 });

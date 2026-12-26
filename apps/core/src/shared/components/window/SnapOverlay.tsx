@@ -1,4 +1,4 @@
-import { type SnapRegion, computeSnapGeometry, TOPBAR_HEIGHT } from "../../store/windowStore";
+import { type SnapRegion, computeSnapGeometry, TOPBAR_HEIGHT, useWindowStore } from "../../store/windowStore";
 import { cn } from "@imbatranim/ui";
 
 type SnapOverlayProps = {
@@ -10,7 +10,8 @@ type SnapOverlayProps = {
  * Rendered at the document level (fixed), z-index below active window chrome.
  */
 export function SnapOverlay({ region }: SnapOverlayProps) {
-  const { position, size } = computeSnapGeometry(region);
+  const split = useWindowStore((s) => s.snapSplits[s.activeWorkspace]);
+  const { position, size } = computeSnapGeometry(region, split);
 
   return (
     <div

@@ -167,6 +167,19 @@ describe("a Linux window that nothing can be seen of", () => {
     expect(told(socket)).toEqual(["5:hide"]);
   });
 
+  it("is hidden behind a full-screen window, wherever that one goes back to, also where the taskbar is", () => {
+    const { socket, linux } = desk();
+    useWindowStore.getState().updatePosition(linux, { x: 600, y: window.innerHeight - 300 });
+    socket.say(created(6));
+    vi.advanceTimersByTime(500);
+    expect(told(socket)).toEqual([]);
+    socket.say({ type: "request", toplevel: 6, action: "fullscreen" });
+    vi.advanceTimersByTime(500);
+    expect(told(socket)).toEqual(["5:hide"]);
+    socket.say({ type: "request", toplevel: 6, action: "unfullscreen" });
+    expect(told(socket)).toEqual(["5:hide", "5:show"]);
+  });
+
   it("is shown again in the same update that uncovers it", () => {
     const { socket } = desk();
     const cover = maximisedCover();

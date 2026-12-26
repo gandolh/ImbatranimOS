@@ -192,6 +192,10 @@ _2026-12-27_ — Its windows open there for 60 s after the start, without switch
 or a button in another window since. An app that was waited for opens on top and gets the keyboard. A window that waits elsewhere marks its
 workspace's pip. When the id that comes back is an older start's, a waiting start of the same app counts. Rejected: letting the app's token raise it.
 
+## A Linux app's full screen fills the browser tab
+_2026-12-27_ — It is a state of its own beside place, half and maximised, so its end puts all of them back. Only the app asks for it; it ends by
+the app's own key, Mod+Enter, snap down or the taskbar menu's Restore. Rejected: the browser's full screen, which takes Esc from the app.
+
 The calls of 2026-11-06 on the phone's keyboard, Open with and the Settings
 portal (briefs 45-47) are in
 [decisions-linux-apps-input-files-look.md](decisions-linux-apps-input-files-look.md).

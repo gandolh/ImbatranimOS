@@ -157,8 +157,9 @@ export function toHostMessage(session: string, m: Record<string, unknown>): Host
     case "key":
       if (!isIntIn(m.keycode, 1, KEYCODE_MAX) || typeof m.pressed !== "boolean") return null;
       return { type: "key", session, keycode: m.keycode, pressed: m.pressed };
-    case "configure":
-      if (!isU32(m.toplevel) || typeof m.maximized !== "boolean") return null;
+    case "configure": {
+      const { fullscreen = false } = m;
+      if (!isU32(m.toplevel) || typeof m.maximized !== "boolean" || typeof fullscreen !== "boolean") return null;
       return {
         type: "configure",
         session,
@@ -166,7 +167,9 @@ export function toHostMessage(session: string, m: Record<string, unknown>): Host
         width: clampSize(m.width),
         height: clampSize(m.height),
         maximized: m.maximized,
+        fullscreen,
       };
+    }
     case "close":
       if (!isU32(m.toplevel)) return null;
       return { type: "close", session, toplevel: m.toplevel };

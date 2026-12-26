@@ -155,6 +155,8 @@ struct Window {
     modal: bool,
     /// The launch it comes from, read once when it is first announced.
     launch: Option<String>,
+    /// It asked for full screen before its first picture: the tab hears it with the window.
+    starts_full_screen: bool,
     root: WlSurface,
     role: Role,
     size: (u32, u32),
@@ -187,6 +189,7 @@ impl Window {
             parent: None,
             modal: false,
             launch: None,
+            starts_full_screen: false,
             root,
             role,
             size: (0, 0),
@@ -1001,6 +1004,17 @@ impl SessionState {
         self.request_at(i, action, edges);
     }
 
+    fn ask_full_screen(&mut self, surface: &ToplevelSurface, on: bool) {
+        let Some(i) = self.index_of_root(surface.wl_surface()) else {
+            return;
+        };
+        if self.windows[i].mapped {
+            self.request_at(i, if on { "fullscreen" } else { "unfullscreen" }, None);
+        } else {
+            self.windows[i].starts_full_screen = on;
+        }
+    }
+
     pub fn ask_for_attention(&mut self, surface: &WlSurface) {
         let Some(i) = self.index_of_root(&root_of(surface)) else {
             return;
@@ -1065,6 +1079,9 @@ impl SessionState {
             self.read_launch(index);
             self.announce(index, true);
             self.relate();
+            if std::mem::take(&mut self.windows[index].starts_full_screen) {
+                self.request_at(index, "fullscreen", None);
+            }
         } else if resized {
             self.announce(index, false);
         }
@@ -1384,7 +1401,8 @@ impl SessionState {
         );
     }
 
-    pub fn configure(&mut self, toplevel: u32, width: u32, height: u32, maximized: bool) {
+    /// The size and the states of the app's window. A full-screen one fills the tab whatever its greatest size is.
+    pub fn configure(&mut self, toplevel: u32, (width, height): (u32, u32), maximized: bool, fullscreen: bool) {
         let Some(i) = self.index_of(toplevel) else {
             return;
         };
@@ -1393,7 +1411,7 @@ impl SessionState {
         };
         let clamp = |v: u32, min: u32, max: u32| {
             let v = v.max(min).max(1);
-            if max > 0 {
+            if max > 0 && !fullscreen {
                 v.min(max)
             } else {
                 v
@@ -1404,16 +1422,20 @@ impl SessionState {
         let surface = match shell {
             ToplevelShell::Xdg(surface) => surface,
             ToplevelShell::X11(window) => {
-                x11::resize(window, *origin, (w, h), maximized);
+                x11::resize(window, *origin, (w, h), maximized, fullscreen);
                 return;
             }
         };
         surface.with_pending_state(|s| {
             s.size = Some((w, h).into());
-            if maximized {
-                s.states.set(xdg_toplevel::State::Maximized);
-            } else {
-                s.states.unset(xdg_toplevel::State::Maximized);
+            for (state, on) in
+                [(xdg_toplevel::State::Maximized, maximized), (xdg_toplevel::State::Fullscreen, fullscreen)]
+            {
+                if on {
+                    s.states.set(state);
+                } else {
+                    s.states.unset(state);
+                }
             }
         });
         if surface.is_initial_configure_sent() {
@@ -1732,11 +1754,11 @@ impl XdgShellHandler for SessionState {
     }
 
     fn fullscreen_request(&mut self, surface: ToplevelSurface, _output: Option<WlOutput>) {
-        self.request(&surface, "fullscreen", None);
+        self.ask_full_screen(&surface, true);
     }
 
     fn unfullscreen_request(&mut self, surface: ToplevelSurface) {
-        self.request(&surface, "unfullscreen", None);
+        self.ask_full_screen(&surface, false);
     }
 
 

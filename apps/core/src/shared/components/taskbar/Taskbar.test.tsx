@@ -361,3 +361,51 @@ describe("the task strip and the windows button", () => {
     expect(stripOrButton()).toEqual({ strip: true, button: false });
   });
 });
+
+describe("the taskbar and a full-screen window", () => {
+  const bar = () => container.querySelector<HTMLElement>("[data-testid=taskbar]")!;
+  const hidden = () => bar().classList.contains("hidden");
+  const store = () => useWindowStore.getState();
+
+  afterEach(() => {
+    delete (window as { matchMedia?: unknown }).matchMedia;
+  });
+
+  it("is away while one is on top, and back while another window is", () => {
+    act(() => store().setFullScreen("b", true));
+    expect(hidden()).toBe(true);
+    act(() => store().focusWindow("a"));
+    expect(hidden()).toBe(false);
+    act(() => store().focusWindow("b"));
+    expect(hidden()).toBe(true);
+    act(() => store().setFullScreen("b", false));
+    expect(hidden()).toBe(false);
+  });
+
+  it("stays on a touch-only screen, which has no key to leave with", () => {
+    window.matchMedia = ((query: string) => ({
+      matches: query.includes("pointer: coarse"),
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    })) as never;
+    act(() => root.unmount());
+    root = createRoot(container);
+    act(() => root.render(<Taskbar />));
+    act(() => store().setFullScreen("b", true));
+    expect(hidden()).toBe(false);
+  });
+
+  it("takes a window out of full screen from its menu's Restore, and changes nothing else of it", () => {
+    act(() => store().setFullScreen("b", true));
+    act(() => store().focusWindow("a"));
+    act(() => {
+      container
+        .querySelector("[data-task-id=b]")!
+        .dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }));
+    });
+    const row = [...document.querySelectorAll<HTMLElement>("[role=menuitem]")].find((r) => r.textContent === "Restore");
+    act(() => row!.click());
+    const b = store().windows.find((w) => w.id === "b")!;
+    expect([b.fullScreen ?? false, b.isMaximized]).toEqual([false, false]);
+  });
+});

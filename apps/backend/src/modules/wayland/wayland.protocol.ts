@@ -93,6 +93,7 @@ export type HostInbound =
       width: number;
       height: number;
       maximized: boolean;
+      fullscreen: boolean;
     }
   | { type: "close"; session: string; toplevel: number }
   | {

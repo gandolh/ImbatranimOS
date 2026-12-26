@@ -88,7 +88,18 @@ describe("checking the tab's Linux window input", () => {
       width: 16384,
       height: 1024,
       maximized: true,
+      fullscreen: false,
     });
+  });
+
+  it("tells the host that a window is full screen, and passes nothing else in its place", () => {
+    const configure = { type: "configure", toplevel: 1, width: 1600, height: 1000, maximized: false };
+    expect(toHostMessage(S, { ...configure, fullscreen: true })).toEqual({
+      ...configure,
+      session: S,
+      fullscreen: true,
+    });
+    expect(toHostMessage(S, { ...configure, fullscreen: "yes" })).toBeNull();
   });
 
   it("passes the tab's devicePixelRatio with its viewport, clamped", () => {

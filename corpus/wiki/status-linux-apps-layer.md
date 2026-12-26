@@ -140,6 +140,14 @@ the host hands it back as `launch` on `toplevel_created`. The rules are on
 - **The keyboard:** a Linux window that opened from Start used to leave the keyboard on the Start button until a click. One that was waited for
   takes it now. A window nobody started from the desktop still opens on top and leaves the keyboard where it was.
 
+Since brief 212 (2026-12-27) an app that asks for full screen gets the whole browser tab, without title bar and taskbar, and `configure` tells it so
+(`fullscreen`). Before, its window was maximised and the app was told only that. The rules are on
+[the decisions page](decisions-linux-apps-built.md#a-linux-apps-full-screen-fills-the-browser-tab).
+
+- **The window keeps its place, half and maximised state** under `fullScreen` in the window store, also through a reload.
+- **The taskbar** is away while the front window is full screen. A touch-only screen keeps it, and the window ends above it.
+- **An app that starts full screen** gets it when it speaks Wayland. An X11 app's wish from before its window shows isn't read by smithay.
+
 ## Later: NixOS 26.11 (2026-12-14)
 
 Brief 170 (0f6e67ec, 1.630.0, ready for deploy) moved the pin to `nixos-26.11.2320.ff8c1669a92f` before 26.05's end of

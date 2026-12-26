@@ -2,7 +2,7 @@ import React, { useRef, useCallback, useEffect, useLayoutEffect, useState } from
 import { m, AnimatePresence, useReducedMotion } from "framer-motion";
 import { createPortal } from "react-dom";
 import { Minus, Square, X, Copy } from "lucide-react";
-import { cn } from "@imbatranim/ui";
+import { cn, useTouchOnly } from "@imbatranim/ui";
 import { APP_REGISTRY } from "../../../manifest";
 import { useRegistryVersion } from "../../registry/marketplace";
 import {
@@ -14,7 +14,9 @@ import {
   topVisibleWindowId,
 } from "../../store/windowStore";
 import { pressTarget } from "../../store/windowDialogs";
+import { useKeyboardUp } from "../../lib/keyboardUp";
 import { SnapOverlay } from "./SnapOverlay";
+import { centreSharedEdge, dragSharedEdge, type SharedEdgeDrag } from "./sharedEdge";
 import { focusIntoWindowSoon, forgetWindowFocus, rememberWindowFocus } from "./focusIntoWindow";
 import { useLinuxWindowsStore } from "../../../modules/linux-windows/linuxWindowsStore";
 
@@ -65,6 +67,8 @@ function ResizeHandle({ direction, instanceId, minSize }: ResizeHandleProps) {
       if (e.button !== 0) return;
       const pointerId = e.pointerId;
       const pointer = { x: e.clientX, y: e.clientY };
+      const handle = e.currentTarget;
+      let shared: SharedEdgeDrag | null = null;
       let start: { width: number; height: number; posX: number; posY: number } | null = null;
 
       const move = (ev: PointerEvent) => {
@@ -75,7 +79,15 @@ function ResizeHandle({ direction, instanceId, minSize }: ResizeHandleProps) {
           if (Math.hypot(mx, my) < DRAG_THRESHOLD) return;
           const win = useWindowStore.getState().windows.find((w) => w.id === instanceId);
           if (!win) return;
+          shared = dragSharedEdge(instanceId, direction, pointer);
+          // The pointer runs over the window beside it, whose content could keep the moves.
+          if (shared) handle.setPointerCapture(pointerId);
+          else if (win.snapState) useWindowStore.getState().releaseSnap(instanceId);
           start = { width: win.size.width, height: win.size.height, posX: win.position.x, posY: win.position.y };
+        }
+        if (shared) {
+          shared.move({ x: ev.clientX, y: ev.clientY });
+          return;
         }
 
         const maxW = window.innerWidth - start.posX;
@@ -113,6 +125,7 @@ function ResizeHandle({ direction, instanceId, minSize }: ResizeHandleProps) {
         if (ev.pointerId === pointerId) stop();
       };
       const stop = () => {
+        shared?.end();
         window.removeEventListener("pointermove", move);
         window.removeEventListener("pointerup", end);
         window.removeEventListener("pointercancel", end);
@@ -153,6 +166,7 @@ function ResizeHandle({ direction, instanceId, minSize }: ResizeHandleProps) {
   return (
     <div
       onPointerDown={onPointerDown}
+      onDoubleClick={() => centreSharedEdge(instanceId, direction)}
       className={cn("absolute z-10 touch-none", cursorMap[direction], positionClasses[direction], corner)}
     />
   );
@@ -176,6 +190,9 @@ export const Window = React.memo(function Window({
   const instance = useWindowStore((s) => s.windows.find((w) => w.id === windowId));
   const still = useReducedMotion() === true;
   useRegistryVersion();
+  // On a touch-only screen the taskbar stays under a full-screen window, except while the keyboard is up.
+  const touchOnly = useTouchOnly();
+  useKeyboardUp();
   const closeWindow = useWindowStore((s) => s.closeWindow);
   const hideWindow = useWindowStore((s) => s.hideWindow);
   const maximizeWindow = useWindowStore((s) => s.maximizeWindow);
@@ -323,6 +340,15 @@ export const Window = React.memo(function Window({
 
   if (!instance) return null;
   const AppIcon = APP_REGISTRY.find((a) => a.id === instance.appId)?.icon;
+  const { fullScreen = false } = instance;
+  const box = fullScreen
+    ? { left: 0, top: 0, width: "100%", height: `calc(100% - ${touchOnly ? taskbarHeight() : 0}px)` }
+    : {
+        left: instance.position.x,
+        top: instance.position.y,
+        width: instance.size.width,
+        height: instance.size.height,
+      };
 
   return (
     <>
@@ -342,10 +368,7 @@ export const Window = React.memo(function Window({
           transition={still ? { duration: 0 } : { type: "spring", stiffness: 400, damping: 30 }}
           style={{
             position: "fixed",
-            left: instance.position.x,
-            top: instance.position.y,
-            width: instance.size.width,
-            height: instance.size.height,
+            ...box,
             zIndex: instance.zIndex,
             display: instance.isVisible && onActiveWorkspace ? "flex" : "none",
             flexDirection: "column",
@@ -353,17 +376,18 @@ export const Window = React.memo(function Window({
           }}
           className={cn(
             "bg-surface-container-low overflow-hidden",
-            !instance.isMaximized && !instance.snapState && "rounded-window",
-            isFocused
-              ? "border-primary apricot:border-outline-variant border shadow-(--k-shadow-window-focused)"
-              : "border-outline-variant border shadow-(--k-shadow-window)",
+            !fullScreen && !instance.isMaximized && !instance.snapState && "rounded-window",
+            !fullScreen &&
+              (isFocused
+                ? "border-primary apricot:border-outline-variant border shadow-(--k-shadow-window-focused)"
+                : "border-outline-variant border shadow-(--k-shadow-window)"),
           )}
           onClickCapture={handleWindowClickCapture}
           onClick={handleWindowClick}
           data-window-id={instance.id}
           data-app-id={instance.appId}
         >
-          {!instance.isMaximized && (
+          {!instance.isMaximized && !fullScreen && (
             <>
               {(["n", "s", "e", "w", "ne", "nw", "se", "sw"] as ResizeDirection[]).map((dir) => (
                 <ResizeHandle key={dir} direction={dir} instanceId={instance.id} minSize={minSize} />
@@ -377,7 +401,7 @@ export const Window = React.memo(function Window({
             style={{
               touchAction: "none",
               userSelect: "none",
-              display: frameOnly ? "none" : undefined,
+              display: frameOnly || fullScreen ? "none" : undefined,
             }}
             className={cn(
               "flex h-[30px] shrink-0 items-center justify-between border-b pr-1 pl-3",

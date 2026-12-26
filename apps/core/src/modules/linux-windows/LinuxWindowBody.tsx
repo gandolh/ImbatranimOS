@@ -1,10 +1,10 @@
 import { useEffect, useRef, type PointerEvent as ReactPointerEvent } from "react";
 import { focusIntoNewWindowSoon } from "../../shared/components/window/focusIntoWindow";
+import { dragSharedEdge, smallestSize, type SharedEdgeDrag } from "../../shared/components/window/sharedEdge";
 import { pressTarget } from "../../shared/store/windowDialogs";
 import { taskbarHeight, TITLEBAR_MIN_VISIBLE, useWindowStore } from "../../shared/store/windowStore";
 import { isPasteKey, linuxKeys } from "./clipboard";
 import { isDesktopShortcut } from "./desktopKeys";
-import { linuxWindowChrome } from "./kind";
 import { evdevCode } from "./keymap";
 import { HiddenTextInput } from "./hiddenTextInput";
 import { waitedFor } from "./launches";
@@ -14,8 +14,11 @@ import { attachPointer } from "./pointerInput";
 
 const CONFIGURE_THROTTLE_MS = 50;
 
+type MoveGrab = { kind: "move"; x: number; y: number; posX: number; posY: number };
+
 type Grab =
-  | { kind: "move"; x: number; y: number; posX: number; posY: number }
+  | { kind: "shared"; drag: SharedEdgeDrag }
+  | MoveGrab
   | {
       kind: "resize";
       edges: string;
@@ -44,11 +47,12 @@ export function LinuxWindowBody({ windowId }: { windowId: string }) {
   const cursor = useLinuxWindowsStore((s) => s.cursor);
   const request = useLinuxWindowsStore((s) => s.request);
   const isMaximized = useWindowStore((s) => s.windows.find((w) => w.id === windowId)?.isMaximized ?? false);
+  const fullScreen = useWindowStore((s) => s.windows.find((w) => w.id === windowId)?.fullScreen ?? false);
   const isVisible = useWindowStore((s) => s.windows.find((w) => w.id === windowId)?.isVisible ?? false);
   const scale = useLinuxWindowsStore((s) => s.byWindow[windowId]?.scale ?? 1);
   const holder = useRef<HTMLDivElement>(null);
   const pointer = useRef({ down: false, x: 0, y: 0, grab: null as Grab | null });
-  const sent = useRef({ width: 0, height: 0, maximized: false });
+  const sent = useRef({ width: 0, height: 0, maximized: false, fullscreen: false });
 
   useEffect(() => {
     const el = holder.current;
@@ -95,6 +99,8 @@ export function LinuxWindowBody({ windowId }: { windowId: string }) {
         return true;
       },
       onUp: (e) => {
+        const { grab } = pointer.current;
+        if (grab?.kind === "shared") grab.drag.end();
         pointer.current.down = false;
         pointer.current.grab = null;
         if (e.pointerType === "touch") field.touchUp(e);
@@ -185,10 +191,11 @@ export function LinuxWindowBody({ windowId }: { windowId: string }) {
       const same =
         width === (last.width || t.geometry.width) &&
         height === (last.height || t.geometry.height) &&
-        isMaximized === last.maximized;
+        isMaximized === last.maximized &&
+        fullScreen === last.fullscreen;
       if (same) return;
-      sent.current = { width, height, maximized: isMaximized };
-      sendToLinuxApps({ type: "configure", toplevel, width, height, maximized: isMaximized });
+      sent.current = { width, height, maximized: isMaximized, fullscreen: fullScreen };
+      sendToLinuxApps({ type: "configure", toplevel, ...sent.current });
     };
     const observer = new ResizeObserver(() => {
       if (!timer) timer = setTimeout(flush, CONFIGURE_THROTTLE_MS);
@@ -199,19 +206,22 @@ export function LinuxWindowBody({ windowId }: { windowId: string }) {
       observer.disconnect();
       if (timer) clearTimeout(timer);
     };
-  }, [toplevel, windowId, isMaximized]);
+  }, [toplevel, windowId, isMaximized, fullScreen]);
 
   useEffect(() => {
     if (!request || request.windowId !== windowId || !pointer.current.down) return;
     const win = useWindowStore.getState().windows.find((w) => w.id === windowId);
-    if (!win || win.isMaximized) return;
+    if (!win || win.isMaximized || win.fullScreen) return;
     const { x, y } = pointer.current;
-    pointer.current.grab =
-      request.action === "move"
+    const edges = request.edges ?? "se";
+    const shared = request.action === "resize" ? dragSharedEdge(windowId, edges, { x, y }) : null;
+    pointer.current.grab = shared
+      ? { kind: "shared", drag: shared }
+      : request.action === "move"
         ? { kind: "move", x, y, posX: win.position.x, posY: win.position.y }
         : {
             kind: "resize",
-            edges: request.edges ?? "se",
+            edges,
             x,
             y,
             posX: win.position.x,
@@ -227,7 +237,7 @@ export function LinuxWindowBody({ windowId }: { windowId: string }) {
       <div
         ref={holder}
         tabIndex={0}
-        className="relative h-full w-full overflow-hidden bg-black outline-none"
+        className="bg-surface relative h-full w-full overflow-hidden outline-none"
         style={{ cursor, touchAction: "none" }}
         data-linux-window=""
         data-linux-toplevel-id={toplevel}
@@ -253,16 +263,16 @@ const DRAG_THRESHOLD = 3;
  */
 function DialogCover({ windowId }: { windowId: string }) {
   const covered = useWindowStore((s) => pressTarget(s.windows, windowId) !== windowId);
-  const drag = useRef<{ pointerId: number; started: boolean; grab: Grab } | null>(null);
+  const drag = useRef<{ pointerId: number; started: boolean; grab: MoveGrab } | null>(null);
   if (!covered) return null;
 
   const onPointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
     const win = useWindowStore.getState().windows.find((w) => w.id === windowId);
     const ownTitleBar = useLinuxWindowsStore.getState().byWindow[windowId]?.decorations === "client";
     const down = e.clientY - e.currentTarget.getBoundingClientRect().top;
-    if (e.button !== 0 || !win || win.isMaximized || !ownTitleBar || down > OWN_TITLE_BAR) return;
+    if (e.button !== 0 || !win || win.isMaximized || win.fullScreen || !ownTitleBar || down > OWN_TITLE_BAR) return;
     e.currentTarget.setPointerCapture(e.pointerId);
-    const grab: Grab = { kind: "move", x: e.clientX, y: e.clientY, posX: win.position.x, posY: win.position.y };
+    const grab: MoveGrab = { kind: "move", x: e.clientX, y: e.clientY, posX: win.position.x, posY: win.position.y };
     drag.current = { pointerId: e.pointerId, started: false, grab };
   };
   const onPointerMove = (e: ReactPointerEvent<HTMLDivElement>) => {
@@ -288,8 +298,16 @@ function DialogCover({ windowId }: { windowId: string }) {
 }
 
 function runGrab(windowId: string, grab: Grab, px: number, py: number): void {
+  if (grab.kind === "shared") {
+    grab.drag.move({ x: px, y: py });
+    return;
+  }
   const store = useWindowStore.getState();
-  const win = store.windows.find((w) => w.id === windowId);
+  if (store.windows.some((w) => w.id === windowId && w.snapState)) {
+    if (grab.kind === "move") store.unsnap(windowId);
+    else store.releaseSnap(windowId);
+  }
+  const win = useWindowStore.getState().windows.find((w) => w.id === windowId);
   if (!win) return;
   const mx = px - grab.x;
   const my = py - grab.y;
@@ -299,10 +317,7 @@ function runGrab(windowId: string, grab: Grab, px: number, py: number): void {
     store.updatePosition(windowId, { x, y });
     return;
   }
-  const t = useLinuxWindowsStore.getState().byWindow[windowId];
-  const chrome = linuxWindowChrome(t?.decorations === "server");
-  const minW = Math.max(120, (t?.min.width ?? 0) + chrome.width);
-  const minH = Math.max(80, (t?.min.height ?? 0) + chrome.height);
+  const { width: minW, height: minH } = smallestSize(win);
   let { posX: x, posY: y, width, height } = grab;
   if (grab.edges.includes("e")) {
     width = Math.max(minW, Math.min(window.innerWidth - grab.posX, grab.width + mx));

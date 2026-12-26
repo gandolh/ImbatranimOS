@@ -72,3 +72,43 @@ describe("workspace keys (brief 130)", () => {
     );
   });
 });
+
+describe("the way out of a full-screen window", () => {
+  const { innerWidth } = window;
+  const film = () => {
+    const { fullScreen = false, isMaximized, snapState, isVisible } = useWindowStore.getState().windows[0]!;
+    return { fullScreen, isMaximized, snapState, isVisible };
+  };
+  const key = (name: string, mods: KeyboardEventInit) =>
+    act(() => {
+      window.dispatchEvent(
+        new KeyboardEvent("keydown", { key: name, code: name, bubbles: true, ctrlKey: true, ...mods }),
+      );
+    });
+  const arrow = (name: string) => key(name, { altKey: true, shiftKey: true });
+
+  beforeEach(() => {
+    window.innerWidth = 1600;
+    useWindowStore.setState({ windows: [], nextZIndex: 1 });
+    const { openWindow, setFullScreen } = useWindowStore.getState();
+    setFullScreen(openWindow("linux:mpv", "Film", { width: 800, height: 600 }, { width: 200, height: 100 }), true);
+  });
+  afterEach(() => {
+    window.innerWidth = innerWidth;
+    useWindowStore.setState({ windows: [] });
+  });
+
+  it("is Mod+Enter, which maximises only the next time", () => {
+    key("Enter", {});
+    expect(film()).toEqual({ fullScreen: false, isMaximized: false, snapState: undefined, isVisible: true });
+    key("Enter", {});
+    expect(film()).toEqual({ fullScreen: false, isMaximized: true, snapState: undefined, isVisible: true });
+  });
+
+  it("is snap down, and no other snap key", () => {
+    for (const name of ["ArrowLeft", "ArrowRight", "ArrowUp"]) arrow(name);
+    expect(film()).toEqual({ fullScreen: true, isMaximized: false, snapState: undefined, isVisible: true });
+    arrow("ArrowDown");
+    expect(film()).toEqual({ fullScreen: false, isMaximized: false, snapState: undefined, isVisible: true });
+  });
+});

@@ -164,8 +164,8 @@ impl Host {
             }
             Inbound::PointerLeave { session } => self.with(&session, |s| s.pointer_leave()),
             Inbound::Key { session, keycode, pressed } => self.with(&session, |s| s.key(keycode, pressed)),
-            Inbound::Configure { session, toplevel, width, height, maximized } => {
-                self.with(&session, |s| s.configure(toplevel, width, height, maximized))
+            Inbound::Configure { session, toplevel, width, height, maximized, fullscreen } => {
+                self.with(&session, |s| s.configure(toplevel, (width, height), maximized, fullscreen))
             }
             Inbound::Close { session, toplevel } => {
                 let limit = self.answer_limit;

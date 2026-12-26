@@ -2,7 +2,13 @@ import { useCallback, useEffect, useLayoutEffect, useState, useRef } from "react
 import { useShallow } from "zustand/shallow";
 import { Search } from "lucide-react";
 import { cn, useLongPress, useTouchOnly } from "@imbatranim/ui";
-import { chosenWindowId, focusedTaskId, useWindowStore, type WorkspaceId } from "../../store/windowStore";
+import {
+  chosenWindowId,
+  focusedTaskId,
+  fullScreenOnTop,
+  useWindowStore,
+  type WorkspaceId,
+} from "../../store/windowStore";
 import { taskWindows } from "../../store/windowDialogs";
 import { usePaletteStore } from "../../store/paletteStore";
 import { APP_REGISTRY } from "../../../manifest";
@@ -89,8 +95,8 @@ export function Taskbar() {
   const openPalette = usePaletteStore((s) => s.openPalette);
 
   const [startOpen, setStartOpen] = useState(false);
-  // The Start menu's search field is inside this bar, so an open menu keeps the bar up.
-  const hideBar = useKeyboardUp() && !startOpen;
+  const keyboardUp = useKeyboardUp();
+  const fullScreen = useWindowStore(fullScreenOnTop);
   const startBtnRef = useRef<HTMLButtonElement>(null);
   const [menu, setMenu] = useState<{ id: string; x: number; y: number } | null>(null);
 
@@ -133,6 +139,9 @@ export function Taskbar() {
   const touchOnly = useTouchOnly();
   const narrow = useMedia(PHONE);
   const phone = touchOnly && narrow;
+  // The Start menu's search field is inside this bar, so an open menu keeps the bar up. A touch-only screen has no key
+  // to leave a full-screen window with, so the bar stays there.
+  const hideBar = (keyboardUp || (fullScreen && !touchOnly)) && !startOpen;
   const { stripRef, mask: stripMask } = useTaskStrip(focusedId, visibleWindows.length, !phone);
 
   const menuWindow = menu ? allTasks.find((w) => w.id === menu.id) : undefined;

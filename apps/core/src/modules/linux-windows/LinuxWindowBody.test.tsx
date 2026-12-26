@@ -169,3 +169,89 @@ describe("the keyboard when a Linux window opens", () => {
     expect(opens(() => undefined)).toBe("notes");
   });
 });
+
+describe("what an app is told of its size", () => {
+  it("says full screen with the new size, and that it ended with the old one", () => {
+    const size = { width: 600, height: 400 };
+    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockImplementation(() => size.width);
+    vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockImplementation(() => size.height);
+    show("server", {});
+    const told = () => sent.filter((m) => m.type === "configure");
+    expect(told()).toEqual([]);
+
+    Object.assign(size, { width: 1600, height: 1000 });
+    act(() => useWindowStore.getState().setFullScreen("app", true));
+    const configure = { type: "configure", toplevel: 5, maximized: false };
+    expect(told()).toEqual([{ ...configure, width: 1600, height: 1000, fullscreen: true }]);
+
+    Object.assign(size, { width: 600, height: 400 });
+    act(() => useWindowStore.getState().setFullScreen("app", false));
+    expect(told()[1]).toEqual({ ...configure, width: 600, height: 400, fullscreen: false });
+  });
+});
+
+describe("an app that resizes itself by its own edge, on a half", () => {
+  const { innerWidth, innerHeight } = window;
+  beforeEach(() => {
+    window.innerWidth = 1600;
+    window.innerHeight = 1000;
+    vi.stubGlobal("requestAnimationFrame", () => 1);
+    vi.stubGlobal("cancelAnimationFrame", () => undefined);
+    useWindowStore.setState({ snapSplits: {}, activeWorkspace: 1 });
+  });
+  afterEach(() => {
+    window.innerWidth = innerWidth;
+    window.innerHeight = innerHeight;
+  });
+
+  /** The app asks for `action` during a press, and the pointer goes on to `to`. */
+  function asks(action: "resize" | "move", edges: string, from: [number, number], to: [number, number]) {
+    const el = host.querySelector("[data-linux-window]")!;
+    act(() => {
+      el.dispatchEvent(pointer("pointerdown", ...from));
+      el.dispatchEvent(pointer("pointermove", ...from));
+    });
+    act(() => useLinuxWindowsStore.getState().setRequest({ windowId: "app", action, edges }));
+    act(() => {
+      el.dispatchEvent(pointer("pointermove", ...to));
+      el.dispatchEvent(pointer("pointerup", ...to));
+    });
+  }
+  const boxes = () =>
+    useWindowStore.getState().windows.map((w) => [w.position.x, w.position.y, w.size.width, w.size.height]);
+  const halves = (min: { width: number; height: number }) => {
+    show("client", { appId: "notepad" });
+    act(() => {
+      useLinuxWindowsStore.getState().update("app", { min });
+      useWindowStore.getState().snapWindow("app", "right");
+      useWindowStore.getState().snapWindow("save", "left");
+    });
+  };
+
+  it("moves the line, and stops at the app's own minimum with its frame", () => {
+    halves({ width: 640, height: 300 });
+    asks("resize", "w", [801, 400], [881, 400]);
+    expect(boxes()).toEqual([
+      [880, 0, 720, 956],
+      [0, 0, 880, 956],
+    ]);
+    asks("resize", "w", [881, 400], [1500, 400]);
+    expect(boxes()[0]).toEqual([958, 0, 642, 956]);
+  });
+
+  it("leaves its half by an outer edge or its title bar, and the other window its place", () => {
+    halves({ width: 0, height: 0 });
+    asks("resize", "s", [1200, 955], [1200, 755]);
+    expect([useWindowStore.getState().windows[0]?.snapState, boxes()]).toEqual([
+      undefined,
+      [
+        [800, 0, 800, 756],
+        [0, 0, 800, 956],
+      ],
+    ]);
+    act(() => useWindowStore.getState().snapWindow("app", "right"));
+    asks("move", "", [1200, 10], [1100, 60]);
+    expect(useWindowStore.getState().windows[0]?.snapState).toBeUndefined();
+    expect(boxes()[0]?.slice(0, 2)).toEqual([700, 50]);
+  });
+});

@@ -6,7 +6,7 @@ export type StackWindow = Box & {
   zIndex: number;
   workspace: number;
   minimised: boolean;
-  /** Neither maximised nor snapped: its frame has round corners. */
+  /** Neither maximised, snapped nor full screen: its frame has round corners. */
   floating: boolean;
   /** Its title bar is being dragged: the frame is somewhere else than `x` and `y` say, until the drop. */
   dragged: boolean;

@@ -242,6 +242,8 @@ pub enum Outbound {
     },
     ToplevelCreated {
         session: String,
+        /// The id the app was started with, empty when the host doesn't know one.
+        launch: String,
         #[serde(flatten)]
         info: ToplevelInfo,
     },
@@ -446,6 +448,7 @@ mod tests {
     fn sample_created() -> Vec<u8> {
         encode_json(&Outbound::ToplevelCreated {
             session: "abcdefghijklmnop".into(),
+            launch: "3f0c8a52-6f0e-4a55-9a52-1d2f3a4b5c6d".into(),
             info: ToplevelInfo {
                 toplevel: 7,
                 pid: 4242,

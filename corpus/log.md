@@ -7277,7 +7277,7 @@ Filed from [the Hyprland research](wiki/research-hyprland.md), at the owner's wo
   that doesn't answer for 5 s brings a question with Force quit.
 - [Brief 210](briefs/done/210-a-dialog-stays-with-its-window.md), A dialog stays with its window: centred over it, never
   behind it, and with one taskbar button for both.
-- [Brief 211](briefs/todo/211-an-app-opens-where-you-started-it.md), An app opens where you started it: on that workspace,
+- [Brief 211](briefs/done/211-an-app-opens-where-you-started-it.md), An app opens where you started it: on that workspace,
   and without taking the keyboard from someone who is typing.
 - [Brief 212](briefs/todo/212-full-screen-is-full-screen.md), Full screen is full screen: no title bar and no taskbar, and
   the app is told that it got it.
@@ -8371,3 +8371,10 @@ a late answer closes the dialog. "Force quit…" is in every Linux window's task
 "Save as" in a Linux app opens centred on its window, stays above it, and is raised, minimised and moved with it, as one taskbar button
 (1.828.0). A press on a window with a modal dialog goes to the dialog. An X11 app's dialog, and a GTK 3 app's, never says it is modal. The rules are on
 [the decisions page](wiki/decisions-linux-apps-built.md#a-linux-apps-dialog-and-its-window-act-as-one). Ready for deploy.
+
+## [2026-12-27] done | A Linux app opens where it was started
+
+A slow Linux app used to open on whatever workspace was on the screen, over what the owner was typing. Now it opens on the workspace it was
+started from, behind the window the owner works in, and the workspace's pip shows that it waits (1.829.0). One that was waited for opens on top, and
+now takes the keyboard, which stayed on the Start button before. The rules are on
+[the decisions page](wiki/decisions-linux-apps-built.md#a-linux-app-opens-on-the-workspace-it-was-started-from). Ready for deploy.

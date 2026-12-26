@@ -821,6 +821,7 @@ export class LinuxAppsService implements OnModuleDestroy {
     session: unknown,
     action?: string,
     file?: { root: FileRoot; path: string },
+    launch?: string,
   ): Promise<{ pid: number }> {
     const sid = this.requireSession(session);
     const entry = await this.entry(id);
@@ -840,8 +841,10 @@ export class LinuxAppsService implements OnModuleDestroy {
     const argv = execArgv(exec, real);
     if (!argv) throw new NotFoundException("No such Linux app");
     const env = terminalEnv(childEnv(), sid, this.wayland.x11Display(sid));
+    // For this one start: a terminal must not hand the id on to what is started in it.
+    const own = launch === undefined ? {} : { XDG_ACTIVATION_TOKEN: launch, DESKTOP_STARTUP_ID: launch };
     const child = spawn(argv[0], argv.slice(1), {
-      env,
+      env: { ...env, ...own },
       cwd: resolve(env.HOME ?? "/"),
       stdio: "ignore",
       detached: true,

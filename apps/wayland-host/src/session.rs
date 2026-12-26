@@ -153,6 +153,8 @@ struct Window {
     /// The window it is a dialog of, one the tab knows (see `relate`).
     parent: Option<u32>,
     modal: bool,
+    /// The launch it comes from, read once when it is first announced.
+    launch: Option<String>,
     root: WlSurface,
     role: Role,
     size: (u32, u32),
@@ -184,6 +186,7 @@ impl Window {
             pid,
             parent: None,
             modal: false,
+            launch: None,
             root,
             role,
             size: (0, 0),
@@ -899,7 +902,8 @@ impl SessionState {
         let w = &self.windows[index];
         let msg = if let Some(info) = w.toplevel_info() {
             if created {
-                Outbound::ToplevelCreated { session, info }
+                let launch = w.launch.clone().unwrap_or_default();
+                Outbound::ToplevelCreated { session, launch, info }
             } else {
                 Outbound::ToplevelUpdated { session, info }
             }
@@ -913,6 +917,14 @@ impl SessionState {
             return;
         };
         self.outbox.push(msg);
+    }
+
+    fn read_launch(&mut self, index: usize) {
+        let w = &mut self.windows[index];
+        if w.launch.is_none() && !w.is_popup() {
+            let own = w.x11().and_then(|x| x.startup_id()).and_then(|id| crate::launch::checked(&id));
+            w.launch = Some(own.unwrap_or_else(|| crate::launch::of_process(w.pid)));
+        }
     }
 
     /// Read again which window each one is a dialog of and whether it blocks it, and tell the tab what changed. A parent
@@ -1050,6 +1062,7 @@ impl SessionState {
             w.mapped = true;
             // An X11 window's is read here for the first time.
             self.read_relation(index, self.windows.len());
+            self.read_launch(index);
             self.announce(index, true);
             self.relate();
         } else if resized {

@@ -1,5 +1,6 @@
 mod clipboard;
 mod cursor;
+mod launch;
 mod pixels;
 #[cfg(feature = "profile")]
 mod profile;

@@ -78,7 +78,7 @@ refused on both sides.
 | `hello` | `version` (10) |
 | `session_ready` | `session`, `display` (the socket name, `wayland-<session>`), `x11_display` (the X display number reserved for the session's X11 apps, or `null`) |
 | `session_failed` | `session`, `reason` |
-| `toplevel_created`, `toplevel_updated` | `session`, `toplevel`, `pid`, `parent`, `modal`, `title`, `app_id`, `width`, `height`, `scale`, `geometry`, `decorations`, `min_width`, `min_height`, `max_width`, `max_height` |
+| `toplevel_created`, `toplevel_updated` | `launch` (`toplevel_created` only), `session`, `toplevel`, `pid`, `parent`, `modal`, `title`, `app_id`, `width`, `height`, `scale`, `geometry`, `decorations`, `min_width`, `min_height`, `max_width`, `max_height` |
 | `toplevel_destroyed` | `session`, `toplevel` |
 | `responding` | `session`, `toplevel`, `responding` |
 | `popup_created`, `popup_updated` | `session`, `popup`, `parent`, `x`, `y`, `width`, `height`, `scale`, `geometry`, `grab` |
@@ -111,6 +111,15 @@ smithay's `_NET_WM_STATE_MODAL` with each property the window changes, but
 smithay doesn't read the state an app sets itself, so today it stays `false`.
 Both can change at any time. An X11 app can send parents that go in a circle;
 the tab leaves out the link that closes it.
+
+`launch` is the id the desktop gave the app when it started it, or an empty
+string. The backend puts it in that one start's environment, as
+`XDG_ACTIVATION_TOKEN` and `DESKTOP_STARTUP_ID`, and the host reads it back from
+`/proc/<pid>/environ` once, before the window's first `toplevel_created`. An X11
+window's own `_NET_STARTUP_ID` comes first. Only 8 to 64 letters, digits and
+dashes count as an id. It says where the process came from, not the window: an
+app that runs already opens its next window under its first start's id, and a
+program started in a terminal has the terminal's. It never raises a window.
 
 `responding` answers "is this app still alive?", which the host asks only when
 the owner presses × (a `close`), never on a timer. It sends the app

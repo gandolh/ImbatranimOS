@@ -275,6 +275,20 @@ describe("LinuxAppsService", () => {
     expect(sessionApps.groups(SESSION)).toEqual([4242]);
   });
 
+  it("gives one start the desktop's id for it, and the next start none", async () => {
+    const fake = { pid: 4242, once: jest.fn((ev: string, cb: () => void) => ev === "spawn" && cb()), unref: jest.fn() };
+    mockSpawn.mockReturnValue(fake as never);
+    const envOf = (call: number) => (mockSpawn.mock.calls[call]?.[2] as { env: NodeJS.ProcessEnv }).env;
+    await apps.launch("firefox", SESSION, "new-window", undefined, "3f0c8a52-6f0e-4a55");
+    expect(envOf(0)).toMatchObject({
+      XDG_ACTIVATION_TOKEN: "3f0c8a52-6f0e-4a55",
+      DESKTOP_STARTUP_ID: "3f0c8a52-6f0e-4a55",
+    });
+    await apps.launch("firefox", SESSION);
+    expect(envOf(1)).not.toHaveProperty("XDG_ACTIVATION_TOKEN");
+    expect(envOf(1)).not.toHaveProperty("DESKTOP_STARTUP_ID");
+  });
+
   it("starts a launcher with its GSettings in the keyfile, where the desktop's icon theme is written", async () => {
     const kept = { state: process.env.NIX_STATE_HOME, home: process.env.HOME };
     process.env.NIX_STATE_HOME = join(m.root, "state");

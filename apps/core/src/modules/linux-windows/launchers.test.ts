@@ -14,6 +14,7 @@ const {
   linuxAppsOpening,
   linuxOpenedKeys,
 } = await import("./launchers");
+const { launchOf } = await import("./launches");
 const { APP_REGISTRY } = await import("../../manifest");
 const { useAppearanceStore } = await import("../../shared/store/appearanceStore");
 const { act, createElement } = await import("react");
@@ -22,6 +23,9 @@ const { createRoot } = await import("react-dom/client");
 const { openApp } = await import("../../shared/intents/openApp");
 const { useWindowStore } = await import("../../shared/store/windowStore");
 const { DesktopIcon } = await import("../../shared/components/desktop/DesktopIcon");
+
+/** The form the backend takes. */
+const LAUNCH_ID = expect.stringMatching(/^[A-Za-z0-9-]{8,64}$/);
 
 describe("Start's Linux entries", () => {
   afterEach(async () => {
@@ -171,6 +175,7 @@ describe("Start's Linux entries", () => {
     expect(openApp("linux:writer", { openPath: "docs/a.odt", root: "home" })).toBe("");
     expect(post).toHaveBeenCalledWith("/linux-apps/launchers/writer/launch", {
       session: expect.any(String),
+      launch: LAUNCH_ID,
       path: "docs/a.odt",
       root: "home",
     });
@@ -178,7 +183,16 @@ describe("Start's Linux entries", () => {
     expect(openApp("linux:writer")).toBe("");
     expect(post).toHaveBeenCalledWith("/linux-apps/launchers/writer/launch", {
       session: expect.any(String),
+      launch: LAUNCH_ID,
     });
+  });
+
+  it("leave no launch behind when the program did not start", async () => {
+    post.mockRejectedValueOnce(new Error("no"));
+    await launchLinuxApp("linux:gone");
+    expect(launchOf({ launch: "", appId: "gone", pid: 0 })).toBe(null);
+    await launchLinuxApp("linux:gone");
+    expect(launchOf({ launch: "", appId: "gone", pid: 0 })?.appId).toBe("linux:gone");
   });
 
   it("say which types they open, lowercase, and only those that open some", () => {

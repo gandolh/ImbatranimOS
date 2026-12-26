@@ -33,7 +33,15 @@ export class MoveDto extends SessionDto {
   commit!: string;
 }
 
-export class LaunchDto extends SessionDto {
+export class StartDto extends SessionDto {
+  /** The desktop's own id for this start, which the app's windows hand back (`toplevel_created`, `launch`). */
+  @IsOptional()
+  @IsString()
+  @Matches(/^[A-Za-z0-9-]{8,64}$/)
+  launch?: string;
+}
+
+export class LaunchDto extends StartDto {
   /**
    * A file for the app to open, relative to Files' `root` (or absolute). The
    * backend resolves it and refuses anything that isn't a file in the

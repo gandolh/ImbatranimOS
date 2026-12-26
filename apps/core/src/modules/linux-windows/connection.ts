@@ -9,6 +9,7 @@ import {
 } from "../../shared/store/windowStore";
 import { useAuthStore } from "../auth/store/authStore";
 import { useLinuxAppsPrefs } from "../../shared/store/keyboardLayout";
+import { busyElsewhere, launchOf, served, watchPresses } from "./launches";
 import { LINUX_APP_PREFIX, linuxWindowChrome } from "./kind";
 import { decodableVideoCodecs, OPTIONAL_ENCODINGS, paintFrame, parseFrame, VideoStreams } from "./frames";
 import { streamStats, useStreamStatsSwitch } from "./streamStats";
@@ -55,6 +56,8 @@ type ToplevelMessage = {
   pid: number;
   parent: number | null;
   modal: boolean;
+  /** The id the app was started with, on `toplevel_created` only. */
+  launch?: string;
   title: string;
   app_id: string;
   width: number;
@@ -168,6 +171,7 @@ export class LinuxWindowsConnection {
   private renewedOnce = false;
   private viewportTimer: ReturnType<typeof setTimeout> | null = null;
   /** One paint at a time per toplevel, so frames land in order. */
+  private unwatchPresses: (() => void) | null = null;
   /** The toplevels that are dialogs, or were one when their window went. */
   private dialogs = new Set<number>();
   private painting = new Map<number, Promise<void>>();
@@ -265,6 +269,7 @@ export class LinuxWindowsConnection {
     document.addEventListener("pointerdown", this.onGesture, true);
     document.addEventListener("keydown", this.onGesture, true);
     document.addEventListener("visibilitychange", this.onVisibility);
+    this.unwatchPresses = watchPresses();
     this.unsubscribeWindows = useWindowStore.subscribe(() => {
       this.syncFocus();
       this.syncShown();
@@ -294,6 +299,8 @@ export class LinuxWindowsConnection {
     document.removeEventListener("pointerdown", this.onGesture, true);
     document.removeEventListener("keydown", this.onGesture, true);
     document.removeEventListener("visibilitychange", this.onVisibility);
+    this.unwatchPresses?.();
+    this.unwatchPresses = null;
     this.unsubscribeAuth?.();
     this.unsubscribeAuth = null;
     this.unsubscribeLayout?.();
@@ -605,6 +612,9 @@ export class LinuxWindowsConnection {
     const chrome = linuxWindowChrome(s.decorations === "server");
     const key = { session: this.session, toplevel: m.toplevel };
     const place = this.resuming ? takeLinuxPlace(key) : null;
+    const parentId = s.parent === null ? undefined : windowForToplevel(s.parent)?.windowId;
+    // A window that comes back after a reload has its place, and a dialog its window.
+    const launch = this.resuming || parentId ? null : launchOf({ launch: m.launch ?? "", appId: m.app_id, pid: s.pid });
     const windows = useWindowStore.getState();
     const windowId = windows.openWindow(
       LINUX_APP_PREFIX + (m.app_id || "app"),
@@ -615,8 +625,9 @@ export class LinuxWindowsConnection {
       },
       { width: 120, height: 80 },
       place?.position,
-      { parentId: s.parent === null ? undefined : windowForToplevel(s.parent)?.windowId, modal: s.modal },
+      { parentId, modal: s.modal, workspaceId: launch?.workspaceId, behind: launch !== null && busyElsewhere(launch) },
     );
+    if (launch) served(launch, windowId, s.pid);
     windows.adoptLinuxWindow(windowId, key, place);
     windows.registerCloseGuard(windowId, () => {
       this.send({ type: "close", toplevel: m.toplevel });

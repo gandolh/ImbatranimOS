@@ -1,7 +1,7 @@
 import { Body, Controller, Get, HttpCode, HttpStatus, Param, Post, Query, Res } from "@nestjs/common";
 import type { Response } from "express";
 import { sendStream } from "../../lib/send-stream";
-import { InstallDto, LaunchDto, MoveDto, RemoveDto, SessionDto } from "./dto/linux-apps.dto";
+import { InstallDto, LaunchDto, MoveDto, RemoveDto, SessionDto, StartDto } from "./dto/linux-apps.dto";
 import { LinuxAppUpdatesService } from "./linux-app-updates.service";
 import { LinuxAppsService, parseLanguages, type OpenIcon } from "./linux-apps.service";
 
@@ -149,7 +149,7 @@ export class LinuxAppsController {
   }
 
   /**
-   * POST /api/linux-apps/launchers/:id/launch { session, path?, root? } →
+   * POST /api/linux-apps/launchers/:id/launch { session, path?, root?, launch? } →
    * starts the app; with `path`, hands it that file (Open with). A path that
    * isn't a file in the user's home is refused with a 404, found or not.
    */
@@ -160,17 +160,18 @@ export class LinuxAppsController {
       body.session,
       undefined,
       body.path === undefined ? undefined : { root: body.root ?? "home", path: body.path },
+      body.launch,
     );
   }
 
   /**
-   * POST /api/linux-apps/launchers/:id/actions/:action/launch { session } →
+   * POST /api/linux-apps/launchers/:id/actions/:action/launch { session, launch? } →
    * one of the entry's desktop actions (Firefox's New Window), started the
    * way the entry is, from the tab that holds the session.
    */
   @Post("launchers/:id/actions/:action/launch")
-  launchAction(@Param("id") id: string, @Param("action") action: string, @Body() body: SessionDto) {
-    return this.apps.launch(id, body.session, action);
+  launchAction(@Param("id") id: string, @Param("action") action: string, @Body() body: StartDto) {
+    return this.apps.launch(id, body.session, action, undefined, body.launch);
   }
 }
 

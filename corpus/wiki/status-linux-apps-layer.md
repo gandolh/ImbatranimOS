@@ -126,6 +126,20 @@ the cover too, so the cover's top 46 px move it.
 - **Who says modal:** a Qt 6 app does (`xdg-dialog`). A GTK 3 app on Wayland doesn't, and smithay doesn't read an X11 app's modal state. For those
   a press on the window still leaves the dialog above it; the keyboard goes to the window, and the app decides what it does with the keys.
 
+## Later: an app opens where it was started (2026-12-27)
+
+Since [brief 211](../briefs/done/211-an-app-opens-where-you-started-it.md) (ready for deploy) each start from the desktop has an id. The tab keeps it
+with the app, the workspace and the time (`apps/core/src/modules/linux-windows/launches.ts`), the backend puts it in that one start's environment, and
+the host hands it back as `launch` on `toplevel_created`. The rules are on
+[the decisions page](decisions-linux-apps-built.md#a-linux-app-opens-on-the-workspace-it-was-started-from).
+
+- **Which start a window belongs to:** the one its id names while that one has no window yet, else a start of the same app that still waits, else the
+  one its id names if the app or the process is the same. A second Firefox window comes from the copy that runs, under the first start's id.
+- **A program started in a terminal** carries the terminal's id. It counts only for the terminal's own windows, so the program opens as before.
+- **A dialog** opens with its window, and a window that comes back after a reload goes where it was: neither asks for a start.
+- **The keyboard:** a Linux window that opened from Start used to leave the keyboard on the Start button until a click. One that was waited for
+  takes it now. A window nobody started from the desktop still opens on top and leaves the keyboard where it was.
+
 ## Later: NixOS 26.11 (2026-12-14)
 
 Brief 170 (0f6e67ec, 1.630.0, ready for deploy) moved the pin to `nixos-26.11.2320.ff8c1669a92f` before 26.05's end of

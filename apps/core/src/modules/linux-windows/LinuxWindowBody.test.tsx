@@ -4,6 +4,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { useWindowStore, type WindowInstance } from "../../shared/store/windowStore";
+import { forgetLaunches, launchOf, served, startLaunch, watchPresses } from "./launches";
 import { LinuxWindowBody } from "./LinuxWindowBody";
 import { setLinuxSender, useLinuxWindowsStore } from "./linuxWindowsStore";
 
@@ -114,5 +115,57 @@ describe("a Linux window's body under a modal dialog", () => {
     drag(cover()!, [300, 20], [350, 45]);
     expect(place()).toEqual({ x: 90, y: 65 });
     expect(useWindowStore.getState().windows[1]?.position).toEqual({ x: 40, y: 40 });
+  });
+});
+
+describe("the keyboard when a Linux window opens", () => {
+  /** The owner's own field, in another window, holds the keyboard while GIMP opens on top. */
+  function opens(before: () => void): string {
+    const field = document.createElement("input");
+    const own = document.createElement("div");
+    own.dataset.windowId = "notes";
+    own.append(field);
+    document.body.append(own);
+    let now = 1_000;
+    vi.spyOn(performance, "now").mockImplementation(() => (now += 1));
+    const frames: FrameRequestCallback[] = [];
+    vi.stubGlobal("requestAnimationFrame", (f: FrameRequestCallback) => frames.push(f));
+    const stop = watchPresses();
+    field.focus();
+    before();
+    useWindowStore.setState({
+      windows: [win("notes", { appId: "notepad" }), win("app", { zIndex: 2 })],
+      nextZIndex: 3,
+    });
+    act(() =>
+      root.render(
+        <div data-window-id="app">
+          <div data-window-content>
+            <LinuxWindowBody windowId="app" />
+          </div>
+        </div>,
+      ),
+    );
+    for (let frame = frames.shift(); frame; frame = frames.shift()) frame(0);
+    stop();
+    const holder = document.activeElement?.closest("[data-window-id]")?.getAttribute("data-window-id") ?? "none";
+    own.remove();
+    forgetLaunches();
+    return holder;
+  }
+  const start = () => startLaunch("linux:gimp");
+  const comes = () => served(launchOf({ launch: "", appId: "gimp", pid: 9 })!, "app", 9);
+  const types = () => document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key: "a", bubbles: true }));
+
+  it("goes to an app the owner started and waited for", () => {
+    expect(opens(() => (types(), start(), comes()))).toBe("app");
+  });
+
+  it("stays where the owner has typed since the start", () => {
+    expect(opens(() => (start(), types(), comes()))).toBe("notes");
+  });
+
+  it("stays where it is for a window nobody started from the desktop", () => {
+    expect(opens(() => undefined)).toBe("notes");
   });
 });

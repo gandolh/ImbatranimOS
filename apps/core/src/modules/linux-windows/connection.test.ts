@@ -3,7 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { buildWaylandUrl, LinuxWindowsConnection } from "./connection";
 import { useLinuxWindowsStore } from "./linuxWindowsStore";
 import { readWindowPlace } from "../../shared/store/windowPlaces";
-import { topVisibleWindowId, useWindowStore } from "../../shared/store/windowStore";
+import { topVisibleWindowId, useWindowStore, type WorkspaceId } from "../../shared/store/windowStore";
+import { dropLaunch, forgetLaunches, LAUNCH_WAIT_MS, startLaunch } from "./launches";
 import { streamStats, useStreamStatsSwitch } from "./streamStats";
 
 class FakeSocket {
@@ -300,6 +301,166 @@ describe("a Linux app's dialog", WITH_WAITS, () => {
     useWindowStore.getState().updatePosition(idOf(6), { x: 300, y: 200 });
     socket.say({ type: "toplevel_destroyed", toplevel: 6 });
     expect(readWindowPlace("linux:firefox")?.position).toEqual({ x: 300, y: 200 });
+  });
+});
+
+describe("a Linux app started from the desktop", WITH_WAITS, () => {
+  const store = () => useWindowStore.getState();
+  let now = 0;
+  beforeEach(() => {
+    now = 1_000;
+    forgetLaunches();
+    vi.spyOn(performance, "now").mockImplementation(() => now);
+    document.body.innerHTML = "";
+  });
+
+  /** A start of `app` from `workspace`, and then the owner goes back to the first one. */
+  const startFrom = (workspace: WorkspaceId, app = "linux:firefox"): string => {
+    store().setActiveWorkspace(workspace);
+    const id = startLaunch(app);
+    store().setActiveWorkspace(1);
+    return id;
+  };
+  const opened = () => linuxWindows().map((w) => [w.linux?.toplevel, w.workspaceId]);
+  const arrives = (socket: FakeSocket, toplevel: number, more: object = {}) =>
+    socket.say({ ...created(toplevel), launch: "", ...more });
+  /** The owner's own window, on the page too, so a press can land in it. */
+  function ownWindow(): { id: string; field: HTMLInputElement } {
+    const id = store().openWindow("notepad", "Notepad", { width: 300, height: 200 }, { width: 10, height: 10 });
+    document.body.innerHTML = `<div data-window-id="${id}"><input /><iframe></iframe></div><button>Start</button>`;
+    return { id, field: document.querySelector("input")! };
+  }
+  const key = (el: Element, k: string) => el.dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true }));
+
+  it("opens where its id was started, without going there, and asks for attention", async () => {
+    const socket = await connected();
+    const [two, three] = [startFrom(2), startFrom(3)];
+    arrives(socket, 5, { launch: three });
+    arrives(socket, 6, { launch: two });
+    expect(opened()).toEqual([
+      [5, 3],
+      [6, 2],
+    ]);
+    expect(store().activeWorkspace).toBe(1);
+    expect(linuxWindows().map((w) => w.attention)).toEqual([true, true]);
+  });
+
+  it("without an id takes the app's launch that still waits, the oldest first", async () => {
+    const socket = await connected();
+    startFrom(2);
+    startFrom(3);
+    arrives(socket, 5);
+    arrives(socket, 6);
+    arrives(socket, 7, { app_id: "foot" });
+    arrives(socket, 8);
+    expect(opened()).toEqual([
+      [5, 2],
+      [6, 3],
+      [7, 1],
+      [8, 3],
+    ]);
+  });
+
+  it("lets a second start win over the first one's id, which the running copy still carries", async () => {
+    const socket = await connected();
+    const first = startFrom(2);
+    arrives(socket, 5, { launch: first, pid: 9 });
+    startFrom(3);
+    arrives(socket, 6, { launch: first, pid: 9 });
+    expect(opened()).toEqual([
+      [5, 2],
+      [6, 3],
+    ]);
+  });
+
+  it("serves every window of its app, and of its process, for a minute and no longer", async () => {
+    expect(LAUNCH_WAIT_MS).toBe(60_000);
+    const socket = await connected();
+    const id = startFrom(2);
+    arrives(socket, 5, { launch: id, pid: 9, app_id: "splash" });
+    now += 60_000;
+    arrives(socket, 6, { launch: id, pid: 9, app_id: "main" });
+    arrives(socket, 7, { launch: id, pid: 10, app_id: "firefox" });
+    // An app started inside the one the desktop started: it took the id along.
+    arrives(socket, 8, { launch: id, pid: 11, app_id: "foot" });
+    now += 1;
+    arrives(socket, 9, { launch: id, pid: 9, app_id: "firefox" });
+    expect(opened()).toEqual([
+      [5, 2],
+      [6, 2],
+      [7, 2],
+      [8, 1],
+      [9, 1],
+    ]);
+  });
+
+  it("opens on top with the keyboard when the owner waited for it", async () => {
+    const socket = await connected();
+    const own = ownWindow();
+    key(own.field, "a");
+    now += 1;
+    const id = startLaunch("linux:firefox");
+    now += 1;
+    key(document.querySelector("button")!, "Enter");
+    key(own.field, "Shift");
+    arrives(socket, 5, { launch: id });
+    expect(topVisibleWindowId()).toBe(linuxWindows()[0]?.id);
+    expect(linuxWindows()[0]?.attention).toBeFalsy();
+  });
+
+  it("opens right behind the window the owner works in, in one step, and asks for attention", async () => {
+    const socket = await connected();
+    store().openWindow("files", "Files", { width: 300, height: 200 }, { width: 10, height: 10 });
+    const own = ownWindow();
+    const id = startLaunch("linux:firefox");
+    for (const work of [
+      () => key(own.field, "a"),
+      () => own.field.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true })),
+      () => {
+        document.querySelector("iframe")!.focus();
+        window.dispatchEvent(new Event("blur"));
+      },
+    ]) {
+      now += 1;
+      work();
+      const fronts = new Set<string | null>();
+      const stop = useWindowStore.subscribe(() => fronts.add(topVisibleWindowId()));
+      arrives(socket, 5, { launch: id });
+      stop();
+      expect([...fronts]).toEqual([own.id]);
+      expect(
+        store()
+          .getWorkspaceWindows()
+          .map((w) => w.appId),
+      ).toEqual(["files", "linux:firefox", "notepad"]);
+      expect(linuxWindows()[0]?.attention).toBe(true);
+      socket.say({ type: "toplevel_destroyed", toplevel: 5 });
+      forgetLaunches();
+      startLaunch("linux:firefox");
+    }
+  });
+
+  it("does not count work in a window it brought itself, nor in the one a reload brings back", async () => {
+    const socket = await connected();
+    const id = startLaunch("linux:firefox");
+    arrives(socket, 5, { launch: id });
+    now += 1;
+    document.body.innerHTML = `<div data-window-id="${linuxWindows()[0]!.id}"><input /></div>`;
+    key(document.querySelector("input")!, "a");
+    arrives(socket, 6, { launch: id });
+    expect(topVisibleWindowId()).toBe(linuxWindows()[1]?.id);
+
+    startFrom(3);
+    socket.say({ type: "session", resumed: true });
+    arrives(socket, 7);
+    expect(opened().at(-1)).toEqual([7, 1]);
+  });
+
+  it("forgets a start that failed", async () => {
+    const socket = await connected();
+    dropLaunch(startFrom(2));
+    arrives(socket, 5);
+    expect(opened()).toEqual([[5, 1]]);
   });
 });
 

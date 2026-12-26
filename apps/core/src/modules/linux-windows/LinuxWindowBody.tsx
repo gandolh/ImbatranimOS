@@ -1,4 +1,5 @@
 import { useEffect, useRef, type PointerEvent as ReactPointerEvent } from "react";
+import { focusIntoNewWindowSoon } from "../../shared/components/window/focusIntoWindow";
 import { pressTarget } from "../../shared/store/windowDialogs";
 import { taskbarHeight, TITLEBAR_MIN_VISIBLE, useWindowStore } from "../../shared/store/windowStore";
 import { isPasteKey, linuxKeys } from "./clipboard";
@@ -6,6 +7,7 @@ import { isDesktopShortcut } from "./desktopKeys";
 import { linuxWindowChrome } from "./kind";
 import { evdevCode } from "./keymap";
 import { HiddenTextInput } from "./hiddenTextInput";
+import { waitedFor } from "./launches";
 import { canvasFor, sendToLinuxApps, useLinuxWindowsStore } from "./linuxWindowsStore";
 import { StreamStatsOverlay } from "./StreamStatsOverlay";
 import { attachPointer } from "./pointerInput";
@@ -60,6 +62,8 @@ export function LinuxWindowBody({ windowId }: { windowId: string }) {
       if (canvas.parentElement === el) el.removeChild(canvas);
     };
   }, [toplevel]);
+
+  useEffect(() => (waitedFor(windowId) ? focusIntoNewWindowSoon(windowId) : undefined), [windowId]);
 
   useEffect(() => {
     if (toplevel === undefined) return;

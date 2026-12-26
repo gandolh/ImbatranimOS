@@ -7,6 +7,7 @@ import type { AppConfig } from "../../contract";
 import { noteRegistryChanged } from "../../shared/registry/marketplace";
 import { notify } from "../../shared/store/notificationStore";
 import { hasIconTheme, iconThemeFolder, useAppearanceStore } from "../../shared/store/appearanceStore";
+import { dropLaunch, startLaunch } from "./launches";
 import { LINUX_APP_PREFIX } from "./kind";
 
 /**
@@ -202,12 +203,15 @@ export async function launchLinuxApp(appId: string, actionId?: string, file?: Li
     actionId === undefined
       ? `/linux-apps/launchers/${encodeURIComponent(id)}/launch`
       : `/linux-apps/launchers/${encodeURIComponent(id)}/actions/${encodeURIComponent(actionId)}/launch`;
+  const launch = startLaunch(appId);
   try {
-    await api.post(
-      path,
-      file ? { session: desktopSessionId(), path: file.path, root: file.root } : { session: desktopSessionId() },
-    );
+    await api.post(path, {
+      session: desktopSessionId(),
+      launch,
+      ...(file ? { path: file.path, root: file.root } : {}),
+    });
   } catch (err) {
+    dropLaunch(launch);
     notify({ title: `${name} did not start`, body: refusal(err), level: "error" });
   }
 }

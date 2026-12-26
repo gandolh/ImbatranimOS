@@ -54,6 +54,16 @@ export function workspaceOccupancy(
   return out;
 }
 
+/** The other workspaces where a window asks for attention: the taskbar shows only the one on the screen. */
+export function workspacesAsking(
+  windows: { workspaceId: WorkspaceId; attention?: boolean }[],
+  activeWorkspace: WorkspaceId,
+): WorkspaceId[] {
+  return WORKSPACE_IDS.filter(
+    (id) => id !== activeWorkspace && windows.some((w) => w.workspaceId === id && w.attention),
+  );
+}
+
 /** Step from `current` by `delta`, wrapping — so ← from 1 lands on 4. */
 export function nextWorkspace(current: WorkspaceId, delta: number): WorkspaceId {
   const zero = (current - 1 + delta) % WORKSPACE_COUNT;
@@ -549,6 +559,13 @@ export type OpenWindowOptions = {
   parentId?: string | undefined;
   /** The dialog takes its parent out of use while it is open. */
   modal?: boolean;
+  /** Open on this workspace, without going there. A window that opens on one that isn't on the screen asks for attention. */
+  workspaceId?: WorkspaceId | undefined;
+  /**
+   * Open right behind the window in front, which keeps the keyboard, and ask for attention: for an app that comes up
+   * while the owner works in another window. On a workspace that isn't on the screen it opens in front there.
+   */
+  behind?: boolean;
 };
 
 const FILL_BELOW_WIDTH = 1280;
@@ -738,7 +755,8 @@ export const useWindowStore = create<WindowStore>((set, get) => ({
     const desktop = { width: viewport.width, height: viewport.height - taskbarHeight() };
 
     const parent = options?.parentId ? windows.find((w) => w.id === options.parentId) : undefined;
-    const workspaceId = parent?.workspaceId ?? activeWorkspace;
+    const workspaceId = parent?.workspaceId ?? options?.workspaceId ?? activeWorkspace;
+    const front = options?.behind && workspaceId === activeWorkspace ? topVisibleWindowId() : null;
     const fits = defaultSize.width <= desktop.width && defaultSize.height <= desktop.height;
     const place = parent && fits ? null : openingPlace(viewport, minSize, options);
     const remembered = place || initialPosition || parent ? null : readWindowPlace(appId);
@@ -757,7 +775,7 @@ export const useWindowStore = create<WindowStore>((set, get) => ({
       y: Math.max(0, Math.min(wanted.y, last.y)),
     };
     const taken = windows
-      .filter((w) => w.appId === appId && w.workspaceId === activeWorkspace)
+      .filter((w) => w.appId === appId && w.workspaceId === workspaceId)
       .map((w) => (w.isMaximized && preMaximizeStates[w.id]?.position) || w.position);
     const position = initialPosition || parent ? fitted : besideOthers(fitted, last, taken);
 
@@ -772,16 +790,20 @@ export const useWindowStore = create<WindowStore>((set, get) => ({
       isVisible: parent?.isVisible ?? true,
       isMaximized,
       ...(parent ? { parentId: parent.id, modal: options?.modal ?? false } : {}),
-      ...(parent && !(parent.isVisible && workspaceId === activeWorkspace) ? { attention: true } : {}),
+      ...(front || workspaceId !== activeWorkspace || parent?.isVisible === false ? { attention: true } : {}),
       ...(place ? { position: place.position, size: place.size } : isMaximized ? whole : { position, size }),
       zIndex: nextZIndex,
     };
 
-    set((state) => ({
-      windows: raiseFamily([...state.windows, instance], id, nextZIndex),
-      nextZIndex: nextZIndex + dialogFamily([...state.windows, instance], id).length,
-      ...(isMaximized ? { preMaximizeStates: { ...state.preMaximizeStates, [id]: { position, size } } } : {}),
-    }));
+    set((state) => {
+      const opened = raiseFamily([...state.windows, instance], id, nextZIndex);
+      const next = nextZIndex + dialogFamily(opened, id).length;
+      return {
+        windows: front ? raiseFamily(opened, front, next) : opened,
+        nextZIndex: front ? next + dialogFamily(opened, front).length : next,
+        ...(isMaximized ? { preMaximizeStates: { ...state.preMaximizeStates, [id]: { position, size } } } : {}),
+      };
+    });
 
     return id;
   },

@@ -187,6 +187,11 @@ _2026-12-27_ — A dialog opens centred on the window the app names, stays above
 taskbar button. A press on a window with a modal dialog goes to the dialog; nothing dims or shakes. The window still moves by its title bar and
 the dialog stays, since a dialog often hides what the owner wants to read. Rejected: a taskbar button of its own for a dialog.
 
+## A Linux app opens on the workspace it was started from
+_2026-12-27_ — Its windows open there for 60 s after the start, without switching to it, and behind the top window when the owner has pressed a key
+or a button in another window since. An app that was waited for opens on top and gets the keyboard. A window that waits elsewhere marks its
+workspace's pip. When the id that comes back is an older start's, a waiting start of the same app counts. Rejected: letting the app's token raise it.
+
 The calls of 2026-11-06 on the phone's keyboard, Open with and the Settings
 portal (briefs 45-47) are in
 [decisions-linux-apps-input-files-look.md](decisions-linux-apps-input-files-look.md).

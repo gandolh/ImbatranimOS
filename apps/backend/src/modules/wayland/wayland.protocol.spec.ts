@@ -48,6 +48,7 @@ describe("the Wayland host control protocol", () => {
         message: {
           type: "toplevel_created",
           session: "abcdefghijklmnop",
+          launch: "3f0c8a52-6f0e-4a55-9a52-1d2f3a4b5c6d",
           toplevel: 7,
           pid: 4242,
           parent: 3,

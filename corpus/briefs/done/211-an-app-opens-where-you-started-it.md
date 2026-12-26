@@ -70,3 +70,23 @@ All settled. None is open.
   Notepad, GIMP is on 2, and pip 2 shows it. Then start Firefox twice, from two workspaces, with one copy running.
 - Started and waited for, an app opens on top with the keyboard, as today.
 - The host's `cargo test --locked` and `npm run check` exit 0. Deploy step: `server`, the owner's.
+
+## Outcome (2026-12-27)
+
+Built, 1.829.0. A Linux app opens on the workspace it was started from and leaves the keyboard with someone who is typing. Ready for deploy (`server`).
+
+- **How it works** is on [the decisions page](../../wiki/decisions-linux-apps-built.md#a-linux-app-opens-on-the-workspace-it-was-started-from), in
+  [the layer's status](../../wiki/status-linux-apps-layer.md#later-an-app-opens-where-it-was-started-2026-12-27) and in the host's `PROTOCOL.md`.
+- **"On top with the keyboard, as today" wasn't so today.** A Linux app started from Start opened on top, and the keyboard stayed on the Start button:
+  a space typed for the app opened Start again. A window that was waited for now takes the keyboard. One nobody started from the desktop is as before.
+- **An older start's id** counts only when no start of the same app still waits, so the second Firefox opens where the second one was started.
+- **A program started inside another** (from a terminal) carries that one's id, and doesn't count as its window unless the app or the process is the same.
+- **What counts as a press elsewhere:** a key or a button in any window the start didn't bring. A press on the taskbar, a modifier alone and a desktop
+  shortcut don't. A click into a frame counts, since the page sees its focus go there.
+- **Walked in the dev container** at 1280x800: foot behind a five-second wait, GIMP, and Mousepad as an X11 app, each started on workspace 2 while the
+  owner types in Notepad on 1. Every letter landed (203 of 203 over GIMP's splash and main window), the app was on 2 and pip 2 showed it. Firefox twice from 3 and 4,
+  the second from the running copy, opened on 3 and on 4. Started from Start and waited for, foot took what was typed. At 390x844 the one button and its
+  menu's row had the mark. Light and dark.
+- **The pip's fill** is the task button's, as decided, and that is also the current workspace's. The border's colour tells them apart once the pulses end.
+- **Tests:** two end-to-end cases and three unit cases in the host, thirteen in the tab, two in the backend. Twenty-one rules were broken once. Two were seen by no
+  test at first, and their tests were put right.

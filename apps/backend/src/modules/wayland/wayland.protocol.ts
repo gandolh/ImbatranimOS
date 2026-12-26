@@ -209,6 +209,8 @@ export type ToplevelMessage =
       pid: number;
       parent: number | null;
       modal: boolean;
+      /** The id the app was started with, empty when unknown. Only `toplevel_created` has it. */
+      launch?: string;
       title: string;
       app_id: string;
       /** The image's size in surface coordinates (CSS pixels). */

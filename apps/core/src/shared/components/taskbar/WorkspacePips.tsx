@@ -1,11 +1,22 @@
 import { useState } from "react";
 import { ContextMenu, useLongPress } from "@imbatranim/ui";
-import { WORKSPACE_IDS, useWindowStore, workspaceOccupancy, type WorkspaceId } from "../../store/windowStore";
+import {
+  WORKSPACE_IDS,
+  useWindowStore,
+  workspaceOccupancy,
+  workspacesAsking,
+  type WorkspaceId,
+} from "../../store/windowStore";
 import { cn } from "@imbatranim/ui";
 
-function workspaceLabel(id: WorkspaceId, count: number): string {
-  return count === 0 ? `Workspace ${id}, empty` : `Workspace ${id}, ${count} window${count === 1 ? "" : "s"}`;
+function workspaceLabel(id: WorkspaceId, count: number, asking: boolean): string {
+  const holds = count === 0 ? "empty" : `${count} window${count === 1 ? "" : "s"}`;
+  return `Workspace ${id}, ${holds}${asking ? ", wants attention" : ""}`;
 }
+
+/** A task button's mark: its fill and its two pulses. */
+const ASKING =
+  "bg-primary-container text-on-primary-container motion-safe:animate-[task-attention_700ms_ease-in-out_2]";
 
 /**
  * Four workspace pips, beside the Tray.
@@ -17,6 +28,9 @@ function workspaceLabel(id: WorkspaceId, count: number): string {
  * The occupancy dot is the other half of that: a pip that looks identical
  * whether or not it holds windows makes "where did my editor go?" a matter of
  * clicking through all four.
+ *
+ * A window that asks for attention on a workspace that isn't on the screen marks its pip, since the taskbar lists only
+ * the current one: the fill and the two pulses of a task button, and the words in the label.
  *
  * On a phone (2026-11-13) and on any touch-only screen (2026-12-11) the four
  * fold into one button: the current number over four dots, the current one in
@@ -32,6 +46,7 @@ export function WorkspacePips() {
   const longPress = useLongPress<HTMLButtonElement>(openMenu);
 
   const occupancy = workspaceOccupancy(windows);
+  const asking = workspacesAsking(windows, activeWorkspace);
 
   return (
     <>
@@ -48,13 +63,16 @@ export function WorkspacePips() {
               key={id}
               onClick={() => setActiveWorkspace(id)}
               aria-pressed={active}
-              aria-label={workspaceLabel(id, count)}
+              aria-label={workspaceLabel(id, count, asking.includes(id))}
+              data-attention={asking.includes(id) ? "" : undefined}
               title={`Workspace ${id} (Ctrl+${id})`}
               className={cn(
                 "focus-visible:ring-primary rounded-item text-label relative flex h-[24px] w-[24px] items-center justify-center border font-semibold tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-inset",
                 active
                   ? "border-primary bg-primary-container text-on-primary-container"
-                  : "border-outline text-on-surface-variant hover:bg-surface-container-high",
+                  : asking.includes(id)
+                    ? cn("border-outline", ASKING)
+                    : "border-outline text-on-surface-variant hover:bg-surface-container-high",
               )}
             >
               {id}
@@ -69,13 +87,17 @@ export function WorkspacePips() {
       <button
         type="button"
         aria-haspopup="menu"
-        aria-label={`Workspace ${activeWorkspace} of ${WORKSPACE_IDS.length}`}
+        aria-label={`Workspace ${activeWorkspace} of ${WORKSPACE_IDS.length}${asking.length > 0 ? ", another wants attention" : ""}`}
+        data-attention={asking.length > 0 ? "" : undefined}
         {...longPress}
         onClick={(e) => {
           const r = e.currentTarget.getBoundingClientRect();
           setMenuAt({ x: r.left, y: r.top });
         }}
-        className="focus-visible:ring-primary touch:flex phone:flex phone:max-[380px]:w-[44px] relative mx-[2px] hidden h-[48px] w-[48px] shrink-0 items-center justify-center outline-none [-webkit-touch-callout:none] focus-visible:ring-2 focus-visible:ring-inset"
+        className={cn(
+          "focus-visible:ring-primary touch:flex phone:flex phone:max-[380px]:w-[44px] rounded-control relative mx-[2px] hidden h-[48px] w-[48px] shrink-0 items-center justify-center outline-none [-webkit-touch-callout:none] focus-visible:ring-2 focus-visible:ring-inset",
+          asking.length > 0 && ASKING,
+        )}
       >
         <span aria-hidden className="border-primary bg-primary-container rounded-control absolute inset-[7px] border" />
         <span className="text-on-primary-container text-subhead relative -mt-[4px] font-semibold tabular-nums">
@@ -100,7 +122,7 @@ export function WorkspacePips() {
           label="Workspaces"
           onClose={() => setMenuAt(null)}
           items={WORKSPACE_IDS.map((id) => ({
-            label: workspaceLabel(id, occupancy[id]),
+            label: workspaceLabel(id, occupancy[id], asking.includes(id)),
             checked: id === activeWorkspace,
             onSelect: () => setActiveWorkspace(id),
           }))}

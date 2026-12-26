@@ -81,6 +81,15 @@ straight after and in twelve runs alone:
   program outside the backend can take the port in between. Which program did wasn't found, and the test doesn't keep
   what the server wrote as it ended. Not proved.
 
+A seventh failed once on 2026-12-27, in the test step of `npm run check` beside two other heavy jobs (lint took 110 s
+against 49 s alone). It passed in six runs alone on the same tree:
+
+- `apps/backend/src/modules/marketplace/marketplace-servers.spec.ts`, "when the wall clock is set three minutes forward
+  between any two looks at it", the case "lets a server that is told to stop finish its work": "The server exited with 1
+  before it was ready". The same words as the sixth, in a case that takes no port from another program, and the commit
+  under test changed nothing in the backend. So the cause is likely the start of the app's server under load and not
+  the port. The test still doesn't keep what the server wrote as it ended. Not proved.
+
 Two things beside them, not tests:
 
 - `apps/backend/src/modules/marketplace/marketplace-servers.service.ts` measures how long it waits for a server's health

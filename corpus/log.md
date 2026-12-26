@@ -8386,3 +8386,10 @@ Chromium and VSCodium with their sandbox on, and one rule fewer fails. They let 
 still refused. The setuid helper needs a capability, and `--no-sandbox` leaves no wall but the container. The table and the recommendation are in
 [research-chromium-sandbox.md](wiki/research-chromium-sandbox.md), the owner chooses, and `infrastructure/check-user-namespaces.sh` says what a
 host allows. The server allows the four rules.
+
+## [2026-12-27] todo | A seventh busy-machine failure, and two leftovers of the save dialog
+
+The check of brief 288 failed once in one backend case beside two other heavy jobs and passed six times alone. It is
+written into [the busy-machine todo](todos/tests-that-fail-when-the-machine-is-busy.md). The builder of 288 saw a
+confirm box with no greatest width and a typed folder that becomes a file. Both are in
+[a new todo](todos/two-leftovers-of-the-save-dialogs-question.md).

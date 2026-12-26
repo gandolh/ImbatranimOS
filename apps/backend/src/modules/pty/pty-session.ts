@@ -2,7 +2,6 @@ import {
   BACKPRESSURE_HIGH_WATER,
   BACKPRESSURE_LOW_WATER,
   BACKPRESSURE_POLL_MS,
-  DETACH_MS,
   RING_BYTES,
   MAX_COLS,
   MAX_ROWS,
@@ -58,10 +57,12 @@ export interface PtySessionOptions {
   setIntervalFn?: (fn: () => void, ms: number) => TimerHandle;
   clearIntervalFn?: (handle: TimerHandle) => void;
   /**
-   * How long the pty waits for a reattach after its socket closes without a `close` frame. Zero or less ends
-   * it at once, as a socket with no way back (no shell token) must.
+   * Whether the pty waits for a reattach after its socket closes without a `close` frame, as it does unless this
+   * is false: a socket with no way back (no shell token) ends it at once.
    */
-  detachMs?: number;
+  kept?: boolean;
+  /** Called each time the pty starts to wait. How long it may is the caller's to say, with {@link PtySession.dispose}. */
+  onDetached?: () => void;
   /** How much of the latest output the session keeps for a reattach, in characters. */
   ringBytes?: number;
   setTimeoutFn?: (fn: () => void, ms: number) => TimeoutHandle;
@@ -79,8 +80,8 @@ export interface PtySessionOptions {
  *  - the tab's `close` frame, then its socket's end (the window closed), or an external revoke → the pty is
  *    killed
  *  - a socket that ends WITHOUT the `close` frame (a reload, a dropped network) → the pty is detached: it keeps
- *    running and being read, and after {@link DETACH_MS} with no reattach it is killed. {@link attach} gives it a
- *    new socket: a reset, the last {@link RING_BYTES} of output (kept all along), then live
+ *    running and being read until the caller ends it. {@link attach} gives it a new socket: a reset, the last
+ *    {@link RING_BYTES} of output (kept all along), then live
  *  - backpressure: a stdout flood pauses the pty until the send buffer drains (only while attached; a detached
  *    pty is read into the ring, so a busy command never stalls on a full pty)
  *
@@ -94,7 +95,8 @@ export class PtySession {
   private readonly setIntervalFn: (fn: () => void, ms: number) => TimerHandle;
   private readonly clearIntervalFn: (handle: TimerHandle) => void;
 
-  private readonly detachMs: number;
+  private readonly kept: boolean;
+  private readonly onDetached: (() => void) | undefined;
   private readonly ringBytes: number;
   private readonly setTimeoutFn: (fn: () => void, ms: number) => TimeoutHandle;
   private readonly clearTimeoutFn: (handle: TimeoutHandle) => void;
@@ -108,7 +110,6 @@ export class PtySession {
   private socket: SocketLike | null = null;
   /** Set by the tab's `close` frame: the socket's end that follows is a closed window, not a drop. */
   private closeMeant = false;
-  private detachTimer: TimeoutHandle | null = null;
   /** The latest output, oldest first, at most `ringBytes` characters in all: what a reattaching tab is sent. */
   private ring: string[] = [];
   private ringSize = 0;
@@ -125,7 +126,8 @@ export class PtySession {
     this.pollMs = opts.pollMs ?? BACKPRESSURE_POLL_MS;
     this.setIntervalFn = opts.setIntervalFn ?? ((fn, ms) => setInterval(fn, ms));
     this.clearIntervalFn = opts.clearIntervalFn ?? ((h) => clearInterval(h));
-    this.detachMs = opts.detachMs ?? DETACH_MS;
+    this.kept = opts.kept ?? true;
+    this.onDetached = opts.onDetached;
     this.ringBytes = opts.ringBytes ?? RING_BYTES;
     this.setTimeoutFn = opts.setTimeoutFn ?? ((fn, ms) => setTimeout(fn, ms));
     this.clearTimeoutFn = opts.clearTimeoutFn ?? ((h) => clearTimeout(h));
@@ -144,13 +146,28 @@ export class PtySession {
    */
   attach(socket: SocketLike): boolean {
     if (this.disposed || this.socket !== null) return false;
-    if (this.detachTimer !== null) {
-      this.clearTimeoutFn(this.detachTimer);
-      this.detachTimer = null;
-    }
     this.bind(socket);
     this.safeSend(RESET + this.ring.join(""));
     return true;
+  }
+
+  /**
+   * Takes the pty from the tab showing it, whose sign-in has ended: its socket closes, nothing it still sends
+   * counts, and the pty waits for another tab. One no tab can come back to ends.
+   */
+  release(code: number, reason: string): void {
+    const { socket } = this;
+    if (this.disposed || socket === null) return;
+    if (this.closeMeant || !this.kept) {
+      this.dispose(code, reason);
+      return;
+    }
+    this.onSocketGone();
+    try {
+      socket.close(code, reason);
+    } catch {
+      /* noop */
+    }
   }
 
   /** Whether a socket is showing the pty now. */
@@ -224,7 +241,7 @@ export class PtySession {
   /** The socket ended: a closed window if the tab said so first, otherwise a drop the tab may come back from. */
   private onSocketGone(): void {
     if (this.disposed) return;
-    if (this.closeMeant || this.detachMs <= 0) {
+    if (this.closeMeant || !this.kept) {
       this.dispose();
       return;
     }
@@ -239,7 +256,7 @@ export class PtySession {
         /* pty may have exited */
       }
     }
-    this.detachTimer = this.setTimeoutFn(() => this.dispose(1000, "detached-timeout"), this.detachMs);
+    this.onDetached?.();
   }
 
   private onPtyData(data: string): void {
@@ -358,7 +375,7 @@ export class PtySession {
 
   /**
    * Reap everything. Idempotent — safe to call from socket close, pty exit,
-   * or an external session-revocation sweep.
+   * or the end of its desktop.
    */
   dispose(code = 1000, reason = "closed"): void {
     if (this.disposed) return;
@@ -366,10 +383,6 @@ export class PtySession {
 
     this.clearDrainTimer();
     this.settleProbe?.(false);
-    if (this.detachTimer !== null) {
-      this.clearTimeoutFn(this.detachTimer);
-      this.detachTimer = null;
-    }
     this.ring = [];
     this.ringSize = 0;
     for (const d of this.disposables) {

@@ -1,4 +1,8 @@
+import { desktopSessionId } from "@imbatranim/ui";
 import { api } from "../../../lib/axios";
+
+/** A log off doesn't wait longer than this for the desktop's end. */
+const END_TIMEOUT_MS = 5_000;
 
 /**
  * Who is signed in.
@@ -58,7 +62,12 @@ export async function localSignIn(password: string): Promise<void> {
   await api.post("/identity/local/sign-in", { password });
 }
 
+/**
+ * Ends this tab's desktop, its shells and Linux apps, then the sign-in: without it the server keeps the desktop for the
+ * next tab. The order matters, since only a signed-in tab may end one.
+ */
 export async function localSignOut(): Promise<void> {
+  await api.delete(`/desktop-sessions/${desktopSessionId()}`, { timeout: END_TIMEOUT_MS }).catch(() => undefined);
   await api.post("/identity/local/sign-out");
 }
 

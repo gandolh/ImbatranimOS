@@ -1,6 +1,6 @@
 ---
 summary: The owner's calls of 2026-12-23 on persistence, memory, addresses and games - a desktop outlives its tab and the next tab continues it (revising 2026-08-06 and 2026-10-23), 2 GiB is for Linux apps while the OS itself stays under 256 MiB, serving stays one container behind a proxy with a second address such as Tailscale's kept possible, and no emulator yet but light games must stay possible.
-updated: 2026-12-23
+updated: 2026-12-27
 ---
 
 # Decisions: sessions, weight, addresses and light games (2026-12-23)
@@ -28,6 +28,22 @@ survive a restart of the server, which would need their memory written to disk; 
 protected a small server's memory. A frozen app costs only memory, and 24 hours bounds that.
 - *Consequence*: closing the tab no longer cleans up. Log off is now the way to end everything.
 - *Consequence*: the server holds a layout for each desktop, which the backup leaves out.
+
+### How a left desktop is kept
+_2026-12-27_, the processes only; the windows' arrangement is still the tab's own. The backend's `desktop-sessions` module
+holds each desktop's parts, which are its Linux windows and one shell for each Terminal, and it alone says how long a part
+without a socket waits (`DESKTOP_KEEP_HOURS`, 24). The two gateways own the processes and tell it when a socket comes and
+goes.
+- **What has a window freezes after 30 seconds**, with the cover screen's SIGSTOP. Everything else runs on. The apps are
+  awake again before the Wayland host hears of it, so it never takes a frozen app for one that hangs.
+- **A desktop is found by its id, and a shell by its token too, never by the sign-in**: there is one owner. The end of a
+  sign-in closes its sockets and ends nothing. A log off ends its own desktop, and a restore ends all of them.
+- **A password change ends every desktop but the ones open on the sign-in that made it.** That sign-in goes on too, and
+  the screen has no warning that its Linux apps would close, unsaved text included.
+- **A full machine ends the desktop that was left the longest ago**, never an open one, and never one left less than 30
+  seconds ago, which may be a reload.
+- **A job that ignores the hang-up (`nohup`) ends with the desktop too**, 5 seconds after it. It still outlives a closed
+  Terminal window.
 
 ## Two GiB are for the apps, not for the OS
 _2026-12-23_. The container may have 2 GiB so that Linux apps fit. The OS itself, meaning the backend, the Wayland

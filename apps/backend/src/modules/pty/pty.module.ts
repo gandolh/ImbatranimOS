@@ -1,6 +1,7 @@
 import { Module } from "@nestjs/common";
 import { WaylandModule } from "../wayland/wayland.module";
 import { FilesModule } from "../files/files.module";
+import { DesktopSessionsModule } from "../desktop-sessions/desktop-sessions.module";
 import { PtyGateway } from "./pty.gateway";
 
 /**
@@ -10,7 +11,7 @@ import { PtyGateway } from "./pty.gateway";
  * handler wired up in {@link PtyGateway}.
  */
 @Module({
-  imports: [WaylandModule, FilesModule],
+  imports: [WaylandModule, FilesModule, DesktopSessionsModule],
   providers: [PtyGateway],
 })
 export class PtyModule {}

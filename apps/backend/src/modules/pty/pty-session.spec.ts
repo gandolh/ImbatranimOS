@@ -116,7 +116,7 @@ describe("PtySession", () => {
   });
 
   it("kills the pty with its socket when no tab can come back to it", () => {
-    new PtySession(pty, socket, { detachMs: 0 });
+    new PtySession(pty, socket, { kept: false });
     socket.emit("close");
     expect(pty.kill).toHaveBeenCalledTimes(1);
   });
@@ -186,17 +186,33 @@ describe("PtySession", () => {
     beforeEach(() => jest.useFakeTimers());
     afterEach(() => jest.useRealTimers());
 
-    it("keeps the pty for 30 s, then hangs it up", () => {
-      const onDispose = jest.fn();
-      const s = new PtySession(pty, socket, { onDispose });
+    it("says once that the pty waits for a tab, and sets no time limit of its own", () => {
+      const waits: boolean[] = [];
+      const s: PtySession = new PtySession(pty, socket, { onDetached: () => waits.push(s.attached) });
+      socket.emit("error", new Error("reset"));
       socket.emit("close");
+      expect(waits).toEqual([false]);
+      jest.advanceTimersByTime(48 * 3_600_000);
       expect(pty.kill).not.toHaveBeenCalled();
-      expect(s.attached).toBe(false);
-      jest.advanceTimersByTime(29_999);
-      expect(pty.kill).not.toHaveBeenCalled();
-      jest.advanceTimersByTime(1);
+    });
+
+    it("is taken from a tab whose sign-in ended, whose later keys go nowhere, and waits for the next", () => {
+      const waits: boolean[] = [];
+      const s: PtySession = new PtySession(pty, socket, { onDetached: () => waits.push(s.attached) });
+      s.release(4401, "session-revoked");
+      expect(socket.close).toHaveBeenCalledWith(4401, "session-revoked");
+      socket.emit("message", JSON.stringify({ type: "input", data: "rm x\r" }));
+      socket.emit("close");
+      expect(pty.write).not.toHaveBeenCalled();
+      expect(waits).toEqual([false]);
+      expect(s.attach(makeFakeSocket())).toBe(true);
+    });
+
+    it("ends with its tab's sign-in when no tab can come back to it", () => {
+      const s = new PtySession(pty, socket, { kept: false });
+      s.release(4401, "session-revoked");
+      expect(socket.close).toHaveBeenCalledWith(4401, "session-revoked");
       expect(pty.kill).toHaveBeenCalledTimes(1);
-      expect(onDispose).toHaveBeenCalledTimes(1);
     });
 
     it("detaches on a socket error too", () => {

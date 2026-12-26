@@ -46,16 +46,11 @@ export const MAX_CLIPBOARD_BYTES = 1024 * 1024;
 export const MAX_TEXT_INPUT_BYTES = 4000;
 
 /**
- * A session outlives its socket this long, so a reload finds its apps
- * again; closing the tab ends them after it (decisions-linux-apps.md).
- */
-export const WAYLAND_GRACE_MS = 30_000;
-
-/**
  * A second socket for a session whose socket is still open waits this long
  * for that one to close: on a reload, the new page's socket can arrive
  * before the old page's close does. Still open after it, the second is a
- * duplicated tab.
+ * duplicated tab, unless the first didn't answer a ping: that connection is
+ * dead (a phone that changed networks), and its tab is the one coming back.
  */
 export const WAYLAND_TAKEOVER_WAIT_MS = 2_000;
 

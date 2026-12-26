@@ -7,6 +7,7 @@ import type { Env } from "../../config/env.schema";
 import { LocalIdentityService } from "../auth/ws-auth";
 import { authorizeUpgrade } from "../pty/pty-upgrade";
 import { UpgradeRoutes } from "../../upgrade-routes";
+import { DesktopSessions, type DesktopPart } from "../desktop-sessions/desktop-sessions.service";
 import { WaylandHostService } from "./wayland-host.service";
 import { clampRatio, clampSize, parseCodecs, toHostMessage } from "./wayland-input";
 import { clientGroups, liveGroups, SessionApps, signalGroups } from "./session-apps";
@@ -20,7 +21,6 @@ import {
   FRAME_ACK_POLL_MS,
   MAX_CLIENT_MESSAGE,
   MAX_WAYLAND_SESSIONS,
-  WAYLAND_GRACE_MS,
   WAYLAND_KILL_AFTER_MS,
   WAYLAND_PATH,
   WAYLAND_TAKEOVER_WAIT_MS,
@@ -44,17 +44,21 @@ interface TabOutput {
 
 interface LiveSession {
   id: string;
-  /** The tab's socket; null while the session waits out its grace period. */
+  /** The tab's socket; null while the session waits for a tab. */
   ws: WebSocket | null;
   /** The upgrade's cookie header, rechecked by the revocation sweep. */
   cookie: string | undefined;
   /** Toplevels whose frame went out and whose ack waits for the socket to drain. */
   awaitingAck: Set<number>;
   ackTimer: NodeJS.Timeout | null;
-  /** Runs out {@link WAYLAND_GRACE_MS} after the socket closed, and ends the session. */
-  grace: NodeJS.Timeout | null;
+  /** The session's windows as its desktop holds them. */
+  part: DesktopPart;
   /** The cover screen is up: the session's apps are frozen. */
   covered: boolean;
+  /** No tab came back for a while: the session's apps are frozen until one does. */
+  away: boolean;
+  /** The groups stopped while the apps are frozen: all of them are woken, those that lost their client too. */
+  stopped: Set<number>;
   /** The processes connected to the session's socket, as the host last said. */
   clientPids: number[];
 }
@@ -83,12 +87,12 @@ export type SessionHooks = {
  * same checks as the Terminal: the session cookie and Origin on upgrade, and
  * the sweep that closes a socket whose sign-in ended.
  *
- * A session outlives its socket by {@link WAYLAND_GRACE_MS}: a reload (the
- * same session id from sessionStorage) takes it back, and the host announces
- * its windows again. After that, or at once when the sign-in ended, the
- * session ends: its apps' process groups get SIGTERM, then SIGKILL, and the
- * host removes its socket. Under the cover screen the groups are frozen
- * (SIGSTOP) until it lifts.
+ * A session outlives its socket for as long as {@link DesktopSessions} keeps
+ * it: a tab that names its id (a reload has it from sessionStorage) takes it
+ * back, and the host announces its windows again. When it ends, its apps'
+ * process groups get SIGTERM, then SIGKILL, and the host removes its socket.
+ * The groups are frozen (SIGSTOP) under the cover screen, and once the tab has
+ * been gone for a while.
  */
 @Injectable()
 export class WaylandGateway implements OnApplicationBootstrap, OnModuleDestroy {
@@ -100,8 +104,7 @@ export class WaylandGateway implements OnApplicationBootstrap, OnModuleDestroy {
   private readonly live = new Map<string, LiveSession>();
   /** Sessions whose apps are being stopped; their id can't be taken meanwhile. */
   private readonly ending = new Set<string>();
-  /** How long a session outlives its socket, and how long SIGTERM gets; a test shortens them. */
-  graceMs = WAYLAND_GRACE_MS;
+  /** How long SIGTERM gets; a test shortens it. */
   killAfterMs = WAYLAND_KILL_AFTER_MS;
   private unregister: (() => void) | null = null;
   private sweepTimer: NodeJS.Timeout | null = null;
@@ -113,6 +116,7 @@ export class WaylandGateway implements OnApplicationBootstrap, OnModuleDestroy {
     private readonly config: ConfigService<Env, true>,
     private readonly host: WaylandHostService,
     private readonly apps: SessionApps,
+    private readonly desktops: DesktopSessions,
   ) {}
 
   onApplicationBootstrap(): void {
@@ -122,6 +126,7 @@ export class WaylandGateway implements OnApplicationBootstrap, OnModuleDestroy {
     });
     this.sweepTimer = setInterval(() => void this.sweepRevoked(), WAYLAND_REVOKE_SWEEP_MS);
     this.sweepTimer.unref();
+    this.desktops.addSignInCheck(() => this.sweepRevoked());
   }
 
   addSessionHooks(hooks: SessionHooks): void {
@@ -190,16 +195,25 @@ export class WaylandGateway implements OnApplicationBootstrap, OnModuleDestroy {
   private onConnection(ws: WebSocket, id: string, output: TabOutput, cookie: string | undefined): void {
     const existing = this.live.get(id);
     if (existing?.ws) {
-      const started = Date.now();
+      const held = existing.ws;
+      const started = performance.now();
+      let answered = false;
+      held.once("pong", () => (answered = true));
+      held.ping();
       const wait = setInterval(() => {
         if (ws.readyState !== ws.OPEN) {
           clearInterval(wait);
           return;
         }
+        const late = performance.now() - started > WAYLAND_TAKEOVER_WAIT_MS;
+        if (late && !answered) {
+          this.detach(existing, held);
+          held.terminate();
+        }
         if (this.live.get(id) === existing && !existing.ws) {
           clearInterval(wait);
           this.onConnection(ws, id, output, cookie);
-        } else if (Date.now() - started > WAYLAND_TAKEOVER_WAIT_MS) {
+        } else if (late) {
           clearInterval(wait);
           ws.close(CLOSE_SESSION_IN_USE, "session-in-use");
         }
@@ -207,10 +221,9 @@ export class WaylandGateway implements OnApplicationBootstrap, OnModuleDestroy {
       return;
     }
     if (existing) {
-      if (existing.grace) clearTimeout(existing.grace);
-      existing.grace = null;
       existing.cookie = cookie;
       this.attach(existing, ws);
+      this.freeze(existing, { away: false });
       this.safeSend(existing, JSON.stringify({ type: "session", resumed: true }));
       const { width, height, ratio, codecs } = output;
       this.host.send({ type: "output", session: id, width, height, ratio });
@@ -221,7 +234,7 @@ export class WaylandGateway implements OnApplicationBootstrap, OnModuleDestroy {
       ws.close(CLOSE_SESSION_ENDING, "session-ending");
       return;
     }
-    if (this.live.size >= MAX_WAYLAND_SESSIONS) {
+    if (this.live.size >= MAX_WAYLAND_SESSIONS && !this.desktops.makeRoom("windows", id)) {
       ws.close(CLOSE_UNAVAILABLE, "too-many-sessions");
       return;
     }
@@ -231,8 +244,14 @@ export class WaylandGateway implements OnApplicationBootstrap, OnModuleDestroy {
       cookie,
       awaitingAck: new Set(),
       ackTimer: null,
-      grace: null,
+      part: {
+        kind: "windows",
+        end: () => this.end(s, 1000, "desktop-ended"),
+        freeze: () => this.freeze(s, { away: true }),
+      },
       covered: false,
+      away: false,
+      stopped: new Set(),
       clientPids: [],
     };
     this.live.set(id, s);
@@ -259,20 +278,22 @@ export class WaylandGateway implements OnApplicationBootstrap, OnModuleDestroy {
 
   private attach(s: LiveSession, ws: WebSocket): void {
     s.ws = ws;
+    this.desktops.shown(s.id, s.part);
     ws.on("close", () => this.detach(s, ws));
     ws.on("error", () => this.detach(s, ws));
-    ws.on("message", (data: RawData, isBinary: boolean) => this.onClientMessage(s, data, isBinary));
+    ws.on("message", (data: RawData, isBinary: boolean) => {
+      if (s.ws === ws) this.onClientMessage(s, data, isBinary);
+    });
   }
 
-  /** The tab's socket closed: the session waits for a reload, then ends. */
+  /** The tab's socket is gone, or was taken from it: the session waits for a tab. */
   private detach(s: LiveSession, ws: WebSocket): void {
     if (this.live.get(s.id) !== s || s.ws !== ws) return;
     s.ws = null;
     if (s.ackTimer) clearTimeout(s.ackTimer);
     s.ackTimer = null;
     s.awaitingAck.clear();
-    s.grace = setTimeout(() => this.end(s), this.graceMs);
-    s.grace.unref();
+    this.desktops.left(s.id, s.part);
     for (const h of this.hooks) h.tabLeft?.(s.id);
   }
 
@@ -285,6 +306,7 @@ export class WaylandGateway implements OnApplicationBootstrap, OnModuleDestroy {
     if (m.type === "session_ready" || m.type === "hello") return;
     if (m.type === "clients") {
       s.clientPids = m.pids.filter((p) => Number.isInteger(p) && p > 1);
+      if (s.covered || s.away) this.stopApps(s);
       return;
     }
     this.safeSend(s, JSON.stringify({ ...m, session: undefined }));
@@ -347,7 +369,7 @@ export class WaylandGateway implements OnApplicationBootstrap, OnModuleDestroy {
     if (!msg || typeof msg !== "object") return;
     const m = msg as Record<string, unknown>;
     if (m.type === "cover") {
-      if (typeof m.covered === "boolean") this.cover(s, m.covered);
+      if (typeof m.covered === "boolean") this.freeze(s, { covered: m.covered });
       return;
     }
     for (const h of this.hooks) if (h.tabMessage?.(s.id, m)) return;
@@ -365,15 +387,31 @@ export class WaylandGateway implements OnApplicationBootstrap, OnModuleDestroy {
   }
 
   /**
-   * The cover screen came up (or lifted): freeze the session's apps, or
-   * wake them, and tell the host so it neither waits on them nor sends
-   * their windows meanwhile, and redraws them after.
+   * The cover screen came up or lifted, or the tab stayed away or came back:
+   * freeze the session's apps, or wake them, and tell the host so it neither
+   * waits on them nor sends their windows meanwhile, and redraws them after.
+   * They are awake before the host hears it, so it never takes a frozen app
+   * for one that hangs.
    */
-  private cover(s: LiveSession, covered: boolean): void {
-    if (s.covered === covered) return;
-    s.covered = covered;
-    signalGroups(this.groupsOf(s), covered ? "SIGSTOP" : "SIGCONT");
-    this.host.send({ type: "freeze", session: s.id, frozen: covered });
+  private freeze(s: LiveSession, change: { covered: boolean } | { away: boolean }): void {
+    const was = s.covered || s.away;
+    Object.assign(s, change);
+    const frozen = s.covered || s.away;
+    if (frozen === was) return;
+    if (frozen) this.stopApps(s);
+    else this.wakeApps(s);
+    this.host.send({ type: "freeze", session: s.id, frozen });
+  }
+
+  /** Stop the session's apps that run; one that connects while the others are frozen joins them. */
+  private stopApps(s: LiveSession): void {
+    const running = this.groupsOf(s).filter((group) => !s.stopped.has(group));
+    for (const group of signalGroups(running, "SIGSTOP")) s.stopped.add(group);
+  }
+
+  private wakeApps(s: LiveSession): void {
+    signalGroups([...new Set([...s.stopped, ...this.groupsOf(s)])], "SIGCONT");
+    s.stopped.clear();
   }
 
   /**
@@ -386,16 +424,16 @@ export class WaylandGateway implements OnApplicationBootstrap, OnModuleDestroy {
     if (this.live.get(s.id) !== s) return;
     this.live.delete(s.id);
     if (s.ackTimer) clearTimeout(s.ackTimer);
-    if (s.grace) clearTimeout(s.grace);
+    this.desktops.gone(s.id, s.part);
     const ws = s.ws;
     s.ws = null;
     if (code !== undefined && ws?.readyState === ws?.OPEN) ws?.close(code, reason);
+    this.wakeApps(s);
     const groups = this.groupsOf(s);
     if (groups.length === 0) {
       this.finish(s.id);
       return;
     }
-    signalGroups(groups, "SIGCONT");
     signalGroups(groups, "SIGTERM");
     this.ending.add(s.id);
     setTimeout(() => {
@@ -410,15 +448,19 @@ export class WaylandGateway implements OnApplicationBootstrap, OnModuleDestroy {
     this.host.close(id);
   }
 
+  /** Close each socket whose sign-in has ended. Its session waits for the next one. */
   private async sweepRevoked(): Promise<void> {
     for (const s of [...this.live.values()]) {
-      if (!s.ws) continue;
+      const { ws } = s;
+      if (!ws) continue;
       const still = await authorizeUpgrade(
         { headers: { cookie: s.cookie } },
         this.identity,
         this.config.get("FRONTEND_URL"),
       );
-      if (!still) this.end(s, CLOSE_REVOKED, "session-revoked");
+      if (still || s.ws !== ws) continue;
+      this.detach(s, ws);
+      ws.close(CLOSE_REVOKED, "session-revoked");
     }
   }
 }

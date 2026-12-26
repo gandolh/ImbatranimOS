@@ -14,42 +14,51 @@ import {
   CLOSE_SHELL_ATTACHED,
   DEFAULT_COLS,
   DEFAULT_ROWS,
-  DETACH_MS,
   isShellToken,
   MAX_COLS,
   MAX_ROWS,
   MAX_SESSIONS,
   PTY_PATH,
   RESUME_PROBE_MS,
+  SHELL_KILL_AFTER_MS,
   resolveHome,
   resolveShell,
   startDirectory,
   terminalEnv,
 } from "./pty.constants";
-import type { Caller } from "../auth/ws-auth";
 import { childEnv } from "../../child-env";
 import { UpgradeRoutes } from "../../upgrade-routes";
 import { raiseOomScore } from "../linux-apps/oom";
 import { osVersion } from "../../lib/os-version";
+import { DesktopSessions, type DesktopPart } from "../desktop-sessions/desktop-sessions.service";
+import { signalGroups, terminalGroups } from "../wayland/session-apps";
 import { WaylandGateway } from "../wayland/wayland.gateway";
+import { isValidSessionId } from "../wayland/wayland.protocol";
 import { FilesService } from "../files/files.service";
 
 const REVOKE_SWEEP_MS = 30_000;
 
+/** A shell a tab can come back to, by its desktop's id and the token its window keeps. */
+interface NamedShell {
+  desktop: string;
+  key: string;
+}
+
 interface LiveSession {
   session: PtySession;
+  /** The shell's process, which leads its terminal's session. */
+  pid: number;
   /**
-   * The upgrade's cookie header. The whole header rather than a parsed token:
+   * The cookie header of the upgrade that shows the shell. The whole header rather than a parsed token:
    * which cookie names the session is `LocalIdentityService`'s business, and a
    * second copy of that knowledge here is how the terminal ends up honouring
    * a session the REST guard refuses.
    */
   cookie: string | undefined;
-  /**
-   * The sign-in, the desktop session (tab) and the window's shell token, when the tab named its shell: the
-   * key a reload or a reconnect finds it by. Null for a socket that named none: its shell ends with it.
-   */
-  key: string | null;
+  /** Null for a socket that named no shell: its shell ends with it. */
+  named: NamedShell | null;
+  /** The shell as its desktop holds it. */
+  part: DesktopPart;
 }
 
 const PREVIOUS_ENDED = "\x1b[2m[the previous shell had ended; this is a new one]\x1b[0m\r\n";
@@ -63,10 +72,11 @@ const PREVIOUS_ENDED = "\x1b[2m[the previous shell had ended; this is a new one]
  *
  * A Terminal window names its shell with a token it keeps across a reload:
  * `shell=<token>` for a new window, `resume=<token>` coming back. A socket that
- * ends without the tab's `close` frame leaves its shell detached for
- * {@link DETACH_MS}, and a `resume` from the same sign-in and tab within that
- * gets it back. A shell another live socket holds refuses with
- * {@link CLOSE_SHELL_ATTACHED}: a duplicated tab starts its own.
+ * ends without the tab's `close` frame leaves its shell running for as long as
+ * {@link DesktopSessions} keeps it, and a `resume` that names the same desktop
+ * gets it back, whatever sign-in it comes with: there is one owner, and both
+ * names are random and known only to the tab. A shell another live socket holds
+ * refuses with {@link CLOSE_SHELL_ATTACHED}: a duplicated tab starts its own.
  */
 @Injectable()
 export class PtyGateway implements OnApplicationBootstrap, OnModuleDestroy {
@@ -75,7 +85,7 @@ export class PtyGateway implements OnApplicationBootstrap, OnModuleDestroy {
   private httpServer: HttpServer | null = null;
   /** Every shell, attached or detached: what the cap counts and the revocation sweep checks. */
   private readonly live = new Set<LiveSession>();
-  /** The shells a tab named, by {@link LiveSession.key}. */
+  /** The shells a tab named, by {@link NamedShell.key}. */
   private readonly byKey = new Map<string, LiveSession>();
   private revokeTimer: NodeJS.Timeout | null = null;
   private upgradeHandler: ((req: IncomingMessage, socket: Duplex, head: Buffer) => void) | null = null;
@@ -89,6 +99,7 @@ export class PtyGateway implements OnApplicationBootstrap, OnModuleDestroy {
     private readonly upgrades: UpgradeRoutes,
     private readonly wayland: WaylandGateway,
     private readonly files: FilesService,
+    private readonly desktops: DesktopSessions,
   ) {}
 
   onApplicationBootstrap(): void {
@@ -128,8 +139,8 @@ export class PtyGateway implements OnApplicationBootstrap, OnModuleDestroy {
           return;
         }
 
-        const named = shellKey(record, req.url);
-        if (!(named && this.byKey.has(named.key)) && this.live.size >= MAX_SESSIONS) {
+        const named = namedShell(req.url);
+        if (!(named && this.byKey.has(named.key)) && !this.hasRoom(named)) {
           this.logger.warn(`Terminal session cap reached (${MAX_SESSIONS})`);
           socket.write("HTTP/1.1 503 Service Unavailable\r\n\r\n");
           socket.destroy();
@@ -140,13 +151,14 @@ export class PtyGateway implements OnApplicationBootstrap, OnModuleDestroy {
         if (socket.destroyed) return;
         socket.off("error", onSocketError);
         required(this.wss, "the relay server").handleUpgrade(req, socket, head, (ws) => {
-          this.onConnection(ws, req, record, cwd);
+          this.onConnection(ws, req, cwd);
         });
       })();
     };
     server.on("upgrade", this.upgradeHandler);
 
     this.revokeTimer = setInterval(() => void this.sweepRevoked(), REVOKE_SWEEP_MS);
+    this.desktops.addSignInCheck(() => this.sweepRevoked());
     this.logger.log(`Terminal WS listening on ${PTY_PATH}`);
   }
 
@@ -167,16 +179,21 @@ export class PtyGateway implements OnApplicationBootstrap, OnModuleDestroy {
     }
   }
 
-  private onConnection(ws: WebSocket, req: IncomingMessage, caller: Caller, cwd: string): void {
+  /** Whether one more shell may start. On a full machine the desktop left the longest ago makes way for it. */
+  private hasRoom(named: NamedShell | null): boolean {
+    return this.live.size < MAX_SESSIONS || this.desktops.makeRoom("shell", named?.desktop ?? null);
+  }
+
+  private onConnection(ws: WebSocket, req: IncomingMessage, cwd: string): void {
     const { cols, rows } = parseGeometry(req.url);
     const desktopSession = queryParam(req.url, "session");
-    const named = shellKey(caller, req.url);
+    const named = namedShell(req.url);
     const existing = named ? this.byKey.get(named.key) : undefined;
     if (existing) {
-      this.resume(existing, ws, cols, rows);
+      this.resume(existing, ws, req.headers.cookie, cols, rows);
       return;
     }
-    if (this.live.size >= MAX_SESSIONS) {
+    if (!this.hasRoom(named)) {
       ws.close(1013, "session-cap");
       return;
     }
@@ -206,21 +223,25 @@ export class PtyGateway implements OnApplicationBootstrap, OnModuleDestroy {
       return;
     }
 
-    if (named?.resuming) {
+    if (named && queryParam(req.url, "resume") !== null) {
       try {
         ws.send(PREVIOUS_ENDED);
       } catch {
         /* noop */
       }
     }
-    const key = named?.key ?? null;
-    const session: PtySession = new PtySession(ptyProcess, ws, {
-      detachMs: key ? DETACH_MS : 0,
-      onDispose: () => this.forget(session),
+    const part: DesktopPart = { kind: "shell", end: () => this.endShell(entry) };
+    const session = new PtySession(ptyProcess, ws, {
+      kept: named !== null,
+      onDetached: () => named && this.desktops.left(named.desktop, part),
+      onDispose: () => this.forget(entry),
     });
-    const entry: LiveSession = { session, cookie: req.headers.cookie, key };
+    const entry: LiveSession = { session, pid: ptyProcess.pid, cookie: req.headers.cookie, named, part };
     this.live.add(entry);
-    if (key) this.byKey.set(key, entry);
+    if (named) {
+      this.byKey.set(named.key, entry);
+      this.desktops.shown(named.desktop, part);
+    }
     this.logger.log(`Terminal opened (${this.live.size} live)`);
   }
 
@@ -229,13 +250,15 @@ export class PtyGateway implements OnApplicationBootstrap, OnModuleDestroy {
    * tab, refused with {@link CLOSE_SHELL_ATTACHED}. Held by one that doesn't: a half-open connection the tab left
    * behind, dropped, and the shell attaches.
    */
-  private resume(entry: LiveSession, ws: WebSocket, cols: number, rows: number): void {
+  private resume(entry: LiveSession, ws: WebSocket, cookie: string | undefined, cols: number, rows: number): void {
     const attach = (): void => {
       if (ws.readyState !== ws.OPEN) return;
       if (!entry.session.attach(ws)) {
         ws.close(CLOSE_SHELL_ATTACHED, "shell-attached");
         return;
       }
+      entry.cookie = cookie;
+      if (entry.named) this.desktops.shown(entry.named.desktop, entry.part);
       entry.session.resize(cols, rows);
       this.logger.log(`Terminal reattached (${this.live.size} live)`);
     };
@@ -252,16 +275,22 @@ export class PtyGateway implements OnApplicationBootstrap, OnModuleDestroy {
     });
   }
 
-  private forget(session: PtySession): void {
-    for (const entry of this.live) {
-      if (entry.session !== session) continue;
-      this.live.delete(entry);
-      if (entry.key && this.byKey.get(entry.key) === entry) this.byKey.delete(entry.key);
-    }
+  private forget(entry: LiveSession): void {
+    this.live.delete(entry);
+    if (!entry.named) return;
+    if (this.byKey.get(entry.named.key) === entry) this.byKey.delete(entry.named.key);
+    this.desktops.gone(entry.named.desktop, entry.part);
+  }
+
+  /** The shell's desktop ended: the shell and its jobs are hung up, and a job that ignores that is killed. */
+  private endShell(entry: LiveSession): void {
+    entry.session.dispose(1000, "desktop-ended");
+    setTimeout(() => signalGroups(terminalGroups(entry.pid), "SIGKILL"), SHELL_KILL_AFTER_MS).unref();
   }
 
   /**
-   * Close any shell whose session has stopped being valid.
+   * Close the socket of any shell whose sign-in has stopped being valid. The
+   * shell itself waits with its desktop for the next one.
    *
    * This is what makes a sign-out reach a terminal that is already open: an
    * HTTP guard only runs on requests, and a shell makes none. The local
@@ -270,15 +299,10 @@ export class PtyGateway implements OnApplicationBootstrap, OnModuleDestroy {
    */
   private async sweepRevoked(): Promise<void> {
     for (const entry of [...this.live]) {
-      const still = await authorizeUpgrade(
-        { headers: { cookie: entry.cookie } },
-        this.identity,
-        this.config.get("FRONTEND_URL"),
-      );
-      if (!still) {
-        entry.session.dispose(4401, "session-revoked");
-        this.forget(entry.session);
-      }
+      if (!entry.session.attached) continue;
+      const { cookie } = entry;
+      const still = await authorizeUpgrade({ headers: { cookie } }, this.identity, this.config.get("FRONTEND_URL"));
+      if (!still && entry.cookie === cookie) entry.session.release(4401, "session-revoked");
     }
   }
 
@@ -299,13 +323,11 @@ function queryParam(url: string | undefined, name: string): string | null {
   return q ? new URLSearchParams(q).get(name) : null;
 }
 
-function shellKey(caller: Caller, url: string | undefined): { key: string; resuming: boolean } | null {
-  const desktopSession = queryParam(url, "session") ?? "";
-  const resume = queryParam(url, "resume");
-  if (isShellToken(resume)) return { key: `${caller.sid}:${desktopSession}:${resume}`, resuming: true };
-  const fresh = queryParam(url, "shell");
-  if (isShellToken(fresh)) return { key: `${caller.sid}:${desktopSession}:${fresh}`, resuming: false };
-  return null;
+function namedShell(url: string | undefined): NamedShell | null {
+  const desktop = queryParam(url, "session");
+  const token = queryParam(url, "resume") ?? queryParam(url, "shell");
+  if (!isValidSessionId(desktop) || !isShellToken(token)) return null;
+  return { desktop, key: `${desktop}:${token}` };
 }
 
 function parseGeometry(url: string | undefined): {

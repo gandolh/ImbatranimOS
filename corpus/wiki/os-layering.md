@@ -1,6 +1,6 @@
 ---
 summary: The OS-as-layers design (2026-07-19 grilling) — three layers (kernel/userland ↔ compositor/display ↔ apps), an injected `system` capability handle as the app↔OS protocol seam, the `@imbatranim/ui`-library vs capabilities bisection, and the kill-list of real-Linux daemons we deliberately do NOT build. BUILT 2026-08-06 — the seam is live in all 26 apps and eslint-enforced; its sandboxed iframe transport exists since sandboxed apps from a URL (2026-10-07) (2026-10-07) for apps installed from a URL.
-updated: 2026-12-24
+updated: 2026-12-27
 ---
 
 # OS layering — the compositor seam
@@ -117,8 +117,8 @@ authentication, so there is no server to read at the moment the value is needed.
 
 - **Session = ephemeral, per-tab window layout.** Pure-SSH: new tab = fresh desktop; close tab = its windows are gone;
   no server-side session persistence, no reattach/GC. This kills the shared-`localStorage` bug — each tab holds its
-  own session, nothing shared. (Revised 2026-12-23, not built yet: a desktop outlives its tab,
-  [decisions-sessions-and-weight.md](decisions-sessions-and-weight.md).)
+  own session, nothing shared. (Revised 2026-12-23: a desktop outlives its tab. Its shells and
+  Linux apps do [since 2026-12-27](decisions-sessions-and-weight.md#how-a-left-desktop-is-kept), its layout not yet.)
 - **User config = durable dotfiles.** Wallpaper, accent, desktop icon positions, pinned taskbar items are **not**
   session state — they're `$HOME` dotfiles: persisted server-side (SQLite in the home volume, which auth already owns)
   and shared across all sessions, exactly like `.bashrc` across SSH logins.

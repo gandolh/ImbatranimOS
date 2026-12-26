@@ -22,6 +22,9 @@ export const envSchema = z
     MARKETPLACE_DIR: z.string().default("../../marketplace"),
     MARKETPLACE_ALLOW_LOCAL_REPOS: envBool(false),
 
+    // How long a desktop waits for a tab. A timer in Node holds at most 596 hours.
+    DESKTOP_KEEP_HOURS: z.preprocess((v) => (v === "" ? undefined : v), z.coerce.number().min(0).max(500).default(24)),
+
     WAYLAND_HOST_BIN: z.string().default("/usr/local/bin/imbatranim-wayland-host"),
     WAYLAND_HOST_ENCODING: z.enum(["webp", "deflate"]).default("webp"),
 

@@ -2,19 +2,32 @@ import { Test } from "@nestjs/testing";
 import type { INestApplication } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import type { AddressInfo, Server } from "net";
-import { setTimeout as sleep } from "timers/promises";
+import { spawn, type ChildProcess } from "child_process";
+import { readFileSync } from "fs";
 import { WebSocket, type RawData } from "ws";
 import { PtyGateway } from "../pty/pty.gateway";
 import { FilesService } from "../files/files.service";
+import { DesktopSessions } from "../desktop-sessions/desktop-sessions.service";
 import { LocalIdentityService } from "../auth/ws-auth";
 import type { Caller } from "../identity/identity.types";
 import { UpgradeRoutes } from "../../upgrade-routes";
 import { WaylandGateway } from "./wayland.gateway";
 import { SessionApps } from "./session-apps";
+import { MAX_WAYLAND_SESSIONS } from "./wayland.constants";
 import { WaylandHostService, type SessionListener, type SessionOutput } from "./wayland-host.service";
 import type { HostInbound } from "./wayland.protocol";
 
 const SESSION = "abcdefghijklmnop";
+const HOUR = 3_600_000;
+const realTimeout = setTimeout;
+const sleep = (ms: number) => new Promise((r) => realTimeout(r, ms));
+
+/** T for a stopped process. */
+const stateOf = (pid: number) => {
+  const stat = readFileSync(`/proc/${pid}/stat`, "utf8");
+  return stat.slice(stat.lastIndexOf(")") + 2)[0];
+};
+
 const SHAPE = {
   scale: 1,
   geometry: { x: 0, y: 0, width: 700, height: 474 },
@@ -31,6 +44,11 @@ class FakeHost {
   opened: ({ session: string } & SessionOutput)[] = [];
   closed: string[] = [];
   unavailable: string | null = null;
+  /** The app of every window, by its process. As the real host, this one asks it on a close, unless it is frozen. */
+  app: number | null = null;
+  private frozen = false;
+  /** The app's state as each `freeze` came in. */
+  states: string[] = [];
 
   open(session: string, output: SessionOutput, listener: SessionListener) {
     if (this.unavailable) return this.unavailable;
@@ -44,6 +62,15 @@ class FakeHost {
   }
   send(m: HostInbound) {
     this.sent.push(m);
+    if (this.app === null) return;
+    if (m.type === "freeze") {
+      this.frozen = m.frozen;
+      this.states.push(`${m.frozen ? "frozen" : "awake"} ${stateOf(this.app)}`);
+    }
+    if (m.type === "close" && !this.frozen && stateOf(this.app) === "T") {
+      const { session, toplevel } = m;
+      this.listeners.get(session)?.message({ type: "responding", session, toplevel, responding: false });
+    }
   }
 }
 
@@ -52,9 +79,14 @@ describe("WaylandGateway", () => {
   let port: number;
   let host: FakeHost;
   let gateway: WaylandGateway;
+  let desktops: DesktopSessions;
+  let apps: SessionApps;
   const caller: Caller = { subject: "s", username: "owner", sid: "sid" };
+  /** The cookies that are signed in. */
+  const signIns = new Set<string>();
+  const started: ChildProcess[] = [];
 
-  beforeEach(async () => {
+  const start = async (hours: number) => {
     host = new FakeHost();
     const moduleRef = await Test.createTestingModule({
       providers: [
@@ -64,33 +96,75 @@ describe("WaylandGateway", () => {
         UpgradeRoutes,
         { provide: WaylandHostService, useValue: host },
         SessionApps,
+        DesktopSessions,
         {
           provide: LocalIdentityService,
           useValue: {
+            onSignInsEnded: () => undefined,
             authenticate: (cookie: string | undefined) =>
-              cookie?.includes("imb_session=good") ? Promise.resolve(caller) : Promise.reject(new Error("no session")),
+              signIns.has(cookie ?? "")
+                ? Promise.resolve({ ...caller, sid: `sid of ${cookie}` })
+                : Promise.reject(new Error("no session")),
           },
         },
         {
           provide: ConfigService,
           useValue: {
-            get: (k: string) => (k === "FRONTEND_URL" ? "http://localhost:5173" : undefined),
+            get: (k: string) =>
+              k === "FRONTEND_URL" ? "http://localhost:5173" : k === "DESKTOP_KEEP_HOURS" ? hours : undefined,
           },
         },
       ],
     }).compile();
     app = moduleRef.createNestApplication({ logger: false });
     gateway = moduleRef.get(WaylandGateway);
-    gateway.graceMs = 150;
     gateway.killAfterMs = 50;
+    desktops = moduleRef.get(DesktopSessions);
+    apps = moduleRef.get(SessionApps);
     await app.listen(0);
     port = (app.getHttpServer().address() as AddressInfo).port;
+  };
+
+  beforeEach(async () => {
+    signIns.clear();
+    signIns.add("imb_session=good");
+    await start(24);
   });
 
   afterEach(async () => {
     jest.useRealTimers();
+    for (const child of started.splice(0)) child.kill("SIGKILL");
     await app.close();
   });
+
+  const HELD = [
+    "Date",
+    "hrtime",
+    "nextTick",
+    "queueMicrotask",
+    "setImmediate",
+    "clearImmediate",
+    "setInterval",
+    "clearInterval",
+  ] as const;
+  /** From here on the clocks of a desktop its tab left are moved by hand; sockets and processes stay real. */
+  const holdClocks = () => jest.useFakeTimers({ doNotFake: [...HELD] });
+
+  /** A process in a group of its own, as an app started from Start is. */
+  const startApp = () => {
+    const child = spawn("sleep", ["1000"], { detached: true, stdio: "ignore" });
+    started.push(child);
+    return child.pid!;
+  };
+
+  const sweep = () => (gateway as unknown as { sweepRevoked: () => Promise<void> }).sweepRevoked();
+
+  /** Close a tab, and wait until the server knows. */
+  const leave = async (tab: { ws: WebSocket; closed: Promise<unknown> }, session = SESSION) => {
+    tab.ws.close();
+    await tab.closed;
+    await until(() => !gateway.hasSession(session));
+  };
 
   const url = (q: string) => `ws://127.0.0.1:${port}/api/wayland?${q}`;
   const signedIn = { headers: { cookie: "imb_session=good" } };
@@ -194,7 +268,9 @@ describe("WaylandGateway", () => {
     });
 
     c.ws.close();
-    await until(() => host.closed.includes(SESSION));
+    await c.closed;
+    desktops.end(SESSION);
+    expect(host.closed).toEqual([SESSION]);
   });
 
   it("sends the session's sound as it comes, with no acks", async () => {
@@ -209,7 +285,9 @@ describe("WaylandGateway", () => {
     expect(sound.subarray(1)).toEqual(body);
     expect(host.sent.some((m) => m.type === "frame_ack")).toBe(false);
     c.ws.close();
-    await until(() => host.closed.includes(SESSION));
+    await c.closed;
+    desktops.end(SESSION);
+    expect(host.closed).toEqual([SESSION]);
   });
 
   it("passes the tab's input to the host, checked, with the session", async () => {
@@ -261,7 +339,6 @@ describe("WaylandGateway", () => {
   });
 
   it("keeps a session through a reload, and announces its windows again", async () => {
-    gateway.graceMs = 60_000;
     const first = open(`session=${SESSION}&width=1000&height=700`);
     await first.opened;
     await until(() => host.listeners.has(SESSION));
@@ -295,7 +372,6 @@ describe("WaylandGateway", () => {
   });
 
   it("says at once that the tab is gone, for a reload too, and says it for that session alone", async () => {
-    gateway.graceMs = 60_000;
     const left: string[] = [];
     gateway.addSessionHooks({ tabLeft: (session) => left.push(`${session} ${gateway.hasSession(session)}`) });
     const staying = open("session=ponmlkjihgfedcba");
@@ -323,30 +399,170 @@ describe("WaylandGateway", () => {
     await fresh.closed;
   });
 
-  it("ends the session once the grace period runs out", async () => {
+  it("with DESKTOP_KEEP_HOURS=0 ends the session 30 seconds after its tab went, and freezes nothing before", async () => {
+    await app.close();
+    await start(0);
+    const app1 = startApp();
     const c = open(`session=${SESSION}`);
     await c.opened;
+    apps.record(SESSION, app1);
+    holdClocks();
+    await leave(c);
+    jest.advanceTimersByTime(29_999);
+    await sleep(50);
+    expect([host.closed, gateway.hasSession(SESSION), stateOf(app1)]).toEqual([[], false, "S"]);
+    expect(host.sent.filter((m) => m.type === "freeze")).toEqual([]);
+    jest.advanceTimersByTime(1);
+    await until(() => started[0].signalCode === "SIGTERM");
+    jest.advanceTimersByTime(gateway.killAfterMs);
+    expect(host.closed).toEqual([SESSION]);
+  });
+
+  it("gives a desktop back 23 hours after its tab went, to another sign-in, and ends it after 24", async () => {
+    const first = open(`session=${SESSION}`);
+    await first.opened;
+    holdClocks();
+    await leave(first);
+    jest.advanceTimersByTime(23 * HOUR);
+
+    signIns.clear();
+    signIns.add("imb_session=next");
+    const stranger = open(`session=${SESSION}`);
+    await expect(stranger.opened).rejects.toThrow("401");
+    const guess = open("session=ponmlkjihgfedcba", { headers: { cookie: "imb_session=next" } });
+    await until(() => guess.messages.length > 0);
+    expect(guess.messages[0].text).toEqual({ type: "session", resumed: false });
+    const again = open(`session=${SESSION}`, { headers: { cookie: "imb_session=next" } });
+    await until(() => again.messages.length > 0);
+    expect(again.messages[0].text).toEqual({ type: "session", resumed: true });
+    await sweep();
+    expect(gateway.hasSession(SESSION)).toBe(true);
+
+    await leave(again);
+    jest.advanceTimersByTime(24 * HOUR - 1);
+    expect(host.closed).toEqual([]);
+    jest.advanceTimersByTime(1);
+    expect(host.closed).toEqual([SESSION]);
+  });
+
+  it("freezes a left desktop's apps after 30 seconds, one that connects later too, and wakes them for the tab", async () => {
+    const [fromStart, fromTerminal] = [startApp(), startApp()];
+    const first = open(`session=${SESSION}`);
+    await first.opened;
+    apps.record(SESSION, fromStart);
+    host.app = fromStart;
+    holdClocks();
+    await leave(first);
+    jest.advanceTimersByTime(29_999);
+    await sleep(50);
+    expect(stateOf(fromStart)).toBe("S");
+    jest.advanceTimersByTime(1);
+    await until(() => stateOf(fromStart) === "T");
+    host.listeners.get(SESSION)!.message({ type: "clients", session: SESSION, pids: [fromTerminal] });
+    await until(() => stateOf(fromTerminal) === "T");
+
+    host.sent = [];
+    const again = open(`session=${SESSION}`);
+    await until(() => host.sent.some((m) => m.type === "resync"));
+    expect(host.sent.map((m) => m.type)).toEqual(["freeze", "output", "resync"]);
+    await until(() => stateOf(fromStart) === "S" && stateOf(fromTerminal) === "S");
+    again.ws.close();
+  });
+
+  it("tells a frozen app from a hung one: the host hears that the apps are awake only once they are", async () => {
+    const pid = startApp();
+    const first = open(`session=${SESSION}`);
+    await first.opened;
+    apps.record(SESSION, pid);
+    host.app = pid;
+    holdClocks();
+    await leave(first);
+    jest.advanceTimersByTime(30_000);
+    await until(() => stateOf(pid) === "T");
+
+    const again = open(`session=${SESSION}`);
+    await again.opened;
+    again.ws.send(JSON.stringify({ type: "close", toplevel: 1 }));
+    await until(() => host.sent.some((m) => m.type === "close"));
+    expect(host.states[1]).toMatch(/^awake [SR]$/);
+
+    process.kill(pid, "SIGSTOP");
+    await until(() => stateOf(pid) === "T");
+    again.ws.send(JSON.stringify({ type: "close", toplevel: 2 }));
+    await until(() => again.messages.length > 1);
+    expect(again.messages.map((m) => m.text)).toEqual([
+      { type: "session", resumed: true },
+      { type: "responding", toplevel: 2, responding: false },
+    ]);
+  });
+
+  it("leaves apps frozen for a tab that comes back with its cover screen up, until it lifts", async () => {
+    const pid = startApp();
+    const first = open(`session=${SESSION}`);
+    await first.opened;
+    apps.record(SESSION, pid);
+    first.ws.send(JSON.stringify({ type: "cover", covered: true }));
+    await until(() => stateOf(pid) === "T");
+    holdClocks();
+    await leave(first);
+    jest.advanceTimersByTime(30_000);
+    const again = open(`session=${SESSION}`);
+    await again.opened;
+    again.ws.send(JSON.stringify({ type: "cover", covered: true }));
+    again.ws.send(JSON.stringify({ type: "focus", toplevel: 1 }));
+    await until(() => host.sent.some((m) => m.type === "focus"));
+    expect(stateOf(pid)).toBe("T");
+    again.ws.send(JSON.stringify({ type: "cover", covered: false }));
+    await until(() => stateOf(pid) === "S");
+    expect(host.sent.filter((m) => m.type === "freeze").map((m) => "frozen" in m && m.frozen)).toEqual([true, false]);
+  });
+
+  it("takes the socket from a sign-in that ended, hears nothing more from it, and keeps the desktop", async () => {
+    const first = open(`session=${SESSION}`);
+    await first.opened;
     await until(() => host.listeners.has(SESSION));
-    jest.useFakeTimers({
-      doNotFake: [
-        "Date",
-        "hrtime",
-        "nextTick",
-        "performance",
-        "queueMicrotask",
-        "setImmediate",
-        "clearImmediate",
-        "setInterval",
-        "clearInterval",
-      ],
-    });
-    c.ws.close();
-    await c.closed;
-    expect(host.closed).not.toContain(SESSION);
-    await until(() => {
-      jest.advanceTimersByTime(gateway.graceMs);
-      return host.closed.includes(SESSION);
-    });
+    signIns.clear();
+    await sweep();
+    first.ws.send(JSON.stringify({ type: "key", keycode: 30, pressed: true }));
+    expect((await first.closed).code).toBe(4401);
+    expect([gateway.hasSession(SESSION), host.closed, host.sent]).toEqual([false, [], []]);
+
+    signIns.add("imb_session=next");
+    const again = open(`session=${SESSION}`, { headers: { cookie: "imb_session=next" } });
+    await until(() => again.messages.length > 0);
+    expect(again.messages[0].text).toEqual({ type: "session", resumed: true });
+  });
+
+  it("on a full machine ends the desktop left the longest ago for a new one, and never an open one", async () => {
+    const id = (i: number) => `desktop-number-${i}`;
+    const tabs = Array.from({ length: MAX_WAYLAND_SESSIONS }, (_, i) => open(`session=${id(i)}`));
+    await until(() => host.opened.length === MAX_WAYLAND_SESSIONS);
+    expect((await open(`session=${id(8)}`).closed).code).toBe(4503);
+
+    holdClocks();
+    await leave(tabs[3], id(3));
+    jest.advanceTimersByTime(60_000);
+    await leave(tabs[1], id(1));
+    jest.advanceTimersByTime(60_000);
+    const fresh = open(`session=${id(9)}`);
+    await until(() => fresh.messages.length > 0);
+    expect(fresh.messages[0].text).toEqual({ type: "session", resumed: false });
+    expect(host.closed).toEqual([id(3)]);
+    expect([0, 2, 4, 5, 6, 7].every((i) => gateway.hasSession(id(i)))).toBe(true);
+  });
+
+  it("gives a desktop to the tab that comes back while its old connection is dead but not closed", async () => {
+    const old = open(`session=${SESSION}`, { ...signedIn, autoPong: false });
+    await old.opened;
+    await until(() => host.listeners.has(SESSION));
+    jest.useFakeTimers({ doNotFake: HELD.filter((name) => !name.endsWith("Interval")) });
+    const again = open(`session=${SESSION}`);
+    await again.opened;
+    await sleep(100);
+    jest.advanceTimersByTime(2_100);
+    await until(() => again.messages.length > 0);
+    expect(again.messages[0].text).toEqual({ type: "session", resumed: true });
+    expect(host.opened).toHaveLength(1);
   });
 
   it("freezes the apps under the cover screen and wakes them after, without forwarding the cover", async () => {

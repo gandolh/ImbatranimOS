@@ -61,6 +61,7 @@ function readCookie(header: string | string[] | undefined, name: string): string
 export class LocalIdentityService implements OnModuleInit {
   private readonly throttle = new SignInThrottle();
   private readonly known = new KnownAddresses();
+  private readonly signInsEnded: (() => void)[] = [];
   private setupToken: string | undefined;
   private trustProxy = false;
 
@@ -195,6 +196,12 @@ export class LocalIdentityService implements OnModuleInit {
   revokeAll(): void {
     this.dbs.db.prepare("DELETE FROM local_session").run();
     this.known.forgetAll();
+    for (const listener of this.signInsEnded) listener();
+  }
+
+  /** Called once a password change or a restore has ended sign-ins. Signing out and an expiry don't call it. */
+  onSignInsEnded(listener: () => void): void {
+    this.signInsEnded.push(listener);
   }
 
   /**
@@ -226,6 +233,7 @@ export class LocalIdentityService implements OnModuleInit {
     })();
     this.known.forgetAll();
     this.known.add(address);
+    for (const listener of this.signInsEnded) listener();
   }
 
   private checkPassword(password: string): void {

@@ -16,8 +16,12 @@ export type { CommandItem, CommandSource, CommandSourceContext };
 
 const COMMAND_SOURCES: CommandSource[] = [];
 
-export function registerCommandSource(source: CommandSource): void {
+/** The id of the app that declared a source. Core's own sources have none. */
+const declaredBy = new WeakMap<CommandSource, string>();
+
+export function registerCommandSource(source: CommandSource, appId?: string): void {
   COMMAND_SOURCES.push(source);
+  if (appId !== undefined) declaredBy.set(source, appId);
 }
 
 /** Take a registered source out of the palette and Start. Nothing when it is not there. */
@@ -41,8 +45,17 @@ export async function searchAllSources(query: string): Promise<CommandItem[]> {
  * Find the source that owns a given item (by group) and call activate.
  */
 export function activateItem(item: CommandItem): void {
-  const source = COMMAND_SOURCES.find((s) => s.group === item.group);
-  source?.activate(item);
+  sourceOf(item)?.activate(item);
+}
+
+/** The id of the app a result's command acts in, or undefined for a result of core's own sources. */
+export function appOfItem(item: CommandItem): string | undefined {
+  const source = sourceOf(item);
+  return source && declaredBy.get(source);
+}
+
+function sourceOf(item: CommandItem): CommandSource | undefined {
+  return COMMAND_SOURCES.find((s) => s.group === item.group);
 }
 
 export { COMMAND_SOURCES };

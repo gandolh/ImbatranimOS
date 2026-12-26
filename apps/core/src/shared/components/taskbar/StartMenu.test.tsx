@@ -38,7 +38,9 @@ vi.mock("../../commands/coreSources", () => ({
   ],
 }));
 vi.mock("../../../lib/recentFiles", () => ({
-  useRecentFilesQuery: () => ({ data: [] }),
+  useRecentFilesQuery: () => ({
+    data: [{ id: 1, root: "home", path: "Work/kite", appId: "gone", kind: "folder", lastOpened: "" }],
+  }),
   clearRecentFiles: vi.fn(),
 }));
 vi.mock("../brand/Logo", () => ({ Logo: () => null }));
@@ -49,6 +51,8 @@ vi.mock("../desktop/desktopFolder", async (importOriginal) => ({
 }));
 
 import { StartMenu } from "./StartMenu";
+import { registerCommandSource, unregisterCommandSource } from "../../commands/CommandSourcesRegistry";
+import { useAppearanceStore } from "../../store/appearanceStore";
 import { DEFAULT_START_PINS, useStartPinsStore } from "../../store/startPinsStore";
 import { useDesktopFolderStore } from "../desktop/desktopFolder";
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -274,6 +278,67 @@ describe("Start's search", () => {
     expect(document.activeElement?.getAttribute("data-start-result")).toBe("app:notepad");
     key(document.activeElement as HTMLElement, "ArrowDown");
     expect(document.activeElement?.getAttribute("data-start-result")).toBe("file:home:file:notes/zed.txt");
+  });
+
+  describe("a result's icon", () => {
+    const commands = { group: "Shell commands", search: () => Promise.resolve([]), activate() {} };
+    const terminal = enabled.find((a) => a.id === "terminal")!;
+    const before = terminal.icon;
+    beforeEach(() => {
+      registerCommandSource(commands, "terminal");
+      terminal.icon = (() => <i data-app="terminal" />) as unknown as () => null;
+    });
+    afterEach(() => {
+      unregisterCommandSource(commands);
+      terminal.icon = before;
+      act(() => {
+        useAppearanceStore.setState({ icons: "imbatranimos" });
+      });
+    });
+
+    const file = (path: string, type = "file") => ({ id: `file:home:${type}:${path}`, label: path, group: "Files" });
+    const recent = (path: string) => ({ id: `recent:home:notepad:${path}`, label: path, group: "Recent files" });
+    /** What each result's tile holds: the line icon's name, or the app whose icon it is. */
+    const tiles = () =>
+      [...container.querySelectorAll("[data-start-result]")].map((row) => {
+        const drawn = row.querySelector("svg, [data-app]");
+        return drawn?.getAttribute("data-app") ?? /lucide-([a-z-]+)/.exec(drawn?.getAttribute("class") ?? "")?.[1];
+      });
+
+    it("is the app's for a command, the desktop's for a file or folder, and a magnifier for anything else", async () => {
+      searchAllSources.mockResolvedValue([
+        { id: "app:terminal", label: "Terminal", group: "Apps" },
+        { id: "switch", label: "Screen reader support", group: "Shell commands" },
+        file("Work", "directory"),
+        file("Work/a: plan.zip"),
+        recent("Work/budget.xlsx"),
+        recent("Work/kite"),
+        { id: "x", label: "Left over", group: "An app that is gone" },
+      ]);
+      await run("wo");
+      expect(tiles()).toEqual([
+        "terminal",
+        "terminal",
+        "folder",
+        "file-archive",
+        "file-spreadsheet",
+        "folder",
+        "search",
+      ]);
+    });
+
+    it("is asked for once under an icon theme, however many files share it, and drawn at the tile's size", async () => {
+      act(() => {
+        useAppearanceStore.setState({ icons: "fluent", mode: "light" });
+      });
+      searchAllSources.mockResolvedValue(Array.from({ length: 12 }, (_, i) => file(`Work/page ${i}.pdf`)));
+      await run("pa");
+      const asked = [...container.querySelectorAll<HTMLImageElement>("[data-start-result] img")];
+      expect(asked.map((img) => new URL(img.src).searchParams.get("size"))).toEqual(["32"]);
+      act(() => void asked[0]!.dispatchEvent(new Event("load")));
+      const drawn = [...container.querySelectorAll("[data-start-result] img")].map((img) => img.getAttribute("width"));
+      expect(drawn).toEqual(Array(12).fill("28"));
+    });
   });
 
   it("says so when nothing matches", async () => {

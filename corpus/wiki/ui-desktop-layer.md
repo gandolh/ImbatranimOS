@@ -63,7 +63,9 @@ Pins live in the `imbatranimos:start-pins` dotfile; the defaults are Files,
 Terminal, Browser, Code Editor, Notepad and Settings. Start and the command
 palette read the same core sources (`shared/commands/coreSources.ts`), so a
 search finds the same things in both; a search replaces both panes with its
-results. Right-click, or Android's long-press, opens Open, Pin or Unpin and
+results. Each result has an icon: a file or folder the one the desktop gives it (`entryGlyph`), a command that of the
+app that declared its source, anything else a magnifier (brief 280). Under Recent a file goes on showing the app that
+opens it: there it stands for "go on with it". Right-click, or Android's long-press, opens Open, Pin or Unpin and
 the Linux actions. Known smell: `role=menu` holds a searchbox.
 
 ## The desktop icons and the phone taskbar (2026-11-13)

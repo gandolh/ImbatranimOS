@@ -20,7 +20,8 @@ function encodeId(hit: SearchHit): string {
   return `file:${SEARCH_ROOT}:${hit.type}:${hit.path}`;
 }
 
-function decodeId(id: string): { root: string; type: string; path: string } {
+/** The file or folder a result stands for. */
+export function decodeId(id: string): { root: string; type: string; path: string } {
   const rest = id.slice("file:".length);
   const firstColon = rest.indexOf(":");
   const root = rest.slice(0, firstColon);

@@ -69,3 +69,33 @@ All settled. None is open.
 - `apps/core/src/shared/commands/coreSources.test.ts` passes unchanged.
 - With twelve results of files under Fluent, each picture is asked for once, by the browser's network log.
 - `npm run check` exits 0.
+
+## Outcome (2026-12-26)
+
+Built as drawn, 1.817.0. In Start's search a file has its own icon, a command the icon of the app it acts in, and what has neither a
+magnifier. No tile is empty. Ready for deploy (`server`).
+
+- **Where things are.** `ResultTile` in `StartMenu.tsx` picks the icon. `entryGlyph` takes a size, 40 by default, and Start asks for 28.
+  `registerCommandSource` takes the id of the app that declared the source, `manifest.ts` and `registerAppSources` pass it, and
+  `appOfItem` gives it back for a result. It finds the source by the same rule as `activateItem`, so the icon is of the app that the
+  click acts in.
+- **Two files more than the brief lists:** `filesSource.ts` and `recentFilesSource.ts` export the function that reads a result's id. Start
+  would have needed a second copy of the format otherwise.
+- **A recent folder** (a repository that Git GUI worked in) is drawn as a folder. The id doesn't say so, Start's own list of recent files does.
+- **Tests first,** each red on the old code: `StartMenu.test.tsx` (a result of each kind has its icon; twelve PDFs under Fluent ask for one
+  picture, in size 32, and draw it at 28 px), `entryGlyph.test.tsx` (a size of its own beside the desktop's), and
+  `CommandSourcesRegistry.test.ts` (the Terminal's switches, an installed app's commands, and none after it is gone).
+- **Each rule broken once, and seen by a test** (8): no app for a command, no magnifier, a recent folder as a file, the desktop's size in
+  Start, a size that is ignored, one picture kept for both sizes, no app given by `manifest.ts`, and none by `registerAppSources`.
+- **Beside the drawing:** the search for "screen" under the three sets, light and dark, at 1280 and at 390 px and at twice the size, 18
+  pictures. 14 are the drawing's to the pixel. In the other four under 0.04% of the pixels differ by a shade no eye sees (at most 14 of 255
+  levels), the browser's rounding.
+- **The desktop before and after,** with a folder and four files on it, under the three sets, light and dark: the same to the pixel.
+- **Twelve results of files under Fluent** (four PDFs, three workbooks, three Markdown files, two archives): the browser asked for four
+  pictures, each once, and for none on a second search.
+- **An app with commands, off and on:** an invented app was put into the registry of the open page, with a command source as a
+  Marketplace app has, and its row in Settings was clicked. Its result went and came back with its icon. No real Marketplace app was
+  installed for this.
+
+`coreSources.test.ts` passes unchanged. The full `npm run check` runs once, after the last of the briefs 278 to 281; its result is in the
+outcome of 281.

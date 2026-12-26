@@ -82,7 +82,7 @@ export const APP_REGISTRY: AppConfig[] = MANIFESTS.map((m) => ({
 for (const m of MANIFESTS) {
   for (const source of m.commandSources ?? []) {
     if (!COMMAND_SOURCES.find((s) => s.group === source.group)) {
-      registerCommandSource(source);
+      registerCommandSource(source, m.id);
     }
   }
 }

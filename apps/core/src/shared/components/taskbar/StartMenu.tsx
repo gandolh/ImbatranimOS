@@ -5,17 +5,20 @@ import { History, Search, Trash2 } from "lucide-react";
 import { cn } from "@imbatranim/ui";
 import { useEnabledApps } from "../../registry/enabledApps";
 import type { AppConfig } from "../../../contract";
-import { activateItem, searchAllSources, type CommandItem } from "../../commands/CommandSourcesRegistry";
+import { activateItem, appOfItem, searchAllSources, type CommandItem } from "../../commands/CommandSourcesRegistry";
 import { rankApps } from "../../commands/coreSources";
+import { decodeId as decodeFile } from "../../commands/filesSource";
+import { decodeId as decodeRecentFile } from "../../commands/recentFilesSource";
 import { useStartPinsStore } from "../../store/startPinsStore";
 import { Logo } from "../brand/Logo";
 import { sessionAction } from "../power/sessionActions";
-import { clearRecentFiles, useRecentFilesQuery } from "../../../lib/recentFiles";
+import { clearRecentFiles, useRecentFilesQuery, type RecentFile } from "../../../lib/recentFiles";
 import { openApp } from "../../intents/openApp";
 import { launchLinuxApp, linuxLauncherActions } from "../../../modules/linux-windows/launchers";
 import { addToDesktop, useHasLauncher } from "../desktop/desktopFolder";
+import { entryGlyph } from "../desktop/entryGlyph";
 import { notify } from "../../store/notificationStore";
-import { PACK_TILE, isPackIcon } from "../../lib/packIcon";
+import { GLYPH_TILE, PACK_TILE, isPackIcon } from "../../lib/packIcon";
 import { ROW_TILE, RowTile } from "../RowTile";
 
 const NAV = "[data-start-nav]";
@@ -38,6 +41,30 @@ const entryClass = cn(
   "hover:bg-surface-container-high",
   "focus-visible:ring-on-surface apricot:focus-visible:ring-primary focus-visible:bg-surface-container-high focus-visible:ring-2 focus-visible:ring-inset",
 );
+
+/** The file or folder a search result stands for, or null for an app or a command. */
+function fileOf(item: CommandItem, recent: readonly RecentFile[]): { kind: "folder" | "file"; path: string } | null {
+  if (item.group === "Files") {
+    const { type, path } = decodeFile(item.id);
+    return { kind: type === "directory" ? "folder" : "file", path };
+  }
+  if (item.group === "Recent files") {
+    const { root, path } = decodeRecentFile(item.id);
+    return { kind: recent.find((f) => f.root === root && f.path === path)?.kind ?? "file", path };
+  }
+  return null;
+}
+
+/**
+ * The tile of a search result. A file or folder has the icon the desktop gives it, an app its own and a command that of
+ * the app it acts in. Anything else keeps a magnifier on the tile.
+ */
+function ResultTile({ item, apps, recent }: { item: CommandItem; apps: AppConfig[]; recent: readonly RecentFile[] }) {
+  const file = fileOf(item, recent);
+  if (file) return <RowTile icon={entryGlyph(file.kind, file.path, 28)} className={GLYPH_TILE} />;
+  const appId = item.group === "Apps" ? item.id.replace(/^app:/, "") : appOfItem(item);
+  return <RowTile icon={apps.find((a) => a.id === appId)?.icon ?? Search} />;
+}
 
 const GROUP_LABEL = "text-on-surface-variant text-label font-semibold";
 
@@ -277,29 +304,22 @@ export function StartMenu({ onClose, onOpenApp, anchorRef }: StartMenuProps) {
               <b className="text-on-surface text-body font-semibold">Nothing found</b>
             </div>
           ) : (
-            results.items.map((item) => {
-              const app =
-                item.group === "Apps" ? enabledApps.find((a) => a.id === item.id.replace(/^app:/, "")) : undefined;
-              const Icon = app?.icon;
-              return (
-                <button
-                  key={item.id}
-                  role="menuitem"
-                  data-start-nav
-                  data-start-result={item.id}
-                  onClick={() => openResult(item)}
-                  className={cn(entryClass, "flex w-full items-start gap-2 p-[8px]")}
-                >
-                  <RowTile icon={Icon} />
-                  <span className="flex min-w-0 flex-col">
-                    <span className="text-on-surface text-control font-semibold">{item.label}</span>
-                    <span className="text-on-surface-variant text-label break-words">
-                      {item.subtitle ?? item.group}
-                    </span>
-                  </span>
-                </button>
-              );
-            })
+            results.items.map((item) => (
+              <button
+                key={item.id}
+                role="menuitem"
+                data-start-nav
+                data-start-result={item.id}
+                onClick={() => openResult(item)}
+                className={cn(entryClass, "flex w-full items-start gap-2 p-[8px]")}
+              >
+                <ResultTile item={item} apps={enabledApps} recent={recentFiles ?? []} />
+                <span className="flex min-w-0 flex-col">
+                  <span className="text-on-surface text-control font-semibold">{item.label}</span>
+                  <span className="text-on-surface-variant text-label break-words">{item.subtitle ?? item.group}</span>
+                </span>
+              </button>
+            ))
           )}
         </div>
       ) : (

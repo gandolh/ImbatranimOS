@@ -6,7 +6,7 @@ status: open
 
 Promoted on 2026-12-24 to [brief 254](../briefs/done/254-two-command-sources-of-one-name-fail-a-test.md), [brief
 255](../briefs/done/255-three-pages-say-what-the-code-does.md) and [brief
-280](../briefs/todo/280-search-results-in-start-have-their-icon.md) (approved, free to build). What is still open is
+280](../briefs/done/280-search-results-in-start-have-their-icon.md) (built 2026-12-26). What is still open is
 marked below.
 
 Left by briefs 228 (Log off asks about unsaved text) and 232 (the Terminal's switch for screen readers). None of it
@@ -24,8 +24,8 @@ blocks them.
 - `apps/core/src/manifest.ts` takes one command source for each group and drops a second without a word. Brief 232
   joined the Terminal's two switches into one source to get around it. A second source should either be joined there or
   refused with a message a developer sees.
-- The switch rows in Start's search ("Screen reader support in the Terminal", and the older notify switch) have an
-  empty icon tile.
+- (Settled 2026-12-26 by brief 280.) The switch rows in Start's search ("Screen reader support in the Terminal", and
+  the older notify switch) have an empty icon tile.
 - `packages/ui/src/hooks/systemHooks.tsx` holds two NUL bytes (the separator in two `join()` calls), so git counts the
   file as binary: `git grep` and `git diff` hide its lines. Writing the separator as an escape in the source
   (`"\0"`) keeps the behaviour and gives the diff back.

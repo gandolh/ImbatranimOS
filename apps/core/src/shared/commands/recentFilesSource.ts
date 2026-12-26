@@ -11,7 +11,8 @@ function encodeId(root: string, appId: string, path: string): string {
   return `recent:${root}:${appId}:${path}`;
 }
 
-function decodeId(id: string): { root: string; appId: string; path: string } {
+/** The recent file a result stands for, and the app that opens it. */
+export function decodeId(id: string): { root: string; appId: string; path: string } {
   const rest = id.slice("recent:".length);
   const firstColon = rest.indexOf(":");
   const root = rest.slice(0, firstColon);

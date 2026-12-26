@@ -42,7 +42,7 @@ export function registerAppSources(appId: string, sources: readonly CommandSourc
         if (enabled()) source.activate(item);
       },
     };
-    registerCommandSource(gated);
+    registerCommandSource(gated, appId);
     added.push(gated);
   }
   appSources.set(appId, added);

@@ -73,6 +73,19 @@ describe("a file or folder on the desktop", () => {
     expect([img.getAttribute("width"), img.getAttribute("height")]).toEqual(["40", "40"]);
   });
 
+  it("is drawn at the size a list asks for, and asked for in the closest one up", () => {
+    choose("fluent");
+    const Icon = entryGlyph("file", "Desktop/ledger.xlsx", 28);
+    act(() => root.render(<Icon size={16} />));
+    expect(new URL(host.querySelector("img")!.src).searchParams.get("size")).toBe("32");
+    act(() => void host.querySelector("img")!.dispatchEvent(new Event("load")));
+    expect(host.querySelector("img")!.getAttribute("width")).toBe("28");
+    // The desktop's own picture of the same file is another one, at its own size.
+    expect(entryGlyph("file", "Desktop/ledger.xlsx")).not.toBe(Icon);
+    draw("file", "Desktop/ledger.xlsx");
+    expect(new URL(host.querySelector("img")!.src).searchParams.get("size")).toBe("48");
+  });
+
   it("is one icon through every redraw, so its picture stays", () => {
     expect(entryGlyph("file", "Desktop/a.pdf")).toBe(entryGlyph("file", "Desktop/b.pdf"));
     expect(entryGlyph("file", "Desktop/a.pdf")).not.toBe(entryGlyph("file", "Desktop/a.zip"));

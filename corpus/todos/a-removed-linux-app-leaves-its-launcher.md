@@ -13,4 +13,4 @@ and a name that says nothing to a person.
 
 To settle first: does the launcher go with the app, or does the search hide what the desktop hides? The first deletes a file
 in the person's home, and a person may have renamed it or changed it.
-[Brief 280](../briefs/todo/280-search-results-in-start-have-their-icon.md) gives the row an icon either way.
+[Brief 280](../briefs/done/280-search-results-in-start-have-their-icon.md) gives the row an icon either way (built 2026-12-26): the plain file's.

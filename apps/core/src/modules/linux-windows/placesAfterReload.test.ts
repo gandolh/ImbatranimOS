@@ -59,7 +59,7 @@ function openTab(): FakeSocket {
 function reload(): FakeSocket {
   useWindowStore.getState().persistLayout();
   connection.stop();
-  useWindowStore.setState({ windows: [], nextZIndex: 1, activeWorkspace: 1 });
+  useWindowStore.setState({ windows: [], nextZIndex: 1, activeWorkspace: 1, snapSplits: {} });
   useLinuxWindowsStore.getState().clear();
   return openTab();
 }
@@ -137,6 +137,37 @@ describe("Linux windows after a reload", () => {
     expect([back.fullScreen ?? false, back.isMaximized, back.position]).toEqual([false, false, { x: 410, y: 120 }]);
   });
 
+  it("come back on their half, with the line where it was", () => {
+    const ws = openTab();
+    ws.say({ type: "session", resumed: false });
+    ws.say(created(2));
+    const store = () => useWindowStore.getState();
+    store().snapWindow(linuxWindows()[0].id, "left");
+    store().setSnapSplit(1, { x: 0.3, left: 0.5, right: 0.5 });
+
+    const again = reload();
+    again.say({ type: "session", resumed: true });
+    again.say(created(2));
+    again.say({ type: "cursor", name: "default" });
+    const [back] = linuxWindows();
+    expect([back.snapState, back.position, back.size]).toEqual(["left", { x: 0, y: 0 }, { width: 480, height: 956 }]);
+    store().setSnapSplit(1, { x: 0.4, left: 0.5, right: 0.5 });
+    expect(linuxWindows()[0].size.width).toBe(640);
+  });
+
+  it("leave no line behind when their app stopped meanwhile", () => {
+    const ws = openTab();
+    ws.say({ type: "session", resumed: false });
+    ws.say(created(2));
+    useWindowStore.getState().snapWindow(linuxWindows()[0].id, "left");
+    useWindowStore.getState().setSnapSplit(1, { x: 0.3, left: 0.5, right: 0.5 });
+
+    const again = reload();
+    again.say({ type: "session", resumed: true });
+    again.say({ type: "cursor", name: "default" });
+    expect(useWindowStore.getState().snapSplits).toEqual({});
+  });
+
   it("keep their places across two reloads in a row", () => {
     const ws = openTab();
     ws.say({ type: "session", resumed: false });
@@ -164,9 +195,9 @@ describe("Linux windows after a reload", () => {
     expect(linuxWindows()[0].position).not.toEqual({ x: 410, y: 120 });
     useWindowStore.getState().persistLayout();
     const saved = JSON.parse(sessionStorage.getItem("imbatranimos:window-layout")!) as {
-      linux?: { toplevel: number };
-    }[];
-    expect(saved.map((p) => p.linux?.toplevel)).toEqual([6]);
+      windows: { linux?: { toplevel: number } }[];
+    };
+    expect(saved.windows.map((p) => p.linux?.toplevel)).toEqual([6]);
   });
 
   it("give a new session no old places, even under the same ids", () => {

@@ -15,9 +15,10 @@ import {
   taskOf,
   type DialogLink,
 } from "./windowDialogs";
+import { HALVES, readSplit, snapRect, type SnapRegion, type SnapSplit } from "./snapSplit";
 import { readWindowPlace, rememberWindowPlace } from "./windowPlaces";
 
-export type SnapRegion = "left" | "right" | "top" | "tl" | "tr" | "bl" | "br";
+export type { SnapRegion } from "./snapSplit";
 
 /**
  * How many virtual desktops there are.
@@ -146,6 +147,10 @@ export function setMinSizeResolver(resolver: MinSizeResolver): void {
   minSizeResolver = resolver;
 }
 
+export function appMinSize(appId: string): { width: number; height: number } {
+  return minSizeResolver(appId);
+}
+
 const CASCADE_STEP = 32;
 
 /**
@@ -205,6 +210,12 @@ export type PersistedWindow = {
   /** What the app kept with the window, handed back to it after the reload. */
   savedState?: string;
 };
+
+/** Where the lines between the snapped windows of each workspace are; a workspace without an entry has halves. */
+type SnapSplits = Partial<Record<WorkspaceId, SnapSplit>>;
+
+/** The tab's layout as it is kept. An older tab kept the windows alone, as an array. */
+type KeptLayout = { windows: PersistedWindow[]; snapSplits?: SnapSplits };
 
 const LAYOUT_STORAGE_KEY = "imbatranimos:window-layout";
 const ACTIVE_WORKSPACE_KEY = "imbatranimos:active-workspace";
@@ -280,6 +291,9 @@ export function takeLinuxPlace(key: LinuxWindowKey): PersistedWindow | null {
 /** Forget the places no window came back for. */
 export function dropLinuxPlaces(): void {
   linuxPlaces = [];
+  const { windows, snapSplits } = useWindowStore.getState();
+  const used = usedSplits(windows, snapSplits);
+  if (used !== snapSplits) useWindowStore.setState({ snapSplits: used });
 }
 
 /** Keep these Linux windows' places for when they come back (the socket dropped). */
@@ -292,11 +306,11 @@ export function keepLinuxPlaces(windows: WindowInstance[]): void {
   }
 }
 
-export function saveLayout(windows: WindowInstance[]): void {
-  const data: PersistedWindow[] = [
-    ...windows.filter((w) => !isLinuxWindow(w.appId) || w.linux).map(persisted),
-    ...linuxPlaces,
-  ];
+export function saveLayout(windows: WindowInstance[], snapSplits: SnapSplits = {}): void {
+  const data: KeptLayout = {
+    windows: [...windows.filter((w) => !isLinuxWindow(w.appId) || w.linux).map(persisted), ...linuxPlaces],
+    ...(Object.keys(snapSplits).length > 0 ? { snapSplits } : {}),
+  };
   try {
     sessionStore()?.setItem(LAYOUT_STORAGE_KEY, JSON.stringify(data));
   } catch {
@@ -304,14 +318,24 @@ export function saveLayout(windows: WindowInstance[]): void {
   }
 }
 
-export function loadLayout(): PersistedWindow[] {
+function readKeptLayout(): KeptLayout {
   try {
-    const raw = sessionStore()?.getItem(LAYOUT_STORAGE_KEY);
-    if (!raw) return [];
-    return JSON.parse(raw) as PersistedWindow[];
+    const kept = JSON.parse(sessionStore()?.getItem(LAYOUT_STORAGE_KEY) ?? "[]") as KeptLayout | PersistedWindow[];
+    return Array.isArray(kept) ? { windows: kept } : { ...kept, windows: kept.windows ?? [] };
   } catch {
-    return [];
+    return { windows: [] };
   }
+}
+
+export function loadLayout(): PersistedWindow[] {
+  return readKeptLayout().windows;
+}
+
+function loadSnapSplits(): SnapSplits {
+  const kept = readKeptLayout().snapSplits ?? {};
+  const splits: SnapSplits = {};
+  for (const id of WORKSPACE_IDS) if (kept[id]) splits[id] = readSplit(kept[id]);
+  return splits;
 }
 
 export function clearLayout(): void {
@@ -324,35 +348,48 @@ export function fullScreenArea(): { position: { x: number; y: number }; size: { 
   return { position: { x: 0, y: 0 }, size: { width: window.innerWidth, height } };
 }
 
-export function computeSnapGeometry(region: SnapRegion): {
+/** The desktop that windows lie on: the tab less the taskbar. */
+export function desktopSize(): { width: number; height: number } {
+  return { width: window.innerWidth, height: window.innerHeight - taskbarHeight() };
+}
+
+export function computeSnapGeometry(
+  region: SnapRegion,
+  split: SnapSplit = HALVES,
+): {
   position: { x: number; y: number };
   size: { width: number; height: number };
 } {
-  const W = window.innerWidth;
-  const H = window.innerHeight - taskbarHeight();
-  const halfW = Math.floor(W / 2);
-  const halfH = Math.floor(H / 2);
-  const top = 0;
+  return snapRect(region, split, desktopSize());
+}
 
-  switch (region) {
-    case "left":
-      return { position: { x: 0, y: top }, size: { width: halfW, height: H } };
-    case "right":
-      return { position: { x: halfW, y: top }, size: { width: W - halfW, height: H } };
-    case "top":
-      return { position: { x: 0, y: top }, size: { width: W, height: H } };
-    case "tl":
-      return { position: { x: 0, y: top }, size: { width: halfW, height: halfH } };
-    case "tr":
-      return { position: { x: halfW, y: top }, size: { width: W - halfW, height: halfH } };
-    case "bl":
-      return { position: { x: 0, y: top + halfH }, size: { width: halfW, height: H - halfH } };
-    case "br":
-      return {
-        position: { x: halfW, y: top + halfH },
-        size: { width: W - halfW, height: H - halfH },
-      };
-  }
+/** The splits of the workspaces that have a snapped window, or the place of one that comes back; the others are halves again. */
+function usedSplits(windows: WindowInstance[], splits: SnapSplits): SnapSplits {
+  const used = new Set(
+    [...windows, ...linuxPlaces].filter((w) => w.snapState).map((w) => clampWorkspace(w.workspaceId)),
+  );
+  if (WORKSPACE_IDS.every((id) => !splits[id] || used.has(id))) return splits;
+  const kept: SnapSplits = {};
+  for (const id of WORKSPACE_IDS) if (splits[id] && used.has(id)) kept[id] = splits[id];
+  return kept;
+}
+
+/** A snapped window between its workspace's lines; any other as it is. */
+function onItsHalf(w: WindowInstance, splits: SnapSplits): WindowInstance {
+  if (!w.snapState) return w;
+  const { position, size } = computeSnapGeometry(w.snapState, splits[w.workspaceId]);
+  const same =
+    w.position.x === position.x &&
+    w.position.y === position.y &&
+    w.size.width === size.width &&
+    w.size.height === size.height;
+  return same ? w : { ...w, position, size };
+}
+
+/** What a change that moved, let go or took away snapped windows, or moved a line, leaves. */
+function laidOut(windows: WindowInstance[], splits: SnapSplits): Pick<WindowStore, "windows" | "snapSplits"> {
+  const snapSplits = usedSplits(windows, splits);
+  return { windows: windows.map((w) => onItsHalf(w, snapSplits)), snapSplits };
 }
 
 export type SnapKeyDirection = "left" | "right" | "up" | "down";
@@ -470,6 +507,7 @@ type WindowStore = {
   windows: WindowInstance[];
   /** The workspace currently on screen. */
   activeWorkspace: WorkspaceId;
+  snapSplits: SnapSplits;
   preMaximizeStates: Record<string, PreMaximizeState>;
   preSnapStates: Record<string, PreMaximizeState>;
   closeGuards: Record<string, () => boolean | Promise<boolean>>;
@@ -534,6 +572,10 @@ type WindowStore = {
   setFullScreen: (id: string, fullScreen: boolean) => void;
   snapWindow: (id: string, region: SnapRegion) => void;
   unsnap: (id: string) => void;
+  /** Take a snapped window off its region where it is and as large as it is. */
+  releaseSnap: (id: string) => void;
+  /** Move the lines between the workspace's snapped windows, and those windows with them. */
+  setSnapSplit: (workspaceId: WorkspaceId, split: SnapSplit) => void;
   /**
    * Re-fit every window to the CURRENT viewport: maximized windows
    * take the new usable desktop, snapped windows retile, floaters shrink only
@@ -554,7 +596,7 @@ type WindowStore = {
   restoreLayout: () => void;
   /**
    * Mark a just-opened window as showing the Linux window `key`, and put it
-   * where `place` says (a kept place: position, size, maximized, full screen, workspace).
+   * where `place` says (a kept place: position, size, half, maximized, full screen, workspace).
    */
   adoptLinuxWindow: (id: string, key: LinuxWindowKey, place?: PersistedWindow | null) => void;
 };
@@ -766,6 +808,7 @@ async function askBeforeClosing(id: string): Promise<boolean> {
 export const useWindowStore = create<WindowStore>((set, get) => ({
   windows: [],
   activeWorkspace: 1,
+  snapSplits: {},
   preMaximizeStates: {},
   preSnapStates: {},
   closeGuards: {},
@@ -844,11 +887,12 @@ export const useWindowStore = create<WindowStore>((set, get) => ({
         const { [id]: _removedPre, ...remainingPreMax } = state.preMaximizeStates;
         const { [id]: _removedSnap, ...remainingPreSnap } = state.preSnapStates;
         const { [id]: _removedGuard, ...remainingGuards } = state.closeGuards;
+        const left = linkFamilies(
+          state.windows.filter((w) => w.id !== id),
+          [],
+        ) as WindowInstance[];
         return {
-          windows: linkFamilies(
-            state.windows.filter((w) => w.id !== id),
-            [],
-          ) as WindowInstance[],
+          ...laidOut(left, state.snapSplits),
           preMaximizeStates: remainingPreMax,
           preSnapStates: remainingPreSnap,
           closeGuards: remainingGuards,
@@ -995,23 +1039,12 @@ export const useWindowStore = create<WindowStore>((set, get) => ({
         [id]: { position: win.position, size: win.size },
       };
 
-      return {
-        windows: state.windows.map((w) =>
-          w.id === id
-            ? {
-                ...w,
-                isMaximized: true,
-                snapState: undefined,
-                position: { x: 0, y: 0 },
-                size: {
-                  width: window.innerWidth,
-                  height: window.innerHeight - taskbarHeight(),
-                },
-              }
-            : w,
-        ),
-        preMaximizeStates,
-      };
+      const windows = state.windows.map((w) =>
+        w.id === id
+          ? { ...w, isMaximized: true, snapState: undefined, position: { x: 0, y: 0 }, size: desktopSize() }
+          : w,
+      );
+      return { ...laidOut(windows, state.snapSplits), preMaximizeStates };
     });
   },
 
@@ -1094,10 +1127,10 @@ export const useWindowStore = create<WindowStore>((set, get) => ({
   moveWindowToWorkspace: (id, workspaceId) => {
     const next = clampWorkspace(workspaceId);
     saveActiveWorkspace(next);
-    set((state) => ({
-      ...raised(state, id, { workspaceId: next, isVisible: true }),
-      activeWorkspace: next,
-    }));
+    set((state) => {
+      const { windows, nextZIndex } = raised(state, id, { workspaceId: next, isVisible: true });
+      return { ...laidOut(windows, state.snapSplits), nextZIndex, activeWorkspace: next };
+    });
   },
 
   setFullScreen: (id, fullScreen) => {
@@ -1119,7 +1152,7 @@ export const useWindowStore = create<WindowStore>((set, get) => ({
             [id]: { position: floating.position, size: floating.size },
           };
 
-      const { position, size } = computeSnapGeometry(region);
+      const { position, size } = computeSnapGeometry(region, state.snapSplits[win.workspaceId]);
 
       return {
         windows: state.windows.map((w) =>
@@ -1144,9 +1177,10 @@ export const useWindowStore = create<WindowStore>((set, get) => ({
       const saved = state.preSnapStates[id];
       const win = state.windows.find((w) => w.id === id);
       if (!win || !saved) {
-        return {
-          windows: state.windows.map((w) => (w.id === id ? { ...w, snapState: undefined } : w)),
-        };
+        return laidOut(
+          state.windows.map((w) => (w.id === id ? { ...w, snapState: undefined } : w)),
+          state.snapSplits,
+        );
       }
 
       const { [id]: _removed, ...remainingPreSnap } = state.preSnapStates;
@@ -1157,20 +1191,21 @@ export const useWindowStore = create<WindowStore>((set, get) => ({
       });
       const position = clampPosition(saved.position, size);
 
-      return {
-        windows: state.windows.map((w) =>
-          w.id === id
-            ? {
-                ...w,
-                snapState: undefined,
-                position,
-                size,
-              }
-            : w,
-        ),
-        preSnapStates: remainingPreSnap,
-      };
+      const windows = state.windows.map((w) => (w.id === id ? { ...w, snapState: undefined, position, size } : w));
+      return { ...laidOut(windows, state.snapSplits), preSnapStates: remainingPreSnap };
     });
+  },
+
+  releaseSnap: (id) => {
+    set((state) => {
+      const { [id]: _removed, ...preSnapStates } = state.preSnapStates;
+      const windows = state.windows.map((w) => (w.id === id ? { ...w, snapState: undefined } : w));
+      return { ...laidOut(windows, state.snapSplits), preSnapStates };
+    });
+  },
+
+  setSnapSplit: (workspaceId, split) => {
+    set((state) => laidOut(state.windows, { ...state.snapSplits, [workspaceId]: split }));
   },
 
   reflowToViewport: () => {
@@ -1187,17 +1222,9 @@ export const useWindowStore = create<WindowStore>((set, get) => ({
           return { ...w, position: { x: 0, y: 0 }, size };
         }
         if (w.snapState) {
-          const geo = computeSnapGeometry(w.snapState);
-          if (
-            w.size.width === geo.size.width &&
-            w.size.height === geo.size.height &&
-            w.position.x === geo.position.x &&
-            w.position.y === geo.position.y
-          ) {
-            return w;
-          }
-          changed = true;
-          return { ...w, position: geo.position, size: geo.size };
+          const next = onItsHalf(w, state.snapSplits);
+          changed ||= next !== w;
+          return next;
         }
         const minSize = minSizeResolver(w.appId);
         const size = clampToDesktop(w.size, minSize, {
@@ -1254,8 +1281,8 @@ export const useWindowStore = create<WindowStore>((set, get) => ({
   },
 
   persistLayout: () => {
-    const { windows } = get();
-    saveLayout(windows);
+    const { windows, snapSplits } = get();
+    saveLayout(windows, snapSplits);
   },
 
   adoptLinuxWindow: (id, key, place) => {
@@ -1264,15 +1291,19 @@ export const useWindowStore = create<WindowStore>((set, get) => ({
         w.id !== id
           ? w
           : place
-            ? {
-                ...w,
-                linux: key,
-                position: place.position,
-                size: place.size,
-                isMaximized: place.isMaximized,
-                fullScreen: place.fullScreen === true,
-                workspaceId: clampWorkspace(place.workspaceId),
-              }
+            ? onItsHalf(
+                {
+                  ...w,
+                  linux: key,
+                  position: place.position,
+                  size: place.size,
+                  isMaximized: place.isMaximized,
+                  snapState: place.snapState,
+                  fullScreen: place.fullScreen === true,
+                  workspaceId: clampWorkspace(place.workspaceId),
+                },
+                state.snapSplits,
+              )
             : { ...w, linux: key },
       ),
     }));
@@ -1282,7 +1313,11 @@ export const useWindowStore = create<WindowStore>((set, get) => ({
     const layout = loadLayout();
     linuxPlaces = layout.filter((p) => isLinuxWindow(p.appId) && p.linux);
     const persisted = layout.filter((p) => !isLinuxWindow(p.appId));
-    if (persisted.length === 0) return;
+    const snapSplits = loadSnapSplits();
+    if (persisted.length === 0) {
+      set({ snapSplits: usedSplits([], snapSplits) });
+      return;
+    }
 
     const maxZ = persisted.reduce((acc, w) => Math.max(acc, w.zIndex), 0);
 
@@ -1305,6 +1340,7 @@ export const useWindowStore = create<WindowStore>((set, get) => ({
     set({
       windows,
       nextZIndex: maxZ + 1,
+      snapSplits: usedSplits(windows, snapSplits),
       preMaximizeStates: {},
       preSnapStates: {},
       activeWorkspace: loadActiveWorkspace(),

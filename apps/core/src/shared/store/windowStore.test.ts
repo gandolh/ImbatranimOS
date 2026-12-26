@@ -595,6 +595,119 @@ describe("reflowToViewport", () => {
   });
 });
 
+describe("snapped windows share their edge", () => {
+  const { innerWidth, innerHeight } = window;
+  const store = () => useWindowStore.getState();
+  const open = (region?: "left" | "right" | "tl" | "br") => {
+    const id = store().openWindow("files", region ?? "floating", DEFAULT, MIN);
+    if (region) store().snapWindow(id, region);
+    return id;
+  };
+  /** Left, top, width and height of the window. */
+  const box = (id: string) => {
+    const { position, size } = store().windows.find((w) => w.id === id)!;
+    return [position.x, position.y, size.width, size.height];
+  };
+  const at70 = { x: 0.7, left: 0.5, right: 0.5 };
+
+  beforeEach(() => {
+    window.innerWidth = 1600;
+    window.innerHeight = 1000;
+    sessionStorage.clear();
+    useWindowStore.setState({ snapSplits: {} });
+  });
+  afterEach(() => {
+    window.innerWidth = innerWidth;
+    window.innerHeight = innerHeight;
+  });
+
+  it("moves every window on the line together, and no other window or workspace", () => {
+    const [files, quarter, notes, floating] = [open("left"), open("tl"), open("right"), open()];
+    const elsewhere = open("right");
+    store().moveWindowToWorkspace(elsewhere, 2);
+    const before = box(floating);
+    store().setSnapSplit(1, at70);
+    expect([files, quarter, notes].map(box)).toEqual([
+      [0, 0, 1120, 956],
+      [0, 0, 1120, 478],
+      [1120, 0, 480, 956],
+    ]);
+    expect(box(floating)).toEqual(before);
+    expect(box(elsewhere)).toEqual([800, 0, 800, 956]);
+  });
+
+  it("gives a window snapped later the side as it is, on that workspace", () => {
+    open("left");
+    store().setSnapSplit(1, at70);
+    const later = open("right");
+    expect(box(later)).toEqual([1120, 0, 480, 956]);
+    store().moveWindowToWorkspace(later, 2);
+    expect(box(later)).toEqual([800, 0, 800, 956]);
+    store().moveWindowToWorkspace(later, 1);
+    expect(box(later)).toEqual([1120, 0, 480, 956]);
+  });
+
+  it("keeps its share in a smaller browser window", () => {
+    const [files, notes] = [open("left"), open("right")];
+    store().setSnapSplit(1, at70);
+    window.innerWidth = 1000;
+    window.innerHeight = 744;
+    store().reflowToViewport();
+    expect([box(files), box(notes)]).toEqual([
+      [0, 0, 700, 700],
+      [700, 0, 300, 700],
+    ]);
+  });
+
+  it.each([
+    ["closes", (id: string) => store().closeWindow(id)],
+    ["is let go", (id: string) => store().unsnap(id)],
+    ["is taken off its half", (id: string) => store().releaseSnap(id)],
+    ["is maximised", (id: string) => store().maximizeWindow(id)],
+    ["goes to another workspace", (id: string) => store().moveWindowToWorkspace(id, 3)],
+  ])("goes back to half when the last snapped window %s, not before", (_how, leave) => {
+    const [files, notes] = [open("left"), open("right")];
+    store().setSnapSplit(1, at70);
+    store().closeWindow(files);
+    expect(box(notes)).toEqual([1120, 0, 480, 956]);
+    leave(notes);
+    store().setActiveWorkspace(1);
+    expect(box(open("left"))).toEqual([0, 0, 800, 956]);
+  });
+
+  it("stays through a reload, and is half in a layout kept without one", () => {
+    open("left");
+    open("right");
+    store().setSnapSplit(1, at70);
+    store().persistLayout();
+    const reload = () => {
+      useWindowStore.setState({ windows: [], snapSplits: {} });
+      store().restoreLayout();
+      store().reflowToViewport();
+      return store().windows.map((w) => box(w.id));
+    };
+    expect(reload()).toEqual([
+      [0, 0, 1120, 956],
+      [1120, 0, 480, 956],
+    ]);
+
+    const { windows } = JSON.parse(sessionStorage.getItem("imbatranimos:window-layout")!) as { windows: unknown[] };
+    sessionStorage.setItem("imbatranimos:window-layout", JSON.stringify(windows));
+    expect(reload()).toEqual([
+      [0, 0, 800, 956],
+      [800, 0, 800, 956],
+    ]);
+  });
+
+  it("lets a window off its half where it is", () => {
+    const id = open("right");
+    store().releaseSnap(id);
+    expect(store().windows[0].snapState).toBeUndefined();
+    expect(box(id)).toEqual([800, 0, 800, 956]);
+    expect(store().preSnapStates).toEqual({});
+  });
+});
+
 describe("nextSnapState", () => {
   it("floating: left/right snap halves, up maximizes, down minimizes", () => {
     const w = { isMaximized: false };

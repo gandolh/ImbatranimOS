@@ -16,6 +16,7 @@ import {
 import { pressTarget } from "../../store/windowDialogs";
 import { useKeyboardUp } from "../../lib/keyboardUp";
 import { SnapOverlay } from "./SnapOverlay";
+import { centreSharedEdge, dragSharedEdge, type SharedEdgeDrag } from "./sharedEdge";
 import { focusIntoWindowSoon, forgetWindowFocus, rememberWindowFocus } from "./focusIntoWindow";
 import { useLinuxWindowsStore } from "../../../modules/linux-windows/linuxWindowsStore";
 
@@ -66,6 +67,8 @@ function ResizeHandle({ direction, instanceId, minSize }: ResizeHandleProps) {
       if (e.button !== 0) return;
       const pointerId = e.pointerId;
       const pointer = { x: e.clientX, y: e.clientY };
+      const handle = e.currentTarget;
+      let shared: SharedEdgeDrag | null = null;
       let start: { width: number; height: number; posX: number; posY: number } | null = null;
 
       const move = (ev: PointerEvent) => {
@@ -76,7 +79,15 @@ function ResizeHandle({ direction, instanceId, minSize }: ResizeHandleProps) {
           if (Math.hypot(mx, my) < DRAG_THRESHOLD) return;
           const win = useWindowStore.getState().windows.find((w) => w.id === instanceId);
           if (!win) return;
+          shared = dragSharedEdge(instanceId, direction, pointer);
+          // The pointer runs over the window beside it, whose content could keep the moves.
+          if (shared) handle.setPointerCapture(pointerId);
+          else if (win.snapState) useWindowStore.getState().releaseSnap(instanceId);
           start = { width: win.size.width, height: win.size.height, posX: win.position.x, posY: win.position.y };
+        }
+        if (shared) {
+          shared.move({ x: ev.clientX, y: ev.clientY });
+          return;
         }
 
         const maxW = window.innerWidth - start.posX;
@@ -114,6 +125,7 @@ function ResizeHandle({ direction, instanceId, minSize }: ResizeHandleProps) {
         if (ev.pointerId === pointerId) stop();
       };
       const stop = () => {
+        shared?.end();
         window.removeEventListener("pointermove", move);
         window.removeEventListener("pointerup", end);
         window.removeEventListener("pointercancel", end);
@@ -154,6 +166,7 @@ function ResizeHandle({ direction, instanceId, minSize }: ResizeHandleProps) {
   return (
     <div
       onPointerDown={onPointerDown}
+      onDoubleClick={() => centreSharedEdge(instanceId, direction)}
       className={cn("absolute z-10 touch-none", cursorMap[direction], positionClasses[direction], corner)}
     />
   );

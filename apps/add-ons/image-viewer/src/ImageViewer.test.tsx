@@ -80,7 +80,15 @@ const EXIF: Record<string, string> = {
 };
 
 type Reads = { path: string; range: string }[];
-type Opts = { entries?: FsEntry[]; hold?: boolean; open?: string; exif?: Record<string, string>; listFails?: number };
+type Opts = {
+  entries?: FsEntry[];
+  hold?: boolean;
+  open?: string;
+  exif?: Record<string, string>;
+  listFails?: number;
+  opens?: boolean;
+  state?: string;
+};
 
 function setup(opts: Opts = {}) {
   const entries = opts.entries ?? FOLDER;
@@ -103,6 +111,7 @@ function setup(opts: Opts = {}) {
     const date = (opts.exif ?? EXIF)[path];
     return { data: date ? jpegWithDate(date) : new ArrayBuffer(0), status: 206, headers: {} };
   });
+  let state: string | null = opts.state ?? null;
   const noop = () => {};
   const unsubscribe = () => noop;
   const openPath = opts.open ?? "pics/a.jpg";
@@ -132,12 +141,14 @@ function setup(opts: Opts = {}) {
       isFocused: () => true,
       isVisible: () => true,
       onCloseRequest: unsubscribe,
+      savedState: () => state,
+      saveState: (value: string | null) => void (state = value),
     },
     intents: {
       openApp: () => "",
       consume: () => undefined as never,
       onIntent: (cb: (p: unknown) => void) => {
-        cb({ openPath, root: "home" });
+        if (opts.opens !== false) cb({ openPath, root: "home" });
         return noop;
       },
       associations: {
@@ -418,5 +429,38 @@ describe("stepping order", () => {
     await settle(1);
     await next();
     expect(currentImg()).toBe("b.png");
+  });
+});
+
+describe("an Image Viewer window after a reload", () => {
+  async function again(opts: Opts) {
+    act(() => root.unmount());
+    root = createRoot(container);
+    resetOpenedFilesForTest();
+    return render({ ...opts, opens: false });
+  }
+
+  it("shows the picture it showed, one further than the one it was opened with", async () => {
+    const { system } = await render({ open: "pics/a.jpg" });
+    key(container.firstElementChild!, "ArrowRight");
+    await settle(2);
+    expect(currentImg()).toBe("b.png");
+    await again({ state: system.window.savedState!()! });
+    expect(currentImg()).toBe("b.png");
+  });
+
+  it("shows it too when its folder can't be listed any more", async () => {
+    await again({ state: '{"root":"home","path":"pics/b.png"}', listFails: 9 });
+    expect(currentImg()).toBe("b.png");
+  });
+
+  it.each([
+    '{"root":"home","path":"../b.png"}',
+    '{"root":"home","path":"notes.txt"}',
+    '{"root":"x","path":"b.png"}',
+    "{",
+  ])("opens empty from %s", async (state) => {
+    await again({ state });
+    expect(container.textContent).toContain("Nothing open");
   });
 });

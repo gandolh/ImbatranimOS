@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { PlayCircle } from "lucide-react";
-import { Button, useFileDialog, useOpenIntent, useSystem } from "@imbatranim/ui";
+import { Button, keepWindowState, readWindowState, useFileDialog, useOpenIntent, useSystem } from "@imbatranim/ui";
 import { listFolder, MEDIA_EXTENSIONS, mediaKind } from "./api/listDir";
 import { TrackStage } from "./components/TrackStage";
 import { Playlist } from "./components/Playlist";
 import { advance, canAdvance, nextRepeatMode, shuffledOrder } from "./lib/queueOrder";
 import { findSubtitle } from "./lib/subtitles";
+import { playStateFrom } from "./lib/playState";
 import { resumeKey } from "./lib/resume";
 import { useMediaPrefs } from "./store/mediaPrefsStore";
 import { useTrackDurations } from "./hooks/useTrackDurations";
@@ -14,7 +15,10 @@ import { useTrackDurations } from "./hooks/useTrackDurations";
 export function MediaPlayer({ windowId: _windowId }: { windowId: string }) {
   const system = useSystem();
 
-  const source = useOpenIntent();
+  const opened = useOpenIntent();
+  /** The track the window had before a reload. */
+  const [kept] = useState(() => playStateFrom(readWindowState(system.window)));
+  const source = opened ?? kept;
 
   const { openFile } = useFileDialog();
   const pickFile = () => void openFile({ extensions: MEDIA_EXTENSIONS });
@@ -24,8 +28,9 @@ export function MediaPlayer({ windowId: _windowId }: { windowId: string }) {
 
   const folderQuery = useQuery({
     queryKey: ["media-player", "folder", source?.root, source?.path],
-    queryFn: () => {
+    queryFn: async () => {
       if (!source) throw new Error("there is no folder to list");
+      if (source === kept) await system.fs.reopenRecent(source.root, source.path);
       return listFolder(system.http, source.root, source.path);
     },
     enabled: !!source,
@@ -35,6 +40,16 @@ export function MediaPlayer({ windowId: _windowId }: { windowId: string }) {
 
   const activePath = selectedPath ?? source?.path ?? null;
   const autoPlay = selectedPath !== null;
+  /** The second a track comes back at after a reload, paused; null for one opened now. */
+  const startAt = kept !== null && source === kept && selectedPath === null ? kept.second : null;
+
+  const keepSecond = useCallback(
+    (second: number) => {
+      if (source && activePath) keepWindowState(system.window, { root: source.root, path: activePath, second });
+    },
+    [system, source, activePath],
+  );
+  useEffect(() => keepSecond(startAt ?? 0), [keepSecond, startAt]);
 
   const [shuffleSeed, setShuffleSeed] = useState(() => Math.floor(Math.random() * 2 ** 31));
   const paths = useMemo(() => tracks.map((t) => t.path), [tracks]);
@@ -143,6 +158,8 @@ export function MediaPlayer({ windowId: _windowId }: { windowId: string }) {
             onToggleShuffle={toggleShuffle}
             subtitlePath={subtitlePath}
             resumeAt={resumeAt}
+            startAt={startAt}
+            onSecond={keepSecond}
             onProgress={handleProgress}
             onStartOver={handleStartOver}
           />

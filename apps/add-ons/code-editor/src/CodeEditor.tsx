@@ -11,13 +11,19 @@ import {
   encodeFileText,
   savedAsUtf8Notice,
   toOldLetters,
+  type Draft,
+  type DraftOf,
   type FileEncoding,
   Tab as TabButton,
   Tabs,
   TabsList,
   cn,
   fileName,
+  keepWindowState,
+  newDraftId,
+  readWindowState,
   useConfirm,
+  useDraftKeeper,
   useFileConflict,
   useFileDialog,
   useOpenIntent,
@@ -34,6 +40,7 @@ import { SearchPanel } from "./components/SearchPanel";
 import { NotUtf8Line } from "./components/NotUtf8Line";
 import { FONT_SIZES, useEditorPrefs } from "./lib/editorPrefs";
 import { isTouchPhone, NOTEPAD_MAX_BYTES } from "./lib/touchPhone";
+import { editorStateFrom, editorStates, type KeptTab } from "./lib/editorState";
 import { claimTabSession, forgetTabSession, saveTabSession } from "./lib/tabSession";
 
 type StandaloneEditor = Parameters<OnMount>[0];
@@ -50,7 +57,14 @@ type Tab = {
   language: string;
   /** True when the file's bytes can't be read as text, and saving them would damage the file. */
   readOnly: boolean;
+  /** The id of the draft of a tab that has no file yet. */
+  draftId?: string;
 };
+
+/** The most new texts one window takes over from windows that are gone. */
+const MAX_LEFT = 20;
+
+const evenBreaks = (text: string) => text.replaceAll("\r\n", "\n");
 
 function tabId(root: string, path: string): string {
   const clean = path.replace(/^\/+/, "");
@@ -100,6 +114,14 @@ export function CodeEditor({ windowId }: { windowId: string }) {
   const pendingRevealRef = useRef<Map<string, number>>(new Map());
   const lastActiveRef = useRef<string | null>(null);
   const untitledSeqRef = useRef(0);
+  const keeper = useDraftKeeper();
+  /** What each tab's unsaved text is a draft of, and the tab's name. */
+  const draftOfRef = useRef<Map<string, { of: DraftOf; name: string }>>(new Map());
+  /** The draft a tab opens with, until its model has it. */
+  const pendingDraftRef = useRef<Map<string, string>>(new Map());
+  /** The text of each tab's draft on the server, as far as this window knows; null while one is on its way. */
+  const draftedRef = useRef<Map<string, string | null>>(new Map());
+  const [line, setLine] = useState(1);
 
   const activeTab = tabs.find((t) => t.id === activeId) ?? null;
   const activeName = activeTab?.name ?? "";
@@ -138,14 +160,85 @@ export function CodeEditor({ windowId }: { windowId: string }) {
     });
   }, []);
 
+  /** After a change or a save: the tab's draft is written soon, or dropped when nothing in it is unsaved. */
+  const syncDraft = useCallback(
+    (id: string) => {
+      const model = modelsRef.current.get(id);
+      const draft = draftOfRef.current.get(id);
+      if (!model || !draft) return;
+      const { of, name } = draft;
+      const drafted = draftedRef.current;
+      if (model.getAlternativeVersionId() === savedVersionRef.current.get(id)) {
+        if (drafted.delete(id)) keeper.drop(of);
+        return;
+      }
+      const text = () => model.getValue(undefined, true);
+      const known = drafted.get(id);
+      if (typeof known === "string" && known === text()) return;
+      drafted.set(id, null);
+      keeper.changed(of, () => {
+        const now = text();
+        drafted.set(id, now);
+        return { text: now, version: diskVersionRef.current.get(id) ?? null, name };
+      });
+    },
+    [keeper],
+  );
+
+  /** The text of a tab is saved or given up. */
+  const dropDraft = useCallback(
+    (id: string) => {
+      const draft = draftOfRef.current.get(id);
+      draftedRef.current.delete(id);
+      draftOfRef.current.delete(id);
+      if (draft) keeper.drop(draft.of);
+    },
+    [keeper],
+  );
+
   const handleMount = useCallback<OnMount>((editor, monaco) => {
     editorRef.current = editor;
+    const followCursor = () => setLine(editor.getPosition()?.lineNumber ?? 1);
+    editor.onDidChangeCursorPosition(followCursor);
+    editor.onDidChangeModel(followCursor);
     monacoRef.current = monaco;
     const initial = editor.getModel();
     editor.setModel(null);
     initial?.dispose();
     setReady(true);
   }, []);
+
+  const modelFor = useCallback(
+    (monaco: MonacoInstance, tab: Tab): TextModel => {
+      const { id } = tab;
+      const open = modelsRef.current.get(id);
+      if (open) return open;
+      const model = monaco.editor.createModel(
+        pendingContentRef.current.get(id) ?? "",
+        tab.language,
+        monaco.Uri.parse(id),
+      );
+      pendingContentRef.current.delete(id);
+      modelsRef.current.set(id, model);
+      savedVersionRef.current.set(id, model.getAlternativeVersionId());
+      listenersRef.current.set(
+        id,
+        model.onDidChangeContent(() => {
+          recomputeDirty(id);
+          syncDraft(id);
+        }),
+      );
+      const draft = pendingDraftRef.current.get(id);
+      pendingDraftRef.current.delete(id);
+      if (draft !== undefined) {
+        // An edit, so that Undo goes back to the file.
+        const text = draft.startsWith(BOM) ? draft.slice(1) : draft;
+        model.pushEditOperations([], [{ range: model.getFullModelRange(), text }], () => null);
+      }
+      return model;
+    },
+    [recomputeDirty, syncDraft],
+  );
 
   useEffect(() => {
     const editor = editorRef.current;
@@ -154,19 +247,7 @@ export function CodeEditor({ windowId }: { windowId: string }) {
     const tab = tabs.find((t) => t.id === activeId);
     if (!tab) return;
 
-    let model = modelsRef.current.get(activeId);
-    if (!model) {
-      const content = pendingContentRef.current.get(activeId) ?? "";
-      pendingContentRef.current.delete(activeId);
-      model = monaco.editor.createModel(content, tab.language, monaco.Uri.parse(activeId));
-      modelsRef.current.set(activeId, model);
-      savedVersionRef.current.set(activeId, model.getAlternativeVersionId());
-      const created = model;
-      listenersRef.current.set(
-        activeId,
-        created.onDidChangeContent(() => recomputeDirty(tab.id)),
-      );
-    }
+    const model = modelFor(monaco, tab);
 
     const prev = lastActiveRef.current;
     if (prev && prev !== activeId) {
@@ -187,7 +268,14 @@ export function CodeEditor({ windowId }: { windowId: string }) {
     }
     lastActiveRef.current = activeId;
     editor.focus();
-  }, [activeId, ready, tabs, recomputeDirty]);
+  }, [activeId, ready, tabs, modelFor]);
+
+  // A tab that opened with a draft is unsaved from the start, in front or not, so its model can't wait.
+  useEffect(() => {
+    const monaco = monacoRef.current;
+    if (!monaco || !ready) return;
+    for (const tab of tabs) if (pendingDraftRef.current.has(tab.id)) modelFor(monaco, tab);
+  }, [ready, tabs, modelFor]);
 
   const openTargets = useCallback(
     async (
@@ -230,12 +318,18 @@ export function CodeEditor({ windowId }: { windowId: string }) {
         return;
       }
       setLoading(true);
-      setError(null);
+      if (!quiet) setError(null);
       const toNotepad = !quiet && isTouchPhone();
       let handedOver = false;
       for (const t of toLoad) {
         try {
-          const { bytes, version } = await system.fs.readWithVersion(t.root, t.path);
+          const of = { root: t.root, path: t.path };
+          const { bytes, version } = await system.fs.readWithVersion(t.root, t.path).catch(async (err: unknown) => {
+            // The file is gone or can't be read now, and its draft is all there is of the text.
+            const draft = await keeper.load(of);
+            if (!draft) throw err;
+            return { bytes: new ArrayBuffer(0), version: draft.version };
+          });
           if (toNotepad && bytes.byteLength <= NOTEPAD_MAX_BYTES) {
             openedIdsRef.current.delete(t.id);
             pendingRevealRef.current.delete(t.id);
@@ -249,9 +343,18 @@ export function CodeEditor({ windowId }: { windowId: string }) {
             continue;
           }
           const { text, encoding } = decodeFileText(bytes);
+          draftOfRef.current.set(t.id, { of, name: fileName(t.path, "untitled") });
+          const draft = encoding === null ? null : await keeper.load(of);
+          const changed = draft !== null && evenBreaks(draft.text) !== evenBreaks(text);
+          if (draft && !changed) keeper.drop(of);
+          if (changed) {
+            pendingDraftRef.current.set(t.id, draft.text);
+            draftedRef.current.set(t.id, draft.text);
+          }
           encodingRef.current.set(t.id, encoding ?? "utf-8");
           pendingContentRef.current.set(t.id, text);
-          diskVersionRef.current.set(t.id, version);
+          // Saving goes from the version the text was written on, so a file changed since is asked about.
+          diskVersionRef.current.set(t.id, (changed ? draft.version : null) ?? version);
           const tab: Tab = {
             id: t.id,
             root: t.root,
@@ -268,14 +371,31 @@ export function CodeEditor({ windowId }: { windowId: string }) {
           pendingRevealRef.current.delete(t.id);
           // eslint-disable-next-line no-console -- no client logger yet (2026-11-11)
           console.error("[code-editor] failed to open", t.path, err);
-          if (!quiet) setError("Could not open this file.");
+          setError("Could not open this file.");
         }
       }
       setLoading(false);
       if (handedOver && openedIdsRef.current.size === 0) system.window.requestClose();
     },
-    [system],
+    [system, keeper],
   );
+
+  /** A tab with no file: a new one, or one that comes back with the draft it had. */
+  const addNew = useCallback((draftId: string, name: string, draft: Draft | null = null): string => {
+    const id = `untitled:///${++untitledSeqRef.current}/${encodeURIComponent(name)}`;
+    openedIdsRef.current.add(id);
+    draftOfRef.current.set(id, { of: { id: draftId }, name });
+    if (draft) {
+      pendingDraftRef.current.set(id, draft.text);
+      draftedRef.current.set(id, draft.text);
+    }
+    setTabs((prev) => [
+      ...prev,
+      { id, root: null, path: null, name, language: languageForPath(name), readOnly: false, draftId },
+    ]);
+    setActiveId(id);
+    return id;
+  }, []);
 
   const openPath = useCallback(
     (root: string, path: string, opts: { revealLine?: number } = {}) => {
@@ -284,14 +404,66 @@ export function CodeEditor({ windowId }: { windowId: string }) {
     [openTargets],
   );
 
+  const [started, setStarted] = useState(false);
+  const [nothingKept, setNothingKept] = useState(false);
+
+  /** The tabs from before a reload, in their order, with the one that was in front there again. */
+  const bringBack = useCallback(async () => {
+    const claimed = claimTabSession(windowId);
+    const kept = editorStateFrom(readWindowState(system.window));
+    const all: KeptTab[] = kept ? [...kept.tabs] : [...claimed];
+    if (kept?.more) {
+      const known = new Set(kept.tabs.map((tab) => ("path" in tab ? tabId(tab.root, tab.path) : tab.id)));
+      all.push(...claimed.filter((tab) => !known.has(tabId(tab.root, tab.path))));
+    }
+    await Promise.all(all.flatMap((tab) => ("path" in tab ? [system.fs.reopenRecent(tab.root, tab.path)] : [])));
+    let front: string | null = null;
+    for (const tab of all) {
+      let id: string;
+      if ("path" in tab) {
+        await openTargets([tab], { quiet: true });
+        id = tabId(tab.root, tab.path);
+      } else id = addNew(tab.id, tab.name, await keeper.load({ id: tab.id }));
+      if (kept && tab === kept.tabs[kept.front] && openedIdsRef.current.has(id)) {
+        pendingRevealRef.current.set(id, kept.line);
+        front = id;
+      }
+    }
+    if (front !== null) setActiveId(front);
+    setNothingKept(kept === null && all.length === 0);
+    setStarted(true);
+  }, [addNew, keeper, openTargets, system, windowId]);
+
+  const startRef = useRef<Promise<void> | null>(null);
   useEffect(() => {
-    const restored = claimTabSession(windowId);
-    if (restored.length === 0 && !source) return;
-    const reopened = Promise.all(restored.map((t) => system.fs.reopenRecent(t.root, t.path)));
-    void reopened
-      .then(() => openTargets(restored, { quiet: true }))
-      .then(() => (source ? openTargets([{ root: source.root, path: source.path }]) : undefined));
-  }, [source, openTargets, system, windowId]);
+    startRef.current ??= bringBack();
+    if (source) void startRef.current.then(() => openTargets([{ root: source.root, path: source.path }]));
+  }, [source, openTargets, bringBack]);
+
+  // A window that opens with nothing asks for the new texts of windows that are gone.
+  const askedRef = useRef(false);
+  useEffect(() => {
+    if (!started || !nothingKept || source || askedRef.current || !system.drafts) return;
+    askedRef.current = true;
+    void (async () => {
+      for (let n = 0; n < MAX_LEFT; n++) {
+        const draftId = newDraftId();
+        const draft = await keeper.load({ id: draftId }, { left: true });
+        if (!draft) return;
+        addNew(draftId, draft.name ?? "untitled.txt", draft);
+      }
+    })();
+  }, [started, nothingKept, source, addNew, keeper, system]);
+
+  useEffect(() => {
+    if (!started) return;
+    const kept = tabs.flatMap((t): KeptTab[] => {
+      if (t.root !== null && t.path !== null) return [{ root: t.root, path: t.path }];
+      return t.draftId === undefined ? [] : [{ id: t.draftId, name: t.name }];
+    });
+    const front = tabs.findIndex((t) => t.id === activeId);
+    keepWindowState(system.window, ...editorStates(kept, Math.max(0, front), line));
+  }, [started, tabs, activeId, line, system]);
 
   useEffect(() => {
     saveTabSession(
@@ -387,6 +559,7 @@ export function CodeEditor({ windowId }: { windowId: string }) {
             diskVersionRef.current.set(id, fresh.version);
             savedVersionRef.current.set(id, model.getAlternativeVersionId());
             recomputeDirty(id);
+            syncDraft(id);
             return false;
           }
           written = await upload();
@@ -402,6 +575,8 @@ export function CodeEditor({ windowId }: { windowId: string }) {
         if (out.missing !== null) system.notify({ title: name, body: savedAsUtf8Notice(out.missing), level: "info" });
         savedVersionRef.current.set(id, savedVersion);
         recomputeDirty(id);
+        if (target === id) syncDraft(id);
+        else keeper.drop({ root, path });
         return true;
       } catch (err) {
         if (err instanceof UploadTooLargeError) {
@@ -416,7 +591,7 @@ export function CodeEditor({ windowId }: { windowId: string }) {
         setSaving(false);
       }
     },
-    [recomputeDirty, system, askConflict, showOldLetters],
+    [recomputeDirty, syncDraft, keeper, system, askConflict, showOldLetters],
   );
 
   const handleSaveAs = useCallback(async () => {
@@ -436,6 +611,8 @@ export function CodeEditor({ windowId }: { windowId: string }) {
     if (!ok || newId === tab.id) return;
 
     const oldId = tab.id;
+    dropDraft(oldId);
+    draftOfRef.current.set(newId, { of: { root: choice.root, path: choice.path }, name });
     const model = modelsRef.current.get(oldId);
     const value = model?.getValue(undefined, true) ?? "";
     const editor = editorRef.current;
@@ -476,7 +653,7 @@ export function CodeEditor({ windowId }: { windowId: string }) {
       return next;
     });
     setActiveId(newId);
-  }, [activeId, tabs, saving, saveFile, writeTab]);
+  }, [activeId, tabs, saving, saveFile, writeTab, dropDraft]);
 
   const handleSave = useCallback(async () => {
     const tab = tabs.find((t) => t.id === activeId);
@@ -537,16 +714,9 @@ export function CodeEditor({ windowId }: { windowId: string }) {
       setError(reason);
       return;
     }
-    const id = `untitled:///${++untitledSeqRef.current}/${encodeURIComponent(name)}`;
-    pendingContentRef.current.set(id, "");
-    openedIdsRef.current.add(id);
     setError(null);
-    setTabs((prev) => [
-      ...prev,
-      { id, root: null, path: null, name, language: languageForPath(name), readOnly: false },
-    ]);
-    setActiveId(id);
-  }, [prompt]);
+    addNew(newDraftId(), name);
+  }, [prompt, addNew]);
 
   const handleNewFolder = useCallback(async () => {
     const where = await pickDirectory({ title: "Choose a place for the new folder" });
@@ -589,6 +759,8 @@ export function CodeEditor({ windowId }: { windowId: string }) {
         });
         if (!ok) return;
       }
+      if (draftedRef.current.has(id)) dropDraft(id);
+      else draftOfRef.current.delete(id);
       const model = modelsRef.current.get(id);
       const editor = editorRef.current;
       if (editor && model && editor.getModel() === model) editor.setModel(null);
@@ -617,7 +789,7 @@ export function CodeEditor({ windowId }: { windowId: string }) {
         setActiveId(nextTab?.id ?? null);
       }
     },
-    [tabs, dirtyIds, activeId, confirm],
+    [tabs, dirtyIds, activeId, confirm, dropDraft],
   );
 
   const goToLine = useCallback(() => {

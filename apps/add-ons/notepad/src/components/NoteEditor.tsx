@@ -5,17 +5,21 @@ import {
   cn,
   FileConflictError,
   fileName,
+  keepWindowState,
   reportFileFailure,
   savedAsUtf8Notice,
   ScrollArea,
   Tooltip,
   UploadTooLargeError,
+  useDraftKeeper,
   useElementSize,
   useFileConflict,
   useSaveHotkey,
   useSystem,
   useUnsavedGuard,
   toOldLetters,
+  type Draft,
+  type DraftOf,
   type FileEncoding,
   Radio,
   RadioGroup,
@@ -33,7 +37,8 @@ import { useScrollSync } from "../hooks/useScrollSync";
 import { useMarkdownView } from "../store/markdownViewStore";
 import { defaultViewMode, isMarkdownFile, VIEW_MODE_OPTIONS, type ViewMode } from "../lib/viewMode";
 import { applyFormat, keyToFormat, type FormatKind } from "../lib/formatActions";
-import { caretLineOf, IMAGE_EXTENSIONS } from "../lib/editorText";
+import { IMAGE_EXTENSIONS, startOfLine } from "../lib/editorText";
+import { keptDoc } from "../lib/docState";
 import { baseName, linkTarget } from "../lib/linkTarget";
 import { parseHeadings } from "../lib/outline";
 import { toggleTaskAtLine } from "../lib/markdownMarkers";
@@ -110,6 +115,30 @@ export function NoteEditor({ windowId, doc, onBack }: { windowId: string; doc: O
 
   const [loadedKey, setLoadedKey] = useState<string | null>(null);
   const key = `${root}:${path}`;
+  const keeper = useDraftKeeper();
+  /** What this window's unsaved text is a draft of; null for one that can't have a draft. */
+  const draftOf = useMemo<DraftOf | null>(() => {
+    if (!doc.isNew) return { root, path };
+    return doc.draftId === undefined ? null : { id: doc.draftId };
+  }, [doc.isNew, doc.draftId, root, path]);
+  const [draft, setDraft] = useState<{ key: string; found: Draft | null } | null>(null);
+  /** The text the server has as a draft, as far as this window knows, and whether a newer one is on its way. */
+  const draftedRef = useRef<{ text: string | null; pending: boolean }>({ text: null, pending: false });
+  const wantsDraft = system.drafts !== undefined && draftOf !== null && loadedKey !== key;
+  useEffect(() => {
+    if (!wantsDraft || !draftOf) return;
+    let gone = false;
+    void keeper.load(draftOf).then((found) => {
+      if (gone) return;
+      if (found) draftedRef.current.text = found.text;
+      setDraft({ key, found });
+    });
+    return () => {
+      gone = true;
+    };
+  }, [wantsDraft, draftOf, key, keeper]);
+  const draftRead = !wantsDraft || draft?.key === key;
+  const found = draft?.key === key ? draft.found : null;
   const load = useCallback((from: NoteFile) => {
     setContent(from.content);
     setSavedContent(from.content);
@@ -122,15 +151,60 @@ export function NoteEditor({ windowId, doc, onBack }: { windowId: string; doc: O
       format.eol !== file.eol ||
       format.bom !== file.bom ||
       format.encoding !== file.encoding);
-  if (file && (loadedKey !== key || (changedOnDisk && content === savedContent))) {
+  // A draft is shown for a file that is gone too, or can't be read now: the text is all there is of it.
+  if (loadedKey !== key && draftRead && (file || doc.isNew || (isError && found))) {
     setLoadedKey(key);
-    load(file);
-  }
+    if (file) load(file);
+    const text = found && file?.encoding !== null ? found.text : (file?.content ?? "");
+    if (found && file?.encoding !== null) {
+      setContent(text);
+      // Saving goes from the version the text was written on, so a file changed since is asked about.
+      if (found.version !== null) setSavedVersion(found.version);
+    }
+    setCaret(startOfLine(text, doc.line ?? 1));
+  } else if (file && changedOnDisk && content === savedContent) load(file);
 
   const dirty = content !== savedContent;
   // A picker opened before the file stopped being UTF-8 can still change the box.
   const unsaved = dirty && !readOnly;
   const { ask: askConflict, dialog: conflictDialog } = useFileConflict();
+
+  /** The text is saved or given up: its draft goes, and one that waits is not written. */
+  const dropDraft = useCallback(() => {
+    draftedRef.current = { text: null, pending: false };
+    if (draftOf) keeper.drop(draftOf);
+  }, [draftOf, keeper]);
+  useEffect(() => {
+    if (loadedKey !== key || !draftOf) return;
+    const drafted = draftedRef.current;
+    if (!unsaved) {
+      if (drafted.pending || drafted.text !== null) dropDraft();
+      return;
+    }
+    if (content === drafted.text && !drafted.pending) return;
+    drafted.pending = true;
+    keeper.changed(draftOf, () => {
+      draftedRef.current = { text: content, pending: false };
+      return { text: content, version: savedVersion, name: fileName(path) };
+    });
+  }, [content, unsaved, savedVersion, draftOf, dropDraft, keeper, loadedKey, key, path]);
+
+  const pos = caretPosition(content, caret);
+  useEffect(() => {
+    if (loadedKey === key) keepWindowState(system.window, keptDoc(doc, pos.line));
+  }, [loadedKey, key, doc, pos.line, system]);
+
+  // The box starts at the line the window was on, which only the DOM can do.
+  const startCaretRef = useRef(true);
+  useEffect(() => {
+    const el = textRef.current;
+    if (!el || loadedKey !== key || !startCaretRef.current) return;
+    startCaretRef.current = false;
+    if (caret === 0) return;
+    el.setSelectionRange(caret, caret);
+    const lines = el.value.split("\n").length;
+    el.scrollTop = ((pos.line - 1) / lines) * el.scrollHeight - el.clientHeight / 2;
+  }, [loadedKey, key, caret, pos.line]);
 
   /** Puts the cedilla letters in the box, with the caret where it was. */
   const showOldLetters = useCallback(() => {
@@ -171,6 +245,9 @@ export function NoteEditor({ windowId, doc, onBack }: { windowId: string; doc: O
         });
         // The note was left during the save, and the window may show another file by now.
         if (useNotepadStore.getState().editorMap[windowId] !== doc) return false;
+        dropDraft();
+        keeper.drop(placed);
+        system.fs.recordRecent(placed.root, placed.path);
         setSavedContent(snapshot);
         setSavedVersion(written.version);
         // The box holds this file already, with what was typed during the save.
@@ -195,6 +272,7 @@ export function NoteEditor({ windowId, doc, onBack }: { windowId: string; doc: O
       });
       // An old file holds ș and ț with a cedilla, and the box shows what the file holds.
       if (written.encoding === "windows-1250") showOldLetters();
+      dropDraft();
       setSavedContent(written.content);
       setSavedVersion(written.version);
       setFormat({ eol, bom, encoding: written.encoding });
@@ -235,6 +313,8 @@ export function NoteEditor({ windowId, doc, onBack }: { windowId: string; doc: O
     readOnly,
     load,
     showOldLetters,
+    dropDraft,
+    keeper,
   ]);
 
   const saveOnly = useCallback(async () => {
@@ -248,6 +328,10 @@ export function NoteEditor({ windowId, doc, onBack }: { windowId: string; doc: O
   const leave = () => {
     if (unsaved) setLeaving("asking");
     else onBack();
+  };
+  const discardAndLeave = () => {
+    dropDraft();
+    onBack();
   };
   const saveAndLeave = async () => {
     setLeaving("saving");
@@ -589,9 +673,8 @@ export function NoteEditor({ windowId, doc, onBack }: { windowId: string; doc: O
   const syncCaret = () => setCaret(textRef.current?.selectionStart ?? 0);
 
   const stats = textStats(content);
-  const pos = caretPosition(content, caret);
 
-  if (isLoading) {
+  if (isLoading || !draftRead) {
     return (
       <div className="text-on-surface-variant text-control flex h-full items-center justify-center gap-2 p-4">
         <Loader2 size={14} className="motion-safe:animate-spin" /> Loading…
@@ -599,7 +682,7 @@ export function NoteEditor({ windowId, doc, onBack }: { windowId: string; doc: O
     );
   }
   // A later read that fails must not take the editor, and the text in it, away.
-  if (isError && !file && !doc.isNew) {
+  if (isError && !file && !doc.isNew && loadedKey !== key) {
     return (
       <div className="flex h-full flex-col items-center justify-center gap-3 p-4 text-center">
         <span className="text-error font-content text-control">Could not open this file.</span>
@@ -762,7 +845,7 @@ export function NoteEditor({ windowId, doc, onBack }: { windowId: string; doc: O
         {showOutline && (
           <Outline
             headings={headings}
-            activeLine={caretLineOf(content, caret)}
+            activeLine={pos.line}
             onSelect={(heading) => goToHeading(heading.line, heading.offset)}
           />
         )}
@@ -874,7 +957,7 @@ export function NoteEditor({ windowId, doc, onBack }: { windowId: string; doc: O
         name={fileName(path, "note")}
         onSave={() => void saveAndLeave()}
         saving={leaving === "saving"}
-        onDiscard={onBack}
+        onDiscard={discardAndLeave}
         onCancel={() => setLeaving("no")}
       />
       {conflictDialog}

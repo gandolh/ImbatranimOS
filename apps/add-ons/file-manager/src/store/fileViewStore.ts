@@ -47,8 +47,12 @@ function saveSettings(settings: FileViewSettings): void {
   }
 }
 
-export function useFileViewSettings() {
-  const [settings, setSettings] = useState<FileViewSettings>(loadSettings);
+/** `kept` is the view the window had before a reload; anything but a view's name is left aside. */
+export function useFileViewSettings(kept?: unknown) {
+  const [settings, setSettings] = useState<FileViewSettings>(() => {
+    const saved = loadSettings();
+    return VIEW_MODES.has(kept as string) ? { ...saved, viewMode: kept as ViewMode } : saved;
+  });
 
   const update = useCallback((patch: Partial<FileViewSettings>) => {
     setSettings((prev) => {

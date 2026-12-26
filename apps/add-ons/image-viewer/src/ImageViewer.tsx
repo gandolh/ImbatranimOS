@@ -22,6 +22,9 @@ import {
   Tooltip,
   cn,
   fileName,
+  keepWindowState,
+  placeFrom,
+  readWindowState,
   reportFileFailure,
   useFileDialog,
   useOpenIntent,
@@ -51,7 +54,14 @@ type View = "single" | "date";
 export function ImageViewer({ windowId: _windowId }: { windowId: string }) {
   const system = useSystem();
 
-  const source = useOpenIntent();
+  const opened = useOpenIntent();
+  /** The picture the window showed before a reload. */
+  const [kept] = useState(() => {
+    const state = readWindowState(system.window);
+    const place = placeFrom(state?.root, state?.path);
+    return place && isImagePath(place.path) ? place : null;
+  });
+  const source = opened ?? kept;
 
   const { openFile, saveFile } = useFileDialog();
   const pickFile = () =>
@@ -117,6 +127,7 @@ export function ImageViewer({ windowId: _windowId }: { windowId: string }) {
     let cancelled = false;
     void (async () => {
       try {
+        if (source === kept) await system.fs.reopenRecent(source.root, source.path);
         const dir = parentDir(source.path);
         const entries = await listDir(system.http, source.root, dir);
         const images = entries
@@ -140,7 +151,11 @@ export function ImageViewer({ windowId: _windowId }: { windowId: string }) {
     return () => {
       cancelled = true;
     };
-  }, [source, system, listTry]);
+  }, [source, kept, system, listTry]);
+
+  useEffect(() => {
+    if (currentRoot && currentPath) keepWindowState(system.window, { root: currentRoot, path: currentPath });
+  }, [system, currentRoot, currentPath]);
 
   const [resetForPath, setResetForPath] = useState<string | null>(null);
   if (currentPath !== resetForPath) {

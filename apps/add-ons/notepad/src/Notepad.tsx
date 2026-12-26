@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { FileText, Loader2 } from "lucide-react";
-import { Button, useFileDialog, useSystem } from "@imbatranim/ui";
+import { Button, keepWindowState, newDraftId, readWindowState, useFileDialog, useSystem } from "@imbatranim/ui";
 import { NoteEditor } from "./components/NoteEditor";
 import { useNotepadStore, type OpenDoc } from "./store/notepadStore";
 import { useNotesRootHasFilesQuery } from "./queries/notepadQueries";
+import { docFrom } from "./lib/docState";
 import { defaultRoot, formatBytes, isTooLarge, MAX_OPEN_BYTES, type NotepadRoot } from "./lib/notepadRoot";
 
 function rootOf(value: unknown): NotepadRoot {
@@ -54,17 +55,44 @@ export function Notepad({ windowId }: { windowId: string }) {
     [setEditor, system, windowId],
   );
 
+  /** What the window opens with when nobody handed it a file: its note from before a reload, or a lost one. */
+  const bringBack = useCallback(async () => {
+    const kept = readWindowState(system.window);
+    const was = docFrom(kept);
+    if (was?.isNew) return setEditor(windowId, was);
+    if (was) {
+      await system.fs.reopenRecent(was.root, was.path);
+      return openDoc(was);
+    }
+    // Any state means the window was here before, with nothing open.
+    if (kept || !system.drafts) return;
+    const draftId = newDraftId();
+    const left = await system.drafts.load({ id: draftId }, { left: true }).catch(() => null);
+    if (!left) return;
+    // A file may have been picked meanwhile. The text is found again by the next empty window after this one.
+    if (useNotepadStore.getState().editorMap[windowId]) return;
+    setEditor(windowId, { root: "home", path: left.name ?? "untitled.txt", isNew: true, draftId });
+  }, [openDoc, setEditor, system, windowId]);
+
+  const [started, setStarted] = useState(false);
   const consumedRef = useRef(false);
   useEffect(() => {
     if (consumedRef.current) return;
     consumedRef.current = true;
     const intent = system.intents.consume<{ openPath?: string; root?: string }>();
-    if (intent?.openPath && !doc) {
-      /* eslint-disable-next-line react-hooks/set-state-in-effect */
-      void openDoc({ root: rootOf(intent.root), path: intent.openPath });
-    }
+    const start = async () => {
+      if (doc) return;
+      if (intent?.openPath) await openDoc({ root: rootOf(intent.root), path: intent.openPath });
+      else await bringBack();
+    };
+    /* eslint-disable-next-line react-hooks/set-state-in-effect */
+    void start().finally(() => setStarted(true));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [windowId]);
+
+  useEffect(() => {
+    if (started && !doc) keepWindowState(system.window, {});
+  }, [started, doc, system]);
 
   const pick = useCallback(async () => {
     const choice = await openFile({
@@ -109,7 +137,14 @@ export function Notepad({ windowId }: { windowId: string }) {
 
       <button
         className="font-ui focus-visible:ring-primary text-label [@media(hover:none)_and_(pointer:coarse)]:before:h-target underline outline-none focus-visible:ring-2 focus-visible:ring-inset [@media(hover:none)_and_(pointer:coarse)]:relative [@media(hover:none)_and_(pointer:coarse)]:before:absolute [@media(hover:none)_and_(pointer:coarse)]:before:inset-x-0 [@media(hover:none)_and_(pointer:coarse)]:before:top-1/2 [@media(hover:none)_and_(pointer:coarse)]:before:-translate-y-1/2 [@media(hover:none)_and_(pointer:coarse)]:before:content-['']"
-        onClick={() => handleOpenInNewWindow({ root: initialRoot ?? "home", path: "untitled.txt", isNew: true })}
+        onClick={() =>
+          handleOpenInNewWindow({
+            root: initialRoot ?? "home",
+            path: "untitled.txt",
+            isNew: true,
+            draftId: newDraftId(),
+          })
+        }
       >
         or start a new file in a new window
       </button>

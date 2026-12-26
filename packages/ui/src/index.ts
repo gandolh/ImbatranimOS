@@ -53,6 +53,8 @@ export { isTextEntry } from "./lib/textEntry";
 export { desktopSessionId, renewDesktopSessionId } from "./lib/desktopSession";
 export { fileName, FileConflictError, UploadTooLargeError } from "./lib/files";
 export { fileIconNames } from "./lib/fileIconNames";
+export { newDraftId, type DraftKeeper } from "./lib/draftKeeper";
+export { keepWindowState, lineFrom, placeFrom, readWindowState } from "./lib/windowState";
 export { applySelect, modeFromEvent, nextAnchor, rangeBetween, type SelectMode } from "./lib/selectionModel";
 export {
   BOM,
@@ -94,6 +96,10 @@ export type {
   DataOptions,
   DataWriteOptions,
   DataRemoveOptions,
+  Draft,
+  DraftInput,
+  DraftLoadOptions,
+  DraftOf,
   FileChoice,
   OpenerCandidate,
   OpenerResolution,
@@ -107,6 +113,7 @@ export type {
   SystemAppearance,
   SystemAppearanceState,
   SystemData,
+  SystemDrafts,
   SystemEvent,
   SystemEventMap,
   SystemFs,
@@ -155,5 +162,6 @@ export {
   type TopWindowKeydownOptions,
 } from "./hooks/systemHooks";
 export { useSystemSound } from "./hooks/systemSound";
+export { useDraftKeeper } from "./hooks/useDraftKeeper";
 export { useFileConflict, type FileConflict, type FileConflictChoice } from "./hooks/useFileConflict";
 export { useFileDialog, useOpenIntent, resetOpenedFilesForTest, type OpenedFile } from "./hooks/openIntent";

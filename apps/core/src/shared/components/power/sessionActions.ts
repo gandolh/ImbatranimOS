@@ -1,6 +1,7 @@
 import { Lock, LogOut, type LucideIcon } from "lucide-react";
 import { useAuthStore } from "../../../modules/auth/store/authStore";
 import { localSignOut } from "../../../modules/auth/api/authApi";
+import { draftsDropped } from "../../../lib/drafts";
 import { clearLayout, topVisibleWindowId, useWindowStore } from "../../store/windowStore";
 import { focusIntoWindowSoon } from "../window/focusIntoWindow";
 
@@ -26,7 +27,10 @@ function endSession(): void {
   useWindowStore.setState({ windows: [] });
   clearLayout();
   useAuthStore.getState().resetToLoggedOut();
-  void localSignOut().finally(() => window.location.reload());
+  const signOut = () => localSignOut().finally(() => window.location.reload());
+  // A text answered "Don't save" has its draft deleted with this session, and signing out ends that.
+  const dropped = draftsDropped();
+  void (dropped ? dropped.then(signOut) : signOut());
 }
 
 /**

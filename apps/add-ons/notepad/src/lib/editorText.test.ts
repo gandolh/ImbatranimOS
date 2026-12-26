@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { caretLineOf } from "./editorText";
+import { caretLineOf, startOfLine } from "./editorText";
 
 describe("caretLineOf", () => {
   it("is 1-based and counts newlines before the caret", () => {
@@ -14,5 +14,13 @@ describe("caretLineOf", () => {
     expect(caretLineOf("a\nb", -5)).toBe(1);
     expect(caretLineOf("a\nb", 999)).toBe(2);
     expect(caretLineOf("a\nb", Number.NaN)).toBe(1);
+  });
+});
+
+describe("startOfLine", () => {
+  it("is the place after the line break before it, and the last line's for one too far", () => {
+    const text = "one\ntwo\n\nfour";
+    expect([1, 2, 3, 4, 9].map((line) => startOfLine(text, line))).toEqual([0, 4, 8, 9, 9]);
+    expect(startOfLine("", 5)).toBe(0);
   });
 });

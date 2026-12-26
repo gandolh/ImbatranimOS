@@ -46,6 +46,9 @@ type TrackStageProps = {
   onToggleShuffle: () => void;
   subtitlePath: string | null;
   resumeAt: number | null;
+  /** Where the track starts whatever {@link resumeAt} says, with no word about it; null to go by that. */
+  startAt: number | null;
+  onSecond: (second: number) => void;
   onProgress: (position: number, duration: number) => void;
   onStartOver: () => void;
 };
@@ -71,6 +74,8 @@ export function TrackStage({
   onToggleShuffle,
   subtitlePath,
   resumeAt,
+  startAt,
+  onSecond,
   onProgress,
   onStartOver,
 }: TrackStageProps) {
@@ -90,9 +95,9 @@ export function TrackStage({
   const mediaRef = useRef<HTMLMediaElement | null>(null);
   const stageRef = useRef<HTMLDivElement | null>(null);
   const textTrackRef = useRef<TextTrack | null>(null);
-  const liveRef = useRef({ resumeAt, onProgress, repeat });
+  const liveRef = useRef({ resumeAt, startAt, onSecond, onProgress, repeat });
   useEffect(() => {
-    liveRef.current = { resumeAt, onProgress, repeat };
+    liveRef.current = { resumeAt, startAt, onSecond, onProgress, repeat };
   });
 
   useEffect(() => {
@@ -102,7 +107,12 @@ export function TrackStage({
 
     function handleLoadedMetadata() {
       setDuration(el.duration || 0);
-      const target = liveRef.current.resumeAt;
+      const { resumeAt: target, startAt: from } = liveRef.current;
+      if (from !== null) {
+        const seekTo = clampSeek(from, el.duration);
+        if (seekTo !== null) el.currentTime = seekTo;
+        return;
+      }
       if (target !== null && shouldResume(target, el.duration)) {
         const seekTo = clampSeek(target, el.duration);
         if (seekTo !== null) {
@@ -112,8 +122,12 @@ export function TrackStage({
       }
     }
     let lastReported = 0;
+    let lastSecond = 0;
     function handleTimeUpdate() {
       setCurrentTime(el.currentTime);
+      const second = Math.floor(el.currentTime);
+      if (second !== lastSecond) liveRef.current.onSecond(second);
+      lastSecond = second;
       if (Math.abs(el.currentTime - lastReported) < 5) return;
       lastReported = el.currentTime;
       liveRef.current.onProgress(el.currentTime, el.duration);

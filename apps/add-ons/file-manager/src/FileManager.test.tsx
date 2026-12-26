@@ -58,6 +58,7 @@ type FakeOpts = {
   fileIconUrl?: SystemHandle["appearance"]["fileIconUrl"];
   staleTime?: number;
   on?: SystemHandle["on"];
+  window?: Partial<SystemHandle["window"]>;
 };
 
 const answer = async (url: string) => ({
@@ -101,6 +102,7 @@ function fakeSystem(opts: FakeOpts = {}): SystemHandle {
       isFocused: () => true,
       isVisible: () => true,
       onCloseRequest: unsubscribe,
+      ...opts.window,
     },
     intents: {
       openApp: opts.openApp ?? (() => ""),
@@ -190,6 +192,69 @@ describe("File Manager listing", () => {
     expect(labels).toContain("Rename");
     expect(labels).not.toContain("New");
   });
+});
+
+/** The browser's store: this Node has a `localStorage` of its own that is undefined without a file for it. */
+function fakeStorage(): Storage {
+  const values = new Map<string, string>();
+  return {
+    getItem: (key: string) => values.get(key) ?? null,
+    setItem: (key: string, value: string) => void values.set(key, value),
+    removeItem: (key: string) => void values.delete(key),
+    clear: () => values.clear(),
+  } as unknown as Storage;
+}
+
+describe("a File Manager window after a reload", () => {
+  const DOCS: FsEntry = { name: "docs", path: "docs", type: "directory", size: 0, modifiedAt: "" };
+  let state: string | null;
+  const kept = { savedState: () => state, saveState: (value: string | null) => void (state = value) };
+  const listed: { root: string; path: string }[] = [];
+  const get = vi.fn(async (url: string, config?: { params?: { root: string; path: string } }) => {
+    if (url !== "/files" || !config?.params) return answer(url);
+    listed.push(config.params);
+    if (config.params.path === "gone") throw new Error("status 404");
+    return { data: config.params.path === "" ? [DOCS] : [], status: 200, headers: {} };
+  });
+  const again = async () => {
+    act(() => root.unmount());
+    root = createRoot(container);
+    listed.length = 0;
+    await renderFileManager({ get, window: kept });
+  };
+  beforeEach(() => {
+    state = null;
+    listed.length = 0;
+    vi.stubGlobal("localStorage", fakeStorage());
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("is in its folder and its view, whatever view another window chose since", async () => {
+    await renderFileManager({ get, window: kept });
+    const row = [...container.querySelectorAll("tr")].find((tr) => tr.textContent?.includes("docs"))!;
+    await act(async () => void row.dispatchEvent(new MouseEvent("dblclick", { bubbles: true })));
+    act(() => container.querySelector<HTMLElement>('[aria-label="Switch to icons view"]')!.click());
+    localStorage.clear();
+    await again();
+    expect(listed).toContainEqual(expect.objectContaining({ root: "home", path: "docs" }));
+    expect(container.querySelector('[aria-label="Switch to details view"]')).not.toBeNull();
+  });
+
+  it("says what it always says of a folder that is gone", async () => {
+    state = '{"root":"home","path":"gone","view":"details"}';
+    await renderFileManager({ get, window: kept });
+    expect(listed.filter((l) => l.path === "gone")).toHaveLength(1);
+    expect(container.textContent).toContain("Could not load this folder.");
+  });
+
+  it.each(['{"root":"home","path":"../other","view":"x"}', '{"root":"etc","path":"","view":4}', "{"])(
+    "opens at Home from %s",
+    async (bad) => {
+      state = bad;
+      await renderFileManager({ get, window: kept });
+      expect(new Set(listed.map((l) => `${l.root}:${l.path}`))).toEqual(new Set(["home:"]));
+    },
+  );
 });
 
 describe("File Manager's New", () => {

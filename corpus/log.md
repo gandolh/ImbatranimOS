@@ -7894,7 +7894,7 @@ code before it became a brief. Nothing was built.
 - [Brief 278](briefs/done/278-a-linux-apps-icon-fills-its-tile.md), waits for its drawing, A Linux app's icon is as
   large as the others on the desktop and in Start: a linux app's icon is drawn at the full size of the tile on the
   desktop and in start.
-- [Brief 279](briefs/todo/279-settings-list-of-apps-shows-icons-at-full-size.md), waits for its drawing, The list
+- [Brief 279](briefs/done/279-settings-list-of-apps-shows-icons-at-full-size.md), waits for its drawing, The list
   of apps in Settings shows its icons at full size: the apps list in settings draws an icon as start's list does,
   without the small box around it.
 - [Brief 280](briefs/todo/280-search-results-in-start-have-their-icon.md), waits for its drawing, Every result in
@@ -8146,7 +8146,7 @@ the next opening. Ready for deploy.
 
 [277](briefs/done/277-a-failed-restore-keeps-the-uploaded-backup.md),
 [278](briefs/done/278-a-linux-apps-icon-fills-its-tile.md),
-[279](briefs/todo/279-settings-list-of-apps-shows-icons-at-full-size.md),
+[279](briefs/done/279-settings-list-of-apps-shows-icons-at-full-size.md),
 [280](briefs/todo/280-search-results-in-start-have-their-icon.md) and
 [281](briefs/todo/281-files-tree-dialogs-and-trash-follow-the-icon-set.md) are free to build, 279 after 278. The
 pictures are in `design/`, one folder for each. In the folder tree each folder keeps its own picture, open or closed.
@@ -8297,3 +8297,8 @@ takes its half copy away, also with such a folder in it, and says its own reason
 
 On the desktop and in Start a Linux app's icon fills its place, with no white tile, and a chosen one gets the edge a built-in one has
 (1.815.0). An app without an icon keeps the tile. Ready for deploy.
+
+## [2026-12-26] done | The list of apps in Settings shows its icons at full size
+
+Each icon is 28 px with no box around it, by the tile of Start's list, which both import now (1.816.0). The words stand 5 px further to
+the right. Ready for deploy.

@@ -49,7 +49,8 @@ theme in every image, and a category's or a similar app's icon as the fallback (
 place under every set, with no tile, no shadow and nothing clipped, and a selected one gets the edge around it. An app
 without an icon keeps the line icon on the tile. The owner saw a 16 px picture scaled up and a square that fills the
 whole place, and accepted both. **Why:** an app's icon has a shape of its own, as a theme's has, and at half the size on
-a white tile the two kinds looked unlike each other side by side.
+a white tile the two kinds looked unlike each other side by side. The list of apps in Settings draws each icon with the
+tile of Start's list, `RowTile`, so the two lists can't drift apart (brief 279).
 
 **The owner looked at the three built sets on 2026-12-24** (two contact sheets: the desktop, Start, the taskbar and
 Settings, light and dark, on a desktop and a phone screen) and all three stay as built. WhiteSur's drawings follow

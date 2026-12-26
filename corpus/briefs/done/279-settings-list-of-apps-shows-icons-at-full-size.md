@@ -59,3 +59,22 @@ All settled. None is open.
 - The built list matches the approved drawing in the captures.
 - Captures of Start's list are the same before and after.
 - `npm run check` exits 0.
+
+## Outcome (2026-12-26)
+
+Built as drawn, 1.816.0. Each row in Settings' list of apps shows its icon at 28 px with no box around it, as Start's list does. Ready for
+deploy (`server`).
+
+- **Where things are.** The tile of Start's list is `apps/core/src/shared/components/RowTile.tsx`, word for word. `StartMenu.tsx` and
+  `Settings.tsx` import it.
+- **Test first.** `Settings.test.tsx` is new and draws the page with the real list: two built-in apps and a Linux app at 28 px, a Linux app
+  without an icon and a Marketplace app as a line icon at 16 px on the tile. Red on the old code (15 px).
+- **Each rule broken once, and seen by that test** (2): a tile that draws its icon at 16 px, and one that draws every icon as a tile.
+- **Beside the drawing:** six rows (three built-in apps, two Linux apps, one app put in as a Marketplace app), under the three sets, light
+  and dark. The six pictures of the list are the drawing's to the pixel. Of the six of the whole screen two are, and in the other four
+  under 0.1% of the pixels differ by a shade no eye sees (at most 4 of 255 levels). That is the browser's rounding: nothing moved.
+- **The words** stand 5.25 px further to the right, as approved. The rows' height and the checkboxes are where they were.
+- **Start before and after:** 18 pictures of it (three sets, light and dark, at 1280 and at 390 px, and its list at twice the size) are the
+  same to the pixel.
+
+The full `npm run check` runs once, after the last of the briefs 278 to 281; its result is in the outcome of 281.

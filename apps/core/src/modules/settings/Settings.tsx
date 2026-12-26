@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { useSystem } from "@imbatranim/ui";
 import { Checkbox } from "../../shared/components/ui";
+import { RowTile } from "../../shared/components/RowTile";
 import { APP_REGISTRY } from "../../manifest";
 import { NON_DISABLEABLE } from "../../shared/registry/enabledApps";
 import { useAddonStore } from "../../shared/store/addonStore";
@@ -87,7 +88,6 @@ export function Settings() {
           </p>
           <div className="grid grid-cols-[minmax(0,1fr)] gap-2">
             {APP_REGISTRY.map((app) => {
-              const AppIcon = app.icon;
               const required = NON_DISABLEABLE.has(app.id);
               const enabled = required || !disabledApps.includes(app.id);
               return (
@@ -95,9 +95,7 @@ export function Settings() {
                   key={app.id}
                   className="rounded-control border-outline-variant bg-surface-container-low flex items-center gap-3 border px-3 py-2.5"
                 >
-                  <span className="rounded-control border-outline-variant bg-surface-container-lowest text-on-surface flex h-7 w-7 shrink-0 items-center justify-center border">
-                    <AppIcon size={15} strokeWidth={1.75} />
-                  </span>
+                  <RowTile icon={app.icon} />
                   <span className="min-w-0 flex-1">
                     <span className="font-ui text-on-surface text-body block truncate font-medium">{app.name}</span>
                     <span className="text-on-surface-variant text-label block truncate">{app.description}</span>

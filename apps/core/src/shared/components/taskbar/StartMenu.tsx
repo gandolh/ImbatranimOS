@@ -16,6 +16,7 @@ import { launchLinuxApp, linuxLauncherActions } from "../../../modules/linux-win
 import { addToDesktop, useHasLauncher } from "../desktop/desktopFolder";
 import { notify } from "../../store/notificationStore";
 import { PACK_TILE, isPackIcon } from "../../lib/packIcon";
+import { ROW_TILE, RowTile } from "../RowTile";
 
 const NAV = "[data-start-nav]";
 
@@ -37,21 +38,6 @@ const entryClass = cn(
   "hover:bg-surface-container-high",
   "focus-visible:ring-on-surface apricot:focus-visible:ring-primary focus-visible:bg-surface-container-high focus-visible:ring-2 focus-visible:ring-inset",
 );
-
-const ROW_TILE =
-  "rounded-item bg-surface-bright text-on-surface apricot:text-primary flex h-[28px] w-[28px] shrink-0 items-center justify-center shadow-(--k-shadow-tile)";
-
-/** A row's 28 px tile. A pack icon is the tile itself; a lucide glyph, or no icon at all, sits on the white tile. */
-function RowTile({ icon: Icon, className }: { icon?: AppConfig["icon"]; className?: string }) {
-  if (Icon && isPackIcon(Icon)) {
-    return (
-      <span className={cn(PACK_TILE, className)}>
-        <Icon size={28} className="block" />
-      </span>
-    );
-  }
-  return <span className={cn(ROW_TILE, className)}>{Icon && <Icon size={16} strokeWidth={1.75} />}</span>;
-}
 
 const GROUP_LABEL = "text-on-surface-variant text-label font-semibold";
 

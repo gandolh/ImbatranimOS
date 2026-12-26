@@ -7249,7 +7249,7 @@ Filed from [the rendering plan](wiki/research-rendering-plan.md), at the owner's
   waits behind a video in another window. Built only if 201's number asks for it.
 - [Brief 204](briefs/todo/204-a-trial-of-video-encoding-on-the-graphics-chip.md), A trial of video encoding on the
   graphics chip: a script the owner runs once; nothing goes into the OS.
-- [Brief 205](briefs/todo/205-linux-apps-start-on-wayland.md), Linux apps start on Wayland: Chromium, VS Code and SDL
+- [Brief 205](briefs/blocked/205-linux-apps-start-on-wayland.md), Linux apps start on Wayland: Chromium, VS Code and SDL
   games stop going through X11.
 - [Brief 206](briefs/todo/206-the-host-listens-to-what-apps-already-say.md), The host listens to what apps already say:
   video starts sooner, the screen stays on during a film, and a cropped video shows right.
@@ -8330,4 +8330,12 @@ from our Settings portal now, which answers what the app's own file says or else
 portal can't say "not set", and the captures show that nothing else moved. Its walk found a fault that is older than the brief:
 [a dead key gives the plain letter in a GTK 4 app](todos/a-dead-key-gives-the-plain-letter-in-a-gtk-4-app.md).
 [What Linux apps' icons left open](todos/what-linux-apps-icons-left-open.md) has one more line, about font hinting.
+
+## [2026-12-26] todo | Brief 205 waits: what the Wayland walk found
+
+[Brief 205](briefs/blocked/205-linux-apps-start-on-wayland.md) walked Chromium, VSCodium and two SDL games before and
+after, and changed nothing: each of its four variables left an app worse or moved nothing. Chromium doesn't start in the
+container at all without its sandbox switched off, VSCodium ends on Wayland because the shared memory folder is 64 MB,
+and an SDL game finds no OpenGL. The brief is in `blocked/` with its tables, and
+[What the Wayland walk found](todos/what-the-wayland-walk-found.md) has the ten points.
 

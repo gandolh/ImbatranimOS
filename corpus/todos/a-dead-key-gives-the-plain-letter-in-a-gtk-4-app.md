@@ -17,6 +17,9 @@ With the Romanian layout, in GNOME Text Editor:
 - AltGr with a digit that holds a dead accent, then `e`, gives `e`. It should give the accented letter, `é` for the
   acute.
 
+In Chromium and VSCodium the same keys give `é`, on X11 and on Wayland (the walk of
+[brief 205](../briefs/blocked/205-linux-apps-start-on-wayland.md)), so the layout and the host send the dead key.
+
 Not tried: a GTK 3 app, a Qt app, an X11 app, the desktop's own apps, and a layout with dead keys on the first level,
 such as the German or the French one.
 

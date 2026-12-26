@@ -8236,3 +8236,8 @@ deploy.
 The restore opens such folders while it works and gives each its mode at the end, also what was put into them since (1.805.0). The
 delete of a working folder no longer stops at a part that is already gone, which Extract had too. The Trash can't delete a
 read-only folder: [a todo](todos/the-trash-keeps-a-read-only-folder-for-good.md). Ready for deploy.
+
+## [2026-12-26] brief | The Trash and read-only folders
+
+[Brief 284](briefs/todo/284-the-trash-deletes-and-gives-back-a-read-only-folder.md) is filed from the todo that brief 274's
+builder wrote: a read-only folder in the Trash can't be deleted or given back, and Empty Trash stops at it.

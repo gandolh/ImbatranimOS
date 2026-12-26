@@ -3,6 +3,7 @@ import { ChevronRight, Folder, FolderOpen, HardDrive } from "lucide-react";
 import { cn } from "@imbatranim/ui";
 import { useDirectoryQuery } from "../queries/filesQueries";
 import { folderIconClass } from "../lib/entryPresentation";
+import { EntryIcon } from "./EntryIcon";
 import type { FsEntry } from "../types";
 
 type FolderTreeProps = {
@@ -136,11 +137,15 @@ function TreeNode({ root, entry, depth, currentPath, onNavigate, roomy }: TreeNo
             roomy && "min-h-target",
           )}
         >
-          {open ? (
-            <FolderOpen size={14} strokeWidth={1.5} className={cn(folderIconClass(isActive), "shrink-0")} />
-          ) : (
-            <Folder size={14} strokeWidth={1.5} className={cn(folderIconClass(isActive), "shrink-0")} />
-          )}
+          {/* A theme's picture is the folder's own, open or closed: the arrow says which. It has no ground under it on
+              the open folder's row, unlike the list's, and stands 2 px further from the name. */}
+          <EntryIcon entry={entry} size={16} pictureClassName="mr-[2px]">
+            {open ? (
+              <FolderOpen size={14} strokeWidth={1.5} className={cn(folderIconClass(isActive), "shrink-0")} />
+            ) : (
+              <Folder size={14} strokeWidth={1.5} className={cn(folderIconClass(isActive), "shrink-0")} />
+            )}
+          </EntryIcon>
           <span className="truncate">{entry.name}</span>
         </button>
       </div>

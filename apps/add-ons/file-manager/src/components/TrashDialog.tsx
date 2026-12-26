@@ -6,6 +6,7 @@ import {
   useRestoreTrashMutation,
   useTrashQuery,
 } from "../queries/filesQueries";
+import { EntryIcon } from "./EntryIcon";
 
 type TrashDialogProps = {
   open: boolean;
@@ -98,11 +99,16 @@ export function TrashDialog({ open, onOpenChange, root, currentPath, onRestored,
                     key={e.id}
                     className="border-outline-variant hover:bg-surface-container-low flex items-center gap-2 border-b px-2 py-1"
                   >
-                    {e.isDirectory ? (
-                      <Folder size={12} strokeWidth={1.5} className="shrink-0" />
-                    ) : (
-                      <FileText size={12} strokeWidth={1.5} className="shrink-0" />
-                    )}
+                    <EntryIcon
+                      entry={{ name: e.name, path: e.originalPath, type: e.isDirectory ? "directory" : "file" }}
+                      size={16}
+                    >
+                      {e.isDirectory ? (
+                        <Folder size={12} strokeWidth={1.5} className="shrink-0" />
+                      ) : (
+                        <FileText size={12} strokeWidth={1.5} className="shrink-0" />
+                      )}
+                    </EntryIcon>
                     <div className="min-w-0 flex-1">
                       <div className="font-ui text-on-surface text-control truncate">{e.name}</div>
                       <div className="font-ui text-on-surface-variant text-label truncate">

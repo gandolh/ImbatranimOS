@@ -1,6 +1,6 @@
 ---
-summary: How Linux icon themes are used (briefs 189, 192 and 193, 2026-12-22 to 2026-12-24) - the backend's lookup of an icon in a theme and `hicolor` only for Linux apps, the folders and file types Files and the desktop draw from the theme, and the icon theme GTK apps read from their toolkits' own files while Qt stays as it is.
-updated: 2026-12-24
+summary: How Linux icon themes are used (briefs 189, 192, 193 and 281, 2026-12-22 to 2026-12-26) - the backend's lookup of an icon in a theme and `hicolor` only for Linux apps, the folders and file types Files and the desktop draw from the theme, and the icon theme GTK apps read from their toolkits' own files while Qt stays as it is.
+updated: 2026-12-26
 ---
 
 # Decisions: Linux icon themes, in the desktop and in Linux apps
@@ -55,6 +55,12 @@ again, after 5 s and then at doubled steps up to a minute (brief 269, 2026-12-26
   same files, and the file types are the same at every size.
 - A picture on a selected row keeps the list's own ground under it. On the
   accents alone about half of the small drawings were under 2:1 in light.
+- The folder tree, the Trash and the file dialogs follow the set too since 2026-12-26 (brief 281, approved with [its
+  drawing](../../design/281-files-tree-dialogs-and-trash-follow-the-icon-set/README.md)), at 16 px. An open folder in
+  the tree keeps its own closed picture, so Documents and Downloads keep their sign, and the arrow says what is open.
+  Rejected there: the theme's own open folder, and the list's ground under the picture on the selected row, a white
+  square in a tree of dark line folders. The drive at the top of the tree and "nothing here" stay our line drawings.
+  The dialogs live in the shell and can't import from Files, so they draw through the kit's `ThemeIcon` themselves.
 **Why**: a theme's drawings have colours of their own, and a list has to stay
 one style.
 - *Consequence*: a folder at the top of a root called Desktop, Documents,

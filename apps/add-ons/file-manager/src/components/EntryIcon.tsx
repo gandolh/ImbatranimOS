@@ -19,6 +19,8 @@ type EntryIconProps = {
   entry: Pick<FsEntry, "name" | "path" | "type">;
   size: number;
   onSelectedRow?: boolean;
+  /** For the theme's picture alone: the line icon keeps the place it has. */
+  pictureClassName?: string;
   /** The line icon, where it isn't the list's own. */
   children?: ReactNode;
 };
@@ -27,7 +29,7 @@ type EntryIconProps = {
  * The icon of a file or folder: the picture of the icon theme chosen in Settings, or a line icon with the desktop's own
  * set, while the picture loads, and when the theme has none.
  */
-export function EntryIcon({ entry, size, onSelectedRow = false, children }: EntryIconProps) {
+export function EntryIcon({ entry, size, onSelectedRow = false, pictureClassName, children }: EntryIconProps) {
   const system = useSystem();
   const names = fileIconNames(entry.type, entry.path);
   const url = useSyncExternalStore(
@@ -39,7 +41,7 @@ export function EntryIcon({ entry, size, onSelectedRow = false, children }: Entr
       url={url}
       id={`${names.join()},${size}`}
       size={size}
-      className={cn(PICTURE, onSelectedRow && ON_SELECTED_ROW)}
+      className={cn(PICTURE, onSelectedRow && ON_SELECTED_ROW, pictureClassName)}
     >
       {children ?? getFileIcon(entry, size, onSelectedRow)}
     </ThemeIcon>

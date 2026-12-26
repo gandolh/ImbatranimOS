@@ -4,7 +4,10 @@ import { api } from "../../../lib/axios";
 import { PHONE } from "../../../lib/phone";
 import { useRecentFilesQuery } from "../../../lib/recentFiles";
 import { useMedia } from "../../lib/useMedia";
+import { iconThemeFolder, useAppearanceStore } from "../../store/appearanceStore";
+import { themeIconUrl } from "../../../modules/linux-windows/themeIcon";
 import { Button, useTouchOnly } from "@imbatranim/ui";
+import { ThemeIcon, fileIconNames } from "@imbatranim/ui";
 import { Checkbox } from "@imbatranim/ui";
 import { ScrollArea } from "@imbatranim/ui";
 import { useConfirm } from "@imbatranim/ui";
@@ -17,6 +20,26 @@ export type PickerEntry = {
   size: number;
   modifiedAt: string;
 };
+
+/**
+ * The picture of a file or folder, as the list in Files draws it: 16 px from the chosen icon theme, and the dialog's
+ * line icon with our own set, while the picture loads, and when the theme has none.
+ */
+function RowIcon({ type, path, dimmed = false }: { type: "file" | "directory"; path: string; dimmed?: boolean }) {
+  const theme = useAppearanceStore(iconThemeFolder);
+  const names = fileIconNames(type, path);
+  const Line = type === "directory" ? Folder : FileIcon;
+  return (
+    <ThemeIcon
+      url={theme === null ? null : themeIconUrl(theme, names, 16)}
+      id={`${names.join()},16`}
+      size={16}
+      className={cn("max-w-none shrink-0 select-none", dimmed && "opacity-50")}
+    >
+      <Line size={12} strokeWidth={1.5} className="shrink-0" />
+    </ThemeIcon>
+  );
+}
 
 const ROOTS = [
   { id: "home", label: "Home" },
@@ -264,7 +287,7 @@ export function FilePicker({
                   )}
                   onClick={() => onPick({ root: f.root, path: f.path })}
                 >
-                  <FileIcon size={12} strokeWidth={1.5} className="shrink-0" />
+                  <RowIcon type="file" path={f.path} />
                   <span className="font-ui text-on-surface text-control min-w-0 flex-1 truncate">
                     {f.path.split("/").pop() ?? f.path}
                   </span>
@@ -303,11 +326,7 @@ export function FilePicker({
                   else if (mode === "save") setName(e.name);
                 }}
               >
-                {e.type === "directory" ? (
-                  <Folder size={12} strokeWidth={1.5} className="shrink-0" />
-                ) : (
-                  <FileIcon size={12} strokeWidth={1.5} className="shrink-0" />
-                )}
+                <RowIcon type={e.type} path={e.path} dimmed={mode === "directory" && e.type === "file"} />
                 <span className="font-ui text-on-surface text-control min-w-0 flex-1 truncate">{e.name}</span>
               </button>
             ))

@@ -7900,7 +7900,7 @@ code before it became a brief. Nothing was built.
 - [Brief 280](briefs/done/280-search-results-in-start-have-their-icon.md), waits for its drawing, Every result in
   Start's search has its icon: files, folders and an app's commands in start's search show an icon in place of an
   empty tile.
-- [Brief 281](briefs/todo/281-files-tree-dialogs-and-trash-follow-the-icon-set.md), waits for its drawing, The
+- [Brief 281](briefs/done/281-files-tree-dialogs-and-trash-follow-the-icon-set.md), waits for its drawing, The
   folder tree, the file dialogs and the Trash follow the chosen icon set: files' folder tree, the file dialogs and the
   trash draw folders and files from the chosen icon set.
 - [Brief 282](briefs/done/282-a-film-is-sharp-when-its-window-comes-back.md), waits for its drawing, A film is
@@ -8148,7 +8148,7 @@ the next opening. Ready for deploy.
 [278](briefs/done/278-a-linux-apps-icon-fills-its-tile.md),
 [279](briefs/done/279-settings-list-of-apps-shows-icons-at-full-size.md),
 [280](briefs/done/280-search-results-in-start-have-their-icon.md) and
-[281](briefs/todo/281-files-tree-dialogs-and-trash-follow-the-icon-set.md) are free to build, 279 after 278. The
+[281](briefs/done/281-files-tree-dialogs-and-trash-follow-the-icon-set.md) are free to build, 279 after 278. The
 pictures are in `design/`, one folder for each. In the folder tree each folder keeps its own picture, open or closed.
 
 ## [2026-12-25] closed | Briefs 282 and 283, without a change of the code
@@ -8307,3 +8307,8 @@ the right. Ready for deploy.
 
 A file or folder has the icon the desktop gives it, a command that of the app it acts in, and anything else a magnifier (1.817.0). The
 tile was empty for all three before. Ready for deploy.
+
+## [2026-12-26] done | The folder tree, the file dialogs and the Trash follow the icon set
+
+Under Fluent or WhiteSur they draw the pictures that the list in Files has, at 16 px (1.818.0). An open folder in the tree keeps its own
+picture. With our own set nothing changes. Ready for deploy.

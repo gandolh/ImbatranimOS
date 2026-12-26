@@ -81,3 +81,34 @@ All settled. None is open.
 - With our own set chosen, the captures of all five screens are the same before and after.
 - `apps/core/e2e/filePicker.spec.ts` and `apps/core/e2e/filesIcons.spec.ts` pass unchanged.
 - `npm run check` exits 0.
+
+## Outcome (2026-12-26)
+
+Built as drawn, way B, 1.818.0. Under Fluent and WhiteSur the folder tree of Files, the Trash and the file dialogs draw the pictures that
+the list in Files has. Ready for deploy (`server`).
+
+- **Where things are.** `FolderTree.tsx` and `TrashDialog.tsx` draw through `EntryIcon`, with their own line icons as its children, so
+  with our own set nothing changes. `EntryIcon` has one new prop, `pictureClassName`, for the theme's picture alone: the tree's 2 px.
+  `RowIcon` in `FilePicker.tsx` is the dialogs' own, through the kit's `ThemeIcon` and `fileIconNames`.
+- **The drawing's two faults are mended:** no white square behind the picture on the selected row, and 2 px more room between the
+  pictures and the names in the tree.
+- **The Trash goes by the name an item had,** so a deleted Documents folder keeps its sign.
+- **Tests first,** each red on the old code: `entryPictures.test.tsx` (the tree with an open Documents, the Trash) and
+  `FilePicker.test.tsx` (Open, Save as, Recent, and the dialog that chooses a folder). Each has a case for our own set, which passes on the
+  old code too.
+- **Each rule broken once, and seen by a test** (5): the list's ground under the selected row's picture, the Trash by another name, files
+  that aren't dimmed where a folder is chosen, Recent left out, and a theme asked for under our own set.
+- **Beside the drawing,** under the three sets, light and dark: the Open dialog, the Save as dialog and the Trash are the drawing's to the
+  pixel. The tree, at 1280 and at 390 px, differs in what the brief asked for and nothing else: the names 2 px further right, and no
+  square. The dialog that chooses a folder and Recent weren't drawn, and were looked at.
+- **With our own set, before and after:** 18 pictures of the seven screens. 16 are the same to the pixel. In the other two, Files in the
+  first look of the run, one line of the taskbar's workspace buttons differs by 1 of 255 levels, and nothing in the window.
+- **Every row keeps its height.** Under a theme a name stands 4 px further right: 2 for the wider picture and 2 for the room in the
+  tree, 4 for the wider picture in the dialogs and the Trash.
+- **2,000 files in the Open dialog under Fluent,** of five kinds: five pictures asked for, and none more while scrolling to the end.
+- **"The folders under Recent":** Recent in the dialogs lists files alone, so there is no folder to draw.
+- `filePicker.spec.ts` and `filesIcons.spec.ts` pass unchanged, with one worker. With the two that the configuration has, `filesIcons`
+  failed: its two desktop sizes make and delete the same folder in one home at the same time.
+
+**The full `npm run check`** ran after the last change of code of the briefs 278 to 281 and exits 0, on the first run: 2,658 backend tests,
+257 end-to-end ones, 1,261 of the shell, 174 of Files. The touched specs ran after each brief.

@@ -83,15 +83,28 @@ function iconUrl(id: string, theme: string | null): string {
   return url.href;
 }
 
+/**
+ * The icon has a shape of its own, whichever set is chosen, so it is drawn as an icon theme's picture is: at the tile's
+ * full size with nothing of ours around it (`packIcon.ts`). An app without an icon keeps the line icon on the tile.
+ */
 function toAppConfig(l: LinuxLauncher): AppConfig {
   const Icon: AppConfig["icon"] = ({ size = 18, className }) => {
     const theme = useAppearanceStore(iconThemeFolder);
     return l.hasIcon ? (
-      <img src={iconUrl(l.id, theme)} width={size} height={size} alt="" className={className} draggable={false} />
+      <img
+        src={iconUrl(l.id, theme)}
+        width={size}
+        height={size}
+        alt=""
+        className={className}
+        draggable={false}
+        data-theme-icon=""
+      />
     ) : (
       <AppWindow size={size} className={className} />
     );
   };
+  if (l.hasIcon) Icon.tile = "transparent";
   return {
     id: LINUX_APP_PREFIX + l.id,
     name: l.name,

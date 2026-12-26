@@ -80,7 +80,7 @@ icons only, the clock always in view, and the four workspace pips folded into
 one button (the number over four dots) that opens them as a menu.
 Since 2026-12-20 a built-in app's icon is its own tile from the kit's icon
 pack, drawn at the tile's full 40 px with the selection outside it
-([decisions-themes.md](decisions-themes.md)); a glyph keeps the white tile.
+([decisions-themes.md](decisions-themes.md)); a glyph keeps the white tile. A Linux app's own icon fills the place too, with no tile (brief 278).
 
 ## Touch: tap, long press, install (2026-12-04)
 

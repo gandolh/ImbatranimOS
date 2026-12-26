@@ -7891,7 +7891,7 @@ code before it became a brief. Nothing was built.
 - [Brief 277](briefs/done/277-a-failed-restore-keeps-the-uploaded-backup.md), waits for its drawing, A failed
   restore keeps the uploaded backup, ready for another try: after a restore that failed with the home unchanged, the
   backup is still there and can be restored without a new upload.
-- [Brief 278](briefs/todo/278-a-linux-apps-icon-fills-its-tile.md), waits for its drawing, A Linux app's icon is as
+- [Brief 278](briefs/done/278-a-linux-apps-icon-fills-its-tile.md), waits for its drawing, A Linux app's icon is as
   large as the others on the desktop and in Start: a linux app's icon is drawn at the full size of the tile on the
   desktop and in start.
 - [Brief 279](briefs/todo/279-settings-list-of-apps-shows-icons-at-full-size.md), waits for its drawing, The list
@@ -8145,7 +8145,7 @@ the next opening. Ready for deploy.
 ## [2026-12-25] approved | Briefs 277 to 281: the owner's yes to the drawings
 
 [277](briefs/done/277-a-failed-restore-keeps-the-uploaded-backup.md),
-[278](briefs/todo/278-a-linux-apps-icon-fills-its-tile.md),
+[278](briefs/done/278-a-linux-apps-icon-fills-its-tile.md),
 [279](briefs/todo/279-settings-list-of-apps-shows-icons-at-full-size.md),
 [280](briefs/todo/280-search-results-in-start-have-their-icon.md) and
 [281](briefs/todo/281-files-tree-dialogs-and-trash-follow-the-icon-set.md) are free to build, 279 after 278. The
@@ -8292,3 +8292,8 @@ didn't fit when it was uploaded can be tried too. Ready for deploy.
 
 Shift+Delete, and a delete where there is no Trash, take a folder that its owner can't write into (1.814.0). A copy of a folder that fails half way
 takes its half copy away, also with such a folder in it, and says its own reason. Ready for deploy.
+
+## [2026-12-26] done | A Linux app's icon is as large as the others
+
+On the desktop and in Start a Linux app's icon fills its place, with no white tile, and a chosen one gets the edge a built-in one has
+(1.815.0). An app without an icon keeps the tile. Ready for deploy.

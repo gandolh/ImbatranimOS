@@ -1,6 +1,6 @@
 ---
 summary: Each built-in app has its own icon, a tile in its hue from the kit's icon pack (2026-12-20, brief 131). The same drawings also ship as Linux icon themes in the image, one per look (2026-12-22, brief 190). Settings offers two more sets, Fluent and WhiteSur, downloaded on demand (2026-12-22, brief 191); the owner looked at the three built sets on 2026-12-24 and all stay.
-updated: 2026-12-24
+updated: 2026-12-26
 ---
 
 # Decisions: app icons
@@ -43,6 +43,13 @@ a theme removed in Linux apps puts the choice back to our own. The install job g
 wins. [Folders and file types](decisions-linux-apps-icons.md) follow too. Rejected: Papirus (1 GB on disk), a
 theme in every image, and a category's or a similar app's icon as the fallback (Diff and Code Editor would share one).
 **Why:** two whole sets for 5 MB each, and nothing in the image or on the wire for a machine that keeps our own.
+
+**A Linux app's icon is as large as a built-in one** (2026-12-26, brief 278, approved with
+[its drawing](../../design/278-a-linux-apps-icon-fills-its-tile/README.md)). On the desktop and in Start it fills the
+place under every set, with no tile, no shadow and nothing clipped, and a selected one gets the edge around it. An app
+without an icon keeps the line icon on the tile. The owner saw a 16 px picture scaled up and a square that fills the
+whole place, and accepted both. **Why:** an app's icon has a shape of its own, as a theme's has, and at half the size on
+a white tile the two kinds looked unlike each other side by side.
 
 **The owner looked at the three built sets on 2026-12-24** (two contact sheets: the desktop, Start, the taskbar and
 Settings, light and dark, on a desktop and a phone screen) and all three stay as built. WhiteSur's drawings follow

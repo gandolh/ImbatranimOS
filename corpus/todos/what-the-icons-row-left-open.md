@@ -11,7 +11,7 @@ Promoted on 2026-12-24 to [brief 258](../briefs/done/258-a-linux-app-that-is-rem
 260](../briefs/done/260-the-icon-sets-sizes-are-checked-when-the-pin-moves.md), [brief
 268](../briefs/done/268-an-icon-set-is-applied-when-it-arrives.md), [brief
 269](../briefs/done/269-an-icon-is-asked-for-again-after-a-lost-connection.md) (built 2026-12-26), [brief
-278](../briefs/todo/278-a-linux-apps-icon-fills-its-tile.md) (approved, free to build) and [brief
+278](../briefs/done/278-a-linux-apps-icon-fills-its-tile.md) (built 2026-12-26) and [brief
 279](../briefs/todo/279-settings-list-of-apps-shows-icons-at-full-size.md) (approved, free to build).
 
 From [brief 191](../briefs/done/191-settings-offers-fluent-and-whitesur-icons.md), built 2026-12-24. None of these

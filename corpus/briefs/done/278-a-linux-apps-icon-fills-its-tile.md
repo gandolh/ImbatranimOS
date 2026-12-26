@@ -65,3 +65,25 @@ All settled. None is open.
 - The built desktop matches the approved drawing in the captures, in light and dark.
 - `apps/core/src/shared/components/desktop/DesktopIcon.test.tsx` passes unchanged.
 - `npm run check` exits 0.
+
+## Outcome (2026-12-26)
+
+Built as drawn, 1.815.0. A Linux app's icon fills its place on the desktop and in Start, under each of the three sets. Ready for deploy
+(`server`).
+
+- **Where things are.** `toAppConfig` in `launchers.tsx` marks the image `data-theme-icon` and gives an icon that has a picture a `tile`.
+  `packIcon.ts`, the desktop's icon and Start's list are as they were: they had the rule for a theme's picture already.
+- **The value of `tile` is `transparent`.** Only its being there is read (`isPackIcon`). No place draws with it.
+- **Test first.** `launchers.test.ts` draws both kinds of app as the desktop does: the picture at 40 px with its mark, and the line icon at
+  20 px on the tile for an app without one. Red on the old code (20 px).
+- **Each rule broken once, and seen by that test** (3): the mark gone (a tile's shadow and corner around the picture), the `tile` gone
+  (half the size), and a `tile` for every app (a line icon at 40 px).
+- **Beside the drawing:** the same desktop with the same invented apps, 36 pictures: the desktop, a part of it with four chosen icons, and
+  Start, under the three sets, light and dark, at 1280 and at 390 px. Every one is the drawing's to the pixel, so there is no difference
+  to name. Against the desktop of before only the Linux apps' icons moved.
+- **The three to look at:** the square one is full to its edges and heavier than its neighbours, the one with a shadow keeps its own and
+  gets none of ours, and the one of 16 px is scaled up and blurred. The edge of a chosen one is a built-in icon's, under all three sets.
+- **Under "Recent" in Start** the row of a file goes on showing its app small on the tile, a built-in app's and a Linux app's alike.
+
+`DesktopIcon.test.tsx` passes unchanged. The full `npm run check` runs once, after the last of the briefs 278 to 281; its result is in
+the outcome of 281.

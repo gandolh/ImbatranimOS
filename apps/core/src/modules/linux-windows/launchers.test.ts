@@ -21,6 +21,7 @@ const { createRoot } = await import("react-dom/client");
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 const { openApp } = await import("../../shared/intents/openApp");
 const { useWindowStore } = await import("../../shared/store/windowStore");
+const { DesktopIcon } = await import("../../shared/components/desktop/DesktopIcon");
 
 describe("Start's Linux entries", () => {
   afterEach(async () => {
@@ -89,6 +90,27 @@ describe("Start's Linux entries", () => {
       useAppearanceStore.setState({ icons: "imbatranimos" });
     });
     expect(src()).toBe("/api/linux-apps/launchers/firefox/icon");
+    act(() => root.unmount());
+  });
+
+  it("fill the desktop's tile with an app's own icon, and keep the line icon on the tile for an app without one", () => {
+    syncLinuxLaunchers([
+      { id: "firefox", name: "Firefox", comment: "", hasIcon: true },
+      { id: "field-notes", name: "Field Notes", comment: "", hasIcon: false },
+    ]);
+    const host = document.createElement("div");
+    const root = createRoot(host);
+    const onDesktop = (appId: string) => {
+      const app = APP_REGISTRY.find((a) => a.id === appId)!;
+      const props = { label: app.name, icon: app.icon, selected: false, position: { x: 0, y: 0 } };
+      const rest = { bounds: { width: 800, height: 600 }, onOpen() {}, onSelect() {}, onContextMenu() {} };
+      act(() => root.render(createElement(DesktopIcon, { ...props, ...rest, onPositionChange() {} })));
+      return [...host.querySelectorAll("img, svg")].map((el) => [el.tagName, el.getAttribute("width")]);
+    };
+    expect(onDesktop("linux:firefox")).toEqual([["IMG", "40"]]);
+    // The frame around a picture so marked has no tile, no shadow and clips nothing.
+    expect(host.querySelector("img")!.hasAttribute("data-theme-icon")).toBe(true);
+    expect(onDesktop("linux:field-notes")).toEqual([["svg", "20"]]);
     act(() => root.unmount());
   });
 

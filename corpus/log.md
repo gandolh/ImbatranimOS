@@ -8323,3 +8323,11 @@ and tells a second try whose request never arrived apart from the first. Ready f
 
 It takes the new set and the mode within two seconds (1.820.0), and a plain GTK 4 app is dark on a dark desktop. GTK 4 reads all its settings
 from our Settings portal now, which answers what the app's own file says or else GTK 4's own value. Ready for deploy.
+
+## [2026-12-26] todo | What brief 271 left
+
+[Brief 271](briefs/done/271-an-open-gtk-4-app-follows-a-new-icon-set.md) is accepted with ten lines of GTK 4's settings list that differ: a
+portal can't say "not set", and the captures show that nothing else moved. Its walk found a fault that is older than the brief:
+[a dead key gives the plain letter in a GTK 4 app](todos/a-dead-key-gives-the-plain-letter-in-a-gtk-4-app.md).
+[What Linux apps' icons left open](todos/what-linux-apps-icons-left-open.md) has one more line, about font hinting.
+

@@ -183,3 +183,8 @@ desktop, as drawn. One line of the acceptance can't be met as it is written: the
   works. The fault is older than this brief and is left as it was. The link in Transmission's About dialog opens Firefox with its address both times.
 - **Tests first:** eight were red on the old code. Then 25 rules broken one at a time, each seen by a test.
 - `npm run check` exits 0 (2,687 backend tests, 257 end-to-end ones, 1,271 of the shell).
+- **The controller's call on the list (2026-12-26): accepted as built.** The list was the measure for "nothing else may move", and a portal
+  has no way to answer "not set", so those ten lines can't be equal. What the measure stood for holds by the captures: in light mode the four
+  apps and their file dialogs are the same to the pixel, also with a file of a person's own, and in dark mode only the plain GTK 4 app
+  differs. The accent reaches a plain GTK 4 app as a setting, and GTK 4's own theme draws its selection in its own blue before and after. The
+  dead key is [a todo](../../todos/a-dead-key-gives-the-plain-letter-in-a-gtk-4-app.md) now.

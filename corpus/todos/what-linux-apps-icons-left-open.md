@@ -29,3 +29,6 @@ GTK 3 and GTK 4 apps. The calls are in
 - **A GTK app's text was serif**, in the dev container and in the built image alike: the fonts file had no answer for
   the names GTK asks for. Built the same day as
   [brief 242](../briefs/done/242-linux-apps-stop-drawing-their-text-in-the-maths-font.md).
+- **A GTK 4 app whose own file says `gtk-font-rendering=manual` and names no hint style** hints slightly since
+  [brief 271](../briefs/done/271-an-open-gtk-4-app-follows-a-new-icon-set.md), where it followed fontconfig before. Read
+  in GTK 4's source by that brief's builder, not tried. The Settings portal has no word for "not set".

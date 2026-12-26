@@ -114,3 +114,10 @@ stopped leaves that folder as it was. Ready for deploy (`server`).
   last command deletes. The files in it are the same.
 
 The full `npm run check` runs once for this brief, 276 and 284, after the last of them; that outcome has its result.
+
+**Correction (2026-12-26, 1.810.0).** `giveOldModes` gives no `chmod` to a folder that has its mode, because the system refuses one
+to everyone but the owner. So a start undoes a stopped restore also when another user's folder is at the top of the home, with a name
+that the backup has too. A folder that can't be read isn't written out, and the undo goes on. A mode that differs and can't be given
+keeps the desktop closed. With a real folder of another user at 0755, 0700 and 0555, and an ordinary user's process stopped after each
+change, all 45 stops that left an undo file are undone, and the lists are as before. `model.json` has the new contents of
+`restore-plan.ts`; the ten configs give their recorded results.

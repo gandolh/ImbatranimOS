@@ -8259,3 +8259,8 @@ named after the next sign-in. Ready for deploy.
 Files can delete such a folder too, which answered 500 before (1.809.0). It keeps its mode in the Trash and where it came from. Empty Trash
 goes on after an item that can't be deleted, and still answers with the first error. The functions that open and close folders are in
 one file that the archive, the restore and the Trash share. Ready for deploy.
+
+## [2026-12-26] done | A stopped restore is undone beside another user's folder
+
+A start gives no mode to an old folder that has it already (1.810.0), because only its owner may do that. The correction is in
+[brief 275](briefs/done/275-a-read-only-folder-at-the-top-of-the-home-restores.md). Ready for deploy.

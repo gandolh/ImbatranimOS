@@ -165,7 +165,8 @@ describe("a restore's undo file", () => {
   /** How SQLite writes a commit out: 2 is at once ("full"), 1 is when the system does it ("normal"). */
   const syncLevel = (db: Database.Database) => db.pragma("synchronous", { simple: true });
 
-  const planOf = (entries: { name: string; existed: boolean; mode?: unknown }[], database: string | null) =>
+  type Entry = { name: string; existed: boolean; mode?: unknown };
+  const planOf = (entries: Entry[], database: string | null) =>
     JSON.stringify({ staging: ".imbatranim-restore-1", entries, database });
 
   /** What a stop leaves in the middle of a swap: the letters are parked, the backup's are in, Music is not yet. */
@@ -538,13 +539,13 @@ describe("a restore's undo file", () => {
     };
 
     /** What a stop leaves right before the first move: `Locked` is at `now`, and the file has the mode it had. */
-    const stoppedBeforeMoves = async (now: number, before: number): Promise<void> => {
+    const stoppedBeforeMoves = async (now: number, before: number, others: Entry[] = []): Promise<void> => {
       machine = await startMachine(place);
       machine.db.onModuleDestroy();
       await write("Locked/sealed.txt", "the owner's");
       await fs.chmod(at("Locked"), now);
       await write(".imbatranim-restore-1/Locked/sealed.txt", "the backup's");
-      const entries = [{ name: "Locked", existed: true, mode: before }];
+      const entries = [...others, { name: "Locked", existed: true, mode: before }];
       await write(join(".imbatranim-rollback-1", UNDO_FILE), planOf(entries, null));
     };
 
@@ -691,8 +692,40 @@ describe("a restore's undo file", () => {
       expect(await leftovers()).toEqual([]);
     });
 
-    it("the mode is on the disk before the undo file goes", async () => {
-      await stoppedBeforeMoves(0o700, 0o555);
+    it.each([
+      ["0755", 0o755],
+      ["0700", 0o700],
+    ])(
+      "a start undoes the restore beside another user's folder at %s, which it can't open or close",
+      async (_, mode) => {
+        await write("Theirs/t.txt", "another user's");
+        await fs.chmod(at("Theirs"), mode);
+        await stoppedBeforeMoves(0o700, 0o555, [{ name: "Theirs", existed: true, mode }]);
+        const { chmodSync, openSync } = nodeFs;
+        jest.spyOn(nodeFs, "chmodSync").mockImplementation((path, to) => {
+          if (path === at("Theirs")) throw Object.assign(new Error("EPERM: chmod"), { code: "EPERM" });
+          chmodSync(path, to);
+        });
+        jest.spyOn(nodeFs, "openSync").mockImplementation((path, ...rest) => {
+          if (path === at("Theirs") && (mode & 0o007) === 0)
+            throw Object.assign(new Error("EACCES: open"), { code: "EACCES" });
+          return openSync(path, ...rest);
+        });
+
+        machine = await startMachine(place);
+
+        expect(machine.db.migrationFailure).toBeNull();
+        expect([await modeOf("Theirs"), await modeOf("Locked")]).toEqual([mode.toString(8), "555"]);
+        expect(machine.service.claimNotice()).toEqual(UNDONE);
+        expect(await leftovers()).toEqual([]);
+      },
+    );
+
+    it.each([
+      ["gives it", 0o700],
+      ["finds it given, as after a stop", 0o555],
+    ])("the mode is on the disk before the undo file goes, when a start %s", async (_, now) => {
+      await stoppedBeforeMoves(now, 0o555);
       const order: string[] = [];
       const { fsyncSync, rmSync } = nodeFs;
       jest.spyOn(nodeFs, "fsyncSync").mockImplementation((fd) => {

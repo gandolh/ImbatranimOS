@@ -154,15 +154,26 @@ export function putDatabaseBack(kept: string, path: string): void {
 /**
  * Close the old folders again that a restore opened to move them. That goes by what lies on the disk, not by what was
  * moved: a stop may have come between the opening and the move, or in the middle of this. One that is not back in its
- * place stays open, and so does what lies there instead.
+ * place stays open, and so does what lies there instead. One that has its mode gets no `chmod`: the system refuses that to
+ * everyone but the owner, and another user's folder, which no restore could open, may be among them.
  */
 export function giveOldModes(home: string, folder: string, entries: PlannedEntry[]): void {
   for (const { name, mode } of entries) {
     const live = join(home, name);
     if (mode === undefined || isThere(join(home, folder, name))) continue;
-    if (!lstatSync(live, { throwIfNoEntry: false })?.isDirectory()) continue;
-    chmodSync(live, mode);
-    if ((mode & constants.S_IRUSR) !== 0) syncFolder(live);
+    const stat = lstatSync(live, { throwIfNoEntry: false });
+    if (!stat?.isDirectory()) continue;
+    if ((stat.mode & ALL_MODES) !== mode) chmodSync(live, mode);
+    syncIfReadable(live);
+  }
+}
+
+/** A folder at 0000 can't be opened for that, nor can another user's at 0700. */
+function syncIfReadable(folder: string): void {
+  try {
+    syncFolder(folder);
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code !== "EACCES") throw err;
   }
 }
 

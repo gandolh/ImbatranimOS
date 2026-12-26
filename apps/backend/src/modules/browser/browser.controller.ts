@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Put } from "@nestjs/common";
+import { Body, Controller, Delete, Get, Headers, HttpCode, HttpStatus, Put } from "@nestjs/common";
 
 import { BrowserProfileService } from "./browser-profile.service";
 import { BrowserProxyServer } from "./browser-proxy.server";
@@ -19,10 +19,10 @@ export class BrowserController {
     private readonly profile: BrowserProfileService,
   ) {}
 
-  /** GET /api/browser/config → where the proxy origin is, or null when the Browser is off. */
+  /** GET /api/browser/config → where this address's proxy origin is, or null when the Browser is off here. */
   @Get("config")
-  config(): { origin: string | null } {
-    return { origin: this.proxy.origin };
+  config(@Headers("host") host: string | undefined): { origin: string | null } {
+    return { origin: this.proxy.originFor(host) };
   }
 
   /** GET /api/browser/profile → { jar, updatedAt } (both null when there is none) */

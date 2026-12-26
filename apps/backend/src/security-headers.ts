@@ -1,5 +1,7 @@
 import type { Request, Response, NextFunction } from "express";
 
+import { extraAddressAt, type Address } from "./config/env.schema";
+
 function policy(browserProxyOrigin: string | null): string {
   return [
     "default-src 'self'",
@@ -60,11 +62,14 @@ export const ISOLATION_HEADERS = {
  * in main.ts before the router.
  *
  * `browserProxyOrigin` is the Browser's proxy origin when it is on; the policy
- * then lets the desktop frame it.
+ * then lets the desktop frame it. At one of `extraAddresses` the policy names
+ * that address's proxy instead.
  */
-export function securityHeadersFor(browserProxyOrigin: string | null) {
-  const csp = policy(browserProxyOrigin);
-  return function securityHeaders(_req: Request, res: Response, next: NextFunction): void {
+export function securityHeadersFor(browserProxyOrigin: string | null, extraAddresses: readonly Address[] = []) {
+  const mainCsp = policy(browserProxyOrigin);
+  return function securityHeaders(req: Request, res: Response, next: NextFunction): void {
+    const extra = extraAddressAt(extraAddresses, "desktop", req.headers.host);
+    const csp = extra ? policy(extra.proxy) : mainCsp;
     res.setHeader("X-Content-Type-Options", "nosniff");
     res.setHeader("X-Frame-Options", "DENY");
     res.setHeader("Referrer-Policy", "no-referrer");

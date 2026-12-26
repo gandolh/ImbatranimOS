@@ -26,6 +26,7 @@ async function bootstrap() {
         BROWSER_PROXY_PORT: config.get("BROWSER_PROXY_PORT"),
         BROWSER_PROXY_ORIGIN: config.get("BROWSER_PROXY_ORIGIN"),
       }),
+      config.get("EXTRA_ADDRESSES"),
     ),
   );
   const staticRoot = config.get("STATIC_ROOT", { infer: true });

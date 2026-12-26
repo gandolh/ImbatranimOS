@@ -2,6 +2,7 @@ import { required } from "../../lib/required";
 import {
   ConflictException,
   Injectable,
+  Logger,
   InternalServerErrorException,
   NotFoundException,
   BadRequestException,
@@ -20,6 +21,7 @@ import type { Readable } from "stream";
 
 import type { AppIdentity } from "../app-identity/app-identity.types";
 import type { ModeOp } from "../app-identity/mode-store.service";
+import { removeUnpacked } from "./closed-folder";
 import { addOnlyRefusal, FileAccess, type Access } from "./file-access";
 import { numberedName } from "./numbered-name";
 
@@ -217,6 +219,8 @@ export interface Located {
  */
 @Injectable()
 export class FilesService {
+  private readonly logger = new Logger(FilesService.name);
+
   /**
    * The checks are optional only so the OS's own users can build the service
    * by hand (`new FilesService()` in their specs): without them, any call that
@@ -1138,7 +1142,9 @@ export class FilesService {
       await fs.chmod(to, own.mode);
       return true;
     } catch (err) {
-      await fs.rm(to, { recursive: true, force: true });
+      await removeUnpacked(to).catch((left) =>
+        this.logger.warn(`Could not delete the half copy ${to}: ${String(left)}`),
+      );
       throw err;
     }
   }
@@ -1180,7 +1186,7 @@ export class FilesService {
     if (stat.isSymbolicLink()) {
       await fs.unlink(abs);
     } else if (stat.isDirectory()) {
-      await fs.rm(abs, { recursive: true });
+      await removeUnpacked(abs);
     } else {
       await fs.unlink(abs);
     }

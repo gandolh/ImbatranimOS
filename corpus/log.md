@@ -8276,7 +8276,7 @@ recorded with how many items went and how many stayed (1.811.0). The correction 
 A read-only review of briefs 272 to 276 and 284 gave two briefs and one todo.
 [Brief 285](briefs/todo/285-a-cut-restore-tells-what-became-of-it.md): a restore whose request was cut tells a failure
 at the next desktop, counts only the server's own 401, and ends at the server's 503.
-[Brief 286](briefs/todo/286-files-deletes-a-read-only-folder-for-good.md): the delete for good in Files and the
+[Brief 286](briefs/done/286-files-deletes-a-read-only-folder-for-good.md): the delete for good in Files and the
 clean-up of a half copy delete a read-only folder as the Trash does. The todo
 [A backup with very long names needs more memory than the proposed
 cap](todos/a-backup-with-very-long-names-needs-more-memory-than-the-cap.md) holds the measurements of brief 273
@@ -8287,3 +8287,8 @@ beside the cap.
 When a restore fails and the home is as it was, the server keeps the upload for another half hour and says so, and the box in Settings stays
 (1.813.0). A person frees some space, types RESTORE again and uploads nothing. A backup that is the reason itself goes as before. One that
 didn't fit when it was uploaded can be tried too. Ready for deploy.
+
+## [2026-12-26] done | Files deletes a read-only folder for good
+
+Shift+Delete, and a delete where there is no Trash, take a folder that its owner can't write into (1.814.0). A copy of a folder that fails half way
+takes its half copy away, also with such a folder in it, and says its own reason. Ready for deploy.

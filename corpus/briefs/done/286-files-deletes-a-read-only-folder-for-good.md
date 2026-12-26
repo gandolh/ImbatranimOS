@@ -80,3 +80,40 @@ All settled. None is open.
 
 - None. A rare fault, repaired so that stored data stays and nothing on the screen changes (the owner's rule of
   2026-12-24 for such faults).
+
+## Outcome (2026-12-26)
+
+Built as written, 1.814.0. A folder that its owner can't write into is deleted for good like any other, and a copy that fails half way takes
+its half copy away with it. Ready for deploy (`server`).
+
+- **Where things are.** `delete` and `copyFolderTo` in `files.service.ts` use `removeUnpacked` from `closed-folder.ts`, which is as it
+  was. A half copy that can't be deleted goes to the server's log, and the answer is the copy's own error.
+- **What reaches the delete for good** (read in the code): Shift+Delete in Files, and any delete in Files outside the home, where there
+  is no Trash. Delete alone goes to the Trash. An app that deletes in a folder it was given comes here too.
+- **What reaches the half copy:** a folder pasted beside itself in Files or on the desktop, which gets a name with a number.
+- **Tests first.** `files.read-only-folders.spec.ts`, 7 cases, 6 of them red on the old code: a folder at 0555, one at 0000, a
+  read-only folder in a writable one, a link to a read-only folder outside, by itself and in such a folder, and two for the half copy.
+  The seventh holds the modes of what stays when a delete is refused.
+- **Each rule broken once, and seen by a test** (8): the delete that stops at a closed folder, that leaves the folders open, or that
+  follows a link; and for the half copy, a clean-up that stops at such a folder, none at all, its error as the answer, its error told
+  nobody, and the copy's error lost.
+- **Over HTTP in the dev container,** a real backend on a throwaway home on 64 MB of shared memory:
+
+  | What | Before | After |
+  | --- | --- | --- |
+  | An ordinary folder, for good | 204 | 204 |
+  | A folder at 0555 with a file in it | 500, still there | 204, gone |
+  | A folder with a read-only one inside | 500, still there | 204, gone |
+  | A folder at 0555 in the notes' own root | 500, still there | 204, gone |
+  | A link to a read-only folder | 204, the folder as it was | the same |
+  | A folder at 2775 with one of another user in a folder at 0555 | 500, every mode as before | the same |
+  | A copy of 40 MB with 24 MB free, with read-only folders in it | 500, a half copy stayed | 503, "The disk is full. Free some space and try again.", no half copy |
+
+- **A delete that is refused takes more with it now,** as in the Trash: what lies beside the other user's folder, in a folder that was
+  closed, went in the trial and stayed before.
+- **The specs of the Trash, the archive and the backup** pass unchanged by this. No guide in `docs/` names a permanent delete, so none changed.
+
+**The full `npm run check`** ran after the last change of code of [277](277-a-failed-restore-keeps-the-uploaded-backup.md) and this
+brief, and exits 0, with 2,658 backend tests and 257 end-to-end ones among them. A first run stumbled over an old build that lay in the
+test folder, not in the repo, and was stopped. 4 of the 22 test tasks of the second one came from its cache, none of the backend's. The
+touched specs ran after each brief.

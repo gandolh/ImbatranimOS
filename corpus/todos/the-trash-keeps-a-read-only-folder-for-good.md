@@ -8,7 +8,7 @@ tags: [backend, files]
 # The Trash keeps a read-only folder for good
 
 Promoted on 2026-12-26 to [brief
-284](../briefs/todo/284-the-trash-deletes-and-gives-back-a-read-only-folder.md).
+284](../briefs/done/284-the-trash-deletes-and-gives-back-a-read-only-folder.md).
 
 Found while building [brief 274](../briefs/done/274-a-home-with-a-read-only-folder-restores.md), over HTTP with a real backend on a
 throwaway home. In the Trash lay a folder at mode 0555 with one file in it.

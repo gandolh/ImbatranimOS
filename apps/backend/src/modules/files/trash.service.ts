@@ -1,7 +1,15 @@
-import { BadRequestException, ConflictException, Injectable, NotFoundException, Optional } from "@nestjs/common";
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  Logger,
+  NotFoundException,
+  Optional,
+} from "@nestjs/common";
 import { basename, dirname, join, relative, sep } from "path";
 import { lstatSync, readFileSync } from "fs";
 import * as fs from "fs/promises";
+import { giveMode, openFolder, removeUnpacked } from "./closed-folder";
 import { FilesService, makeFolders, NO_HARD_LINKS } from "./files.service";
 import { numberedName } from "./numbered-name";
 import { LogService } from "../logs/log.service";
@@ -98,6 +106,7 @@ const codeOf = (err: unknown): string | undefined => (err as NodeJS.ErrnoExcepti
 
 @Injectable()
 export class TrashService {
+  private readonly logger = new Logger(TrashService.name);
   /** Names a delete, a restore, a removal or the emptying is working on. */
   private readonly busy = new Set<string>();
 
@@ -155,6 +164,35 @@ export class TrashService {
     }
   }
 
+  /**
+   * Move `from` to `to`. Linux moves no folder that its owner can't write into into another one. Only when it refuses,
+   * the folder is opened, and it gets its mode back where it lies after that, also when the second try fails. A mode
+   * that can't be given is logged: the folder has moved.
+   */
+  private async move(from: string, to: string): Promise<void> {
+    try {
+      await fs.rename(from, to);
+    } catch (err) {
+      if (codeOf(err) !== "EACCES") throw err;
+      const mode = await openFolder(from);
+      let place = from;
+      try {
+        await fs.rename(from, to);
+        place = to;
+      } finally {
+        if (mode !== null) await this.close(place, mode);
+      }
+    }
+  }
+
+  private async close(abs: string, mode: number): Promise<void> {
+    try {
+      await giveMode(abs, mode);
+    } catch (err) {
+      this.logger.warn(`Could not give ${abs} its mode: ${String(err)}`);
+    }
+  }
+
   async trash(virtualPath: string): Promise<{ id: string }> {
     const { rootDir, abs } = await this.files.resolveSafeNoFollow("home", virtualPath);
 
@@ -183,7 +221,7 @@ export class TrashService {
     const id = await this.claimName(filesDir, infoDir, basename(abs), info);
 
     try {
-      await fs.rename(abs, join(filesDir, id));
+      await this.move(abs, join(filesDir, id));
     } catch (err) {
       await fs.rm(join(infoDir, `${id}.trashinfo`), { force: true });
       throw err;
@@ -305,7 +343,7 @@ export class TrashService {
         continue;
       }
       try {
-        await (linking ? fs.unlink(source) : fs.rename(source, dest));
+        await (linking ? fs.unlink(source) : this.move(source, dest));
         return dest;
       } catch (err) {
         // Only what was put there goes: `rmdir` leaves a folder with anything in it.
@@ -320,7 +358,7 @@ export class TrashService {
     const { filesDir, infoDir } = await trashDirs(this.files);
     const original = await this.withEntry(id, async () => {
       const path = this.originalPathOf(infoDir, id);
-      await fs.rm(join(filesDir, id), { recursive: true, force: true });
+      await removeUnpacked(join(filesDir, id));
       await fs.rm(join(infoDir, `${id}.trashinfo`), { force: true });
       return path;
     });
@@ -329,6 +367,7 @@ export class TrashService {
     });
   }
 
+  /** Delete everything. An item that can't be deleted stays listed, the others go, and the first error is the answer. */
   async empty(): Promise<{ removed: number }> {
     const { filesDir, infoDir } = await trashDirs(this.files);
     const names = await fs.readdir(filesDir).catch(() => [] as string[]);
@@ -338,6 +377,7 @@ export class TrashService {
     const records = infos.filter((info) => info.endsWith(".trashinfo") && !NO_ENTRY.has(info));
     const ids = new Set([...names, ...records.map((info) => info.slice(0, -".trashinfo".length))]);
     let removed = 0;
+    const refusals: unknown[] = [];
     for (const id of ids) {
       if (this.busy.has(id)) continue;
       this.busy.add(id);
@@ -346,8 +386,10 @@ export class TrashService {
         // Its delete ended after the folder was read, so it is newer than this emptying.
         if (there && !listed.has(id)) continue;
         if (there) removed++;
-        await fs.rm(join(filesDir, id), { recursive: true, force: true });
+        await removeUnpacked(join(filesDir, id));
         await fs.rm(join(infoDir, `${id}.trashinfo`), { force: true });
+      } catch (err) {
+        refusals.push(err);
       } finally {
         this.busy.delete(id);
       }
@@ -355,6 +397,7 @@ export class TrashService {
     for (const stray of infos.filter((info) => !info.endsWith(".trashinfo") || NO_ENTRY.has(info))) {
       await fs.rm(join(infoDir, stray), { recursive: true, force: true });
     }
+    if (refusals.length > 0) throw refusals[0];
     this.logs?.record("warn", "files.trash.emptied", "The Trash was emptied", {
       items: removed,
     });

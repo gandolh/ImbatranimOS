@@ -23,16 +23,10 @@ import { dropForeignBuilds } from "../marketplace/installed-build";
 import { marketplaceAppsDir } from "../marketplace/marketplace.service";
 import { homeRoot, KIND_DIRS, VENDOR_DIR } from "../app-data/app-data.paths";
 import { DataMovesService } from "../app-data/data-moves.service";
+import { giveMode, openFolder, removeUnpacked } from "../files/closed-folder";
 import { FilesService } from "../files/files.service";
 import { TRASH_DIR, TrashService } from "../files/trash.service";
-import {
-  ArchiveService,
-  forTheLog,
-  giveMode,
-  isDiskFull,
-  openFolder,
-  removeUnpacked,
-} from "../archive/archive.service";
+import { ArchiveService, forTheLog, isDiskFull } from "../archive/archive.service";
 import { entryPath, readTarListing, refuseUnsafeEntries, type TarEntry } from "../archive/tar-listing";
 import { LogService } from "../logs/log.service";
 import { LocalIdentityService } from "../local-identity/local-identity.service";

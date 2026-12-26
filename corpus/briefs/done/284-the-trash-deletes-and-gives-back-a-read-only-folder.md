@@ -102,3 +102,40 @@ All settled. None is open.
 
 - None. A rare fault, repaired so that stored data stays and nothing on the screen changes (the owner's rule of
   2026-12-24 for such faults).
+
+## Outcome (2026-12-26)
+
+Built as written, 1.809.0. A read-only folder can be deleted in Files, taken out of the Trash and deleted for good, and Empty Trash goes
+on after an item that can't be deleted. Ready for deploy (`server`).
+
+- **Files' delete was refused too.** A folder at 0555 with a file in it answered 500, "Internal server error", and stayed where it
+  was. So `moveIn` moves the same way as a restore from the Trash now, and the folder is at 0555 in the Trash.
+- **Where things are.** `openFolder`, `openTree`, `removeUnpacked` and `giveMode` are in `apps/backend/src/modules/files/closed-folder.ts`,
+  which imports no service. `move` in `trash.service.ts` serves a delete in Files and a restore. After the move of the functions
+  alone, the 646 tests of the archive and backup folders passed unchanged.
+- **`takeOut` stays in the restore.** It also opens the folder around, which the Trash never needs.
+- **One change in a moved function.** `openTree` stops at a link, and a test holds it. The archive and the restore only give
+  it folders that they made.
+- **A mode that can't be given back** goes to the server's log. The folder has moved by then, so the restore counts as done.
+- **Tests first.** `trash.read-only-folders.spec.ts` (17 cases, 11 red before) and `closed-folder.spec.ts` (4 cases, 1 red). The others
+  hold what was right already: links go as links, and what can't be moved or deleted stays with its mode and its record.
+- **Each rule broken once, and seen by a test** (18): either delete stopping at a closed folder, emptying that ends at a refusal,
+  hides it or tells the last one, the record gone before the file or of a refused item, a restore or a delete in Files moving
+  the old way, a folder left open at its new or its old place, the mode given at the old place, a refused mode that fails the
+  restore, a link followed in four ways, and the fourth digit lost.
+- **Over HTTP in the dev container,** a real backend on throwaway homes:
+
+  | What | Before | After |
+  | --- | --- | --- |
+  | Files deletes a folder at 0555 | 500 | 204, at 0555 in the Trash |
+  | It comes back from the Trash | 500 | 201, the same list of names, modes, sizes and checksums |
+  | A project with a read-only folder in it, deleted for good | 500 | 204, gone with its record |
+  | Empty Trash with such a folder between others, and a link to one outside | 500, the rest stayed | 200, all gone, the folder outside as it was |
+  | Empty Trash after a restore that sent such a folder there | 500 | 200 |
+  | Empty Trash with another user's folder in an item | not run | 500, the others gone, that one listed |
+
+- **`model.json`** has the new contents of `backup.service.ts`, where only the imports changed. The model gives its recorded results.
+
+**The full `npm run check`** ran after the last change of code of [275](275-a-read-only-folder-at-the-top-of-the-home-restores.md),
+[276](276-a-restore-goes-on-when-its-request-is-cut.md) and this brief, and exits 0. No test came from the cache: 2,617 backend tests
+and 257 end-to-end ones are among them. The touched specs ran after each brief.

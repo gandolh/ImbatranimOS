@@ -8239,7 +8239,7 @@ read-only folder: [a todo](todos/the-trash-keeps-a-read-only-folder-for-good.md)
 
 ## [2026-12-26] brief | The Trash and read-only folders
 
-[Brief 284](briefs/todo/284-the-trash-deletes-and-gives-back-a-read-only-folder.md) is filed from the todo that brief 274's
+[Brief 284](briefs/done/284-the-trash-deletes-and-gives-back-a-read-only-folder.md) is filed from the todo that brief 274's
 builder wrote: a read-only folder in the Trash can't be deleted or given back, and Empty Trash stops at it.
 
 ## [2026-12-26] done | A read-only folder at the top of the home restores too
@@ -8253,3 +8253,9 @@ process was stopped after each step. Ready for deploy.
 The request still answers at the end. When something in between cuts it, Settings asks the server every two seconds what became of
 the restore (1.808.0). A 401 means that it is done, because a restore ends every session. A folder with files that could not go back is
 named after the next sign-in. Ready for deploy.
+
+## [2026-12-26] done | The Trash deletes and gives back a read-only folder
+
+Files can delete such a folder too, which answered 500 before (1.809.0). It keeps its mode in the Trash and where it came from. Empty Trash
+goes on after an item that can't be deleted, and still answers with the first error. The functions that open and close folders are in
+one file that the archive, the restore and the Trash share. Ready for deploy.

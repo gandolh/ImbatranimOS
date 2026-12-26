@@ -8270,3 +8270,15 @@ A start gives no mode to an old folder that has it already (1.810.0), because on
 When an item in the Trash can't go whole, the folders that are left keep their modes, and an emptying that is refused in part is
 recorded with how many items went and how many stayed (1.811.0). The correction is in
 [brief 284](briefs/done/284-the-trash-deletes-and-gives-back-a-read-only-folder.md). Ready for deploy.
+
+## [2026-12-26] brief | What the review of the restore briefs left
+
+A read-only review of briefs 272 to 276 and 284 gave two briefs and one todo.
+[Brief 285](briefs/todo/285-a-cut-restore-tells-what-became-of-it.md): a restore whose request was cut tells a failure
+at the next desktop, counts only the server's own 401, and ends at the server's 503.
+[Brief 286](briefs/todo/286-files-deletes-a-read-only-folder-for-good.md): the delete for good in Files and the
+clean-up of a half copy delete a read-only folder as the Trash does. The todo
+[A backup with very long names needs more memory than the proposed
+cap](todos/a-backup-with-very-long-names-needs-more-memory-than-the-cap.md) holds the measurements of brief 273
+beside the cap.
+

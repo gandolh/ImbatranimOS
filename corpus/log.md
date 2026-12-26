@@ -8348,7 +8348,7 @@ switch for ours changes an app's font and title bar, and brought Mousepad no oth
 
 ## [2026-12-26] brief | Chromium's sandbox, and a save over a file in another folder
 
-Two briefs are filed. [Brief 287](briefs/todo/287-a-trial-of-chromiums-sandbox-in-the-container.md) measures the three
+Two briefs are filed. [Brief 287](briefs/done/287-a-trial-of-chromiums-sandbox-in-the-container.md) measures the three
 known ways for Chromium and VSCodium to start in the container, in throwaway containers, and ships nothing: it ends with
 the owner's choice. [Brief 288](briefs/done/288-saving-over-a-file-in-another-folder-asks-first.md) comes from a note of
 brief 226's builder: the Save dialog asks before it replaces a file only in the folder it shows, and Linux apps save
@@ -8378,3 +8378,11 @@ A slow Linux app used to open on whatever workspace was on the screen, over what
 started from, behind the window the owner works in, and the workspace's pip shows that it waits (1.829.0). One that was waited for opens on top, and
 now takes the keyboard, which stayed on the Start button before. The rules are on
 [the decisions page](wiki/decisions-linux-apps-built.md#a-linux-app-opens-on-the-workspace-it-was-started-from). Ready for deploy.
+
+## [2026-12-27] done | Chromium's sandbox, measured in throwaway containers
+
+[Brief 287](briefs/done/287-a-trial-of-chromiums-sandbox-in-the-container.md) shipped nothing. Four rules on top of Docker's seccomp profile bring up
+Chromium and VSCodium with their sandbox on, and one rule fewer fails. They let every program in the container make a user namespace, with mounting
+still refused. The setuid helper needs a capability, and `--no-sandbox` leaves no wall but the container. The table and the recommendation are in
+[research-chromium-sandbox.md](wiki/research-chromium-sandbox.md), the owner chooses, and `infrastructure/check-user-namespaces.sh` says what a
+host allows. The server allows the four rules.

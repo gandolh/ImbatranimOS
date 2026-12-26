@@ -9,16 +9,18 @@ tags: [linux-apps, wayland, chromium, sdl, sound]
 
 Left by the walk of [brief 205](../briefs/blocked/205-linux-apps-start-on-wayland.md), which installed Chromium,
 VSCodium and two SDL games in the dev container and tried them before and after. The brief has the tables. The first
-point has [brief 287](../briefs/todo/287-a-trial-of-chromiums-sandbox-in-the-container.md), a trial that ships nothing.
+point had [brief 287](../briefs/done/287-a-trial-of-chromiums-sandbox-in-the-container.md), a trial that shipped nothing.
 None of the others is planned.
 
 - **Chromium doesn't start.** Its sandbox needs user namespaces or a setuid helper, and the container gives neither.
   It starts with `--no-sandbox`, which takes away what keeps a web page from the person's files. VSCodium was only
   tried with that flag. Not checked: whether the production container is the same, and which other apps built on
   Chromium's engine there are in the pane.
+  [The three ways out are measured](../wiki/research-chromium-sandbox.md), and the owner chooses.
 - **The shared memory folder holds 64 MB,** Docker's default. VSCodium on Wayland, maximised on a screen of scale 2,
   maps 69 MB at 1440x900 and 100 MB at 1920x1080, and ends at its start. What an app keeps there counts against the
   container's memory.
+  VSCodium needs this as well as a [working sandbox](../wiki/research-chromium-sandbox.md).
 - **An SDL game gets no OpenGL.** SDL draws on Wayland only through OpenGL or Vulkan, and Nix's apps don't find a
   driver in the container. With Nix's Mesa named by hand, SDLPoP opened on Wayland. On X11 it plays without.
 - **SDL's PulseAudio driver crashes on the session's sound server.** LTris2 and Tux Paint end at their start with it,

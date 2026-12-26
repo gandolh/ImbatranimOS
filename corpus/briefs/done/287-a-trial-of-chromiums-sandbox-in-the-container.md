@@ -82,3 +82,31 @@ All settled. None is open.
 - The script prints the same answer twice here, and the lists of containers and images are the same before and after.
 - Nothing under `apps/` and no compose or image file changed. `npm run check` exits 0. No deploy step.
 - The outcome ends with the one question for the owner: which way, or none.
+
+## Outcome (2026-12-27)
+
+Measured, and nothing ships. [The page](../../wiki/research-chromium-sandbox.md) has the table, the runs and what others do. No deploy step.
+
+- **The fault:** Chromium ends within a second, because the container refuses it a user namespace and its setuid helper isn't set up. VSCodium ends
+  with the same message, which `codium` shows only with `--verbose`.
+- **The first way works.** Four rules on top of Docker's default seccomp profile bring up both apps, and `chrome://sandbox` says "You are adequately
+  sandboxed." They allow `clone` with the user namespace flag, with user, process and network together, and with process alone, and `unshare` with
+  the user flag. Chromium was run without each one: three times it ended at its start, and once it ran without ever loading a page.
+- **The second way wasn't tried,** since the helper needs `CAP_SYS_ADMIN`, by its source. VSCodium can't use one at all: it looks only beside its own
+  program, in `/nix/store`, where no file can be setuid.
+- **The third way:** Chromium starts and its page says that every wall is off. VSCodium wasn't run again with `--no-sandbox`, and the walk of
+  [brief 205](../blocked/205-linux-apps-start-on-wayland.md) saw it start.
+- **What the first way opens:** any program in the container can be root in a user namespace of its own, and own a network there. Mounting stays
+  refused, and so does a mount namespace.
+- **Firefox** is the same with the four rules as today. It gets namespaces only with more of them, and a profile that opens half of what it asks for
+  leaves it without a single working page.
+- **VSCodium has no page to read.** Its window's process stood in, by `/proc`: its own user, process and network namespace, an empty root folder, and
+  one seccomp filter more than the container's first process. `Seccomp: 2` alone says nothing, since Docker's filter gives it to every process.
+- **The script,** `infrastructure/check-user-namespaces.sh`, printed the same twice here: no under Docker's default profile, yes under the trial's. The
+  lists of containers, images and volumes were the same before and after it. On the server it ran once on 2026-12-27 with the owner's yes: no under Docker's default profile, yes under the trial's, with rights
+  inside, and the same containers before and after.
+- **Not tried:** the apps as windows on the desktop with the four rules, either app in the production image or on the server, and a container
+  under AppArmor.
+
+**The question for the owner:** which way should Chromium and VSCodium get, the first (user namespaces by the four rules), the second (a setuid helper
+with `CAP_SYS_ADMIN`), the third (`--no-sandbox`), or none?

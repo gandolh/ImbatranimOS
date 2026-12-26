@@ -1,17 +1,19 @@
 import { memo, useMemo, useRef, useState } from "react";
 import { ImageOff, Loader2 } from "lucide-react";
 import { Button, cn } from "@imbatranim/ui";
+import type { FsEntry } from "./api/types";
 import type { DayGroup } from "./lib/groupByDay";
 import { verticalTarget } from "./lib/gridNav";
 
-export type TileSource = { src: string; transform?: string | undefined };
+/** `fallback` is shown when `src` can't be. */
+export type TileSource = { src: string; transform?: string | undefined; fallback?: string };
 
 type Props = {
   groups: DayGroup[] | null;
   failed: boolean;
   onRetry: () => void;
   currentPath: string | null;
-  sourceFor: (path: string) => TileSource | null;
+  sourceFor: (entry: FsEntry) => TileSource | null;
   reading: boolean;
   done: number;
   total: number;
@@ -25,6 +27,22 @@ function headingFor(day: Date, now: Date): string {
     month: "long",
     ...(day.getFullYear() === now.getFullYear() ? null : { year: "numeric" }),
   }).format(day);
+}
+
+function TileImage({ source }: { source: TileSource }) {
+  const [failed, setFailed] = useState(false);
+  return (
+    <img
+      src={failed && source.fallback !== undefined ? source.fallback : source.src}
+      alt=""
+      loading="lazy"
+      decoding="async"
+      draggable={false}
+      onError={() => setFailed(true)}
+      className="h-full w-full object-cover"
+      style={source.transform ? { transform: source.transform } : undefined}
+    />
+  );
 }
 
 export const DateGrid = memo(function DateGrid({
@@ -153,7 +171,7 @@ export const DateGrid = memo(function DateGrid({
             <div className="grid grid-cols-[repeat(auto-fill,minmax(88px,1fr))] gap-1.5">
               {group.items.map(({ entry }) => {
                 const i = flatIndex++;
-                const source = sourceFor(entry.path);
+                const source = sourceFor(entry);
                 return (
                   <button
                     key={entry.path}
@@ -167,17 +185,7 @@ export const DateGrid = memo(function DateGrid({
                       "bg-surface-container-low focus-visible:outline-primary aspect-square cursor-pointer overflow-hidden rounded-sm p-0 outline-offset-2 focus-visible:outline-2",
                     )}
                   >
-                    {source && (
-                      <img
-                        src={source.src}
-                        alt=""
-                        loading="lazy"
-                        decoding="async"
-                        draggable={false}
-                        className="h-full w-full object-cover"
-                        style={source.transform ? { transform: source.transform } : undefined}
-                      />
-                    )}
+                    {source && <TileImage key={source.src} source={source} />}
                   </button>
                 );
               })}

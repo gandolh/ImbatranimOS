@@ -2,7 +2,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, useEffect } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { FileConflictError, resetOpenedFilesForTest, SystemProvider, type SystemHandle } from "@imbatranim/ui";
+import {
+  FileConflictError,
+  resetOpenedFilesForTest,
+  SystemProvider,
+  type DraftInput,
+  type DraftOf,
+  type SystemHandle,
+} from "@imbatranim/ui";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 Element.prototype.getAnimations ??= () => [];
@@ -57,6 +64,9 @@ class FakeModel {
 
 const models: FakeModel[] = [];
 let readOnly = false;
+let position = { lineNumber: 1 };
+let cursorMoved = () => {};
+let shownModel: FakeModel | null = null;
 
 vi.mock("./monacoSetup", () => ({}));
 vi.mock("./lib/useOsMonacoTheme", () => ({ useOsMonacoTheme: () => "vs" }));
@@ -75,11 +85,17 @@ vi.mock("@monaco-editor/react", () => ({
       let model: FakeModel | null = null;
       const editor = {
         getModel: () => model,
-        setModel: (next: FakeModel | null) => (model = next),
+        setModel: (next: FakeModel | null) => (shownModel = model = next),
         saveViewState: () => null,
         restoreViewState: () => {},
         revealLineInCenter: () => {},
-        setPosition: () => {},
+        getPosition: () => position,
+        setPosition: (next: { lineNumber: number }) => {
+          position = next;
+          cursorMoved();
+        },
+        onDidChangeCursorPosition: (cb: () => void) => (cursorMoved = cb),
+        onDidChangeModel: () => {},
         focus: () => {},
         getAction: () => null,
       };
@@ -115,15 +131,26 @@ let upload: ReturnType<typeof vi.fn>;
 let openApp: ReturnType<typeof vi.fn>;
 let notify: ReturnType<typeof vi.fn>;
 let requestClose: ReturnType<typeof vi.fn>;
+/** What the window was opened with, what it keeps, and the server's drafts by path or id. */
+let opened: { root: string; openPath: string } | null;
+let state: string | null;
+let drafts: Map<string, { text: string; version: string | null; name: string | null }>;
+let left: string[];
+let gone: Set<string>;
+const nameOf = (of: DraftOf) => ("id" in of ? of.id : of.path);
 
 function makeSystem(): SystemHandle {
   return {
     windowId: "w1",
     fs: {
-      readWithVersion: async () => ({
-        bytes: (typeof disk.content === "string" ? encoder.encode(disk.content) : new Uint8Array(disk.content)).buffer,
-        version: disk.version,
-      }),
+      readWithVersion: async (_root: string, path: string) => {
+        if (gone.has(path)) throw new Error("status 404");
+        return {
+          bytes: (typeof disk.content === "string" ? encoder.encode(disk.content) : new Uint8Array(disk.content))
+            .buffer,
+          version: disk.version,
+        };
+      },
       upload,
       recordRecent: vi.fn(),
       reopenRecent: vi.fn(async () => undefined),
@@ -131,7 +158,7 @@ function makeSystem(): SystemHandle {
     intents: {
       openApp,
       onIntent: (cb: (payload: unknown) => void) => {
-        cb({ root: "home", openPath: "src/app.ts" });
+        if (opened) cb(opened);
         return () => undefined;
       },
     },
@@ -141,6 +168,22 @@ function makeSystem(): SystemHandle {
       requestClose,
       onCloseRequest: () => () => undefined,
       isFocused: () => true,
+      savedState: () => state,
+      saveState: (value: string | null) => (state = value),
+    },
+    drafts: {
+      save: async (of: DraftOf, { text, version, name }: DraftInput) =>
+        void drafts.set(nameOf(of), { text, version: version ?? null, name: name ?? null }),
+      load: async (of: DraftOf, opts?: { left?: boolean }) => {
+        const from = opts?.left ? left.shift() : undefined;
+        const draft = drafts.get(from ?? nameOf(of));
+        if (from && draft) {
+          drafts.delete(from);
+          drafts.set(nameOf(of), draft);
+        }
+        return draft ? { ...draft, savedAt: "" } : null;
+      },
+      drop: async (of: DraftOf) => void drafts.delete(nameOf(of)),
     },
     appearance: { get: () => ({ theme: "dark", accent: "blue" }) },
     shortcuts: { register: () => () => undefined, document: () => () => undefined },
@@ -204,6 +247,13 @@ beforeEach(() => {
   resetOpenedFilesForTest();
   models.length = 0;
   readOnly = false;
+  position = { lineNumber: 1 };
+  shownModel = null;
+  opened = { root: "home", openPath: "src/app.ts" };
+  state = null;
+  drafts = new Map();
+  left = [];
+  gone = new Set();
   container = document.createElement("div");
   document.body.appendChild(container);
   root = createRoot(container);
@@ -447,5 +497,176 @@ describe("an old windows-1250 file", () => {
     type("ă");
     await click("Save");
     expect(written(0)).toEqual([0xe3]);
+  });
+});
+
+describe("a window after a reload", () => {
+  const ID = "f".repeat(32);
+  const tabNames = () => [...document.querySelectorAll('[role="tab"]')].map((t) => t.textContent?.trim());
+  const frontTab = () => document.querySelector('[role="tab"][aria-selected="true"]')?.textContent?.trim();
+  const hidePage = () => {
+    vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
+    act(() => void document.dispatchEvent(new Event("visibilitychange")));
+    vi.restoreAllMocks();
+  };
+  /** The page goes, and what the window kept is all the next one has. */
+  async function reload() {
+    act(() => root.unmount());
+    root = createRoot(container);
+    resetOpenedFilesForTest();
+    sessionStorage.clear();
+    resetTabSessionClaim();
+    models.length = 0;
+    position = { lineNumber: 1 };
+    opened = null;
+    await mount();
+  }
+
+  it("has its tabs in their order, the front one and the cursor's line", async () => {
+    disk = { content: "1\n2\n3\n4\n5", version: "v1" };
+    opened = null;
+    state = JSON.stringify({
+      tabs: [
+        ["home", "a.ts"],
+        ["home", "b.ts"],
+        ["home", "c.ts"],
+      ],
+      front: 1,
+      line: 4,
+    });
+    await mount();
+    expect(tabNames()).toEqual(["a.ts", "b.ts", "c.ts"]);
+    expect(frontTab()).toBe("b.ts");
+    expect(position.lineNumber).toBe(4);
+    act(() => cursorMoved());
+    await reload();
+    expect([tabNames(), frontTab(), position.lineNumber]).toEqual([["a.ts", "b.ts", "c.ts"], "b.ts", 4]);
+  });
+
+  it("says that a file which is gone could not be opened, and has the others", async () => {
+    opened = null;
+    gone.add("a.ts");
+    state = JSON.stringify({
+      tabs: [
+        ["home", "a.ts"],
+        ["home", "b.ts"],
+      ],
+      front: 0,
+      line: 4,
+    });
+    await mount();
+    expect(tabNames()).toEqual(["b.ts"]);
+    expect(container.textContent).toContain("Could not open this file.");
+    expect(state).not.toContain("a.ts");
+  });
+
+  it("opens empty from a state that names a file outside the home", async () => {
+    opened = null;
+    state = '{"tabs":[["home","../a.ts"],["etc","passwd"]],"front":0,"line":1}';
+    await mount();
+    expect(tabNames()).toEqual([]);
+    expect(models).toHaveLength(0);
+  });
+
+  it("has every tab again when they had no room in the state", async () => {
+    opened = null;
+    const paths = Array.from({ length: 30 }, (_, i) => `projects/desktop/src/file-${i}.ts`);
+    saveTabSession(
+      "w0",
+      paths.map((path) => ({ root: "home", path })),
+    );
+    await mount();
+    await vi.waitFor(() => act(async () => expect(tabNames()).toHaveLength(30)));
+    expect(state!.length).toBeLessThanOrEqual(512);
+    const session = sessionStorage.getItem("imbatranimos:code-editor:tabs")!;
+    act(() => root.unmount());
+    root = createRoot(container);
+    sessionStorage.setItem("imbatranimos:code-editor:tabs", session);
+    resetTabSessionClaim();
+    await mount();
+    await vi.waitFor(() => act(async () => expect(tabNames()).toHaveLength(30)));
+    expect(new Set(tabNames()).size).toBe(30);
+  });
+
+  it("has a file's unsaved text as an edit of the file, saved against the version it was written on", async () => {
+    await mount();
+    type("const mine = 2");
+    hidePage();
+    expect(drafts.get("src/app.ts")).toMatchObject({ text: "const mine = 2", version: "v1" });
+    disk = { content: "const theirs = 3", version: "v2" };
+    await reload();
+    expect(model().getValue()).toBe("const mine = 2");
+    expect(upload).not.toHaveBeenCalled();
+    upload.mockRejectedValueOnce(new FileConflictError("v2"));
+    await click("Save");
+    expect(uploaded(0)).toEqual({ text: "const mine = 2", expected: "v1" });
+    expect(dialogOpen()).toBe(true);
+    await click("Overwrite");
+    expect([...drafts]).toEqual([]);
+  });
+
+  it("has a new, never saved text again, with its name", async () => {
+    opened = null;
+    drafts.set(ID, { text: "let a = 1", version: null, name: "new.ts" });
+    state = JSON.stringify({ tabs: [[ID, "new.ts"]], front: 0, line: 1 });
+    await mount();
+    expect(frontTab()).toContain("new.ts");
+    expect(shownModel?.getValue()).toBe("let a = 1");
+    await reload();
+    expect(shownModel?.getValue()).toBe("let a = 1");
+  });
+
+  it("marks a tab behind the front one as unsaved too", async () => {
+    opened = null;
+    drafts.set("a.ts", { text: "changed", version: "v1", name: null });
+    state = JSON.stringify({
+      tabs: [
+        ["home", "a.ts"],
+        ["home", "b.ts"],
+      ],
+      front: 1,
+      line: 1,
+    });
+    await mount();
+    expect(frontTab()).toBe("b.ts");
+    expect(models.map((m) => m.getValue()).sort()).toEqual(["changed", "const theirs = 1"]);
+    act(() => void document.querySelectorAll<HTMLElement>('[role="tab"]')[0].click());
+    await settle();
+    await click("Save");
+    expect(uploaded(0)).toEqual({ text: "changed", expected: "v1" });
+  });
+});
+
+describe("the drafts of windows that are gone", () => {
+  const left1 = "1".repeat(32);
+  const left2 = "2".repeat(32);
+  beforeEach(() => {
+    drafts.set(left1, { text: "one", version: null, name: "one.ts" });
+    drafts.set(left2, { text: "two", version: null, name: null });
+    left = [left1, left2];
+  });
+  const texts = () => models.map((m) => m.getValue());
+
+  it("open in a window that opens with nothing", async () => {
+    opened = null;
+    await mount();
+    await settle();
+    expect(texts().sort()).toEqual(["one", "two"]);
+    expect(container.textContent).toContain("one.ts");
+    expect(container.textContent).toContain("untitled.txt");
+  });
+
+  it("stay where they are when the window opens a file, or was open before a reload", async () => {
+    await mount();
+    expect(texts()).toEqual(["const theirs = 1"]);
+    act(() => root.unmount());
+    root = createRoot(container);
+    resetOpenedFilesForTest();
+    opened = null;
+    state = "{}";
+    models.length = 0;
+    await mount();
+    expect(texts()).toEqual([]);
+    expect(left).toHaveLength(2);
   });
 });

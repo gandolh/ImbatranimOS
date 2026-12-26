@@ -19,6 +19,7 @@ import { promisify } from "util";
 import Database from "better-sqlite3";
 import { DbService, LEDGER_VERSION } from "../../db/db.service";
 import { browserProfileKeyPath } from "../browser/browser-profile.service";
+import { draftsDir } from "../drafts/drafts.paths";
 import { dropForeignBuilds } from "../marketplace/installed-build";
 import { marketplaceAppsDir } from "../marketplace/marketplace.service";
 import { homeRoot, KIND_DIRS, VENDOR_DIR } from "../app-data/app-data.paths";
@@ -1021,15 +1022,17 @@ export class BackupService implements OnApplicationBootstrap {
 
   /**
    * What every backup leaves out, beside the {@link WORK_PREFIXES}: the Trash, the apps' caches, the
-   * Browser's key, the installed apps' builds, the live database, and what SQLite keeps beside a
-   * database. The system reads, runs or deletes what lies there.
+   * Browser's key, the installed apps' builds, the drafts of unsaved text, the live database, and what
+   * SQLite keeps beside a database. The system reads, runs or deletes what lies there.
    */
   private leftOut(home: string): string[] {
     const dbPath = this.db.path();
     return [
       TRASH_DIR,
       join(KIND_DIRS.cache, VENDOR_DIR),
-      ...[browserProfileKeyPath(dbPath), marketplaceAppsDir(dbPath)].flatMap((abs) => pathInHome(home, abs) ?? []),
+      ...[browserProfileKeyPath(dbPath), marketplaceAppsDir(dbPath), draftsDir(dbPath)].flatMap(
+        (abs) => pathInHome(home, abs) ?? [],
+      ),
       ...this.databaseFiles(home),
       ...SIDECAR_SUFFIXES.map((suffix) => `${DB_SNAPSHOT_MEMBER}${suffix}`),
     ];

@@ -22,7 +22,7 @@
  *   window. `window.*` acts on that window alone; `notify` stamps that app's
  *   id. An app cannot address what its handle does not name.
  * - **A handle is a running copy of its app.** Its calls to the backend
- *   (`fs`, `http`, `schedule`, `data`) carry a token the desktop minted for that copy,
+ *   (`fs`, `http`, `schedule`, `data`, `drafts`) carry a token the desktop minted for that copy,
  *   so the OS knows which app, and which copy, is calling. The app never sees
  *   the token. `fs.downloadUrl` is a bare URL and goes out as the user's.
  * - Bump {@link PROTOCOL_VERSION} on any breaking change.
@@ -207,6 +207,56 @@ export interface SystemData {
   remove(path: string, opts?: DataRemoveOptions): Promise<void>;
 }
 
+/**
+ * What a draft is of: a file, or a text that has none yet, by an id the app makes (`newDraftId()`) and keeps with its
+ * window.
+ */
+export type DraftOf = FileChoice | { id: string };
+
+export type DraftInput = {
+  text: string;
+  /**
+   * The version of the file the text builds on ({@link SystemFs.readWithVersion}). An editor that brings the draft
+   * back saves with it, so that a file somebody changed meanwhile is asked about.
+   */
+  version?: string | null;
+  /** What the app calls a text that has no file yet. */
+  name?: string;
+};
+
+export type Draft = {
+  text: string;
+  version: string | null;
+  name: string | null;
+  /** ISO 8601: when the text was last written. */
+  savedAt: string;
+};
+
+export type DraftLoadOptions = {
+  /**
+   * For a new text that has no draft under its id: take over the newest one that a window of this app left behind
+   * when its tab ended. It moves to the id asked for. A window that opens with nothing asks this way.
+   */
+  left?: boolean;
+};
+
+/**
+ * `system.drafts` — unsaved text that outlives its window. A draft is the app's own and never touches the file: there
+ * is one for a file, whichever window writes it, and one for each new text. At most 1 MiB; it goes after 30 days, and
+ * a backup leaves it out.
+ *
+ * An app writes one shortly after the last key and when the page is hidden, and drops it when the text is saved or
+ * given up: `useDraftKeeper()` does the waiting. When a window closes while it is marked with
+ * {@link SystemWindow.setUnsaved}, its text was given up, and the OS drops its drafts.
+ */
+export interface SystemDrafts {
+  /** Write the draft over the one before it. Rejects with an HTTP-shaped error: 413 for a text over 1 MiB. */
+  save(of: DraftOf, draft: DraftInput): Promise<void>;
+  load(of: DraftOf, opts?: DraftLoadOptions): Promise<Draft | null>;
+  /** Forget it. Nothing there is not an error. */
+  drop(of: DraftOf): Promise<void>;
+}
+
 export type SystemHttpRequestConfig = {
   params?: Record<string, unknown>;
   headers?: Record<string, string>;
@@ -280,8 +330,9 @@ export interface SystemWindow {
   onCloseRequest(guard: () => boolean | Promise<boolean>): () => void;
   /**
    * Keep a short value with this window across a reload of the tab, or forget it (null): what the app needs to
-   * pick up where it was, as the Terminal keeps the token of its shell. Per tab, at most 512 characters; a longer
-   * value is refused and the old one kept. Optional (added 2026-11-22): check it exists before calling.
+   * pick up where it was, as the Terminal keeps the token of its shell and Notepad its file and line. Per tab, at
+   * most 512 characters; a longer value is refused and the old one kept. Optional (added 2026-11-22): check it exists
+   * before calling. `keepWindowState` and `readWindowState` do both halves for a state that is an object.
    */
   saveState?(value: string | null): void;
   /** What {@link saveState} kept for this window, after a reload too; null when nothing is kept. */
@@ -560,6 +611,11 @@ export interface SystemHandle {
    * it. Every app has it, needing no capability, a windowless one included.
    */
   readonly data?: SystemData;
+  /**
+   * The app's unsaved text. Optional (added 2026-12-27): a desktop from before it has none, so an app that may run
+   * there checks for it.
+   */
+  readonly drafts?: SystemDrafts;
   /** Raise a notification as this app. Returns the notification id. */
   notify(input: SystemNotifyInput): string;
   /** Subscribe to a compositor event. Returns the unsubscribe function. */

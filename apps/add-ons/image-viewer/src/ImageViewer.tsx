@@ -22,6 +22,9 @@ import {
   Tooltip,
   cn,
   fileName,
+  keepWindowState,
+  placeFrom,
+  readWindowState,
   reportFileFailure,
   useFileDialog,
   useOpenIntent,
@@ -38,6 +41,7 @@ import { isImagePath, parentDir, clamp } from "./lib/imagePath";
 import { canPan, clampPan, NO_PAN, renderedSize, type Offset } from "./lib/pan";
 import { isJpeg, useFolderDates } from "./lib/useFolderDates";
 import { orientationTransform } from "./lib/exifThumbnail";
+import { thumbnailUrl } from "./lib/thumbnailUrl";
 import { canSaveInPlace, copyName, encodeMime, noSaveReason, rotatedCanvasSize } from "./lib/encode";
 
 const MIN_ZOOM = 0.1;
@@ -51,7 +55,14 @@ type View = "single" | "date";
 export function ImageViewer({ windowId: _windowId }: { windowId: string }) {
   const system = useSystem();
 
-  const source = useOpenIntent();
+  const opened = useOpenIntent();
+  /** The picture the window showed before a reload. */
+  const [kept] = useState(() => {
+    const state = readWindowState(system.window);
+    const place = placeFrom(state?.root, state?.path);
+    return place && isImagePath(place.path) ? place : null;
+  });
+  const source = opened ?? kept;
 
   const { openFile, saveFile } = useFileDialog();
   const pickFile = () =>
@@ -97,12 +108,15 @@ export function ImageViewer({ windowId: _windowId }: { windowId: string }) {
   const currentRoot = source?.root ?? null;
   const dates = useFolderDates(system, currentRoot, siblings, datesWanted);
   const dateList = useMemo(() => dates.groups.flatMap((g) => g.items.map((i) => i.entry)), [dates.groups]);
-  const tileSource = (path: string): TileSource | null => {
+  const tileSource = (entry: FsEntry): TileSource | null => {
     if (!currentRoot) return null;
+    const { path } = entry;
     const preview = dates.previews.get(path);
     if (preview) return { src: preview.url, transform: orientationTransform(preview.orientation) };
     if (preview === undefined && dates.reading && isJpeg(path)) return null;
-    return { src: system.fs.downloadUrl(currentRoot, path) };
+    const file = system.fs.downloadUrl(currentRoot, path);
+    const small = thumbnailUrl(file, entry);
+    return small ? { src: small, fallback: file } : { src: file };
   };
   const stepList = useMemo(
     () => (siblings && siblings.length > 0 ? (dateOrder ?? siblings) : []),
@@ -117,6 +131,7 @@ export function ImageViewer({ windowId: _windowId }: { windowId: string }) {
     let cancelled = false;
     void (async () => {
       try {
+        if (source === kept) await system.fs.reopenRecent(source.root, source.path);
         const dir = parentDir(source.path);
         const entries = await listDir(system.http, source.root, dir);
         const images = entries
@@ -140,7 +155,11 @@ export function ImageViewer({ windowId: _windowId }: { windowId: string }) {
     return () => {
       cancelled = true;
     };
-  }, [source, system, listTry]);
+  }, [source, kept, system, listTry]);
+
+  useEffect(() => {
+    if (currentRoot && currentPath) keepWindowState(system.window, { root: currentRoot, path: currentPath });
+  }, [system, currentRoot, currentPath]);
 
   const [resetForPath, setResetForPath] = useState<string | null>(null);
   if (currentPath !== resetForPath) {

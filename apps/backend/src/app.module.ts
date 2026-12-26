@@ -9,6 +9,7 @@ import { FilesModule } from "./modules/files/files.module";
 import { IdentityModule } from "./modules/identity/identity.module";
 import { AppIdentityModule } from "./modules/app-identity/app-identity.module";
 import { AppDataModule } from "./modules/app-data/app-data.module";
+import { DraftsModule } from "./modules/drafts/drafts.module";
 import { GitModule } from "./modules/git/git.module";
 import { HttpProxyModule } from "./modules/http-proxy/http-proxy.module";
 import { ArchiveModule } from "./modules/archive/archive.module";
@@ -23,6 +24,7 @@ import { MarketplaceModule } from "./modules/marketplace/marketplace.module";
 import { DesktopSessionsModule } from "./modules/desktop-sessions/desktop-sessions.module";
 import { WaylandModule } from "./modules/wayland/wayland.module";
 import { LinuxAppsModule } from "./modules/linux-apps/linux-apps.module";
+import { ThumbnailsModule } from "./modules/thumbnails/thumbnails.module";
 import { UpgradeRoutesModule } from "./upgrade-routes";
 import { staticHeadersFor } from "./static-assets";
 
@@ -46,6 +48,7 @@ const staticModules: DynamicModule[] = process.env.STATIC_ROOT
     IdentityModule,
     AppIdentityModule,
     AppDataModule,
+    DraftsModule,
     UpgradeRoutesModule,
     StickyNotesModule,
     SystemModule,
@@ -54,6 +57,7 @@ const staticModules: DynamicModule[] = process.env.STATIC_ROOT
     GitModule,
     HttpProxyModule,
     ArchiveModule,
+    ThumbnailsModule,
     ClockModule,
     CalendarModule,
     ScheduleModule,

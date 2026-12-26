@@ -55,6 +55,7 @@ function makeSystem(): SystemHandle {
       upload,
       pickSave,
       pickOpen,
+      recordRecent: vi.fn(),
       downloadUrl: (root: string, path: string) => `/download/${root}/${path}`,
     },
     notify,

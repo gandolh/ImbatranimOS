@@ -2,11 +2,12 @@
 import { act, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { SystemProvider, useUnsavedGuard } from "@imbatranim/ui";
+import { SystemProvider, useUnsavedGuard, type SystemHttp } from "@imbatranim/ui";
 
 const { localSignOut } = vi.hoisted(() => ({ localSignOut: vi.fn(() => Promise.resolve()) }));
 vi.mock("../../../modules/auth/api/authApi", () => ({ localSignOut }));
 
+import { createSystemDrafts } from "../../../lib/drafts";
 import { createSystemHandle } from "../../../system/createSystemHandle";
 import { topVisibleWindowId, useWindowStore, type WorkspaceId } from "../../store/windowStore";
 import { logOff } from "./sessionActions";
@@ -96,6 +97,27 @@ afterEach(() => {
 });
 
 describe("Log off with unsaved text", () => {
+  it("signs out after the drafts of a text that was given up are deleted", async () => {
+    let deleted = () => {};
+    const answered = { data: undefined, status: 204, headers: {} };
+    const http = {
+      put: async () => answered,
+      delete: () => new Promise((resolve) => (deleted = () => resolve(answered))),
+    } as unknown as SystemHttp;
+    const a = open("a.txt", 1);
+    await createSystemDrafts(http, a).save({ root: "home", path: "a.txt" }, { text: "mine" });
+    mount([{ id: a, name: "a.txt" }]);
+
+    await pressLogOff();
+    await answer("Don't Save");
+    expect(store().windows).toEqual([]);
+    expect(localSignOut).not.toHaveBeenCalled();
+    deleted();
+    await settle();
+    expect(localSignOut).toHaveBeenCalledTimes(1);
+    expect(loggedOff()).toBe(1);
+  });
+
   it("asks one window after another in the list's order, each in front on its own workspace, then logs off", async () => {
     const a = open("a.txt", 2);
     const b = open("b.txt", 1);

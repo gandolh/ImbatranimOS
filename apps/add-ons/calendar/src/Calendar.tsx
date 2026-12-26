@@ -1,13 +1,23 @@
 import { useEffect, useMemo, useState } from "react";
 import dayjs, { type Dayjs } from "dayjs";
 import { ChevronLeft, ChevronRight, Download, Info, Search, Upload, X } from "lucide-react";
-import { Button, Input, cn, queryClient, useFileDialog, useSystem } from "@imbatranim/ui";
+import {
+  Button,
+  Input,
+  cn,
+  keepWindowState,
+  queryClient,
+  readWindowState,
+  useFileDialog,
+  useSystem,
+} from "@imbatranim/ui";
 import { buildMonthGrid, buildWeekDays } from "./dateUtils";
 import { EventDialog } from "./EventDialog";
 import { MonthView } from "./views/MonthView";
 import { WeekView } from "./views/WeekView";
 import { AgendaView } from "./views/AgendaView";
-import { firstView, type ViewMode } from "./firstView";
+import type { ViewMode } from "./firstView";
+import { calendarState, calendarStateFrom } from "./calendarState";
 import { expandAll, type Occurrence } from "./recurrence";
 import { describeImport, eventsToIcs, icsToEvents } from "./ics";
 import { icsText } from "./icsText";
@@ -62,8 +72,10 @@ export function Calendar({ windowId: _windowId }: { windowId: string }) {
   const importMutation = useImportEventsMutation();
   const { openFile, saveFile } = useFileDialog();
 
-  const [anchor, setAnchor] = useState<Dayjs>(() => dayjs());
-  const [view, setView] = useState<ViewMode>(firstView);
+  const [start] = useState(() => calendarStateFrom(readWindowState(system.window)));
+  const [anchor, setAnchor] = useState<Dayjs>(start.at);
+  const [view, setView] = useState<ViewMode>(start.view);
+  useEffect(() => keepWindowState(system.window, calendarState(view, anchor)), [system, view, anchor]);
   const [dialogState, setDialogState] = useState<EventDialogState | null>(null);
   const [query, setQuery] = useState("");
   const [searchOpen, setSearchOpen] = useState(false);

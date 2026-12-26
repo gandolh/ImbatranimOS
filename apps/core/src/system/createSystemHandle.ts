@@ -16,6 +16,7 @@ import { api } from "../lib/axios";
 import { fetchFileBytes, fetchFileBytesWithVersion, uploadFileBytes, downloadUrl } from "../lib/fileBytes";
 import { recordRecentFile, removeRecentFile } from "../lib/recentFiles";
 import { createSystemData } from "../lib/appData";
+import { createSystemDrafts } from "../lib/drafts";
 import { claimScheduleOccurrence, type ScheduleDomain } from "../lib/scheduleClaim";
 import { notify } from "../shared/store/notificationStore";
 import { accentColours, useAppearanceStore } from "../shared/store/appearanceStore";
@@ -261,6 +262,8 @@ export function createSystemHandle(appId: string, windowId: string | null): Syst
     },
 
     data: createSystemData(http),
+
+    drafts: createSystemDrafts(http, windowId),
 
     http,
 

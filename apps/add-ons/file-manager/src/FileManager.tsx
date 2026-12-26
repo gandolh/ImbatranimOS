@@ -25,7 +25,10 @@ import {
   BottomSheet,
   Button,
   ConfirmDialog,
+  keepWindowState,
   newFileRows,
+  placeFrom,
+  readWindowState,
   opensWithAnApp,
   TEMPLATES_DIR,
   Toggle,
@@ -140,9 +143,12 @@ const PHONE_TOOL = "size-target justify-center p-0";
 
 export function FileManager({ windowId: _windowId }: { windowId: string }) {
   const system = useSystem();
-  const [root, setRoot] = useState(FS_ROOTS[0].id);
+  // Where the window was before a reload.
+  const [kept] = useState(() => readWindowState(system.window));
+  const [start] = useState(() => placeFrom(kept?.root, kept?.path));
+  const [root, setRoot] = useState(start?.root ?? FS_ROOTS[0].id);
   const rootCfg = FS_ROOTS.find((r) => r.id === root) ?? FS_ROOTS[0];
-  const [path, setPath] = useState("");
+  const [path, setPath] = useState(start?.path ?? "");
 
   const [archive, setArchive] = useState<{ path: string; name: string } | null>(null);
   const [inner, setInner] = useState("");
@@ -219,7 +225,11 @@ export function FileManager({ windowId: _windowId }: { windowId: string }) {
     [system],
   );
 
-  const view = useFileViewSettings();
+  const view = useFileViewSettings(kept?.view);
+  useEffect(() => {
+    const state = { root, path, view: view.viewMode };
+    keepWindowState(system.window, state, { ...state, path: "" });
+  }, [system, root, path, view.viewMode]);
 
   const previewPane = usePreviewPaneSettings();
   const {

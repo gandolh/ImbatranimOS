@@ -25,7 +25,7 @@ import { homeRoot, KIND_DIRS, VENDOR_DIR } from "../app-data/app-data.paths";
 import { DataMovesService } from "../app-data/data-moves.service";
 import { FilesService } from "../files/files.service";
 import { TRASH_DIR, TrashService } from "../files/trash.service";
-import { ArchiveService } from "../archive/archive.service";
+import { ArchiveService, forTheLog, isDiskFull } from "../archive/archive.service";
 import { entryPath, readTarListing, refuseUnsafeEntries, type TarEntry } from "../archive/tar-listing";
 import { LogService } from "../logs/log.service";
 import { LocalIdentityService } from "../local-identity/local-identity.service";
@@ -71,9 +71,6 @@ const UNDONE: BackupNotice = {
   title: "A restore was interrupted",
   body: "Your files are as they were before it.",
 };
-
-/** How a program such as `sync` ends its line about a full disk. The last two are glibc's and musl's words. */
-const DISK_FULL = /: (No space left on device|Disk quota exceeded|Quota exceeded)/;
 
 /** More links than any system follows on one way. */
 const MAX_LINKS = 100;
@@ -1050,9 +1047,9 @@ export class BackupService implements OnApplicationBootstrap {
    * the home directory before it moves anything.
    */
   private translateDiskFull(err: unknown): Error {
-    const code = (err as { code?: string } | null)?.code;
     const message = err instanceof Error ? err.message : String(err);
-    if (code === "ENOSPC" || code === "EDQUOT" || /ENOSPC/.test(message) || DISK_FULL.test(message)) {
+    if (isDiskFull(err) || /ENOSPC/.test(message)) {
+      this.logger.warn(`The disk filled up during a restore: ${forTheLog(err)}`);
       return new PayloadTooLargeException(
         "The disk filled up while restoring. Your home directory was left unchanged. Free some space and try again.",
       );

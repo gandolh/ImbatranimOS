@@ -7875,7 +7875,7 @@ code before it became a brief. Nothing was built.
   settings in, so a setting saved meanwhile stays.
 - [Brief 271](briefs/todo/271-an-open-gtk-4-app-follows-a-new-icon-set.md), An open GTK 4 app follows a new icon set
   at once: an open gtk 4 app takes the desktop's icon set and mode for its icons at once, as a gtk 3 app does.
-- [Brief 272](briefs/todo/272-a-failed-unpacking-says-why-and-not-its-command.md), A failed unpacking says why, not
+- [Brief 272](briefs/done/272-a-failed-unpacking-says-why-and-not-its-command.md), A failed unpacking says why, not
   which command ran: a full disk and a damaged tar are named in words when an archive is unpacked or a backup
   restored, never with the raw command.
 - [Brief 273](briefs/todo/273-a-backup-with-long-file-names-can-be-read.md), A backup with long file names can be
@@ -8218,3 +8218,9 @@ The owner said yes to the one change a person sees when an open GTK 4 app follow
 271](briefs/todo/271-an-open-gtk-4-app-follows-a-new-icon-set.md) is written again for that way: the portal answers every
 setting that GTK 4 asks it for, from GTK 4's own file where the file has the value and with today's value otherwise. The
 approved pictures are in `design/271-an-open-gtk-4-app-follows-a-new-icon-set/`.
+
+## [2026-12-26] done | A failed unpacking says why, not which command ran
+
+A full disk, the time limit and a damaged file each have their own sentence in Files, and a full disk has one in a restore
+(1.803.0). `tar` is another program, so the reason is read from the error lines it wrote, and those go to the server's log.
+What still shows a raw error is in [a todo](todos/raw-errors-an-unpacking-can-still-show.md). Ready for deploy.

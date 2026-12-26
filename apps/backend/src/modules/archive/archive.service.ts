@@ -5,6 +5,7 @@ import {
   HttpException,
   Injectable,
   InternalServerErrorException,
+  Logger,
   NotFoundException,
   PayloadTooLargeException,
   RequestTimeoutException,
@@ -160,17 +161,42 @@ function deriveName(fileName: string): string {
 
 const isLone = (format: string): format is LoneFlavour => format === "gz" || format === "xz" || format === "bz2";
 
+/**
+ * How a program such as `tar` or `sync` ends its line about a full disk: with the system's own words, glibc's or musl's.
+ * GNU tar has words of its own for a file that the disk took a part of.
+ */
+const DISK_FULL = /: (No space left on device|(Disk )?quota exceeded|Wrote only \d+ of \d+ bytes)$/im;
+
+/** Whether the disk was full: by the system's code, or by what a program wrote before it failed. */
+export function isDiskFull(err: unknown): boolean {
+  const { code, stderr } = (err ?? {}) as { code?: unknown; stderr?: unknown };
+  return code === "ENOSPC" || code === "EDQUOT" || (typeof stderr === "string" && DISK_FULL.test(stderr));
+}
+
+const LONGEST_LOGGED = 2000;
+
+/** An error for the server's log. A program may have written a line for each file. */
+export function forTheLog(err: unknown): string {
+  return String(err).slice(0, LONGEST_LOGGED);
+}
+
+const logger = new Logger("ArchiveService");
+
+/** What a person reads about a full disk. The error itself goes to the log. */
+function fullDisk(err: unknown): ServiceUnavailableException {
+  logger.warn(`The disk is full: ${forTheLog(err)}`);
+  return new ServiceUnavailableException("The disk is full. Free some space and try again.");
+}
+
 async function diskFull<T>(op: () => Promise<T>): Promise<T> {
   try {
     return await op();
   } catch (err) {
-    const code = (err as NodeJS.ErrnoException).code;
-    if (code === "ENOSPC" || code === "EDQUOT") {
-      throw new ServiceUnavailableException("The disk is full. Free some space and try again.");
-    }
-    throw err;
+    throw isDiskFull(err) ? fullDisk(err) : err;
   }
 }
+
+const TAR_NAMES: Record<TarFlavour, string> = { tar: "tar", targz: "tar.gz", tarbz2: "tar.bz2", tarxz: "tar.xz" };
 
 const JOB_TTL_MS = 5 * 60 * 1000;
 const MAX_JOBS = 50;
@@ -502,7 +528,7 @@ export class ArchiveService {
       timeout: TAR_TIMEOUT_MS,
       env: childEnv(),
       maxBuffer: TAR_MAX_BUFFER,
-    });
+    }).catch((err: unknown) => this.tarFailed(err, flavour));
     const lines = stdout.split("\n").filter((l) => l.trim().length > 0);
     const truncated = lines.length > MAX_ENTRIES();
     const entries: ArchiveEntry[] = [];
@@ -531,11 +557,13 @@ export class ArchiveService {
     const destVirtual = dest ?? (await this.freeDest(root, this.deriveDest(path)));
     const { abs: destAbs } = await this.files.resolveSafe(root, destVirtual);
 
-    const made = await fs.mkdir(destAbs, { recursive: true });
+    const made = await diskFull(() => fs.mkdir(destAbs, { recursive: true }));
     try {
-      return await (format === "zip"
-        ? this.extractZip(root, destVirtual, destAbs, archiveAbs, only)
-        : this.extractTar(root, destVirtual, destAbs, archiveAbs, format, only));
+      return await diskFull(() =>
+        format === "zip"
+          ? this.extractZip(root, destVirtual, destAbs, archiveAbs, only)
+          : this.extractTar(root, destVirtual, destAbs, archiveAbs, format, only),
+      );
     } catch (err) {
       if (made !== undefined) await removeMade(destAbs, made);
       throw err;
@@ -640,6 +668,8 @@ export class ArchiveService {
           );
         } catch (err) {
           if (err instanceof PayloadTooLargeException) throw err;
+          if (isDiskFull(err)) throw fullDisk(err);
+          logger.warn(`A file of a zip could not be unpacked: ${forTheLog(err)}`);
           throw new BadRequestException("Corrupt or unreadable zip archive");
         }
         fileCount++;
@@ -700,13 +730,27 @@ export class ArchiveService {
       flavour,
       only,
       openFolders: true,
-    });
+    }).catch((err: unknown) => this.tarFailed(err, flavour));
     try {
       const entries = await this.mergeTree(staged.stagingAbs, destAbs, staged.folderModes);
       return { dest: destVirtual, entries, totalBytes: staged.totalBytes };
     } finally {
       await removeUnpacked(staged.stagingAbs);
     }
+  }
+
+  /** Say why `tar` failed, in the app's own words. Its own words, with the command and the paths, go to the log. */
+  private tarFailed(err: unknown, flavour: TarFlavour): never {
+    // Only an error of `execFile` has the command.
+    if (typeof (err as { cmd?: unknown }).cmd !== "string") throw err;
+    if (isDiskFull(err)) throw fullDisk(err);
+    logger.warn(`tar failed: ${forTheLog(err)}`);
+    const { killed, code } = err as { killed?: boolean; code?: unknown };
+    if (killed && code !== "ERR_CHILD_PROCESS_STDIO_MAXBUFFER") {
+      throw new RequestTimeoutException(`Decompressing took too long (over ${TAR_TIMEOUT_MS / 1000} s)`);
+    }
+    const kind = TAR_NAMES[flavour];
+    throw new BadRequestException(`The ${kind} file is damaged or not ${kind}`);
   }
 
   /**

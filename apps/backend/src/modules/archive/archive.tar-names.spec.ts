@@ -346,7 +346,7 @@ describe.each(PROGRAMS)("Extract — the names in a tar archive, with %s", (prog
 
   it("refuses a name too long for any file, before it looks into it", async () => {
     // busybox takes no such archive itself.
-    const why = program === "busybox tar" ? /bad archive/ : /too long for any file/;
+    const why = program === "busybox tar" ? /^The tar\.gz file is damaged or not tar\.gz$/ : /too long for any file/;
     await expect(extract([file(`./a${"/".repeat(50_000)}b`, "x")])).rejects.toThrow(why);
   });
 });

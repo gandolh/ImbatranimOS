@@ -72,5 +72,48 @@ All settled. None is open.
 - After the failed restore, the listing of the invented home, with sizes and contents, is the same as before it.
 - A file of random bytes named `x.tar.gz` gives the "damaged" sentence in Files, both when it is opened and when it is
   unpacked. No answer has the word "Command" or a path.
-- The existing specs of both folders pass unchanged.
+- The existing specs of both folders pass unchanged, but for one assertion that held busybox's own words.
 - `npm run check` exits 0. Deploy step: `server`, the owner's.
+
+## Outcome (2026-12-26)
+
+Built as written, 1.803.0. Ready for deploy (`server`).
+
+- **Where things are.** `archive.service.ts`: `isDiskFull` knows a full disk by the system's code or by the end of a line that
+  a program wrote, `fullDisk` gives the sentence, and `tarFailed` turns a failed `tar` into one of the three sentences.
+  `translateDiskFull` asks `isDiskFull` too, and its own list of words is gone. The errors as they were go to the server's log,
+  2,000 characters of each at most, because GNU `tar` writes a line for every file.
+- **One older assertion changed.** `archive.tar-names.spec.ts`, "refuses a name too long for any file", expected `bad archive`
+  from Extract with busybox. Those are busybox's own words, which the Decisions above take away, so it expects the "damaged"
+  sentence now. The Acceptance said that every spec passes unchanged; that line is corrected. The GNU half is as it was.
+- **The brief was wrong in one point:** not both programs always print the system's text. For a file that the disk took a part
+  of, GNU `tar` writes only `Wrote only 3584 of 10240 bytes`, and with one large file that is all it says. That line counts as a
+  full disk too. The image's busybox writes `tar: write error: No space left on device` every time.
+- **The words are read from what the program wrote, not from the error's message.** Node stops a program after 1 MB of error
+  lines, and then the message has none of them. A file that is *named* "No space left on device" isn't taken for a full disk.
+- **Also a folder that finds no space** gives the sentence, in a zip and in a tar. It was the raw error with a path.
+- **Tests first:** 47 of the 50 new cases failed on the old code, in `archive.failed-unpacking.spec.ts` (with GNU `tar` and with
+  busybox) and `backup.full-disk.spec.ts`. The three that passed are what 1.768.0 had brought to the restore. The write that a
+  zip can't do goes to `/dev/full`, so the refusal is the system's own.
+- **Each rule broken once, and seen by a test** (14): no words read, GNU's own line not taken, no quota, other capital letters,
+  the words in the middle of a line, the message read in place of the error lines, no sentence for the time limit, one kind for
+  every file, opening left out, nothing in the log for Files and for a restore, all of a long error in the log, a full disk
+  called a damaged zip, and a folder without space.
+- **On a real full disk,** a throwaway container with a `tmpfs` of 230 MB as the home, over HTTP, once with the image's busybox
+  and once with GNU `tar` 1.35. The answers were the same for both:
+
+  | What | Answer |
+  | --- | --- |
+  | Extract of a `.tar.gz` of 18 MB with 6 MB free | "The disk is full. Free some space and try again." |
+  | Extract of a `.zip` of the same | "The disk is full. Free some space and try again." |
+  | A restore, the disk filled when `tar` had begun | 413, "The disk filled up while restoring. Your home directory was left unchanged. Free some space and try again." |
+  | 20,000 random bytes named `noise.tar.gz`, opened | 400, "The tar.gz file is damaged or not tar.gz" |
+  | The same, unpacked | "The tar.gz file is damaged or not tar.gz" |
+
+  The list of the home with modes, sizes and checksums was the same before and after the two unpackings, and before and after
+  the failed restore. No working folder was left.
+- **The model of the restore** gives its recorded results, and `model.json` has the new contents of `backup.service.ts`.
+- **Left open** in [a todo](../../todos/raw-errors-an-unpacking-can-still-show.md): two errors that still have no sentence, and a
+  list of contents that is too long to read.
+
+The full `npm run check` runs once for this brief, 273 and 274; the outcome of 274 has its result.

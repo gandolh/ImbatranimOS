@@ -3,6 +3,7 @@ import { tmpdir } from "os";
 import { join } from "path";
 import { APPEARANCE_PREF } from "./dbus/settings";
 import { SessionBusService } from "./session-bus.service";
+import type { FilesService } from "../files/files.service";
 import type { PrefsService } from "../prefs/prefs.service";
 import type { SessionApps } from "../wayland/session-apps";
 import type { WaylandGateway } from "../wayland/wayland.gateway";
@@ -64,6 +65,7 @@ describe("SessionBusService and the icon theme Linux apps read", () => {
       { addSessionHooks: () => undefined } as unknown as WaylandGateway,
       {} as SessionApps,
       prefs as unknown as PrefsService,
+      {} as FilesService,
     );
   });
   afterEach(() => {

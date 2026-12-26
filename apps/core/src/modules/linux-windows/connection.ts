@@ -16,6 +16,7 @@ import { linuxClipboard } from "./clipboard";
 import { cursorCss, type LinuxCursorImage } from "./cursor";
 import { linuxSound } from "./sound";
 import { soundGain, useSoundStore } from "../../shared/store/soundStore";
+import { LinuxFileDialogs, type FileDialogAsk } from "./fileDialogs";
 import { LinuxNotifications, notifyAppStopped } from "./linuxNotifications";
 import { coveredWindows, WINDOW_CORNER_PX } from "./covered";
 import {
@@ -94,6 +95,7 @@ type ServerMessage =
       hasDefault?: boolean;
     }
   | { type: "notification_close"; id: number }
+  | { type: "file_dialog"; id: number; ask: FileDialogAsk | null }
   | { type: "app_stopped"; app: string; reason: "memory" }
   | ({ type: "text_input" } & LinuxTextInput);
 
@@ -195,6 +197,8 @@ export class LinuxWindowsConnection {
   private resuming = false;
   /** The session's Linux apps' notifications, as OS notifications. */
   private notifications: LinuxNotifications | null = null;
+  /** The files the session's Linux apps ask for. */
+  private readonly fileDialogs = new LinuxFileDialogs((m) => this.send(m));
 
   /** Browsers let a page make sound after a gesture: a press or a key does it. */
   private readonly onGesture = () => linuxSound.unlock();
@@ -550,7 +554,10 @@ export class LinuxWindowsConnection {
     else if (m.type === "clipboard" && typeof m.text === "string") void linuxClipboard.fromLinux(m.text);
     else if (m.type === "notification") this.notifications?.show(m);
     else if (m.type === "notification_close") this.notifications?.close(m.id);
-    else if (m.type === "app_stopped") notifyAppStopped(m.app);
+    else if (m.type === "file_dialog") {
+      if (m.ask) this.fileDialogs.show(m.id, m.ask);
+      else this.fileDialogs.takeAway(m.id);
+    } else if (m.type === "app_stopped") notifyAppStopped(m.app);
     else if (m.type === "text_input") this.textInput(m);
   }
 
@@ -691,6 +698,7 @@ export class LinuxWindowsConnection {
 
   /** The tab lost the host, no one closed a window: each keeps its place in the tab, and its app remembers none. */
   private closeAllWindows(): void {
+    this.fileDialogs.takeAllAway();
     const all = Object.values(useLinuxWindowsStore.getState().byWindow);
     const ids = new Set(all.map((t) => t.windowId));
     keepLinuxPlaces(useWindowStore.getState().windows.filter((w) => ids.has(w.id)));

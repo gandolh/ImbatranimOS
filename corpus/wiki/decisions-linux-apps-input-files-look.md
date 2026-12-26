@@ -1,6 +1,6 @@
 ---
-summary: Linux apps calls made while building briefs 45-49 (2026-11-06) - cursor images and the X11 clipboard bridge (48), a notification click via a source and an activation registry (49), the host speaks text-input-v3 itself and the phone's hidden input focuses on tap, launchers carry file types and launch takes a home-jailed file, shared-mime-info joins the image, the backend serves the Settings portal as a second bus service, and the fonts file answers the names apps ask for (2026-12-24, brief 242). The icon calls are in decisions-linux-apps-icons.md.
-updated: 2026-12-24
+summary: Linux apps calls made while building briefs 45-49 (2026-11-06) - cursor images and the X11 clipboard bridge (48), a notification click via a source and an activation registry (49), the host speaks text-input-v3 itself and the phone's hidden input focuses on tap, launchers carry file types and launch takes a home-jailed file, shared-mime-info joins the image, the backend serves the Settings portal as a second bus service and the FileChooser portal beside it, with the table of who uses our file dialog (2026-12-26, brief 226), and the fonts file answers the names apps ask for (2026-12-24, brief 242). The icon calls are in decisions-linux-apps-icons.md.
+updated: 2026-12-26
 ---
 
 # Decisions: Linux apps' input, files and look (2026-11-06)
@@ -56,6 +56,38 @@ change. Unknown keys answer NotFound, as the real portal does.
 with no per-app theme file; the client from the 2026-11-05 call already
 speaks D-Bus.
 - *Consequence*: GTK3 and Qt are not covered; prefs have no per-user scope, so every session bus is told.
+
+## Linux apps ask for files in the desktop's own dialog
+_2026-12-26_ — Brief 226. The backend answers the FileChooser portal (`linux-apps/dbus/file-chooser.ts`) on the name and
+the connection of the Settings portal; the tab shows `FilePicker`, and the app gets a `file://` address in the home.
+
+| App | Whose dialog | How it was seen (2026-12-26, dev container) |
+|---|---|---|
+| Firefox 162 (GTK 3) | ours, by `widget.use-xdg-desktop-portal.file-picker` = 1 in `firefox-policies.json` | uploads and Save Page As at 1280x800 and 390x844 |
+| Text Editor 51.0 (GTK 4) | ours, by itself | Open and Save as; `OpenFile` and `SaveFile` on the bus |
+| Mousepad 0.7.0 (GTK 3) | its own | a window of its own, nothing on the bus |
+| GIMP 3.2.8 (GTK 3) | its own | the same |
+| LibreOffice Writer 26.8 (GTK 3) | its own | the same |
+
+- **`GTK_USE_PORTAL=1` isn't set, so GTK 3 apps keep their dialog.** With it GTK 3 takes its settings from the portal
+  too: from the same home, Mousepad's font got smaller in the whole window and its title bar gained two buttons, in light
+  and in dark, with no dialog open. It didn't bring Mousepad our dialog either, because GTK 3 asks the portal only for an
+  app that uses `GtkFileChooserNative`. Answering GTK 3's keys as well was not tried.
+- **Where a request waits**: in the backend, in the session's `FileChooserServer`, at most ten minutes, one for each app
+  and five in all. When the tab's socket closes, a reload included, `tabLeft` tells each app "cancelled" at once; the
+  grace period of the session doesn't count. A desktop that outlives its tab would have to keep them or do the same.
+- **Every answer carries `uris`, the cancelled ones too, and goes to the app alone.** GTK 3 and GTK 4 read `uris` without
+  a look at the code, so an answer without it can crash them, and they hear only what is addressed to them.
+- **The path goes through the Files routes' own check** (`resolveSafe`), so no link leads out of the home. A file chosen
+  under Notes counts where it lies in the home. A save makes the folder that is typed, as our own apps' saves do.
+- **File types become extensions**, from the globs and from `shared-mime-info`; a type we can't put in extensions shows
+  every file. The app's first type, or the one it names, is the filter; there is no choice between several, and the
+  app's own extra choices (an encoding) aren't shown.
+- **It is modal for the whole desktop**, as our own apps' file dialogs are. The host has no xdg-foreign, so an app can't
+  say which of its windows asks.
+- **Several files**: the picker takes Files' selection rules, which moved to the kit (`packages/ui`, `selectionModel`).
+  On a touch screen a tap opens and a held finger chooses, as in Files.
+**Why**: a file window streamed as pictures is small on a phone and unlike Files, and the desktop had the dialog already.
 
 ## Cursor images: a PNG and a hotspot on the existing message
 _2026-11-06_ — Brief 48. A cursor surface goes to the tab as a small PNG with

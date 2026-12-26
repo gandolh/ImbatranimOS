@@ -115,6 +115,7 @@ function matches(pattern: string, namespace: string): boolean {
   return pattern === namespace;
 }
 
+/** What the portal's name answers: the settings here, and the file dialogs of `file-chooser.ts`. */
 const INTROSPECTION = `<!DOCTYPE node PUBLIC "-//freedesktop//DTD D-BUS Object Introspection 1.0//EN"
  "http://www.freedesktop.org/standards/dbus/1.0/introspect.dtd">
 <node>
@@ -129,6 +130,17 @@ const INTROSPECTION = `<!DOCTYPE node PUBLIC "-//freedesktop//DTD D-BUS Object I
       <arg direction="in" type="s"/><arg direction="in" type="s"/><arg direction="out" type="v"/>
     </method>
     <signal name="SettingChanged"><arg type="s"/><arg type="s"/><arg type="v"/></signal>
+    <property name="version" type="u" access="read"/>
+  </interface>
+  <interface name="org.freedesktop.portal.FileChooser">
+    <method name="OpenFile">
+      <arg direction="in" type="s"/><arg direction="in" type="s"/><arg direction="in" type="a{sv}"/>
+      <arg direction="out" type="o"/>
+    </method>
+    <method name="SaveFile">
+      <arg direction="in" type="s"/><arg direction="in" type="s"/><arg direction="in" type="a{sv}"/>
+      <arg direction="out" type="o"/>
+    </method>
     <property name="version" type="u" access="read"/>
   </interface>
   <interface name="org.freedesktop.DBus.Properties">

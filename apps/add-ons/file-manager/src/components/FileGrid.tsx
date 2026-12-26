@@ -1,8 +1,7 @@
 import { Folder } from "lucide-react";
-import { cn } from "@imbatranim/ui";
+import { cn, modeFromEvent, type SelectMode } from "@imbatranim/ui";
 import type { VirtualList } from "@imbatranim/ui";
 import type { FsEntry } from "../types";
-import { modeFromEvent, type SelectMode } from "../lib/selectionModel";
 import { GRID_PADDING, TILE_HEIGHT, TILE_WIDTH } from "../lib/fileSort";
 import { EntryIcon } from "./EntryIcon";
 

@@ -163,8 +163,15 @@ export class DbusConnection {
     });
   }
 
-  /** Emit a signal to whoever listens. */
-  signal(m: { path: string; interface: string; member: string; signature?: string; body?: unknown[] }): void {
+  /** Emit a signal to whoever listens, or to its `destination` alone, which gets it without asking the bus for it. */
+  signal(m: {
+    destination?: string;
+    path: string;
+    interface: string;
+    member: string;
+    signature?: string;
+    body?: unknown[];
+  }): void {
     this.send({
       type: MessageType.Signal,
       flags: NO_REPLY_EXPECTED,

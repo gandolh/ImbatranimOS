@@ -68,6 +68,8 @@ export type SessionHooks = {
   started?(session: string): void;
   /** A message from the tab the host doesn't take; true when handled. */
   tabMessage?(session: string, message: Record<string, unknown>): boolean;
+  /** The session's tab is gone, for a reload too: whatever it was asked and hasn't answered, it won't. */
+  tabLeft?(session: string): void;
 };
 
 /**
@@ -271,6 +273,7 @@ export class WaylandGateway implements OnApplicationBootstrap, OnModuleDestroy {
     s.awaitingAck.clear();
     s.grace = setTimeout(() => this.end(s), this.graceMs);
     s.grace.unref();
+    for (const h of this.hooks) h.tabLeft?.(s.id);
   }
 
   private onHostMessage(s: LiveSession, m: HostOutbound): void {

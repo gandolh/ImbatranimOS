@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState } from "react";
-import { applySelect, nextAnchor, rangeBetween, type SelectMode } from "../lib/selectionModel";
+import { applySelect, nextAnchor, rangeBetween, type SelectMode } from "@imbatranim/ui";
 
 export function useFileSelection() {
   const [selected, setSelected] = useState<Set<string>>(new Set());

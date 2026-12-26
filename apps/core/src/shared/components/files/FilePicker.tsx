@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import { ArrowUp, File as FileIcon, Folder, HardDrive, History } from "lucide-react";
 import { api } from "../../../lib/axios";
 import { PHONE } from "../../../lib/phone";
@@ -6,7 +6,8 @@ import { useRecentFilesQuery } from "../../../lib/recentFiles";
 import { useMedia } from "../../lib/useMedia";
 import { iconThemeFolder, useAppearanceStore } from "../../store/appearanceStore";
 import { themeIconUrl } from "../../../modules/linux-windows/themeIcon";
-import { Button, useTouchOnly } from "@imbatranim/ui";
+import { applySelect, modeFromEvent, nextAnchor, type SelectMode } from "@imbatranim/ui";
+import { Button, useLongPress, useTouchOnly } from "@imbatranim/ui";
 import { ThemeIcon, fileIconNames } from "@imbatranim/ui";
 import { Checkbox } from "@imbatranim/ui";
 import { ScrollArea } from "@imbatranim/ui";
@@ -45,6 +46,16 @@ const ROOTS = [
   { id: "home", label: "Home" },
   { id: "notes", label: "Notes" },
 ];
+
+type Choice = { root: string; path: string };
+
+const keyOf = (c: Choice) => `${c.root}:${c.path}`;
+
+/** What is chosen, by `keyOf`, and the file a range starts at. */
+type Selection = { keys: ReadonlySet<string>; anchor: string | null };
+/** A chosen row, in the colours the lists in Files have. */
+const CHOSEN_ROW = "bg-primary-container text-on-primary-container";
+const NOTHING: Selection = { keys: new Set(), anchor: null };
 
 type Start = { root: string; dir: string; entries: PickerEntry[] };
 
@@ -88,17 +99,25 @@ export function FilePicker({
   extensions,
   onPick,
   mode = "open",
+  multiple = false,
   suggestedName,
   startIn,
 }: {
   /** Preferred extensions, lowercase and without the dot. A hint, not a jail. */
   extensions?: string[];
-  onPick: (choice: { root: string; path: string }) => void;
+  /** The chosen file or folder, or with `multiple` one file and more. */
+  onPick: (choices: Choice[]) => void;
   /**
    * `directory` picks the folder currently browsed rather than a file — files
    * still render (so the user can see what is in there) but are inert.
    */
   mode?: "open" | "save" | "directory";
+  /**
+   * Several files at once, in the `open` mode: a click chooses as in Files, with Ctrl and Shift, and the button opens
+   * what is chosen. On a touch screen a tap opens and a long press chooses, as in Files; from then on a tap adds a file
+   * or takes it out.
+   */
+  multiple?: boolean;
   suggestedName?: string;
   /** The folder to open in, or a file in it; see {@link resolveStart}. */
   startIn?: { root: string; path: string };
@@ -182,7 +201,49 @@ export function FilePicker({
     );
   }, [entries, extensions, showAll, mode]);
 
-  const goUp = () => setDir((d) => d.split("/").slice(0, -1).join("/"));
+  const [selection, setSelection] = useState(NOTHING);
+  const files: Choice[] = showRecent
+    ? recent.map((f) => ({ root: f.root, path: f.path }))
+    : visible.filter((e) => e.type === "file").map((e) => ({ root, path: e.path }));
+  const chosen = multiple ? files.filter((f) => selection.keys.has(keyOf(f))) : [];
+  const isChosen = (file: Choice) => multiple && selection.keys.has(keyOf(file));
+
+  function choose(file: Choice, how: SelectMode) {
+    const key = keyOf(file);
+    const order = files.map(keyOf);
+    setSelection(({ keys, anchor }) => ({
+      keys: applySelect(keys, how, key, order, anchor),
+      anchor: nextAnchor(how, key, anchor),
+    }));
+  }
+
+  function pressFile(file: Choice, e: MouseEvent) {
+    if (!multiple || (touch && chosen.length === 0)) onPick([file]);
+    else choose(file, touch ? "toggle" : modeFromEvent(e));
+  }
+
+  const press = useLongPress<HTMLDivElement>(({ target }) => {
+    const row = target instanceof Element ? target.closest<HTMLElement>("[data-file]") : null;
+    const file = files.find((f) => keyOf(f) === row?.dataset.file);
+    if (file && !isChosen(file)) choose(file, touch ? "toggle" : "replace");
+  });
+
+  /** What a file's row has where several can be chosen. */
+  const fileRow = (file: Choice) =>
+    multiple && {
+      "data-file": keyOf(file),
+      "aria-pressed": isChosen(file),
+      onDoubleClick: () => {
+        if (!touch) onPick([file]);
+      },
+    };
+
+  function go(to: { root?: string; dir?: string; recent?: boolean }) {
+    setSelection(NOTHING);
+    setShowRecent(to.recent ?? false);
+    if (to.root !== undefined) setRoot(to.root);
+    if (to.dir !== undefined) setDir(to.dir);
+  }
 
   async function handleSave() {
     const trimmed = name.trim();
@@ -201,7 +262,7 @@ export function FilePicker({
       });
       if (!ok) return;
     }
-    onPick({ root, path: dir ? `${dir}/${trimmed}` : trimmed });
+    onPick([{ root, path: dir ? `${dir}/${trimmed}` : trimmed }]);
   }
 
   return (
@@ -228,11 +289,7 @@ export function FilePicker({
             size="sm"
             variant={r.id === root && !showRecent ? "selected" : "ghost"}
             className={cn("h-5 gap-1 px-1.5", touch && "h-target")}
-            onClick={() => {
-              setShowRecent(false);
-              setRoot(r.id);
-              setDir("");
-            }}
+            onClick={() => go({ root: r.id, dir: "" })}
           >
             <HardDrive size={11} />
             {r.label}
@@ -243,7 +300,7 @@ export function FilePicker({
             size="sm"
             variant={showRecent ? "selected" : "ghost"}
             className={cn("h-5 gap-1 px-1.5", touch && "h-target")}
-            onClick={() => setShowRecent(true)}
+            onClick={() => go({ recent: true })}
           >
             <History size={11} />
             Recent
@@ -257,7 +314,7 @@ export function FilePicker({
           aria-label="Up one folder"
           title="Up one folder"
           disabled={!dir}
-          onClick={goUp}
+          onClick={() => go({ dir: dir.split("/").slice(0, -1).join("/"), recent: showRecent })}
         >
           <ArrowUp size={11} />
         </Button>
@@ -266,7 +323,7 @@ export function FilePicker({
         </span>
       </div>
 
-      <div className="min-h-0 flex-1">
+      <div className="min-h-0 flex-1" {...(multiple && press)}>
         <ScrollArea className="h-full w-full">
           {showRecent && mode === "open" ? (
             recent.length === 0 ? (
@@ -283,15 +340,23 @@ export function FilePicker({
                     "border-outline-variant flex w-full items-center gap-2 border-b px-2 py-1 text-left",
                     tall,
                     "focus-visible:ring-primary outline-none focus-visible:ring-2 focus-visible:ring-inset",
-                    "hover:bg-surface-container-low",
+                    isChosen(f) ? CHOSEN_ROW : "hover:bg-surface-container-low",
                   )}
-                  onClick={() => onPick({ root: f.root, path: f.path })}
+                  onClick={(e) => pressFile(f, e)}
+                  {...fileRow(f)}
                 >
                   <RowIcon type="file" path={f.path} />
-                  <span className="font-ui text-on-surface text-control min-w-0 flex-1 truncate">
+                  <span
+                    className={cn("font-ui text-control min-w-0 flex-1 truncate", !isChosen(f) && "text-on-surface")}
+                  >
                     {f.path.split("/").pop() ?? f.path}
                   </span>
-                  <span className="font-ui text-on-surface-variant text-label min-w-0 shrink truncate">
+                  <span
+                    className={cn(
+                      "font-ui text-label min-w-0 shrink truncate",
+                      !isChosen(f) && "text-on-surface-variant",
+                    )}
+                  >
                     {ROOTS.find((r) => r.id === f.root)?.label ?? f.root}/{f.path}
                   </span>
                 </button>
@@ -307,29 +372,38 @@ export function FilePicker({
               <span className="font-ui text-control">Nothing here</span>
             </div>
           ) : (
-            visible.map((e) => (
-              <button
-                key={e.path}
-                type="button"
-                disabled={mode === "directory" && e.type === "file"}
-                className={cn(
-                  "border-outline-variant flex w-full items-center gap-2 border-b px-2 py-1 text-left",
-                  tall,
-                  "focus-visible:ring-primary outline-none focus-visible:ring-2 focus-visible:ring-inset",
-                  mode === "directory" && e.type === "file"
-                    ? "text-on-surface-variant/50 cursor-default"
-                    : "hover:bg-surface-container-low",
-                )}
-                onClick={() => {
-                  if (e.type === "directory") setDir(e.path);
-                  else if (mode === "open") onPick({ root, path: e.path });
-                  else if (mode === "save") setName(e.name);
-                }}
-              >
-                <RowIcon type={e.type} path={e.path} dimmed={mode === "directory" && e.type === "file"} />
-                <span className="font-ui text-on-surface text-control min-w-0 flex-1 truncate">{e.name}</span>
-              </button>
-            ))
+            visible.map((e) => {
+              const file = { root, path: e.path };
+              const picked = e.type === "file" && isChosen(file);
+              return (
+                <button
+                  key={e.path}
+                  type="button"
+                  disabled={mode === "directory" && e.type === "file"}
+                  className={cn(
+                    "border-outline-variant flex w-full items-center gap-2 border-b px-2 py-1 text-left",
+                    tall,
+                    "focus-visible:ring-primary outline-none focus-visible:ring-2 focus-visible:ring-inset",
+                    mode === "directory" && e.type === "file"
+                      ? "text-on-surface-variant/50 cursor-default"
+                      : picked
+                        ? CHOSEN_ROW
+                        : "hover:bg-surface-container-low",
+                  )}
+                  onClick={(ev) => {
+                    if (e.type === "directory") go({ dir: e.path });
+                    else if (mode === "open") pressFile(file, ev);
+                    else if (mode === "save") setName(e.name);
+                  }}
+                  {...(e.type === "file" && fileRow(file))}
+                >
+                  <RowIcon type={e.type} path={e.path} dimmed={mode === "directory" && e.type === "file"} />
+                  <span className={cn("font-ui text-control min-w-0 flex-1 truncate", !picked && "text-on-surface")}>
+                    {e.name}
+                  </span>
+                </button>
+              );
+            })
           )}
         </ScrollArea>
       </div>
@@ -355,8 +429,19 @@ export function FilePicker({
         )}
         <div className="flex-1" />
         {mode === "directory" && (
-          <Button size="sm" variant="primary" className={tall} onClick={() => onPick({ root, path: dir })}>
+          <Button size="sm" variant="primary" className={tall} onClick={() => onPick([{ root, path: dir }])}>
             Select this folder
+          </Button>
+        )}
+        {multiple && (
+          <Button
+            size="sm"
+            variant="primary"
+            className={tall}
+            disabled={chosen.length === 0}
+            onClick={() => onPick(chosen)}
+          >
+            {chosen.length > 1 ? `Open ${chosen.length} files` : "Open"}
           </Button>
         )}
         {mode === "save" && (

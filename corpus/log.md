@@ -7329,7 +7329,7 @@ From [the weight and reach research](wiki/research-weight-and-reach.md), after t
   with a light game.
 - **Everyday use.** [224](briefs/todo/224-the-media-player-opens-mkv-films.md): MKV films.
   [225](briefs/todo/225-large-photo-folders-open-with-small-pictures.md): thumbnails.
-  [226](briefs/todo/226-linux-apps-use-the-desktops-file-dialog.md): one file dialog.
+  [226](briefs/done/226-linux-apps-use-the-desktops-file-dialog.md): one file dialog.
   [227](briefs/todo/227-share-from-android-into-files.md): Android's Share list.
 
 Order: 216, 217, 218, then 219. 221 after 201 and 203, then 223. The emulator waits for the owner's word.
@@ -8339,3 +8339,9 @@ container at all without its sandbox switched off, VSCodium ends on Wayland beca
 and an SDL game finds no OpenGL. The brief is in `blocked/` with its tables, and
 [What the Wayland walk found](todos/what-the-wayland-walk-found.md) has the ten points.
 
+## [2026-12-26] done | Linux apps use the desktop's file dialog
+
+Firefox and GTK 4 apps open and save files in the desktop's own dialog (1.823.0), several files at once with Ctrl, Shift or a held finger.
+A closed tab or ten minutes without an answer tells the app "cancelled". Mousepad, GIMP and LibreOffice keep their own file window: GTK 3's
+switch for ours changes an app's font and title bar, and brought Mousepad no other dialog. The table is in
+[the decisions page](wiki/decisions-linux-apps-input-files-look.md#linux-apps-ask-for-files-in-the-desktops-own-dialog). Ready for deploy.

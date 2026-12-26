@@ -288,6 +288,21 @@ describe("WaylandGateway", () => {
     await again.closed;
   });
 
+  it("says at once that the tab is gone, for a reload too, and says it for that session alone", async () => {
+    gateway.graceMs = 60_000;
+    const left: string[] = [];
+    gateway.addSessionHooks({ tabLeft: (session) => left.push(`${session} ${gateway.hasSession(session)}`) });
+    const staying = open("session=ponmlkjihgfedcba");
+    const leaving = open(`session=${SESSION}`);
+    await Promise.all([staying.opened, leaving.opened]);
+    await until(() => host.listeners.size === 2);
+    expect(left).toEqual([]);
+    leaving.ws.close();
+    await until(() => left.length > 0);
+    expect(left).toEqual([`${SESSION} false`]);
+    expect(host.closed).toEqual([]);
+  });
+
   it("lets a reload's socket take over when the old one closes after it arrived", async () => {
     const old = open(`session=${SESSION}`);
     await old.opened;

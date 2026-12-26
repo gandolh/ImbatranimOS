@@ -1,11 +1,10 @@
 import { memo, useLayoutEffect, useRef, type RefObject } from "react";
 import { Folder, Download, Pencil, Copy, Scissors, Trash2, ArrowDown, ArrowUp } from "lucide-react";
-import { cn, useSystem } from "@imbatranim/ui";
+import { cn, modeFromEvent, useSystem, type SelectMode } from "@imbatranim/ui";
 import { Tooltip } from "@imbatranim/ui";
 import { Button } from "@imbatranim/ui";
 import type { VirtualList } from "@imbatranim/ui";
 import type { FsEntry } from "../types";
-import { modeFromEvent, type SelectMode } from "../lib/selectionModel";
 import { ariaSort, SORT_LABELS, type SortDir, type SortKey } from "../lib/fileSort";
 import { formatSize } from "../lib/entryPresentation";
 import { EntryIcon } from "./EntryIcon";

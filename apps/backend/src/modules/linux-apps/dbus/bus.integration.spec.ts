@@ -1,18 +1,20 @@
 import { execFile, spawn, spawnSync, type ChildProcess } from "node:child_process";
 import { once } from "node:events";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { BUS, DbusConnection } from "./connection";
 import { CLOSED_BY_CALL, NOTIFICATIONS, NotificationsServer, type ShownNotification } from "./notifications";
+import { FILE_CHOOSER } from "./file-chooser";
 import { APPEARANCE, GTK_INTERFACE, SETTINGS, SettingsServer } from "./settings";
 import { SessionBusService } from "../session-bus.service";
 import { sessionBusPath } from "../session-bus.paths";
+import { FilesService } from "../../files/files.service";
 import type { PrefsService } from "../../prefs/prefs.service";
 import type { SessionApps } from "../../wayland/session-apps";
-import type { WaylandGateway } from "../../wayland/wayland.gateway";
-import type { Message } from "./wire";
+import type { SessionHooks, WaylandGateway } from "../../wayland/wayland.gateway";
+import { Variant, type Message } from "./wire";
 
 const has = (cmd: string) => spawnSync("sh", ["-c", `command -v ${cmd}`]).status === 0;
 const withBus = has("dbus-daemon") && has("gdbus") ? describe : describe.skip;
@@ -226,12 +228,20 @@ withBus("the notification service on a real session bus", () => {
 
 withBus("the bus the backend starts for a desktop session", () => {
   let runtimeDir: string;
+  /** What the backend hears of the session and its tab, and what it sent there. */
+  let hooks: SessionHooks;
+  let sent: { type: string; id: number; ask: { title: string } | null }[];
   const kept = process.env;
   const pids: number[] = [];
 
   beforeEach(() => {
     runtimeDir = mkdtempSync(join(tmpdir(), "imb-run-"));
-    process.env = { ...kept, XDG_RUNTIME_DIR: runtimeDir, XDG_CONFIG_HOME: join(runtimeDir, "config") };
+    process.env = {
+      ...kept,
+      XDG_RUNTIME_DIR: runtimeDir,
+      XDG_CONFIG_HOME: join(runtimeDir, "config"),
+      FILES_ROOT: join(runtimeDir, "home"),
+    };
   });
   afterEach(() => {
     for (const pid of pids.splice(0)) process.kill(pid);
@@ -247,14 +257,19 @@ withBus("the bus the backend starts for a desktop session", () => {
 
   /** Start the session's bus as the backend does, and answer its address once the portal is on it. */
   async function started(): Promise<string> {
-    let start: (session: string) => void = () => undefined;
+    const here: typeof sent = (sent = []);
     const service = new SessionBusService(
-      { addSessionHooks: (hooks: { started: typeof start }) => (start = hooks.started) } as unknown as WaylandGateway,
+      {
+        addSessionHooks: (h: SessionHooks) => (hooks = h),
+        sendToTab: (_: string, m: (typeof sent)[number]) => here.push(m),
+        hasSession: () => true,
+      } as unknown as WaylandGateway,
       { record: (_: string, pid: number) => pids.push(pid), exited: () => undefined } as unknown as SessionApps,
       { get: () => null, onChange: () => undefined } as unknown as PrefsService,
+      new FilesService(),
     );
     service.onModuleInit();
-    start("one");
+    hooks.started?.("one");
     const address = `unix:path=${sessionBusPath(runtimeDir, "one")}`;
     for (let i = 0; i < 100; i++) {
       const names = await ask(address, "ListNames").catch(() => "");
@@ -283,5 +298,103 @@ withBus("the bus the backend starts for a desktop session", () => {
       ...["--method", `${SETTINGS.interface}.ReadAll`, "[]"],
     ]);
     await expect(asked).rejects.toThrow(/Spawn/);
+  });
+
+  describe("and the file dialogs on it", () => {
+    const REQUESTS = `${SETTINGS.path}/request`;
+    const until = async (done: () => boolean) => {
+      for (let i = 0; i < 150 && !done(); i++) await new Promise((r) => setTimeout(r, 20));
+      expect(done()).toBe(true);
+    };
+
+    /** An app on the bus. It asks for no signal, as GTK doesn't: an answer reaches it only when it is sent to it. */
+    async function app(address: string) {
+      const bus = await DbusConnection.open(address.replace("unix:path=", ""), process.getuid!());
+      const heard = hear(bus);
+      const to = { destination: SETTINGS.name, path: SETTINGS.path };
+      return {
+        bus,
+        heard: () => heard.map((m) => [m.path, m.member, m.body[0], (m.body[1] as [string, Variant][])[0][1].value]),
+        name: bus.uniqueName.slice(1).replace(".", "_"),
+        ask: async (title: string, token: string) => {
+          const options = [
+            ["handle_token", new Variant("s", token)],
+            ["multiple", new Variant("b", true)],
+          ];
+          const reply = await bus.call({
+            ...to,
+            interface: FILE_CHOOSER,
+            member: "OpenFile",
+            signature: "ssa{sv}",
+            body: ["", title, options],
+          });
+          return reply.body[0] as string;
+        },
+      };
+    }
+
+    it("shows an app's request in the tab, and gives that app alone the files", async () => {
+      const address = await started();
+      const firefox = await app(address);
+      const other = await app(address);
+      await other.bus.call({
+        destination: BUS.name,
+        path: BUS.path,
+        interface: BUS.interface,
+        member: "AddMatch",
+        signature: "s",
+        body: ["type='signal',interface='org.freedesktop.portal.Request'"],
+      });
+      mkdirSync(join(runtimeDir, "home"));
+      writeFileSync(join(runtimeDir, "home", "a b.jpg"), "");
+      const handle = await firefox.ask("File Upload", "t1");
+      expect(handle).toBe(`${REQUESTS}/${firefox.name}/t1`);
+      await until(() => sent.length === 1);
+      expect(sent[0]).toMatchObject({
+        type: "file_dialog",
+        ask: { mode: "open", title: "File Upload", multiple: true },
+      });
+      const answer = { type: "file_dialog_answer", id: sent[0].id, choices: [{ root: "home", path: "a b.jpg" }] };
+      expect(hooks.tabMessage?.("one", answer)).toBe(true);
+      hooks.tabMessage?.("one", answer);
+      await until(() => firefox.heard().length > 0);
+      await other.ask("After it", "t1");
+      expect(firefox.heard()).toEqual([[handle, "Response", 0, [`file://${runtimeDir}/home/a%20b.jpg`]]]);
+      expect(other.heard()).toEqual([]);
+      firefox.bus.close();
+      other.bus.close();
+    });
+
+    it("says cancelled to a second request and when the tab leaves, and nothing to an app that closes its own", async () => {
+      const editor = await app(await started());
+      const first = await editor.ask("First", "a");
+      const second = await editor.ask("Second", "b");
+      await until(() => editor.heard().length === 1);
+      expect(editor.heard()).toEqual([[second, "Response", 1, []]]);
+      expect(sent.map((m) => m.ask?.title)).toEqual(["First"]);
+      const close = { destination: SETTINGS.name, interface: "org.freedesktop.portal.Request", member: "Close" };
+      await editor.bus.call({ ...close, path: first });
+      expect(sent.at(-1)).toEqual({ type: "file_dialog", id: sent[0].id, ask: null });
+      const third = await editor.ask("Third", "c");
+      await until(() => sent.length === 3);
+      hooks.tabLeft?.("one");
+      await until(() => editor.heard().length === 2);
+      expect(editor.heard()[1]).toEqual([third, "Response", 1, []]);
+      editor.bus.close();
+    });
+
+    it("takes the dialog away when its app is gone, and says to GTK 4 that it is there", async () => {
+      const address = await started();
+      const gdbus = (...args: string[]) =>
+        run("gdbus", [
+          ...["call", "--address", address, "--dest", SETTINGS.name, "--object-path", SETTINGS.path, "--method"],
+          ...args,
+        ]).then((r) => r.stdout.trim());
+      expect(await gdbus("org.freedesktop.DBus.Properties.Get", FILE_CHOOSER, "version")).toBe("(<uint32 4>,)");
+      expect(await gdbus(`${FILE_CHOOSER}.SaveFile`, "", "Save it", "{'current_name': <'a.txt'>}")).toMatch(
+        /^\(objectpath '\/org\/freedesktop\/portal\/desktop\/request\/1_\d+\/imbatranim1',\)$/,
+      );
+      await until(() => sent.length > 0 && sent.at(-1)!.ask === null);
+    });
   });
 });

@@ -85,6 +85,18 @@ included, shows as an ordinary OS notification titled with the app's name.
 Clearing it in the notification centre tells the app. Clicking it does
 nothing yet.
 
+### Files that Linux apps ask for
+
+Firefox and GTK 4 apps open and save files through the desktop's own file
+dialog. The app asks on the session bus (the FileChooser portal, on the name
+that also answers with the desktop's mode and accent), the backend passes the
+question to the tab, and the app gets the file's address in the home folder.
+An app that asks for several files gets them in one go: choose with Ctrl and
+Shift as in Files, or on a touch screen hold a finger on the first one and tap
+the others. When the tab goes, or nobody answers for ten minutes, the app is
+told that the dialog was cancelled. An app that doesn't ask this way, such as
+Mousepad, GIMP or LibreOffice, shows a file window of its own.
+
 ## No root, by design
 
 Everything inside the container, the shell you get in Terminal and the process that serves the desktop, runs as `imbatranim`, an unprivileged user created in the image. There is no sudo, and the container is not meant to run as root or privileged. Features that would need root are on the project's rejection list ([corpus/wiki/real-os-gaps.md](../corpus/wiki/real-os-gaps.md)).

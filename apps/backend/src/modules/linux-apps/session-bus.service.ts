@@ -4,8 +4,11 @@ import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { BUS, DbusConnection } from "./dbus/connection";
+import { FileChooserServer, type Choice } from "./dbus/file-chooser";
+import { extensionsOf } from "./dbus/file-types";
 import { NOTIFICATIONS, NotificationsServer } from "./dbus/notifications";
 import { SETTINGS, APPEARANCE_PREF, SettingsServer } from "./dbus/settings";
+import { FilesService } from "../files/files.service";
 import { PrefsService } from "../prefs/prefs.service";
 import { SessionApps } from "../wayland/session-apps";
 import { WaylandGateway } from "../wayland/wayland.gateway";
@@ -24,6 +27,12 @@ const START_TIMEOUT_MS = 5_000;
  * own settings file.
  */
 const PORTAL_SERVICE = `[D-BUS Service]\nName=${SETTINGS.name}\nExec=/bin/false\n`;
+
+function isChoice(v: unknown): v is Choice {
+  if (typeof v !== "object" || v === null) return false;
+  const { root, path } = v as Record<string, unknown>;
+  return typeof root === "string" && typeof path === "string";
+}
 
 const isU32 = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v) && v > 0 && v <= 0xffffffff;
 
@@ -44,18 +53,23 @@ const isU32 = (v: unknown): v is number => typeof v === "number" && Number.isInt
  * the toolkits' own files in the home (`toolkit-icons.ts`), written at start
  * and at every change of the look, the mode or the icon choice. A GTK 4 app
  * asks the portal for every setting, and hears a change of these while it runs.
+ *
+ * On the same name an app can ask for a file: the desktop's own dialog opens in
+ * the session's tab (`dbus/file-chooser.ts`).
  */
 @Injectable()
 export class SessionBusService implements OnModuleInit {
   private readonly logger = new Logger(SessionBusService.name);
   private readonly servers = new Map<string, NotificationsServer>();
   private readonly settings = new Map<string, SettingsServer>();
+  private readonly choosers = new Map<string, FileChooserServer>();
   private unavailable = false;
 
   constructor(
     private readonly gateway: WaylandGateway,
     private readonly apps: SessionApps,
     private readonly prefs: PrefsService,
+    private readonly files: FilesService,
   ) {}
 
   onModuleInit(): void {
@@ -69,6 +83,7 @@ export class SessionBusService implements OnModuleInit {
     this.gateway.addSessionHooks({
       started: (session) => void this.start(session),
       tabMessage: (session, m) => this.fromTab(session, m),
+      tabLeft: (session) => this.choosers.get(session)?.tabLeft(),
     });
   }
 
@@ -117,9 +132,9 @@ export class SessionBusService implements OnModuleInit {
       this.logger.warn(`Session bus without notifications: ${(e as Error).message}`);
     }
     try {
-      await this.serveSettings(session, path);
+      await this.servePortal(session, path);
     } catch (e) {
-      this.logger.warn(`Session bus without appearance settings: ${(e as Error).message}`);
+      this.logger.warn(`Session bus without appearance settings and file dialogs: ${(e as Error).message}`);
     }
   }
 
@@ -204,13 +219,38 @@ export class SessionBusService implements OnModuleInit {
     this.servers.set(session, server);
   }
 
-  /** Answer the Settings portal with the desktop's mode and accent. */
-  private async serveSettings(session: string, path: string): Promise<void> {
+  /** Answer the portal's name: the desktop's mode and accent, and its file dialog. */
+  private async servePortal(session: string, path: string): Promise<void> {
     const bus = await DbusConnection.open(path, process.getuid?.() ?? 0);
     const server = new SettingsServer((m) => bus.signal(m), this.prefs.get(APPEARANCE_PREF), configHome());
-    bus.onMethodCall((call) => server.handle(call));
+    const chooser = new FileChooserServer(
+      (m) => bus.signal(m),
+      {
+        show: (id, ask) => {
+          this.gateway.sendToTab(session, { type: "file_dialog", id, ask });
+          return this.gateway.hasSession(session);
+        },
+        takeAway: (id) => this.gateway.sendToTab(session, { type: "file_dialog", id, ask: null }),
+      },
+      this.files,
+      (filter) => extensionsOf(filter, linuxAppsPaths()?.profile ?? ""),
+    );
+    bus.onMethodCall((call) => chooser.handle(call) ?? server.handle(call));
+    bus.onSignal((m) => {
+      if (m.sender === BUS.name && m.member === "NameOwnerChanged") chooser.appLeft(String(m.body[0]));
+    });
     bus.onClose(() => {
+      chooser.dispose();
+      if (this.choosers.get(session) === chooser) this.choosers.delete(session);
       if (this.settings.get(session) === server) this.settings.delete(session);
+    });
+    await bus.call({
+      destination: BUS.name,
+      path: BUS.path,
+      interface: BUS.interface,
+      member: "AddMatch",
+      signature: "s",
+      body: [`type='signal',sender='${BUS.name}',member='NameOwnerChanged',arg2=''`],
     });
     const reply = await bus.call({
       destination: BUS.name,
@@ -225,10 +265,16 @@ export class SessionBusService implements OnModuleInit {
       throw new Error(`${SETTINGS.name} is taken`);
     }
     this.settings.set(session, server);
+    this.choosers.set(session, chooser);
   }
 
-  /** The owner closed or clicked a Linux app's notification in the OS. */
+  /** The owner answered a Linux app's file dialog, or closed or clicked its notification in the OS. */
   private fromTab(session: string, m: Record<string, unknown>): boolean {
+    if (m.type === "file_dialog_answer") {
+      const choices = Array.isArray(m.choices) && m.choices.every(isChoice) ? m.choices : [];
+      if (isU32(m.id)) void this.choosers.get(session)?.answeredByUser(m.id, choices);
+      return true;
+    }
     if (m.type === "notification_action") {
       if (isU32(m.id) && typeof m.key === "string" && m.key.length <= 64) {
         this.servers.get(session)?.actionByUser(m.id, m.key);

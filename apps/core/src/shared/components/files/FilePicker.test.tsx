@@ -12,8 +12,18 @@ const entry = (path: string, type: "file" | "directory" = "file") => ({
   modifiedAt: "2026-12-01T10:00:00Z",
 });
 const ANSWERS: Record<string, unknown> = {
-  "/files": [entry("Music", "directory"), entry("Work", "directory"), entry("rules.pdf"), entry("sums.xlsx")],
-  "/files/recent": [{ id: 1, root: "home", path: "Work/old plan.md", appId: "notepad", lastOpened: "" }],
+  "/files": [
+    entry("Music", "directory"),
+    entry("Work", "directory"),
+    entry("draft.txt"),
+    entry("rules.pdf"),
+    entry("sums.xlsx"),
+    entry("tax.pdf"),
+  ],
+  "/files/recent": [
+    { id: 1, root: "home", path: "Work/old plan.md", appId: "notepad", lastOpened: "" },
+    { id: 2, root: "notes", path: "ideas.md", appId: "notepad", lastOpened: "" },
+  ],
 };
 vi.mock("../../../lib/axios", () => ({
   api: {
@@ -112,5 +122,127 @@ describe("the pictures in the file dialogs", () => {
     await open("imbatranimos", "open");
     expect(ROWS.map(picture)).toEqual(["folder 12", "folder 12", "file 12", "file 12"]);
     expect(host.querySelector("img")).toBeNull();
+  });
+});
+
+describe("choosing several files", () => {
+  const realMatchMedia = window.matchMedia;
+  let picked: { root: string; path: string }[][];
+
+  beforeEach(() => {
+    picked = [];
+  });
+  afterEach(() => {
+    window.matchMedia = realMatchMedia;
+  });
+
+  async function show(multiple?: boolean, touchOnly = false) {
+    window.matchMedia = ((media: string) => ({
+      matches: touchOnly && media.includes("pointer: coarse"),
+      media,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    })) as unknown as typeof window.matchMedia;
+    act(() =>
+      root.render(
+        <QueryClientProvider client={queryClient}>
+          <FilePicker multiple={multiple} onPick={(choices) => picked.push(choices)} />
+        </QueryClientProvider>,
+      ),
+    );
+    await settle();
+  }
+
+  const click = (name: string, keys: MouseEventInit = {}) =>
+    act(() => {
+      button(name).dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, ...keys }));
+    });
+  /** A finger held on a row, as Android's Chrome tells it: the menu's event, then the lift and a click. */
+  const hold = (name: string) =>
+    act(() => {
+      const touch = (type: string) =>
+        button(name).dispatchEvent(
+          Object.assign(new MouseEvent(type, { bubbles: true, cancelable: true }), { pointerType: "touch" }),
+        );
+      for (const type of ["pointerdown", "contextmenu", "pointerup", "click"]) touch(type);
+    });
+  const chosen = () => [...host.querySelectorAll('[aria-pressed="true"]')].map((row) => row.textContent);
+  const opens = () => [...host.querySelectorAll("button")].filter((b) => /^Open( |$)/.test(b.textContent ?? ""));
+  const home = (...paths: string[]) => paths.map((path) => ({ root: "home", path }));
+
+  it("takes one file, a file more with Ctrl and a range with Shift, and opens them in the list's order", async () => {
+    await show(true);
+    expect([opens()[0].textContent, opens()[0].disabled]).toEqual(["Open", true]);
+    click("tax.pdf");
+    click("sums.xlsx");
+    expect([chosen(), opens()[0].textContent, opens()[0].disabled]).toEqual([["sums.xlsx"], "Open", false]);
+    click("draft.txt", { ctrlKey: true });
+    expect([chosen(), opens()[0].textContent]).toEqual([["draft.txt", "sums.xlsx"], "Open 2 files"]);
+    click("draft.txt", { ctrlKey: true });
+    expect(chosen()).toEqual(["sums.xlsx"]);
+    click("rules.pdf");
+    click("tax.pdf", { shiftKey: true });
+    expect([chosen(), opens()[0].textContent]).toEqual([["rules.pdf", "sums.xlsx", "tax.pdf"], "Open 3 files"]);
+    expect(picked).toEqual([]);
+    act(() => opens()[0].click());
+    expect(picked).toEqual([home("rules.pdf", "sums.xlsx", "tax.pdf")]);
+  });
+
+  it("opens the file that is double-clicked", async () => {
+    await show(true);
+    click("draft.txt");
+    act(() => {
+      button("rules.pdf").dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
+    });
+    expect(picked).toEqual([home("rules.pdf")]);
+  });
+
+  it("chooses with a held finger on a touch screen, and then with taps; a tap alone opens", async () => {
+    await show(true, true);
+    hold("draft.txt");
+    expect([chosen(), picked]).toEqual([["draft.txt"], []]);
+    click("rules.pdf");
+    hold("tax.pdf");
+    click("rules.pdf");
+    expect([chosen(), opens()[0].textContent]).toEqual([["draft.txt", "tax.pdf"], "Open 2 files"]);
+    click("draft.txt");
+    click("tax.pdf");
+    expect([chosen(), picked]).toEqual([[], []]);
+    click("sums.xlsx");
+    expect(picked).toEqual([home("sums.xlsx")]);
+  });
+
+  it("forgets what was chosen when it goes to another place", async () => {
+    await show(true);
+    click("draft.txt");
+    click("Work");
+    await settle();
+    expect(chosen()).toEqual([]);
+    click("draft.txt");
+    click("Home");
+    await settle();
+    expect([chosen(), opens()[0].disabled]).toEqual([[], true]);
+  });
+
+  it("chooses among the recent files too, each in its own place", async () => {
+    await show(true);
+    click("Recent");
+    await settle();
+    click("old plan.md");
+    click("ideas.md", { ctrlKey: true });
+    act(() => opens()[0].click());
+    expect(picked).toEqual([
+      [
+        { root: "home", path: "Work/old plan.md" },
+        { root: "notes", path: "ideas.md" },
+      ],
+    ]);
+  });
+
+  it("is only there where it was asked for: else a click opens, and there is no button", async () => {
+    await show();
+    expect(opens()).toEqual([]);
+    click("draft.txt", { ctrlKey: true });
+    expect(picked).toEqual([home("draft.txt")]);
   });
 });

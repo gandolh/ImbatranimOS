@@ -1,4 +1,5 @@
 import { Module } from "@nestjs/common";
+import { FilesModule } from "../files/files.module";
 import { PrefsModule } from "../prefs/prefs.module";
 import { WaylandModule } from "../wayland/wayland.module";
 import { LinuxAppsController } from "./linux-apps.controller";
@@ -12,7 +13,7 @@ import { SessionBusService } from "./session-bus.service";
  * changes come only from one.
  */
 @Module({
-  imports: [WaylandModule, PrefsModule],
+  imports: [WaylandModule, PrefsModule, FilesModule],
   controllers: [LinuxAppsController],
   providers: [LinuxAppsService, LinuxAppUpdatesService, SessionBusService],
   exports: [LinuxAppsService],

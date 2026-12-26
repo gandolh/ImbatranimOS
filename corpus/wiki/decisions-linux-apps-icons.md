@@ -135,7 +135,7 @@ one was light on a dark desktop before, with the dark variant's pale icons on it
   was last closed. Two walks on one home differ by a pixel without any change of code. Start each from the same home.
 - *What brief 226 has to keep*, which answers on the same name: the service file, every key here, and the signal. With
   `GTK_USE_PORTAL=1` a GTK 3 app would take these settings from the portal as well, the dark variant of the icons among
-  them, and GTK 3's window stays light. That has to be tried first.
+  them, and GTK 3's window stays light. Brief 226 tried it on 2026-12-26: the font and the title bar changed, so it isn't set.
 - *Rejected*: the icon theme alone (it moves fonts and title bars); a fixed theme name whose `Inherits` line changes (an
   open app doesn't look again); a watch on the file.
 

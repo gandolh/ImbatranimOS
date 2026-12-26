@@ -47,6 +47,8 @@ export type NotificationsTab = {
 };
 
 export type SignalSender = (m: {
+  /** The one app that hears it; without it, whoever listens. */
+  destination?: string;
   path: string;
   interface: string;
   member: string;

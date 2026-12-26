@@ -15,33 +15,52 @@ type PickRequest = {
   suggestedName?: string;
   /** The folder to open in (or a file in it); FilePicker checks it can be reached. */
   startIn?: FileChoice;
-  resolve: (choice: FileChoice | null) => void;
+  /** In the `open` mode: several files at once. */
+  multiple?: boolean;
+  resolve: (choices: FileChoice[] | null) => void;
 };
 
 type PortalStore = {
   queue: PickRequest[];
   push: (req: PickRequest) => void;
   /** Resolve the front request and show the next one. */
-  settle: (choice: FileChoice | null) => void;
+  settle: (choices: FileChoice[] | null) => void;
+  /** Take a request back, in front or in the queue: it ends as if its dialog had been closed. */
+  withdraw: (id: number) => void;
 };
 
 const usePortalStore = create<PortalStore>((set, get) => ({
   queue: [],
   push: (req) => set((s) => ({ queue: [...s.queue, req] })),
-  settle: (choice) => {
+  settle: (choices) => {
     const [head, ...rest] = get().queue;
     set({ queue: rest });
-    head?.resolve(choice);
+    head?.resolve(choices);
+  },
+  withdraw: (id) => {
+    const taken = get().queue.find((req) => req.id === id);
+    set((s) => ({ queue: s.queue.filter((req) => req !== taken) }));
+    taken?.resolve(null);
   },
 }));
 
 let nextId = 1;
 
+type Ask = Omit<PickRequest, "id" | "resolve">;
+
+/** Every file the user chose, or null when the dialog was closed. `gone` takes the request back. */
 // eslint-disable-next-line react-refresh/only-export-components
-export function requestPick(req: Omit<PickRequest, "id" | "resolve">): Promise<FileChoice | null> {
-  return new Promise<FileChoice | null>((resolve) => {
-    usePortalStore.getState().push({ ...req, id: nextId++, resolve });
+export function requestFiles(req: Ask, gone?: AbortSignal): Promise<FileChoice[] | null> {
+  return new Promise((resolve) => {
+    const id = nextId++;
+    usePortalStore.getState().push({ ...req, id, resolve });
+    gone?.addEventListener("abort", () => usePortalStore.getState().withdraw(id));
   });
+}
+
+// eslint-disable-next-line react-refresh/only-export-components
+export async function requestPick(req: Omit<Ask, "multiple">): Promise<FileChoice | null> {
+  return (await requestFiles(req))?.[0] ?? null;
 }
 
 /** Mounted once at the desktop root; renders the front of the queue. */
@@ -63,7 +82,8 @@ export function FilePortalHost() {
         extensions={head.extensions}
         suggestedName={head.suggestedName}
         startIn={head.startIn}
-        onPick={(choice) => settle(choice)}
+        multiple={head.multiple}
+        onPick={(choices) => settle(choices)}
       />
     </Dialog>
   );

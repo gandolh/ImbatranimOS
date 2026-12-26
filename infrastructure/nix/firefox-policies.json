@@ -2,7 +2,8 @@
   "policies": {
     "Preferences": {
       "dom.ipc.processPrelaunch.enabled": { "Value": false, "Status": "default" },
-      "browser.newtab.preload": { "Value": false, "Status": "default" }
+      "browser.newtab.preload": { "Value": false, "Status": "default" },
+      "widget.use-xdg-desktop-portal.file-picker": { "Value": 1, "Status": "default" }
     }
   }
 }

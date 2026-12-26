@@ -53,6 +53,7 @@ export { isTextEntry } from "./lib/textEntry";
 export { desktopSessionId, renewDesktopSessionId } from "./lib/desktopSession";
 export { fileName, FileConflictError, UploadTooLargeError } from "./lib/files";
 export { fileIconNames } from "./lib/fileIconNames";
+export { applySelect, modeFromEvent, nextAnchor, rangeBetween, type SelectMode } from "./lib/selectionModel";
 export {
   BOM,
   decodeFileText,

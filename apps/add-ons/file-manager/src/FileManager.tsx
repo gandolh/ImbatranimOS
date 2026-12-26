@@ -43,7 +43,7 @@ import { PropertiesDialog } from "./components/PropertiesDialog";
 import { ScrollArea } from "@imbatranim/ui";
 import { Tooltip } from "@imbatranim/ui";
 import { cn } from "@imbatranim/ui";
-import { useVirtualList } from "@imbatranim/ui";
+import { useVirtualList, type SelectMode } from "@imbatranim/ui";
 import { useElementSize, useTouchOnly } from "@imbatranim/ui";
 import { Breadcrumb } from "./components/Breadcrumb";
 import { SearchBox } from "./components/SearchBox";
@@ -77,7 +77,6 @@ import { nextSort, gridColumns, gridRowCount, TILE_HEIGHT } from "./lib/fileSort
 import { usePreviewPaneSettings } from "./store/previewPaneStore";
 import { useFileViewSettings } from "./store/fileViewStore";
 import { parentOf, resultCountLabel, scopeLabel } from "./lib/searchPresentation";
-import type { SelectMode } from "./lib/selectionModel";
 import { useFileSearch } from "./hooks/useFileSearch";
 import { useFileVerbKeys } from "./hooks/useFileVerbKeys";
 import { useFileSelection } from "./hooks/useFileSelection";

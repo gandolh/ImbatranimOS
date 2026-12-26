@@ -8,7 +8,7 @@ tags: [icons, linux-apps, gtk, qt]
 # What Linux apps' icons left open
 
 Promoted on 2026-12-24 to [brief 270](../briefs/done/270-an-apps-setting-survives-a-change-of-the-look.md) (built 2026-12-26), [brief
-271](../briefs/todo/271-an-open-gtk-4-app-follows-a-new-icon-set.md) and [brief
+271](../briefs/todo/271-an-open-gtk-4-app-follows-a-new-icon-set.md) (tried 2026-12-26, stopped, waits for the owner) and [brief
 283](../briefs/done/283-qt-apps-take-the-desktops-icons.md) (closed: the owner said no). What is still open is marked
 below.
 
@@ -22,10 +22,10 @@ GTK 3 and GTK 4 apps. The calls are in
   the icons. Either needs the same before-and-after captures first.
 - **A GTK 3 app that paints itself dark** (its own setting, or `GTK_THEME`) gets the light variant's dark icons on a
   dark ground. GTK 3 has one name for all its apps.
-- **A running GTK 4 app** takes a new theme at its next start. GTK 4 would follow at once through the Settings portal,
-  which it asks only when the portal's service file is installed.
-- **A plain GTK 4 app** (no libadwaita) was not tried. Whether its windows go dark with the desktop decides whether the
-  dark variant is right for it.
+- **A running GTK 4 app** takes a new theme at its next start. Through the Settings portal it follows at once, but then it
+  takes every setting from there: tried on 2026-12-26, in the note of brief 271.
+- **A plain GTK 4 app** (no libadwaita) stays light on a dark desktop, so the dark variant's icons are pale on its light
+  window. Seen with Transmission on 2026-12-26. Naming the light variant for GTK 4 would be wrong for libadwaita's windows.
 - **Section 7 of [the research](../wiki/research-linux-icon-themes.md)** says Qt needs `XDG_CURRENT_DESKTOP=KDE` and
   `kdeglobals`. It also needs `KDE_SESSION_VERSION`. The page is a dated record and was left as it is.
 - **The dev container's image** is older than our own Linux icon themes: it has no `/usr/local/share/icons`. The walk

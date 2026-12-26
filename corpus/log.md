@@ -8204,3 +8204,10 @@ again. Ready for deploy.
 At the deadline the tab shows every covered Linux window for 4 s and decides after it (1.800.0). A build that starts to print
 long after its window was covered holds the cover off now, and a terminal that stopped printing no longer holds it off for one
 period too many. Ready for deploy.
+
+## [2026-12-26] finding | An open GTK 4 app can follow a new icon set, but not with its icons alone
+
+[Brief 271](briefs/todo/271-an-open-gtk-4-app-follows-a-new-icon-set.md) was tried and stopped by its own rule; no code
+changed. Once the bus lists our Settings portal, GTK 4 takes every setting from it: larger text, a title bar with the close
+button alone, and a plain GTK 4 app that goes dark. A portal that also answers today's values leaves only the last of these. The
+brief stays in todo with the question for the owner.

@@ -83,6 +83,10 @@ The rules:
 - The files are written only where Linux apps exist (`NIX_STATE_HOME` is set).
 - A running GTK 3 app follows a change at once: GLib watches the keyfile. A running GTK 4 app keeps what it read when
   it started.
+- A plain GTK 4 app (no libadwaita) stays light on a dark desktop, so the dark variant's pale icons are wrong for it. Seen
+  with Transmission 4.1.5 and Fluent on 2026-12-26. The Settings portal would make it dark and let open GTK 4 apps follow,
+  but it moves fonts, title bar buttons and more: [brief 271](../briefs/todo/271-an-open-gtk-4-app-follows-a-new-icon-set.md)
+  stopped there and waits for the owner.
 - Our own themes hold app icons only. A GTK app's toolbar and file dialog draw from Adwaita as before, where GTK looks
   after the named theme. No icon went missing in the captures, with our set or with Fluent, in light or dark.
 

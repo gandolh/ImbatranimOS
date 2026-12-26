@@ -2,7 +2,7 @@ import React, { useRef, useCallback, useEffect, useLayoutEffect, useState } from
 import { m, AnimatePresence, useReducedMotion } from "framer-motion";
 import { createPortal } from "react-dom";
 import { Minus, Square, X, Copy } from "lucide-react";
-import { cn } from "@imbatranim/ui";
+import { cn, useTouchOnly } from "@imbatranim/ui";
 import { APP_REGISTRY } from "../../../manifest";
 import { useRegistryVersion } from "../../registry/marketplace";
 import {
@@ -14,6 +14,7 @@ import {
   topVisibleWindowId,
 } from "../../store/windowStore";
 import { pressTarget } from "../../store/windowDialogs";
+import { useKeyboardUp } from "../../lib/keyboardUp";
 import { SnapOverlay } from "./SnapOverlay";
 import { focusIntoWindowSoon, forgetWindowFocus, rememberWindowFocus } from "./focusIntoWindow";
 import { useLinuxWindowsStore } from "../../../modules/linux-windows/linuxWindowsStore";
@@ -176,6 +177,9 @@ export const Window = React.memo(function Window({
   const instance = useWindowStore((s) => s.windows.find((w) => w.id === windowId));
   const still = useReducedMotion() === true;
   useRegistryVersion();
+  // On a touch-only screen the taskbar stays under a full-screen window, except while the keyboard is up.
+  const touchOnly = useTouchOnly();
+  useKeyboardUp();
   const closeWindow = useWindowStore((s) => s.closeWindow);
   const hideWindow = useWindowStore((s) => s.hideWindow);
   const maximizeWindow = useWindowStore((s) => s.maximizeWindow);
@@ -323,6 +327,15 @@ export const Window = React.memo(function Window({
 
   if (!instance) return null;
   const AppIcon = APP_REGISTRY.find((a) => a.id === instance.appId)?.icon;
+  const { fullScreen = false } = instance;
+  const box = fullScreen
+    ? { left: 0, top: 0, width: "100%", height: `calc(100% - ${touchOnly ? taskbarHeight() : 0}px)` }
+    : {
+        left: instance.position.x,
+        top: instance.position.y,
+        width: instance.size.width,
+        height: instance.size.height,
+      };
 
   return (
     <>
@@ -342,10 +355,7 @@ export const Window = React.memo(function Window({
           transition={still ? { duration: 0 } : { type: "spring", stiffness: 400, damping: 30 }}
           style={{
             position: "fixed",
-            left: instance.position.x,
-            top: instance.position.y,
-            width: instance.size.width,
-            height: instance.size.height,
+            ...box,
             zIndex: instance.zIndex,
             display: instance.isVisible && onActiveWorkspace ? "flex" : "none",
             flexDirection: "column",
@@ -353,17 +363,18 @@ export const Window = React.memo(function Window({
           }}
           className={cn(
             "bg-surface-container-low overflow-hidden",
-            !instance.isMaximized && !instance.snapState && "rounded-window",
-            isFocused
-              ? "border-primary apricot:border-outline-variant border shadow-(--k-shadow-window-focused)"
-              : "border-outline-variant border shadow-(--k-shadow-window)",
+            !fullScreen && !instance.isMaximized && !instance.snapState && "rounded-window",
+            !fullScreen &&
+              (isFocused
+                ? "border-primary apricot:border-outline-variant border shadow-(--k-shadow-window-focused)"
+                : "border-outline-variant border shadow-(--k-shadow-window)"),
           )}
           onClickCapture={handleWindowClickCapture}
           onClick={handleWindowClick}
           data-window-id={instance.id}
           data-app-id={instance.appId}
         >
-          {!instance.isMaximized && (
+          {!instance.isMaximized && !fullScreen && (
             <>
               {(["n", "s", "e", "w", "ne", "nw", "se", "sw"] as ResizeDirection[]).map((dir) => (
                 <ResizeHandle key={dir} direction={dir} instanceId={instance.id} minSize={minSize} />
@@ -377,7 +388,7 @@ export const Window = React.memo(function Window({
             style={{
               touchAction: "none",
               userSelect: "none",
-              display: frameOnly ? "none" : undefined,
+              display: frameOnly || fullScreen ? "none" : undefined,
             }}
             className={cn(
               "flex h-[30px] shrink-0 items-center justify-between border-b pr-1 pl-3",

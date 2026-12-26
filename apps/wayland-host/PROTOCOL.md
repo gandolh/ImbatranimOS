@@ -53,7 +53,7 @@ Messages over 64 MiB are refused, and a malformed one ends the connection.
 | `pointer_leave` | `session` | The pointer left the session's Linux windows. |
 | `key` | `session`, `keycode`, `pressed` | A Linux (evdev) key code, to the focused toplevel. The host's xkb state (the session's keymap, US until `keyboard_layout` says otherwise) tracks modifiers; apps repeat keys themselves. |
 | `keyboard_layout` | `session`, `layout` | The keyboard layout chosen in Settings → Linux apps: `us` or `ro` (Romanian, standard). The host builds its xkb keymap and sends it to every client (`wl_keyboard.keymap`), so running apps type in it at once. Keys stay physical; an unknown id changes nothing. |
-| `configure` | `session`, `toplevel`, `width`, `height`, `maximized` | The OS window's size for the app's window geometry, clamped to the app's limits, sent as `xdg_toplevel.configure`. |
+| `configure` | `session`, `toplevel`, `width`, `height`, `maximized`, `fullscreen` | The OS window's size for the app's window geometry, clamped to the app's limits, sent as `xdg_toplevel.configure` with the two states. `fullscreen` (since 2026-12-27) is false when left out; a full-screen size isn't clamped to the app's maximum. |
 | `close` | `session`, `toplevel` | The OS close button: `xdg_toplevel.close`. The app decides. A Wayland app is also asked whether it still answers (see `responding`). |
 | `position` | `session`, `toplevel`, `x`, `y` | Where the toplevel's window geometry starts on the output (the tab's viewport), after the OS window moved or resized. Popups are kept on the output from it. |
 | `press_outside` | `session` | The owner pressed outside every Linux window. The keyboard leaves the session's apps, which close the menus they track themselves, and popups holding a grab get `popup_done`. The next press in a Linux window or the next `focus` gives the keyboard back. |
@@ -180,7 +180,10 @@ and only when it changed (a new name, image or hotspot), keeps it for
 sets its own again.
 `request` passes an app's `xdg_toplevel` requests to the window manager:
 `move`, `resize` (with `edges`: `n`, `s`, `e`, `w`, `ne`, `nw`, `se`, `sw`),
-`maximize`, `unmaximize`, `minimize`, `fullscreen` and `unfullscreen`. Its
+`maximize`, `unmaximize`, `minimize`, `fullscreen` and `unfullscreen`. A
+Wayland app that asks for full screen before its first picture has the
+request passed right after its `toplevel_created`; smithay doesn't read
+that wish from an X11 app. Its
 `attention` (since 2026-11-23) is an `xdg_activation_v1` activation of a
 mapped toplevel's surface: the host raises and focuses nothing (only the
 owner does), and the tab marks the window's taskbar button. A tab that knows
@@ -299,7 +302,7 @@ desktop file), its `geometry` the whole image, its limits the size hints,
 and `decorations` is `client` only when it asked for none through Motif
 hints. `position` moves the X window to where the tab shows it, since X11
 apps place their menus in screen coordinates; `configure` resizes it there
-and sets its maximized state; `close` sends `WM_DELETE_WINDOW` (or destroys
+and sets its maximized and full-screen states; `close` sends `WM_DELETE_WINDOW` (or destroys
 a window that doesn't take it); `focus` gives it the X input focus and
 raises it. Its move, resize, maximize, minimize and fullscreen requests
 (`_NET_WM_MOVERESIZE` and `_NET_WM_STATE`) come as `request`, and its

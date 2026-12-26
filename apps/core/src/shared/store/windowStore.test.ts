@@ -2,6 +2,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   computeSnapGeometry,
+  fullScreenArea,
+  fullScreenOnTop,
   loadLayout,
   saveLayout,
   topVisibleWindowId,
@@ -140,6 +142,83 @@ describe("a maximised window that is snapped", () => {
       isMaximized: false,
       snapState: undefined,
     });
+  });
+});
+
+describe("a full-screen window", () => {
+  const { innerWidth, innerHeight, matchMedia } = window;
+  const store = () => useWindowStore.getState();
+  const state = (id: string) => {
+    const { position, size, isMaximized, snapState } = store().windows.find((w) => w.id === id)!;
+    return { position, size, isMaximized, snapState };
+  };
+  beforeEach(() => {
+    window.innerWidth = 1600;
+    window.innerHeight = 1000;
+  });
+  afterEach(() => {
+    window.innerWidth = innerWidth;
+    window.innerHeight = innerHeight;
+    window.matchMedia = matchMedia;
+  });
+
+  it.each([
+    ["floating", () => undefined],
+    ["snapped", (id: string) => store().snapWindow(id, "tr")],
+    ["maximised", (id: string) => store().maximizeWindow(id)],
+    ["maximised from a half", (id: string) => (store().snapWindow(id, "left"), store().maximizeWindow(id))],
+  ])("goes back to being %s, with the place it would restore to", (_from, put) => {
+    const id = store().openWindow("linux:mpv", "Film", DEFAULT, MIN, { x: 310, y: 45 });
+    put(id);
+    const [was, maximised, snapped] = [state(id), store().preMaximizeStates, store().preSnapStates];
+
+    store().setFullScreen(id, true);
+    expect(store().windows[0].fullScreen).toBe(true);
+    expect(state(id)).toEqual(was);
+
+    store().setFullScreen(id, false);
+    expect(store().windows[0].fullScreen).toBeFalsy();
+    expect(state(id)).toEqual(was);
+    expect([store().preMaximizeStates, store().preSnapStates]).toEqual([maximised, snapped]);
+  });
+
+  it("fills the tab, and ends above the taskbar on a touch-only screen", () => {
+    expect(fullScreenArea()).toEqual({ position: { x: 0, y: 0 }, size: { width: 1600, height: 1000 } });
+    window.matchMedia = ((query: string) => ({ matches: query.includes("pointer: coarse") })) as never;
+    expect(fullScreenArea()).toEqual({ position: { x: 0, y: 0 }, size: { width: 1600, height: 944 } });
+  });
+
+  it("is on top until another window is, on its own workspace only", () => {
+    const film = store().openWindow("linux:mpv", "Film", DEFAULT, MIN);
+    const notes = store().openWindow("notepad", "Notes", DEFAULT, MIN);
+    store().setFullScreen(film, true);
+    expect(fullScreenOnTop(store())).toBe(false);
+    store().focusWindow(film);
+    expect(fullScreenOnTop(store())).toBe(true);
+    store().setActiveWorkspace(2);
+    expect(fullScreenOnTop(store())).toBe(false);
+    store().setActiveWorkspace(1);
+    expect(fullScreenOnTop(store())).toBe(true);
+    store().hideWindow(film);
+    expect(fullScreenOnTop(store())).toBe(false);
+
+    const other = store().openWindow("linux:mpv", "Other film", DEFAULT, MIN);
+    store().setFullScreen(other, true);
+    expect(fullScreenOnTop(store())).toBe(true);
+    store().focusWindow(notes);
+    expect(fullScreenOnTop(store())).toBe(false);
+    store().closeWindow(notes);
+    expect(fullScreenOnTop(store())).toBe(true);
+    expect(store().windows.map((w) => w.fullScreen)).toEqual([true, true]);
+  });
+
+  it("has its dialog in the middle of the screen, not of the place it goes back to", () => {
+    const film = store().openWindow("linux:mpv", "Film", DEFAULT, MIN, { x: 0, y: 0 });
+    store().setFullScreen(film, true);
+    const dialog = store().openWindow("linux:mpv", "Open", { width: 400, height: 200 }, MIN, undefined, {
+      parentId: film,
+    });
+    expect(state(dialog).position).toEqual({ x: 600, y: 400 });
   });
 });
 

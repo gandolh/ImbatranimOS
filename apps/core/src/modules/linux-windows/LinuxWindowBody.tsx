@@ -44,11 +44,12 @@ export function LinuxWindowBody({ windowId }: { windowId: string }) {
   const cursor = useLinuxWindowsStore((s) => s.cursor);
   const request = useLinuxWindowsStore((s) => s.request);
   const isMaximized = useWindowStore((s) => s.windows.find((w) => w.id === windowId)?.isMaximized ?? false);
+  const fullScreen = useWindowStore((s) => s.windows.find((w) => w.id === windowId)?.fullScreen ?? false);
   const isVisible = useWindowStore((s) => s.windows.find((w) => w.id === windowId)?.isVisible ?? false);
   const scale = useLinuxWindowsStore((s) => s.byWindow[windowId]?.scale ?? 1);
   const holder = useRef<HTMLDivElement>(null);
   const pointer = useRef({ down: false, x: 0, y: 0, grab: null as Grab | null });
-  const sent = useRef({ width: 0, height: 0, maximized: false });
+  const sent = useRef({ width: 0, height: 0, maximized: false, fullscreen: false });
 
   useEffect(() => {
     const el = holder.current;
@@ -185,10 +186,11 @@ export function LinuxWindowBody({ windowId }: { windowId: string }) {
       const same =
         width === (last.width || t.geometry.width) &&
         height === (last.height || t.geometry.height) &&
-        isMaximized === last.maximized;
+        isMaximized === last.maximized &&
+        fullScreen === last.fullscreen;
       if (same) return;
-      sent.current = { width, height, maximized: isMaximized };
-      sendToLinuxApps({ type: "configure", toplevel, width, height, maximized: isMaximized });
+      sent.current = { width, height, maximized: isMaximized, fullscreen: fullScreen };
+      sendToLinuxApps({ type: "configure", toplevel, ...sent.current });
     };
     const observer = new ResizeObserver(() => {
       if (!timer) timer = setTimeout(flush, CONFIGURE_THROTTLE_MS);
@@ -199,12 +201,12 @@ export function LinuxWindowBody({ windowId }: { windowId: string }) {
       observer.disconnect();
       if (timer) clearTimeout(timer);
     };
-  }, [toplevel, windowId, isMaximized]);
+  }, [toplevel, windowId, isMaximized, fullScreen]);
 
   useEffect(() => {
     if (!request || request.windowId !== windowId || !pointer.current.down) return;
     const win = useWindowStore.getState().windows.find((w) => w.id === windowId);
-    if (!win || win.isMaximized) return;
+    if (!win || win.isMaximized || win.fullScreen) return;
     const { x, y } = pointer.current;
     pointer.current.grab =
       request.action === "move"
@@ -227,7 +229,7 @@ export function LinuxWindowBody({ windowId }: { windowId: string }) {
       <div
         ref={holder}
         tabIndex={0}
-        className="relative h-full w-full overflow-hidden bg-black outline-none"
+        className="bg-surface relative h-full w-full overflow-hidden outline-none"
         style={{ cursor, touchAction: "none" }}
         data-linux-window=""
         data-linux-toplevel-id={toplevel}
@@ -260,7 +262,7 @@ function DialogCover({ windowId }: { windowId: string }) {
     const win = useWindowStore.getState().windows.find((w) => w.id === windowId);
     const ownTitleBar = useLinuxWindowsStore.getState().byWindow[windowId]?.decorations === "client";
     const down = e.clientY - e.currentTarget.getBoundingClientRect().top;
-    if (e.button !== 0 || !win || win.isMaximized || !ownTitleBar || down > OWN_TITLE_BAR) return;
+    if (e.button !== 0 || !win || win.isMaximized || win.fullScreen || !ownTitleBar || down > OWN_TITLE_BAR) return;
     e.currentTarget.setPointerCapture(e.pointerId);
     const grab: Grab = { kind: "move", x: e.clientX, y: e.clientY, posX: win.position.x, posY: win.position.y };
     drag.current = { pointerId: e.pointerId, started: false, grab };

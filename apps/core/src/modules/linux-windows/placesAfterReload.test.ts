@@ -120,6 +120,23 @@ describe("Linux windows after a reload", () => {
     expect(linuxWindows()[0].isMaximized).toBe(true);
   });
 
+  it("come back full screen when they were, and leave it for the place they had", () => {
+    const ws = openTab();
+    ws.say({ type: "session", resumed: false });
+    ws.say(created(2, "mpv"));
+    const [win] = linuxWindows();
+    useWindowStore.getState().updatePosition(win.id, { x: 410, y: 120 });
+    ws.say({ type: "request", toplevel: 2, action: "fullscreen" });
+
+    const again = reload();
+    again.say({ type: "session", resumed: true });
+    again.say(created(2, "mpv"));
+    expect(linuxWindows()[0].fullScreen).toBe(true);
+    again.say({ type: "request", toplevel: 2, action: "unfullscreen" });
+    const [back] = linuxWindows();
+    expect([back.fullScreen ?? false, back.isMaximized, back.position]).toEqual([false, false, { x: 410, y: 120 }]);
+  });
+
   it("keep their places across two reloads in a row", () => {
     const ws = openTab();
     ws.say({ type: "session", resumed: false });

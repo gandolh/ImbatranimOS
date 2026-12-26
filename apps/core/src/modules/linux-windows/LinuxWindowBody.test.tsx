@@ -169,3 +169,23 @@ describe("the keyboard when a Linux window opens", () => {
     expect(opens(() => undefined)).toBe("notes");
   });
 });
+
+describe("what an app is told of its size", () => {
+  it("says full screen with the new size, and that it ended with the old one", () => {
+    const size = { width: 600, height: 400 };
+    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockImplementation(() => size.width);
+    vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockImplementation(() => size.height);
+    show("server", {});
+    const told = () => sent.filter((m) => m.type === "configure");
+    expect(told()).toEqual([]);
+
+    Object.assign(size, { width: 1600, height: 1000 });
+    act(() => useWindowStore.getState().setFullScreen("app", true));
+    const configure = { type: "configure", toplevel: 5, maximized: false };
+    expect(told()).toEqual([{ ...configure, width: 1600, height: 1000, fullscreen: true }]);
+
+    Object.assign(size, { width: 600, height: 400 });
+    act(() => useWindowStore.getState().setFullScreen("app", false));
+    expect(told()[1]).toEqual({ ...configure, width: 600, height: 400, fullscreen: false });
+  });
+});

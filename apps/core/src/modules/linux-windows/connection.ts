@@ -2,6 +2,7 @@ import { desktopSessionId, renewDesktopSessionId } from "@imbatranim/ui";
 import {
   taskbarHeight,
   dropLinuxPlaces,
+  fullScreenArea,
   keepLinuxPlaces,
   takeLinuxPlace,
   topVisibleWindowId,
@@ -419,16 +420,15 @@ export class LinuxWindowsConnection {
     const covered = coveredWindows(
       windows.map((w) => {
         const linux = byWindow[w.id];
+        const { position, size } = w.fullScreen ? fullScreenArea() : w;
         return {
           id: w.id,
-          x: w.position.x,
-          y: w.position.y,
-          width: w.size.width,
-          height: w.size.height,
+          ...position,
+          ...size,
           zIndex: w.zIndex,
           workspace: w.workspaceId,
           minimised: !w.isVisible,
-          floating: !w.isMaximized && !w.snapState,
+          floating: !w.fullScreen && !w.isMaximized && !w.snapState,
           dragged: dragged.includes(w.id),
           popup: linux !== undefined && withPopup.has(linux.toplevel),
         };
@@ -709,10 +709,10 @@ export class LinuxWindowsConnection {
   }
 
   /**
-   * The app asked the window manager for something. Maximize, restore and
-   * minimize map to its own actions (it has no fullscreen, so fullscreen
-   * maximizes); a move or resize from the app's own title bar or edge is
-   * started by the window body, which knows where the pointer is. Attention
+   * The app asked the window manager for something. Maximize, restore,
+   * minimize and full screen map to its own actions; a move or resize from
+   * the app's own title bar or edge is started by the window body, which
+   * knows where the pointer is. Attention
    * (an activation request, or an X11 urgency hint) marks the taskbar
    * button, which clears when the window is focused; only the owner raises
    * windows, so nothing is raised.
@@ -725,12 +725,14 @@ export class LinuxWindowsConnection {
     if (!win) return;
     switch (action) {
       case "maximize":
-      case "fullscreen":
         if (!win.isMaximized) windows.maximizeWindow(t.windowId);
         break;
       case "unmaximize":
-      case "unfullscreen":
         if (win.isMaximized) windows.restoreWindow(t.windowId);
+        break;
+      case "fullscreen":
+      case "unfullscreen":
+        windows.setFullScreen(t.windowId, action === "fullscreen");
         break;
       case "minimize":
         windows.hideWindow(t.windowId);

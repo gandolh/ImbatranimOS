@@ -100,6 +100,11 @@ export type WindowInstance = {
   size: { width: number; height: number };
   zIndex: number;
   snapState?: SnapRegion;
+  /**
+   * The window's app asked for full screen: the window covers the tab ({@link fullScreenArea}). Its place, size, half
+   * and maximised state stay as they are, for when it ends.
+   */
+  fullScreen?: boolean;
   /** What the app keeps across a reload (`system.window.saveState`): at most {@link WINDOW_STATE_MAX} characters. */
   savedState?: string;
   /** A task's progress on the taskbar button (`system.window.setProgress`); not kept across a reload. */
@@ -194,6 +199,7 @@ export type PersistedWindow = {
   isVisible: boolean;
   zIndex: number;
   snapState?: SnapRegion;
+  fullScreen?: boolean;
   /** A Linux window's key: its place is kept, the window is never reopened. */
   linux?: LinuxWindowKey;
   /** What the app kept with the window, handed back to it after the reload. */
@@ -253,6 +259,7 @@ function persisted(w: WindowInstance): PersistedWindow {
     isVisible: w.isVisible,
     zIndex: w.zIndex,
     snapState: w.snapState,
+    ...(w.fullScreen ? { fullScreen: true } : {}),
     ...(w.linux ? { linux: w.linux } : {}),
     ...(w.savedState !== undefined ? { savedState: w.savedState } : {}),
   };
@@ -309,6 +316,12 @@ export function loadLayout(): PersistedWindow[] {
 
 export function clearLayout(): void {
   sessionStore()?.removeItem(LAYOUT_STORAGE_KEY);
+}
+
+/** What a full-screen window covers: the whole tab, or down to the taskbar on a touch-only screen, where that stays. */
+export function fullScreenArea(): { position: { x: number; y: number }; size: { width: number; height: number } } {
+  const height = window.innerHeight - (isTouchOnly() ? taskbarHeight() : 0);
+  return { position: { x: 0, y: 0 }, size: { width: window.innerWidth, height } };
 }
 
 export function computeSnapGeometry(region: SnapRegion): {
@@ -517,6 +530,8 @@ type WindowStore = {
   /** Say which windows are dialogs of which (windowDialogs.ts, `linkFamilies`). */
   linkDialogs: (links: readonly DialogLink[]) => void;
   moveWindowToWorkspace: (id: string, workspaceId: WorkspaceId) => void;
+  /** Full screen or not, which changes nothing else of the window. Only its app asks for it. */
+  setFullScreen: (id: string, fullScreen: boolean) => void;
   snapWindow: (id: string, region: SnapRegion) => void;
   unsnap: (id: string) => void;
   /**
@@ -539,7 +554,7 @@ type WindowStore = {
   restoreLayout: () => void;
   /**
    * Mark a just-opened window as showing the Linux window `key`, and put it
-   * where `place` says (a kept place: position, size, maximized, workspace).
+   * where `place` says (a kept place: position, size, maximized, full screen, workspace).
    */
   adoptLinuxWindow: (id: string, key: LinuxWindowKey, place?: PersistedWindow | null) => void;
 };
@@ -600,6 +615,21 @@ export function openingPlace(
   return null;
 }
 
+/** The top-most visible window of the workspace on the screen, whatever covers the desktop. */
+function frontWindow({ windows, activeWorkspace }: Pick<WindowStore, "windows" | "activeWorkspace">) {
+  let top: WindowInstance | null = null;
+  for (const w of windows) {
+    if (!w.isVisible || w.workspaceId !== activeWorkspace) continue;
+    if (!top || w.zIndex > top.zIndex) top = w;
+  }
+  return top;
+}
+
+/** Whether the window in front is full screen: the taskbar is away then. */
+export function fullScreenOnTop(state: Pick<WindowStore, "windows" | "activeWorkspace">): boolean {
+  return frontWindow(state)?.fullScreen === true;
+}
+
 /**
  * The id of the top-most *visible* window, or null when none is visible.
  * Single source of truth for "which window owns global keyboard focus" —
@@ -610,13 +640,9 @@ export function openingPlace(
  */
 export function topVisibleWindowId(): string | null {
   if (isShellSuspended()) return null;
-  const { windows, activeWorkspace } = useWindowStore.getState();
-  let top: WindowInstance | null = null;
-  for (const w of windows) {
-    if (!w.isVisible || w.workspaceId !== activeWorkspace) continue;
-    if (!top || w.zIndex > top.zIndex) top = w;
-  }
-  return top && keyboardHolder(windows, top.id);
+  const state = useWindowStore.getState();
+  const top = frontWindow(state);
+  return top && keyboardHolder(state.windows, top.id);
 }
 
 /** The window whose taskbar button is the focused one: the focused window, or the one its dialog belongs to. */
@@ -763,10 +789,11 @@ export const useWindowStore = create<WindowStore>((set, get) => ({
 
     const size = clampToDesktop(remembered?.size ?? defaultSize, minSize, viewport);
     const last = { x: Math.max(0, desktop.width - size.width), y: Math.max(0, desktop.height - size.height) };
-    const centre = parent
+    const over = parent?.fullScreen ? fullScreenArea() : parent;
+    const centre = over
       ? {
-          x: Math.floor(parent.position.x + (parent.size.width - size.width) / 2),
-          y: Math.floor(parent.position.y + (parent.size.height - size.height) / 2),
+          x: Math.floor(over.position.x + (over.size.width - size.width) / 2),
+          y: Math.floor(over.position.y + (over.size.height - size.height) / 2),
         }
       : { x: Math.floor(last.x / 2), y: Math.floor(last.y / 2) };
     const wanted = initialPosition ?? remembered?.position ?? centre;
@@ -1073,6 +1100,11 @@ export const useWindowStore = create<WindowStore>((set, get) => ({
     }));
   },
 
+  setFullScreen: (id, fullScreen) => {
+    if (!get().windows.some((w) => w.id === id && Boolean(w.fullScreen) !== fullScreen)) return;
+    set((state) => ({ windows: state.windows.map((w) => (w.id === id ? { ...w, fullScreen } : w)) }));
+  },
+
   snapWindow: (id, region) => {
     set((state) => {
       const win = state.windows.find((w) => w.id === id);
@@ -1238,6 +1270,7 @@ export const useWindowStore = create<WindowStore>((set, get) => ({
                 position: place.position,
                 size: place.size,
                 isMaximized: place.isMaximized,
+                fullScreen: place.fullScreen === true,
                 workspaceId: clampWorkspace(place.workspaceId),
               }
             : { ...w, linux: key },

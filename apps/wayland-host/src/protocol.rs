@@ -73,6 +73,8 @@ pub enum Inbound {
         width: u32,
         height: u32,
         maximized: bool,
+        #[serde(default)]
+        fullscreen: bool,
     },
     Close { session: String, toplevel: u32 },
     Position {

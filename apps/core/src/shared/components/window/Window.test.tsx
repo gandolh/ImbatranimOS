@@ -250,3 +250,54 @@ describe("a window dragged by its title bar", () => {
     expect(dragged()).toEqual([]);
   });
 });
+
+describe("a full-screen window's frame", () => {
+  const { matchMedia } = window;
+  afterEach(() => {
+    window.matchMedia = matchMedia;
+  });
+  const frame = () => container.querySelector<HTMLElement>('[data-window-id="a"]')!;
+  const box = () => {
+    const { left, top, width, height } = frame().style;
+    return [left, top, width, height];
+  };
+  const titleBarShown = () => {
+    const bar = container.querySelector('[title="Close"]')!.closest<HTMLElement>("[style]")!;
+    return bar.style.display !== "none";
+  };
+  const place = { position: { x: 40, y: 30 }, size: { width: 400, height: 300 } };
+
+  it("is the app alone over the whole tab, and its own again at its place afterwards", () => {
+    useWindowStore.setState({ windows: [win("a", 1, place)], nextZIndex: 2, activeWorkspace: 1 });
+    renderA(() => undefined);
+    const edges = () => container.querySelectorAll('[class*="-resize"]').length;
+    const shape = () => ["border", "rounded-window"].filter((c) => frame().classList.contains(c));
+    const before = [box(), titleBarShown(), edges(), shape()];
+    expect(before).toEqual([["40px", "30px", "400px", "300px"], true, 8, ["border", "rounded-window"]]);
+
+    act(() => useWindowStore.getState().setFullScreen("a", true));
+    expect([titleBarShown(), edges(), shape()]).toEqual([false, 0, []]);
+    expect(box()).toEqual(["0px", "0px", "100%", "calc(100% - 0px)"]);
+
+    act(() => useWindowStore.getState().setFullScreen("a", false));
+    expect([box(), titleBarShown(), edges(), shape()]).toEqual(before);
+  });
+
+  it("ends above the taskbar on a touch-only screen", () => {
+    window.matchMedia = ((query: string) => ({
+      matches: query.includes("pointer: coarse"),
+      media: query,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+      addListener: () => undefined,
+      removeListener: () => undefined,
+    })) as never;
+    useWindowStore.setState({
+      windows: [win("a", 1, { ...place, fullScreen: true })],
+      nextZIndex: 2,
+      activeWorkspace: 1,
+    });
+    renderA(() => undefined);
+    expect(box()).toEqual(["0px", "0px", "100%", "calc(100% - 56px)"]);
+  });
+});

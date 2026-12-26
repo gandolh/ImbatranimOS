@@ -18,7 +18,7 @@ import { useGlobalHotkeys } from "./useGlobalHotkeys";
  *   Alt+Tab              — the visual switcher, owned by AltTabSwitcher (104)
  *   Mod+W                — close focused window
  *   Mod+M                — hide (minimise) focused window
- *   Mod+Enter            — toggle maximize / restore focused window
+ *   Mod+Enter            — toggle maximize / restore focused window; one that is full screen only leaves that
  *   Ctrl+Alt+←/→         — previous / next workspace
  *   Ctrl+1…4             — jump to workspace N, as macOS's Control-1…4 for Spaces. Literally Ctrl on
  *                          every system: Cmd+1…9 is the Mac browsers' tab key. Browsers don't reserve
@@ -28,6 +28,7 @@ import { useGlobalHotkeys } from "./useGlobalHotkeys";
  *   Mod+Alt+Shift+arrows — keyboard snapping (Windows semantics by sequence).
  *                          NOT mod+alt+arrows: off a mac `mod` IS ctrl, which
  *                          collides with the shipped workspace arrows above.
+ *                          On a full-screen window down leaves full screen and the others do nothing.
  *   Ctrl+Alt+D           — show desktop (toggle)
  *
  * All actions dispatch through existing windowStore methods.
@@ -69,7 +70,9 @@ export function useWindowHotkeys(): void {
         if (!focusedId) return;
         const focused = getCandidates().find((w) => w.id === focusedId);
         if (!focused) return;
-        if (focused.isMaximized) {
+        if (focused.fullScreen) {
+          useWindowStore.getState().setFullScreen(focused.id, false);
+        } else if (focused.isMaximized) {
           restoreWindow(focused.id);
         } else {
           maximizeWindow(focused.id);
@@ -81,8 +84,12 @@ export function useWindowHotkeys(): void {
         if (!focusedId) return;
         const focused = getCandidates().find((w) => w.id === focusedId);
         if (!focused) return;
-        const action = nextSnapState(focused, dir);
         const store = useWindowStore.getState();
+        if (focused.fullScreen) {
+          if (dir === "down") store.setFullScreen(focusedId, false);
+          return;
+        }
+        const action = nextSnapState(focused, dir);
         switch (action.type) {
           case "snap":
             store.snapWindow(focusedId, action.region);

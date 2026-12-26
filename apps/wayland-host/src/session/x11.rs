@@ -418,10 +418,13 @@ pub(super) fn move_to(window: &X11Surface, at: (i32, i32)) {
     }
 }
 
-pub(super) fn resize(window: &X11Surface, origin: (i32, i32), size: (i32, i32), maximized: bool) {
+pub(super) fn resize(window: &X11Surface, origin: (i32, i32), size: (i32, i32), maximized: bool, fullscreen: bool) {
     let _ = window.configure(Rectangle::new(origin.into(), size.into()));
     if window.is_maximized() != maximized {
         let _ = window.set_maximized(maximized);
+    }
+    if window.is_fullscreen() != fullscreen {
+        let _ = window.set_fullscreen(fullscreen);
     }
 }
 

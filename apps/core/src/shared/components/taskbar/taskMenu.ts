@@ -22,11 +22,14 @@ export type TaskMenuOutcome = "dismissed" | "stays" | "forward";
 
 export type TaskMenuProps = Omit<ComponentProps<typeof TaskbarContextMenu>, "x" | "y">;
 
+const isFullScreen = (id: string) => useWindowStore.getState().windows.some((w) => w.id === id && w.fullScreen);
+
 /** Builds a window's task menu, one way for the strip and the windows sheet, so the two can't drift. */
 export function useTaskMenu(): (win: TaskMenuWindow, done: (outcome: TaskMenuOutcome) => void) => TaskMenuProps {
   const hideWindow = useWindowStore((s) => s.hideWindow);
   const maximizeWindow = useWindowStore((s) => s.maximizeWindow);
   const restoreWindow = useWindowStore((s) => s.restoreWindow);
+  const setFullScreen = useWindowStore((s) => s.setFullScreen);
   const closeWindow = useWindowStore((s) => s.closeWindow);
   const moveWindowToWorkspace = useWindowStore((s) => s.moveWindowToWorkspace);
   const askForceQuit = useLinuxWindowsStore((s) => s.askForceQuit);
@@ -41,13 +44,14 @@ export function useTaskMenu(): (win: TaskMenuWindow, done: (outcome: TaskMenuOut
       },
     })),
     currentWorkspace: win.workspaceId,
-    isMaximized: win.isMaximized,
+    isMaximized: win.isMaximized || isFullScreen(win.id),
     onMoveToWorkspace: (id: WorkspaceId) => {
       moveWindowToWorkspace(win.id, id);
       done("stays");
     },
     onToggleMaximize: () => {
-      if (win.isMaximized) restoreWindow(win.id);
+      if (isFullScreen(win.id)) setFullScreen(win.id, false);
+      else if (win.isMaximized) restoreWindow(win.id);
       else maximizeWindow(win.id);
       done("forward");
     },

@@ -73,3 +73,25 @@ All settled. None is open.
 - `npm run check` exits 0.
 
 Deploy step: `server`, the owner's.
+
+## Outcome (2026-12-27)
+
+Built. A disk that fills up while the restored database is put in place now gets the sentence for a full disk instead of "Internal server
+error". Ready for deploy (`server`).
+
+`translateDiskFull` also takes `SQLITE_FULL` for a full disk, by the error's code and by the word in its message. Nothing else in the restore
+changed.
+
+Acceptance:
+
+| Line | Evidence |
+| --- | --- |
+| Both cases answer 413 with the sentence, and 500 before | Four new cases in `backup.full-disk.spec.ts`. The error is SQLite's own, from a database of two pages that is written to until it is full. It is thrown at the write after the database is in, and in the first step of the data moves, so the text of the second case is the one that `db.service.ts` builds. Before, the restore passed on the `SqliteError` and the plain `Error`, which Nest answers with a 500 |
+| The home and the old database are as they were | The names, modes, sizes and checksums of the home are the same, the database file included, and the old database opens and has its rows. Only `db.sqlite-shm` is left out: SQLite makes that index anew each time it opens a database |
+| The existing cases of the three specs pass unchanged | The whole folder of the backup, 302 tests in 14 files, with GNU `tar` first in `PATH`. In `backup.full-disk.spec.ts` the helper `homeNow` moved out of its `describe`, so that both can use it; no case changed |
+| Another error answers as today | "no such table", at both places, isn't blamed on the disk |
+| `check-models.mjs` is clean | No step on the disk changed, so the model stays as it is. `run` gave every recorded result, the cut-short and undo-file specs pass, and `sync` recorded the new code |
+| `npm run check` | Not run on this branch. `check:fast` exits 0. The full check runs once after the merge |
+
+Three rules were broken once each, and a test failed for each: no look at the code, no look at the word, and every word of SQLite's taken for
+a full disk.

@@ -97,3 +97,47 @@ All settled. None is open.
 - `npm run check` exits 0.
 
 Deploy step: `server`, the owner's.
+
+## Outcome (2026-12-27)
+
+Built. The preview of the brief's backup takes 467 MB where it took 807, and with an emoji in each name 664 MB where it took 1,325.
+Nothing a person sees changed. Ready for deploy (`server`).
+
+Over HTTP in the dev container, with the image's busybox, a server of its own for each row. The number is the most memory the server's
+process had, 129 MB at rest. Each answer was 201 with the same body as before, but for the upload's id and the free space:
+
+| Backup with 200,000 names of 560 letters | Before | After | Allowed |
+| --- | --- | --- | --- |
+| plain | 807 MB in 11.5 s | 467 MB in 7.8 s | 500 MB |
+| an emoji in each name | 1,325 MB in 12.6 s | 664 MB in 7.1 s | 800 MB |
+
+- **Where things are.** `eachLineOfTar` in `tar-listing.ts` gives each line of `tar` to its caller and keeps none. `readTarListing` keeps
+  the names and matches each line of the long listing with the name at its place.
+- **Each name is copied out of what `tar` wrote, not only a link's target.** The brief asked for the target alone. With that, the first
+  row still took 510 MB: a piece of `tar`'s output ends in the middle of a line, and the next one has the start of that line again. A copy
+  of each name brought it to 467. It also keeps an emoji in one name from doubling the names around it.
+- **The tree still has a second copy of the names.** The brief expected about 25 MB for it. Node 26 copies a piece of a string when it
+  becomes a key in a `Map`, so the slice from `entryPath` saves work and no memory there. The numbers above are with that copy.
+- **The matching runs while `tar` writes,** so its time counts towards the 60 s that `tar` has. The whole preview is faster than before.
+
+Acceptance:
+
+| Line | Evidence |
+| --- | --- |
+| At most 500 and 800 MB, the same body | The table above |
+| The specs of both folders pass unchanged | Every test of both folders passed, and none was changed. Six files need GNU `tar` and `xz` and ran with both first in `PATH`, as in brief 273 |
+| `entryPath` answers the same | A test with 30 names, each by itself. Also every name of up to eight letters out of `a`, `.`, `/`, a line break and a backslash, 488,281 of them, in the old build and the new: no difference |
+| A restore gives the same tree | A home with odd names, modes, links and a second name, backed up once and restored by the old build and by the new one over HTTP: the same 20 rows of names, modes, sizes and checksums |
+| `check-models.mjs` is clean | Exit 0 after `sync verify-restore`, where all ten configs gave their recorded result |
+| `npm run check` | Not run on this branch. `check:fast` exits 0. The full check runs once after the merge |
+
+`readTarListing` was also compared, old build against new, on the 15 odd names of brief 273 and an archive of 4,020 entries, packed and read
+by GNU `tar` and by busybox in all four ways: no difference.
+
+Eleven rules were broken once each, and a test failed for each: a link's target or a whole listing kept in memory, a copy in the wrong
+letters, a dot or an empty part left in a path, a line that makes no sense, a line too few or too many, `tar`'s own failure, and a second name
+for a file that the backup doesn't hold. The test for a line too few is new, because at first nothing failed there.
+
+`backup.listing-memory.spec.ts` reads a preview in a process with a heap of 225 MB. The old code runs out there, and so does the new one when
+the long listing is kept, or when a link's target isn't copied. No test sees a change back to a joined path or to a full set of paths, since
+those cost no more than the tree does.

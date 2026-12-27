@@ -66,3 +66,35 @@ All settled. None is open.
 - `npm run check` exits 0.
 
 Deploy step: `server`, the owner's.
+
+## Outcome (2026-12-27)
+
+Built. A tar.gz with 450,000 files opens in Files with its first 10,000 and the words that the list is cut short. Before, it was called
+damaged. Ready for deploy (`server`).
+
+`listTar` reads `tar -tv` with `eachLineOfTar` from `tar-listing.ts`, which brief 293 made and this brief exports. It keeps the first 10,000
+lines and only counts the rest, so it has no limit on bytes any more. The limits of that reader are one object now, and a caller names only
+those it wants.
+
+Over HTTP in the dev container, a tar.gz of 450,000 invented empty files with names of 29 letters, 4 MB packed. The memory is the most
+that the server's process had, 129 MB at rest:
+
+| `tar` | Before | After |
+| --- | --- | --- |
+| the image's busybox | "The tar.gz file is damaged or not tar.gz" after 2.4 s, 223 MB | 10,000 entries, cut short, after 8.9 s, 145 MB |
+| GNU `tar` 1.35 | the same words after 4.1 s, 234 MB | the same 10,000, after 10.7 s, 145 MB |
+
+It takes longer because `tar` now reads to the end. Before, it was stopped at 32 MB. The limit of 60 s holds as it did.
+
+Acceptance:
+
+| Line | Evidence |
+| --- | --- |
+| The first archive lists all its entries, the second its first 10,000 with `truncated` | `archive.long-list.spec.ts`: 9,000 names of 3,827 letters, and 10,500 of them. Both were called damaged on the old code, with GNU `tar` and with busybox. The names lie in folders of 250 letters, because Files refuses a single name of 4,000 |
+| 450,000 files open in Files with the words about a list cut short | The answer over HTTP is in the table. Seen in the desktop in Chromium at 1280x800 and 390x844: the folder of the archive, and "Read-only: inside many.tar.gz. Extract to open or change files. The list is cut short because the archive is very large." |
+| A tar.gz cut off in the middle is still damaged | The same archive cut in half: "The tar.gz file is damaged or not tar.gz", over HTTP with both programs. The spec cuts one after its first 10,000 entries |
+| The archive specs pass without a change | The whole folder, 425 tests in 12 files, with GNU `tar` and `xz` first in `PATH` |
+| `npm run check` | Not run on this branch. `check:fast` exits 0. The full check runs once after the merge |
+
+A name of 40,000 letters now gets "Refusing an archive with a name that is too long for any file" in Files too. Three rules were broken once
+each, and a test failed for each: the list that doesn't say it is cut, a limit of 32 MB, and damage after the first 10,000 that nobody hears of.

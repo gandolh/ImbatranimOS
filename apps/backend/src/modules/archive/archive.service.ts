@@ -20,10 +20,11 @@ import { pipeline } from "stream/promises";
 import { crc32, createGunzip, deflateRaw } from "zlib";
 import { basename, dirname, join, posix, relative, sep } from "path";
 import { randomUUID } from "crypto";
-import { openZipEntry, readZipDirectory, ZipFormatError } from "./zip-reader";
+import { openZipEntry, readZipDirectory, type ZipEntry, ZipFormatError } from "./zip-reader";
 import { DEFLATE_LEVEL, ZipWriter } from "./zip-writer";
 import {
   closedFolders,
+  eachLineOfTar,
   entryPath,
   entrySegments,
   readTarListing,
@@ -487,17 +488,15 @@ export class ArchiveService {
     truncated: boolean;
   }> {
     const flag = this.tarFlag(flavour);
-    const { stdout } = await execFileAsync("tar", [`-tv${flag}f`, archiveAbs], {
-      timeout: TAR_TIMEOUT_MS,
-      env: childEnv(),
-      maxBuffer: TAR_MAX_BUFFER,
-    }).catch((err: unknown) => this.tarFailed(err, flavour));
-    const lines = stdout.split("\n").filter((l) => l.trim().length > 0);
-    const truncated = lines.length > MAX_ENTRIES();
+    const maxEntries = MAX_ENTRIES();
     const entries: ArchiveEntry[] = [];
-    for (const line of lines.slice(0, MAX_ENTRIES())) {
-      entries.push(parseTarListLine(line));
-    }
+    let truncated = false;
+    // `tar` reads to the end all the same, so that an archive with damage further on isn't shown as a whole one.
+    await eachLineOfTar([`-tv${flag}f`, archiveAbs], { timeout: TAR_TIMEOUT_MS }, (line) => {
+      if (line.trim() === "") return;
+      if (entries.length < maxEntries) entries.push(parseTarListLine(line));
+      else truncated = true;
+    }).catch((err: unknown) => this.tarFailed(err, flavour));
     return { entries, refused: [], encrypted: false, truncated };
   }
 
@@ -576,19 +575,27 @@ export class ArchiveService {
         throw new PayloadTooLargeException(`Archive uncompresses past the size cap (max ${totalCap} bytes)`);
       }
     }
-    const byName = new Map(directory.entries.map((e) => [zipEntryPath(e.name, e.madeOnWindows), e] as const));
-    const names = [...byName.keys()];
+    const named = directory.entries.map((entry) => ({ entry, name: zipEntryPath(entry.name, entry.madeOnWindows) }));
 
     const absByName = new Map<string, string>();
-    for (const name of names) {
-      absByName.set(name, await this.resolveEntry(root, destVirtual, destAbs, name));
+    for (const { name } of named) {
+      if (!absByName.has(name)) absByName.set(name, await this.resolveEntry(root, destVirtual, destAbs, name));
     }
     if (only) {
       for (const wanted of only) {
-        if (!byName.has(wanted)) {
+        if (!absByName.has(wanted)) {
           throw new BadRequestException(`That archive does not contain an entry named ${wanted}`);
         }
       }
+    }
+    // "a.txt" and "./a.txt" are one file. A program adds the newer version behind the older one, so the later entry wins.
+    // A file and a folder for one path are no two versions: both stay, and unpacking the two fails.
+    const byPath = new Map<string, { rel: string; entry: ZipEntry; isFolder: boolean }>();
+    for (const { name, entry } of named) {
+      if (only && !only.has(name)) continue;
+      const rel = relative(destAbs, required(absByName.get(name), name));
+      const isFolder = name.endsWith("/");
+      byPath.set(isFolder ? `${rel}/` : rel, { rel, entry, isFolder });
     }
 
     const tmpVirtual = join(
@@ -600,11 +607,11 @@ export class ArchiveService {
     try {
       let fileCount = 0;
       let actualTotal = 0;
-      const extractOne = async (name: string): Promise<void> => {
-        const rel = relative(destAbs, required(absByName.get(name), name));
+      const wanted = [...byPath.values()];
+      const extractOne = async ({ rel, entry, isFolder }: (typeof wanted)[number]): Promise<void> => {
         if (!rel) return;
         const target = join(stagingAbs, rel);
-        if (name.endsWith("/")) {
+        if (isFolder) {
           await fs.mkdir(target, { recursive: true });
           return;
         }
@@ -624,11 +631,7 @@ export class ArchiveService {
           },
         });
         try {
-          await pipeline(
-            await openZipEntry(archiveAbs, required(byName.get(name), name)),
-            counted,
-            createWriteStream(target),
-          );
+          await pipeline(await openZipEntry(archiveAbs, entry), counted, createWriteStream(target));
         } catch (err) {
           if (err instanceof PayloadTooLargeException) throw err;
           if (isDiskFull(err)) throw fullDisk(err);
@@ -637,14 +640,13 @@ export class ArchiveService {
         }
         fileCount++;
       };
-      const wanted = names.filter((name) => !only || only.has(name));
       let next = 0;
       const failures: Error[] = [];
       const worker = async (): Promise<void> => {
         while (failures.length === 0 && next < wanted.length) {
-          const name = wanted[next++] as string;
+          const one = required(wanted[next++], "the next entry");
           try {
-            await extractOne(name);
+            await extractOne(one);
           } catch (err) {
             failures.push(err instanceof Error ? err : new BadRequestException("Corrupt or unreadable zip archive"));
           }

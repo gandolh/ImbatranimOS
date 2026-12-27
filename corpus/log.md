@@ -8521,18 +8521,18 @@ The owner had the Backlog's open todos read on 2026-12-27 and asked for every it
 data stays as it is, and a person sees no difference without an approved drawing. Each item was checked again in the
 code before it became a brief. Nothing was built.
 
-- [Brief 293](briefs/todo/293-a-long-listing-of-a-backup-takes-less-memory.md), The preview of a backup with very long
+- [Brief 293](briefs/done/293-a-long-listing-of-a-backup-takes-less-memory.md), The preview of a backup with very long
   names takes about half the memory: the long listing of a tar is read line by line and not kept, and a path no longer
   copies its name.
-- [Brief 294](briefs/todo/294-the-later-of-two-zip-entries-with-one-name-wins.md), Of two zip entries with one name,
+- [Brief 294](briefs/done/294-the-later-of-two-zip-entries-with-one-name-wins.md), Of two zip entries with one name,
   the later one is what lands on the disk: a zip that writes one path twice always leaves the later one, as `unzip -o`
   does.
 - [Brief 295](briefs/todo/295-files-previews-the-text-of-a-subtitle-file.md), Files previews the text of a subtitle
   file: the preview pane shows the text of an .srt or .vtt file.
-- [Brief 296](briefs/todo/296-a-restore-says-that-the-disk-is-full-for-the-database-too.md), A restore says that the
+- [Brief 296](briefs/done/296-a-restore-says-that-the-disk-is-full-for-the-database-too.md), A restore says that the
   disk is full when the database runs out of room too: a restore whose database fills the disk answers with the
   sentence for a full disk.
-- [Brief 297](briefs/todo/297-files-lists-the-start-of-a-tar-with-very-many-files.md), Files lists the start of a tar
+- [Brief 297](briefs/done/297-files-lists-the-start-of-a-tar-with-very-many-files.md), Files lists the start of a tar
   with very many files and doesn't call it damaged: a tar with more names than fit into 32 MB opens in Files with the
   start of its list.
 - [Brief 298](briefs/todo/298-extract-says-that-a-folder-is-read-only.md), waits for its drawing, Extract says in
@@ -8802,3 +8802,27 @@ six, on the merged code.
 - **325:** the server was stopped during the build of an app from a URL. Its row said "The server restarted before this was installed. Install it again.",
   Install was accepted (202), and the app was installed and opened. The row and the log name the commit that was checked, and the rows of the two
   other installed apps were the same before and after.
+## [2026-12-27] done | The preview of a backup with very long names takes about half the memory
+
+The server reads `tar`'s long listing line by line and keeps only the names. A backup with 200,000 names of 560 letters takes it to 467 MB
+instead of 807, and to 664 instead of 1,325 with an emoji in each name. What is refused, and the words for it, stay the same.
+[Brief 293](briefs/done/293-a-long-listing-of-a-backup-takes-less-memory.md) has the numbers. Ready for deploy.
+
+## [2026-12-27] done | Files lists the start of a tar with very many files
+
+A tar whose list is longer than 32 MB, about 400,000 files, was called damaged. Files now shows its first 10,000 entries and says that the list
+is cut short, as it does for every tar with more than 10,000. `tar` still reads to the end, so real damage is still named.
+[Brief 297](briefs/done/297-files-lists-the-start-of-a-tar-with-very-many-files.md) has the numbers. Ready for deploy.
+
+## [2026-12-27] done | A restore says that the disk is full when the database runs out of room too
+
+SQLite has a code of its own for a full disk. When a restore met it, the restore was undone and Settings said "Internal server error". It gets
+the sentence for a full disk now. [Brief 296](briefs/done/296-a-restore-says-that-the-disk-is-full-for-the-database-too.md) has the cases.
+Ready for deploy.
+
+## [2026-12-27] done | Of two zip entries for one path, the later one is unpacked
+
+"a.txt" and "./a.txt" in one zip were written at the same time into one file, which came out as a mix of the two or as the old one. Files now
+unpacks only the later one, as `unzip -o` does, and says nothing about it. The rule is on
+[the decisions page](wiki/decisions-desktop.md#2026-12-27--archives-in-files-of-two-zip-entries-for-one-path-the-later-one-is-unpacked), and
+[brief 294](briefs/done/294-the-later-of-two-zip-entries-with-one-name-wins.md) has the comparison. Ready for deploy.

@@ -6,7 +6,7 @@ import { join } from "path";
 import { promisify } from "util";
 import { FilesService } from "../files/files.service";
 import { ArchiveService } from "./archive.service";
-import { readTarListing } from "./tar-listing";
+import { entryPath, readTarListing } from "./tar-listing";
 import { type PackedEntry, tarball } from "./testing";
 
 const execFileAsync = promisify(execFile);
@@ -155,5 +155,69 @@ describe.each(PROGRAMS)("the list of what an archive holds, with %s", (program) 
     );
 
     expect(await stillRuns()).toBe(false);
+  });
+
+  it.each([
+    ["that tar couldn't read to its end", "echo 'tar: short read' >&2; exit 1", { stderr: "tar: short read\n" }],
+    ["that tar read to its end", "", { message: "The archive's list of contents could not be read" }],
+  ])("says of an archive %s what stopped it, after a line that makes no sense", async (_, end, why) => {
+    const line = "-rw-r--r-- 0/0 0 2026-01-01 00:00:00";
+    await tarIs(`case "$1" in -tz*) echo a; echo b;; *) echo "what is this"; echo "${line} b"; ${end}\n;; esac`);
+
+    await expect(readTarListing(archive, "z", LIMITS)).rejects.toMatchObject(why);
+  });
+
+  it("has nothing of an archive whose long list has a line less than its short one", async () => {
+    await tarIs(`case "$1" in -tz*) echo a; echo b;; *) echo "-rw-r--r-- 0/0 0 2026-01-01 00:00:00 a";; esac`);
+
+    await expect(readTarListing(archive, "z", LIMITS)).rejects.toThrow(
+      "The archive's list of contents could not be read",
+    );
+  });
+
+  it("has a link's target whole", async () => {
+    const line = "lrwxrwxrwx 0/0 0 2026-01-01 00:00:00 link -> far away/ñandú ♥ 🌻";
+    await tarIs(`case "$1" in -tz*) echo link;; *) echo "${line}";; esac`);
+
+    const { entries } = await readTarListing(archive, "z", LIMITS);
+
+    expect(entries).toEqual([{ name: "link", kind: "link", mode: 0o777, size: 0, target: "far away/ñandú ♥ 🌻" }]);
+  });
+});
+
+describe("the path that an entry's name means", () => {
+  it.each([
+    ["a/b", "a/b"],
+    ["./a/b", "a/b"],
+    ["a/b/", "a/b"],
+    ["./a/b/", "a/b"],
+    ["/a", "/a"],
+    ["/a/", "/a"],
+    ["//a", "/a"],
+    ["/", ""],
+    ["", ""],
+    ["./", ""],
+    [".", ""],
+    ["./.", ""],
+    ["././a", "a"],
+    [".//a", "a"],
+    ["a//b", "a/b"],
+    ["a//", "a"],
+    ["a/.", "a"],
+    ["./a/./b", "a/b"],
+    [".a", ".a"],
+    ["./.a", ".a"],
+    ["a./b", "a./b"],
+    ["a/.b", "a/.b"],
+    ["..", ".."],
+    ["./..", ".."],
+    ["a/../b", "a/../b"],
+    ["...", "..."],
+    ["./two\nlines/b", "two\nlines/b"],
+    ["a\n/.\n/b", "a\n/.\n/b"],
+    ["./a sunflower 🌻/🌻/", "a sunflower 🌻/🌻"],
+    ["a\\.\\b", "a\\.\\b"],
+  ])("of %j is %j", (name, path) => {
+    expect(entryPath(name)).toBe(path);
   });
 });

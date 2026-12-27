@@ -77,3 +77,31 @@ All settled. None is open.
 - `npm run check` exits 0.
 
 Deploy step: `server`, the owner's.
+
+## Outcome (2026-12-27)
+
+Built. Of two zip entries for one path, the later one in the zip's directory is unpacked, however the two are spelled. Ready for deploy
+(`server`).
+
+**The fault was real.** With "a.txt" (560,000 letters, old) and "./a.txt" (11 letters, new) in one zip, the service as it was gave a wrong file
+in 20 of 20 tries: ten times the new text followed by the rest of the old one, ten times the old one whole. Now it is the new one in 20 of 20.
+
+`extractZip` keeps the entries by the place they lead to, in the order of the zip's directory. Keeping them by name and then by place would
+be wrong for "a.txt", "./a.txt" and "a.txt" again, where the third has to win; a test has that case.
+
+Acceptance:
+
+| Line | Evidence |
+| --- | --- |
+| The three tests pass 20 times in a row, and the third failed before | `archive.zip-twice.spec.ts`, 20 runs, none failed. On the old code the first two passed and the third failed, as the brief expected |
+| Files' own route and `unzip -o` give the same tree | Over HTTP in the dev container, for the zip of the Context, for "a.txt" and "./a.txt", and for a file and a folder that come twice: the same names and checksums as busybox's `unzip -o` there and as UnZip 6.00 |
+| Files that the zip doesn't name are the same before and after | Two in the destination, by their checksums, in each of the three cases. A test holds it too |
+| The zip specs pass without a change | The whole archive folder, 432 tests in 13 files, with GNU `tar` and `xz` first in `PATH` |
+| `npm run check` | Not run on this branch. `check:fast` exits 0. The full check runs once after the merge |
+
+Three rules were broken once each, and a test failed for each: the first entry wins, the choice is looked at after the rule, and the entries
+in the order of their names.
+
+**A file and a folder for one path** ("a" and "a/", or "a" and "a/b") are no two versions of one thing, so such a zip is refused as before, with
+nothing of it left in the destination, and `unzip -o` stops at it too. The answer is a 400 with "Corrupt or unreadable zip archive". When the file
+comes long before the folder, it is still a 500, and Files shows the system's own error with a path; that is as it was.

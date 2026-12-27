@@ -350,8 +350,7 @@ export async function openFilm(video: HTMLVideoElement, url: string, options: Fi
     const mime = `video/mp4; codecs="${await picture.getCodecParameterString()}"`;
     if (!MediaSource.isTypeSupported(mime)) return codec === "hevc" ? "no HEVC" : "not this way";
 
-    const track = await input.getPrimaryAudioTrack();
-    const sound = track && (await planSound(track));
+    const sound = await chooseSound(input);
     const duration = (await input.getDurationFromMetadata()) ?? (await input.computeDuration());
     signal.throwIfAborted();
     const film = new Film(video, { track: picture, codec }, sound, onFailed);
@@ -364,7 +363,28 @@ export async function openFilm(video: HTMLVideoElement, url: string, options: Fi
   }
 }
 
-/** Null for sound that neither the browser nor the Dolby decoder knows: the film plays without it, as in `<video>`. */
+/**
+ * The film's main sound. When that one can't be played, the first in the same language that can, so a film never changes its
+ * language by itself. Tracks for people who can't hear or see well, and commentaries, are left out: nobody asked for one.
+ */
+async function chooseSound(input: Input): Promise<SoundPlan | null> {
+  const main = await input.getPrimaryAudioTrack();
+  if (!main) return null;
+  const plan = await planSound(main);
+  if (plan) return plan;
+
+  const language = await main.getLanguageCode();
+  for (const track of await input.getAudioTracks()) {
+    if (track.id === main.id || (await track.getLanguageCode()) !== language) continue;
+    const { commentary, hearingImpaired, visuallyImpaired } = await track.getDisposition();
+    if (commentary || hearingImpaired || visuallyImpaired) continue;
+    const other = await planSound(track);
+    if (other) return other;
+  }
+  return null;
+}
+
+/** Null for sound that neither the browser nor the Dolby decoder knows. */
 async function planSound(track: InputAudioTrack): Promise<SoundPlan | null> {
   const codec = await track.getCodec();
   const mime = `audio/mp4; codecs="${await track.getCodecParameterString()}"`;

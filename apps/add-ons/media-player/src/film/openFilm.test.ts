@@ -125,6 +125,69 @@ describe("a film rewrapped in the tab", () => {
   });
 });
 
+describe("a film with more than one sound track", () => {
+  const AAC = 'audio/mp4; codecs="mp4a.40.2"';
+  const OPUS = 'audio/mp4; codecs="opus"';
+
+  /** What the browser is given beside the picture: the sound that is heard, or nothing for a silent film. */
+  async function heard(sound: Extract<Parameters<typeof makeFilm>[0]["sound"], unknown[]>) {
+    const { browser, start } = await open({ seconds: 10, keyEvery: 5, sound });
+    expect(start).toBe("playing");
+    return browser.film().types.slice(1);
+  }
+
+  it("plays the main one when it can, whatever comes after it", async () => {
+    const others = [{ codec: "opus", language: "eng" }] as const;
+    expect(await heard([{ codec: "aac", language: "eng" }, ...others])).toEqual([AAC]);
+    expect(await heard([{ codec: "aac", language: "eng", disposition: { commentary: true } }, ...others])).toEqual([
+      AAC,
+    ]);
+  });
+
+  it("plays the next one in the same language when the main one can't be played", async () => {
+    expect(
+      await heard([
+        { codec: "dts", language: "eng" },
+        { codec: "opus", language: "eng" },
+        { codec: "aac", language: "eng" },
+      ]),
+    ).toEqual([OPUS]);
+    expect(
+      await heard([
+        { codec: "dts", language: "eng" },
+        { codec: "dts", language: "eng" },
+        { codec: "aac", language: "ron" },
+        { codec: "opus", language: "eng" },
+      ]),
+    ).toEqual([OPUS]);
+  });
+
+  it("counts two that name no language as the same", async () => {
+    expect(await heard([{ codec: "dts" }, { codec: "aac" }])).toEqual([AAC]);
+  });
+
+  it("stays silent rather than change its language", async () => {
+    expect(
+      await heard([
+        { codec: "dts", language: "eng" },
+        { codec: "aac", language: "ron" },
+      ]),
+    ).toEqual([]);
+    expect(await heard([{ codec: "dts", language: "eng" }, { codec: "aac" }])).toEqual([]);
+  });
+
+  it.each(["commentary", "hearingImpaired", "visuallyImpaired"] as const)(
+    "passes over a track that is marked %s",
+    async (mark) => {
+      const marked = { codec: "aac", language: "eng", disposition: { [mark]: true } } as const;
+      expect(await heard([{ codec: "dts", language: "eng" }, marked])).toEqual([]);
+      expect(await heard([{ codec: "dts", language: "eng" }, marked, { codec: "opus", language: "eng" }])).toEqual([
+        OPUS,
+      ]);
+    },
+  );
+});
+
 describe("the colours of a rewrapped film", () => {
   /** The colr box of the first piece: primaries, transfer and matrix by their numbers in ISO 23091-2, then the range. */
   async function colr(film: Pick<Parameters<typeof makeFilm>[0], "size" | "colours">) {

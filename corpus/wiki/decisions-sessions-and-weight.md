@@ -120,6 +120,9 @@ server write 2.5 to 7 times the bytes.
 - *Consequence*: a film that names no colours gets what Chrome's `<video>` would take, measured on 2026-12-27
   ([330](../briefs/done/330-a-film-without-a-colour-matrix-has-the-right-colours.md)): BT.601 under 720 lines, BT.709 from there
   on, and always BT.601 for VP9 and AV1. Media Source Extensions would draw all of them as BT.709.
+- *Consequence*: when the main sound track can't be played (DTS, TrueHD), the next one in the same language that can is played
+  ([331](../briefs/done/331-a-film-plays-the-sound-track-the-browser-can.md)). No decoder for the two: one more large part to
+  load and to license, for films that mostly carry a track that plays.
 - *Consequence*: a phone without Media Source Extensions (Safari on an iPhone) keeps the browser's own player and its message.
 
 ## No emulator yet, but light games must stay possible

@@ -8616,7 +8616,7 @@ code before it became a brief. Nothing was built.
 - [Brief 330](briefs/done/330-a-film-without-a-colour-matrix-has-the-right-colours.md), A rewrapped film that names no
   colours looks as it does in the browser's own player: a rewrapped film that doesn't name its colour matrix gets the
   one that the browser's own player would assume.
-- [Brief 331](briefs/todo/331-a-film-plays-the-sound-track-the-browser-can.md), A film whose first sound track can't
+- [Brief 331](briefs/done/331-a-film-plays-the-sound-track-the-browser-can.md), A film whose first sound track can't
   be played plays the next one that can: a film whose main sound is DTS or TrueHD plays another track in the same
   language when it has one.
 - [Brief 332](briefs/blocked/332-a-silent-film-says-why.md), waits for its drawing, A film whose sound can't be played
@@ -8642,3 +8642,9 @@ are closed: [the icons of Linux apps](todos/what-linux-apps-icons-left-open.md) 
 A film that names neither primaries, transfer nor matrix gets the ones Chrome's `<video>` would take: BT.601 under 720 lines and BT.709 from there
 on, and BT.601 at every size for VP9 and AV1. A film that names any of the three stays as it was. The measured colours are in
 [the outcome](briefs/done/330-a-film-without-a-colour-matrix-has-the-right-colours.md). Ready for deploy.
+
+## [2026-12-27] done | A film whose first sound track can't be played plays the next one that can
+
+A film whose main sound is DTS or TrueHD plays its next sound track in the same language when the browser can play that one. A commentary, a track
+for people who can't hear or see well, and a track in another language aren't taken, so such a film stays silent. The main track is still the first
+choice. The tones that were measured are in [the outcome](briefs/done/331-a-film-plays-the-sound-track-the-browser-can.md). Ready for deploy.

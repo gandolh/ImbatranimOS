@@ -466,6 +466,19 @@ impl Host {
         }
     }
 
+    /// An app's first picture in the size it was sent goes at once, not with the step.
+    fn send_resized(&mut self) {
+        let mut frames = Vec::new();
+        for (id, session) in &self.sessions {
+            for body in session.borrow_mut().state.take_resized_frames(self.encoding) {
+                frames.push(encode_frame(id, &body));
+            }
+        }
+        for f in frames {
+            self.out.extend_from_slice(&f);
+        }
+    }
+
     fn after_dispatch(&mut self) {
         let mut clipboard_reads = Vec::new();
         for (id, session) in &self.sessions {
@@ -476,6 +489,7 @@ impl Host {
             let _ = s.display.flush_clients();
         }
         self.queue_messages();
+        self.send_resized();
         for (id, reader) in clipboard_reads {
             self.read_clipboard(id, reader);
         }

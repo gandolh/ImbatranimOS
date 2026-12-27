@@ -146,6 +146,17 @@ struct Question {
     due: Option<Instant>,
 }
 
+/// How far an app is with the last size it was sent. Until its first picture in that size has gone, its window doesn't
+/// wait for the host's step.
+#[derive(Clone, Copy, PartialEq)]
+enum Resize {
+    None,
+    /// The app has the size. `answered`: its last picture was answered since, and it can draw the next one.
+    Sent { serial: Serial, answered: bool },
+    /// Its first picture in the size is here.
+    Drawn,
+}
+
 struct Window {
     id: u32,
     /// The app's process, 0 when it isn't known.
@@ -165,6 +176,7 @@ struct Window {
     mapped: bool,
     in_flight: bool,
     sent_at: Option<Instant>,
+    resize: Resize,
     geometry: Option<Geometry>,
     layout: Vec<Placed>,
     shown: bool,
@@ -198,6 +210,7 @@ impl Window {
             mapped: false,
             in_flight: false,
             sent_at: None,
+            resize: Resize::None,
             geometry: None,
             layout: Vec::new(),
             shown: true,
@@ -629,37 +642,54 @@ impl SessionState {
         out
     }
 
+    /// A step's pictures: one of every window that has something new to show and none on its way.
     pub fn take_frames(&mut self, encoding: Encoding) -> Vec<Vec<u8>> {
-        let mut out = Vec::new();
-        let quiet: Vec<bool> = (0..self.windows.len()).map(|i| !self.is_live(i)).collect();
+        for w in self.windows.iter_mut() {
+            w.canvas.tick();
+        }
+        (0..self.windows.len()).filter_map(|i| self.take_frame(i, encoding)).collect()
+    }
+
+    /// The pictures that don't wait for the step: the first one an app drew in the size it was sent.
+    pub fn take_resized_frames(&mut self, encoding: Encoding) -> Vec<Vec<u8>> {
+        let drawn: Vec<usize> = (0..self.windows.len()).filter(|&i| self.windows[i].resize == Resize::Drawn).collect();
+        drawn.into_iter().filter_map(|i| self.take_frame(i, encoding)).collect()
+    }
+
+    fn take_frame(&mut self, index: usize, encoding: Encoding) -> Option<Vec<u8>> {
+        if !self.sends(index) {
+            return None;
+        }
         let lossy = if self.vp8 { Lossy::Vp8 } else { Lossy::Jpeg };
         let images = &self.images;
-        for (i, w) in self.windows.iter_mut().enumerate() {
-            w.canvas.tick();
-            if !w.mapped || w.in_flight || quiet[i] || !w.canvas.has_damage() {
-                continue;
-            }
-            let s = w.scale;
-            let layers: Vec<Layer> = w
-                .layout
-                .iter()
-                .filter_map(|p| {
-                    images.get(&p.id).map(|image| Layer {
-                        x: p.x * s as i32,
-                        y: p.y * s as i32,
-                        width: p.width * s,
-                        height: p.height * s,
-                        image,
-                    })
+        let w = &mut self.windows[index];
+        let s = w.scale;
+        let layers: Vec<Layer> = w
+            .layout
+            .iter()
+            .filter_map(|p| {
+                images.get(&p.id).map(|image| Layer {
+                    x: p.x * s as i32,
+                    y: p.y * s as i32,
+                    width: p.width * s,
+                    height: p.height * s,
+                    image,
                 })
-                .collect();
-            w.canvas.copies = self.copy;
-            let rects = w.canvas.take_frame(&layers, encoding, lossy);
-            out.push(encode_frame_body(w.id, w.canvas.width, w.canvas.height, &rects));
-            w.in_flight = true;
-            w.sent_at = Some(Instant::now());
+            })
+            .collect();
+        w.canvas.copies = self.copy;
+        let rects = w.canvas.take_frame(&layers, encoding, lossy);
+        w.in_flight = true;
+        w.sent_at = Some(Instant::now());
+        if w.resize == Resize::Drawn {
+            w.resize = Resize::None;
         }
-        out
+        Some(encode_frame_body(w.id, w.canvas.width, w.canvas.height, &rects))
+    }
+
+    fn sends(&self, index: usize) -> bool {
+        let w = &self.windows[index];
+        w.mapped && !w.in_flight && w.canvas.has_damage() && self.is_live(index)
     }
 
     pub fn ack(&mut self, id: u32) {
@@ -701,11 +731,8 @@ impl SessionState {
         if self.frozen || !self.visible {
             return false;
         }
-        let sends = (0..self.windows.len()).any(|i| {
-            let w = &self.windows[i];
-            w.mapped && !w.in_flight && w.canvas.has_damage() && self.is_live(i)
-        });
-        sends || self.pending_callbacks.iter().any(|s| s.is_alive() && !self.held(s))
+        (0..self.windows.len()).any(|i| self.sends(i))
+            || self.pending_callbacks.iter().any(|s| s.is_alive() && !self.held(s))
     }
 
     fn held(&self, surface: &WlSurface) -> bool {
@@ -864,8 +891,10 @@ impl SessionState {
         }
     }
 
-    fn fire_callbacks(&mut self, pick: impl Fn(&WlSurface) -> bool) {
+    /// Whether there was one to answer.
+    fn fire_callbacks(&mut self, pick: impl Fn(&WlSurface) -> bool) -> bool {
         let time = self.now();
+        let mut fired = false;
         let mut keep = Vec::new();
         for surface in std::mem::take(&mut self.pending_callbacks) {
             if !surface.is_alive() {
@@ -875,6 +904,7 @@ impl SessionState {
                 keep.push(surface);
                 continue;
             }
+            fired = true;
             with_states(&surface, |states| {
                 let mut attrs = states.cached_state.get::<SurfaceAttributes>();
                 for callback in attrs.current().frame_callbacks.drain(..) {
@@ -883,6 +913,36 @@ impl SessionState {
             });
         }
         self.pending_callbacks = keep;
+        fired
+    }
+
+    /// An app that waits for its last picture's answer draws in its new size once it has it, so that answer waits for
+    /// neither the step nor the tab. One for each size.
+    fn answer_resized(&mut self, index: usize) {
+        let Resize::Sent { serial, answered: false } = self.windows[index].resize else {
+            return;
+        };
+        if !self.is_live(index) {
+            return;
+        }
+        let root = self.windows[index].root.clone();
+        let answered = self.fire_callbacks(|s| root_of(s) == root);
+        self.windows[index].resize = Resize::Sent { serial, answered };
+    }
+
+    /// The app drew. Its first picture after it took the size it was sent is the one that goes before the step.
+    fn drew(&mut self, index: usize) {
+        let w = &mut self.windows[index];
+        let Resize::Sent { serial, .. } = w.resize else {
+            return;
+        };
+        let taken = with_states(&w.root, |states| {
+            let data = states.data_map.get::<XdgToplevelSurfaceData>()?;
+            data.lock().ok()?.current_serial
+        });
+        if taken.is_some_and(|taken| taken >= serial) {
+            w.resize = Resize::Drawn;
+        }
     }
 
 
@@ -1428,7 +1488,9 @@ impl SessionState {
                 return;
             }
         };
+        let mut resized = false;
         surface.with_pending_state(|s| {
+            resized = s.size != Some((w, h).into());
             s.size = Some((w, h).into());
             for (state, on) in
                 [(xdg_toplevel::State::Maximized, maximized), (xdg_toplevel::State::Fullscreen, fullscreen)]
@@ -1441,7 +1503,10 @@ impl SessionState {
             }
         });
         if surface.is_initial_configure_sent() {
-            surface.send_pending_configure();
+            if let Some(serial) = surface.send_pending_configure().filter(|_| resized) {
+                self.windows[i].resize = Resize::Sent { serial, answered: false };
+                self.answer_resized(i);
+            }
         }
     }
 
@@ -1581,11 +1646,17 @@ impl CompositorHandler for SessionState {
         if let Some(i) = self.index_of_root(&root_of(surface)) {
             self.read_cached(i);
             self.refresh_window(i, &changed);
+            if !changed.is_empty() {
+                self.drew(i);
+            }
         }
         for surf in wants_frame {
             if !self.pending_callbacks.contains(&surf) {
                 self.pending_callbacks.push(surf);
             }
+        }
+        if let Some(i) = self.index_of_root(&root_of(surface)) {
+            self.answer_resized(i);
         }
     }
 

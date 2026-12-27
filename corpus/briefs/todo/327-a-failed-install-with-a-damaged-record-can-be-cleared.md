@@ -1,6 +1,8 @@
 # Brief 327: A failed install whose record is damaged is named and can be cleared
 
-**Blocked by:** the owner's yes to its drawing on the design board
+**Drawing:** design/327-a-failed-install-with-a-damaged-record-can-be-cleared/, approved 2026-12-27. The owner chose
+the wording of the line beside it: no capital, no full stop, and it ends "Clear it". Where a number here and the
+drawing differ, the drawing wins.
 
 **Depends on:** 326, which draws and changes the same pane.
 
@@ -29,8 +31,9 @@ with Uninstall (`apps/core/src/modules/settings/MarketplaceSettings.tsx:484`).
 
 ## To draw first
 
-- **A line for it in the same list:** "An app from a URL did not finish installing, and its record is damaged." with a
-  button "Clear". The row's name is the app's id, since nothing else can be read.
+- **A line for it in the same list,** worded like the line beside it (the owner's pick of 2026-12-27): "from a URL, did
+  not finish installing, and its stored record is damaged. Clear it", with a button "Clear". The pictures show the
+  first wording, with a capital and a full stop.
 - **The list's heading** is "Installed apps that could not be read" today, and this app isn't installed. The drawing
   shows the heading as "Apps that could not be read".
 - Clear asks nothing: there is no app, no data and no window.
@@ -51,6 +54,17 @@ All settled. None is open.
 - **Install stays a 404 for it:** there is no source to build from.
 - **Stored data stays as it is:** the row goes only by the person's press.
 - **The model:** the listing needs only step 4 of `verify-app-installs`, and `check-models` is clean at the end.
+
+## From the drawing (2026-12-27)
+
+Found while the proposal was drawn. Where a line here and a line above differ, this one wins.
+
+- **The row can name the repository.** "Nothing else can be read" is wrong when only the manifest is damaged, which is
+  the Acceptance's own case: the source is a column of its own and still reads. The line names it where it reads, and
+  the app's id where it doesn't.
+- **The line is only for an id with no row in `marketplace_apps`.** A reinstall of an installed app from a URL stores
+  no manifest on purpose, so "doesn't read" isn't "damaged" there.
+- The sketch writes no warning into the log. The brief's warning stands.
 
 ## Files you OWN
 
@@ -73,6 +87,8 @@ All settled. None is open.
 
 ## Acceptance
 
+- The built page or picture is captured beside the pictures in
+  `design/327-a-failed-install-with-a-damaged-record-can-be-cleared/`, and the outcome names every difference.
 - In the dev container, on a throwaway database: an app from a URL is being built, the backend is stopped, the
   manifest in its row is cut in half, the backend starts. The line is there, the rest of the list is as before, and
   the log has the warning. Clear takes it away, and it stays away after a restart. Captures beside the drawing.

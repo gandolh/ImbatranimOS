@@ -1,0 +1,41 @@
+--- a/apps/add-ons/repl-interpreter/src/lib/closeReason.ts
++++ b/apps/add-ons/repl-interpreter/src/lib/closeReason.ts
+@@ -16,9 +16,9 @@
+     return {
+       retry: false,
+       terminal: true,
+-      message: "Session ended. Sign in again, then reload the page to come back to this shell.",
++      message: "Session ended. Press Reconnect to come back to this shell.",
+       checkAuth: false,
+-      allowManualRetry: false,
++      allowManualRetry: true,
+     };
+   }
+ 
+--- a/apps/add-ons/repl-interpreter/src/Terminal.tsx
++++ b/apps/add-ons/repl-interpreter/src/Terminal.tsx
+@@ -6,7 +6,7 @@
+ import { WebLinksAddon } from "@xterm/addon-web-links";
+ import "@xterm/xterm/css/xterm.css";
+ import { ChevronDown, ChevronUp, Plug, RotateCw, Search, X } from "lucide-react";
+-import { Button, useConfirm, useSystem, useSystemAppearance } from "@imbatranim/ui";
++import { Button, cn, useConfirm, useSystem, useSystemAppearance } from "@imbatranim/ui";
+ import { usePtyConnection, type ShellTokenKeep } from "./hooks/usePtyConnection";
+ import { useStickyModifiers } from "./hooks/useStickyModifiers";
+ import { ExtraKeys } from "./ExtraKeys";
+@@ -634,7 +634,14 @@
+           {statusLine && (
+             <>
+               <Plug size={11} className="text-on-surface-variant shrink-0" />
+-              <span className="font-ui text-on-surface-variant text-label min-w-0 flex-1 truncate">{statusLine}</span>
++              <span
++                className={cn(
++                  "font-ui text-on-surface-variant text-label min-w-0 flex-1",
++                  status.kind === "closed" ? "wrap-anywhere" : "truncate",
++                )}
++              >
++                {statusLine}
++              </span>
+               {status.kind === "closed" && status.canRetry && (
+                 <Button
+                   variant="primary"

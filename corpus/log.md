@@ -8535,7 +8535,7 @@ code before it became a brief. Nothing was built.
 - [Brief 297](briefs/todo/297-files-lists-the-start-of-a-tar-with-very-many-files.md), Files lists the start of a tar
   with very many files and doesn't call it damaged: a tar with more names than fit into 32 MB opens in Files with the
   start of its list.
-- [Brief 298](briefs/blocked/298-extract-says-that-a-folder-is-read-only.md), waits for its drawing, Extract says in
+- [Brief 298](briefs/todo/298-extract-says-that-a-folder-is-read-only.md), waits for its drawing, Extract says in
   plain words that a folder is read-only: an unpacking into a folder that can't be written says so and names the
   folder.
 - [Brief 299](briefs/todo/299-the-backend-tests-take-their-temp-folders-away.md), The backend's tests take their
@@ -8543,7 +8543,7 @@ code before it became a brief. Nothing was built.
 - [Brief 300](briefs/todo/300-the-backend-tests-have-a-home-of-their-own.md), The backend's tests have a home folder
   of their own from the start: Jest points FILES_ROOT at a temporary folder for every backend test, so none can write
   beside the source or into a real home.
-- [Brief 301](briefs/blocked/301-a-question-with-a-long-name-fits-the-screen.md), waits for its drawing, A question
+- [Brief 301](briefs/todo/301-a-question-with-a-long-name-fits-the-screen.md), waits for its drawing, A question
   with a long file name fits the screen: the kit's confirm box is never wider or higher than the screen, and a long
   name in it wraps.
 - [Brief 302](briefs/blocked/302-the-save-dialog-says-when-a-typed-folder-isnt-there.md), waits for its drawing, The
@@ -8601,16 +8601,16 @@ code before it became a brief. Nothing was built.
 - [Brief 325](briefs/todo/325-install-works-on-the-failed-row-of-an-app-from-a-url.md), Install works on the failed
   row of an app from a URL: install on the failed row of an app from a URL builds the commit that was checked and
   trusted, and no longer answers "Not Found".
-- [Brief 326](briefs/blocked/326-a-failed-installs-row-can-be-ended-and-read.md), waits for its drawing, The row of a
+- [Brief 326](briefs/todo/326-a-failed-installs-row-can-be-ended-and-read.md), waits for its drawing, The row of a
   failed install can be ended and its reason read: a failed update has a button that puts its row back, and the whole
   reason can be read on a phone.
-- [Brief 327](briefs/blocked/327-a-failed-install-with-a-damaged-record-can-be-cleared.md), waits for its drawing, A
+- [Brief 327](briefs/todo/327-a-failed-install-with-a-damaged-record-can-be-cleared.md), waits for its drawing, A
   failed install whose record is damaged is named and can be cleared: a failed install from a URL whose stored record
   no longer reads has a line in the Marketplace and a way to clear it.
 - [Brief 328](briefs/todo/328-a-terminal-closed-while-offline-ends-its-shell.md), A Terminal that is closed while
   offline ends its shell at the next connection: a Terminal window that is closed without a connection ends its shell
   once the connection is back.
-- [Brief 329](briefs/blocked/329-a-terminal-reconnects-after-an-ended-sign-in.md), waits for its drawing, A Terminal
+- [Brief 329](briefs/todo/329-a-terminal-reconnects-after-an-ended-sign-in.md), waits for its drawing, A Terminal
   has a Reconnect button after an ended sign-in: after an ended sign-in a Terminal comes back to its shell with
   Reconnect, without a reload of the page.
 - [Brief 330](briefs/todo/330-a-film-without-a-colour-matrix-has-the-right-colours.md), A rewrapped film that names no
@@ -8636,3 +8636,33 @@ apps, so it is closed without a build, and the points of [the Wayland walk](todo
 about them need nothing more. Firefox stays the browser and Code Editor the editor. Two todos have no open point left and
 are closed: [the icons of Linux apps](todos/what-linux-apps-icons-left-open.md) and
 [the unused exports and git briefs](todos/what-the-unused-exports-and-git-briefs-left.md).
+
+## [2026-12-27] unblocked | Brief 298: the owner's yes to the drawing
+
+[Brief 298](briefs/todo/298-extract-says-that-a-folder-is-read-only.md) is free to build. The pictures, their README
+and the sketch are in `design/298-extract-says-that-a-folder-is-read-only/`. Moved from `blocked/` to `todo/`.
+
+## [2026-12-27] unblocked | Brief 301: the owner's yes to the drawing
+
+[Brief 301](briefs/todo/301-a-question-with-a-long-name-fits-the-screen.md) is free to build. The pictures, their
+README and the sketch are in `design/301-a-question-with-a-long-name-fits-the-screen/`. Moved from `blocked/` to
+`todo/`.
+
+## [2026-12-27] unblocked | Brief 326: the owner's yes to the drawing
+
+[Brief 326](briefs/todo/326-a-failed-installs-row-can-be-ended-and-read.md) is free to build. The pictures, their
+README and the sketch are in `design/326-a-failed-installs-row-can-be-ended-and-read/`. Moved from `blocked/` to
+`todo/`.
+
+## [2026-12-27] unblocked | Brief 327: the owner's yes to the drawing
+
+[Brief 327](briefs/todo/327-a-failed-install-with-a-damaged-record-can-be-cleared.md) is free to build. The owner
+chose the wording of the line beside it: no capital, no full stop, and it ends "Clear it". The pictures, their README
+and the sketch are in `design/327-a-failed-install-with-a-damaged-record-can-be-cleared/`. Moved from `blocked/` to
+`todo/`.
+
+## [2026-12-27] unblocked | Brief 329: the owner's yes to the drawing
+
+[Brief 329](briefs/todo/329-a-terminal-reconnects-after-an-ended-sign-in.md) is free to build. The owner chose the
+shorter sentence, B: "Session ended. Press Reconnect to come back to this shell." The pictures, their README and the
+sketch are in `design/329-a-terminal-reconnects-after-an-ended-sign-in/`. Moved from `blocked/` to `todo/`.

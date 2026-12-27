@@ -1,0 +1,82 @@
+--- a/apps/backend/src/modules/marketplace/marketplace.service.ts
++++ b/apps/backend/src/modules/marketplace/marketplace.service.ts
+@@ -75,6 +75,8 @@
+   problem: string;
+   appId?: string;
+   retired?: { name: string; source: AppSource | null };
++  /** An accepted install that never became an app, and whose record no longer reads. */
++  neverInstalled?: true;
+ }
+ 
+ /**
+@@ -431,6 +433,15 @@
+       if (!rows.has(id) || rows.get(id)?.runtime === "sandboxed")
+         out.push(...(await this.entriesOf(k.d, undefined, k.url, verified)));
+     }
++    for (const [id, job] of this.jobs) {
++      if (job.state !== "failed" || !isUrlAppId(id) || rows.has(id) || this.urlJobs.has(id)) continue;
++      problems.push({
++        file: id,
++        problem: "from a URL, did not finish installing, and its stored record is damaged. Clear it",
++        appId: id,
++        neverInstalled: true,
++      });
++    }
+     return { apps: out, problems };
+   }
+ 
+--- a/apps/core/src/shared/registry/marketplace.tsx
++++ b/apps/core/src/shared/registry/marketplace.tsx
+@@ -206,6 +206,7 @@
+     problem: string;
+     appId?: string;
+     retired?: { name: string; source: AppSource | null };
++    neverInstalled?: true;
+   }[];
+ };
+ 
+--- a/apps/core/src/modules/settings/MarketplaceSettings.tsx
++++ b/apps/core/src/modules/settings/MarketplaceSettings.tsx
+@@ -204,6 +204,16 @@
+     await refresh();
+   };
+ 
++  const clearFailed = async (appId: string) => {
++    try {
++      await api.delete(`/marketplace/apps/${appId}`);
++      setError(null);
++    } catch (err) {
++      setError(errorMessage(err));
++    }
++    await refresh();
++  };
++
+   const uninstallBroken = async (appId: string) => {
+     const ok = await confirm({
+       title: "Uninstall this app?",
+@@ -503,15 +513,22 @@
+       </div>
+       {brokenApps.length > 0 && (
+         <div className="mt-4">
+-          <p className="text-on-surface-variant text-label mb-1 font-semibold">Installed apps that could not be read</p>
++          <p className="text-on-surface-variant text-label mb-1 font-semibold">Apps that could not be read</p>
+           <ul className="text-label grid gap-1">
+             {brokenApps.map((p) => (
+               <li key={p.file} className="text-on-surface-variant flex items-center gap-2">
+                 <span className="min-w-0 flex-1">
+                   <code>{p.file}</code>: {p.problem}
+                 </span>
+-                <Button size="sm" variant="ghost" onClick={() => void uninstallBroken(required(p.appId, "the app id"))}>
+-                  Uninstall
++                <Button
++                  size="sm"
++                  variant="ghost"
++                  onClick={() => {
++                    const id = required(p.appId, "the app id");
++                    void (p.neverInstalled ? clearFailed(id) : uninstallBroken(id));
++                  }}
++                >
++                  {p.neverInstalled ? "Clear" : "Uninstall"}
+                 </Button>
+               </li>
+             ))}

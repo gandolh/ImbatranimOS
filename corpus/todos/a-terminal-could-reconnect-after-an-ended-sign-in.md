@@ -7,7 +7,7 @@ tags: [terminal, ui]
 
 # A Terminal could reconnect after an ended sign-in
 
-Promoted on 2026-12-27 to [brief 329](../briefs/blocked/329-a-terminal-reconnects-after-an-ended-sign-in.md) (waits
+Promoted on 2026-12-27 to [brief 329](../briefs/todo/329-a-terminal-reconnects-after-an-ended-sign-in.md) (waits
 for its drawing).
 
 From the builder of [brief 216](../briefs/done/216-a-desktop-keeps-running-when-its-tab-goes.md). Since that brief a shell

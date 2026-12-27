@@ -7,7 +7,7 @@ tags: [marketplace, backend]
 
 # An app from a URL with a damaged record isn't listed
 
-Promoted on 2026-12-27 to [brief 327](../briefs/blocked/327-a-failed-install-with-a-damaged-record-can-be-cleared.md)
+Promoted on 2026-12-27 to [brief 327](../briefs/todo/327-a-failed-install-with-a-damaged-record-can-be-cleared.md)
 (waits for its drawing).
 
 Left by [brief 290](../briefs/done/290-an-install-that-a-restart-cut-off-says-so.md). An accepted install of an app from a URL is

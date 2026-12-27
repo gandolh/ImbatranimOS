@@ -1,0 +1,22 @@
+---
+title: What the drawings of 27 December found beside
+created: 2026-12-27
+status: open
+tags: [dialogs, marketplace, files, phone]
+---
+
+# What the drawings of 27 December found beside
+
+Seen while the proposals of briefs 298, 301, 326, 327 and 329 were drawn in the real desktop. None of it is in those
+briefs, and nothing was changed.
+
+- **The kit's ordinary `Dialog` cuts its content in a low window.** In a window 200 px high, Extract's dialog loses its
+  first line and can't be scrolled. Brief 301 mends the question dialog only.
+- **In Files at 1280 px a very long name pushes Size and Modified out of view.**
+- **`UnsavedChangesDialog` has no wrapping for a long name.** Read in the code, not run.
+- **An app from a URL has a squeezed row in the Marketplace at 390 px even with nothing wrong:** its name is cut to two
+  letters. Brief 326 puts the buttons under the text for a failed row only. Putting them under the text for every row
+  of an app from a URL changes what a person sees, so it is drawn first.
+- **After an ended sign-in, a press on Reconnect before signing in again** would, by the code, try five times (about 23
+  seconds without a button) before it says "Signed out". It could not be walked, because the sign-in screen covers the
+  Terminal by then. Brief 329's builder says what the built Terminal does.

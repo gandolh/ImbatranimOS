@@ -1,6 +1,7 @@
 # Brief 326: The row of a failed install can be ended and its reason read
 
-**Blocked by:** the owner's yes to its drawing on the design board
+**Drawing:** design/326-a-failed-installs-row-can-be-ended-and-read/, approved 2026-12-27. Where a number here and the
+drawing differ, the drawing wins.
 
 **Depends on:** 325, which changes the same service.
 
@@ -54,6 +55,17 @@ All settled. None is open.
 - **The model:** the service is covered by `verify-app-installs`. Its steps are followed, and `check-models` is clean
   at the end.
 
+## From the drawing (2026-12-27)
+
+Found while the proposal was drawn. Where a line here and a line above differ, this one wins.
+
+- **A row with "Check for update" has five buttons,** and at 390 px they take two lines. The brief's three rows don't show
+  it; the drawing's `proposed-url-row-390` does.
+- At 1280 px the fourth button makes the sentence wrap with one word, "again.", alone on a line. `text-pretty` may help;
+  it was not tried.
+- Seen and left for a todo: an app from a URL has the squeezed row at 390 px even with nothing wrong, and its name is
+  cut to two letters. "One with nothing wrong, as it is today" keeps that.
+
 ## Files you OWN
 
 - `apps/core/src/modules/settings/MarketplaceSettings.tsx` with its test
@@ -75,6 +87,8 @@ All settled. None is open.
 
 ## Acceptance
 
+- The built page or picture is captured beside the pictures in
+  `design/326-a-failed-installs-row-can-be-ended-and-read/`, and the outcome names every difference.
 - In the dev container an update is cut off by a restart of the backend. The row has the whole sentence at 390x844 and
   at 1280x800. Dismiss puts "Installed" back, and it is still so after another restart. Captures beside the drawing.
 - The app of that row opens before and after, and its log reads the same.

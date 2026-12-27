@@ -7,7 +7,7 @@ tags: [files, imbatranim-apps]
 
 # Two leftovers of the save dialog's question
 
-Promoted on 2026-12-27 to [brief 301](../briefs/blocked/301-a-question-with-a-long-name-fits-the-screen.md) (waits for
+Promoted on 2026-12-27 to [brief 301](../briefs/todo/301-a-question-with-a-long-name-fits-the-screen.md) (waits for
 its drawing) and [brief 302](../briefs/blocked/302-the-save-dialog-says-when-a-typed-folder-isnt-there.md) (waits for
 its drawing).
 

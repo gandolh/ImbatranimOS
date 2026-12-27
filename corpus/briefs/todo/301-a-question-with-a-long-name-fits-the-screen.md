@@ -1,6 +1,7 @@
 # Brief 301: A question with a long file name fits the screen
 
-**Blocked by:** the owner's yes to its drawing on the design board
+**Drawing:** design/301-a-question-with-a-long-name-fits-the-screen/, approved 2026-12-27. Where a number here and the
+drawing differ, the drawing wins.
 
 **Depends on:** none.
 
@@ -49,6 +50,18 @@ All settled. None is open.
 - **The words of the questions don't change,** and no question is moved to another component.
 - **Stored data isn't touched.**
 
+## From the drawing (2026-12-27)
+
+Found while the proposal was drawn. Where a line here and a line above differ, this one wins.
+
+- **It isn't only a phone's fault.** At 1280 px the box was 1385 px wide and Replace was cut by the screen's edge.
+- **Don't copy the ordinary dialog's inside.** With the kit's `ScrollArea` in a box that has only a greatest height, the
+  message is cut and can't be scrolled (measured). The sketch makes the message itself the scroller; twelve such names
+  then scroll, and the buttons stay.
+- **The space above the buttons stays inside the scroller.** Otherwise the question before an uninstall gets a
+  scrollbar at 390 px, from its tick box's touch area.
+- Not compared for the drawing: the Trash's "Delete permanently?". The builder compares it.
+
 ## Files you OWN
 
 - `packages/ui/src/components/ConfirmDialog.tsx`, `packages/ui/src/components/ConfirmDialog.test.tsx`
@@ -68,6 +81,8 @@ All settled. None is open.
 
 ## Acceptance
 
+- The built page or picture is captured beside the pictures in
+  `design/301-a-question-with-a-long-name-fits-the-screen/`, and the outcome names every difference.
 - In the dev container at 390x844 with touch, "Replace file?" for an invented file with a 200-letter name shows both
   buttons, and each can be tapped. The same at 1280x800. Look at the captures in light and dark.
 - The three ordinary questions are pixel for pixel the same before and after, at both sizes.

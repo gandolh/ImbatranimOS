@@ -1,6 +1,7 @@
 # Brief 298: Extract says in plain words that a folder is read-only
 
-**Blocked by:** the owner's yes to its drawing on the design board
+**Drawing:** design/298-extract-says-that-a-folder-is-read-only/, approved 2026-12-27. Where a number here and the
+drawing differ, the drawing wins.
 
 **Depends on:** none.
 
@@ -52,6 +53,18 @@ All settled. None is open.
 - **The raw error goes to the log,** the way brief 272 does it for a failed `tar`.
 - **Stored data stays as it is.** Only the words of an answer change, not what is moved or in which order.
 
+## From the drawing (2026-12-27)
+
+Found while the proposal was drawn. Where a line here and a line above differ, this one wins.
+
+- **One more place throws it.** The `mkdir` of the new folder in `apps/backend/src/modules/archive/archive.service.ts`
+  fails first in the most common case: Extract beside an archive that lies in a read-only folder. The sketch catches
+  the error in one place, from the path in the error; tar, zip and a single `.gz` all gave the sentence.
+- **The folder that is named is the one that refused.** The staging folder is made beside the destination, so
+  extracting into a writable folder whose parent is read-only names the parent. The owner saw this in the drawing and
+  said yes.
+- **The Notes root reads `The folder "notes"`,** as drawn.
+
 ## Files you OWN
 
 - `apps/backend/src/modules/archive/archive.service.ts`,
@@ -70,6 +83,8 @@ All settled. None is open.
 
 ## Acceptance
 
+- The built page or picture is captured beside the pictures in `design/298-extract-says-that-a-folder-is-read-only/`,
+  and the outcome names every difference.
 - The four cases answer with the sentence, and none shows a path or `EACCES`.
 - The folder and everything in it are the same before and after, by names, modes, sizes and checksums, on a throwaway
   home with invented files. The spec's comparison at line 299 stays.

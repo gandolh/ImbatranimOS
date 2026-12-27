@@ -1,0 +1,40 @@
+--- a/packages/ui/src/components/ConfirmDialog.tsx
++++ b/packages/ui/src/components/ConfirmDialog.tsx
+@@ -58,24 +58,30 @@
+           className={cn(
+             "z-dialog fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2",
+             "border-outline-variant bg-surface-container-low rounded-window min-w-[320px] overflow-hidden border",
++            "flex max-h-[calc(100dvh-16px-2*var(--k-dialog-inset,0px))] max-w-[calc(100vw-16px)] flex-col",
+             "shadow-(--k-shadow-dialog)",
+             "outline-none",
+           )}
+         >
+-          <div className="border-outline-variant bg-surface-container flex items-center justify-between border-b py-[6px] pr-[6px] pl-[12px]">
+-            <AlertDialog.Title className="font-ui text-on-surface text-body font-semibold">{title}</AlertDialog.Title>
++          <div className="border-outline-variant bg-surface-container flex shrink-0 items-center justify-between border-b py-[6px] pr-[6px] pl-[12px]">
++            <AlertDialog.Title className="font-ui text-on-surface text-body font-semibold wrap-anywhere">
++              {title}
++            </AlertDialog.Title>
+             <AlertDialog.Close
+               aria-label="Close"
+               disabled={pending}
+-              className="font-ui text-on-surface-variant hover:bg-error-container hover:text-on-error-container rounded-item text-body focus-visible:ring-primary focus-visible:bg-surface-container-lowest flex h-[24px] w-[24px] cursor-pointer items-center justify-center outline-none focus-visible:ring-2 focus-visible:ring-inset"
++              className="font-ui text-on-surface-variant hover:bg-error-container hover:text-on-error-container rounded-item text-body focus-visible:ring-primary focus-visible:bg-surface-container-lowest flex h-[24px] w-[24px] shrink-0 cursor-pointer items-center justify-center outline-none focus-visible:ring-2 focus-visible:ring-inset"
+             >
+               ×
+             </AlertDialog.Close>
+           </div>
+-          <div className="font-content text-on-surface text-body p-3">
+-            <AlertDialog.Description render={<div />} className="text-on-surface mb-4">
+-              {message}
+-            </AlertDialog.Description>
++          <AlertDialog.Description
++            render={<div />}
++            className="font-content text-on-surface text-body custom-scrollbar min-h-0 flex-1 overflow-y-auto px-3 pt-3 pb-4 wrap-anywhere"
++          >
++            {message}
++          </AlertDialog.Description>
++          <div className="font-content text-on-surface text-body shrink-0 px-3 pb-3">
+             <div className="flex justify-end gap-2">
+               <Button ref={cancelRef} variant="default" size="sm" disabled={pending} onClick={onCancel}>
+                 {cancelLabel}

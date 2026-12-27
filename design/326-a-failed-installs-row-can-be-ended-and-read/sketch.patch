@@ -1,0 +1,106 @@
+--- a/apps/core/src/modules/settings/MarketplaceSettings.tsx
++++ b/apps/core/src/modules/settings/MarketplaceSettings.tsx
+@@ -152,6 +152,16 @@
+     await refresh();
+   };
+ 
++  const dismiss = async (row: Row) => {
++    try {
++      await api.delete(`/marketplace/apps/${row.descriptorId}/failure`);
++      setError(null);
++    } catch (err) {
++      setError(errorMessage(err));
++    }
++    await refresh();
++  };
++
+   const removeData = useRef(false);
+ 
+   const uninstall = async (row: Row) => {
+@@ -287,6 +297,7 @@
+           const installed = app.installed;
+           const missing = row.apps.some((a) => a.installed?.missing);
+           const working = app.job && app.job.state !== "failed";
++          const failed = app.job?.state === "failed";
+           const outdated = installed && installed.ref !== app.ref;
+           const mismatched = row.apps.find(
+             (a) => typeof a.sharedKit === "number" && a.sharedKit !== SHARED_KIT_VERSION,
+@@ -321,7 +332,7 @@
+                 highlight === row.descriptorId ? "border-primary ring-primary ring-2" : "border-outline-variant",
+               )}
+             >
+-              <div className="flex items-center gap-3">
++              <div className={cn("flex items-center gap-3", failed && "phone:flex-wrap")}>
+                 <span className="rounded-control border-outline-variant bg-surface-container-lowest text-on-surface flex h-7 w-7 shrink-0 items-center justify-center border">
+                   <Icon size={15} strokeWidth={1.75} />
+                 </span>
+@@ -341,7 +352,11 @@
+                       <span className="text-on-surface-variant text-label ml-2 font-semibold">With server</span>
+                     )}
+                   </span>
+-                  <span className="text-on-surface-variant text-label block truncate" title={state} aria-live="polite">
++                  <span
++                    className={cn("text-on-surface-variant text-label block", failed ? "wrap-anywhere" : "truncate")}
++                    title={failed ? undefined : state}
++                    aria-live="polite"
++                  >
+                     {rowNote?.id === app.id ? rowNote.text : state}
+                   </span>
+                   {nativeUrl && (
+@@ -350,7 +365,9 @@
+                     </span>
+                   )}
+                 </span>
+-                <div className="flex shrink-0 gap-1.5">
++                <div
++                  className={cn("flex shrink-0 gap-1.5", failed && "phone:basis-full phone:flex-wrap phone:pl-10")}
++                >
+                   {!row.suite && canOpen(app) && (
+                     <Button size="sm" variant="primary" onClick={() => openApp(app.id)}>
+                       Open
+@@ -376,6 +393,11 @@
+                       Log
+                     </Button>
+                   )}
++                  {installed && failed && (
++                    <Button size="sm" variant="ghost" onClick={() => void dismiss(row)}>
++                      Dismiss
++                    </Button>
++                  )}
+                   {(installed || app.job?.state === "failed") && !working && (
+                     <Button size="sm" variant="ghost" onClick={() => void uninstall(row)}>
+                       {installed ? "Uninstall" : "Clear"}
+--- a/apps/backend/src/modules/marketplace/marketplace.service.ts
++++ b/apps/backend/src/modules/marketplace/marketplace.service.ts
+@@ -743,6 +743,15 @@
+     }
+   }
+ 
++  /** Forget that the last install of an installed app failed. Nothing else of the app changes. */
++  dismissFailure(id: string): void {
++    const job = this.jobs.get(id);
++    if (job && job.state !== "failed") throw new ConflictException("It is being installed; wait for that to finish");
++    if (!job || !this.row(id)) throw new NotFoundException();
++    this.forgetAccepted(id);
++    this.jobs.delete(id);
++  }
++
+   private forgetAccepted(id: string): void {
+     this.dbs.db.prepare("DELETE FROM marketplace_installs WHERE id = ?").run(id);
+   }
+--- a/apps/backend/src/modules/marketplace/marketplace.controller.ts
++++ b/apps/backend/src/modules/marketplace/marketplace.controller.ts
+@@ -128,6 +128,13 @@
+     await this.marketplace.uninstall(id, { removeData: removeData === "1" });
+   }
+ 
++  /** DELETE /api/marketplace/apps/:id/failure → forget that the last install failed; the app stays as it is. */
++  @Delete("apps/:id/failure")
++  @HttpCode(HttpStatus.NO_CONTENT)
++  dismissFailure(@Param("id") id: string): void {
++    this.marketplace.dismissFailure(id);
++  }
++
+   /** GET /api/marketplace/apps/:id/log → the last build's log, and the server's output. */
+   @Get("apps/:id/log")
+   async log(@Param("id") id: string, @Res() res: Response): Promise<void> {

@@ -42,6 +42,12 @@ interface TabOutput {
   codecs: TabCodec[];
 }
 
+/** Who opened a socket: the sign-in, and the page, by the id it made when it loaded; null for one that doesn't say. */
+interface Opener {
+  cookie: string | undefined;
+  tab: string | null;
+}
+
 interface LiveSession {
   id: string;
   /** The tab's socket; null while the session waits for a tab. */
@@ -173,6 +179,8 @@ export class WaylandGateway implements OnApplicationBootstrap, OnModuleDestroy {
     const params = parseQuery(req.url);
     const session = params.get("session");
     if (!isValidSessionId(session)) return refuse("400 Bad Request");
+    const tab = params.get("tab");
+    const opener: Opener = { cookie: req.headers.cookie, tab: isValidSessionId(tab) ? tab : null };
     const output: TabOutput = {
       width: clampSize(params.get("width")),
       height: clampSize(params.get("height")),
@@ -188,11 +196,11 @@ export class WaylandGateway implements OnApplicationBootstrap, OnModuleDestroy {
         return refuse("401 Unauthorized");
       }
       socket.off("error", onSocketError);
-      this.wss.handleUpgrade(req, socket, head, (ws) => this.onConnection(ws, session, output, req.headers.cookie));
+      this.wss.handleUpgrade(req, socket, head, (ws) => this.onConnection(ws, session, output, opener));
     })();
   }
 
-  private onConnection(ws: WebSocket, id: string, output: TabOutput, cookie: string | undefined): void {
+  private onConnection(ws: WebSocket, id: string, output: TabOutput, opener: Opener): void {
     const existing = this.live.get(id);
     if (existing?.ws) {
       const held = existing.ws;
@@ -212,7 +220,7 @@ export class WaylandGateway implements OnApplicationBootstrap, OnModuleDestroy {
         }
         if (this.live.get(id) === existing && !existing.ws) {
           clearInterval(wait);
-          this.onConnection(ws, id, output, cookie);
+          this.onConnection(ws, id, output, opener);
         } else if (late) {
           clearInterval(wait);
           ws.close(CLOSE_SESSION_IN_USE, "session-in-use");
@@ -221,8 +229,9 @@ export class WaylandGateway implements OnApplicationBootstrap, OnModuleDestroy {
       return;
     }
     if (existing) {
-      existing.cookie = cookie;
+      existing.cookie = opener.cookie;
       this.attach(existing, ws);
+      this.desktops.holdsWindows(id, existing.part, opener.tab);
       this.freeze(existing, { away: false });
       this.safeSend(existing, JSON.stringify({ type: "session", resumed: true }));
       const { width, height, ratio, codecs } = output;
@@ -241,7 +250,7 @@ export class WaylandGateway implements OnApplicationBootstrap, OnModuleDestroy {
     const s: LiveSession = {
       id,
       ws: null,
-      cookie,
+      cookie: opener.cookie,
       awaitingAck: new Set(),
       ackTimer: null,
       part: {
@@ -272,6 +281,7 @@ export class WaylandGateway implements OnApplicationBootstrap, OnModuleDestroy {
       this.end(s, CLOSE_UNAVAILABLE, "unavailable");
       return;
     }
+    this.desktops.holdsWindows(id, s.part, opener.tab);
     this.safeSend(s, JSON.stringify({ type: "session", resumed: false }));
     for (const h of this.hooks) h.started?.(id);
   }

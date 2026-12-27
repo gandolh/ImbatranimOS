@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { buildWaylandUrl, LinuxWindowsConnection } from "./connection";
 import { useLinuxWindowsStore } from "./linuxWindowsStore";
+import { PAGE_ID } from "../../shared/lib/desktopLayout";
 import { readWindowPlace } from "../../shared/store/windowPlaces";
 import { topVisibleWindowId, useWindowStore, type WorkspaceId } from "../../shared/store/windowStore";
 import { dropLaunch, forgetLaunches, LAUNCH_WAIT_MS, startLaunch } from "./launches";
@@ -152,6 +153,24 @@ describe("the socket's URL", () => {
     );
     vi.stubEnv("VITE_API_URL", "http://api.example.test");
     expect(buildWaylandUrl("abc", size, ["vp8"])).toMatch(/^ws:\/\/api\.example\.test\/wayland\?/);
+  });
+});
+
+describe("a tab's hold on its desktop", WITH_WAITS, () => {
+  it("names the page to the server, and is known in the tab from the server's word until the socket goes", async () => {
+    useLinuxWindowsStore.setState({ connected: null });
+    connection = new LinuxWindowsConnection();
+    connection.start();
+    await vi.waitFor(() => expect(FakeSocket.all).toHaveLength(1));
+    const ws = FakeSocket.all[0];
+    const connected = () => useLinuxWindowsStore.getState().connected;
+    expect(new URL(ws.url).searchParams.get("tab")).toBe(PAGE_ID);
+    ws.onopen?.();
+    expect(connected()).toBeNull();
+    ws.say({ type: "session", resumed: false });
+    expect(connected()).toBe(true);
+    ws.onclose?.({ code: 4503 });
+    expect(connected()).toBe(false);
   });
 });
 

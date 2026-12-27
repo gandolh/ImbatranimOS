@@ -1,0 +1,72 @@
+import { api } from "../../lib/axios";
+import { useWindowStore } from "../store/windowStore";
+import type * as DesktopCopy from "./desktopCopy";
+import { layoutText, PAGE_ID } from "./desktopLayout";
+import { startupHasRun } from "./startup";
+
+/** A new tab waits this long for the server's answer, then starts with an empty desktop. */
+const ASK_TIMEOUT_MS = 5_000;
+
+let asked: Promise<void> | undefined;
+/** The desktop is up. Until then there is nothing of it to copy. */
+let restored = false;
+/** The layout as it was restored, which the server has already. */
+let base: string | null = null;
+let copy: typeof DesktopCopy | undefined;
+let loading = false;
+
+/**
+ * Puts the desktop's windows back: at once, and asking nobody, in a tab that had a desktop before the page loaded.
+ * A new tab asks the server for the desktop that was left last and goes on with it. Without one it stays empty.
+ */
+export function restoreDesktop(): Promise<void> {
+  if (startupHasRun()) {
+    show();
+    return Promise.resolve();
+  }
+  asked ??= takeLeft()
+    .catch(() => undefined)
+    .then(show);
+  return asked;
+}
+
+async function takeLeft(): Promise<void> {
+  const { data } = await api.post<{ desktop: DesktopCopy.LeftDesktop | null }>(
+    "/desktop-sessions/left",
+    { tab: PAGE_ID },
+    { timeout: ASK_TIMEOUT_MS },
+  );
+  if (data.desktop) (await import("./desktopCopy")).continueDesktop(data.desktop);
+}
+
+function show(): void {
+  const { restoreLayout, reflowToViewport, persistLayout } = useWindowStore.getState();
+  restoreLayout();
+  reflowToViewport();
+  persistLayout();
+  base = layoutText();
+  restored = true;
+}
+
+/**
+ * Copies the desktop's windows to the server, for the next tab, when they aren't what it has. Call it once the layout
+ * is kept in this tab. `leaving`: the page is going away. The code for it comes with the first window.
+ */
+export function copyDesktop(leaving = false): void {
+  if (!restored) return;
+  if (copy) {
+    copy.write({ leaving });
+    return;
+  }
+  if (loading || leaving || (base === null && layoutText() === null)) return;
+  loading = true;
+  void import("./desktopCopy").then(
+    (loaded) => {
+      copy = loaded;
+      loaded.startCopying(base);
+    },
+    () => {
+      loading = false;
+    },
+  );
+}

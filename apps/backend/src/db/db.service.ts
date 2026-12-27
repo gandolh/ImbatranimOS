@@ -16,7 +16,7 @@ function isAlreadyApplied(err: unknown, pattern: RegExp): boolean {
 }
 
 /** The newest schema this build knows; a restore refuses anything newer. */
-export const LEDGER_VERSION = 19;
+export const LEDGER_VERSION = 20;
 
 @Injectable()
 export class DbService implements OnModuleInit, OnApplicationBootstrap, OnModuleDestroy {
@@ -122,9 +122,18 @@ export class DbService implements OnModuleInit, OnApplicationBootstrap, OnModule
    * single-file database from a read transaction, so the snapshot is a valid
    * point-in-time copy with no sidecar files to keep together. The destination
    * is **bound as a parameter**, not interpolated into the SQL text.
+   *
+   * The desktops' windows stay out of the copy: a desktop ends with a restore, so it is in no backup.
    */
   snapshotTo(destPath: string): void {
     this.db.prepare("VACUUM INTO ?").run(destPath);
+    const copy = new Database(destPath, { fileMustExist: true });
+    try {
+      copy.pragma("secure_delete = ON");
+      copy.exec("DELETE FROM desktop_layouts");
+    } finally {
+      copy.close();
+    }
   }
 
   /**
@@ -299,6 +308,11 @@ export class DbService implements OnModuleInit, OnApplicationBootstrap, OnModule
         toVersion: 19,
         name: "file-grant-assets",
         run: () => this.stepFileGrantAssets(),
+      },
+      {
+        toVersion: 20,
+        name: "desktop-layouts",
+        run: () => this.stepDesktopLayouts(),
       },
     ];
 
@@ -839,6 +853,22 @@ export class DbService implements OnModuleInit, OnApplicationBootstrap, OnModule
     } catch (err) {
       if (!isAlreadyApplied(err, /duplicate column name/i)) throw err;
     }
+  }
+
+  /**
+   * Step 20 — each desktop's windows, for the tab that continues it. `layout` is the desktop's own JSON, `tab` the page
+   * that may write it. `left_at` is when its last tab went, in epoch milliseconds: NULL while a tab holds the desktop's
+   * windows socket, and a time to come while a tab without that socket keeps saying it is there.
+   */
+  private stepDesktopLayouts() {
+    this.db.exec(`
+      CREATE TABLE IF NOT EXISTS desktop_layouts (
+        id TEXT PRIMARY KEY,
+        tab TEXT NOT NULL,
+        layout TEXT NOT NULL,
+        left_at INTEGER
+      )
+    `);
   }
 
   private stepDropOldAuth() {

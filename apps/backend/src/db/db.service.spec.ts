@@ -654,4 +654,71 @@ describe("DbService — the file grants table", () => {
     ).toThrow(/CHECK constraint/);
     svc.onModuleDestroy();
   });
+
+  it("a database at step 19 keeps its rows and takes the windows of a desktop", () => {
+    const path = join(dir, "layouts.sqlite");
+    const svc = openService(path);
+    svc.db.exec(`
+      DROP TABLE desktop_layouts;
+      INSERT INTO sticky_notes (content, pos_x, pos_y) VALUES ('milk', 12, 34);
+      INSERT INTO prefs (key, value) VALUES ('imbatranimos:sound', '{"volume":0.4}');
+      INSERT INTO recent_files (root, path, app_id) VALUES ('home', 'a.md', 'notepad');
+      PRAGMA user_version = 19;
+    `);
+    const before = schemaDump(svc.db);
+    svc.onModuleDestroy();
+
+    const next = openService(path);
+    expect(next.migrationFailure).toBeNull();
+    expect(Number(next.db.pragma("user_version", { simple: true }))).toBe(LEDGER_VERSION);
+    expect(next.db.prepare("SELECT content, pos_x, pos_y FROM sticky_notes").all()).toEqual([
+      { content: "milk", pos_x: 12, pos_y: 34 },
+    ]);
+    expect(next.db.prepare("SELECT value FROM prefs").pluck().all()).toEqual(['{"volume":0.4}']);
+    expect(next.db.prepare("SELECT path, app_id FROM recent_files").all()).toEqual([
+      { path: "a.md", app_id: "notepad" },
+    ]);
+    const added = schemaDump(next.db)
+      .split("\n")
+      .filter((table) => !before.includes(table));
+    expect(added).toEqual(["desktop_layouts(id:TEXT,layout:TEXT,left_at:INTEGER,tab:TEXT)"]);
+    next.onModuleDestroy();
+  });
+
+  it("a database of a newer build opens as it is, so that a rollback keeps what it holds", () => {
+    const path = join(dir, "newer.sqlite");
+    const newer = openService(path);
+    newer.db.exec(`
+      CREATE TABLE made_later (id TEXT PRIMARY KEY);
+      INSERT INTO made_later VALUES ('x');
+      INSERT INTO sticky_notes (content) VALUES ('milk');
+      PRAGMA user_version = ${LEDGER_VERSION + 1};
+    `);
+    newer.onModuleDestroy();
+
+    const older = openService(path);
+    expect(older.migrationFailure).toBeNull();
+    expect(Number(older.db.pragma("user_version", { simple: true }))).toBe(LEDGER_VERSION + 1);
+    older.db.exec("INSERT INTO sticky_notes (content) VALUES ('bread')");
+    expect(older.db.prepare("SELECT content FROM sticky_notes ORDER BY id").pluck().all()).toEqual(["milk", "bread"]);
+    expect(older.db.prepare("SELECT id FROM made_later").pluck().all()).toEqual(["x"]);
+    older.onModuleDestroy();
+  });
+
+  it("the copy for a backup has no desktop's windows, and the database keeps them", () => {
+    const svc = openService(join(dir, "live.sqlite"));
+    svc.db.exec(`
+      INSERT INTO desktop_layouts (id, tab, layout, left_at) VALUES ('d1', 'p1', 'the words of a window title', 1);
+      INSERT INTO sticky_notes (content) VALUES ('milk');
+    `);
+    const path = join(dir, "copy.sqlite");
+    svc.snapshotTo(path);
+    expect(readFileSync(path).includes("the words of a window title")).toBe(false);
+    const copy = new Database(path, { readonly: true });
+    expect(copy.prepare("SELECT count(*) FROM desktop_layouts").pluck().get()).toBe(0);
+    expect(copy.prepare("SELECT content FROM sticky_notes").pluck().all()).toEqual(["milk"]);
+    copy.close();
+    expect(svc.db.prepare("SELECT id FROM desktop_layouts").pluck().all()).toEqual(["d1"]);
+    svc.onModuleDestroy();
+  });
 });

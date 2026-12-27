@@ -134,6 +134,12 @@ describe("the shell a Terminal window names", () => {
     expect(last().param("shell")).toBeNull();
   });
 
+  it("names the folder the kept shell was in, for a new shell when that one has ended, and not where it first started", () => {
+    mount({ ...windowState("kept-token-1"), folder: () => "/srv/work" }, { cwd: "/srv" });
+    expect(last().param("resume")).toBe("kept-token-1");
+    expect(last().param("cwd")).toBe("/srv/work");
+  });
+
   it("comes back to the same shell when a dropped socket reconnects", () => {
     const keep = windowState();
     mount(keep);

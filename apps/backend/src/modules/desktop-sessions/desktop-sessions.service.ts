@@ -23,9 +23,23 @@ export interface DesktopPart {
   freeze?(): void;
 }
 
+/** What follows a desktop besides its processes: its windows as the next tab will need them. */
+export interface DesktopListener {
+  /** A tab holds the desktop's windows socket: the page `tab`, null for one that doesn't say which it is. */
+  held(id: string, tab: string | null): void;
+  /** Nothing holds that socket any more. With `closedHere` the tab didn't close it, so it is most likely still there. */
+  released(id: string, closedHere: boolean): void;
+  /** The desktop ended: a log off, or it made room for another one. */
+  ended(id: string): void;
+  /** Every desktop whose windows no tab shows ended. */
+  unseenEnded(): void;
+}
+
 interface HeldPart {
   /** When its socket went, on the monotonic clock; null while a tab shows it. */
   leftAt: number | null;
+  /** The page whose socket shows it, for the windows of a desktop alone ({@link DesktopSessions.holdsWindows}). */
+  tab?: string | null;
   clocks: NodeJS.Timeout[];
 }
 
@@ -55,7 +69,9 @@ function leftAt({ parts }: Desktop): number | null {
 export class DesktopSessions implements OnModuleInit {
   private readonly desktops = new Map<string, Desktop>();
   private readonly signInChecks: (() => Promise<void>)[] = [];
-  private keepMs = MIN_KEEP_MS;
+  private readonly listeners: DesktopListener[] = [];
+  /** How long a left desktop is kept. */
+  keepMs = MIN_KEEP_MS;
 
   constructor(
     private readonly config: ConfigService<Env, true>,
@@ -73,6 +89,24 @@ export class DesktopSessions implements OnModuleInit {
     this.signInChecks.push(check);
   }
 
+  listen(listener: DesktopListener): void {
+    this.listeners.push(listener);
+  }
+
+  /** The windows of a desktop are up in the page `tab`, over a socket it holds. Called after {@link shown}. */
+  holdsWindows(id: string, part: DesktopPart, tab: string | null): void {
+    const held = this.desktops.get(id)?.parts.get(part);
+    if (!held || held.leftAt !== null) return;
+    held.tab = tab;
+    for (const l of this.listeners) l.held(id, tab);
+  }
+
+  /** The page that holds the desktop's windows socket: null when it didn't say which it is, undefined when none does. */
+  windowsTab(id: string): string | null | undefined {
+    for (const held of this.desktops.get(id)?.parts.values() ?? []) if (held.tab !== undefined) return held.tab;
+    return undefined;
+  }
+
   /** A tab shows this part: a new one, or one it came back to. */
   shown(id: string, part: DesktopPart): void {
     const desktop = this.desktops.get(id) ?? { parts: new Map<DesktopPart, HeldPart>() };
@@ -86,6 +120,7 @@ export class DesktopSessions implements OnModuleInit {
     const held = this.desktops.get(id)?.parts.get(part);
     if (!held || held.leftAt !== null) return;
     held.leftAt = performance.now();
+    this.release(id, held, false);
     held.clocks.push(setTimeout(() => part.end(), this.keepMs).unref());
     if (part.freeze && this.keepMs > FREEZE_AFTER_MS) {
       held.clocks.push(setTimeout(() => part.freeze?.(), FREEZE_AFTER_MS).unref());
@@ -96,14 +131,23 @@ export class DesktopSessions implements OnModuleInit {
   gone(id: string, part: DesktopPart): void {
     const desktop = this.desktops.get(id);
     if (!desktop) return;
-    stopClocks(desktop.parts.get(part));
+    const held = desktop.parts.get(part);
+    stopClocks(held);
     desktop.parts.delete(part);
     if (desktop.parts.size === 0) this.desktops.delete(id);
+    if (held) this.release(id, held, true);
+  }
+
+  private release(id: string, held: HeldPart, closedHere: boolean): void {
+    if (held.tab === undefined) return;
+    delete held.tab;
+    for (const l of this.listeners) l.released(id, closedHere);
   }
 
   /** Ends a desktop and everything it runs, whether a tab shows it or not. */
   end(id: string): void {
     for (const part of [...(this.desktops.get(id)?.parts.keys() ?? [])]) part.end();
+    for (const l of this.listeners) l.ended(id);
   }
 
   /**
@@ -130,6 +174,7 @@ export class DesktopSessions implements OnModuleInit {
     for (const desktop of [...this.desktops.values()]) {
       for (const [part, held] of [...desktop.parts]) if (held.leftAt !== null) part.end();
     }
+    for (const l of this.listeners) l.unseenEnded();
   }
 }
 

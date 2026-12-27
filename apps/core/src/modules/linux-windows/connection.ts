@@ -21,6 +21,7 @@ import { soundGain, useSoundStore } from "../../shared/store/soundStore";
 import { LinuxFileDialogs, type FileDialogAsk } from "./fileDialogs";
 import { LinuxNotifications, notifyAppStopped } from "./linuxNotifications";
 import { coveredWindows, WINDOW_CORNER_PX } from "./covered";
+import { PAGE_ID } from "../../shared/lib/desktopLayout";
 import {
   canvasFor,
   dropAllCanvases,
@@ -122,11 +123,17 @@ function viewport(): Viewport {
  * carries the video codecs the tab decodes; without them a playing video's
  * region comes as JPEG.
  */
-export function buildWaylandUrl(session: string, size: Viewport, codecs: readonly string[] = []): string {
+export function buildWaylandUrl(
+  session: string,
+  size: Viewport,
+  codecs: readonly string[] = [],
+  page?: string,
+): string {
   const query =
     `?session=${encodeURIComponent(session)}&width=${size.width}&height=${size.height}` +
     `&ratio=${size.ratio}` +
-    (codecs.length > 0 ? `&codecs=${codecs.join(",")}` : "");
+    (codecs.length > 0 ? `&codecs=${codecs.join(",")}` : "") +
+    (page === undefined ? "" : `&tab=${page}`);
   const base = import.meta.env.VITE_API_URL as string | undefined;
   if (base) {
     const u = new URL(base, window.location.href);
@@ -336,7 +343,7 @@ export class LinuxWindowsConnection {
     this.session = desktopSessionId();
     this.resuming = false;
     const ws = new WebSocket(
-      buildWaylandUrl(this.session, viewport(), [...(this.videoOff ? [] : codecs), ...OPTIONAL_ENCODINGS]),
+      buildWaylandUrl(this.session, viewport(), [...(this.videoOff ? [] : codecs), ...OPTIONAL_ENCODINGS], PAGE_ID),
     );
     ws.binaryType = "arraybuffer";
     this.ws = ws;
@@ -355,6 +362,7 @@ export class LinuxWindowsConnection {
       linuxSound.reset();
       this.closeAllWindows();
       this.scheduleReconnect(ev.code);
+      useLinuxWindowsStore.setState({ connected: false });
     };
   }
 
@@ -560,8 +568,10 @@ export class LinuxWindowsConnection {
     else if (m.type === "responding") this.responding(m.toplevel, m.responding);
     else if (m.type === "popup_created" || m.type === "popup_updated") this.popup(m);
     else if (m.type === "popup_destroyed") this.popupGone(m.popup);
-    else if (m.type === "session") this.sessionStarted(m.resumed);
-    else if (m.type === "cursor") {
+    else if (m.type === "session") {
+      useLinuxWindowsStore.setState({ connected: true });
+      this.sessionStarted(m.resumed);
+    } else if (m.type === "cursor") {
       if (this.resuming) {
         this.resuming = false;
         dropLinuxPlaces();

@@ -16,6 +16,7 @@ import { safePaste } from "./lib/paste";
 import { blinkWhileActive } from "./lib/cursorBlink";
 import { linkAction } from "./lib/links";
 import { applyMark, cwdFromOsc7, INITIAL_SHELL_STATE, windowTitle, type ShellState } from "./lib/shellState";
+import { inFolder, keptShell } from "./lib/keptShell";
 import { finishedToast, loadNotifyLong } from "./lib/commandNotify";
 import { loadScreenReader, onScreenReaderChange } from "./lib/screenReader";
 import { arrowKeys, arrowsTo, type Cell } from "./lib/promptCursor";
@@ -92,7 +93,8 @@ export function Terminal(_props: { windowId: string }) {
 
   const keep = useMemo<ShellTokenKeep>(
     () => ({
-      saved: () => system.window.savedState?.() ?? null,
+      saved: () => keptShell(system.window.savedState?.() ?? null)?.token ?? null,
+      folder: () => keptShell(system.window.savedState?.() ?? null)?.folder ?? null,
       save: (token) => system.window.saveState?.(token),
     }),
     [system],
@@ -212,7 +214,12 @@ export function Terminal(_props: { windowId: string }) {
     });
     const cwd = instance.parser.registerOscHandler(7, (payload) => {
       const path = cwdFromOsc7(payload);
-      if (path !== null) shellRef.current = { ...shellRef.current, cwd: path };
+      if (path !== null) {
+        shellRef.current = { ...shellRef.current, cwd: path };
+        const kept = system.window.savedState?.() ?? null;
+        const next = kept && inFolder(kept, path);
+        if (next && next !== kept) system.window.saveState?.(next);
+      }
       show();
       return true;
     });

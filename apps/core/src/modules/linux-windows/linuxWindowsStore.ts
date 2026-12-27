@@ -79,6 +79,8 @@ export type LinuxRequest = { windowId: string; action: string; edges?: string; s
 export type ForceQuitAsk = { windowId: string; pid: number; why: "hangs" | "asked" };
 
 type LinuxWindowsState = {
+  /** Whether the tab holds its windows socket; null until the first try has ended. */
+  connected: boolean | null;
   /** Keyed by the OS window's id. */
   byWindow: Record<string, LinuxToplevel>;
   /** The cursor the session's apps asked for, as a CSS cursor. */
@@ -123,6 +125,7 @@ export const useLinuxWindowsStore = create<LinuxWindowsState>()((set) => ({
   textInput: null,
   dragged: [],
   forceQuits: [],
+  connected: null,
   add: (t) => set((s) => ({ byWindow: { ...s.byWindow, [t.windowId]: t } })),
   update: (windowId, patch) =>
     set((s) => {

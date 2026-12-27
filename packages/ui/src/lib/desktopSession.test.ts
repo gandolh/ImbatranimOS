@@ -19,6 +19,13 @@ describe("desktopSessionId", () => {
     expect(desktopSessionId()).toBe(second);
   });
 
+  it("takes the desktop it is given, unless that is no valid id", () => {
+    desktopSessionId();
+    expect(renewDesktopSessionId("a-desktop-left-elsewhere")).toBe("a-desktop-left-elsewhere");
+    expect(desktopSessionId()).toBe("a-desktop-left-elsewhere");
+    expect(renewDesktopSessionId("../x")).toMatch(/^[A-Za-z0-9_-]{22}$/);
+  });
+
   it("replaces a stored value that is not a valid id", () => {
     window.sessionStorage.setItem("imbatranim:desktop-session", "../x");
     expect(desktopSessionId()).toMatch(/^[A-Za-z0-9_-]{22}$/);

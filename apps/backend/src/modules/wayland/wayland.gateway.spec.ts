@@ -590,6 +590,35 @@ describe("WaylandGateway", () => {
     await c.closed;
   });
 
+  it("says which page shows a desktop's windows while its socket is open, after a reload too", async () => {
+    const first = open(`session=${SESSION}&tab=page-of-the-test-1`);
+    await until(() => first.messages.length > 0);
+    expect(desktops.windowsTab(SESSION)).toBe("page-of-the-test-1");
+    first.ws.close();
+    await until(() => desktops.windowsTab(SESSION) === undefined);
+    expect(gateway.hasSession(SESSION)).toBe(false);
+    const again = open(`session=${SESSION}&tab=page-of-the-test-2`);
+    await until(() => again.messages.length > 0);
+    expect(desktops.windowsTab(SESSION)).toBe("page-of-the-test-2");
+    again.ws.close();
+    await again.closed;
+  });
+
+  it("holds no desktop for a page whose Linux windows can't come up", async () => {
+    host.unavailable = "XDG_RUNTIME_DIR is not set";
+    const told: string[] = [];
+    desktops.listen({
+      held: (id) => told.push(`held ${id}`),
+      released: () => undefined,
+      ended: () => undefined,
+      unseenEnded: () => undefined,
+    });
+    const c = open(`session=${SESSION}&tab=page-of-the-test-1`);
+    await c.closed;
+    expect(told).toEqual([]);
+    expect(desktops.windowsTab(SESSION)).toBeUndefined();
+  });
+
   it("tells the tab when Linux apps are unavailable", async () => {
     host.unavailable = "XDG_RUNTIME_DIR is not set";
     const c = open(`session=${SESSION}`);

@@ -3,6 +3,16 @@ import { TerminalIcon, type CommandSource } from "@imbatranim/ui";
 import type { AddonManifest } from "@imbatranim/core";
 import { notifySwitchSource } from "./lib/commandNotify";
 import { screenReaderSwitchSource } from "./lib/screenReader";
+import { closedShells } from "./hooks/closedShells";
+
+/** A Terminal window that was closed without a connection still has its shell on the server: ask for its end. */
+const endWhatIsLeft = () => {
+  if (closedShells().length > 0) void import("./hooks/endClosedShells").then((m) => m.endClosedShells());
+};
+if (typeof window !== "undefined") {
+  window.addEventListener("online", endWhatIsLeft);
+  endWhatIsLeft();
+}
 
 const SWITCHES = [notifySwitchSource, screenReaderSwitchSource];
 

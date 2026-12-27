@@ -1,6 +1,6 @@
 ---
 summary: Brief 178's research (2026-12-21) on the app icon pack as a freedesktop icon theme and community themes in its place. The two specs in one screen, a layout for our pack (three static themes generated from pack.mjs, spec names plus aliases), a survey of ten nixpkgs themes measured at the OS's pin (licence, store size, coverage of the 17 built-ins and 17 Linux app entries), safe lookup and drawing of untrusted SVGs, and how GTK 3, GTK 4 and Qt 6 under the Wayland host pick a theme (GTK 3 tried). Ends in a recommendation and five follow-up todos.
-updated: 2026-12-22
+updated: 2026-12-27
 ---
 
 # The icon pack as a freedesktop icon theme, and community themes (2026-12-21)
@@ -154,7 +154,7 @@ closures; the rest link parents into their own `share/icons`. Papirus's `propaga
 | Files' folders and file types | Lucide glyphs | `places` and MIME names: every surveyed theme has 20 or 21 of the 21. Our pack has none |
 | Inside GTK 3 windows (Firefox) | GSettings default `Adwaita`, which has no app icons | Tried under the Wayland host: with GSettings schemas present `settings.ini` is ignored; `GSETTINGS_BACKEND=keyfile` with `icon-theme` in `~/.config/glib-2.0/settings/keyfile` worked; without schemas `gtk-3.0/settings.ini` worked. GTK 3 asks the portal only in a sandbox or with `GTK_USE_PORTAL` |
 | Inside GTK 4 windows | Defaults | Read: 4.24.1 on Wayland uses the settings portal only when `org.freedesktop.portal.Desktop` is activatable (a D-Bus service file); the image has none, so `gtk-4.0/settings.ini` decides. No GSettings path |
-| Inside Qt 6 windows | `XDG_CURRENT_DESKTOP` unset: Qt's generic theme, no icon theme, `hicolor` | Read: `XDG_CURRENT_DESKTOP=KDE` plus `kdeglobals` `[Icons] Theme=` (the KDE theme reads other kdeglobals keys too) |
+| Inside Qt 6 windows | `XDG_CURRENT_DESKTOP` unset: Qt's generic theme, no icon theme, `hicolor` | Read: `XDG_CURRENT_DESKTOP=KDE` plus `kdeglobals` `[Icons] Theme=` (the KDE theme reads other kdeglobals keys too). Tried since (2026-12-24, brief 192): it wants `KDE_SESSION_VERSION` as well |
 | Catalog apps (imbatranim-apps) | Lucide names (`list-todo`, `table`, `gamepad-2` …) | Unchanged: few map (`x-office-spreadsheet` for Sheets), and the descriptor is another repo's contract |
 
 ## 8. The look, and prior art

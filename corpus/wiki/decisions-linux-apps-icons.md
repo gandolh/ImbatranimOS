@@ -1,6 +1,6 @@
 ---
 summary: How Linux icon themes are used (briefs 189, 192, 193, 271 and 281, 2026-12-22 to 2026-12-26) - the backend's lookup of an icon in a theme and `hicolor` only for Linux apps, the folders and file types Files and the desktop draw from the theme, the icon theme GTK 3 apps read from their toolkit's own files, every setting that GTK 4 apps take from our Settings portal, and why Qt stays as it is.
-updated: 2026-12-26
+updated: 2026-12-27
 ---
 
 # Decisions: Linux icon themes, in the desktop and in Linux apps
@@ -100,6 +100,8 @@ selection in menus and lists went from Qt's light blue to navy: the KDE theme ta
 has an old palette for a file without them. The same file would set the button layout, icons on buttons, single click,
 the toolbar style and the wheel's lines. Fonts, the shortcuts shown in menus, the button order of the save prompt and
 single click came out the same.
+- *Limit*: a GTK 3 app that paints itself dark gets the light theme's dark icons on its dark ground, because GTK 3 has
+  one theme name for all its apps (`toolkitIconThemes`).
 - *Rejected*: the dark variant for GTK 3 in dark mode (light icons on a light toolbar); a KDE session for Qt (it
   changes colours).
 - *Consequence*: Qt apps keep Qt's own icons. What else is left is in [the

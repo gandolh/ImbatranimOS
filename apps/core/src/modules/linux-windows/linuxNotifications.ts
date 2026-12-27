@@ -1,4 +1,4 @@
-import { useNotificationStore } from "../../shared/store/notificationStore";
+import { useNotificationStore, type NotifyInput } from "../../shared/store/notificationStore";
 import { useWindowStore } from "../../shared/store/windowStore";
 import { registerNotificationActivation } from "../../shared/components/notifications/activation";
 import { LINUX_APP_PREFIX } from "./kind";
@@ -10,6 +10,10 @@ import { LINUX_APP_PREFIX } from "./kind";
  * notification centre) tells the app; the app closing one takes it off. A
  * click on one that has a `default` action runs it (`notification_action`),
  * and brings the app's window forward when it has exactly one.
+ *
+ * What was sent while no page was there waits on the server, and so does what
+ * a dead socket took. This page says which ones it has by their numbers, and
+ * only then does the server let go of them.
  */
 
 export type LinuxNotification = {
@@ -19,9 +23,27 @@ export type LinuxNotification = {
   body: string;
   /** The app gave it a `default` action: a click runs it. */
   hasDefault?: boolean;
+  /** The server's number for it, to be confirmed. */
+  number?: number;
 };
 
+/** One that waited on the server, sent `age` ms ago. Without an `id` its bus is gone: nothing can be told about it. */
+export type KeptNotification = { number: number; age: number } & (
+  | ({ type: "notification"; id?: number } & Omit<LinuxNotification, "id" | "number">)
+  | { type: "app_stopped"; app: string }
+);
+
 type Send = (message: object) => void;
+
+function inputOf({ app, summary, body, id, hasDefault }: Omit<LinuxNotification, "id"> & { id?: number }): NotifyInput {
+  const title = app.trim() && summary.trim() ? `${app.trim()}: ${summary.trim()}` : summary.trim() || app.trim();
+  return {
+    title: title || "Linux app",
+    body: body.trim() || undefined,
+    level: "info",
+    ...(hasDefault && id !== undefined ? { source: { kind: "linux" as const, id } } : {}),
+  };
+}
 
 export class LinuxNotifications {
   /** The bus's id → the OS notification showing it. */
@@ -30,6 +52,8 @@ export class LinuxNotifications {
   private readonly quiet = new Set<string>();
   /** The bus's id → the app's name, for finding its window on a click. */
   private readonly apps = new Map<number, string>();
+  /** The server's numbers of what this page took, those the owner has removed since too. */
+  private readonly taken = new Set<number>();
   private readonly send: Send;
   private readonly unsubscribe: () => void;
   private readonly unregister: () => void;
@@ -46,17 +70,41 @@ export class LinuxNotifications {
   show(n: LinuxNotification): void {
     const previous = this.shown.get(n.id);
     if (previous) this.takeDown(previous);
-    const summary = n.summary.trim();
-    const app = n.app.trim();
-    const title = app && summary ? `${app}: ${summary}` : summary || app || "Linux app";
-    const osId = useNotificationStore.getState().notify({
-      title,
-      body: n.body.trim() || undefined,
-      level: "info",
-      ...(n.hasDefault ? { source: { kind: "linux" as const, id: n.id } } : {}),
-    });
+    const osId = useNotificationStore.getState().notify(inputOf(n), n.number);
     this.shown.set(n.id, osId);
-    this.apps.set(n.id, app);
+    this.apps.set(n.id, n.app.trim());
+    if (n.number !== undefined) this.confirm([n.number]);
+  }
+
+  /** The server has this desktop for the page: ask for what waited. */
+  ready(): void {
+    this.send({ type: "notifications_ready" });
+  }
+
+  /** Put what waited in the bell, each at the time it was sent, and skip what this page has. */
+  takeKept(items: readonly KeptNotification[]): void {
+    for (const item of items) {
+      if (this.taken.has(item.number)) continue;
+      const input = item.type === "app_stopped" ? stoppedInput(item.app) : inputOf(item);
+      const osId = useNotificationStore.getState().addKept(input, Date.now() - item.age, item.number);
+      if (osId === null || item.type === "app_stopped" || item.id === undefined) continue;
+      const previous = this.shown.get(item.id);
+      if (previous) this.takeDown(previous);
+      this.shown.set(item.id, osId);
+      this.apps.set(item.id, item.app.trim());
+    }
+    this.confirm(items.map((item) => item.number));
+  }
+
+  /** An app of this desktop was stopped for memory. */
+  stopped({ app, number }: { app: string; number?: number }): void {
+    notifyAppStopped(app, number);
+    if (number !== undefined) this.confirm([number]);
+  }
+
+  private confirm(numbers: number[]): void {
+    for (const number of numbers) this.taken.add(number);
+    this.send({ type: "notifications_taken", numbers });
   }
 
   /** The app closed it. */
@@ -123,14 +171,16 @@ export class LinuxNotifications {
   }
 }
 
+const stoppedInput = (app: string): NotifyInput => ({
+  title: `${app.trim() || "A Linux app"} was stopped`,
+  body: "The machine ran out of memory. Your other apps and the desktop are still running.",
+  level: "warning",
+});
+
 /**
  * The kernel killed a Linux app because the machine ran out of memory (the
  * container's cap on the VPS): its windows have closed, and this says why.
  */
-export function notifyAppStopped(app: string): void {
-  useNotificationStore.getState().notify({
-    title: `${app.trim() || "A Linux app"} was stopped`,
-    body: "The machine ran out of memory. Your other apps and the desktop are still running.",
-    level: "warning",
-  });
+export function notifyAppStopped(app: string, delivery?: number): void {
+  useNotificationStore.getState().notify(stoppedInput(app), delivery);
 }

@@ -1,6 +1,6 @@
 ---
 summary: Linux apps calls made while building briefs 45-49 (2026-11-06) - cursor images and the X11 clipboard bridge (48), a notification click via a source and an activation registry (49), the host speaks text-input-v3 itself and the phone's hidden input focuses on tap, launchers carry file types and launch takes a home-jailed file, shared-mime-info joins the image, the backend serves the Settings portal as a second bus service and the FileChooser portal beside it, with the table of who uses our file dialog (2026-12-26, brief 226), a save asks before it replaces any file its name points at (brief 288), and the fonts file answers the names apps ask for (2026-12-24, brief 242). The icon calls are in decisions-linux-apps-icons.md.
-updated: 2026-12-26
+updated: 2026-12-27
 ---
 
 # Decisions: Linux apps' input, files and look (2026-11-06)
@@ -51,7 +51,9 @@ _2026-11-06_ — Brief 47. Beside Notifications, the backend answers
 `org.freedesktop.portal.Desktop` on each session bus (`linux-apps/dbus/settings.ts`),
 serving only `org.freedesktop.appearance`: `color-scheme` and `accent-color`
 (the current mode's strong colour), emitting `SettingChanged` when prefs
-change. Unknown keys answer NotFound, as the real portal does.
+change. Unknown keys answer NotFound, as the real portal does. Since 2026-12-26
+it answers GTK 4's own settings too ([brief 271](../briefs/done/271-an-open-gtk-4-app-follows-a-new-icon-set.md))
+and opens the desktop's file dialog ([brief 226](../briefs/done/226-linux-apps-use-the-desktops-file-dialog.md)).
 **Why**: libadwaita apps and Firefox follow the desktop through that portal,
 with no per-app theme file; the client from the 2026-11-05 call already
 speaks D-Bus.

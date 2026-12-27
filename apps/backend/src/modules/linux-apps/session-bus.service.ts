@@ -1,4 +1,3 @@
-import { required } from "../../lib/required";
 import { Injectable, Logger, OnModuleInit } from "@nestjs/common";
 import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -12,6 +11,7 @@ import { FilesService } from "../files/files.service";
 import { PrefsService } from "../prefs/prefs.service";
 import { SessionApps } from "../wayland/session-apps";
 import { WaylandGateway } from "../wayland/wayland.gateway";
+import { KeptNotifications } from "./kept-notifications";
 import { linuxAppsPaths } from "./linux-apps.paths";
 import { sessionBusPath } from "./session-bus.paths";
 import { configHome, toolkitIconThemes, writeIconTheme } from "./toolkit-icons";
@@ -63,6 +63,8 @@ export class SessionBusService implements OnModuleInit {
   private readonly servers = new Map<string, NotificationsServer>();
   private readonly settings = new Map<string, SettingsServer>();
   private readonly choosers = new Map<string, FileChooserServer>();
+  /** Takes every notification to its desktop's tab, or keeps it for the next one. The module says whose desktops they are. */
+  readonly kept = new KeptNotifications((session, message) => this.gateway.sendToTab(session, message));
   private unavailable = false;
 
   constructor(
@@ -82,7 +84,7 @@ export class SessionBusService implements OnModuleInit {
     });
     this.gateway.addSessionHooks({
       started: (session) => void this.start(session),
-      tabMessage: (session, m) => this.fromTab(session, m),
+      tabMessage: (session, m) => this.kept.fromTab(session, m) || this.fromTab(session, m),
       tabLeft: (session) => this.choosers.get(session)?.tabLeft(),
     });
   }
@@ -109,6 +111,7 @@ export class SessionBusService implements OnModuleInit {
   }
 
   private async start(session: string): Promise<void> {
+    this.kept.newBus(session);
     const runtimeDir = process.env.XDG_RUNTIME_DIR;
     if (!runtimeDir || this.unavailable) return;
     const path = sessionBusPath(runtimeDir, session);
@@ -177,14 +180,15 @@ export class SessionBusService implements OnModuleInit {
         }
         done(false);
       });
-      child.once("spawn", () => {
-        const pid = required(child.pid, "the session bus's pid");
+      const { pid } = child;
+      if (pid !== undefined) {
+        // Not at "spawn": without a Wayland host the session ends before Node says it, and would leave the bus behind.
         this.apps.record(session, pid, "bus");
         child.once("exit", () => {
           this.apps.exited(session, pid);
           done(false);
         });
-      });
+      }
       child.stdout?.once("data", () => done(true));
       child.unref();
     });
@@ -195,8 +199,11 @@ export class SessionBusService implements OnModuleInit {
     const server = new NotificationsServer(
       (m) => bus.signal(m),
       {
-        show: (n) => this.gateway.sendToTab(session, { type: "notification", ...n }),
-        close: (id) => this.gateway.sendToTab(session, { type: "notification_close", id }),
+        show: (n) => this.kept.send(session, { type: "notification", ...n }),
+        close: (id) => {
+          this.kept.closed(session, id);
+          this.gateway.sendToTab(session, { type: "notification_close", id });
+        },
       },
       process.env.IMAGE_VERSION ?? "1",
     );

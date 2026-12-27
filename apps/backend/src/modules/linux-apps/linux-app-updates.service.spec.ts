@@ -20,6 +20,7 @@ import { SessionApps } from "../wayland/session-apps";
 import { LinuxAppUpdatesService } from "./linux-app-updates.service";
 import { LinuxAppsService } from "./linux-apps.service";
 import type { Pin } from "./pins";
+import type { SessionBusService } from "./session-bus.service";
 
 const mockSpawn = jest.fn<ChildProcess, unknown[]>();
 const mockRun = jest.fn<Promise<{ stdout: string; stderr: string }>, unknown[]>();
@@ -252,6 +253,7 @@ describe("LinuxAppUpdatesService", () => {
         hasSession: (id: string) => id === SESSION,
       } as unknown as WaylandGateway,
       new SessionApps(),
+      {} as SessionBusService,
     );
     apps.paths = m.paths;
     updates = new LinuxAppUpdatesService(apps);

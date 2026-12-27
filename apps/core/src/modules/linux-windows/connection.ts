@@ -20,7 +20,7 @@ import { cursorCss, type LinuxCursorImage } from "./cursor";
 import { linuxSound } from "./sound";
 import { soundGain, useSoundStore } from "../../shared/store/soundStore";
 import { LinuxFileDialogs, type FileDialogAsk } from "./fileDialogs";
-import { LinuxNotifications, notifyAppStopped } from "./linuxNotifications";
+import { LinuxNotifications, type KeptNotification, type LinuxNotification } from "./linuxNotifications";
 import { coveredWindows, WINDOW_CORNER_PX } from "./covered";
 import { PAGE_ID } from "../../shared/lib/desktopLayout";
 import {
@@ -96,17 +96,11 @@ type ServerMessage =
   | { type: "unavailable"; reason: string }
   | { type: "session"; resumed: boolean }
   | { type: "clipboard"; text: string }
-  | {
-      type: "notification";
-      id: number;
-      app: string;
-      summary: string;
-      body: string;
-      hasDefault?: boolean;
-    }
+  | ({ type: "notification" } & LinuxNotification)
   | { type: "notification_close"; id: number }
+  | { type: "kept_notifications"; items: KeptNotification[] }
   | { type: "file_dialog"; id: number; ask: FileDialogAsk | null }
-  | { type: "app_stopped"; app: string; reason: "memory" }
+  | { type: "app_stopped"; app: string; reason: "memory"; number?: number }
   | ({ type: "text_input" } & LinuxTextInput);
 
 type Viewport = { width: number; height: number; ratio: number };
@@ -582,10 +576,11 @@ export class LinuxWindowsConnection {
     else if (m.type === "clipboard" && typeof m.text === "string") void linuxClipboard.fromLinux(m.text);
     else if (m.type === "notification") this.notifications?.show(m);
     else if (m.type === "notification_close") this.notifications?.close(m.id);
+    else if (m.type === "kept_notifications") this.notifications?.takeKept(m.items);
     else if (m.type === "file_dialog") {
       if (m.ask) this.fileDialogs.show(m.id, m.ask);
       else this.fileDialogs.takeAway(m.id);
-    } else if (m.type === "app_stopped") notifyAppStopped(m.app);
+    } else if (m.type === "app_stopped") this.notifications?.stopped(m);
     else if (m.type === "text_input") this.textInput(m);
   }
 
@@ -612,6 +607,7 @@ export class LinuxWindowsConnection {
     this.resuming = resumed;
     if (!resumed) this.notifications?.forget();
     if (!resumed) dropLinuxPlaces();
+    this.notifications?.ready();
   }
 
   private created(m: ToplevelMessage): void {

@@ -8583,11 +8583,11 @@ code before it became a brief. Nothing was built.
   with a dragged edge: a window with a new size no longer waits for the host's next step.
 - [Brief 318](briefs/done/318-a-linux-window-opens-as-tall-as-its-picture.md), A Linux window with our title bar opens
   as tall as its picture: a Linux app's window no longer cuts the bottom ten pixels in the Apricot look.
-- [Brief 319](briefs/todo/319-the-session-bus-ends-with-its-session.md), A session bus never outlives its session: the
+- [Brief 319](briefs/done/319-the-session-bus-ends-with-its-session.md), A session bus never outlives its session: the
   session bus is counted from the moment it starts, so its session's end stops it.
-- [Brief 320](briefs/todo/320-the-linux-apps-pages-say-what-is-true.md), The pages about Linux apps say what is true
+- [Brief 320](briefs/done/320-the-linux-apps-pages-say-what-is-true.md), The pages about Linux apps say what is true
   today: the linux apps pages catch up with x11 copy and paste, cursors, notifications and icons.
-- [Brief 321](briefs/todo/321-notifications-wait-for-the-next-tab.md), A notification sent while no tab shows the
+- [Brief 321](briefs/done/321-notifications-wait-for-the-next-tab.md), A notification sent while no tab shows the
   desktop is in the next tab's bell: notifications of a left desktop are kept, the last 50, and the next tab finds
   them unread in its bell.
 - [Brief 322](briefs/done/322-the-folder-comes-back-with-the-window.md), Image Viewer, Media Player and Notepad have
@@ -8596,9 +8596,9 @@ code before it became a brief. Nothing was built.
 - [Brief 323](briefs/done/323-a-window-whose-app-was-uninstalled-closes.md), A window whose app was uninstalled closes
   after a reload: a kept window whose Marketplace app is gone closes once the list of apps is known, and one whose app
   is late says "Loading…".
-- [Brief 324](briefs/todo/324-an-accepted-installs-clone-stays-until-it-is-built.md), The clone of an accepted install
+- [Brief 324](briefs/done/324-an-accepted-installs-clone-stays-until-it-is-built.md), The clone of an accepted install
   stays until it is built: the clean-up after one install leaves the clone of the next one that was accepted.
-- [Brief 325](briefs/todo/325-install-works-on-the-failed-row-of-an-app-from-a-url.md), Install works on the failed
+- [Brief 325](briefs/done/325-install-works-on-the-failed-row-of-an-app-from-a-url.md), Install works on the failed
   row of an app from a URL: install on the failed row of an app from a URL builds the commit that was checked and
   trusted, and no longer answers "Not Found".
 - [Brief 326](briefs/todo/326-a-failed-installs-row-can-be-ended-and-read.md), waits for its drawing, The row of a
@@ -8607,7 +8607,7 @@ code before it became a brief. Nothing was built.
 - [Brief 327](briefs/todo/327-a-failed-install-with-a-damaged-record-can-be-cleared.md), waits for its drawing, A
   failed install whose record is damaged is named and can be cleared: a failed install from a URL whose stored record
   no longer reads has a line in the Marketplace and a way to clear it.
-- [Brief 328](briefs/todo/328-a-terminal-closed-while-offline-ends-its-shell.md), A Terminal that is closed while
+- [Brief 328](briefs/done/328-a-terminal-closed-while-offline-ends-its-shell.md), A Terminal that is closed while
   offline ends its shell at the next connection: a Terminal window that is closed without a connection ends its shell
   once the connection is back.
 - [Brief 329](briefs/todo/329-a-terminal-reconnects-after-an-ended-sign-in.md), waits for its drawing, A Terminal
@@ -8749,3 +8749,56 @@ and their README are in `design/312-gtk-3-apps-with-their-own-title-bar-get-thre
 [Brief 335](briefs/todo/335-a-notes-attached-pictures-come-back-after-a-reload.md) is filed from the todo that brief 322
 left, after the owner's yes: after a reload a Notepad window gets its `assets` grant back with its folder, so attached
 pictures show and a new one can be attached. The same call does it, and the server's own row decides.
+## [2026-12-27] done | A notification sent while no tab is open waits in the bell
+
+A Terminal's job runs on after its tab closed, and the notification it sent at its end was lost. The server keeps the last 50 of a desktop now, in memory,
+until a page says that it has them: also what went into the socket of a laptop that slept. The next tab has them in its bell, unread, at the time they
+were sent, with no toast. See [the outcome](briefs/done/321-notifications-wait-for-the-next-tab.md). Ready for deploy.
+
+## [2026-12-27] done | A session bus never outlives its session
+
+On a machine without a Wayland host each try of a tab left a `dbus-daemon` behind: Node reports the missing host before it reports that the bus has
+started, so the session was over when its bus was written down. It is written down right after the start now, and ends with its session. See
+[the outcome](briefs/done/319-the-session-bus-ends-with-its-session.md). Ready for deploy.
+
+## [2026-12-27] done | The pages about Linux apps say what is true today
+
+Copy and paste with X11 apps, their cursors and a click on a notification have worked for weeks, and the page about the architecture said that they don't.
+It is corrected, with six lines of the wiki, the rules and a comment that were out of date in the same way. See
+[the outcome](briefs/done/320-the-linux-apps-pages-say-what-is-true.md). Ready for deploy.
+
+## [2026-12-27] done | A Terminal closed while offline ends its shell
+
+A Terminal window that was closed without a connection left its shell running for a day, in one of the 12 places. The tab writes the shell down now and
+asks for its end when it has a connection again, also after a reload. The server ends it unless a tab that answers shows it. See
+[the outcome](briefs/done/328-a-terminal-closed-while-offline-ends-its-shell.md). Ready for deploy.
+
+## [2026-12-27] done | The clone of an accepted install stays until it is built
+
+Two checks of one app were installed one after the other, and when the second was accepted in the moment after the first, the clean-up of the first deleted
+its clone. The service remembers the clones of accepted installs now. It was the last path that the checked model of app installs found in the code:
+every rule holds. See [the outcome](briefs/done/324-an-accepted-installs-clone-stays-until-it-is-built.md). Ready for deploy.
+
+## [2026-12-27] done | Install works on the failed row of an app from a URL
+
+The row of an app from a URL whose install had failed said "Install it again", and its Install button answered "Not Found". It builds the commit again that
+was checked and trusted, from the accepted install that the database keeps. See
+[the outcome](briefs/done/325-install-works-on-the-failed-row-of-an-app-from-a-url.md). Ready for deploy.
+
+## [2026-12-27] done | The walk of 2026-12-27 for briefs 319, 320, 321, 325 and 328
+
+One session on a scratch system with the built server, the built page and the real Wayland host. The numbers of brief 328 are from a second start of
+its part, because the script had typed into the wrong window in the first. Brief 324 has nothing to see and was not walked. `npm run check` runs once for all
+six, on the merged code.
+
+- **321:** a job in the Terminal sent its notification 12.6 s before the next tab was there. The bell had it once, unread, with the time it was sent, and
+  no toast came. A click ran its default action (`ActionInvoked`). A second one was sent during a minute without a network: it was in the bell once, 62 s
+  old, with no toast. With the tab open a toast came 1.1 s after Enter, and after a reload each of the three was there once.
+- **319:** without a host, a sign-in and two reloads were three failed starts and left no bus, and none was there after `SIGTERM`. With the real host
+  `notify-send` showed, the text editor (GTK 4) opened our file dialog, and no bus was left after a log off.
+- **320:** a word copied in xterm was pasted into Notepad, and one copied in Notepad into xterm. A click on a notification ran its default action.
+- **328:** four Terminals, the network cut, three closed: four shells ran on. One was left 2.7 s after the network was back, with its output, and it took
+  keys. The same with a reload in place of the network: 2 s. A Terminal closed with a connection ended its shell in 0.3 s, and the tab's list was empty.
+- **325:** the server was stopped during the build of an app from a URL. Its row said "The server restarted before this was installed. Install it again.",
+  Install was accepted (202), and the app was installed and opened. The row and the log name the commit that was checked, and the rows of the two
+  other installed apps were the same before and after.

@@ -9,20 +9,22 @@
     "Shells.no-shared-ping.cfg": "AnsweringKeeps",
     "Shells.no-shared-ping-asker.cfg": "AskerIsAnswered",
     "Shells.close-in-the-wait.cfg": "ClosedEnds",
+    "Shells.closed-offline.cfg": "ClosedEnds",
     "Shells.no-look-after-ping.cfg": "OnlySignedIn",
     "Shells.no-look-after-folder.cfg": "OnlySignedIn",
     "Shells.close-not-noted.cfg": "ClosedEnds",
     "Shells.two-holders.cfg": "OneTab",
     "Shells.clock-goes-on.cfg": "RunningStays",
     "Shells.no-release.cfg": "SignedOutLoses",
-    "Shells.any-cookie.cfg": "AnsweringKeeps"
+    "Shells.any-cookie.cfg": "AnsweringKeeps",
+    "Shells.no-ping-before-late-end.cfg": "AnsweringKeeps"
   },
   "confirmed": {
     "code": {
       "apps/backend/src/modules/pty/pty-session.ts": "1d3d01006fd16bbe2263dc5b6905307ddbec9c0d",
-      "apps/backend/src/modules/pty/pty.gateway.ts": "d01f064e638914b277edf1f2db307c57ad087a91",
+      "apps/backend/src/modules/pty/pty.gateway.ts": "aebdf9d981381b6222c044f21567f431f8a5d6ec",
       "apps/backend/src/modules/desktop-sessions/desktop-sessions.service.ts": "9e331657abc72841d9372db7f18208f129e98920"
     },
-    "model": "2d12da504c0bfbbf4ba644a49692bd88c91277972205b0a43568457389089ca5"
+    "model": "43835dc98fab61a2d1e89f7d7139fa67845845ea4aea567f673a82d54b1de360"
   }
 }

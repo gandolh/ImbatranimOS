@@ -35,6 +35,8 @@ export type NotificationItem = {
   source?: NotificationSource;
   /** Rendered on the live toast only; harmless (and inert) in history. */
   actions?: readonly NotificationAction[];
+  /** The server's number for it, so that a page that reloads doesn't take it twice. */
+  delivery?: number;
 };
 
 /** Shape callers pass to `notify(...)`. */
@@ -58,7 +60,12 @@ type NotificationStore = {
   dnd: boolean;
 
   /** Raise a notification. Records history + (unless DnD) shows a toast. */
-  notify: (input: NotifyInput) => string;
+  notify: (input: NotifyInput, delivery?: number) => string;
+  /**
+   * Record one that was sent at `timestamp`, while no tab was there: unread, in its place by time, with no toast. Null
+   * when the history has its `delivery` already.
+   */
+  addKept: (input: NotifyInput, timestamp: number, delivery: number) => string | null;
   /** Remove a toast from the live stack (stays in history). */
   dismissToast: (id: string) => void;
   markRead: (id: string) => void;
@@ -75,34 +82,46 @@ const newId = (): string =>
     ? crypto.randomUUID()
     : `n-${Date.now()}-${Math.floor(Math.random() * 1e9)}`;
 
+const newItem = (input: NotifyInput, timestamp: number, delivery: number | undefined): NotificationItem => ({
+  id: newId(),
+  title: input.title,
+  body: input.body,
+  appId: input.appId,
+  level: input.level ?? "info",
+  timestamp,
+  read: false,
+  ...(input.actions?.length ? { actions: input.actions } : {}),
+  ...(input.source ? { source: input.source } : {}),
+  ...(delivery === undefined ? {} : { delivery }),
+});
+
 /** One toast at a time on a phone (2026-12-11): the rest go straight to the notification panel, as Do Not Disturb's do. */
 const hasRoomForToast = (toasts: string[]): boolean => toasts.length === 0 || !isPhoneWidth(window.innerWidth);
 
 export const useNotificationStore = create<NotificationStore>()(
   persist(
-    (set) => ({
+    (set, get) => ({
       notifications: [],
       toasts: [],
       dnd: false,
 
-      notify: (input) => {
-        const id = newId();
-        const item: NotificationItem = {
-          id,
-          title: input.title,
-          body: input.body,
-          appId: input.appId,
-          level: input.level ?? "info",
-          timestamp: Date.now(),
-          read: false,
-          ...(input.actions?.length ? { actions: input.actions } : {}),
-          ...(input.source ? { source: input.source } : {}),
-        };
+      notify: (input, delivery) => {
+        const item = newItem(input, Date.now(), delivery);
         set((state) => ({
           notifications: [item, ...state.notifications].slice(0, MAX_HISTORY),
-          toasts: state.dnd || !hasRoomForToast(state.toasts) ? state.toasts : [id, ...state.toasts],
+          toasts: state.dnd || !hasRoomForToast(state.toasts) ? state.toasts : [item.id, ...state.toasts],
         }));
-        return id;
+        return item.id;
+      },
+
+      addKept: (input, timestamp, delivery) => {
+        const { notifications } = get();
+        if (notifications.some((n) => n.delivery === delivery)) return null;
+        const item = newItem(input, timestamp, delivery);
+        const older = notifications.findIndex((n) => n.timestamp <= timestamp);
+        const at = older === -1 ? notifications.length : older;
+        set({ notifications: notifications.toSpliced(at, 0, item).slice(0, MAX_HISTORY) });
+        return item.id;
       },
 
       dismissToast: (id) => set((state) => ({ toasts: state.toasts.filter((t) => t !== id) })),

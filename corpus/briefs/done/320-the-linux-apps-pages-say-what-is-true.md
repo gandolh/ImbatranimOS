@@ -69,3 +69,30 @@ All settled. None is open.
   does nothing. The report names each sentence that was found and changed.
 - The diff has no line of code in it.
 - `npm run check` exits 0. Deploy step: `server`, the owner's.
+
+## Outcome (2026-12-27)
+
+Built as decided. Ready for deploy (`server`): one comment in the backend and pages, no line of code.
+
+| Page | Said | Says now |
+|---|---|---|
+| `docs/architecture.md`, X11 apps | "Two things don't cross yet: copy and paste between an X11 app and anything else, and an X11 app's own mouse cursors (the arrow shows)." | Text copies both ways, and an X11 app shows its own cursors |
+| `docs/architecture.md`, notifications | "Clicking it does nothing yet." | Corrected by [brief 321](321-notifications-wait-for-the-next-tab.md) |
+| `research-linux-icon-themes.md`, Qt | `XDG_CURRENT_DESKTOP` and `kdeglobals` are enough | `KDE_SESSION_VERSION` too, tried on 2026-12-24 |
+| `decisions-linux-apps-input-files-look.md`, the portal | It serves only `org.freedesktop.appearance` | Since 2026-12-26 GTK 4's settings and the file dialog too |
+| `decisions-linux-apps-icons.md` | Nothing | A *Limit* line for a GTK 3 app that paints itself dark |
+| `toolkit-icons.ts`, a comment | Sent the reader to another page for Qt | Names `decisions-linux-apps-icons.md` |
+| `.claude/rules/wayland-host.md` | smithay "with one patch" | Sends the reader to the vendored README's list |
+
+**Found in the search, and corrected in the same way:** `research-native-apps-via-wayland.md` said "X11 apps: open todo" of
+the clipboard and "A click runs no action yet (todo)" of a notification. Both rows have a clause with the date now.
+
+Each line was checked in the code first: `x11.rs` (both selections are bridged), `cursor.rs` (an X11 app's cursor goes to the
+tab as a PNG) and `dbus/notifications.ts` (`ActionInvoked` for `default`).
+
+| Acceptance | Evidence |
+|---|---|
+| xterm and Notepad copy both ways, a click runs the default action | [The log](../../log.md), the walk of 2026-12-27 |
+| No sentence in `docs/` says the opposite any more | The table above, and a search of `docs/`, `apps/docs`, the READMEs and the wiki |
+| No line of code in the diff | One comment in `toolkit-icons.ts` |
+| `npm run check` exits 0 | Once for the whole batch, after brief 325 |

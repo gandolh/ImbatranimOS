@@ -1,5 +1,5 @@
 import type { ConfigService } from "@nestjs/config";
-import { ConflictException } from "@nestjs/common";
+import { ConflictException, NotFoundException } from "@nestjs/common";
 import * as fs from "fs/promises";
 import * as os from "os";
 import { join } from "path";
@@ -22,8 +22,8 @@ const URL_ID = deriveAppId(REPO, null);
 const CUT_OFF = { state: "failed", reason: "The server restarted before this was installed. Install it again." };
 
 /**
- * The paths that `.claude/skills/verify-app-installs` found, on the real code. A path that breaks a rule today is a
- * test that is expected to fail. The fetch is a stand-in that writes the app's files; an app's server is one too,
+ * The paths that `.claude/skills/verify-app-installs` found, on the real code. A path that breaks a rule is a test that
+ * is expected to fail (`it.failing`). Today none does. The fetch is a stand-in that writes the app's files; an app's server is one too,
  * but for the test that is about it.
  */
 describe("the Marketplace, in the orders the model found", () => {
@@ -37,6 +37,8 @@ describe("the Marketplace, in the orders the model found", () => {
   let stops: (() => void)[] | null;
   let fetchFails: boolean;
   let removalFails: boolean;
+  /** The commit of each fetch. */
+  let fetches: string[];
 
   const standIn = {
     status: () => ({ state: "stopped" }),
@@ -57,7 +59,8 @@ describe("the Marketplace, in the orders the model found", () => {
     const recent = { removeApps: () => undefined } as never;
     const installed = new InstalledApps(db, config);
     const made = new MarketplaceService(db, config, run, held, data, revoke, revoke, installed, recent);
-    jest.spyOn(made, "fetchCommit").mockImplementation(async (dir, _repo, _commit, _step, fail) => {
+    jest.spyOn(made, "fetchCommit").mockImplementation(async (dir, _repo, commit, _step, fail) => {
+      fetches.push(commit);
       if (fetchFails) await fail("Fetching the source: no network");
       else await writeApp(dir);
       return !fetchFails;
@@ -113,6 +116,7 @@ describe("the Marketplace, in the orders the model found", () => {
     stops = null;
     fetchFails = false;
     removalFails = false;
+    fetches = [];
     store = start(dbs, pendings, standIn);
   });
 
@@ -441,7 +445,7 @@ describe("the Marketplace, in the orders the model found", () => {
     expect(store.row("demo")).toBeDefined();
   });
 
-  it.failing("the clean-up of one install leaves the clone of the next one that was accepted", async () => {
+  it("the clean-up of one install leaves the clone of the next one that was accepted", async () => {
     const urlApps = new MarketplaceUrlApps(store, config, pendings);
     const [one, two] = [await checked("00000001"), await checked("00000002")];
     jest.spyOn(store, "removeBuilds").mockImplementationOnce(async (app, keep) => {
@@ -453,5 +457,112 @@ describe("the Marketplace, in the orders the model found", () => {
     await store.settled();
 
     expect((await store.listed(URL_ID))[0]).toMatchObject({ installed: { missing: false }, job: null });
+  });
+
+  /** The build folders of the app from a URL, by the last part of their name. */
+  const builds = async () =>
+    (await fs.readdir(store.appsDir())).filter((name) => name.startsWith(`${URL_ID}@`)).map((name) => name.slice(-8));
+
+  it("the clone of an accepted install goes when its build fails, and counts as any other build once it is installed", async () => {
+    await installFromUrl("00000001");
+    await store.settled();
+    expect(await builds()).toEqual(["00000001"]);
+
+    const spoilt = await checked("00000002");
+    await fs.rm(join(store.buildDir(URL_ID, `${SHA.slice(0, 12)}-00000002`), "dist"), { recursive: true });
+    await new MarketplaceUrlApps(store, config, pendings).install(spoilt, true);
+    await store.settled();
+    expect((await store.listed(URL_ID))[0].job).toMatchObject({ state: "failed" });
+    expect(await builds()).toEqual(["00000001"]);
+
+    await installFromUrl("00000003");
+    await store.settled();
+    expect(await builds()).toEqual(["00000003"]);
+  });
+
+  it("an app that is uninstalled in the moment after its install leaves no build", async () => {
+    jest.spyOn(store, "removeBuilds").mockImplementationOnce(async (app, keep) => {
+      await store.uninstall(app);
+      await store.removeBuilds(app, keep);
+    });
+    await installFromUrl("00000001");
+    await store.settled();
+
+    expect(await store.listed(URL_ID)).toEqual([]);
+    expect(await builds()).toEqual([]);
+  });
+
+  describe("Install on the row of an app from a URL that a restart cut off", () => {
+    const ACCEPTED = "SELECT source, manifest FROM marketplace_installs WHERE id = ?";
+    const cutOff = async () => {
+      stops = [];
+      await installFromUrl("00000001");
+      await waiting(1);
+      await restart();
+      fetches = [];
+      return dbs.db.prepare(ACCEPTED).get(URL_ID) as { source: string; manifest: string };
+    };
+
+    it("builds the commit that was checked, on the trust it was given", async () => {
+      const accepted = await cutOff();
+      const other = "fedcba9876543210fedcba9876543210fedcba98";
+      const newer = { repo: REPO, subdir: null, commit: other, note: "" };
+      jest.spyOn(store, "verified").mockReturnValue({ commit: other, apps: [newer], problem: null });
+      store.install(URL_ID);
+      await store.settled();
+
+      expect((await store.listed(URL_ID))[0]).toMatchObject({ installed: { missing: false }, job: null });
+      expect(fetches).toEqual([SHA]);
+      expect(store.row(URL_ID)).toMatchObject({ ref: SHA, ...accepted });
+      expect(JSON.parse(accepted.source)).toMatchObject({ commit: SHA, trust: { by: "owner" } });
+    });
+
+    it("leaves it in the list when it is cut off or fails again, and takes no second install meanwhile", async () => {
+      const accepted = await cutOff();
+      stops = [];
+      store.install(URL_ID);
+      expect(() => store.install(URL_ID)).toThrow("Notes is already being installed");
+      await waiting(1);
+      await restart();
+      expect(await store.listed(URL_ID)).toMatchObject([{ name: "Notes", installed: null, job: CUT_OFF }]);
+      expect(dbs.db.prepare(ACCEPTED).get(URL_ID)).toEqual(accepted);
+
+      fetchFails = true;
+      store.install(URL_ID);
+      await store.settled();
+      const failed = { state: "failed", reason: "Fetching the source: no network" };
+      expect(await store.listed(URL_ID)).toMatchObject([{ name: "Notes", installed: null, job: failed }]);
+
+      fetchFails = false;
+      store.install(URL_ID);
+      await store.settled();
+      expect((await store.listed(URL_ID))[0]).toMatchObject({ installed: { missing: false }, job: null });
+    });
+
+    it("is not the road of an app that is installed: that one follows the verified list, also when its last update failed", async () => {
+      await installFromUrl("00000001");
+      await store.settled();
+      const spoilt = await checked("00000002");
+      await fs.rm(join(store.buildDir(URL_ID, `${SHA.slice(0, 12)}-00000002`), "dist"), { recursive: true });
+      await new MarketplaceUrlApps(store, config, pendings).install(spoilt, true);
+      await store.settled();
+      expect(dbs.db.prepare(ACCEPTED).get(URL_ID)).toBeDefined();
+      const newer = { repo: REPO, subdir: null, commit: "f".repeat(40), note: "" };
+      jest.spyOn(store, "verified").mockReturnValue({ commit: newer.commit, apps: [newer], problem: null });
+      store.install(URL_ID);
+      await store.settled();
+      expect(fetches).toEqual([newer.commit]);
+    });
+
+    it("answers 404 for a record that no longer reads, and for every other road into an app without a build", async () => {
+      await cutOff();
+      expect(() => store.serverSpec(URL_ID)).toThrow(NotFoundException);
+      await expect(store.servedFile(URL_ID, `${SHA.slice(0, 12)}-00000001`, ["app.mjs"])).rejects.toThrow(
+        NotFoundException,
+      );
+      dbs.db.prepare("UPDATE marketplace_installs SET manifest = '{' WHERE id = ?").run(URL_ID);
+      expect(() => store.install(URL_ID)).toThrow(NotFoundException);
+      expect(() => store.install(deriveAppId("https://example.com/other.git", null))).toThrow(NotFoundException);
+    });
   });
 });

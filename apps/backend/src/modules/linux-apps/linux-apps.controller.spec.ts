@@ -17,6 +17,7 @@ import { WaylandGateway } from "../wayland/wayland.gateway";
 import { LinuxAppUpdatesService } from "./linux-app-updates.service";
 import { LinuxAppsController } from "./linux-apps.controller";
 import { LinuxAppsService } from "./linux-apps.service";
+import { SessionBusService } from "./session-bus.service";
 
 const ICON_HEADERS = {
   "x-content-type-options": "nosniff",
@@ -74,6 +75,7 @@ describe("Icon routes", () => {
         SessionApps,
         { provide: LinuxAppUpdatesService, useValue: {} },
         { provide: WaylandGateway, useValue: {} },
+        { provide: SessionBusService, useValue: {} },
       ],
     }).compile();
     module.get(LinuxAppsService).paths = {

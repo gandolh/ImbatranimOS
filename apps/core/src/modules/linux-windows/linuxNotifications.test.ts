@@ -137,3 +137,97 @@ describe("an app stopped for memory", () => {
     ]);
   });
 });
+
+describe("the notifications that waited for this page", () => {
+  const NOW = 1_000_000;
+  const waited = (id: number, number: number, age: number, summary = "S") => ({
+    type: "notification" as const,
+    ...{ id, app: "sh", summary, body: "", hasDefault: true, number, age },
+  });
+
+  beforeEach(() => {
+    vi.useFakeTimers({ now: NOW });
+    return () => vi.useRealTimers();
+  });
+
+  it("are in the bell unread at the time they were sent, with no toast, and the server is told", () => {
+    bridge.takeKept([waited(1, 40, 25_000, "early"), waited(2, 41, 5_000, "late")]);
+    expect(store().notifications).toMatchObject([
+      { title: "sh: late", timestamp: NOW - 5_000, read: false },
+      { title: "sh: early", timestamp: NOW - 25_000, read: false },
+    ]);
+    expect(store().toasts).toEqual([]);
+    expect(sent).toEqual([{ type: "notifications_taken", numbers: [40, 41] }]);
+  });
+
+  it("run their default action on a click, and tell the app when they are removed", () => {
+    bridge.takeKept([waited(1, 40, 2_000), waited(2, 41, 1_000)]);
+    sent = [];
+    const [second, first] = store().notifications;
+    expect(activateNotification(first)).toBe(true);
+    store().remove(second.id);
+    expect(sent).toEqual([
+      { type: "notification_action", id: 1, key: "default" },
+      { type: "notification_closed", id: 2 },
+    ]);
+  });
+
+  it("are skipped when the page has them, and confirmed again", () => {
+    bridge.show({ id: 1, app: "sh", summary: "live", body: "", number: 40 });
+    expect(sent).toEqual([{ type: "notifications_taken", numbers: [40] }]);
+    bridge.takeKept([waited(1, 40, 9_000, "live")]);
+    expect(store().notifications.map((n) => n.title)).toEqual(["sh: live"]);
+    expect(sent[1]).toEqual({ type: "notifications_taken", numbers: [40] });
+  });
+
+  it("are skipped when the page had them before a reload, and also when they were removed since", () => {
+    bridge.show({ id: 1, app: "sh", summary: "live", body: "", number: 40 });
+    bridge.dispose();
+    bridge = new LinuxNotifications((m) => sent.push(m));
+    bridge.takeKept([waited(1, 40, 9_000)]);
+    expect(store().notifications).toHaveLength(1);
+
+    bridge.show({ id: 2, app: "sh", summary: "removed", body: "", number: 41 });
+    store().clearAll();
+    bridge.takeKept([waited(2, 41, 9_000)]);
+    expect(store().notifications).toEqual([]);
+  });
+
+  it("replace the one of the same app that this page shows", () => {
+    bridge.show({ id: 1, app: "sh", summary: "10%", body: "", number: 40 });
+    sent = [];
+    bridge.takeKept([waited(1, 42, 3_000, "done")]);
+    expect(store().notifications.map((n) => n.title)).toEqual(["sh: done"]);
+    expect(sent).toEqual([{ type: "notifications_taken", numbers: [42] }]);
+  });
+
+  it("have no click and no app to tell when their bus is gone", () => {
+    const { id: _id, hasDefault: _hasDefault, ...late } = waited(1, 40, 3_000, "old bus");
+    bridge.show({ id: 1, app: "sh", summary: "new bus", body: "", number: 41 });
+    bridge.takeKept([late]);
+    expect(store().notifications.map((n) => [n.title, "source" in n])).toEqual([
+      ["sh: new bus", false],
+      ["sh: old bus", false],
+    ]);
+    sent = [];
+    store().remove(store().notifications[1].id);
+    expect(sent).toEqual([]);
+  });
+
+  it("say that an app was stopped in the words of today", () => {
+    bridge.takeKept([{ type: "app_stopped", app: "Firefox", number: 40, age: 60_000 }]);
+    expect(store().notifications).toMatchObject([
+      {
+        title: "Firefox was stopped",
+        body: "The machine ran out of memory. Your other apps and the desktop are still running.",
+        level: "warning",
+        timestamp: NOW - 60_000,
+      },
+    ]);
+    expect(store().toasts).toEqual([]);
+    bridge.stopped({ app: "GIMP", number: 41 });
+    expect(store().notifications[0].title).toBe("GIMP was stopped");
+    expect(store().toasts).toHaveLength(1);
+    expect(sent.at(-1)).toEqual({ type: "notifications_taken", numbers: [41] });
+  });
+});

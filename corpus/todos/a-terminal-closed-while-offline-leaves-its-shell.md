@@ -7,7 +7,7 @@ tags: [terminal, sessions]
 
 # A Terminal closed while offline leaves its shell
 
-Promoted on 2026-12-27 to [brief 328](../briefs/todo/328-a-terminal-closed-while-offline-ends-its-shell.md).
+Promoted on 2026-12-27 to [brief 328](../briefs/done/328-a-terminal-closed-while-offline-ends-its-shell.md).
 
 Noticed by the builder of [brief 216](../briefs/done/216-a-desktop-keeps-running-when-its-tab-goes.md).
 

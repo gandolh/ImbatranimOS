@@ -32,7 +32,7 @@ flowchart LR
 3. Start → Terminal. The desktop opens a window and mounts the Terminal app, handing it the `system` handle.
 4. The app opens a WebSocket to `/api/pty`. The server checks the session on the upgrade and starts a shell with node-pty, as the `imbatranim` user.
 5. Keystrokes go up the socket and the shell's output comes back; xterm.js draws it.
-6. The window keeps a token that names its shell, and keeps it across a reload. If the socket closes without the window closing (a reload, a dropped connection, a phone tab put away, a closed tab), the server keeps the shell running with its desktop, for 24 hours unless it is set otherwise, and the window that comes back within that time gets the same shell, its recent output and its running command. Closing the window tells the server first, and the shell ends at once. Log off ends every shell of the desktop. A duplicated tab gets a shell of its own.
+6. The window keeps a token that names its shell, and keeps it across a reload. If the socket closes without the window closing (a reload, a dropped connection, a phone tab put away, a closed tab), the server keeps the shell running with its desktop, for 24 hours unless it is set otherwise, and the window that comes back within that time gets the same shell, its recent output and its running command. Closing the window tells the server first, and the shell ends at once. A window that is closed without a connection ends its shell as soon as the tab has one again, unless another tab shows that shell. Log off ends every shell of the desktop. A duplicated tab gets a shell of its own.
 7. Files and System Monitor work the same way over REST (`/api/files`, `/api/system`), and every API route needs the session except `GET /api/identity`, setup, sign-in, sign-out and the health check.
 
 ### Small pictures for a folder of large ones
@@ -61,7 +61,10 @@ uses no processor time, but one that was playing or downloading stops too.
 
 The server keeps a left desktop for 24 hours (`DESKTOP_KEEP_HOURS`, see
 [infrastructure/README.md](../infrastructure/README.md)), then ends all of it.
-Log off does that at once. A sign-in that runs out ends nothing: the desktop
+Log off does that at once. The last 50 notifications that came meanwhile, from
+a Terminal's job for example, are in the next tab's bell as unread, each with
+the time it was sent and with no toast. They are kept in memory only and go
+with the desktop. A sign-in that runs out ends nothing: the desktop
 waits for the next one. When the machine already has as many desktops or
 shells as it takes, a new one ends the desktop that was left the longest ago,
 and never one that is open.
@@ -83,9 +86,8 @@ beside a GTK app such as Firefox, about 420 MB for an X11 app on its own.
 Each tab reserves an X display, which its Terminal shells and the apps it
 starts from Start get in `DISPLAY`; Xwayland starts when the first X11 app
 connects to it and stays until the tab's session ends. Apps that speak both,
-Firefox among them, still use Wayland. Two things don't cross yet: copy and
-paste between an X11 app and anything else, and an X11 app's own mouse
-cursors (the arrow shows).
+Firefox among them, still use Wayland. Text copies to and from an X11 app as
+with every Linux app, and an X11 app shows its own mouse cursors.
 
 ### Copy and paste with Linux apps
 
@@ -104,8 +106,9 @@ the tab's desktop session and stopped with it. Through it Firefox keeps one
 instance (New Window opens a window of the running Firefox), apps open links
 in the running browser, and an app's notification, a website's in Firefox
 included, shows as an ordinary OS notification titled with the app's name.
-Clearing it in the notification centre tells the app. Clicking it does
-nothing yet.
+Clearing it in the notification centre tells the app, and a click on it runs
+what the app gave it to do. One that is sent while no tab shows the desktop
+waits for the next tab ([After the tab is closed](#after-the-tab-is-closed)).
 
 ### Files that Linux apps ask for
 

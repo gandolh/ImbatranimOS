@@ -140,10 +140,12 @@ export class WaylandGateway implements OnApplicationBootstrap, OnModuleDestroy {
     this.hooks.push(hooks);
   }
 
-  /** Send a JSON message to a live session's tab, when it has one open. */
-  sendToTab(session: string, message: object): void {
-    const s = this.live.get(session);
-    if (s) this.safeSend(s, JSON.stringify(message));
+  /** Send a JSON message to a live session's tab. False when no open socket took it. */
+  sendToTab(session: string, message: object): boolean {
+    const ws = this.live.get(session)?.ws;
+    if (!ws || ws.readyState !== ws.OPEN) return false;
+    ws.send(JSON.stringify(message));
+    return true;
   }
 
   onModuleDestroy(): void {

@@ -34,6 +34,7 @@ import {
 } from "./linux-apps.paths";
 import { buildIndex, isValidAttr, searchIndex, type PackageRow, type SearchResult } from "./package-index";
 import { effectivePin, imagePin, readPinState, type Pin, type PinState } from "./pins";
+import { SessionBusService } from "./session-bus.service";
 
 const run = promisify(execFile);
 
@@ -253,6 +254,7 @@ export class LinuxAppsService implements OnModuleDestroy {
   constructor(
     private readonly wayland: WaylandGateway,
     private readonly sessionApps: SessionApps,
+    private readonly bus: SessionBusService,
   ) {}
 
   onModuleDestroy(): void {
@@ -882,11 +884,7 @@ export class LinuxAppsService implements OnModuleDestroy {
       for (const t of reRaise) clearTimeout(t);
       this.sessionApps.exited(sid, pid);
       if (signal === "SIGKILL" && this.oomKills.happened()) {
-        this.wayland.sendToTab(sid, {
-          type: "app_stopped",
-          app: entry.name,
-          reason: "memory",
-        });
+        this.bus.kept.send(sid, { type: "app_stopped", app: entry.name, reason: "memory" });
       }
     });
     this.logger.log(`Started ${entry.name} (${id}) in a session's display, group ${pid}`);

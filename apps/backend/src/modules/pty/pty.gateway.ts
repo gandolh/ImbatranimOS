@@ -293,6 +293,20 @@ export class PtyGateway implements OnApplicationBootstrap, OnModuleDestroy {
     });
   }
 
+  /**
+   * The person closed this shell's window while its page had no connection, and the page says so now. A shell that no
+   * socket shows ends as with a `close` frame. One that a socket shows is asked for with the ping of {@link resume}: a
+   * tab that answers keeps it, as does one that asked for it first. False when the page's sign-in ended meanwhile.
+   */
+  async endClosed(desktop: string, token: string, cookie: string | undefined): Promise<boolean> {
+    const entry = this.byKey.get(shellKey(desktop, token));
+    if (!entry) return true;
+    await entry.session.probe(RESUME_PROBE_MS);
+    if (!(await this.signedIn(cookie))) return false;
+    if (!entry.session.attached) entry.session.dispose();
+    return true;
+  }
+
   private forget(entry: LiveSession): void {
     this.live.delete(entry);
     if (!entry.named) return;
@@ -351,7 +365,11 @@ function namedShell(url: string | undefined): NamedShell | null {
   const desktop = queryParam(url, "session");
   const token = queryParam(url, "resume") ?? queryParam(url, "shell");
   if (!isValidSessionId(desktop) || !isShellToken(token)) return null;
-  return { desktop, key: `${desktop}:${token}` };
+  return { desktop, key: shellKey(desktop, token) };
+}
+
+function shellKey(desktop: string, token: string): string {
+  return `${desktop}:${token}`;
 }
 
 function parseGeometry(url: string | undefined): {

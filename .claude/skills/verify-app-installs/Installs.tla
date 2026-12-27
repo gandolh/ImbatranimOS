@@ -7,12 +7,11 @@ EXTENDS Integers, Sequences, FiniteSets
 
 CONSTANTS
   Installs, Uninstalls, Restarts,  \* how many of each there can be
-  OneQueue,                  \* four rules of the code, TRUE as it is: builds and URL checks take turns,
+  OneQueue,                  \* five rules of the code, TRUE as it is: builds and URL checks take turns,
   RefusesWhileInstalling,    \* an uninstall is refused while an install of the app waits or runs,
   RefusesWhileUninstalling,  \* an app being uninstalled takes no install and starts no server,
-  KeepsAccepted,             \* and an accepted install is in the database until it is installed or dealt with
-  KeepsQueuedClone           \* a rule it does not have, FALSE as it is: a clean-up leaves the clone of an install that
-                             \* waits its turn
+  KeepsAccepted,             \* an accepted install is in the database until it is installed or dealt with,
+  KeepsQueuedClone           \* and a clean-up leaves the clone of an accepted install until its build has ended
 
 I == 1..Installs
 U == 1..Uninstalls
@@ -61,7 +60,7 @@ Installing == job # 0 /\ Waits(job)
 (* The map `uninstalling` *)
 Uninstalling == \E u \in U : uninstall[u] \in {"stopping", "deleted", "cleaning"}
 
-(* PendingInspections.holds *)
+(* PendingInspections.holds, and the set `acceptedClones` *)
 Holds(d) ==
   /\ d = Check
   /\ \/ check \in {"cloning", "held"}
@@ -70,7 +69,8 @@ Holds(d) ==
 ------------------------------------------------------------------------------
 (* What the person asks for *)
 
-(* install and enqueue, installFromUrl and enqueue: no await from the check to the queue, the database's row included *)
+(* install and enqueue, installFromUrl and enqueue: no await from the check to the queue, the database's row included.
+   `install` is also the way back to an app from a URL whose accepted install failed: it fetches the commit again. *)
 Accept(i) ==
   /\ build[i] = "none" /\ \A j \in I : j < i => build[j] # "none"
   /\ ~Installing
@@ -252,8 +252,9 @@ Spec == Init /\ [][Next]_vars
 (* An install that was accepted ends as the installed app or as a failure in the list. *)
 InstallIsSeen == \A i \in I : Ended(i) /\ i \notin settled => row = Folder(i) \/ job = i
 
-(* After "uninstalled" the app has no row and no build, until somebody installs it again. *)
-GoneStaysGone == gone => row = None /\ dirs \subseteq {Check}
+(* After "uninstalled" the app has no row and no build, until somebody installs it again. A check of its URL may have
+   its clone there. *)
+GoneStaysGone == gone => row = None /\ dirs \subseteq (IF check \in {"cloning", "held"} THEN {Check} ELSE {})
 
 (* After "uninstalled" its server does not run. *)
 GoneStopsServer == gone => ~server

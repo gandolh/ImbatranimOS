@@ -23,7 +23,7 @@ import { dirname, isAbsolute, join } from "node:path";
  * (`toolkitEnv`) and the name goes into GLib's keyfile. GTK 4 reads
  * `gtk-4.0/settings.ini`, and a GTK 3 build without schemas reads
  * `gtk-3.0/settings.ini`. Qt gets no name: a KDE session would give it one, and
- * would change its colours too (decisions-linux-apps-input-files-look.md).
+ * would change its colours too (decisions-linux-apps-icons.md).
  *
  * A GTK 3 window stays light when the desktop goes dark, and a downloaded
  * set's dark variant draws its small icons light, so GTK 3's two files always

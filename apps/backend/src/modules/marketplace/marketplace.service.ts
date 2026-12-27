@@ -11,7 +11,7 @@ import { ConfigService } from "@nestjs/config";
 import { randomBytes } from "crypto";
 import { promises as fs } from "fs";
 import { tmpdir } from "os";
-import { dirname, join, posix, relative, resolve, sep } from "path";
+import { basename, dirname, join, posix, relative, resolve, sep } from "path";
 
 import type { Env } from "../../config/env.schema";
 import { DbService } from "../../db/db.service";
@@ -226,6 +226,11 @@ export class MarketplaceService implements OnModuleInit {
    */
   private readonly uninstalling = new Map<string, number>();
   /**
+   * The folders of the checked clones that accepted installs build in place, by name, until the app's row names one or
+   * its build has failed. No row and no check names such a folder while it waits its turn.
+   */
+  private readonly acceptedClones = new Set<string>();
+  /**
    * Builds run one at a time: two at once is twice the memory and CPU. A URL
    * check's clone takes its turn here too, so git work never
    * overlaps.
@@ -285,9 +290,7 @@ export class MarketplaceService implements OnModuleInit {
       }
       this.jobs.set(row.id, { state: "failed", reason: CUT_OFF });
       if (!isUrlAppId(row.id)) continue;
-      const read = readAcceptedUrlInstall(row, {
-        allowLocalRepos: this.config.get("MARKETPLACE_ALLOW_LOCAL_REPOS"),
-      });
+      const read = this.readAccepted(row);
       if (read) this.urlJobs.set(row.id, { d: read.descriptor, url: { source: read.source, trust: read.trust } });
     }
   }
@@ -592,8 +595,17 @@ export class MarketplaceService implements OnModuleInit {
    * as the list moves), otherwise at its installed commit, which it was
    * trusted at (a reinstall). Any other commit goes through a URL check and,
    * unless verified, the owner's trust (`MarketplaceUrlApps`).
+   *
+   * One that was never installed has only its accepted install, which a
+   * restart cut off or which failed. That builds again as it was accepted: at
+   * the commit that was checked, on the trust it was given.
    */
   install(id: string): Job {
+    const accepted = this.acceptedUrlApp(id);
+    if (accepted) {
+      const { descriptor, manifest, source, trust } = accepted;
+      return this.installFromUrl(id, { kind: "url", d: descriptor, manifest, source, trust, fetched: null });
+    }
     this.refuseUnlessNative(id);
     const known = this.known(id);
     if (!known) throw new NotFoundException(`No app "${id}" in the catalog`);
@@ -616,10 +628,21 @@ export class MarketplaceService implements OnModuleInit {
     });
   }
 
+  /** The accepted install of an app from a URL that isn't installed. Null when there is none, or it no longer reads. */
+  private acceptedUrlApp(id: string): ReturnType<typeof readAcceptedUrlInstall> {
+    if (!isUrlAppId(id) || this.row(id)) return null;
+    const row = this.dbs.db.prepare("SELECT id, source, manifest FROM marketplace_installs WHERE id = ?").get(id);
+    return row ? this.readAccepted(row as Pick<InstalledRow, "id" | "source" | "manifest">) : null;
+  }
+
+  private readAccepted(row: Pick<InstalledRow, "id" | "source" | "manifest">) {
+    return readAcceptedUrlInstall(row, { allowLocalRepos: this.config.get("MARKETPLACE_ALLOW_LOCAL_REPOS") });
+  }
+
   /**
    * Queue a URL app's native install from a check's clone, which is built in
-   * place. The caller has made sure it is verified at that commit or the owner
-   * trusts it, and that `id` is not being installed already.
+   * place, or without one from a fetch of its commit. The caller has made sure
+   * it is verified at that commit or the owner trusts it.
    */
   installFromUrl(id: string, target: Extract<BuildTarget, { kind: "url" }> & { d: Descriptor }): Job {
     if (this.isInstalling(id)) {
@@ -660,6 +683,8 @@ export class MarketplaceService implements OnModuleInit {
       .run(id, acceptedAt, url && sourceColumn(url), url?.d ? JSON.stringify(url.manifest) : null);
     const job: Job = { state: "queued" };
     this.jobs.set(id, job);
+    const clone = url?.fetched ? basename(url.fetched.dir) : null;
+    if (clone !== null) this.acceptedClones.add(clone);
     this.queue = this.queue
       .then(() => this.build(id, target, job))
       .catch(async (err: unknown) => {
@@ -669,7 +694,8 @@ export class MarketplaceService implements OnModuleInit {
         if (target.kind === "url" && target.fetched) {
           await fs.rm(target.fetched.dir, { recursive: true, force: true }).catch(() => undefined);
         }
-      });
+      })
+      .finally(() => clone !== null && this.acceptedClones.delete(clone));
     return job;
   }
 
@@ -926,6 +952,8 @@ export class MarketplaceService implements OnModuleInit {
     })();
     this.jobs.delete(id);
     this.urlJobs.delete(id);
+    // From here on the row names the folder, and an uninstall may remove it.
+    this.acceptedClones.delete(basename(dir));
     log.push(`\n✓ Installed ${d.name} (${buildId})`);
     await writeLog();
     await this.removeBuilds(id, buildId);
@@ -1086,13 +1114,15 @@ export class MarketplaceService implements OnModuleInit {
   }
 
   /**
-   * Remove `<id>@*` build directories except `keep`, and except a URL check's
-   * clone still cloning or waiting for consent (it is not a build yet).
+   * Remove `<id>@*` build directories except `keep`, except a URL check's
+   * clone still cloning or waiting for consent (it is not a build yet), and
+   * except the clone of an accepted install that waits for its turn.
    */
   async removeBuilds(id: string, keep: string | null): Promise<void> {
     const names = await fs.readdir(this.appsDir()).catch(() => [] as string[]);
     for (const name of names) {
-      if (name.startsWith(`${id}@`) && name !== `${id}@${keep}` && !this.pendings.holds(name)) {
+      const waits = this.pendings.holds(name) || this.acceptedClones.has(name);
+      if (name.startsWith(`${id}@`) && name !== `${id}@${keep}` && !waits) {
         await fs.rm(join(this.appsDir(), name), {
           recursive: true,
           force: true,

@@ -32,7 +32,8 @@ paths:
   [how-we-measure.md](../../corpus/wiki/how-we-measure.md) and `scripts/bench/`; the pass bar is written first, and
   "measured, not built" is a valid end.
 - **Only the owner raises windows.** A request from an app (activation, urgency) marks the taskbar, never focuses.
-- `vendor/smithay/` is smithay 0.7.0 with one patch; change it only with its [README](../../apps/wayland-host/vendor/README.md).
+- `vendor/smithay/` is smithay 0.7.0 with changes of ours, listed in its
+  [README](../../apps/wayland-host/vendor/README.md); change it only together with that list.
 - Traps already paid for: `pkill -f <pattern>` matches the shell that runs it, which carries the pattern in its
   own command line, so it kills the caller (brief 112); a window zoom beside a Linux window crashed Chromium's
   renderer, so there is none ([decisions-linux-apps-built.md](../../corpus/wiki/decisions-linux-apps-built.md),

@@ -121,17 +121,17 @@ function storedManifest(
 }
 
 /**
- * What the listing shows of an app from a URL whose accepted install has not ended: its descriptor, source and trust
- * record, from its row in `marketplace_installs`, by the same rules as {@link readNativeUrlRow}. Null when the row
- * holds no manifest yet or no longer reads.
+ * An app from a URL whose accepted install has not ended, for the listing and to build it again: its descriptor, source,
+ * trust record and manifest, from its row in `marketplace_installs`, by the same rules as {@link readNativeUrlRow}. Null
+ * when the row holds no manifest yet or no longer reads.
  */
 export function readAcceptedUrlInstall(
   row: Pick<InstalledRow, "id" | "source" | "manifest">,
   options: { allowLocalRepos: boolean },
-): { descriptor: Descriptor; source: AppSource; trust: UrlTrust } | null {
+): { descriptor: Descriptor; source: AppSource; trust: UrlTrust; manifest: unknown } | null {
   const stored = storedSource(row.id, row.source);
   const read = stored && storedManifest(row.id, row.manifest, stored.source, options);
-  return stored && read ? { descriptor: read.descriptor, source: stored.source, trust: stored.trust } : null;
+  return stored && read ? { ...read, source: stored.source, trust: stored.trust } : null;
 }
 
 /**

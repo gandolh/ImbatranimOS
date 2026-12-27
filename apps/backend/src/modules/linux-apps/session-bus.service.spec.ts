@@ -1,12 +1,20 @@
+import { spawnSync } from "child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "fs";
 import { tmpdir } from "os";
 import { join } from "path";
+import type { ConfigService } from "@nestjs/config";
+import type { Env } from "../../config/env.schema";
+import type { LocalIdentityService } from "../auth/ws-auth";
+import { DesktopSessions, type DesktopPart } from "../desktop-sessions/desktop-sessions.service";
+import { DbusConnection } from "./dbus/connection";
+import { NOTIFICATIONS } from "./dbus/notifications";
 import { APPEARANCE_PREF } from "./dbus/settings";
+import { sessionBusPath } from "./session-bus.paths";
 import { SessionBusService } from "./session-bus.service";
 import type { FilesService } from "../files/files.service";
 import type { PrefsService } from "../prefs/prefs.service";
 import type { SessionApps } from "../wayland/session-apps";
-import type { WaylandGateway } from "../wayland/wayland.gateway";
+import type { SessionHooks, WaylandGateway } from "../wayland/wayland.gateway";
 
 type Listener = (key: string, value: string | null) => void;
 
@@ -138,5 +146,103 @@ describe("SessionBusService and the icon theme Linux apps read", () => {
     rmSync(join(home, ".config"));
     prefs.write(APPEARANCE_PREF, look({ theme: "apricot", mode: "dark", icons: "fluent" }));
     expect(written()).toEqual(naming("Fluent-light", "Fluent-dark"));
+  });
+});
+
+const withBus = spawnSync("sh", ["-c", "command -v dbus-daemon"]).status === 0 ? describe : describe.skip;
+
+withBus("a Linux app's notification while no tab shows its desktop", () => {
+  const ID = "desktop-of-one-tab";
+  const kept = { XDG_RUNTIME_DIR: process.env.XDG_RUNTIME_DIR, FILES_ROOT: process.env.FILES_ROOT };
+  let runtimeDir: string;
+  let hooks: SessionHooks;
+  let service: SessionBusService;
+  let desktops: DesktopSessions;
+  let tabOpen: boolean;
+  let took: { type: string; items?: object[] }[];
+  const pids: number[] = [];
+  const part: DesktopPart = { kind: "windows", end: () => undefined };
+
+  beforeEach(() => {
+    runtimeDir = mkdtempSync(join(tmpdir(), "imb-kept-"));
+    process.env.XDG_RUNTIME_DIR = runtimeDir;
+    process.env.FILES_ROOT = join(runtimeDir, "home");
+    tabOpen = true;
+    took = [];
+    service = new SessionBusService(
+      {
+        addSessionHooks: (h: SessionHooks) => (hooks = h),
+        sendToTab: (_: string, m: { type: string }) => tabOpen && took.push(m) > 0,
+        hasSession: () => tabOpen,
+      } as unknown as WaylandGateway,
+      { record: (_: string, pid: number) => pids.push(pid), exited: () => undefined } as unknown as SessionApps,
+      new Prefs() as unknown as PrefsService,
+      {} as FilesService,
+    );
+    desktops = new DesktopSessions(
+      { get: () => 24 } as unknown as ConfigService<Env, true>,
+      { onSignInsEnded: () => undefined } as unknown as LocalIdentityService,
+    );
+    desktops.onModuleInit();
+    service.onModuleInit();
+    service.kept.follow(desktops);
+    desktops.shown(ID, part);
+    desktops.holdsWindows(ID, part, "page-one");
+    hooks.started?.(ID);
+  });
+  afterEach(() => {
+    desktops.gone(ID, part);
+    desktops.end(ID);
+    for (const pid of pids.splice(0)) process.kill(pid);
+    for (const [name, value] of Object.entries(kept)) {
+      if (value === undefined) delete process.env[name];
+      else process.env[name] = value;
+    }
+    rmSync(runtimeDir, { recursive: true, force: true });
+  });
+
+  /** An app on the desktop's bus, once the notification service is there. */
+  async function app(): Promise<{ call: (member: string, signature: string, body: unknown[]) => Promise<unknown> }> {
+    for (let i = 0; i < 250; i++) {
+      try {
+        const bus = await DbusConnection.open(sessionBusPath(runtimeDir, ID), process.getuid?.() ?? 0);
+        const to = { destination: NOTIFICATIONS.name, path: NOTIFICATIONS.path, interface: NOTIFICATIONS.interface };
+        const call = async (member: string, signature: string, body: unknown[]) =>
+          (await bus.call({ ...to, member, signature, body })).body[0];
+        await call("GetCapabilities", "", []);
+        return { call };
+      } catch {
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      }
+    }
+    throw new Error("the notification service never came to the bus");
+  }
+  const notify = (summary: string, replaces = 0): [string, string, unknown[]] => [
+    "Notify",
+    "susssasa{sv}i",
+    ["sh", replaces, "", summary, "", ["default", "Open"], [], 0],
+  ];
+
+  it("waits for the next page, replaced and closed by its app meanwhile, and is told of a click", async () => {
+    const { call } = await app();
+    desktops.left(ID, part);
+    tabOpen = false;
+    const first = await call(...notify("10%"));
+    const second = await call(...notify("closed again"));
+    expect(await call(...notify("done", first as number))).toBe(first);
+    await call("CloseNotification", "u", [second]);
+    expect(took).toEqual([]);
+
+    tabOpen = true;
+    desktops.shown(ID, part);
+    desktops.holdsWindows(ID, part, "page-two");
+    expect(hooks.tabMessage?.(ID, { type: "notifications_ready" })).toBe(true);
+    expect(took.map((m) => m.type)).toEqual(["kept_notifications"]);
+    expect(took[0].items).toEqual([
+      expect.objectContaining({ type: "notification", id: first, app: "sh", summary: "done", hasDefault: true }),
+    ]);
+    // The bus still has it open: a click in the bell reaches the app, and then its id is free.
+    expect(hooks.tabMessage?.(ID, { type: "notification_action", id: first, key: "default" })).toBe(true);
+    expect(await call(...notify("new", first as number))).not.toBe(first);
   });
 });

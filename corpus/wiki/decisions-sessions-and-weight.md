@@ -49,6 +49,12 @@ goes.
 - **A job that ignores the hang-up (`nohup`) ends with the desktop too**, 5 seconds after it. It still outlives a closed
   Terminal window.
 
+- **The last 50 notifications that no page has confirmed wait for the next tab**, unread in its bell at the time they were
+  sent, with no toast and no sound (the owner, 2026-12-27,
+  [brief 321](../briefs/done/321-notifications-wait-for-the-next-tab.md)). They are in memory only, for each desktop, and go
+  with it. A socket that took one proves nothing, since a sleeping laptop's looks open: the page answers with the number
+  the server gave it. A page of an older version never answers, so what its socket took counts as delivered.
+
 ### How the next tab finds it
 _2026-12-27_. Each desktop with a window open has one row in the server's database (`desktop_layouts`): its windows, the
 workspace on screen, the page that may write it and when it was left.

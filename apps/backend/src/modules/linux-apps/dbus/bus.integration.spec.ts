@@ -1,20 +1,30 @@
+import type { INestApplication } from "@nestjs/common";
+import { ConfigService } from "@nestjs/config";
+import { Test } from "@nestjs/testing";
 import { execFile, spawn, spawnSync, type ChildProcess } from "node:child_process";
 import { once } from "node:events";
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { rm } from "node:fs/promises";
+import type { AddressInfo, Server } from "node:net";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { promisify } from "node:util";
+import { WebSocket } from "ws";
 import { BUS, DbusConnection } from "./connection";
 import { CLOSED_BY_CALL, NOTIFICATIONS, NotificationsServer, type ShownNotification } from "./notifications";
 import { FILE_CHOOSER } from "./file-chooser";
 import { APPEARANCE, GTK_INTERFACE, SETTINGS, SettingsServer } from "./settings";
 import { SessionBusService } from "../session-bus.service";
 import { sessionBusPath } from "../session-bus.paths";
+import { UpgradeRoutes } from "../../../upgrade-routes";
+import { LocalIdentityService } from "../../auth/ws-auth";
+import { DesktopSessions } from "../../desktop-sessions/desktop-sessions.service";
 import { FilesService } from "../../files/files.service";
-import type { PrefsService } from "../../prefs/prefs.service";
-import type { SessionApps } from "../../wayland/session-apps";
-import type { SessionHooks, WaylandGateway } from "../../wayland/wayland.gateway";
+import { PrefsService } from "../../prefs/prefs.service";
+import { PtyGateway } from "../../pty/pty.gateway";
+import { SessionApps } from "../../wayland/session-apps";
+import { WaylandGateway, type SessionHooks } from "../../wayland/wayland.gateway";
+import { WaylandHostService } from "../../wayland/wayland-host.service";
 import { Variant, type Message } from "./wire";
 
 const has = (cmd: string) => spawnSync("sh", ["-c", `command -v ${cmd}`]).status === 0;
@@ -398,5 +408,83 @@ withBus("the bus the backend starts for a desktop session", () => {
       );
       await until(() => sent.length > 0 && sent.at(-1)!.ask === null);
     });
+  });
+});
+
+withBus("the bus of a desktop whose Wayland host is missing", () => {
+  const COOKIE = "imb_session=good";
+  let app: INestApplication<Server>;
+  let runtimeDir: string;
+  const kept = process.env;
+  const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+  /** The daemons that listen under this test's folder. */
+  const buses = () =>
+    readdirSync("/proc").filter((pid) => {
+      if (!/^\d+$/.test(pid)) return false;
+      try {
+        const command = readFileSync(`/proc/${pid}/cmdline`, "utf8");
+        return command.startsWith("dbus-daemon") && command.includes(runtimeDir);
+      } catch {
+        return false;
+      }
+    });
+
+  beforeEach(async () => {
+    runtimeDir = mkdtempSync(join(tmpdir(), "imb-hostless-"));
+    process.env = { ...kept, XDG_RUNTIME_DIR: runtimeDir, FILES_ROOT: join(runtimeDir, "home") };
+    const settings: Record<string, unknown> = {
+      FRONTEND_URL: "http://localhost:5173",
+      DESKTOP_KEEP_HOURS: 24,
+      WAYLAND_HOST_BIN: join(runtimeDir, "no-such-host"),
+      WAYLAND_HOST_ENCODING: "webp",
+    };
+    const moduleRef = await Test.createTestingModule({
+      providers: [
+        ...[SessionBusService, WaylandGateway, WaylandHostService, SessionApps, DesktopSessions],
+        ...[FilesService, UpgradeRoutes, PtyGateway],
+        { provide: PrefsService, useValue: { get: () => null, onChange: () => undefined } },
+        {
+          provide: LocalIdentityService,
+          useValue: {
+            onSignInsEnded: () => undefined,
+            authenticate: (cookie: string | undefined) =>
+              cookie === COOKIE
+                ? Promise.resolve({ subject: "s", username: "owner", sid: "sid" })
+                : Promise.reject(new Error("no session")),
+          },
+        },
+        { provide: ConfigService, useValue: { get: (key: string) => settings[key] } },
+      ],
+    }).compile();
+    app = moduleRef.createNestApplication({ logger: false });
+    moduleRef.get(WaylandGateway).killAfterMs = 50;
+    await app.listen(0);
+  });
+  afterEach(async () => {
+    await app.close();
+    for (const pid of buses()) process.kill(Number(pid), "SIGKILL");
+    process.env = kept;
+    await rm(runtimeDir, { recursive: true, force: true });
+  });
+
+  /** A tab asks for its desktop's windows, and is told that there is no host. */
+  async function refused(session: string): Promise<number> {
+    const { port } = app.getHttpServer().address() as AddressInfo;
+    const url = `ws://127.0.0.1:${port}/api/wayland?session=${session}&width=800&height=600`;
+    const ws = new WebSocket(url, { headers: { cookie: COOKIE } });
+    const [code] = (await once(ws, "close")) as [number];
+    return code;
+  }
+
+  it("ends with its session, each time a tab tries again", async () => {
+    for (const session of ["desktop-one-aaaaaa", "desktop-one-aaaaaa", "desktop-two-aaaaaa"]) {
+      expect(await refused(session)).toBe(4503);
+      // The bus had started: its folder is made right before.
+      expect(existsSync(dirname(sessionBusPath(runtimeDir, session)))).toBe(true);
+      await sleep(200);
+    }
+    for (let i = 0; i < 100 && buses().length > 0; i++) await sleep(20);
+    expect(buses()).toEqual([]);
   });
 });

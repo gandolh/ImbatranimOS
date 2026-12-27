@@ -5,6 +5,7 @@ import { join } from "path";
 
 import { DbService } from "../../db/db.service";
 import type { AppIdentity } from "../app-identity/app-identity.types";
+import type { DesktopLayouts } from "../desktop-sessions/desktop-layouts.service";
 import { DraftsService, type DraftText } from "./drafts.service";
 
 const DAY = 24 * 60 * 60_000;
@@ -31,18 +32,23 @@ describe("DraftsService", () => {
   let home: string;
   let drafts: DraftsService;
   let now: number;
+  /** What the windows of the kept desktops name. */
+  let named: string[];
 
   const service = () => {
     const config = {
       get: (key: string) => (key === "DB_PATH" ? join(home, ".imbatranim", "db.sqlite") : undefined),
     } as unknown as ConfigService<never, true>;
-    return new DraftsService(new DbService(config));
+    return new DraftsService(new DbService(config), {
+      names: (id: string) => named.includes(id),
+    } as unknown as DesktopLayouts);
   };
   const onDisk = () => fs.readdir(join(home, ".imbatranim", "drafts"));
 
   beforeEach(async () => {
     home = await fs.mkdtemp(join(tmpdir(), "imb-drafts-"));
     now = START;
+    named = [];
     jest.spyOn(Date, "now").mockImplementation(() => now);
     drafts = service();
   });
@@ -139,6 +145,19 @@ describe("DraftsService", () => {
       await drafts.save(notepad, NEW_A, text("mine"));
       await drafts.load(copy("notepad", "w1-again"), NEW_A);
       expect(await drafts.load(copy("notepad", "w2"), NEW_B, ["w1-again", "w2"])).toBeNull();
+    });
+
+    it("stays with a desktop that is kept, on another device or for the next tab, until that desktop is gone", async () => {
+      const [phone, third] = [copy("notepad", "w2"), { id: "c".repeat(32) }];
+      await drafts.save(notepad, NEW_A, text("an hour of notes"));
+      named = [NEW_A.id];
+      expect(await drafts.load(phone, NEW_B, ["w2"])).toBeNull();
+      expect((await drafts.load(copy("notepad", "w1-again"), NEW_A, ["w1-again"]))?.text).toBe("an hour of notes");
+      named = [];
+      expect((await drafts.load(phone, NEW_B, ["w2"]))?.text).toBe("an hour of notes");
+      // The text is the phone's now, under the phone's id.
+      named = [NEW_B.id];
+      expect(await drafts.load(copy("notepad", "w3"), third, ["w3"])).toBeNull();
     });
 
     it("is the newest of several, and keeps its age", async () => {

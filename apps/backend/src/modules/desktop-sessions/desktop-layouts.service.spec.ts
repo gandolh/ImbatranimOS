@@ -168,6 +168,18 @@ describe("DesktopLayouts", () => {
     expect(layouts.takeLeft("page 2")?.id).toBe("two");
   });
 
+  it("knows what the windows of an open and of a left desktop keep, until the left one is gone", () => {
+    openSocket("open", "page 1");
+    layouts.save("open", "page 1", "note aaa", false);
+    leave("left", "note bbb");
+    const known = () => ["aaa", "bbb", "ccc"].filter((text) => layouts.names(text));
+    expect(known()).toEqual(["aaa", "bbb"]);
+    jest.advanceTimersByTime(24 * HOUR);
+    expect(known()).toEqual(["aaa"]);
+    layouts.ended("open");
+    expect(known()).toEqual([]);
+  });
+
   it("outlives the server, and gives the tabs that were open 90 seconds to come back", () => {
     leave("left");
     openSocket("open", "page 2");

@@ -74,6 +74,21 @@ describe("Drafts (e2e)", () => {
     expect(taken.body).toMatchObject({ draft: { text: "notes", name: "untitled.txt" } });
   });
 
+  it("keeps a new text for the desktop whose window has it, until that desktop is logged off", async () => {
+    const [desktop, page] = ["11111111-1111-4111-8111-111111111111", "22222222-2222-4222-8222-222222222222"];
+    const next = await start("notepad", "w2");
+    await by(await start("notepad", "w1"), save({ id: ID, text: "notes" })).expect(204);
+    const kept = (method: "put" | "delete") =>
+      http[method](`/api/desktop-sessions/${desktop}`).set("Cookie", TEST_COOKIE);
+    await kept("put")
+      .send({ tab: page, layout: JSON.stringify([{ savedState: ID }]), leaving: true })
+      .expect(204);
+    const ask = () => by(next, load({ id: "e".repeat(32), open: ["w2"] })).expect(200);
+    expect((await ask()).body).toEqual({ draft: null });
+    await kept("delete").expect(204);
+    expect((await ask()).body).toMatchObject({ draft: { text: "notes" } });
+  });
+
   it.each([
     ["PUT", () => save({ ...FILE, text: "x" })],
     ["POST", () => load(FILE)],

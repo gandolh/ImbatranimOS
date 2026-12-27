@@ -66,3 +66,18 @@ All settled. None is open.
 - Both tests fail on the code from before and pass 50 times in a row after it. The report has both counts.
 - The end-to-end tests that are there today pass unchanged.
 - The host's `cargo test --locked` and `npm run check` exit 0. Deploy step: `server`, the owner's.
+
+## Outcome (2026-12-27)
+
+Built as decided. Ready for deploy (`server`).
+
+- **The order could go wrong,** and did every time it was forced. Two end-to-end tests stop the host's process while its frame clock waits, let a
+  second window open (or a `resync` arrive), and let it go on. On the code from before, both failed 10 times in 10: the picture of the second window
+  came first. After the change both passed 50 times in a row.
+- **`queue_messages` in `main.rs`** moves what every session has to say into the output. A step calls it before it adds a frame, and the end of each
+  round calls it as before. It takes the text field's state and the pointer's shape along, which were put together only at the end of a round. So a
+  frame passes no message at all, and the outbox keeps its own order. Sound packets stay where they were.
+- **The tests can't pass by luck.** When the machine is so busy that the step ran before the host was stopped, the test sees its picture and
+  tries again.
+- **The tests' own client** (`tests/common/mod.rs`) can stop the host, draw a picture of any size, and read both kinds of messages in order.
+- **`cargo test --locked`** exits 0, the tests from before unchanged. The app's screens weren't walked for this: nobody has seen the fault there.

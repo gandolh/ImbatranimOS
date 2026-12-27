@@ -8560,7 +8560,7 @@ code before it became a brief. Nothing was built.
   Linux app: a dead key and a letter give the accented letter in GTK 4 apps too.
 - [Brief 307](briefs/todo/307-search-hides-the-launchers-the-desktop-hides.md), Search doesn't list a launcher that
   the desktop hides: search leaves out the launcher of an app that is gone or turned off.
-- [Brief 308](briefs/todo/308-a-linux-window-is-announced-before-its-first-picture.md), A Linux window is announced
+- [Brief 308](briefs/done/308-a-linux-window-is-announced-before-its-first-picture.md), A Linux window is announced
   before its first picture: the host sends what waits in the outbox before the frames of the same step.
 - [Brief 309](briefs/todo/309-sdl-games-play-with-their-sound-on.md), SDL games start and play with their sound on: a
   game made with SDL no longer ends at its start on the desktop's sound server.
@@ -8636,3 +8636,10 @@ apps, so it is closed without a build, and the points of [the Wayland walk](todo
 about them need nothing more. Firefox stays the browser and Code Editor the editor. Two todos have no open point left and
 are closed: [the icons of Linux apps](todos/what-linux-apps-icons-left-open.md) and
 [the unused exports and git briefs](todos/what-the-unused-exports-and-git-briefs-left.md).
+
+## [2026-12-27] done | A Linux window is announced before its first picture
+
+When a window opened in the same moment as the host's next step for another one, its picture left before the message that announces it. The tab drops
+such a picture, so the window stayed empty until the app drew again. The host sends what it has to say before it adds a picture now. Two tests force
+the moment: they failed 10 times in 10 before, and pass 50 times in 50. See
+[the outcome](briefs/done/308-a-linux-window-is-announced-before-its-first-picture.md). Ready for deploy.

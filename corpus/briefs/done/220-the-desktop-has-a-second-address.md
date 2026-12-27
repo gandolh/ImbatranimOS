@@ -70,3 +70,28 @@ All settled. None is open.
 - The page says "tested with two names behind Caddy". Whether live connections pass through Tailscale Serve is the
   owner's try, and the page says it is untested until then.
 - `npm run check` exits 0. Deploy step: `server`, the owner's, and no change to how it is served.
+
+## Outcome (2026-12-27)
+
+Built. `EXTRA_ADDRESSES` names the desktop's other addresses, each with a Browser proxy of its own. Unset, nothing changes. Ready for deploy
+(`server`; no change to how it is served).
+
+- **Two names behind a Caddy with its own certificates:** at each one the sign-in, the Terminal, a Linux app (foot, started from the Terminal) and
+  the Browser app on example.com work. Each name starts signed out, so a sign-in at one isn't one at the other.
+- **A proxied page can't be framed by the other name.** Chromium showed each proxy's page inside its own desktop's name and refused it inside the
+  other's, both ways.
+- **Without the setting the response headers are byte for byte what they were:** 27 requests (three hosts, six desktop paths, three proxy paths) to
+  this build and to one without the change, all headers but `Date`. Both builds were given the same file times, which `ETag` contains.
+- **What already worked has tests now:** a change, the Terminal's socket, the Linux windows' socket and the Marketplace's proxy accept a page
+  whose origin is the host it asks, at any address, and refuse one from another address. The first three passed before the change.
+- **The Marketplace case was never green on the old code:** it was written to expect 404, and 503 is the right answer, because an app that isn't
+  running gets past the origin check and has no server, while a refused origin gets 401.
+- **The three readers** (the proxy origin the desktop is told, its `frame-src`, and who may frame the proxy) pick the entry by the request's
+  `Host`. The Browser's relay is the fourth: it takes a socket only from the proxy of the same address.
+- **The schema refuses more than the brief lists:** besides equal origins, plain http and a path, it refuses a pattern (`*`), a sign-in in the
+  address, a name used twice anywhere in the setting or by the main address, and a proxy while `BROWSER_PROXY_PORT` is unset. Its message says
+  which entry, and never repeats what was typed in it.
+- **Tailscale's headers change nothing:** a test sends three of them, with and without a session.
+- **Tailscale Serve itself is untested,** and the page says so. Its commands and the certificate log were read on Tailscale's pages on 2026-12-27.
+- **Tests:** 12 cases failed on the old code. Three rules were broken one at a time, and each was seen by a test. `npm run check` exits 0 on the
+  merge of this brief's code (`0cf9f5b6`).

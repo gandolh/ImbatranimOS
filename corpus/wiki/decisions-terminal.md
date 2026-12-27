@@ -1,6 +1,6 @@
 ---
-summary: Terminal calls of 2026-11-20, from the Ghostty research. A Terminal's shell outlives a close it didn't mean for 30 s and comes back with its screen (revisits the 2026-08-06 deferral of reattach), and bash replaces BusyBox sh as the Terminal's shell, so background jobs follow the usual Unix hang-up (revisits 2026-11-03). Also the switch for screen readers (2026-12-24), and the run order of briefs 98-116 and what each waits on.
-updated: 2026-12-24
+summary: Terminal calls of 2026-11-20, from the Ghostty research. A Terminal's shell outlives a close it didn't mean for 30 s and comes back with its screen (revisits the 2026-08-06 deferral of reattach), and bash replaces BusyBox sh as the Terminal's shell, so background jobs follow the usual Unix hang-up (revisits 2026-11-03). Also the switch for screen readers (2026-12-24), letters that show before the shell answers on a slow link (2026-12-27), and the run order of briefs 98-116 and what each waits on.
+updated: 2026-12-27
 ---
 
 # Decisions: the Terminal (2026-11-20)
@@ -77,6 +77,21 @@ It reaches every open Terminal at once, in other tabs too.
 
 Rejected: on for everyone, since xterm then writes every visible line twice; a
 setting of the home, since the need goes with the computer you sit at.
+
+## Letters typed at the prompt show before the shell answers
+
+_2026-12-23, built 2026-12-27 ([brief 222](../briefs/done/222-typed-letters-show-at-once-on-a-slow-link.md))._ Above 30 ms
+from key to answer (the median of the last ten) a letter typed at the prompt shows at once, faint, and stops doing so
+under 20 ms. There is no setting. It is drawn over xterm and never into it, so a wrong guess is removed by removing an
+element.
+Rejected: VS Code's version, 2,136 lines that lean on xterm's private parts for cases left out here.
+**Why at the prompt only**: the shell marks where a command is typed, so nothing has to be guessed about vim, `less` or
+a password question.
+- *Consequence*: a prompt that comes while later keys are on their way isn't guessed at, because those keys may have
+  started a command that asks for a password. A line typed ahead shows as it did before. The old prompts in a replayed
+  screen count as no answer, for the same reason.
+- *Consequence*: the guess depends on what bash sends back for a key. After a move to another bash or readline, type at
+  the prompt on a slow link: if the answers changed, letters stop being guessed, and none is left behind.
 
 ## Run order of briefs 98-116
 

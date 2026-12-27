@@ -69,7 +69,7 @@ Then name it in `infrastructure/.env` and start the container again:
 EXTRA_ADDRESSES=https://desk.example.ts.net|https://desk.example.ts.net:8443
 ```
 
-The first address is the desktop, the second the Browser app's proxy. You sign in once at each address of the machine. The certificate puts the machine's name in a public log. Tailscale Serve itself is untested. The rest is in [infrastructure/README.md](../infrastructure/README.md#reach-it-over-tailscale): what the setting refuses, why HTTPS is needed, and how to see whether a connection is direct.
+The first address is the desktop, the second the Browser app's proxy. You sign in once at each address of the machine. The certificate puts the machine's name in a public log. Two names behind Caddy were tested; Tailscale Serve itself is untested. The rest is in [infrastructure/README.md](../infrastructure/README.md#reach-it-over-tailscale): what the setting refuses, why HTTPS is needed, and how to see whether a connection is direct.
 
 ## Develop
 

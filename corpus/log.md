@@ -7322,9 +7322,9 @@ From [the weight and reach research](wiki/research-weight-and-reach.md), after t
   desktop. [218](briefs/todo/218-windows-come-back-with-what-was-open.md): apps come back with their files and unsaved
   text. [219](briefs/blocked/219-your-desktop-moves-to-the-device-in-your-hand.md): a desktop that is open elsewhere
   moves over. It waits for the owner's yes to its drawing.
-- **Reach.** [220](briefs/todo/220-the-desktop-has-a-second-address.md): a second address, such as Tailscale's, beside
+- **Reach.** [220](briefs/done/220-the-desktop-has-a-second-address.md): a second address, such as Tailscale's, beside
   the one served today. [221](briefs/todo/221-the-tab-says-when-it-is-ready-for-the-next-frame.md): the tab acks frames.
-  [222](briefs/todo/222-typed-letters-show-at-once-on-a-slow-link.md): typed letters show at once.
+  [222](briefs/done/222-typed-letters-show-at-once-on-a-slow-link.md): typed letters show at once.
   [223](briefs/todo/223-the-window-in-front-may-draw-60-times-a-second.md): up to 60 frames a second in front, tried
   with a light game.
 - **Everyday use.** [224](briefs/todo/224-the-media-player-opens-mkv-films.md): MKV films.
@@ -8393,3 +8393,16 @@ The check of brief 288 failed once in one backend case beside two other heavy jo
 written into [the busy-machine todo](todos/tests-that-fail-when-the-machine-is-busy.md). The builder of 288 saw a
 confirm box with no greatest width and a typed folder that becomes a file. Both are in
 [a new todo](todos/two-leftovers-of-the-save-dialogs-question.md).
+
+## [2026-12-27] done | The desktop has a second address
+
+`EXTRA_ADDRESSES` names more addresses for the desktop, each with a Browser proxy of its own, so a private network can stand beside the public
+address. The request's host picks the answers, and an unlisted host gets the main address's. Unset, every header is what it was. Two names behind
+a Caddy were walked; Tailscale Serve itself is untested, and the steps for it are in `infrastructure/README.md`. Ready for deploy.
+
+## [2026-12-27] done | Typed letters show at once on a slow link
+
+On a link slower than 30 ms the Terminal shows a letter typed at the prompt at once, at 60% strength, until the shell sends it back. With 100 ms
+added, the p95 from key to letter went from 121 ms or more to under 4. A wrong guess leaves nothing behind, and a password question never shows
+one. The rules are on
+[the Terminal's decisions page](wiki/decisions-terminal.md#letters-typed-at-the-prompt-show-before-the-shell-answers). Ready for deploy.

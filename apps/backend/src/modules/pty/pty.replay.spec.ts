@@ -20,7 +20,7 @@ const PHONE = "imb_session=phone";
 
 /**
  * The paths that `.claude/skills/verify-terminal-sessions` found, on the real gateway with real sockets and shells.
- * A path that breaks a rule today is a test that is expected to fail.
+ * A path that breaks a rule is a test that is expected to fail (`it.failing`). Today none does.
  */
 describe("a Terminal's shell, in the orders the model found", () => {
   let app: INestApplication<Server>;
@@ -89,6 +89,12 @@ describe("a Terminal's shell, in the orders the model found", () => {
   };
 
   const type = ({ ws }: Tab, data: string) => ws.send(JSON.stringify({ type: "input", data }));
+
+  /** The person closes the Terminal's window. */
+  const closeWindow = ({ ws }: Tab) => {
+    ws.send(JSON.stringify({ type: "close" }));
+    ws.close();
+  };
 
   const pidOf = async (of: Tab) => {
     type(of, "echo PID=$$\r");
@@ -166,30 +172,66 @@ describe("a Terminal's shell, in the orders the model found", () => {
   });
 
   /** The network of the tab went away without a word, and the tab asks for its shell on a new socket. */
-  const comesBack = async () => {
-    const lost = await tab();
+  const comesBack = async (cookie = LAPTOP) => {
+    const lost = await tab(cookie);
     const pid = await pidOf(lost);
     holdClocks();
-    const back = await tab();
+    const back = await tab(cookie);
     await until(() => lost.pings === 1);
-    return { back, pid };
+    return { lost, back, pid };
   };
 
-  it.failing("a window that is closed while it waits for its shell ends the shell", async () => {
+  it("a window that is closed while it waits for its shell ends the shell", async () => {
     const { back, pid } = await comesBack();
-    back.ws.send(JSON.stringify({ type: "close" }));
-    back.ws.close();
+    closeWindow(back);
     await until(() => back.code !== null);
     jest.advanceTimersByTime(RESUME_PROBE_MS);
     await until(() => !alive(pid));
+    expect(alive(pid)).toBe(false);
   });
 
-  it.failing("what is typed while the shell is on its way arrives", async () => {
+  it("what a page types and the size it tells while the shell is on its way arrive in their order", async () => {
     const { back } = await comesBack();
-    type(back, "echo HEARD=$((40+2))\r");
+    back.ws.send(JSON.stringify({ type: "resize", cols: 97, rows: 31 }));
+    type(back, "echo HEARD=$((40+2)) ");
+    type(back, "$(stty size)\r");
     await pause(50);
     jest.advanceTimersByTime(RESUME_PROBE_MS);
     await until(() => back.text.includes("PID="));
-    await until(() => back.text.includes("HEARD=42"));
+    await until(() => /HEARD=\d/.test(back.text));
+    expect(back.text).toContain("HEARD=42 31 97");
+  });
+
+  it("a window that is closed while it waits ends nothing when the first tab answers", async () => {
+    const { lost: holder, back: second, pid } = await comesBack();
+    type(second, "echo WRONG=$((40+2))\r");
+    closeWindow(second);
+    await until(() => second.code !== null);
+    holder.ws.pong();
+    await pause(50);
+    type(holder, "echo HEARD=$((40+2))\r");
+    await until(() => holder.text.includes("HEARD=42"));
+    expect(holder.text).not.toContain("WRONG=42");
+    expect(alive(pid)).toBe(true);
+  });
+
+  it("nothing counts that a page sent while it waited, when its sign-in ended meanwhile", async () => {
+    const { back, pid } = await comesBack(PHONE);
+    const closed = await tab(PHONE);
+    closeWindow(closed);
+    await until(() => closed.code !== null);
+    type(back, "echo WRONG=$((40+2))\r");
+    back.ws.send(JSON.stringify({ type: "close" }));
+    await pause(50);
+    signedIn.delete(PHONE);
+    jest.advanceTimersByTime(RESUME_PROBE_MS);
+    await until(() => back.code !== null);
+    expect(back.code).toBe(CLOSE_REVOKED);
+
+    const next = await tab();
+    type(next, "echo HEARD=$((40+2))\r");
+    await until(() => next.text.includes("HEARD=42"));
+    expect(await pidOf(next)).toBe(pid);
+    expect(next.text).not.toContain("WRONG=42");
   });
 });

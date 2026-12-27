@@ -8,14 +8,13 @@ EXTENDS Integers, FiniteSets
 
 CONSTANTS
   Sockets,          \* how many sockets ask for the shell, the first one that started it included
-  NotesClose,       \* six rules of the code, TRUE as it is: the tab's `close` frame is kept until its socket ends,
+  NotesClose,       \* seven rules of the code, TRUE as it is: the tab's `close` frame is kept until its socket ends,
   LooksForHolder,   \* a shell that a socket holds takes no other,
   StopsClock,       \* the keep time stops when a tab is back,
   Releases,         \* the sweep takes the shell from a socket whose sign-in has ended,
   ComparesCookie,   \* and only while it is still the socket the sweep looked at,
-  SharesProbe,      \* a second one who asks waits for the same ping
-  HearsAsker        \* one rule it does not have, FALSE as it is: what a socket says while it waits counts, its
-                    \* `close` frame too
+  SharesProbe,      \* a second one who asks waits for the same ping,
+  HearsAsker        \* and what a socket says while it waits counts, its `close` frame too
 
 K == 1..Sockets
 SignIns == {1, 2}
@@ -49,8 +48,9 @@ Init ==
   /\ signIn = [k \in K |-> 1] /\ valid = SignIns /\ sweeping = 0
   /\ taken = FALSE /\ behind = FALSE /\ cut = FALSE /\ missed = FALSE
 
-(* Those of the asking sockets that are still open *)
+(* Those of the asking sockets that are still open, and those that went after the person had closed their window *)
 Open == {a \in asking : socket[a] = "waits"}
+Closers == {a \in asking \cap shut : socket[a] = "closed"}
 
 (* settleProbe clears the timers of the promises it settles, and of no other *)
 Settled == [k \in K |-> IF k \in asking THEN 0 ELSE pings[k]]
@@ -61,32 +61,31 @@ Dispose(why) ==
   /\ socket' = [k \in K |-> IF k = holder THEN "closed" ELSE IF k \in Open THEN "refused" ELSE socket[k]]
   /\ asking' = {} /\ pings' = Settled
 
-(* PtyGateway.resume, `attach`: attach and bind, then DesktopSessions.shown *)
+(* PtyGateway.resume, `attach`: attach and bind, then DesktopSessions.shown, then hear *)
 Bind(k) ==
   /\ holder' = k /\ clock' = (clock /\ ~StopsClock)
   /\ meant' = (HearsAsker /\ k \in shut)
 
 (* onSocketGone for the socket that shows the shell. Then DesktopSessions.left starts the keep time, and settleProbe
-   gives the shell to one that asked: the first in the code, any of them here. Its `attach` does nothing for a socket
-   that has closed in the meantime. *)
+   answers those that asked, in the code the first one first, here in any order. One that is still open gets the shell.
+   One that went with a closed window ends it (gaveUp), as long as nobody has it. *)
 OnSocketGone ==
   IF meant THEN Dispose("window") /\ UNCHANGED behind
   ELSE
     /\ asking' = {} /\ pings' = Settled
-    /\ IF Open # {}
-       THEN \E a \in Open :
-              /\ Bind(a)
-              /\ socket' = [k \in K |-> CASE k = holder -> "closed"
-                                          [] k = a -> "shows"
-                                          [] k \in Open \ {a} -> "refused"
-                                          [] OTHER -> socket[k]]
-              /\ UNCHANGED <<shell, behind>>
-       ELSE /\ holder' = 0 /\ meant' = FALSE
-            /\ socket' = [socket EXCEPT ![holder] = "closed"]
-            /\ IF HearsAsker /\ asking \cap shut # {}
-               THEN shell' = "window" /\ clock' = FALSE /\ UNCHANGED behind
-               ELSE /\ clock' = TRUE /\ behind' = (behind \/ (asking \cup {holder}) \cap shut # {})
-                    /\ UNCHANGED shell
+    /\ \/ \E a \in Open :
+            /\ Bind(a) /\ UNCHANGED <<shell, behind>>
+            /\ socket' = [k \in K |-> CASE k = holder -> "closed"
+                                        [] k = a -> "shows"
+                                        [] k \in Open \ {a} -> "refused"
+                                        [] OTHER -> socket[k]]
+       \/ /\ HearsAsker /\ Closers # {}
+          /\ shell' = "window" /\ holder' = 0 /\ clock' = FALSE /\ meant' = FALSE /\ UNCHANGED behind
+          /\ socket' = [k \in K |-> IF k = holder THEN "closed" ELSE IF k \in Open THEN "refused" ELSE socket[k]]
+       \/ /\ Open = {} /\ (HearsAsker => Closers = {})
+          /\ holder' = 0 /\ clock' = TRUE /\ meant' = FALSE /\ UNCHANGED shell
+          /\ socket' = [socket EXCEPT ![holder] = "closed"]
+          /\ behind' = (behind \/ Closers # {} \/ holder \in shut)
 
 ------------------------------------------------------------------------------
 (* What the tabs do *)
@@ -97,7 +96,8 @@ Drop(k) ==
   /\ UNCHANGED <<shell, socket, holder, meant, shut, clock, asking, pings, signIn, valid, sweeping, taken, behind, cut,
                  missed>>
 
-(* onClientMessage, the `close` frame: the person closed the window. bind hears no socket that waits. *)
+(* onClientMessage, the `close` frame: the person closed the window. PtyGateway.resume keeps that of a socket that
+   waits. *)
 OnCloseFrame(k) ==
   /\ k \in here \ shut /\ socket[k] \in {"shows", "waits"}
   /\ shut' = shut \cup {k}

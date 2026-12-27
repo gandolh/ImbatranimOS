@@ -6,10 +6,9 @@
   ],
   "runs": {
     "Shells.today.cfg": "holds",
-    "Shells.today-close.cfg": "ClosedEnds",
-    "Shells.fixed.cfg": "holds",
     "Shells.no-shared-ping.cfg": "AnsweringKeeps",
     "Shells.no-shared-ping-asker.cfg": "AskerIsAnswered",
+    "Shells.close-in-the-wait.cfg": "ClosedEnds",
     "Shells.close-not-noted.cfg": "ClosedEnds",
     "Shells.two-holders.cfg": "OneTab",
     "Shells.clock-goes-on.cfg": "RunningStays",

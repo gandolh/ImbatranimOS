@@ -59,14 +59,14 @@ than that core.
 | Phone link | Typing never waits on the link | Every key and pointer move makes a round trip (§1) | §1 |
 | Dropped link | The open document keeps editing, and saves wait for the link | The window freezes and takes no input until the socket returns (30 s reload grace) | [decisions-linux-apps.md](decisions-linux-apps.md) |
 | Offline | Neither works offline after a reload: core has no service worker (checked 2026-11-06), and files live on the server for both | same | |
-| Clipboard | The browser's, rich content included | Plain text on the paste keys. X11 apps: open todo | [brief 41](../briefs/done/41-copy-and-paste-between-linux-apps-and-the-desktop.md) |
+| Clipboard | The browser's, rich content included | Plain text on the paste keys, X11 apps too since 2026-11-06 ([brief 48](../briefs/done/48-x11-apps-share-the-clipboard-and-show-their-cursors.md)) | [brief 41](../briefs/done/41-copy-and-paste-between-linux-apps-and-the-desktop.md) |
 | HiDPI | Sharp | Soft above `devicePixelRatio` 1 (brief 33, open) | [status.md](status.md) |
 | Sound | The browser's | Silent until brief 39 | status.md |
 | Files | Real home, file dialogs with `startIn`, Open with, default apps | Same home, same user (Firefox's download showed in Files). Since brief 46 (2026-11-06) a Linux app is an Open with handler: launchers carry their file types and launch takes a home-jailed file | `apps/backend/src/modules/linux-apps/desktop-entry.ts`, [brief 46](../briefs/done/46-open-with-offers-the-installed-linux-apps.md) |
 | Windows | Zoom on open and close, the Win7 bar, unsaved-changes guards | OS windows with title bars that keep their places across a reload. Fade only while one is open. Some keys stay with the browser. Close asks the app | [decisions-linux-apps-built.md](decisions-linux-apps-built.md), brief 03 |
 | Look | Apricot or Classic, light or dark, the radii, the UI font | Apps that read the Settings portal (libadwaita, Firefox) follow the mode and accent live since brief 47 (2026-11-06); others keep the toolkit's own theme (Adwaita, Fusion) | [decisions-themes.md](decisions-themes.md), [brief 47](../briefs/done/47-linux-apps-follow-the-desktops-mode-and-accent.md) |
 | Accessibility | The floor in [ui-conventions.md](ui-conventions.md) §7: real DOM, labels, the focus ring | One canvas labelled "Linux app window". A screen reader reads nothing inside | `LinuxWindowBody.tsx` |
-| Notifications | `system.notify` | Through the session bus. A click runs no action yet (todo) | [brief 42](../briefs/done/42-linux-apps-get-a-session-bus-and-notifications.md) |
+| Notifications | `system.notify` | Through the session bus. A click runs the action the app gave it since 2026-11-06 ([brief 49](../briefs/done/49-a-click-on-a-linux-apps-notification-runs-its-action.md)) | [brief 42](../briefs/done/42-linux-apps-get-a-session-bus-and-notifications.md) |
 
 ## 3. What it changes for the code
 

@@ -34,5 +34,5 @@ GTK 3 and GTK 4 apps. The calls are in
   in GTK 4's source by that brief's builder, not tried. The Settings portal has no word for "not set".
 
 Closed on 2026-12-27: no point is open. The dark GTK 3 app and the research page's line are in
-[brief 320](../briefs/todo/320-the-linux-apps-pages-say-what-is-true.md); the rest was built, decided or is a limit that the
+[brief 320](../briefs/done/320-the-linux-apps-pages-say-what-is-true.md); the rest was built, decided or is a limit that the
 wiki names.

@@ -86,9 +86,8 @@ beside a GTK app such as Firefox, about 420 MB for an X11 app on its own.
 Each tab reserves an X display, which its Terminal shells and the apps it
 starts from Start get in `DISPLAY`; Xwayland starts when the first X11 app
 connects to it and stays until the tab's session ends. Apps that speak both,
-Firefox among them, still use Wayland. Two things don't cross yet: copy and
-paste between an X11 app and anything else, and an X11 app's own mouse
-cursors (the arrow shows).
+Firefox among them, still use Wayland. Text copies to and from an X11 app as
+with every Linux app, and an X11 app shows its own mouse cursors.
 
 ### Copy and paste with Linux apps
 

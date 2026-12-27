@@ -8585,7 +8585,7 @@ code before it became a brief. Nothing was built.
   as tall as its picture: a Linux app's window no longer cuts the bottom ten pixels in the Apricot look.
 - [Brief 319](briefs/done/319-the-session-bus-ends-with-its-session.md), A session bus never outlives its session: the
   session bus is counted from the moment it starts, so its session's end stops it.
-- [Brief 320](briefs/todo/320-the-linux-apps-pages-say-what-is-true.md), The pages about Linux apps say what is true
+- [Brief 320](briefs/done/320-the-linux-apps-pages-say-what-is-true.md), The pages about Linux apps say what is true
   today: the linux apps pages catch up with x11 copy and paste, cursors, notifications and icons.
 - [Brief 321](briefs/done/321-notifications-wait-for-the-next-tab.md), A notification sent while no tab shows the
   desktop is in the next tab's bell: notifications of a left desktop are kept, the last 50, and the next tab finds
@@ -8648,3 +8648,9 @@ were sent, with no toast. See [the outcome](briefs/done/321-notifications-wait-f
 On a machine without a Wayland host each try of a tab left a `dbus-daemon` behind: Node reports the missing host before it reports that the bus has
 started, so the session was over when its bus was written down. It is written down right after the start now, and ends with its session. See
 [the outcome](briefs/done/319-the-session-bus-ends-with-its-session.md). Ready for deploy.
+
+## [2026-12-27] done | The pages about Linux apps say what is true today
+
+Copy and paste with X11 apps, their cursors and a click on a notification have worked for weeks, and the page about the architecture said that they don't.
+It is corrected, with six lines of the wiki, the rules and a comment that were out of date in the same way. See
+[the outcome](briefs/done/320-the-linux-apps-pages-say-what-is-true.md). Ready for deploy.

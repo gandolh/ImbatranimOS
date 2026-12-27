@@ -6,7 +6,7 @@ updated: 2026-12-27
 # Decisions: sessions, weight, addresses and light games (2026-12-23)
 
 Answered by the owner after [the weight and reach research](research-weight-and-reach.md). Changing one needs an
-explicit revisit and a `log.md` entry. None of it is built when this is written.
+explicit revisit and a `log.md` entry.
 
 ## A desktop outlives its tab
 _2026-12-23_. The owner: "I think we should have some persistence layer, as most as it is reasonable to implement it".
@@ -14,7 +14,7 @@ Closing a tab leaves the desktop, and logging off ends it. It is kept for 24 hou
 freeze. The next tab continues the desktop that was left last, on any device. Apps come back with what was open, and
 unsaved text as a draft. Two tabs open together stay two desktops.
 
-It comes in four steps: [216](../briefs/todo/216-a-desktop-keeps-running-when-its-tab-goes.md) the processes,
+It comes in four steps: [216](../briefs/done/216-a-desktop-keeps-running-when-its-tab-goes.md) the processes (built 2026-12-27),
 [217](../briefs/done/217-the-next-tab-continues-your-desktop.md) the windows,
 [218](../briefs/done/218-windows-come-back-with-what-was-open.md) their contents and
 [219](../briefs/blocked/219-your-desktop-moves-to-the-device-in-your-hand.md) the hand-over between two open devices,
@@ -37,8 +37,9 @@ _2026-12-27_, the processes; the windows are [below](#how-the-next-tab-finds-it)
 holds each desktop's parts, which are its Linux windows and one shell for each Terminal, and it alone says how long a part
 without a socket waits (`DESKTOP_KEEP_HOURS`, 24). The two gateways own the processes and tell it when a socket comes and
 goes.
-- **What has a window freezes after 30 seconds**, with the cover screen's SIGSTOP. Everything else runs on. The apps are
-  awake again before the Wayland host hears of it, so it never takes a frozen app for one that hangs.
+- **What has a window freezes after 30 seconds**, with the cover screen's SIGSTOP. Everything else runs on, the desktop's
+  D-Bus session bus too, since a Terminal's job may need it. The apps are awake again before the Wayland host hears of
+  it, so it never takes a frozen app for one that hangs.
 - **A desktop is found by its id, and a shell by its token too, never by the sign-in**: there is one owner. The end of a
   sign-in closes its sockets and ends nothing. A log off ends its own desktop, and a restore ends all of them.
 - **A password change ends every desktop but the ones open on the sign-in that made it.** That sign-in goes on too, and

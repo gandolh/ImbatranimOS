@@ -7317,7 +7317,7 @@ From [the weight and reach research](wiki/research-weight-and-reach.md), after t
 
 - **Weight.** [215](briefs/done/215-the-os-itself-stays-small.md): the OS's own memory gets three limits and a script
   that checks them. The container may have 2 GiB now, for Linux apps, so brief 207's `MemoryMax` follows.
-- **Persistence.** [216](briefs/todo/216-a-desktop-keeps-running-when-its-tab-goes.md): programs outlive the tab for 24
+- **Persistence.** [216](briefs/done/216-a-desktop-keeps-running-when-its-tab-goes.md): programs outlive the tab for 24
   hours. [217](briefs/done/217-the-next-tab-continues-your-desktop.md): the next tab, on any device, continues the
   desktop. [218](briefs/done/218-windows-come-back-with-what-was-open.md): apps come back with their files and unsaved
   text. [219](briefs/blocked/219-your-desktop-moves-to-the-device-in-your-hand.md): a desktop that is open elsewhere
@@ -8459,3 +8459,9 @@ drafts, and they go after 30 days. An app gets its file again but not the folder
 Image Viewer's date grid shows a 256 px WebP for a picture without a camera's preview: 0.43 MB instead of 396 for 200 screenshots. On a 100 Mbit/s link the first visit takes half the time or less and later ones under a second; on the server's own machine the first is no faster than before.
 `vipsthumbnail` makes it, one short process per picture, and the image is 36 MiB larger. The result is a cache that no backup holds. How it works is
 in [the architecture page](../docs/architecture.md#small-pictures-for-a-folder-of-large-ones). Ready for deploy.
+## [2026-12-27] done | A desktop keeps running when its tab goes
+
+Closing a tab leaves its desktop on the server. Terminal jobs finish, Linux apps freeze after 30 seconds and wake when the tab is back, and all of
+it ends after 24 hours (`DESKTOP_KEEP_HOURS`), at a log off, or at a restore. A new password ends every desktop but the one of the tab that changed
+it. foot and Firefox, left for an hour, used no processor time and came back with their text. The rules are on
+[the decisions page](wiki/decisions-sessions-and-weight.md#how-a-left-desktop-is-kept). Ready for deploy.

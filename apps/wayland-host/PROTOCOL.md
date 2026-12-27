@@ -496,12 +496,20 @@ last paste), so an app pasting its own copy keeps its richer types; nor when
 the read is refused, empty, over the limit or takes over 10 s. `{"type":"cover","covered"}` is the backend's own: it freezes or
 wakes the session's apps and sends the host `freeze`.
 
-A session outlives its socket by 30 s. A socket for the same session id
-within that time (a reload keeps the id in `sessionStorage`) takes it back:
-the backend sends the host `output` and `resync`. After it, or at once when
-the sign-in ended or the host went away, the session ends: the process
-groups of its apps get SIGTERM (after SIGCONT, if frozen), then SIGKILL 5 s
-later, and then `session_close`.
+A session outlives its socket for as long as its desktop is kept: 24 hours,
+or what `DESKTOP_KEEP_HOURS` says (`0` means 30 s). A socket for the same
+session id within that time takes it back, whatever sign-in it comes with (a
+reload keeps the id in `sessionStorage`, and a new tab gets the id of the
+desktop that was left last): the backend sends the host `output` and
+`resync`. After 30 s without a socket the backend freezes the session's apps
+(`freeze`), and wakes them for the next one. A sign-in that ends closes its
+socket and leaves the session.
+
+After the 24 hours, or at once on a log off, when the desktop makes room for
+another one, when a password change or a restore finds no tab showing it, or
+when the host went away, the session ends: the process groups of its apps
+get SIGTERM (after SIGCONT, if frozen), then SIGKILL 5 s later, and then
+`session_close`.
 
 Close codes: 4401 the sign-in ended, 4409 the session id already has a socket
 (a duplicated tab; it takes a new id and reconnects), 4410 the session is

@@ -75,7 +75,7 @@ the connection of the Settings portal; the tab shows `FilePicker`, and the app g
   app that uses `GtkFileChooserNative`. Answering GTK 3's keys as well was not tried.
 - **Where a request waits**: in the backend, in the session's `FileChooserServer`, at most ten minutes, one for each app
   and five in all. When the tab's socket closes, a reload included, `tabLeft` tells each app "cancelled" at once; the
-  grace period of the session doesn't count. A desktop that outlives its tab would have to keep them or do the same.
+  time the desktop is kept doesn't count. A desktop that outlives its tab does the same.
 - **Every answer carries `uris`, the cancelled ones too, and goes to the app alone.** GTK 3 and GTK 4 read `uris` without
   a look at the code, so an answer without it can crash them, and they hear only what is addressed to them.
 - **The path goes through the Files routes' own check** (`resolveSafe`), so no link leads out of the home. A file chosen

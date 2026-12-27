@@ -10,7 +10,7 @@ import { UpgradeRoutes } from "../../upgrade-routes";
 import { DesktopSessions, type DesktopPart } from "../desktop-sessions/desktop-sessions.service";
 import { WaylandHostService } from "./wayland-host.service";
 import { clampRatio, clampSize, parseCodecs, toHostMessage } from "./wayland-input";
-import { clientGroups, liveGroups, SessionApps, signalGroups } from "./session-apps";
+import { clientGroups, liveGroups, procGroups, SessionApps, signalGroups, stopProcess } from "./session-apps";
 import {
   AUDIO_DROP_ABOVE,
   CLOSE_REVOKED,
@@ -90,8 +90,9 @@ export type SessionHooks = {
  * asks the host for that session's display (`wayland-<id>`), forwards the
  * session's toplevel events as JSON and its frames as binary messages, and
  * tells the host when the socket has room for a window's next frame. The
- * same checks as the Terminal: the session cookie and Origin on upgrade, and
- * the sweep that closes a socket whose sign-in ended.
+ * same checks as the Terminal: the session cookie and Origin on upgrade, the
+ * sign-in again when a socket had to wait for its session, and the sweep that
+ * closes a socket whose sign-in ended.
  *
  * A session outlives its socket for as long as {@link DesktopSessions} keeps
  * it: a tab that names its id (a reload has it from sessionStorage) takes it
@@ -218,13 +219,15 @@ export class WaylandGateway implements OnApplicationBootstrap, OnModuleDestroy {
           this.detach(existing, held);
           held.terminate();
         }
-        if (this.live.get(id) === existing && !existing.ws) {
-          clearInterval(wait);
-          this.onConnection(ws, id, output, opener);
-        } else if (late) {
-          clearInterval(wait);
-          ws.close(CLOSE_SESSION_IN_USE, "session-in-use");
-        }
+        const free = this.live.get(id) === existing && !existing.ws;
+        if (!free && !late) return;
+        clearInterval(wait);
+        void this.signedIn(opener.cookie).then((still) => {
+          if (ws.readyState !== ws.OPEN) return;
+          if (!still) ws.close(CLOSE_REVOKED, "session-revoked");
+          else if (free) this.onConnection(ws, id, output, opener);
+          else ws.close(CLOSE_SESSION_IN_USE, "session-in-use");
+        });
       }, 50);
       return;
     }
@@ -232,11 +235,12 @@ export class WaylandGateway implements OnApplicationBootstrap, OnModuleDestroy {
       existing.cookie = opener.cookie;
       this.attach(existing, ws);
       this.desktops.holdsWindows(id, existing.part, opener.tab);
-      this.freeze(existing, { away: false });
       this.safeSend(existing, JSON.stringify({ type: "session", resumed: true }));
       const { width, height, ratio, codecs } = output;
       this.host.send({ type: "output", session: id, width, height, ratio });
       this.host.send({ type: "resync", session: id, codecs });
+      // Only then the thaw: it starts the host's frames, and one that comes before its window is lost.
+      this.freeze(existing, { away: false });
       return;
     }
     if (this.ending.has(id)) {
@@ -391,7 +395,7 @@ export class WaylandGateway implements OnApplicationBootstrap, OnModuleDestroy {
     if (s.ws?.readyState === s.ws?.OPEN) s.ws?.send(text);
   }
 
-  /** The session's apps: started from Start, and connected from a Terminal. */
+  /** The session's apps, started from Start and connected from a Terminal, and its bus. */
   private groupsOf(s: LiveSession): number[] {
     return [...new Set([...this.apps.groups(s.id), ...clientGroups(s.clientPids)])];
   }
@@ -413,10 +417,17 @@ export class WaylandGateway implements OnApplicationBootstrap, OnModuleDestroy {
     this.host.send({ type: "freeze", session: s.id, frozen });
   }
 
-  /** Stop the session's apps that run; one that connects while the others are frozen joins them. */
+  /**
+   * Stop the session's apps that run; one that connects while the others are frozen joins them. The session's bus
+   * stays awake, so a Terminal's job that needs it goes on. An app with windows that the bus started shares its
+   * group, and stops by itself.
+   */
   private stopApps(s: LiveSession): void {
-    const running = this.groupsOf(s).filter((group) => !s.stopped.has(group));
+    const bus = this.apps.bus(s.id);
+    const running = this.groupsOf(s).filter((group) => group !== bus && !s.stopped.has(group));
     for (const group of signalGroups(running, "SIGSTOP")) s.stopped.add(group);
+    if (bus === null) return;
+    for (const pid of s.clientPids) if (procGroups(pid)?.pgrp === bus) stopProcess(pid);
   }
 
   private wakeApps(s: LiveSession): void {
@@ -463,15 +474,17 @@ export class WaylandGateway implements OnApplicationBootstrap, OnModuleDestroy {
     for (const s of [...this.live.values()]) {
       const { ws } = s;
       if (!ws) continue;
-      const still = await authorizeUpgrade(
-        { headers: { cookie: s.cookie } },
-        this.identity,
-        this.config.get("FRONTEND_URL"),
-      );
+      const still = await this.signedIn(s.cookie);
       if (still || s.ws !== ws) continue;
       this.detach(s, ws);
       ws.close(CLOSE_REVOKED, "session-revoked");
     }
+  }
+
+  /** Whether the sign-in of a socket that was let in is still valid. */
+  private async signedIn(cookie: string | undefined): Promise<boolean> {
+    const caller = await authorizeUpgrade({ headers: { cookie } }, this.identity, this.config.get("FRONTEND_URL"));
+    return caller !== null;
   }
 }
 

@@ -80,6 +80,15 @@ export function signalGroups(groups: readonly number[], signal: NodeJS.Signals):
   return done;
 }
 
+/** Stop one process of a group that goes on running; one already gone is skipped. */
+export function stopProcess(pid: number): void {
+  try {
+    process.kill(pid, "SIGSTOP");
+  } catch {
+    // Gone, or not ours.
+  }
+}
+
 /** Groups with a process still in them. */
 export function liveGroups(groups: readonly number[]): number[] {
   return groups.filter((g) => {
@@ -92,27 +101,37 @@ export function liveGroups(groups: readonly number[]): number[] {
   });
 }
 
-/** Apps started from Start, by desktop session. */
+/** Apps started from Start, and the session's bus, by desktop session. */
 @Injectable()
 export class SessionApps {
   private readonly launched = new Map<string, Set<number>>();
+  private readonly buses = new Map<string, number>();
 
-  record(session: string, group: number): void {
+  /** The `bus` ends with the session as an app does, but stays awake for a Terminal's jobs. */
+  record(session: string, group: number, as: "app" | "bus" = "app"): void {
     const set = this.launched.get(session) ?? new Set<number>();
     set.add(group);
     this.launched.set(session, set);
+    if (as === "bus") this.buses.set(session, group);
   }
 
   /** The group's leader exited; its group may still hold children. */
   exited(session: string, group: number): void {
-    if (liveGroups([group]).length === 0) this.launched.get(session)?.delete(group);
+    if (liveGroups([group]).length > 0) return;
+    this.launched.get(session)?.delete(group);
+    if (this.buses.get(session) === group) this.buses.delete(session);
   }
 
   groups(session: string): number[] {
     return [...(this.launched.get(session) ?? [])];
   }
 
+  bus(session: string): number | null {
+    return this.buses.get(session) ?? null;
+  }
+
   forget(session: string): void {
     this.launched.delete(session);
+    this.buses.delete(session);
   }
 }

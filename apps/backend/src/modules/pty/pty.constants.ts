@@ -54,6 +54,9 @@ export const RING_BYTES = 256 * 1024;
 /** What the Terminal calls itself in `TERM_PROGRAM`, which the image's bash integration checks. */
 export const TERM_PROGRAM = "imbatranim";
 
+/** The close code of a socket whose sign-in has ended. */
+export const CLOSE_REVOKED = 4401;
+
 /** The close code a second tab gets for a shell another tab's socket still holds. */
 export const CLOSE_SHELL_ATTACHED = 4409;
 

@@ -1,5 +1,5 @@
 ---
-summary: Terminal calls of 2026-11-20, from the Ghostty research. A Terminal's shell outlives a close it didn't mean for 30 s and comes back with its screen (revisits the 2026-08-06 deferral of reattach), and bash replaces BusyBox sh as the Terminal's shell, so background jobs follow the usual Unix hang-up (revisits 2026-11-03). Also the switch for screen readers (2026-12-24), letters that show before the shell answers on a slow link (2026-12-27), and the run order of briefs 98-116 and what each waits on.
+summary: Terminal calls of 2026-11-20, from the Ghostty research. A Terminal's shell outlives a close it didn't mean (30 s then, 24 hours since 2026-12-27) and comes back with its screen (revisits the 2026-08-06 deferral of reattach), and bash replaces BusyBox sh as the Terminal's shell, so background jobs follow the usual Unix hang-up (revisits 2026-11-03). Also the switch for screen readers (2026-12-24), letters that show before the shell answers on a slow link (2026-12-27), and the run order of briefs 98-116 and what each waits on.
 updated: 2026-12-27
 ---
 
@@ -27,6 +27,8 @@ window still ends the shell at once.
   revocation sweep end it like an attached one. The idle cover screen
   doesn't freeze a Terminal: a build keeps running under it.
 - It lives in the backend that already owns the ptys. No new process.
+- *Revised 2026-12-27*: a shell waits 24 hours for its window, with its jobs, and a sign-in that ends closes its
+  socket and leaves it running. A log off ends it ([how a left desktop is kept](decisions-sessions-and-weight.md#how-a-left-desktop-is-kept)).
 
 Rejected: tmux or dtach in the image as the session holder (a second
 terminal emulator between the pty and xterm, its own key bindings and

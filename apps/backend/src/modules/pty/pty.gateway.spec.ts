@@ -6,7 +6,7 @@ import { WebSocket } from "ws";
 import * as pty from "node-pty";
 import { PtyGateway } from "./pty.gateway";
 import { WaylandGateway } from "../wayland/wayland.gateway";
-import { CLOSE_SHELL_ATTACHED, MAX_SESSIONS } from "./pty.constants";
+import { CLOSE_SHELL_ATTACHED, MAX_SESSIONS, RESUME_PROBE_MS } from "./pty.constants";
 import { LocalIdentityService } from "../auth/ws-auth";
 import type { Caller } from "../identity/identity.types";
 import { UpgradeRoutes } from "../../upgrade-routes";
@@ -169,8 +169,10 @@ describe("PtyGateway revocation sweep", () => {
     username: "owner",
     sid: "sid_a",
   };
+  /** What the sign-in tells its listeners after a password change. */
+  let signInsEnded: () => void = () => undefined;
   const identityMock = {
-    onSignInsEnded: () => undefined,
+    onSignInsEnded: (listener: () => void) => (signInsEnded = listener),
     authenticate: (cookieHeader: string | undefined) =>
       live.has(cookieHeader ?? "")
         ? Promise.resolve({ ...caller, sid: `sid of ${cookieHeader}` })
@@ -212,9 +214,9 @@ describe("PtyGateway revocation sweep", () => {
 
   const texts = new Map<WebSocket, { text: string }>();
 
-  const shell = (cookie: string, query = "") =>
+  const shell = (cookie: string, query = "", autoPong = true) =>
     new Promise<WebSocket>((resolve, reject) => {
-      const ws = new WebSocket(`${url}${query}`, { headers: { cookie } });
+      const ws = new WebSocket(`${url}${query}`, { headers: { cookie }, autoPong });
       open.push(ws);
       const got = { text: "" };
       texts.set(ws, got);
@@ -472,6 +474,56 @@ describe("PtyGateway revocation sweep", () => {
     await until(() => !alive(pids[0]));
     expect(alive(pids[1])).toBe(true);
   }, 30_000);
+
+  /** A tab whose network went away without a word holds a shell, and the tab of the sign-in B waits for it. */
+  const waitsForShell = async () => {
+    live.add("imb_session=A").add("imb_session=B");
+    const lost = await shell("imb_session=A", `?session=${TAB1}&shell=${T}`, false);
+    const pid = await pidOf(lost, "FIRST", received(lost));
+    const asked = new Promise((r) => lost.once("ping", r));
+    holdClocks();
+    const waiting = await shell("imb_session=B", `?session=${TAB1}&resume=${T}`);
+    await asked;
+    return { pid, answer: new Promise<number>((r) => waiting.on("close", r)) };
+  };
+
+  it("(q) gives a shell to no tab whose sign-in ended while it waited, and keeps it for one that is signed in", async () => {
+    const { pid, answer } = await waitsForShell();
+    live.delete("imb_session=B");
+    jest.advanceTimersByTime(RESUME_PROBE_MS);
+    expect(await answer).toBe(4401);
+
+    jest.useRealTimers();
+    const again = await shell("imb_session=A", `?session=${TAB1}&resume=${T}`);
+    expect(await pidOf(again, "AGAIN", received(again))).toBe(pid);
+  }, 20_000);
+
+  it("(r) ends a shell that a tab waits for when a password change ends every sign-in", async () => {
+    const { pid, answer } = await waitsForShell();
+    live.clear();
+    signInsEnded();
+    expect(await answer).toBe(4401);
+    await until(() => !alive(pid));
+  }, 20_000);
+
+  it("(s) starts no shell for a sign-in that ended while its start folder was looked up", async () => {
+    live.add("imb_session=A");
+    const spawn = jest.spyOn(pty, "spawn");
+    let found: () => void = () => undefined;
+    const lookup = jest
+      .spyOn(app.get(FilesService), "resolveSafe")
+      .mockReturnValue(new Promise((r) => (found = () => r({ rootDir: tmpdir(), abs: tmpdir(), key: "" }))));
+    try {
+      const asked = shell("imb_session=A", "?root=home&path=work");
+      await until(() => lookup.mock.calls.length > 0);
+      live.clear();
+      found();
+      await expect(asked).rejects.toThrow("refused 401");
+      expect(spawn).not.toHaveBeenCalled();
+    } finally {
+      spawn.mockRestore();
+    }
+  }, 20_000);
 
   it("(j) counts detached shells toward MAX_SESSIONS, and lets a tab come back to one", async () => {
     live.add("imb_session=A");

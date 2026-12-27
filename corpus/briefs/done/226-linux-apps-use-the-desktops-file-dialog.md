@@ -28,7 +28,7 @@ All settled. None is open.
   picker learns Ctrl, Shift and a long press as Files has them, and its button counts: "Open 3 files".
 - **It belongs to the app's window** (planner): it opens over it, and the app's window takes no clicks meanwhile.
 - **No answer means cancelled.** The tab gone, the desktop left ([brief
-  216](../todo/216-a-desktop-keeps-running-when-its-tab-goes.md)), or ten minutes: the app gets the portal's "cancelled",
+  216](216-a-desktop-keeps-running-when-its-tab-goes.md)), or ten minutes: the app gets the portal's "cancelled",
   never silence. One request per app at a time, five in all.
 - **The app gets a path in the home folder,** which it could read anyway. This is comfort and not a wall between apps.
 - **Who uses it:** GTK 4 apps by themselves; GTK 3 apps with `GTK_USE_PORTAL=1` in `terminalEnv` and the launcher's

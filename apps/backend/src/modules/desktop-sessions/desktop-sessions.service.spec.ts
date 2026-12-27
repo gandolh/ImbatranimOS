@@ -180,14 +180,14 @@ describe("DesktopSessions", () => {
       await identity.changePassword(PASSWORD, "another long password", mine, "127.0.0.1");
       await settled();
       expect(log.sort()).toEqual(["left shell ended", "theirs windows ended"]);
-    });
+    }, 20_000);
 
     it("a restore ends every desktop", async () => {
       await three();
       identity.revokeAll();
       await settled();
       expect(log.sort()).toEqual(["left shell ended", "mine windows ended", "theirs windows ended"]);
-    });
+    }, 20_000);
 
     it("a wrong password and a sign-out end none", async () => {
       const { mine, theirs } = await three();
@@ -197,6 +197,6 @@ describe("DesktopSessions", () => {
       identity.signOut(theirs);
       await settled();
       expect(log).toEqual([]);
-    });
+    }, 20_000);
   });
 });

@@ -33,12 +33,13 @@ import { NATIVE_MANIFEST_VERSION, parseNativeManifest } from "./native-manifest"
 import { isAppId, recordedBuild, recordedKitApp } from "./recorded-build";
 import { runStep } from "./run-step";
 import { isUrlAppId, type AppSource } from "./source-url";
-import { readNativeUrlRow, retiredUrlApp, type UrlTrust } from "./url-app-record";
+import { readAcceptedUrlInstall, readNativeUrlRow, retiredUrlApp, type UrlTrust } from "./url-app-record";
 import { isVerified, loadVerified, verifiedEntry, type VerifiedList } from "./verified";
 
 const FETCH_TIMEOUT_MS = 5 * 60_000;
 const BUILD_TIMEOUT_MS = 15 * 60_000;
 const NPM_CACHE_CAP_BYTES = 256 * 1024 * 1024;
+const CUT_OFF = "The server restarted before this was installed. Install it again.";
 /** The most a build may leave in the directory it serves from. */
 export const MAX_SERVED_BYTES = 256 * 1024 * 1024;
 
@@ -220,6 +221,11 @@ export class MarketplaceService implements OnModuleInit {
    */
   private readonly urlJobs = new Map<string, Known>();
   /**
+   * The descriptors being uninstalled, with how many uninstalls each has. Such an app takes no install, whose job and
+   * build the uninstall would delete, and starts no server, which would outlive it.
+   */
+  private readonly uninstalling = new Map<string, number>();
+  /**
    * Builds run one at a time: two at once is twice the memory and CPU. A URL
    * check's clone takes its turn here too, so git work never
    * overlaps.
@@ -250,7 +256,29 @@ export class MarketplaceService implements OnModuleInit {
     if (descriptors.size > 0) {
       this.logger.log(`Marketplace catalog: ${[...descriptors.keys()].join(", ")}`);
     }
+    if (this.dbs.migrationFailure || !this.dbs.db?.open) return;
+    this.failCutOffInstalls();
     await this.sweepStaleBuilds();
+  }
+
+  /**
+   * An accepted install that this process has no job for did not end: a restart cut it off, or it had failed before
+   * that, or it came with a backup that was restored since the start. It becomes a failed job. It doesn't start again
+   * by itself, since a build that took the server down would do that at every start.
+   */
+  private failCutOffInstalls(): void {
+    const accepted = this.dbs.db
+      .prepare("SELECT id, source, manifest FROM marketplace_installs ORDER BY id")
+      .all() as Pick<InstalledRow, "id" | "source" | "manifest">[];
+    for (const row of accepted) {
+      if (this.jobs.has(row.id)) continue;
+      this.jobs.set(row.id, { state: "failed", reason: CUT_OFF });
+      if (!isUrlAppId(row.id)) continue;
+      const read = readAcceptedUrlInstall(row, {
+        allowLocalRepos: this.config.get("MARKETPLACE_ALLOW_LOCAL_REPOS"),
+      });
+      if (read) this.urlJobs.set(row.id, { d: read.descriptor, url: { source: read.source, trust: read.trust } });
+    }
   }
 
   appsDir(): string {
@@ -308,6 +336,13 @@ export class MarketplaceService implements OnModuleInit {
     return !!job && job.state !== "failed";
   }
 
+  /** A 409 while the app is being uninstalled. */
+  private refuseWhileUninstalling(d: Descriptor): void {
+    if (this.uninstalling.has(d.id)) {
+      throw new ConflictException(`${d.name} is being uninstalled; wait for that to finish`);
+    }
+  }
+
   row(id: string): InstalledRow | undefined {
     return this.dbs.db.prepare("SELECT * FROM marketplace_apps WHERE id = ?").get(id) as InstalledRow | undefined;
   }
@@ -342,6 +377,7 @@ export class MarketplaceService implements OnModuleInit {
         problem: `${verified.problem}; no app from a URL is verified`,
       });
     }
+    this.failCutOffInstalls();
     const rows = new Map(this.rows().map((r) => [r.id, r]));
     const out: MarketplaceApp[] = [];
     for (const d of descriptors.values()) {
@@ -523,6 +559,7 @@ export class MarketplaceService implements OnModuleInit {
     if (this.jobs.has(id) && this.jobs.get(id)?.state !== "failed") {
       throw new ConflictException(`${d.name} is being installed`);
     }
+    this.refuseWhileUninstalling(d);
     const cwd = this.installedRoot(row);
     if (cwd === null) throw new ConflictException(`${d.name} has no build here. Reinstall it`);
     return {
@@ -553,6 +590,7 @@ export class MarketplaceService implements OnModuleInit {
     if (this.isInstalling(id)) {
       throw new ConflictException(`${d.name} is already being installed`);
     }
+    this.refuseWhileUninstalling(d);
     if (!url) return this.enqueue(id, { kind: "catalog", d });
     const verified = this.verified();
     const listed = verifiedEntry(verified, url.source.repo, url.source.subdir);
@@ -576,11 +614,13 @@ export class MarketplaceService implements OnModuleInit {
     if (this.isInstalling(id)) {
       throw new ConflictException(`${target.d.name} is already being installed`);
     }
+    this.refuseWhileUninstalling(target.d);
+    const job = this.enqueue(id, target);
     this.urlJobs.set(id, {
       d: target.d,
       url: { source: target.source, trust: target.trust },
     });
-    return this.enqueue(id, target);
+    return job;
   }
 
   /**
@@ -596,7 +636,15 @@ export class MarketplaceService implements OnModuleInit {
     return (await this.list()).apps.filter((a) => a.descriptorId === id);
   }
 
+  /**
+   * The install is in the database before it is accepted, and stays there until the app has its row or is uninstalled,
+   * also when it fails: a restart would lose the failure otherwise ({@link failCutOffInstalls}).
+   */
   private enqueue(id: string, target: BuildTarget): Job {
+    const url = target.kind === "url" ? target : null;
+    this.dbs.db
+      .prepare("INSERT OR REPLACE INTO marketplace_installs (id, accepted_at, source, manifest) VALUES (?, ?, ?, ?)")
+      .run(id, Date.now(), url && sourceColumn(url), url?.d ? JSON.stringify(url.manifest) : null);
     const job: Job = { state: "queued" };
     this.jobs.set(id, job);
     this.queue = this.queue
@@ -636,7 +684,7 @@ export class MarketplaceService implements OnModuleInit {
    * caches of its apps. Their settings, data and state stay for a reinstall,
    * and so do their recents, unless `removeData`, which takes those folders
    * first (if they can't be removed, the app stays installed and the error
-   * says so), then their recents.
+   * says so), then their recents. Until it ends, the app is {@link uninstalling}.
    */
   async uninstall(id: string, { removeData = false }: { removeData?: boolean } = {}): Promise<void> {
     if (!isAppId(id)) throw new NotFoundException();
@@ -647,29 +695,43 @@ export class MarketplaceService implements OnModuleInit {
     const row = this.row(id);
     if (!row && !job) throw new NotFoundException();
     const apps = appsOfRow(row, id);
-    await this.installed.whileLeaving(apps, async () => {
-      for (const app of apps) {
-        this.appTokens.revokeApp(app);
-        this.grants.revokeApp(app);
-      }
-      await this.servers.stop(id);
-      if (removeData) {
-        try {
-          await this.data.removeFolders(apps, KEPT_DATA_KINDS);
-        } catch (err) {
-          throw new InternalServerErrorException(
-            `Its data could not be removed, so it is still installed: ${String(err)}`,
-          );
+    this.uninstalling.set(id, (this.uninstalling.get(id) ?? 0) + 1);
+    try {
+      await this.installed.whileLeaving(apps, async () => {
+        for (const app of apps) {
+          this.appTokens.revokeApp(app);
+          this.grants.revokeApp(app);
         }
-        this.recent.removeApps(apps);
-      }
-      this.dbs.db.prepare("DELETE FROM marketplace_apps WHERE id = ?").run(id);
-      this.jobs.delete(id);
-      this.urlJobs.delete(id);
-      await this.removeBuilds(id, null);
-      await fs.rm(this.logPath(id), { force: true });
-      await this.data.removeCaches(apps);
-    });
+        await this.servers.stop(id);
+        if (removeData) {
+          try {
+            await this.data.removeFolders(apps, KEPT_DATA_KINDS);
+          } catch (err) {
+            throw new InternalServerErrorException(
+              `Its data could not be removed, so it is still installed: ${String(err)}`,
+            );
+          }
+          this.recent.removeApps(apps);
+        }
+        this.dbs.db.transaction(() => {
+          this.dbs.db.prepare("DELETE FROM marketplace_apps WHERE id = ?").run(id);
+          this.forgetAccepted(id);
+        })();
+        this.jobs.delete(id);
+        this.urlJobs.delete(id);
+        await this.removeBuilds(id, null);
+        await fs.rm(this.logPath(id), { force: true });
+        await this.data.removeCaches(apps);
+      });
+    } finally {
+      const left = (this.uninstalling.get(id) ?? 1) - 1;
+      if (left > 0) this.uninstalling.set(id, left);
+      else this.uninstalling.delete(id);
+    }
+  }
+
+  private forgetAccepted(id: string): void {
+    this.dbs.db.prepare("DELETE FROM marketplace_installs WHERE id = ?").run(id);
   }
 
   private async build(id: string, target: BuildTarget, job: Job): Promise<void> {
@@ -808,16 +870,16 @@ export class MarketplaceService implements OnModuleInit {
     await this.servers.stop(id);
     const suite = d.schemaVersion === 2;
     const kit = d.sharedKit;
-    this.dbs.db
-      .prepare(
-        `INSERT INTO marketplace_apps (id, ref, build_id, root, entry, entries, installed_at, runtime, source, manifest)
+    const writeRow = this.dbs.db.prepare(
+      `INSERT INTO marketplace_apps (id, ref, build_id, root, entry, entries, installed_at, runtime, source, manifest)
          VALUES (@id, @ref, @build_id, @root, @entry, @entries, @installed_at, 'native', @source, @manifest)
          ON CONFLICT (id) DO UPDATE SET ref = excluded.ref, build_id = excluded.build_id,
            root = excluded.root, entry = excluded.entry, entries = excluded.entries,
            installed_at = excluded.installed_at, runtime = excluded.runtime,
            source = excluded.source, manifest = excluded.manifest`,
-      )
-      .run({
+    );
+    this.dbs.db.transaction(() => {
+      writeRow.run({
         id,
         ref: commit,
         build_id: buildId,
@@ -844,9 +906,11 @@ export class MarketplaceService implements OnModuleInit {
             )
           : null,
         installed_at: Date.now(),
-        source: url ? JSON.stringify({ ...url.source, trust: url.trust }) : null,
+        source: url && sourceColumn(url),
         manifest: url ? JSON.stringify(manifest) : null,
       });
+      this.forgetAccepted(id);
+    })();
     this.jobs.delete(id);
     this.urlJobs.delete(id);
     log.push(`\n✓ Installed ${d.name} (${buildId})`);
@@ -1026,12 +1090,11 @@ export class MarketplaceService implements OnModuleInit {
 
   /**
    * At boot: a build directory no row names is what an install interrupted
-   * by a restart left behind. Nothing is in flight yet, so it can go. That
+   * by a restart left behind ({@link failCutOffInstalls} says so). Nothing is in flight yet, so it can go. That
    * includes a URL check's clone: pending checks live in memory, so none
    * survives the restart, and this runs only here, before any request.
    */
   private async sweepStaleBuilds(): Promise<void> {
-    if (this.dbs.migrationFailure || !this.dbs.db?.open) return;
     const live = new Set(this.rows().map((r) => `${r.id}@${r.build_id}`));
     const names = await fs.readdir(this.appsDir()).catch(() => [] as string[]);
     for (const name of names) {
@@ -1050,6 +1113,11 @@ const KEPT_DATA_KINDS = ["config", "data", "state"] as const;
 function appsOfRow(row: InstalledRow | undefined, id: string): string[] {
   const apps = row ? recordedBuild(row)?.entries.keys() : undefined;
   return apps ? [...apps] : [id];
+}
+
+/** The `source` column of an app from a URL. */
+function sourceColumn(url: { source: AppSource; trust: UrlTrust }): string {
+  return JSON.stringify({ ...url.source, trust: url.trust });
 }
 
 function urlPath(p: string): string {

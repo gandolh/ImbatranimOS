@@ -685,6 +685,37 @@ describe("DbService — the file grants table", () => {
     next.onModuleDestroy();
   });
 
+  it("a database at step 20 keeps its rows and takes the accepted installs", () => {
+    const path = join(dir, "installs.sqlite");
+    const svc = openService(path);
+    svc.db.exec(`
+      DROP TABLE marketplace_installs;
+      INSERT INTO marketplace_apps (id, ref, build_id, root, entry, installed_at)
+        VALUES ('demo', 'c1', 'c1-1', '', 'dist/app.mjs', 7);
+      INSERT INTO desktop_layouts (id, tab, layout) VALUES ('d1', 'p1', '{}');
+      INSERT INTO sticky_notes (content) VALUES ('milk');
+      PRAGMA user_version = 20;
+    `);
+    const before = schemaDump(svc.db);
+    svc.onModuleDestroy();
+
+    const next = openService(path);
+    expect(next.migrationFailure).toBeNull();
+    expect(Number(next.db.pragma("user_version", { simple: true }))).toBe(LEDGER_VERSION);
+    expect(next.db.prepare("SELECT id, build_id, installed_at, runtime FROM marketplace_apps").all()).toEqual([
+      { id: "demo", build_id: "c1-1", installed_at: 7, runtime: "native" },
+    ]);
+    expect(next.db.prepare("SELECT id, tab, layout FROM desktop_layouts").all()).toEqual([
+      { id: "d1", tab: "p1", layout: "{}" },
+    ]);
+    expect(next.db.prepare("SELECT content FROM sticky_notes").pluck().all()).toEqual(["milk"]);
+    const added = schemaDump(next.db)
+      .split("\n")
+      .filter((table) => !before.includes(table));
+    expect(added).toEqual(["marketplace_installs(accepted_at:INTEGER,id:TEXT,manifest:TEXT,source:TEXT)"]);
+    next.onModuleDestroy();
+  });
+
   it("a database of a newer build opens as it is, so that a rollback keeps what it holds", () => {
     const path = join(dir, "newer.sqlite");
     const newer = openService(path);

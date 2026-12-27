@@ -22,8 +22,9 @@ anything else can come in after it.
 
 Every rule holds for the code as it is, over two restarts (`Installs.today.cfg`). An app that is being installed can't be
 uninstalled, and one that is being uninstalled takes no install and starts no server. An accepted install is in the
-database until the app has its row or is uninstalled, so a restart leaves a failure in the list. The clone it builds stays
-until the app's row names it or the build has failed.
+database until the app has its row or is uninstalled, so a restart leaves a failure in the list. Install on that failure is
+an install like any other, from a URL too: it is accepted under the same rules and builds a folder of its own. The clone
+that an accepted install builds stays until the app's row names it or the build has failed.
 
 Eight configs each take a rule of the code away. The last six are paths the code had until 2026-12-27:
 

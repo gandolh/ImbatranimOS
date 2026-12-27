@@ -290,9 +290,7 @@ export class MarketplaceService implements OnModuleInit {
       }
       this.jobs.set(row.id, { state: "failed", reason: CUT_OFF });
       if (!isUrlAppId(row.id)) continue;
-      const read = readAcceptedUrlInstall(row, {
-        allowLocalRepos: this.config.get("MARKETPLACE_ALLOW_LOCAL_REPOS"),
-      });
+      const read = this.readAccepted(row);
       if (read) this.urlJobs.set(row.id, { d: read.descriptor, url: { source: read.source, trust: read.trust } });
     }
   }
@@ -597,8 +595,17 @@ export class MarketplaceService implements OnModuleInit {
    * as the list moves), otherwise at its installed commit, which it was
    * trusted at (a reinstall). Any other commit goes through a URL check and,
    * unless verified, the owner's trust (`MarketplaceUrlApps`).
+   *
+   * One that was never installed has only its accepted install, which a
+   * restart cut off or which failed. That builds again as it was accepted: at
+   * the commit that was checked, on the trust it was given.
    */
   install(id: string): Job {
+    const accepted = this.acceptedUrlApp(id);
+    if (accepted) {
+      const { descriptor, manifest, source, trust } = accepted;
+      return this.installFromUrl(id, { kind: "url", d: descriptor, manifest, source, trust, fetched: null });
+    }
     this.refuseUnlessNative(id);
     const known = this.known(id);
     if (!known) throw new NotFoundException(`No app "${id}" in the catalog`);
@@ -621,10 +628,21 @@ export class MarketplaceService implements OnModuleInit {
     });
   }
 
+  /** The accepted install of an app from a URL that isn't installed. Null when there is none, or it no longer reads. */
+  private acceptedUrlApp(id: string): ReturnType<typeof readAcceptedUrlInstall> {
+    if (!isUrlAppId(id) || this.row(id)) return null;
+    const row = this.dbs.db.prepare("SELECT id, source, manifest FROM marketplace_installs WHERE id = ?").get(id);
+    return row ? this.readAccepted(row as Pick<InstalledRow, "id" | "source" | "manifest">) : null;
+  }
+
+  private readAccepted(row: Pick<InstalledRow, "id" | "source" | "manifest">) {
+    return readAcceptedUrlInstall(row, { allowLocalRepos: this.config.get("MARKETPLACE_ALLOW_LOCAL_REPOS") });
+  }
+
   /**
    * Queue a URL app's native install from a check's clone, which is built in
-   * place. The caller has made sure it is verified at that commit or the owner
-   * trusts it, and that `id` is not being installed already.
+   * place, or without one from a fetch of its commit. The caller has made sure
+   * it is verified at that commit or the owner trusts it.
    */
   installFromUrl(id: string, target: Extract<BuildTarget, { kind: "url" }> & { d: Descriptor }): Job {
     if (this.isInstalling(id)) {

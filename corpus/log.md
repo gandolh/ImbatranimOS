@@ -8598,7 +8598,7 @@ code before it became a brief. Nothing was built.
   is late says "Loading…".
 - [Brief 324](briefs/done/324-an-accepted-installs-clone-stays-until-it-is-built.md), The clone of an accepted install
   stays until it is built: the clean-up after one install leaves the clone of the next one that was accepted.
-- [Brief 325](briefs/todo/325-install-works-on-the-failed-row-of-an-app-from-a-url.md), Install works on the failed
+- [Brief 325](briefs/done/325-install-works-on-the-failed-row-of-an-app-from-a-url.md), Install works on the failed
   row of an app from a URL: install on the failed row of an app from a URL builds the commit that was checked and
   trusted, and no longer answers "Not Found".
 - [Brief 326](briefs/blocked/326-a-failed-installs-row-can-be-ended-and-read.md), waits for its drawing, The row of a
@@ -8666,3 +8666,9 @@ asks for its end when it has a connection again, also after a reload. The server
 Two checks of one app were installed one after the other, and when the second was accepted in the moment after the first, the clean-up of the first deleted
 its clone. The service remembers the clones of accepted installs now. It was the last path that the checked model of app installs found in the code:
 every rule holds. See [the outcome](briefs/done/324-an-accepted-installs-clone-stays-until-it-is-built.md). Ready for deploy.
+
+## [2026-12-27] done | Install works on the failed row of an app from a URL
+
+The row of an app from a URL whose install had failed said "Install it again", and its Install button answered "Not Found". It builds the commit again that
+was checked and trusted, from the accepted install that the database keeps. See
+[the outcome](briefs/done/325-install-works-on-the-failed-row-of-an-app-from-a-url.md). Ready for deploy.

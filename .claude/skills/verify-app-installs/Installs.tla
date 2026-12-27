@@ -69,7 +69,8 @@ Holds(d) ==
 ------------------------------------------------------------------------------
 (* What the person asks for *)
 
-(* install and enqueue, installFromUrl and enqueue: no await from the check to the queue, the database's row included *)
+(* install and enqueue, installFromUrl and enqueue: no await from the check to the queue, the database's row included.
+   `install` is also the way back to an app from a URL whose accepted install failed: it fetches the commit again. *)
 Accept(i) ==
   /\ build[i] = "none" /\ \A j \in I : j < i => build[j] # "none"
   /\ ~Installing

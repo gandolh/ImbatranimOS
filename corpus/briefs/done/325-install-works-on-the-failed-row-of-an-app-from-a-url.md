@@ -70,3 +70,24 @@ All settled. None is open.
   before and after.
 - `node vendor/house-style/bin/check-models.mjs run verify-app-installs` gives each config its recorded result.
 - `npm run check` exits 0.
+
+## Outcome (2026-12-27)
+
+Built as decided. Ready for deploy (`server`).
+
+`MarketplaceService.install` looks for the accepted install first when an app from a URL has no row, and hands it to
+`installFromUrl` with its commit, trust and manifest. There is no clone any more, so the commit is fetched. An app that is
+installed goes the road it went before, also when its last update failed.
+
+- **While such an app is being installed,** a second Install says so (409). It was "Not Found" before.
+- **The model** has no new step: this is the same `Accept`, and it builds a folder of its own. Its comment and the skill
+  say so.
+- A record that no longer reads stays at 404, for [brief 327](../blocked/327-a-failed-install-with-a-damaged-record-can-be-cleared.md).
+
+| Acceptance | Evidence |
+|---|---|
+| A build cut off by a restart, Install on its row, the app opens, the same commit in its log | [The log](../../log.md), the walk of 2026-12-27 |
+| "an app from a URL whose install a restart cut off stays in the list, and a new check installs it" passes unchanged | Untouched, and passes |
+| The rows of two installed apps are the same before and after | The same walk, on the scratch system's database |
+| `check-models.mjs run verify-app-installs` | Nine configs, each with its recorded result |
+| `npm run check` exits 0 | Once for the whole batch, after this brief |

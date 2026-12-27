@@ -7,7 +7,7 @@ tags: [marketplace, settings, ui]
 
 # What the row of a failed install lacks
 
-Promoted on 2026-12-27 to [brief 325](../briefs/todo/325-install-works-on-the-failed-row-of-an-app-from-a-url.md) and
+Promoted on 2026-12-27 to [brief 325](../briefs/done/325-install-works-on-the-failed-row-of-an-app-from-a-url.md) and
 [brief 326](../briefs/blocked/326-a-failed-installs-row-can-be-ended-and-read.md) (waits for its drawing).
 
 Found by the builder and the walk of [brief 290](../briefs/done/290-an-install-that-a-restart-cut-off-says-so.md). Since that

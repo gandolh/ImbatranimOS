@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useNotificationStore } from "./notificationStore";
 
 beforeEach(() => {
@@ -60,6 +60,51 @@ describe("a notification with a source", () => {
     const [b, a] = useNotificationStore.getState().notifications;
     expect(a.source).toEqual({ kind: "linux", id: 2 });
     expect("source" in b).toBe(false);
+  });
+});
+
+describe("a notification that waited on the server", () => {
+  const state = () => useNotificationStore.getState();
+  const titles = () => state().notifications.map((n) => n.title);
+
+  it("goes in unread at its time, with no toast", () => {
+    vi.useFakeTimers({ now: 10_000 });
+    state().notify({ title: "first" });
+    vi.setSystemTime(30_000);
+    state().notify({ title: "last" });
+    vi.useRealTimers();
+    const toasts = state().toasts;
+    const id = state().addKept({ title: "between", body: "b", level: "warning" }, 20_000, 7);
+    expect(titles()).toEqual(["last", "between", "first"]);
+    expect(state().notifications[1]).toEqual({
+      id,
+      title: "between",
+      body: "b",
+      level: "warning",
+      timestamp: 20_000,
+      read: false,
+      delivery: 7,
+    });
+    expect(state().toasts).toEqual(toasts);
+    state().addKept({ title: "oldest" }, 5_000, 8);
+    expect(titles()).toEqual(["last", "between", "first", "oldest"]);
+  });
+
+  it("is added once, whether it was kept or shown before", () => {
+    state().addKept({ title: "kept" }, 1_000, 7);
+    expect(state().addKept({ title: "kept" }, 2_000, 7)).toBeNull();
+    const live = state().notify({ title: "live" }, 8);
+    expect(state().notifications.find((n) => n.id === live)?.delivery).toBe(8);
+    expect(state().addKept({ title: "live" }, 3_000, 8)).toBeNull();
+    expect(titles()).toEqual(["live", "kept"]);
+  });
+
+  it("leaves the history at a hundred, the newest", () => {
+    for (let i = 1; i <= 100; i++) state().addKept({ title: `n${i}` }, i * 10, i);
+    state().addKept({ title: "new" }, 555, 101);
+    expect(state().notifications).toHaveLength(100);
+    expect([titles()[0], titles().at(-1)]).toEqual(["n100", "n2"]);
+    expect(titles().indexOf("new")).toBe(titles().indexOf("n55") - 1);
   });
 });
 

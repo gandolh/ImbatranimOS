@@ -61,7 +61,10 @@ uses no processor time, but one that was playing or downloading stops too.
 
 The server keeps a left desktop for 24 hours (`DESKTOP_KEEP_HOURS`, see
 [infrastructure/README.md](../infrastructure/README.md)), then ends all of it.
-Log off does that at once. A sign-in that runs out ends nothing: the desktop
+Log off does that at once. The last 50 notifications that came meanwhile, from
+a Terminal's job for example, are in the next tab's bell as unread, each with
+the time it was sent and with no toast. They are kept in memory only and go
+with the desktop. A sign-in that runs out ends nothing: the desktop
 waits for the next one. When the machine already has as many desktops or
 shells as it takes, a new one ends the desktop that was left the longest ago,
 and never one that is open.
@@ -104,8 +107,9 @@ the tab's desktop session and stopped with it. Through it Firefox keeps one
 instance (New Window opens a window of the running Firefox), apps open links
 in the running browser, and an app's notification, a website's in Firefox
 included, shows as an ordinary OS notification titled with the app's name.
-Clearing it in the notification centre tells the app. Clicking it does
-nothing yet.
+Clearing it in the notification centre tells the app, and a click on it runs
+what the app gave it to do. One that is sent while no tab shows the desktop
+waits for the next tab ([After the tab is closed](#after-the-tab-is-closed)).
 
 ### Files that Linux apps ask for
 

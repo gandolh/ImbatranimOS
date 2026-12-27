@@ -16,6 +16,9 @@ import {
   resolveFileInHome,
   type OpenIcon,
 } from "./linux-apps.service";
+import { KeptNotifications } from "./kept-notifications";
+import { OomKills } from "./oom";
+import type { SessionBusService } from "./session-bus.service";
 
 const mockSpawn = jest.fn<ChildProcess, unknown[]>();
 const mockRun = jest.fn((...args: unknown[]) => {
@@ -143,17 +146,25 @@ describe("LinuxAppsService", () => {
   let live: Set<string>;
   let apps: LinuxAppsService;
   let sessionApps: SessionApps;
+  /** What the desktop's tab got; none is there unless a test opens one. */
+  let toTab: { type: string; items?: object[] }[];
+  let tabOpen: boolean;
+  let kept: KeptNotifications;
 
   beforeEach(() => {
     m = machine();
     live = new Set([SESSION]);
     sessionApps = new SessionApps();
+    toTab = [];
+    tabOpen = false;
+    kept = new KeptNotifications((_, message) => tabOpen && toTab.push(message as { type: string }) > 0);
     apps = new LinuxAppsService(
       {
         hasSession: (id: string) => live.has(id),
         x11Display: () => 3,
       } as unknown as WaylandGateway,
       sessionApps,
+      { kept } as unknown as SessionBusService,
     );
     apps.paths = m.paths;
   });
@@ -389,6 +400,26 @@ describe("LinuxAppsService", () => {
     expect((opts as { env: NodeJS.ProcessEnv }).env.WAYLAND_DISPLAY).toBe(`wayland-${SESSION}`);
     expect((opts as { env: NodeJS.ProcessEnv }).env.DISPLAY).toBe(":3");
     expect(sessionApps.groups(SESSION)).toEqual([4242]);
+  });
+
+  it("tells the next tab that an app was stopped for memory while no tab was there", async () => {
+    const happened = jest.spyOn(OomKills.prototype, "happened").mockReturnValue(true);
+    const child = Object.assign(new EventEmitter(), { pid: 4242, unref: () => undefined, exitCode: null });
+    mockSpawn.mockReturnValue(child as unknown as ChildProcess);
+    const launched = apps.launch("firefox", SESSION);
+    await new Promise((resolve) => setImmediate(resolve));
+    while (child.listenerCount("spawn") === 0) await new Promise((resolve) => setImmediate(resolve));
+    child.emit("spawn");
+    await launched;
+    kept.held(SESSION);
+    child.emit("exit", null, "SIGKILL");
+    happened.mockRestore();
+    tabOpen = true;
+    kept.fromTab(SESSION, { type: "notifications_ready" });
+    expect(toTab).toHaveLength(1);
+    expect(toTab[0].items).toEqual([
+      expect.objectContaining({ type: "app_stopped", app: "Firefox", reason: "memory" }),
+    ]);
   });
 
   it("gives one start the desktop's id for it, and the next start none", async () => {
@@ -647,6 +678,7 @@ describe("Start entries in the browser's languages", () => {
         x11Display: () => null,
       } as unknown as WaylandGateway,
       new SessionApps(),
+      {} as SessionBusService,
     );
     apps.paths = m.paths;
   });

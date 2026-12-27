@@ -1,4 +1,6 @@
-import { Module } from "@nestjs/common";
+import { Module, OnModuleInit } from "@nestjs/common";
+import { DesktopSessionsModule } from "../desktop-sessions/desktop-sessions.module";
+import { DesktopSessions } from "../desktop-sessions/desktop-sessions.service";
 import { FilesModule } from "../files/files.module";
 import { PrefsModule } from "../prefs/prefs.module";
 import { WaylandModule } from "../wayland/wayland.module";
@@ -13,9 +15,18 @@ import { SessionBusService } from "./session-bus.service";
  * changes come only from one.
  */
 @Module({
-  imports: [WaylandModule, PrefsModule, FilesModule],
+  imports: [WaylandModule, DesktopSessionsModule, PrefsModule, FilesModule],
   controllers: [LinuxAppsController],
   providers: [LinuxAppsService, LinuxAppUpdatesService, SessionBusService],
   exports: [LinuxAppsService],
 })
-export class LinuxAppsModule {}
+export class LinuxAppsModule implements OnModuleInit {
+  constructor(
+    private readonly desktops: DesktopSessions,
+    private readonly bus: SessionBusService,
+  ) {}
+
+  onModuleInit(): void {
+    this.bus.kept.follow(this.desktops);
+  }
+}

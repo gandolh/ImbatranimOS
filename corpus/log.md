@@ -8587,7 +8587,7 @@ code before it became a brief. Nothing was built.
   session bus is counted from the moment it starts, so its session's end stops it.
 - [Brief 320](briefs/todo/320-the-linux-apps-pages-say-what-is-true.md), The pages about Linux apps say what is true
   today: the linux apps pages catch up with x11 copy and paste, cursors, notifications and icons.
-- [Brief 321](briefs/todo/321-notifications-wait-for-the-next-tab.md), A notification sent while no tab shows the
+- [Brief 321](briefs/done/321-notifications-wait-for-the-next-tab.md), A notification sent while no tab shows the
   desktop is in the next tab's bell: notifications of a left desktop are kept, the last 50, and the next tab finds
   them unread in its bell.
 - [Brief 322](briefs/todo/322-the-folder-comes-back-with-the-window.md), Image Viewer, Media Player and Notepad have
@@ -8636,3 +8636,9 @@ apps, so it is closed without a build, and the points of [the Wayland walk](todo
 about them need nothing more. Firefox stays the browser and Code Editor the editor. Two todos have no open point left and
 are closed: [the icons of Linux apps](todos/what-linux-apps-icons-left-open.md) and
 [the unused exports and git briefs](todos/what-the-unused-exports-and-git-briefs-left.md).
+
+## [2026-12-27] done | A notification sent while no tab is open waits in the bell
+
+A Terminal's job runs on after its tab closed, and the notification it sent at its end was lost. The server keeps the last 50 of a desktop now, in memory,
+until a page says that it has them: also what went into the socket of a laptop that slept. The next tab has them in its bell, unread, at the time they
+were sent, with no toast. See [the outcome](briefs/done/321-notifications-wait-for-the-next-tab.md). Ready for deploy.

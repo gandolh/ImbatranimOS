@@ -7,6 +7,7 @@ import { readWindowPlace } from "../../shared/store/windowPlaces";
 import { topVisibleWindowId, useWindowStore, type WorkspaceId } from "../../shared/store/windowStore";
 import { dropLaunch, forgetLaunches, LAUNCH_WAIT_MS, startLaunch } from "./launches";
 import { streamStats, useStreamStatsSwitch } from "./streamStats";
+import { useNotificationStore } from "../../shared/store/notificationStore";
 
 class FakeSocket {
   static all: FakeSocket[] = [];
@@ -171,6 +172,38 @@ describe("a tab's hold on its desktop", WITH_WAITS, () => {
     expect(connected()).toBe(true);
     ws.onclose?.({ code: 4503 });
     expect(connected()).toBe(false);
+  });
+});
+
+describe("the notifications of a desktop", WITH_WAITS, () => {
+  const bell = () => useNotificationStore.getState().notifications.map((n) => n.title);
+  const note = (number: number, summary: string) => ({
+    ...{ type: "notification", id: number, app: "sh", summary, body: "", hasDefault: false, number },
+  });
+  const taken = (socket: FakeSocket) => socket.sent.filter((m) => m.type.startsWith("notifications_"));
+
+  it("are asked for on every socket once it has the desktop, and are in the bell once", async () => {
+    useNotificationStore.setState({ notifications: [], toasts: [] });
+    connection.start();
+    await vi.waitFor(() => expect(FakeSocket.all).toHaveLength(1), SOON);
+    const first = FakeSocket.all[0];
+    first.onopen?.();
+    expect(taken(first)).toEqual([]);
+    first.say({ type: "session", resumed: true });
+    expect(taken(first)).toEqual([{ type: "notifications_ready" }]);
+    first.say({ type: "kept_notifications", items: [{ ...note(7, "while away"), age: 4_000 }] });
+    first.say(note(8, "live"));
+    expect(bell()).toEqual(["sh: live", "sh: while away"]);
+    expect(useNotificationStore.getState().toasts).toHaveLength(1);
+
+    first.onclose?.({ code: 1006 });
+    await vi.waitFor(() => expect(FakeSocket.all).toHaveLength(2), SOON);
+    const second = FakeSocket.all[1];
+    second.onopen?.();
+    second.say({ type: "session", resumed: false });
+    second.say({ type: "kept_notifications", items: [{ ...note(8, "live"), age: 9_000 }] });
+    expect(bell()).toEqual(["sh: live", "sh: while away"]);
+    expect(taken(second)).toEqual([{ type: "notifications_ready" }, { type: "notifications_taken", numbers: [8] }]);
   });
 });
 

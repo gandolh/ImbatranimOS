@@ -93,3 +93,32 @@ All settled. None is open.
 - The existing tests of `apps/core/src/modules/linux-windows/linuxNotifications.test.ts` and
   `apps/backend/src/modules/linux-apps/dbus/bus.integration.spec.ts` pass unchanged.
 - `npm run check` exits 0.
+
+## Outcome (2026-12-27)
+
+Built as decided. Ready for deploy (`server`).
+
+`KeptNotifications` (`apps/backend/src/modules/linux-apps/kept-notifications.ts`) has a list for each desktop and is told of
+its tabs and of its end by `DesktopSessions`. Every notification goes through it, "was stopped" too. After the `session`
+message a page sends `notifications_ready` and gets `kept_notifications`, each item with its `number` and its `age`. It
+answers with `notifications_taken` and the numbers, for those and for each one that comes later.
+
+- **The numbers start at a random place.** A page keeps the number with the item in the bell, so that a reload shows no
+  doubles. From 1 at each start of the server, a new notification could have the number of an old one and be skipped.
+- **A new bus takes the ids off the older items.** They stay in the list with their text, and a click on one does nothing,
+  because their app can't be reached any more.
+- **The 24 hours end the list with a clock of its own.** `DesktopSessions` tells its listeners of a log off, of a desktop
+  that made room and of a password change. It tells nobody when the time runs out, so the list counts from the moment the
+  tab goes, with the same `keepMs`.
+- **`LinuxAppsModule` connects the two,** since `bus.integration.spec.ts` builds the service by hand and had to pass
+  unchanged. Three specs that build `LinuxAppsService` give it one argument more.
+- **Not covered:** when an app closes a notification while the page's connection is dead, and the page had it already, it
+  stays in the bell. That is as before.
+
+| Acceptance | Evidence |
+|---|---|
+| The Terminal's job, a closed tab, the next tab's bell | [The log](../../log.md), the walk of 2026-12-27 |
+| The same with the network cut | The same walk; `kept-notifications.spec.ts` for what a dead socket took |
+| With a tab open a toast at once, and once after a reload | The same walk; `linuxNotifications.test.ts` |
+| The existing tests pass unchanged | `bus.integration.spec.ts` untouched; `linuxNotifications.test.ts` has tests added and none changed |
+| `npm run check` exits 0 | Once for the whole batch, after brief 325 |

@@ -33,7 +33,7 @@ At rest for 18 hours the container held 50 MiB (47.7 MiB of it anonymous) and us
 
 | Idea | Verdict | Where |
 |---|---|---|
-| A private address beside the public one | Adapt: the OS learns a second address, nothing is installed | [220](../briefs/todo/220-the-desktop-has-a-second-address.md) |
+| A private address beside the public one | Adapt: the OS learns a second address, nothing is installed | [220](../briefs/done/220-the-desktop-has-a-second-address.md) |
 | The tab acks frames, not the backend | Adopt, after a measurement | [221](../briefs/todo/221-the-tab-says-when-it-is-ready-for-the-next-frame.md) |
 | Letters shown before the server answers (Mosh, VS Code) | Adapt: only at the shell's prompt | [222](../briefs/todo/222-typed-letters-show-at-once-on-a-slow-link.md) |
 | 60 frames a second for the window in front | Adopt, last, if it stays cheap | [223](../briefs/todo/223-the-window-in-front-may-draw-60-times-a-second.md) |

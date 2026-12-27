@@ -58,8 +58,12 @@ as anonymous memory like the three numbers.
 
 ## Served as today, with room for a second address
 _2026-12-23_. A Docker container, its ports on the machine itself, and a proxy or tunnel in front of it. Nothing
-changes there for now. The OS learns to answer at a second address, so that a private network such as Tailscale can be
-added without touching the first ([brief 220](../briefs/todo/220-the-desktop-has-a-second-address.md)).
+changes there for now. The OS answers at a second address when `EXTRA_ADDRESSES` names one, so that a private network
+such as Tailscale can be added without touching the first (built 2026-12-27,
+[brief 220](../briefs/done/220-the-desktop-has-a-second-address.md); `infrastructure/README.md` says how to set it up).
+It is a list and not a wildcard: a proxied page must never share an origin with a desktop, and only a list of names
+can be checked for that. The host a request asks for picks the address, and a host nobody listed gets the main one's
+answers. Tailscale's headers that say who is asking are ignored, since anything in between could send them.
 Rejected for now: moving to Tailscale, or putting it in the image.
 **Why**: a tunnel costs 30 ms or more for each round trip even beside the machine, but it is what works from anywhere
 with nothing installed.

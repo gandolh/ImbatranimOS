@@ -268,8 +268,9 @@ Unset, nothing changes.
   to it, and `relay` or `peer-relay` beside one whose traffic takes a detour. A relayed connection can be as slow as
   the tunnel.
 
-Tailscale Serve itself is untested, and so is whether live connections (the Terminal, Linux apps, the Browser app)
-pass through it.
+Tested with two names behind Caddy on 2026-12-27: the sign-in, the Terminal, a Linux app and the Browser app work at
+both. Tailscale Serve itself is untested, and so is whether live connections (the Terminal, Linux apps, the Browser
+app) pass through it.
 
 ## Linux apps and Nix
 

@@ -29,7 +29,8 @@ path is still open:
 |---|---|---|
 | `Installs.today-clone.cfg` | Two checks of one app wait for an answer. The first is installed, and the second is accepted when its row is written. The clean-up of the first removes the clone of the second | `CloneStays` |
 
-It has no brief. With it fixed every rule holds (`Installs.fixed.cfg`).
+It is [a todo](../../../corpus/todos/a-second-checks-clone-goes-with-the-first-install.md). With it fixed every rule holds
+(`Installs.fixed.cfg`).
 
 Seven configs each take a rule of the code away. The last five are paths the code had until 2026-12-27:
 
@@ -50,6 +51,8 @@ What it leaves out: two apps at once, which share only the queue. The app's data
 crashes or that nobody needs any more. A check that expires, which counts as cancelled. The steps inside a build: they
 are one step that needs the folder, and one that fails. The model lets any app be installed both from the catalog and
 from a URL, which is more than the code allows, so a new path has to be replayed.
+An older version of the backend is left out too. It can install an app on the same database and leave the kept install of
+that app there. `failCutOffInstalls` drops one that is older than the app's row. In the model that is never so.
 
 ## Run it
 

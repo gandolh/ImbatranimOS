@@ -8426,3 +8426,17 @@ desktops, and one page writes each. A window keeps a place for each size of scre
 restart of the server the windows come back and the programs don't. A new tab asks the server once, and with 100 ms added its desktop took a press
 a quarter of a second after it was drawn. In the kit, still 1.11.0, `renewDesktopSessionId` takes an optional id: the desktop the tab goes on with.
 The rules are on [the decisions page](wiki/decisions-sessions-and-weight.md#how-the-next-tab-finds-it). Ready for deploy.
+## [2026-12-27] done | An app being uninstalled takes no install
+
+An uninstall waits up to five seconds for the app's server to end. An install in that time lost its job or its files, or brought the app back
+later, and a window could start a server that outlived the app. An install, one from a URL and a window's request for the server are now told
+that the app is being uninstalled. The path that the model of app installs still finds is
+[a todo](todos/a-second-checks-clone-goes-with-the-first-install.md). Ready for deploy.
+
+## [2026-12-27] done | An install that a restart cut off says so
+
+An accepted install was in memory alone, so a restart in the middle left "Not installed" and no word about it. The database now keeps each
+accepted install until the app is installed or uninstalled (step 21), and after a restart its row in the Marketplace says that it failed and why.
+Nothing starts again by itself: a build that took the server down would do that at every start. The walk left two todos:
+[the row of a failed install](todos/what-the-row-of-a-failed-install-lacks.md) and
+[a damaged record](todos/an-app-from-a-url-with-a-damaged-record-isnt-listed.md). Ready for deploy.

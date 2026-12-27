@@ -351,6 +351,26 @@ describe("the Marketplace, in the orders the model found", () => {
     expect(await listed()).toMatchObject({ installed: { missing: false }, job: CUT_OFF });
   });
 
+  it("an install that was left unended before the app was installed is no failure of that app", async () => {
+    await installed();
+    // A version from before the table installs an app and leaves the kept install where it is.
+    dbs.db.exec("INSERT INTO marketplace_installs (id, accepted_at) SELECT id, installed_at - 1 FROM marketplace_apps");
+    await restart();
+
+    expect(await listed()).toMatchObject({ installed: { missing: false }, job: null });
+    expect(dbs.db.prepare("SELECT id FROM marketplace_installs").all()).toEqual([]);
+  });
+
+  it("an update that a restart cut off says so, also when the clock went back since the app was installed", async () => {
+    await installed();
+    dbs.db.prepare("UPDATE marketplace_apps SET installed_at = ?").run(Date.now() + 3_600_000);
+    stops = [];
+    install();
+    await waiting(1);
+    await restart();
+    expect((await listed()).job).toEqual(CUT_OFF);
+  });
+
   it("a failure that was cleared does not come back with the next restart", async () => {
     stops = [];
     install();

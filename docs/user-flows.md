@@ -174,10 +174,11 @@ stateDiagram-v2
   class s8 orange
 ```
 
-An update that fails leaves the version that was there. `Clear` is on the row of an app that was never installed.
+An update that fails leaves the version that was there. `Clear` is on the row of an app that was never installed. A server
+that restarts during an install ends it, and the row says so: "Install failed: The server restarted before this was
+installed. Install it again."
 
-Left out: an app from a URL (its check, and the question whether you trust it), an app that is no longer in the catalog,
-and a server that restarts during an install.
+Left out: an app from a URL (its check, and the question whether you trust it), and an app that is no longer in the catalog.
 
 What an install and an uninstall at the same moment do is checked by
 [verify-app-installs](../.claude/skills/verify-app-installs/SKILL.md), which also lists what still goes wrong there.

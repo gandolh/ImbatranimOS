@@ -52,6 +52,13 @@ async function until(done: () => boolean): Promise<void> {
   while (!done()) await new Promise((resolve) => setImmediate(resolve));
 }
 
+/** The 10 seconds a process may take pass only when a test says so. */
+function stopTheTimers(): void {
+  jest.useFakeTimers({
+    doNotFake: ["Date", "hrtime", "nextTick", "performance", "queueMicrotask", "setImmediate", "clearImmediate"],
+  });
+}
+
 describe("ThumbnailsService", () => {
   const before = { root: process.env.FILES_ROOT, path: process.env.PATH };
   let work: string;
@@ -145,25 +152,37 @@ describe("ThumbnailsService", () => {
   });
 
   it("runs two at a time, and the others after them", async () => {
-    // Each notes how many are at work, and waits for the word to end.
+    stopTheTimers();
+    // Each marks itself as at work, notes that, and ends when the test names it. "other" is a picture beside these.
     await standIn(`
-      mkdir ${work}/at-work.$$; ls -d ${work}/at-work.* | wc -l >> ${work}/together
-      while [ ! -e ${work}/go ]; do sleep 0.01; done
-      rmdir ${work}/at-work.$$; cat`);
-    const names = ["1.png", "2.png", "3.png", "4.png", "5.png"];
-    for (const name of names) await fs.writeFile(join(home, name), name);
+      read -r name; [ "$name" = other ] && exec echo other
+      touch ${work}/at-work.$name; echo "$name" >> ${work}/begun
+      while [ -d ${work} ] && [ ! -e ${work}/end.$name ]; do sleep 0.01; done
+      rm -f ${work}/at-work.$name; echo "small $name"`);
+    const begun = () =>
+      existsSync(join(work, "begun")) ? readFileSync(join(work, "begun"), "utf8").trim().split("\n") : [];
+    const atWork = () => begun().filter((name) => existsSync(join(work, `at-work.${name}`)));
+    const end = (name: string) => writeFileSync(join(work, `end.${name}`), "");
+    const beside = new ThumbnailsService(new FilesService());
+    const names = ["1", "2", "3", "4", "5"];
+    for (const name of names) {
+      await fs.writeFile(join(home, name), `${name}\n`);
+      await fs.writeFile(join(home, `beside-${name}`), "other\n");
+    }
     const all = Promise.all(names.map(of));
-    await until(() => started().length >= 2);
-    writeFileSync(join(work, "go"), "");
-    expect((await all).map(String)).toEqual(names);
-    const together = readFileSync(join(work, "together"), "utf8").trim().split("\n").map(Number);
-    expect(Math.max(...together)).toBe(2);
-  });
+    for (let count = 2; count <= names.length; count++) {
+      await until(() => !existsSync(work) || begun().length >= count);
+      // Nothing says that no third one comes. A whole picture asked for after these gives it the time to, on any machine.
+      expect(String(await beside.of(null, "home", `beside-${count}`))).toBe("other\n");
+      expect(atWork()).toHaveLength(2);
+      end(atWork()[0]);
+    }
+    names.forEach(end);
+    expect((await all).map(String)).toEqual(names.map((name) => `small ${name}\n`));
+  }, 30_000);
 
   it("ends a process that takes 10 seconds, and serves the next one", async () => {
-    jest.useFakeTimers({
-      doNotFake: ["Date", "hrtime", "nextTick", "performance", "queueMicrotask", "setImmediate", "clearImmediate"],
-    });
+    stopTheTimers();
     await standIn("exec sleep 1000");
     const hung = of("a.png");
     await until(() => started().length === 1);

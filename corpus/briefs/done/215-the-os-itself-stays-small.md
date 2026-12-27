@@ -75,3 +75,36 @@ All settled. None is open.
   number.
 - The README names no machine, owner or address.
 - `npm run check` exits 0. Deploy step: `server`, the owner's.
+
+## Outcome (2026-12-27)
+
+Built. `scripts/bench/memory.mjs` reads the OS's own memory in three states of the production image and fails over a limit. The one large thing the
+backend kept, the Linux package list, now leaves memory. Ready for deploy (`server`).
+
+| State | Before, two runs | After | Limit |
+|---|---:|---:|---:|
+| At rest, nobody signed in | 39.9 and 39.9 MiB | 40.7 | 50 |
+| One desktop, all 17 built-in apps open | 46.2 and 46.6 | 47.4 | 58 |
+| 10 minutes after the heavy hour | 77.2 and 76.6 | 62.2 | 78 |
+
+- **The limits are lower than the brief's** 96, 160 and 256, by its own rule: the reading plus a quarter.
+- **The cut:** the list goes 5 minutes after the last search, where it was 15, and the backend asks V8 for one major collection then. Dropping it alone
+  gave nothing back. The collection held the event loop for 9 to 54 ms, where 100 was the most allowed. The next search reads the list again
+  in under 0.2 s in a running backend.
+- **It gave back 15 MiB in the third state, not the 29 that the list holds.** The first collection leaves about 13 in pages that are only partly empty,
+  and the next drop gives them back: 52.0 after the first one, 40.4 and 40.1 after the next two.
+- **The Linux apps page doesn't read the list back.** A status request used to, and said "building" for a list that was fine. It says "ready" now.
+- **Left, each with its number on [the results page](../../wiki/research-memory-measured.md):** a second collection, one string for each package, a stand-in
+  for libphonenumber-js, and a collection for the second list of an update check, which V8 frees by itself.
+- **The archive garbage is measured, not built:** a collection after the last job gave 1.3 MiB, and the bar was 60.
+- **The README** says how much memory to give the container: 2 GiB with Linux apps, 512 MiB without. The sizes were read under 2 GiB, and 512 wasn't tried.
+
+Acceptance:
+
+- **The script passes on the image built from this commit:** exit 0 on the image of `c65edbfd`, which has the cut but not the two mends after it. It runs
+  once more on the final image of the day.
+- **It fails when a limit is below the reading:** exit 1 with lower limits on the image from before the cut, and the rule is held by `memory.test.mjs`.
+- **The results page** has before and after for every state, the snapshot's list, and each cut kept or left with its number.
+- **The README** names no machine, owner or address in that section.
+- **`npm run check`** hasn't run on the finished brief. Nothing was red in its files when the first commit was merged. After the mends their own specs,
+  eslint, the type check and knip ran, and the full check follows on the merged main.

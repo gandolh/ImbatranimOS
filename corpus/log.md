@@ -7315,7 +7315,7 @@ for a quiet hour.
 From [the weight and reach research](wiki/research-weight-and-reach.md), after the owner's answers, which are in
 [decisions-sessions-and-weight.md](wiki/decisions-sessions-and-weight.md). Nothing is built.
 
-- **Weight.** [215](briefs/todo/215-the-os-itself-stays-small.md): the OS's own memory gets three limits and a script
+- **Weight.** [215](briefs/done/215-the-os-itself-stays-small.md): the OS's own memory gets three limits and a script
   that checks them. The container may have 2 GiB now, for Linux apps, so brief 207's `MemoryMax` follows.
 - **Persistence.** [216](briefs/todo/216-a-desktop-keeps-running-when-its-tab-goes.md): programs outlive the tab for 24
   hours. [217](briefs/done/217-the-next-tab-continues-your-desktop.md): the next tab, on any device, continues the
@@ -8440,3 +8440,10 @@ accepted install until the app is installed or uninstalled (step 21), and after 
 Nothing starts again by itself: a build that took the server down would do that at every start. The walk left two todos:
 [the row of a failed install](todos/what-the-row-of-a-failed-install-lacks.md) and
 [a damaged record](todos/an-app-from-a-url-with-a-damaged-record-isnt-listed.md). Ready for deploy.
+
+## [2026-12-27] done | The OS itself stays small
+
+`scripts/bench/memory.mjs` reads what the OS itself holds in three states of the production image and fails over a limit: 50 MiB at rest, 58 in use and
+78 after heavy work. The Linux package list goes 5 minutes after the last search and is collected, which took the third state from 77 to 62. The Linux
+apps page no longer reads it back to say that it is ready. The readings, and what was left as it is, are on
+[the results page](wiki/research-memory-measured.md). Ready for deploy.

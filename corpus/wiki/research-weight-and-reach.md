@@ -37,7 +37,7 @@ At rest for 18 hours the container held 50 MiB (47.7 MiB of it anonymous) and us
 | The tab acks frames, not the backend | Adopt, after a measurement | [221](../briefs/todo/221-the-tab-says-when-it-is-ready-for-the-next-frame.md) |
 | Letters shown before the server answers (Mosh, VS Code) | Adapt: only at the shell's prompt | [222](../briefs/done/222-typed-letters-show-at-once-on-a-slow-link.md) |
 | 60 frames a second for the window in front | Adopt, last, if it stays cheap | [223](../briefs/todo/223-the-window-in-front-may-draw-60-times-a-second.md) |
-| A memory budget for the OS itself | Adopt | [215](../briefs/todo/215-the-os-itself-stays-small.md) |
+| A memory budget for the OS itself | Adopt | [215](../briefs/done/215-the-os-itself-stays-small.md) |
 | A desktop that outlives its tab (`tmux`) | Adopt | [216](../briefs/todo/216-a-desktop-keeps-running-when-its-tab-goes.md) to [219](../briefs/blocked/219-your-desktop-moves-to-the-device-in-your-hand.md) |
 | MKV and Dolby sound read in the tab (Mediabunny) | Adopt, after a trial | [224](../briefs/todo/224-the-media-player-opens-mkv-films.md) |
 | Thumbnails made on the server | Adapt: a short process, not a library in the backend | [225](../briefs/todo/225-large-photo-folders-open-with-small-pictures.md) |

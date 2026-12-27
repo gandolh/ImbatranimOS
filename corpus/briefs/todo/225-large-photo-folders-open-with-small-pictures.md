@@ -22,7 +22,7 @@ All settled. None is open.
 
 - **Only for pictures without a preview of their own.** The Exif way costs no request and stays first.
 - **Made by `vipsthumbnail`,** from Alpine's `vips-tools`, one short process per picture (planner). The library stays
-  out of the backend, so the OS's own memory doesn't grow ([brief 215](215-the-os-itself-stays-small.md)). At most two
+  out of the backend, so the OS's own memory doesn't grow ([brief 215](../done/215-the-os-itself-stays-small.md)). At most two
   at a time, 10 s and 256 MiB each.
 - **256 px on the long side, WebP, turned upright** (planner).
 - **Kept in `~/.cache/imbatranim/thumbnails/`,** named by a hash of path, size and modified time, at most 200 MiB, the

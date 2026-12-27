@@ -31,7 +31,8 @@ nothing back. The script runs once more on the final image of that day, as a pas
 - **The limits** are the reading plus a quarter: the higher run before the change for the first two, the reading after it for
   the third. The brief started with 96, 160 and 256, and its rule lowers a limit that
   is far above the reading. A limit is never raised without the owner.
-- **By process**, in the third state: the backend 76.4 before and 61.4 after, the Wayland host 0.6 with no Linux app open, the session bus 0.1.
+- **By process**, in the third state: the backend 76.4 before and 61.4 after, the Wayland host 0.6 with no Linux app open,
+  the session bus 0.1.
 - **In between**, the backend starts at 44 and rests from its second minute. It peaks at about 130 during the heavy work,
   in samples 30 seconds apart, and is under 78 half a minute later.
 - Other work ran beside all three runs, with a load from 1 to 24. The readings didn't follow it.
@@ -79,8 +80,8 @@ drop after 5 minutes, a status request and the next search:
 | Another start, with the heavy work first | 73.8 | 55.5 | | | |
 
 **The first drop gives back about 18, and not the whole 30.** The heap in use falls by 30 every time. But the first list was
-built between other things, so 13 of what it leaves stays in pages that are only partly empty. That is why the third state
-reads 62 and not 47. The next drop gives those back too.
+built between other things, so 13 of what it leaves stays in pages that are only partly empty. That is
+most likely why the third state reads 62 and not 47; the image's heap wasn't looked into. The next drop gives those back too.
 
 The pause, on the built backend's modules without the server running:
 

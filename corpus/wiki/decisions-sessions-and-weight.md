@@ -1,5 +1,5 @@
 ---
-summary: The owner's calls of 2026-12-23 on persistence, memory, addresses and games - a desktop outlives its tab and the next tab continues it (revising 2026-08-06 and 2026-10-23), 2 GiB is for Linux apps while the OS itself stays under 256 MiB, serving stays one container behind a proxy with a second address such as Tailscale's kept possible, and no emulator yet but light games must stay possible.
+summary: The owner's calls of 2026-12-23 on persistence, memory, addresses and games - a desktop outlives its tab and the next tab continues it (revising 2026-08-06 and 2026-10-23), 2 GiB is for Linux apps while the OS itself stays under 78 MiB, serving stays one container behind a proxy with a second address such as Tailscale's kept possible, and no emulator yet but light games must stay possible.
 updated: 2026-12-27
 ---
 
@@ -68,9 +68,10 @@ workspace on screen, the page that may write it and when it was left.
 
 ## Two GiB are for the apps, not for the OS
 _2026-12-23_. The container may have 2 GiB so that Linux apps fit. The OS itself, meaning the backend, the Wayland
-host, the session buses and the sound server, stays under 96 MiB at rest, 160 MiB in use and 256 MiB after heavy work.
-The owner: "the core of the OS should try to avoid using 2gb of ram". The three numbers are the planner's, held by
-[brief 215](../briefs/todo/215-the-os-itself-stays-small.md).
+host, the session buses and the sound server, stays under 50 MiB at rest, 58 MiB in use and 78 MiB after heavy work.
+The owner: "the core of the OS should try to avoid using 2gb of ram". The three numbers are a quarter over what
+[brief 215](../briefs/done/215-the-os-itself-stays-small.md) measured on 2026-12-27. They were 96, 160 and 256 before it.
+`scripts/bench/memory.mjs` checks them ([the readings](research-memory-measured.md)).
 Rejected: a lower cap that keeps the OS honest by itself, because the kernel then ends the user's apps and not the OS.
 **Why**: a cap says what may be used and a budget says who may use it. It rested at about 48 MiB on that day, counted
 as anonymous memory like the three numbers.

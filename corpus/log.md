@@ -7315,7 +7315,7 @@ for a quiet hour.
 From [the weight and reach research](wiki/research-weight-and-reach.md), after the owner's answers, which are in
 [decisions-sessions-and-weight.md](wiki/decisions-sessions-and-weight.md). Nothing is built.
 
-- **Weight.** [215](briefs/todo/215-the-os-itself-stays-small.md): the OS's own memory gets three limits and a script
+- **Weight.** [215](briefs/done/215-the-os-itself-stays-small.md): the OS's own memory gets three limits and a script
   that checks them. The container may have 2 GiB now, for Linux apps, so brief 207's `MemoryMax` follows.
 - **Persistence.** [216](briefs/todo/216-a-desktop-keeps-running-when-its-tab-goes.md): programs outlive the tab for 24
   hours. [217](briefs/todo/217-the-next-tab-continues-your-desktop.md): the next tab, on any device, continues the
@@ -8419,3 +8419,10 @@ in a Linux app, which is mended. The rules are on
 Dragging the edge between two snapped windows moves both, with no gap at any width, and each workspace keeps where its lines are through a reload.
 Beside a Linux app the picture has its new width 118 ms after the pointer stops (median of 15), over the tenth of a second the brief asked for: the
 host's 33 ms steps are part of it. [Brief 214](briefs/done/214-snapped-windows-share-their-edge.md) has the numbers. Ready for deploy.
+
+## [2026-12-27] done | The OS itself stays small
+
+`scripts/bench/memory.mjs` reads what the OS itself holds in three states of the production image and fails over a limit: 50 MiB at rest, 58 in use and
+78 after heavy work. The Linux package list goes 5 minutes after the last search and is collected, which took the third state from 77 to 62. The Linux
+apps page no longer reads it back to say that it is ready. The readings, and what was left as it is, are on
+[the results page](wiki/research-memory-measured.md). Ready for deploy.

@@ -8527,7 +8527,7 @@ code before it became a brief. Nothing was built.
 - [Brief 294](briefs/todo/294-the-later-of-two-zip-entries-with-one-name-wins.md), Of two zip entries with one name,
   the later one is what lands on the disk: a zip that writes one path twice always leaves the later one, as `unzip -o`
   does.
-- [Brief 295](briefs/todo/295-files-previews-the-text-of-a-subtitle-file.md), Files previews the text of a subtitle
+- [Brief 295](briefs/done/295-files-previews-the-text-of-a-subtitle-file.md), Files previews the text of a subtitle
   file: the preview pane shows the text of an .srt or .vtt file.
 - [Brief 296](briefs/todo/296-a-restore-says-that-the-disk-is-full-for-the-database-too.md), A restore says that the
   disk is full when the database runs out of room too: a restore whose database fills the disk answers with the
@@ -8648,3 +8648,8 @@ on, and BT.601 at every size for VP9 and AV1. A film that names any of the three
 A film whose main sound is DTS or TrueHD plays its next sound track in the same language when the browser can play that one. A commentary, a track
 for people who can't hear or see well, and a track in another language aren't taken, so such a film stays silent. The main track is still the first
 choice. The tones that were measured are in [the outcome](briefs/done/331-a-film-plays-the-sound-track-the-browser-can.md). Ready for deploy.
+
+## [2026-12-27] done | Files previews the text of a subtitle file
+
+The preview pane in Files shows the text of an `.srt` and a `.vtt` file, where it showed a card with the name. Nothing else about them changes: not
+their icon, and not what opens them. [Brief 295](briefs/done/295-files-previews-the-text-of-a-subtitle-file.md). Ready for deploy.

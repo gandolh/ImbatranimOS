@@ -1,6 +1,21 @@
 export type PreviewKind = "text" | "image" | "audio" | "video" | "other";
 
-const TEXT_EXTENSIONS = new Set(["md", "txt", "log", "json", "ts", "tsx", "js", "jsx", "css", "html", "sh", "py"]);
+const TEXT_EXTENSIONS = new Set([
+  "md",
+  "txt",
+  "log",
+  "json",
+  "ts",
+  "tsx",
+  "js",
+  "jsx",
+  "css",
+  "html",
+  "sh",
+  "py",
+  "srt",
+  "vtt",
+]);
 
 const IMAGE_EXTENSIONS = new Set(["png", "jpg", "jpeg", "gif", "svg", "webp"]);
 

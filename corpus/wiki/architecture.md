@@ -33,6 +33,10 @@ display.
   closes without the window's `close` frame for 30 s, and the window
   comes back to it with the token it keeps across a reload
   (`system.window.saveState`; [decisions-terminal.md](decisions-terminal.md)).
+- **What a window had open** — Notepad, Code Editor, Files, Image Viewer, Media
+  Player and Calendar keep their file and place in the same state
+  (`keepWindowState` in the kit, 512 characters). Unsaved text is a draft on
+  the server (`drafts` module, `useDraftKeeper`).
 - **Files** — explorer over the real home dir (`files` module, `home`
   root via FILES_ROOT; traversal/symlink jail with tests; upload capped
   via FILES_MAX_UPLOAD_BYTES, over-cap → 413).

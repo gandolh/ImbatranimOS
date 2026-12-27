@@ -16,7 +16,7 @@ unsaved text as a draft. Two tabs open together stay two desktops.
 
 It comes in four steps: [216](../briefs/todo/216-a-desktop-keeps-running-when-its-tab-goes.md) the processes,
 [217](../briefs/todo/217-the-next-tab-continues-your-desktop.md) the windows,
-[218](../briefs/todo/218-windows-come-back-with-what-was-open.md) their contents and
+[218](../briefs/done/218-windows-come-back-with-what-was-open.md) their contents and
 [219](../briefs/blocked/219-your-desktop-moves-to-the-device-in-your-hand.md) the hand-over between two open devices,
 which waits for its drawing.
 
@@ -28,6 +28,9 @@ survive a restart of the server, which would need their memory written to disk; 
 protected a small server's memory. A frozen app costs only memory, and 24 hours bounds that.
 - *Consequence*: closing the tab no longer cleans up. Log off is now the way to end everything.
 - *Consequence*: the server holds a layout for each desktop, which the backup leaves out.
+- *Consequence*: unsaved text of Notepad and Code Editor is a draft on the server, beside the database, for 30 days. The
+  backup leaves it out too. A new text belongs to the desktop whose window names it, and an empty editor takes it over
+  only when no kept desktop does ([brief 218](../briefs/done/218-windows-come-back-with-what-was-open.md)).
 
 ### How a left desktop is kept
 _2026-12-27_, the processes; the windows are [below](#how-the-next-tab-finds-it). The backend's `desktop-sessions` module

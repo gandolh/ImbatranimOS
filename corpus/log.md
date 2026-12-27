@@ -7319,7 +7319,7 @@ From [the weight and reach research](wiki/research-weight-and-reach.md), after t
   that checks them. The container may have 2 GiB now, for Linux apps, so brief 207's `MemoryMax` follows.
 - **Persistence.** [216](briefs/todo/216-a-desktop-keeps-running-when-its-tab-goes.md): programs outlive the tab for 24
   hours. [217](briefs/todo/217-the-next-tab-continues-your-desktop.md): the next tab, on any device, continues the
-  desktop. [218](briefs/todo/218-windows-come-back-with-what-was-open.md): apps come back with their files and unsaved
+  desktop. [218](briefs/done/218-windows-come-back-with-what-was-open.md): apps come back with their files and unsaved
   text. [219](briefs/blocked/219-your-desktop-moves-to-the-device-in-your-hand.md): a desktop that is open elsewhere
   moves over. It waits for the owner's yes to its drawing.
 - **Reach.** [220](briefs/done/220-the-desktop-has-a-second-address.md): a second address, such as Tailscale's, beside
@@ -8406,3 +8406,10 @@ On a link slower than 30 ms the Terminal shows a letter typed at the prompt at o
 added, the p95 from key to letter went from 121 ms or more to under 4. A wrong guess leaves nothing behind, and a password question never shows
 one. The rules are on
 [the Terminal's decisions page](wiki/decisions-terminal.md#letters-typed-at-the-prompt-show-before-the-shell-answers). Ready for deploy.
+
+## [2026-12-27] done | Windows come back with what was open
+
+Notepad, Code Editor, Files, Image Viewer, Media Player and Calendar come back where they were, after a reload and in the next tab. Text that was
+never saved is a draft on the server that comes back with its window, or in the next empty editor once no kept desktop has it. No backup holds
+drafts, and they go after 30 days. An app gets its file again but not the folder around it, which is a question for the owner. The rules are in
+[the outcome](briefs/done/218-windows-come-back-with-what-was-open.md). Ready for deploy.

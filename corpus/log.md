@@ -8607,7 +8607,7 @@ code before it became a brief. Nothing was built.
 - [Brief 327](briefs/blocked/327-a-failed-install-with-a-damaged-record-can-be-cleared.md), waits for its drawing, A
   failed install whose record is damaged is named and can be cleared: a failed install from a URL whose stored record
   no longer reads has a line in the Marketplace and a way to clear it.
-- [Brief 328](briefs/todo/328-a-terminal-closed-while-offline-ends-its-shell.md), A Terminal that is closed while
+- [Brief 328](briefs/done/328-a-terminal-closed-while-offline-ends-its-shell.md), A Terminal that is closed while
   offline ends its shell at the next connection: a Terminal window that is closed without a connection ends its shell
   once the connection is back.
 - [Brief 329](briefs/blocked/329-a-terminal-reconnects-after-an-ended-sign-in.md), waits for its drawing, A Terminal
@@ -8654,3 +8654,9 @@ started, so the session was over when its bus was written down. It is written do
 Copy and paste with X11 apps, their cursors and a click on a notification have worked for weeks, and the page about the architecture said that they don't.
 It is corrected, with six lines of the wiki, the rules and a comment that were out of date in the same way. See
 [the outcome](briefs/done/320-the-linux-apps-pages-say-what-is-true.md). Ready for deploy.
+
+## [2026-12-27] done | A Terminal closed while offline ends its shell
+
+A Terminal window that was closed without a connection left its shell running for a day, in one of the 12 places. The tab writes the shell down now and
+asks for its end when it has a connection again, also after a reload. The server ends it unless a tab that answers shows it. See
+[the outcome](briefs/done/328-a-terminal-closed-while-offline-ends-its-shell.md). Ready for deploy.

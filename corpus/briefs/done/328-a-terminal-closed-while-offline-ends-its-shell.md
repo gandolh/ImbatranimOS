@@ -87,3 +87,30 @@ All settled. None is open.
 - `node vendor/house-style/bin/check-models.mjs run verify-terminal-sessions` gives each config its recorded result.
 - The existing tests of `apps/backend/src/modules/pty/pty.gateway.spec.ts` pass unchanged.
 - `npm run check` exits 0.
+
+## Outcome (2026-12-27)
+
+Built as decided. Ready for deploy (`server`).
+
+- **The tab** writes the shell into `sessionStorage` before it says `close` (`hooks/closedShells.ts`), and takes it out when
+  the socket closed cleanly. What is left is asked for by `hooks/endClosedShells.ts`, a chunk of its own: at once, and again
+  after 1, 2, 4, 8 and 8 seconds.
+- **The server** has `DELETE /api/pty/shells/:desktop/:token` (`closed-shells.controller.ts`, `PtyGateway.endClosed`). It
+  pings a socket that shows the shell, looks at the sign-in again, and ends the shell when no tab has it. 204 each time, and
+  401 when the page's sign-in ended during the ping, so the page keeps its entry.
+- **More moments than the brief names.** The list is also asked for right after a window that was closed without being
+  heard, and when any Terminal gets its connection back. A phone that changed networks hears "online" before its window is
+  closed, and a server behind a tunnel can be away while the browser is online. Neither would ask before the next reload.
+- **A tab that waits for the shell already gets it** when it asked before the page did.
+- **The model:** `EndsLate` and `AsksLate` are rules of the code, both `TRUE` in every config of today's code.
+  `Shells.closed-offline.cfg` is the path until now, and `Shells.no-ping-before-late-end.cfg` takes the ping away. Every
+  rule holds in `Shells.today.cfg`.
+
+| Acceptance | Evidence |
+|---|---|
+| Four Terminals, the network cut, three closed: one shell within 10 seconds | [The log](../../log.md), the walk of 2026-12-27 |
+| The same with a reload | The same walk |
+| A Terminal closed with a connection ends its shell at once | The same walk, and `pty.gateway.spec.ts` |
+| `check-models.mjs run verify-terminal-sessions` | Thirteen configs, each with its recorded result |
+| `pty.gateway.spec.ts` passes unchanged | Untouched, and passes |
+| `npm run check` exits 0 | Once for the whole batch, after brief 325 |

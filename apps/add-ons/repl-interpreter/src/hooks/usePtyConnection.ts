@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Terminal as XTerm } from "@xterm/xterm";
+import { desktopSessionId } from "@imbatranim/ui";
 import { buildPtyUrl, type StartFolder } from "../ptyUrl";
 import { classifyClose, MAX_RETRIES, retryDelay } from "../lib/closeReason";
+import { closedShells, forgetClosedShell, noteClosedShell, type ClosedShell } from "./closedShells";
+import { endClosedShells } from "./endClosedShells";
 
 export type PtyStatus =
   | { kind: "connecting" }
@@ -54,6 +57,8 @@ export function usePtyConnection({ getTerm, generation, keep, start, onOutput }:
     let resume = kept !== null;
     if (kept === null) keep?.save(token);
     let replaying = false;
+    /** The shell of a window that the person closed: written down until its socket has closed cleanly. */
+    let closed: ClosedShell | null = null;
 
     const writeStatus = (text: string) => getTerm()?.write(`\r\n\x1b[2m${text}\x1b[0m\r\n`);
 
@@ -102,6 +107,7 @@ export function usePtyConnection({ getTerm, generation, keep, start, onOutput }:
         pending = [];
         const live = getTerm();
         if (live) sendResize(live.cols, live.rows);
+        if (closedShells().length > 0) endClosedShells();
       };
 
       let first = true;
@@ -123,6 +129,8 @@ export function usePtyConnection({ getTerm, generation, keep, start, onOutput }:
       };
 
       ws.onclose = (ev) => {
+        if (closed && ev.wasClean) forgetClosedShell(closed);
+        else if (closed) endClosedShells();
         if (disposed) return;
         socket = null;
         const verdict = classifyClose(ev.code, ev.reason ?? "", everOpened);
@@ -192,7 +200,10 @@ export function usePtyConnection({ getTerm, generation, keep, start, onOutput }:
     };
 
     const sendClose = () => {
+      closed = { desktop: desktopSessionId(), token };
+      noteClosedShell(closed);
       if (socket && socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ type: "close" }));
+      else endClosedShells();
     };
 
     apiRef.current = {

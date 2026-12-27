@@ -3,8 +3,10 @@ import { act, useCallback, useEffect } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Terminal as XTerm } from "@xterm/xterm";
+import { desktopSessionId } from "@imbatranim/ui";
 import { usePtyConnection, type ShellTokenKeep } from "./usePtyConnection";
 import { startFolderFrom, type StartFolder } from "../ptyUrl";
+import { closedShells, noteClosedShell } from "./closedShells";
 
 class FakeSocket {
   static readonly OPEN = 1;
@@ -13,7 +15,7 @@ class FakeSocket {
   sent: string[] = [];
   onopen: (() => void) | null = null;
   onmessage: ((ev: { data: string }) => void) | null = null;
-  onclose: ((ev: { code: number; reason: string }) => void) | null = null;
+  onclose: ((ev: { code: number; reason: string; wasClean: boolean }) => void) | null = null;
   onerror: (() => void) | null = null;
   readonly url: string;
   constructor(url: string) {
@@ -32,7 +34,7 @@ class FakeSocket {
   }
   end(code: number, reason = "") {
     this.readyState = 3;
-    this.onclose?.({ code, reason });
+    this.onclose?.({ code, reason, wasClean: code !== 1006 });
   }
   param(name: string) {
     return new URL(this.url).searchParams.get(name);
@@ -82,6 +84,10 @@ function windowState(initial: string | null = null) {
   };
 }
 
+/** The requests of the page; none is answered. */
+let request: ReturnType<typeof vi.fn<(url: string, init?: RequestInit) => Promise<Response>>>;
+const asked = () => request.mock.calls.map(([url, init]) => `${init?.method} ${url}`);
+
 let container: HTMLDivElement;
 let root: Root;
 const mount = (keep?: ShellTokenKeep, start?: StartFolder | null) => {
@@ -109,6 +115,9 @@ beforeEach(() => {
   written.length = 0;
   heard.length = 0;
   vi.stubGlobal("WebSocket", FakeSocket);
+  sessionStorage.clear();
+  request = vi.fn(() => new Promise<Response>(() => undefined));
+  vi.stubGlobal("fetch", request);
   container = document.createElement("div");
   root = createRoot(container);
 });
@@ -263,5 +272,67 @@ describe("closing the window", () => {
       exposed.api?.sendClose();
     });
     expect(last().sent).toContain(JSON.stringify({ type: "close" }));
+  });
+
+  /** The person closes the window: the guard says it, then the window goes. */
+  const closeWindow = () => {
+    act(() => exposed.api?.sendClose());
+    const socket = last();
+    act(() => root.unmount());
+    root = createRoot(container);
+    return socket;
+  };
+  const list = () => closedShells().map(({ token }) => token);
+
+  it("writes the shell down when no socket is open, and asks for its end", async () => {
+    const keep = windowState();
+    mount(keep);
+    act(() => last().open());
+    act(() => last().end(1006));
+    closeWindow();
+    expect(closedShells()).toEqual([{ desktop: desktopSessionId(), token: keep.value }]);
+    await vi.waitFor(() => expect(asked()).toEqual([`DELETE /api/pty/shells/${desktopSessionId()}/${keep.value}`]));
+  });
+
+  it("leaves the shell written down when the close was not clean, and asks for its end", async () => {
+    const keep = windowState();
+    mount(keep);
+    act(() => last().open());
+    const socket = closeWindow();
+    expect(socket.sent.filter((frame) => frame.includes("close"))).toHaveLength(1);
+    expect(list()).toEqual([keep.value]);
+    expect(asked()).toEqual([]);
+    socket.end(1006);
+    expect(list()).toEqual([keep.value]);
+    await vi.waitFor(() => expect(asked()).toHaveLength(1));
+  });
+
+  it("forgets the shell when the server heard the close", () => {
+    mount(windowState());
+    act(() => last().open());
+    const socket = closeWindow();
+    expect(list()).toHaveLength(1);
+    socket.end(1005);
+    expect(list()).toEqual([]);
+    expect(asked()).toEqual([]);
+  });
+
+  it("writes nothing down for a window that goes without being closed, as in a reload", () => {
+    mount(windowState());
+    act(() => last().open());
+    const socket = last();
+    act(() => root.unmount());
+    root = createRoot(container);
+    socket.end(1006);
+    expect(list()).toEqual([]);
+  });
+
+  it("asks for the shells written down before, once the next Terminal has a connection", async () => {
+    noteClosedShell({ desktop: "desktop-of-one-tab", token: "closed-in-a-tunnel" });
+    mount(windowState());
+    await vi.advanceTimersByTimeAsync(0);
+    expect(asked()).toEqual([]);
+    act(() => last().open());
+    await vi.waitFor(() => expect(asked()).toEqual(["DELETE /api/pty/shells/desktop-of-one-tab/closed-in-a-tunnel"]));
   });
 });

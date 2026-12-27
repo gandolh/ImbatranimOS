@@ -27,6 +27,11 @@ window still ends the shell at once.
   revocation sweep end it like an attached one. The idle cover screen
   doesn't freeze a Terminal: a build keeps running under it.
 - It lives in the backend that already owns the ptys. No new process.
+- *A window closed without a connection* (2026-12-27,
+  [brief 328](../briefs/done/328-a-terminal-closed-while-offline-ends-its-shell.md)): the tab writes the shell down before
+  it says `close`, and asks for its end over a route until the server has answered. Only a window that the person closed
+  does this. The server never guesses it from the windows a desktop has, because a list that is late would end a job that
+  runs. A shell that a tab shows is pinged first, and a tab that answers keeps it.
 - *Revised 2026-12-27*: a shell waits 24 hours for its window, with its jobs, and a sign-in that ends closes its
   socket and leaves it running. A log off ends it ([how a left desktop is kept](decisions-sessions-and-weight.md#how-a-left-desktop-is-kept)).
 - *Added 2026-12-27*: a tab that asks for a shell another socket holds waits up to 2 seconds for that socket to answer.

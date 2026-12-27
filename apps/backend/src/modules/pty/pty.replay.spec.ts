@@ -3,6 +3,7 @@ import type { INestApplication } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import type { AddressInfo, Server } from "net";
 import { WebSocket } from "ws";
+import { ClosedShellsController } from "./closed-shells.controller";
 import { PtyGateway } from "./pty.gateway";
 import { WaylandGateway } from "../wayland/wayland.gateway";
 import { CLOSE_REVOKED, CLOSE_SHELL_ATTACHED, RESUME_PROBE_MS } from "./pty.constants";
@@ -40,6 +41,7 @@ describe("a Terminal's shell, in the orders the model found", () => {
     const settings = { FRONTEND_URL: "http://localhost:5173", DESKTOP_KEEP_HOURS: 24 };
     const caller = { subject: "subject_owner", username: "owner", sid: "sid_a" };
     const moduleRef = await Test.createTestingModule({
+      controllers: [ClosedShellsController],
       providers: [
         PtyGateway,
         UpgradeRoutes,
@@ -247,5 +249,76 @@ describe("a Terminal's shell, in the orders the model found", () => {
     await until(() => next.text.includes("HEARD=42"));
     expect(await pidOf(next)).toBe(pid);
     expect(next.text).not.toContain("WRONG=42");
+  });
+
+  /** A page has a connection again, and says that the window of `token` was closed without one. */
+  const closedOffline = async (cookie = LAPTOP, token = "token-for-window-1") => {
+    const { port } = app.getHttpServer().address() as AddressInfo;
+    const at = `http://127.0.0.1:${port}/pty/shells/desktop-of-one-tab/${token}`;
+    return (await fetch(at, { method: "DELETE", headers: { cookie } })).status;
+  };
+
+  it("a shell that no socket shows ends when its page says later that the window was closed", async () => {
+    const away = await tab();
+    const pid = await pidOf(away);
+    away.ws.close();
+    await until(() => away.code !== null);
+    await pause(50);
+    expect(alive(pid)).toBe(true);
+    expect(await closedOffline()).toBe(204);
+    await until(() => !alive(pid));
+    expect(await closedOffline()).toBe(204);
+    expect(await closedOffline(LAPTOP, "token-nobody-has")).toBe(204);
+  });
+
+  it("a shell whose socket no longer answers ends after the ping, and not before", async () => {
+    const lost = await tab();
+    const pid = await pidOf(lost);
+    holdClocks();
+    const said = closedOffline();
+    await until(() => lost.pings === 1);
+    await pause(50);
+    expect(alive(pid)).toBe(true);
+    jest.advanceTimersByTime(RESUME_PROBE_MS);
+    expect(await said).toBe(204);
+    await until(() => !alive(pid));
+  });
+
+  it("a tab that answers keeps the shell whose window another page has closed", async () => {
+    const holder = await tab();
+    const pid = await pidOf(holder);
+    holdClocks();
+    const said = closedOffline();
+    await until(() => holder.pings === 1);
+    holder.ws.pong();
+    expect(await said).toBe(204);
+    jest.advanceTimersByTime(RESUME_PROBE_MS);
+    type(holder, "echo HEARD=$((40+2))\r");
+    await until(() => holder.text.includes("HEARD=42"));
+    expect([holder.code, alive(pid)]).toEqual([null, true]);
+  });
+
+  it("a tab that waits for the shell already gets it before a page that says its window was closed", async () => {
+    const { back, pid } = await comesBack();
+    const said = closedOffline();
+    await pause(100);
+    jest.advanceTimersByTime(RESUME_PROBE_MS);
+    expect(await said).toBe(204);
+    type(back, "echo HEARD=$((40+2))\r");
+    await until(() => back.text.includes("HEARD=42"));
+    expect([back.code, alive(pid)]).toEqual([null, true]);
+  });
+
+  it("a page whose sign-in ends while the ping is on its way ends nothing, and is told so", async () => {
+    const lost = await tab();
+    const pid = await pidOf(lost);
+    holdClocks();
+    const said = closedOffline(PHONE);
+    await until(() => lost.pings === 1);
+    signedIn.delete(PHONE);
+    jest.advanceTimersByTime(RESUME_PROBE_MS);
+    expect(await said).toBe(401);
+    await pause(100);
+    expect(alive(pid)).toBe(true);
   });
 });

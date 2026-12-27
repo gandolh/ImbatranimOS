@@ -59,3 +59,26 @@ All settled. None is open.
 - At 1280x800 with a mouse the captures are pixel for pixel the same before and after.
 - The existing `NoteEditor.test.tsx` passes without a change to it.
 - `npm run check` exits 0.
+
+## Outcome (2026-12-27)
+
+Built as decided. Ready for deploy (`server`). On a touch-only screen the bar in `NoteEditor.tsx` has no fixed height and wraps. The two classes are
+behind the kit's own condition, so nothing changes with a mouse.
+
+Measured in the built desktop, before and after, in light and dark:
+
+| Screen | Bar before | Buttons cut before | Bar after | Buttons cut after |
+|---|---:|---|---:|---|
+| 390x844, `.md` | 32.5 px | Save, Outline, Sync scrolling | 74 px, two rows | none |
+| 820x1180, `.md` | 32.5 px | Save, Outline, Sync scrolling | 51.5 px, one row | none |
+| both sizes, `.txt` | 32.5 px | Save | 51.5 px, one row | none |
+
+- **A long name** with the split view on gives the same numbers. On the phone the name has a row to itself, 286 px in place of 60 px, and still ends
+  in an ellipsis. "Shopping list.md" ended in one before and is whole now.
+- **At 1280x800 with a mouse** nine of the ten pairs of captures were pixel for pixel the same. The `.txt` in light differed once in 27 pixels at the
+  window's round bottom corners, by a few steps of colour. Taken five more times, over both builds, all five captures were the same.
+- The bar was 32.5 px high in the desktop, not the 40 px the brief gives: `h-10` is 2.5 times the text size, and
+  `index.css` sets that to 13 px.
+- `NoteEditor.test.tsx` passes without a change to it. There is no new test, because the test's page has no layout to measure.
+
+The walk is in [the log](../../log.md), in the entry about the walk of briefs 295 to 333. The full `npm run check` runs once, on the merged main.

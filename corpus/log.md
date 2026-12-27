@@ -8554,7 +8554,7 @@ code before it became a brief. Nothing was built.
   the notice by hand is checked against what is installed.
 - [Brief 304](briefs/done/304-the-command-palette-puts-the-named-app-first.md), The command palette puts the app you
   name first: an app's name typed into the command palette puts that app first, so Enter opens it.
-- [Brief 305](briefs/todo/305-notepads-bar-grows-with-its-buttons-on-a-touch-screen.md), Notepad's bar grows with its
+- [Brief 305](briefs/done/305-notepads-bar-grows-with-its-buttons-on-a-touch-screen.md), Notepad's bar grows with its
   buttons on a touch screen: on a touch screen Notepad's bar is as high as its buttons and wraps when they don't fit.
 - [Brief 306](briefs/todo/306-a-dead-key-makes-its-letter-in-every-linux-app.md), A dead key makes its letter in every
   Linux app: a dead key and a letter give the accented letter in GTK 4 apps too.
@@ -8665,3 +8665,9 @@ result. [Brief 304](briefs/done/304-the-command-palette-puts-the-named-app-first
 Start's search and the command palette leave out a launcher in the Desktop folder that names no app, or one that was removed or is turned off, as the
 desktop does. One rule serves both. The file stays where it is, and Files still shows it.
 [Brief 307](briefs/done/307-search-hides-the-launchers-the-desktop-hides.md). Ready for deploy.
+
+## [2026-12-27] done | Notepad's bar grows with its buttons on a touch screen
+
+On a touch-only screen Notepad's bar is as high as its buttons and wraps when they don't fit beside the name, as brief 142 decided for every bar. Save
+was cut off at the top on a phone and on a tablet. With a mouse nothing changes.
+[Brief 305](briefs/done/305-notepads-bar-grows-with-its-buttons-on-a-touch-screen.md). Ready for deploy.

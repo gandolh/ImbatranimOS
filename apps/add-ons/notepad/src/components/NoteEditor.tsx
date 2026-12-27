@@ -695,7 +695,7 @@ export function NoteEditor({ windowId, doc, onBack }: { windowId: string; doc: O
 
   return (
     <div className="bg-surface-container-lowest flex h-full flex-col overflow-hidden" onKeyDown={handleKeyDown}>
-      <div className="border-outline-variant bg-surface-container-low flex h-10 shrink-0 items-center justify-between border-b px-3 py-1">
+      <div className="border-outline-variant bg-surface-container-low flex h-10 shrink-0 items-center justify-between border-b px-3 py-1 [@media(hover:none)_and_(pointer:coarse)]:h-auto [@media(hover:none)_and_(pointer:coarse)]:flex-wrap">
         <div className="flex min-w-0 items-center gap-2">
           <button
             onClick={leave}

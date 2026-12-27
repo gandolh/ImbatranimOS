@@ -52,6 +52,13 @@ async function until(done: () => boolean): Promise<void> {
   while (!done()) await new Promise((resolve) => setImmediate(resolve));
 }
 
+/** The 10 seconds a process may take pass only when a test says so. */
+function stopTheTimers(): void {
+  jest.useFakeTimers({
+    doNotFake: ["Date", "hrtime", "nextTick", "performance", "queueMicrotask", "setImmediate", "clearImmediate"],
+  });
+}
+
 describe("ThumbnailsService", () => {
   const before = { root: process.env.FILES_ROOT, path: process.env.PATH };
   let work: string;
@@ -69,6 +76,12 @@ describe("ThumbnailsService", () => {
     existsSync(join(work, "started")) ? readFileSync(join(work, "started"), "utf8").trim().split("\n") : [];
   const of = (path: string) => thumbnails.of(null, "home", path);
   const keptNames = async () => (existsSync(cache) ? await fs.readdir(cache) : []);
+  /** A kept file that takes no room on the disk. */
+  const keep = (name: string, mib: number, usedAt: number) => {
+    writeFileSync(join(cache, name), "");
+    truncateSync(join(cache, name), mib * MIB);
+    utimesSync(join(cache, name), usedAt, usedAt);
+  };
 
   beforeEach(async () => {
     work = await fs.mkdtemp(join(tmpdir(), "imb-thumbnails-"));
@@ -139,25 +152,37 @@ describe("ThumbnailsService", () => {
   });
 
   it("runs two at a time, and the others after them", async () => {
-    // Each notes how many are at work, and waits for the word to end.
+    stopTheTimers();
+    // Each marks itself as at work, notes that, and ends when the test names it. "other" is a picture beside these.
     await standIn(`
-      mkdir ${work}/at-work.$$; ls -d ${work}/at-work.* | wc -l >> ${work}/together
-      while [ ! -e ${work}/go ]; do sleep 0.01; done
-      rmdir ${work}/at-work.$$; cat`);
-    const names = ["1.png", "2.png", "3.png", "4.png", "5.png"];
-    for (const name of names) await fs.writeFile(join(home, name), name);
+      read -r name; [ "$name" = other ] && exec echo other
+      touch ${work}/at-work.$name; echo "$name" >> ${work}/begun
+      while [ -d ${work} ] && [ ! -e ${work}/end.$name ]; do sleep 0.01; done
+      rm -f ${work}/at-work.$name; echo "small $name"`);
+    const begun = () =>
+      existsSync(join(work, "begun")) ? readFileSync(join(work, "begun"), "utf8").trim().split("\n") : [];
+    const atWork = () => begun().filter((name) => existsSync(join(work, `at-work.${name}`)));
+    const end = (name: string) => writeFileSync(join(work, `end.${name}`), "");
+    const beside = new ThumbnailsService(new FilesService());
+    const names = ["1", "2", "3", "4", "5"];
+    for (const name of names) {
+      await fs.writeFile(join(home, name), `${name}\n`);
+      await fs.writeFile(join(home, `beside-${name}`), "other\n");
+    }
     const all = Promise.all(names.map(of));
-    await until(() => started().length >= 2);
-    writeFileSync(join(work, "go"), "");
-    expect((await all).map(String)).toEqual(names);
-    const together = readFileSync(join(work, "together"), "utf8").trim().split("\n").map(Number);
-    expect(Math.max(...together)).toBe(2);
-  });
+    for (let count = 2; count <= names.length; count++) {
+      await until(() => !existsSync(work) || begun().length >= count);
+      // Nothing says that no third one comes. A whole picture asked for after these gives it the time to, on any machine.
+      expect(String(await beside.of(null, "home", `beside-${count}`))).toBe("other\n");
+      expect(atWork()).toHaveLength(2);
+      end(atWork()[0]);
+    }
+    names.forEach(end);
+    expect((await all).map(String)).toEqual(names.map((name) => `small ${name}\n`));
+  }, 30_000);
 
   it("ends a process that takes 10 seconds, and serves the next one", async () => {
-    jest.useFakeTimers({
-      doNotFake: ["Date", "hrtime", "nextTick", "performance", "queueMicrotask", "setImmediate", "clearImmediate"],
-    });
+    stopTheTimers();
     await standIn("exec sleep 1000");
     const hung = of("a.png");
     await until(() => started().length === 1);
@@ -186,11 +211,6 @@ describe("ThumbnailsService", () => {
     await fs.mkdir(cache, { recursive: true });
     await of("a.png");
     const [kept] = await keptNames();
-    const keep = (name: string, mib: number, usedAt: number) => {
-      writeFileSync(join(cache, name), "");
-      truncateSync(join(cache, name), mib * MIB);
-      utimesSync(join(cache, name), usedAt, usedAt);
-    };
     // "a" was used first of all, and is used once more below.
     utimesSync(join(cache, kept), 1_000, 1_000);
     keep("older.webp", 60, 2_000);
@@ -210,6 +230,22 @@ describe("ThumbnailsService", () => {
     const names = await keptNames();
     expect(names).not.toContain("older.webp");
     expect(names).toEqual(expect.arrayContaining(["newer.webp", "last.webp", kept]));
+  });
+
+  it("answers a picture whose clean-up fails, and cleans up after the next one", async () => {
+    await fs.mkdir(cache, { recursive: true });
+    keep("old.webp", 201, 1_000);
+    // Its files can be written and read by name, and can't be listed.
+    await fs.chmod(cache, 0o300);
+    const first = await of("a.png");
+    await fs.chmod(cache, 0o700);
+    expect(String(first)).toBe("small picture a");
+    expect(await keptNames()).toContain("old.webp");
+
+    await fs.writeFile(join(home, "b.png"), "picture b");
+    expect(String(await of("b.png"))).toBe("small picture b");
+    expect(await keptNames()).toHaveLength(2);
+    expect(await keptNames()).not.toContain("old.webp");
   });
 
   (REAL ? describe : describe.skip)("with the real vipsthumbnail, where it is installed", () => {

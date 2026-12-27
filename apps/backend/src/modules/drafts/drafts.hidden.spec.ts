@@ -8,6 +8,7 @@ import { DbService } from "../../db/db.service";
 import type { DataMovesService } from "../app-data/data-moves.service";
 import { ArchiveService } from "../archive/archive.service";
 import { BackupService } from "../backup/backup.service";
+import type { DesktopLayouts } from "../desktop-sessions/desktop-layouts.service";
 import { FilesService } from "../files/files.service";
 import { TrashService } from "../files/trash.service";
 import { makeLocalIdentity } from "../identity/testing";
@@ -29,7 +30,7 @@ describe("where drafts are kept", () => {
       get: (key: string) => (key === "DB_PATH" ? join(home, ".imbatranim", "db.sqlite") : 24),
     } as unknown as ConfigService<never, true>);
     db.onModuleInit();
-    await new DraftsService(db).save(
+    await new DraftsService(db, { names: () => false } as unknown as DesktopLayouts).save(
       { appId: "notepad", instanceId: "w1", windowId: "w1", groups: ["notepad"] },
       { id: "a".repeat(32) },
       { text: "an unsaved needle", version: null, name: "untitled.txt" },

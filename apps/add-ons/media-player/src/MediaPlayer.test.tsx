@@ -150,6 +150,20 @@ describe("a Media Player window after a reload", () => {
     expect(media().currentTime).toBe(42);
   });
 
+  it("is at its second when the browser had the track before the window listened", async () => {
+    let at = 0;
+    const known = HTMLMediaElement.prototype;
+    vi.spyOn(known, "readyState", "get").mockReturnValue(4);
+    vi.spyOn(known, "duration", "get").mockReturnValue(300);
+    vi.spyOn(known, "currentTime", "get").mockImplementation(() => at);
+    vi.spyOn(known, "currentTime", "set").mockImplementation((second) => void (at = second));
+    state = '{"root":"home","path":"Music/a.mp3","second":42}';
+    opened = null;
+    await mount();
+    expect(at).toBe(42);
+    expect(container.textContent).toContain("5:00");
+  });
+
   it("opens empty from a state that names no track in the home", async () => {
     state = '{"root":"home","path":"../a.mp3","second":42}';
     opened = null;

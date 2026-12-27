@@ -77,6 +77,19 @@ export class DesktopLayouts implements OnApplicationBootstrap, DesktopListener {
     return changes > 0;
   }
 
+  /** Whether `text` is in what the windows of a desktop keep, of one that a tab shows or that one may go on with. */
+  names(text: string): boolean {
+    if (!this.usable()) return false;
+    const gone = Date.now() - this.desktops.keepMs;
+    return (
+      this.db.db
+        .prepare(
+          "SELECT 1 FROM desktop_layouts WHERE (left_at IS NULL OR left_at > ?) AND instr(layout, ?) > 0 LIMIT 1",
+        )
+        .get(gone, text) !== undefined
+    );
+  }
+
   held(id: string, tab: string | null): void {
     this.run("UPDATE desktop_layouts SET left_at = NULL, tab = COALESCE(@tab, tab) WHERE id = @id", { id, tab });
   }

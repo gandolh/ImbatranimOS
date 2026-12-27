@@ -67,6 +67,9 @@ let readOnly = false;
 let position = { lineNumber: 1 };
 let cursorMoved = () => {};
 let shownModel: FakeModel | null = null;
+/** Whether the line that was brought into sight was placed at once, in the room the tabs leave. */
+let revealedInSight: boolean | null = null;
+const ScrollType = { Smooth: 0, Immediate: 1 };
 
 vi.mock("./monacoSetup", () => ({}));
 vi.mock("./lib/useOsMonacoTheme", () => ({ useOsMonacoTheme: () => "vs" }));
@@ -83,12 +86,17 @@ vi.mock("@monaco-editor/react", () => ({
     });
     useEffect(() => {
       let model: FakeModel | null = null;
+      // Monaco goes by the room it measured last, and hears of a change only after the page was drawn.
+      let sawTabs = false;
       const editor = {
+        layout: () => (sawTabs = document.querySelector('[role="tab"]') !== null),
         getModel: () => model,
         setModel: (next: FakeModel | null) => (shownModel = model = next),
         saveViewState: () => null,
         restoreViewState: () => {},
-        revealLineInCenter: () => {},
+        // An animated scroll ends short of a line near the end.
+        revealLineInCenter: (_line: number, scroll = ScrollType.Smooth) =>
+          (revealedInSight = sawTabs && scroll === ScrollType.Immediate),
         getPosition: () => position,
         setPosition: (next: { lineNumber: number }) => {
           position = next;
@@ -102,6 +110,7 @@ vi.mock("@monaco-editor/react", () => ({
       const monaco = {
         Uri: { parse: (s: string) => s },
         editor: {
+          ScrollType,
           createModel: (value: string) => {
             const created = new FakeModel(value);
             models.push(created);
@@ -249,6 +258,7 @@ beforeEach(() => {
   readOnly = false;
   position = { lineNumber: 1 };
   shownModel = null;
+  revealedInSight = null;
   opened = { root: "home", openPath: "src/app.ts" };
   state = null;
   drafts = new Map();
@@ -538,6 +548,7 @@ describe("a window after a reload", () => {
     expect(tabNames()).toEqual(["a.ts", "b.ts", "c.ts"]);
     expect(frontTab()).toBe("b.ts");
     expect(position.lineNumber).toBe(4);
+    expect(revealedInSight).toBe(true);
     act(() => cursorMoved());
     await reload();
     expect([tabNames(), frontTab(), position.lineNumber]).toEqual([["a.ts", "b.ts", "c.ts"], "b.ts", 4]);

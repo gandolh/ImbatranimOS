@@ -7,6 +7,6 @@ import { DesktopSessions } from "./desktop-sessions.service";
 @Module({
   controllers: [DesktopSessionsController],
   providers: [DesktopSessions, DesktopLayouts],
-  exports: [DesktopSessions],
+  exports: [DesktopSessions, DesktopLayouts],
 })
 export class DesktopSessionsModule {}

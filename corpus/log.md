@@ -7319,7 +7319,7 @@ From [the weight and reach research](wiki/research-weight-and-reach.md), after t
   that checks them. The container may have 2 GiB now, for Linux apps, so brief 207's `MemoryMax` follows.
 - **Persistence.** [216](briefs/todo/216-a-desktop-keeps-running-when-its-tab-goes.md): programs outlive the tab for 24
   hours. [217](briefs/done/217-the-next-tab-continues-your-desktop.md): the next tab, on any device, continues the
-  desktop. [218](briefs/todo/218-windows-come-back-with-what-was-open.md): apps come back with their files and unsaved
+  desktop. [218](briefs/done/218-windows-come-back-with-what-was-open.md): apps come back with their files and unsaved
   text. [219](briefs/blocked/219-your-desktop-moves-to-the-device-in-your-hand.md): a desktop that is open elsewhere
   moves over. It waits for the owner's yes to its drawing.
 - **Reach.** [220](briefs/done/220-the-desktop-has-a-second-address.md): a second address, such as Tailscale's, beside
@@ -7328,7 +7328,7 @@ From [the weight and reach research](wiki/research-weight-and-reach.md), after t
   [223](briefs/todo/223-the-window-in-front-may-draw-60-times-a-second.md): up to 60 frames a second in front, tried
   with a light game.
 - **Everyday use.** [224](briefs/todo/224-the-media-player-opens-mkv-films.md): MKV films.
-  [225](briefs/todo/225-large-photo-folders-open-with-small-pictures.md): thumbnails.
+  [225](briefs/done/225-large-photo-folders-open-with-small-pictures.md): thumbnails.
   [226](briefs/done/226-linux-apps-use-the-desktops-file-dialog.md): one file dialog.
   [227](briefs/todo/227-share-from-android-into-files.md): Android's Share list.
 
@@ -8447,3 +8447,15 @@ Nothing starts again by itself: a build that took the server down would do that 
 78 after heavy work. The Linux package list goes 5 minutes after the last search and is collected, which took the third state from 77 to 62. The Linux
 apps page no longer reads it back to say that it is ready. The readings, and what was left as it is, are on
 [the results page](wiki/research-memory-measured.md). Ready for deploy.
+## [2026-12-27] done | Windows come back with what was open
+
+Notepad, Code Editor, Files, Image Viewer, Media Player and Calendar come back where they were, after a reload and in the next tab. Text that was
+never saved is a draft on the server that comes back with its window, or in the next empty editor once no kept desktop has it. No backup holds
+drafts, and they go after 30 days. An app gets its file again but not the folder around it, which is a question for the owner. The rules are in
+[the outcome](briefs/done/218-windows-come-back-with-what-was-open.md). Ready for deploy.
+
+## [2026-12-27] done | Large photo folders open with small pictures
+
+Image Viewer's date grid shows a 256 px WebP for a picture without a camera's preview: 0.43 MB instead of 396 for 200 screenshots. On a 100 Mbit/s link the first visit takes half the time or less and later ones under a second; on the server's own machine the first is no faster than before.
+`vipsthumbnail` makes it, one short process per picture, and the image is 36 MiB larger. The result is a cache that no backup holds. How it works is
+in [the architecture page](../docs/architecture.md#small-pictures-for-a-folder-of-large-ones). Ready for deploy.

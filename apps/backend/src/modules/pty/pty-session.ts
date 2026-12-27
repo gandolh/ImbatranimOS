@@ -153,6 +153,17 @@ export class PtySession {
     return true;
   }
 
+  /** What the tab sent while it waited for the pty, in its order, once it is attached. */
+  hear(sent: readonly unknown[]): void {
+    for (const raw of sent) this.onClientMessage(raw);
+  }
+
+  /** A tab went while it waited for the pty. A `close` frame among what it `sent` ends a pty that no tab shows. */
+  gaveUp(sent: readonly unknown[]): void {
+    if (this.attached) return;
+    if (sent.some((raw) => this.parseMessage(raw)?.type === "close")) this.dispose();
+  }
+
   /**
    * Takes the pty from the tab showing it, whose sign-in has ended: its socket closes, nothing it still sends
    * counts, and the pty waits for another tab. One no tab can come back to ends.

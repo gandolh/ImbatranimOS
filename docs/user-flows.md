@@ -2,7 +2,7 @@
 
 What a person meets on the way through the five things this desktop is for, and what happens when something goes wrong.
 The words are the ones on the screen. Each chart comes from a small model that a checker ran through every order of its
-steps, and was read from the code at commit `b792c297`.
+steps, and was read from the code at commit `7c2ae9ab`.
 
 ## Sign in and get the desktop
 
@@ -92,7 +92,7 @@ stateDiagram-v2
   s0 --> s4: the network goes away
   s0 --> s5: you duplicate the tab
   s2 --> s7: you press Reconnect
-  s3 --> s0: the page is back within 24 hours, with the last output
+  s3 --> s0: the page or a new tab is back within 24 hours, with the last output
   s3 --> s6: 24 hours pass
   s4 --> s8: the page is back on another network
   s5 --> s9: the first tab answers: open in another tab#59; starting a new one
@@ -113,11 +113,10 @@ stateDiagram-v2
 The 24 hours are the server's `DESKTOP_KEEP_HOURS`. With 0, the shell waits 30 seconds.
 
 Left out: a session that ends, a server that restarts (it ends every shell), a full server that ends the desktop left the
-longest ago, and a job started with `nohup`, which survives a closed window but not a log off. A closed tab finds its
-shell again only when the browser reopens that tab.
+longest ago, and a job started with `nohup`, which survives a closed window but not a log off. A new tab goes on with the
+desktop that was left last, its Terminals too.
 
-What several tabs can do at once is checked by [verify-terminal-sessions](../.claude/skills/verify-terminal-sessions/SKILL.md),
-which also lists what still goes wrong there.
+What several tabs can do at once is checked by [verify-terminal-sessions](../.claude/skills/verify-terminal-sessions/SKILL.md).
 
 ## Install an app and remove it
 

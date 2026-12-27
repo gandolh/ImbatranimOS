@@ -256,10 +256,16 @@ export class PtyGateway implements OnApplicationBootstrap, OnModuleDestroy {
    * A tab comes back for its shell. Detached: it attaches. Held by a socket that still answers: that is another
    * tab, refused with {@link CLOSE_SHELL_ATTACHED}. Held by one that doesn't: a half-open connection the tab left
    * behind, dropped, and the shell attaches. The sign-in may end during that wait, so it is looked at again.
+   *
+   * For the page the socket is open all that time, so what it sends is kept, and counts once the shell is its own.
    */
   private resume(entry: LiveSession, ws: WebSocket, cookie: string | undefined, cols: number, rows: number): void {
+    const sent: unknown[] = [];
     const attach = (): void => {
-      if (ws.readyState !== ws.OPEN) return;
+      if (ws.readyState !== ws.OPEN) {
+        entry.session.gaveUp(sent);
+        return;
+      }
       if (!entry.session.attach(ws)) {
         ws.close(CLOSE_SHELL_ATTACHED, "shell-attached");
         return;
@@ -267,14 +273,19 @@ export class PtyGateway implements OnApplicationBootstrap, OnModuleDestroy {
       entry.cookie = cookie;
       if (entry.named) this.desktops.shown(entry.named.desktop, entry.part);
       entry.session.resize(cols, rows);
+      entry.session.hear(sent);
       this.logger.log(`Terminal reattached (${this.live.size} live)`);
     };
     if (!entry.session.attached) {
       attach();
       return;
     }
+    const keep = (raw: unknown): void => void sent.push(raw);
+    ws.on("message", keep);
     void entry.session.probe(RESUME_PROBE_MS).then(async (held) => {
-      if (!(await this.signedIn(cookie))) ws.close(CLOSE_REVOKED, "session-revoked");
+      const still = await this.signedIn(cookie);
+      ws.off("message", keep);
+      if (!still) ws.close(CLOSE_REVOKED, "session-revoked");
       else if (held) ws.close(CLOSE_SHELL_ATTACHED, "shell-attached");
       else attach();
     });

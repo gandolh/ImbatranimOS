@@ -1,5 +1,5 @@
 ---
-summary: The owner's calls of 2026-12-23 on persistence, memory, addresses and games - a desktop outlives its tab and the next tab continues it (revising 2026-08-06 and 2026-10-23), 2 GiB is for Linux apps while the OS itself stays under 78 MiB, serving stays one container behind a proxy with a second address such as Tailscale's kept possible, and no emulator yet but light games must stay possible.
+summary: The owner's calls of 2026-12-23 on persistence, memory, addresses and games - a desktop outlives its tab and the next tab continues it (revising 2026-08-06 and 2026-10-23), 2 GiB is for Linux apps while the OS itself stays under 78 MiB, serving stays one container behind a proxy with a second address such as Tailscale's kept possible, no emulator yet but light games must stay possible, and the Media Player rewraps in the tab only the films the browser can't play.
 updated: 2026-12-27
 ---
 
@@ -96,6 +96,28 @@ with nothing installed.
 - *Consequence*: the slow way stays the normal one, so work that hides delay counts more
   ([221](../briefs/todo/221-the-tab-says-when-it-is-ready-for-the-next-frame.md),
   [222](../briefs/done/222-typed-letters-show-at-once-on-a-slow-link.md)).
+
+## The browser's own player first, and an MKV rewrapped in the tab
+_2026-12-23, built 2026-12-27_. `<video>` gets every file it plays today. The Media Player rewraps a film itself only for an
+`.mkv`, or after `<video>` refused the file. Chrome opens an MKV with Dolby sound or an HEVC picture, plays it without that,
+and reports no error, so waiting for a refusal wasn't enough. The picture is copied and never encoded. The sound is copied, or
+encoded again to stereo when the browser can't play it. The server only sends ranges of the file.
+Two packages do it, both pinned at 1.66.8. They were chosen because they read a file in ranges, run in the tab and have no
+install script or native part. Each is loaded when a film first needs it:
+
+| Package | Licence | Loaded for | Size, gzip |
+|---|---|---|---|
+| `mediabunny` with our own part | MPL-2.0 | an MKV, or a film `<video>` refused | 106 kB |
+| `@mediabunny/ac3` | MPL-2.0; the decoder inside is FFmpeg, LGPL-2.1 or later | Dolby sound (AC-3, E-AC-3) | 306 kB, and a worker of 294 kB |
+
+The licence texts and a notice that says where the source is ship with the desktop, in `licenses/`
+(`apps/core/public/licenses/`). A new version of either package means a look at the notice.
+Rejected: `UrlSource`, Mediabunny's own way to read an address. It asks for the rest of the file and hangs up, which made the
+server write 2.5 to 7 times the bytes.
+**Why**: a film is converted by the device that watches it, so the server's memory and CPU stay out of it.
+- *Consequence*: the policy has `media-src 'self' blob:`. The Dolby worker is a file of ours, because the package would
+  otherwise start it from a `blob:`, which `script-src` refuses.
+- *Consequence*: a phone without Media Source Extensions (Safari on an iPhone) keeps the browser's own player and its message.
 
 ## No emulator yet, but light games must stay possible
 _2026-12-23_. The owner names the emulator when the time comes. Until then no brief for one. The desktop must stay

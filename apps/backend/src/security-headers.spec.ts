@@ -22,6 +22,7 @@ const POLICY = [
   "frame-ancestors 'none'",
   "form-action 'self'",
   "img-src 'self' data: blob:",
+  "media-src 'self' blob:",
   "font-src 'self' data:",
   "style-src 'self' 'unsafe-inline'",
   "script-src 'self' 'wasm-unsafe-eval'",
@@ -61,7 +62,7 @@ describe("the desktop’s security headers", () => {
   it("sends every host the same headers, whole, while the machine has one address", () => {
     const csp =
       "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; " +
-      "img-src 'self' data: blob:; font-src 'self' data:; style-src 'self' 'unsafe-inline'; " +
+      "img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self' data:; style-src 'self' 'unsafe-inline'; " +
       "script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'";
     const whole = {
       "x-content-type-options": "nosniff",

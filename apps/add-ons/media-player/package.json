@@ -17,7 +17,9 @@
   "dependencies": {
     "@imbatranim/core": "*",
     "@imbatranim/ui": "*",
-    "lucide-react": "^1.14.0"
+    "@mediabunny/ac3": "1.66.8",
+    "lucide-react": "^1.14.0",
+    "mediabunny": "1.66.8"
   },
   "peerDependencies": {
     "@tanstack/react-query": "^5.100.7",

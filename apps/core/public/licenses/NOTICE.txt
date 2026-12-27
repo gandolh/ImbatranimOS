@@ -1,0 +1,21 @@
+Parts of the Media Player under other licences
+
+The desktop is AGPL-3.0-only. To play films that the browser can't open, its Media Player uses two packages under licences of
+their own. Neither was changed.
+
+mediabunny 1.66.8
+  Licence  Mozilla Public License 2.0, in MPL-2.0.txt
+  Source   https://github.com/Vanilagy/mediabunny
+  Used in  assets/openFilm-*.js, together with the Media Player's own code
+
+@mediabunny/ac3 1.66.8, the decoder of Dolby sound (AC-3 and E-AC-3)
+  Licence  Mozilla Public License 2.0, in MPL-2.0.txt
+           It holds FFmpeg, under the GNU Lesser General Public License 2.1 or later, in LGPL-2.1.txt.
+           No part of FFmpeg under the GPL is in it.
+  Source   https://github.com/Vanilagy/mediabunny, folder packages/ac3. Its README has the commands that build the decoder.
+           FFmpeg is https://github.com/FFmpeg/FFmpeg at commit 60a2818f76dcd1fee3155b1791304af104a0fc1b, with the patch
+           in packages/ac3/patches.
+  Used in  assets/mediabunny-ac3.worker-*.js, and once more inside assets/dolby-*.js
+
+The decoder that runs is assets/mediabunny-ac3.worker-*.js, a file of its own. To use a changed FFmpeg, build that file again
+and put it in the same place under the same name, without the .br and .gz copies beside it.

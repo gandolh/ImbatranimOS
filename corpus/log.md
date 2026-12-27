@@ -7327,7 +7327,7 @@ From [the weight and reach research](wiki/research-weight-and-reach.md), after t
   [222](briefs/done/222-typed-letters-show-at-once-on-a-slow-link.md): typed letters show at once.
   [223](briefs/todo/223-the-window-in-front-may-draw-60-times-a-second.md): up to 60 frames a second in front, tried
   with a light game.
-- **Everyday use.** [224](briefs/todo/224-the-media-player-opens-mkv-films.md): MKV films.
+- **Everyday use.** [224](briefs/done/224-the-media-player-opens-mkv-films.md): MKV films.
   [225](briefs/done/225-large-photo-folders-open-with-small-pictures.md): thumbnails.
   [226](briefs/done/226-linux-apps-use-the-desktops-file-dialog.md): one file dialog.
   [227](briefs/todo/227-share-from-android-into-files.md): Android's Share list.
@@ -8506,3 +8506,11 @@ about the memory limit gives the README's numbers.
 Every WebSocket of the Terminal, the Linux windows and the Browser's relay has an `error` listener from the moment it opens. A socket that
 errors while it waits, or while it is refused, is ended and takes no shell and no desktop. The tab that has them keeps them, and the server
 runs on. A mend of [brief 292](briefs/done/292-what-a-page-says-while-it-waits-for-its-shell-counts.md).
+
+## [2026-12-27] done | The Media Player opens MKV films
+
+An MKV, or a film the browser refuses, is rewrapped in the tab and played in the same player, and Dolby sound is decoded there too. The server
+only sends the file. MP4, WebM and MP3 load none of the new code. A film in HEVC still needs a device that decodes it, and the player says so.
+A large film over a slow link starts and seeks slowly, which the owner accepted. The packages, their licences and sizes are on
+[the decisions page](wiki/decisions-sessions-and-weight.md#the-browsers-own-player-first-and-an-mkv-rewrapped-in-the-tab); what was measured and
+what is left are in [the outcome](briefs/done/224-the-media-player-opens-mkv-films.md). Ready for deploy.

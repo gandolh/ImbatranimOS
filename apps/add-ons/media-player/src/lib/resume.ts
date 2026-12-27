@@ -1,3 +1,5 @@
+import { clampSeek } from "./transport";
+
 export const RESUME_MIN_SECONDS = 60;
 
 export const RESUME_TAIL_SECONDS = 15;
@@ -44,4 +46,15 @@ export function forgetPosition(map: Readonly<Record<string, number>>, key: strin
     if (k !== key) next[k] = v;
   }
   return next;
+}
+
+/** Where a track starts once its length is known, and whether that is a place remembered from another time. */
+export function firstSecond(
+  track: { startAt: number | null; resumeAt: number | null },
+  duration: number,
+): { second: number; isResumed: boolean } {
+  const { startAt, resumeAt } = track;
+  if (startAt !== null) return { second: clampSeek(startAt, duration) ?? 0, isResumed: false };
+  if (resumeAt === null || !shouldResume(resumeAt, duration)) return { second: 0, isResumed: false };
+  return { second: resumeAt, isResumed: true };
 }

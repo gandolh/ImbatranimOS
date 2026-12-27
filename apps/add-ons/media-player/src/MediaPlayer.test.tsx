@@ -4,6 +4,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { resetOpenedFilesForTest, SystemProvider, type SystemHandle } from "@imbatranim/ui";
+import { browserWithMediaSource, makeFilm, serve, settled } from "./film/testFilm";
 import { MediaPlayer } from "./MediaPlayer";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -169,5 +170,128 @@ describe("a Media Player window after a reload", () => {
     opened = null;
     await mount();
     expect(container.textContent).toContain("Nothing open");
+  });
+});
+
+describe("a film in the Media Player", () => {
+  let at: number;
+  let browser: ReturnType<typeof browserWithMediaSource>;
+
+  /** The window as it comes back with `path` at a second, once nothing moves any more. */
+  async function openAt(path: string, second: number) {
+    state = JSON.stringify({ root: "home", path, second });
+    opened = null;
+    await mount();
+    await rest();
+  }
+  const rest = () => act(async () => void (await settled(() => [media().src, container.textContent, held()])));
+  const held = () => browser.film()?.buffers.map((buffer) => buffer.held);
+  async function refuse(code: number) {
+    Object.defineProperty(media(), "error", { configurable: true, value: { code } });
+    act(() => void media().dispatchEvent(new Event("error")));
+    await rest();
+  }
+
+  beforeEach(() => {
+    at = 0;
+    browser = browserWithMediaSource();
+    vi.stubGlobal("MediaError", { MEDIA_ERR_NETWORK: 2, MEDIA_ERR_DECODE: 3, MEDIA_ERR_SRC_NOT_SUPPORTED: 4 });
+    const element = HTMLMediaElement.prototype;
+    vi.spyOn(element, "load").mockImplementation(function (this: HTMLMediaElement) {
+      at = 0;
+      this.dispatchEvent(new Event("timeupdate"));
+    });
+    vi.spyOn(element, "currentTime", "get").mockImplementation(() => at);
+    vi.spyOn(element, "currentTime", "set").mockImplementation((second) => void (at = second));
+  });
+
+  it("is at its second after a reload, paused, and reads the film from there", async () => {
+    serve(await makeFilm({ seconds: 300, keyEvery: 10 }));
+    await openAt("Films/a.mkv", 142);
+    expect(media().getAttribute("src")).toBe("blob:film");
+    expect(held()?.[0][0]).toEqual([140, 150]);
+    act(() => void media().dispatchEvent(new Event("loadedmetadata")));
+    expect(at).toBe(142);
+    expect(play).not.toHaveBeenCalled();
+    expect(container.textContent).not.toContain("Resumed at");
+  });
+
+  it("goes to the browser's own player when it is no MKV, and nothing else is asked for", async () => {
+    const server = serve(await makeFilm({ seconds: 20, keyEvery: 10 }));
+    for (const path of ["Films/a.mp4", "Films/a.webm", "Music/a.mp3"]) {
+      await openAt(path, 0);
+      expect(media().getAttribute("src")).toBe(`/dl/${path}`);
+      act(() => root.unmount());
+      root = createRoot(container);
+    }
+    expect(server.asked).toEqual([]);
+    expect(URL.createObjectURL).not.toHaveBeenCalled();
+  });
+
+  it("is tried the other way when the browser's own player refuses it, at its second", async () => {
+    serve(await makeFilm({ seconds: 300, keyEvery: 10 }));
+    await openAt("Films/a.mp4", 142);
+    await refuse(4);
+    expect(media().getAttribute("src")).toBe("blob:film");
+    expect(held()?.[0][0]).toEqual([140, 150]);
+    expect(container.textContent).not.toContain("a.mp4. ");
+  });
+
+  it("is tried the other way once, also when the browser refuses what comes of that", async () => {
+    serve(await makeFilm({ seconds: 20, keyEvery: 10 }));
+    await openAt("Films/a.mp4", 0);
+    await refuse(4);
+    expect(container.textContent).not.toContain("can’t play");
+    await refuse(4);
+    expect(container.textContent).toContain("a.mp4. This browser can’t play this file format.");
+    expect(URL.createObjectURL).toHaveBeenCalledTimes(1);
+  });
+
+  it("says what the browser said when the other way can't play it either", async () => {
+    serve(new Uint8Array(4096));
+    await openAt("Films/a.webm", 0);
+    await refuse(4);
+    expect(container.textContent).toContain("a.webm. This browser can’t play this file format.");
+  });
+
+  it("names HEVC for an MKV whose picture this device can't decode", async () => {
+    serve(await makeFilm({ seconds: 20, keyEvery: 10, picture: "hevc" }));
+    await openAt("Films/a.mkv", 0);
+    expect(container.textContent).toContain("a.mkv. This browser can’t play this file format.");
+    expect(container.textContent).toContain("H.265/HEVC is the usual one.");
+  });
+
+  it("leaves an MKV that isn't one to the browser's own player, which says what it says today", async () => {
+    serve(new Uint8Array(4096));
+    await openAt("Films/a.mkv", 0);
+    expect(media().getAttribute("src")).toBe("/dl/Films/a.mkv");
+    await refuse(4);
+    expect(container.textContent).toContain("Matroska can carry any codec");
+  });
+
+  it("says that the network failed when the server goes away in the middle, and keeps its second", async () => {
+    const server = serve(await makeFilm({ seconds: 3000, keyEvery: 5, bytes: 16384 }));
+    await openAt("Films/a.mkv", 0);
+    server.down = true;
+    at = 2502;
+    act(() => void media().dispatchEvent(new Event("seeking")));
+    act(() => void media().dispatchEvent(new Event("timeupdate")));
+    await rest();
+    expect(container.textContent).toContain("a.mkv. A network error interrupted playback.");
+    expect(media().hasAttribute("src")).toBe(false);
+    expect(JSON.parse(state ?? "")).toEqual({ root: "home", path: "Films/a.mkv", second: 2502 });
+  });
+
+  it("keeps its play button at Play once it has failed, whatever is pressed", async () => {
+    const server = serve(await makeFilm({ seconds: 20, keyEvery: 5 }));
+    server.down = true;
+    await openAt("Films/a.mkv", 0);
+    await refuse(4);
+    expect(container.textContent).toContain("a.mkv. This browser can’t play this file format.");
+    // An element with nothing to play still says that it plays when it is asked to.
+    play.mockImplementationOnce(async () => void media().dispatchEvent(new Event("play")));
+    await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="Play"]')?.click());
+    expect(play).toHaveBeenCalledTimes(1);
+    expect(container.querySelector('[aria-label="Play"]')).not.toBeNull();
   });
 });

@@ -9,7 +9,8 @@ import {
   useTopWindowKeydown,
 } from "@imbatranim/ui";
 import type { MediaKind } from "../api/listDir";
-import { mediaErrorReport } from "../lib/mediaError";
+import { isRewrappedAfter, isRewrappedFirst } from "../lib/filmWay";
+import { lacksHevcReport, mediaErrorReport, type MediaReport } from "../lib/mediaError";
 import { TransportBar } from "./TransportBar";
 import {
   ARROW_SKIP_SECONDS,
@@ -21,7 +22,7 @@ import {
 } from "../lib/transport";
 import { readSubtitles } from "../lib/readSubtitles";
 import { parseSubtitles, stripSsaOverrides } from "../lib/subtitles";
-import { shouldResume } from "../lib/resume";
+import { firstSecond } from "../lib/resume";
 import type { RepeatMode } from "../lib/queueOrder";
 import { formatTime } from "../lib/formatTime";
 
@@ -92,38 +93,37 @@ export function TrackStage({
   const [playbackRate, setPlaybackRate] = useState(initialRate);
   const [subtitlesOn, setSubtitlesOn] = useState<boolean | null>(null);
   const [resumedFrom, setResumedFrom] = useState<number | null>(null);
+  const [isFilmFirst] = useState(() => isRewrappedFirst(path, kind));
   const mediaRef = useRef<HTMLMediaElement | null>(null);
   const stageRef = useRef<HTMLDivElement | null>(null);
   const textTrackRef = useRef<TextTrack | null>(null);
+  /** A film on its way to the element, and whether it is to play then; null at any other time. */
+  const openingRef = useRef<{ play: boolean } | null>(null);
   const liveRef = useRef({ resumeAt, startAt, onSecond, onProgress, repeat });
   useEffect(() => {
     liveRef.current = { resumeAt, startAt, onSecond, onProgress, repeat };
   });
+  const src = system.fs.downloadUrl(root, path);
 
   useEffect(() => {
     const found = mediaRef.current;
     if (!found) return;
     const el = found;
+    const closing = new AbortController();
+    const name = fileName(path, "this file");
+    let isRewrapped = isFilmFirst;
 
     function handleLoadedMetadata() {
       setDuration(el.duration || 0);
-      const { resumeAt: target, startAt: from } = liveRef.current;
-      if (from !== null) {
-        const seekTo = clampSeek(from, el.duration);
-        if (seekTo !== null) el.currentTime = seekTo;
-        return;
-      }
-      if (target !== null && shouldResume(target, el.duration)) {
-        const seekTo = clampSeek(target, el.duration);
-        if (seekTo !== null) {
-          el.currentTime = seekTo;
-          setResumedFrom(seekTo);
-        }
-      }
+      const { second, isResumed } = firstSecond(liveRef.current, el.duration);
+      if (second > 0) el.currentTime = second;
+      if (isResumed) setResumedFrom(second);
     }
     let lastReported = 0;
     let lastSecond = 0;
     function handleTimeUpdate() {
+      // A film that failed is emptied, which puts the element back to 0. Its window keeps the second it had come to.
+      if (closing.signal.aborted) return;
       setCurrentTime(el.currentTime);
       const second = Math.floor(el.currentTime);
       if (second !== lastSecond) liveRef.current.onSecond(second);
@@ -133,7 +133,8 @@ export function TrackStage({
       liveRef.current.onProgress(el.currentTime, el.duration);
     }
     function handlePlay() {
-      setIsPlaying(true);
+      // An element that a failure left empty says it plays too, and then waits for ever.
+      if (!closing.signal.aborted) setIsPlaying(true);
     }
     function handlePause() {
       setIsPlaying(false);
@@ -149,8 +150,14 @@ export function TrackStage({
       onEnded();
     }
     function handleError() {
+      if (openingRef.current) return;
+      const report = mediaErrorReport(el.error, path, name);
+      if (!isRewrapped && isRewrappedAfter(el.error, kind)) void openRewrapped(!el.paused, report);
+      else fail(report);
+    }
+    function fail(report: MediaReport) {
+      closing.abort();
       setIsPlaying(false);
-      const report = mediaErrorReport(el.error, path, fileName(path, "this file"));
       setErrorMsg(report.message);
       setErrorHint(report.hint);
       system.notify({
@@ -158,6 +165,33 @@ export function TrackStage({
         body: report.hint ? `${report.message} ${report.hint}` : report.message,
         level: "error",
       });
+    }
+
+    /** `refusal` is what the browser's own player said of the file; null for one it wasn't asked about. */
+    async function openRewrapped(isWanted: boolean, refusal: MediaReport | null) {
+      const opening = { play: isWanted };
+      openingRef.current = opening;
+      isRewrapped = true;
+      setIsPlaying(false);
+      setErrorMsg(null);
+      const start = await import("../film/openFilm")
+        .then(({ openFilm }) =>
+          openFilm(el as HTMLVideoElement, src, {
+            signal: closing.signal,
+            from: (length) => firstSecond(liveRef.current, length).second,
+            onFailed: (cause) => {
+              const code = cause === "network" ? MediaError.MEDIA_ERR_NETWORK : MediaError.MEDIA_ERR_DECODE;
+              fail(mediaErrorReport({ code }, path, name));
+            },
+          }),
+        )
+        .catch(() => "not this way" as const);
+      if (closing.signal.aborted) return;
+      openingRef.current = null;
+      if (start !== "playing" && refusal) return fail(refusal);
+      if (start === "no HEVC") return fail(lacksHevcReport(name));
+      if (start === "not this way") el.src = src;
+      if (opening.play) play(el);
     }
 
     const handleProgress = () => setBuffered(bufferedRanges(el));
@@ -172,14 +206,15 @@ export function TrackStage({
     // A short or kept file can be known before this effect runs, and its event is gone by then.
     if (el.readyState >= HTMLMediaElement.HAVE_METADATA) handleLoadedMetadata();
 
+    // The default too: a new address on the element puts its speed back to that.
+    el.defaultPlaybackRate = initialRate;
     el.playbackRate = initialRate;
-    if (autoPlay) {
-      el.play().catch(() => {
-        setErrorMsg("Playback was blocked by the browser. Press play to start.");
-      });
-    }
+    if (isFilmFirst) void openRewrapped(autoPlay, null);
+    else if (autoPlay) play(el);
 
     return () => {
+      closing.abort();
+      openingRef.current = null;
       el.removeEventListener("loadedmetadata", handleLoadedMetadata);
       el.removeEventListener("timeupdate", handleTimeUpdate);
       el.removeEventListener("progress", handleProgress);
@@ -256,13 +291,23 @@ export function TrackStage({
     onStartOver();
   }, [onStartOver]);
 
+  /** What was said already stays: a film that failed is emptied, which refuses a play that still waited. */
+  function play(el: HTMLMediaElement) {
+    el.play().catch(() => {
+      if (openingRef.current) return;
+      setErrorMsg((said) => said ?? "Playback was blocked by the browser. Press play to start.");
+    });
+  }
+
   function togglePlay() {
     const el = mediaRef.current;
     if (!el) return;
+    if (openingRef.current) {
+      openingRef.current.play = !openingRef.current.play;
+      return;
+    }
     if (el.paused || el.ended) {
-      el.play().catch(() => {
-        setErrorMsg("Playback was blocked by the browser. Press play to start.");
-      });
+      play(el);
     } else {
       el.pause();
     }
@@ -349,6 +394,7 @@ export function TrackStage({
   function changeRate(rate: number) {
     const el = mediaRef.current;
     if (!el) return;
+    el.defaultPlaybackRate = rate;
     el.playbackRate = rate;
     setPlaybackRate(rate);
     onRateChange(rate);
@@ -383,13 +429,16 @@ export function TrackStage({
     a.remove();
   }
 
-  const src = system.fs.downloadUrl(root, path);
-
   return (
     <div className="flex min-w-0 flex-1 flex-col">
       <div ref={stageRef} className="bg-surface-dim relative flex min-h-0 flex-1 flex-col items-center justify-center">
         {kind === "video" ? (
-          <video ref={setMediaRef} src={src} preload="metadata" className="max-h-full max-w-full object-contain" />
+          <video
+            ref={setMediaRef}
+            src={isFilmFirst ? undefined : src}
+            preload="metadata"
+            className="max-h-full max-w-full object-contain"
+          />
         ) : (
           <>
             <audio ref={setMediaRef} src={src} preload="metadata" hidden />

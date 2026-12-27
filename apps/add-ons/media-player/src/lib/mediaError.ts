@@ -1,6 +1,8 @@
 import { extensionOf } from "../api/listDir";
 
-export function describeMediaError(error: MediaError | null): string {
+type MediaFault = Pick<MediaError, "code">;
+
+export function describeMediaError(error: MediaFault | null): string {
   if (!error) return "This file could not be played.";
   switch (error.code) {
     case MediaError.MEDIA_ERR_ABORTED:
@@ -16,6 +18,9 @@ export function describeMediaError(error: MediaError | null): string {
   }
 }
 
+const CODEC_INSIDE =
+  "The container is supported, so it is the codec inside that this browser lacks. H.265/HEVC is the usual one.";
+
 export function codecHint(path: string): string {
   switch (extensionOf(path)) {
     case "mkv":
@@ -23,7 +28,7 @@ export function codecHint(path: string): string {
     case "mov":
     case "m4v":
     case "mp4":
-      return "The container is supported, so it is the codec inside that this browser lacks. H.265/HEVC is the usual one.";
+      return CODEC_INSIDE;
     case "flac":
     case "opus":
     case "oga":
@@ -33,11 +38,17 @@ export function codecHint(path: string): string {
   }
 }
 
-export function mediaErrorReport(
-  error: MediaError | null,
-  path: string,
-  name: string,
-): { message: string; hint: string } {
+export type MediaReport = { message: string; hint: string };
+
+export function mediaErrorReport(error: MediaFault | null, path: string, name: string): MediaReport {
   const hint = error && error.code !== MediaError.MEDIA_ERR_NETWORK ? codecHint(path) : "";
   return { message: `${name}. ${describeMediaError(error)}`, hint };
+}
+
+/** A film whose picture is HEVC, on a device that can't decode it, whatever container it came in. */
+export function lacksHevcReport(name: string): MediaReport {
+  return {
+    message: `${name}. ${describeMediaError({ code: MediaError.MEDIA_ERR_SRC_NOT_SUPPORTED })}`,
+    hint: CODEC_INSIDE,
+  };
 }

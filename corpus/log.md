@@ -7327,7 +7327,7 @@ From [the weight and reach research](wiki/research-weight-and-reach.md), after t
   [222](briefs/done/222-typed-letters-show-at-once-on-a-slow-link.md): typed letters show at once.
   [223](briefs/todo/223-the-window-in-front-may-draw-60-times-a-second.md): up to 60 frames a second in front, tried
   with a light game.
-- **Everyday use.** [224](briefs/todo/224-the-media-player-opens-mkv-films.md): MKV films.
+- **Everyday use.** [224](briefs/done/224-the-media-player-opens-mkv-films.md): MKV films.
   [225](briefs/done/225-large-photo-folders-open-with-small-pictures.md): thumbnails.
   [226](briefs/done/226-linux-apps-use-the-desktops-file-dialog.md): one file dialog.
   [227](briefs/todo/227-share-from-android-into-files.md): Android's Share list.
@@ -8459,3 +8459,11 @@ drafts, and they go after 30 days. An app gets its file again but not the folder
 Image Viewer's date grid shows a 256 px WebP for a picture without a camera's preview: 0.43 MB instead of 396 for 200 screenshots. On a 100 Mbit/s link the first visit takes half the time or less and later ones under a second; on the server's own machine the first is no faster than before.
 `vipsthumbnail` makes it, one short process per picture, and the image is 36 MiB larger. The result is a cache that no backup holds. How it works is
 in [the architecture page](../docs/architecture.md#small-pictures-for-a-folder-of-large-ones). Ready for deploy.
+
+## [2026-12-27] done | The Media Player opens MKV films
+
+An MKV, or a film the browser refuses, is rewrapped in the tab and played in the same player, and Dolby sound is decoded there too. The server
+only sends the file. MP4, WebM and MP3 load none of the new code. A film in HEVC still needs a device that decodes it, and the player says so.
+A large film over a slow link starts and seeks slowly, which the owner accepted. The packages, their licences and sizes are on
+[the decisions page](wiki/decisions-sessions-and-weight.md#the-browsers-own-player-first-and-an-mkv-rewrapped-in-the-tab); what was measured and
+what is left are in [the outcome](briefs/done/224-the-media-player-opens-mkv-films.md). Ready for deploy.

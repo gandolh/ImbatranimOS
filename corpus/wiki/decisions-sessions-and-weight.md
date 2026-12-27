@@ -1,5 +1,5 @@
 ---
-summary: The owner's calls of 2026-12-23 on persistence, memory, addresses and games - a desktop outlives its tab and the next tab continues it (revising 2026-08-06 and 2026-10-23), 2 GiB is for Linux apps while the OS itself stays under 78 MiB, serving stays one container behind a proxy with a second address such as Tailscale's kept possible, and no emulator yet but light games must stay possible.
+summary: The owner's calls of 2026-12-23 on persistence, memory, addresses and games - a desktop outlives its tab and the next tab continues it (revising 2026-08-06 and 2026-10-23), 2 GiB is for Linux apps while the OS itself stays under 78 MiB, serving stays one container behind a proxy with a second address such as Tailscale's kept possible, no emulator yet but light games must stay possible, and the Media Player rewraps in the tab only the films the browser can't play.
 updated: 2026-12-27
 ---
 

@@ -39,7 +39,7 @@ At rest for 18 hours the container held 50 MiB (47.7 MiB of it anonymous) and us
 | 60 frames a second for the window in front | Adopt, last, if it stays cheap | [223](../briefs/todo/223-the-window-in-front-may-draw-60-times-a-second.md) |
 | A memory budget for the OS itself | Adopt | [215](../briefs/done/215-the-os-itself-stays-small.md) |
 | A desktop that outlives its tab (`tmux`) | Adopt | [216](../briefs/todo/216-a-desktop-keeps-running-when-its-tab-goes.md) to [219](../briefs/blocked/219-your-desktop-moves-to-the-device-in-your-hand.md) |
-| MKV and Dolby sound read in the tab (Mediabunny) | Adopt, after a trial | [224](../briefs/todo/224-the-media-player-opens-mkv-films.md) |
+| MKV and Dolby sound read in the tab (Mediabunny) | Adopt, after a trial | [224](../briefs/done/224-the-media-player-opens-mkv-films.md) |
 | Thumbnails made on the server | Adapt: a short process, not a library in the backend | [225](../briefs/done/225-large-photo-folders-open-with-small-pictures.md) |
 | The desktop's file dialog for Linux apps (portal) | Adopt | [226](../briefs/done/226-linux-apps-use-the-desktops-file-dialog.md) |
 | Android's Share list | Adopt | [227](../briefs/todo/227-share-from-android-into-files.md) |

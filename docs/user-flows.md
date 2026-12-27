@@ -180,7 +180,7 @@ installed. Install it again."
 Left out: an app from a URL (its check, and the question whether you trust it), and an app that is no longer in the catalog.
 
 What an install and an uninstall at the same moment do is checked by
-[verify-app-installs](../.claude/skills/verify-app-installs/SKILL.md), which also lists what still goes wrong there.
+[verify-app-installs](../.claude/skills/verify-app-installs/SKILL.md).
 
 ## Open a file, change it, save it
 

@@ -15,7 +15,7 @@ freeze. The next tab continues the desktop that was left last, on any device. Ap
 unsaved text as a draft. Two tabs open together stay two desktops.
 
 It comes in four steps: [216](../briefs/todo/216-a-desktop-keeps-running-when-its-tab-goes.md) the processes,
-[217](../briefs/todo/217-the-next-tab-continues-your-desktop.md) the windows,
+[217](../briefs/done/217-the-next-tab-continues-your-desktop.md) the windows,
 [218](../briefs/todo/218-windows-come-back-with-what-was-open.md) their contents and
 [219](../briefs/blocked/219-your-desktop-moves-to-the-device-in-your-hand.md) the hand-over between two open devices,
 which waits for its drawing.

@@ -8521,7 +8521,7 @@ The owner had the Backlog's open todos read on 2026-12-27 and asked for every it
 data stays as it is, and a person sees no difference without an approved drawing. Each item was checked again in the
 code before it became a brief. Nothing was built.
 
-- [Brief 293](briefs/todo/293-a-long-listing-of-a-backup-takes-less-memory.md), The preview of a backup with very long
+- [Brief 293](briefs/done/293-a-long-listing-of-a-backup-takes-less-memory.md), The preview of a backup with very long
   names takes about half the memory: the long listing of a tar is read line by line and not kept, and a path no longer
   copies its name.
 - [Brief 294](briefs/todo/294-the-later-of-two-zip-entries-with-one-name-wins.md), Of two zip entries with one name,
@@ -8636,3 +8636,9 @@ apps, so it is closed without a build, and the points of [the Wayland walk](todo
 about them need nothing more. Firefox stays the browser and Code Editor the editor. Two todos have no open point left and
 are closed: [the icons of Linux apps](todos/what-linux-apps-icons-left-open.md) and
 [the unused exports and git briefs](todos/what-the-unused-exports-and-git-briefs-left.md).
+
+## [2026-12-27] done | The preview of a backup with very long names takes about half the memory
+
+The server reads `tar`'s long listing line by line and keeps only the names. A backup with 200,000 names of 560 letters takes it to 467 MB
+instead of 807, and to 664 instead of 1,325 with an emoji in each name. What is refused, and the words for it, stay the same.
+[Brief 293](briefs/done/293-a-long-listing-of-a-backup-takes-less-memory.md) has the numbers. Ready for deploy.

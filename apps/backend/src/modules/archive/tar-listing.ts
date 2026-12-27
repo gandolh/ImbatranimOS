@@ -28,16 +28,18 @@ const LONGEST_BEFORE_THE_NAME = 80;
 const LONGEST_LINE = 40_000;
 
 /**
- * The lines that `tar` writes, taken one by one: a list of 200,000 names is longer than one would keep whole. Only `\n`
- * ends a line, because a name may have an `\r` in it. `tar` is stopped as soon as there is more than the limits allow.
+ * Give `take` the lines that `tar` writes, one by one: a list of 200,000 names is longer than one would keep whole. Only
+ * `\n` ends a line, because a name may have an `\r` in it. `tar` is stopped as soon as there is more than the limits
+ * allow.
  */
-function linesOfTar(
+function eachLineOfTar(
   args: string[],
   { timeout, maxBytes, maxLines }: { timeout: number; maxBytes: number; maxLines: number },
   tooManyLines: () => Error,
-): Promise<string[]> {
+  take: (line: string) => void,
+): Promise<void> {
   return new Promise((resolve, reject) => {
-    const lines: string[] = [];
+    let lines = 0;
     // A letter of several bytes may come in two pieces.
     const letters = new StringDecoder("utf8");
     let begun = "";
@@ -50,28 +52,30 @@ function linesOfTar(
       (err: Error | null, _, stderr) => {
         if (refusal) reject(refusal);
         else if (err) reject(Object.assign(err, { stderr: stderr.toString() }));
-        else resolve(lines);
+        else resolve();
       },
     );
     const stop = (why: Error): void => {
       refusal = why;
       tar.kill();
     };
-    const take = (piece: Buffer): void => {
+    const read = (piece: Buffer): void => {
       bytes += piece.length;
       const ended = (begun + letters.write(piece)).split("\n");
       begun = ended.pop() ?? "";
-      for (const line of ended) lines.push(line);
-      if (lines.length > maxLines) stop(tooManyLines());
+      lines += ended.length;
+      if (lines > maxLines) stop(tooManyLines());
       else if (begun.length > LONGEST_LINE || ended.some((line) => line.length > LONGEST_LINE)) {
         stop(new BadRequestException("Refusing an archive with a name that is too long for any file"));
       } else if (bytes > maxBytes) {
         // As `execFile` says it, so that whoever asked takes it for a failure of `tar`.
         stop(Object.assign(new Error(`tar listed more than ${maxBytes} bytes`), { cmd: "tar" }));
+      } else {
+        for (const line of ended) take(line);
       }
     };
     // `execFile` has a listener of its own, which would keep the whole list.
-    tar.stdout?.removeAllListeners("data").on("data", take);
+    tar.stdout?.removeAllListeners("data").on("data", read);
   });
 }
 
@@ -85,25 +89,43 @@ export async function readTarListing(
   compression: string,
   { maxEntries, ...limits }: { timeout: number; maxBytes: number; maxEntries: number },
 ): Promise<{ lines: string[]; entries: TarEntry[] }> {
-  const list = (flags: string, maxLines: number, tooManyLines: () => Error) =>
-    linesOfTar([`-${flags}${compression}f`, archiveAbs], { ...limits, maxLines }, tooManyLines);
-  const lines = await list("t", maxEntries, () => tooMany(maxEntries));
-  return { lines, entries: readEntries(lines, await list("tv", lines.length, unreadable)) };
+  const list = (flags: string, maxLines: number, tooManyLines: () => Error, take: (line: string) => void) =>
+    eachLineOfTar([`-${flags}${compression}f`, archiveAbs], { ...limits, maxLines }, tooManyLines, take);
+  const lines: string[] = [];
+  await list(
+    "t",
+    maxEntries,
+    () => tooMany(maxEntries),
+    (line) => lines.push(ownCopy(line)),
+  );
+
+  const entries: TarEntry[] = [];
+  let read = 0;
+  let readable = true;
+  await list("tv", lines.length, unreadable, (line) => {
+    if (readable) readable = addEntry(entries, lines[read], line);
+    read++;
+  });
+  // A line break in an owner or in a target adds a line to the long listing only.
+  if (!readable || read !== lines.length) throw unreadable();
+  return { lines, entries };
 }
 
-function readEntries(names: string[], details: string[]): TarEntry[] {
-  // A line break in an owner or in a target adds a line to the long listing only.
-  if (names.length !== details.length) throw unreadable();
-  const entries: TarEntry[] = [];
-  for (const [i, name] of names.entries()) {
-    const last = entries.at(-1);
-    const readings = readingsOf(name, details[i], last);
-    if (readings.length !== 1) throw unreadable();
-    const [{ continues, ...entry }] = readings;
-    if (last && continues) Object.assign(last, entry, { name: `${last.name}\n${name}` });
-    else entries.push({ name, ...entry });
-  }
-  return entries;
+/** Add what a line of the long listing says about `name`. False when it can't be told, or could mean two things. */
+function addEntry(entries: TarEntry[], name: string, line: string): boolean {
+  const last = entries.at(-1);
+  const readings = readingsOf(name, line, last);
+  if (readings.length !== 1) return false;
+  const [{ continues, target, ...rest }] = readings;
+  const entry = { ...rest, target: ownCopy(target) };
+  if (last && continues) Object.assign(last, entry, { name: `${last.name}\n${name}` });
+  else entries.push({ name, ...entry });
+  return true;
+}
+
+/** The same letters by themselves. A piece of a string keeps the whole string in memory, with all that is around it. */
+function ownCopy(piece: string): string {
+  return Buffer.from(piece).toString();
 }
 
 /** Every way to read `line` as the one that ends with, or goes on with, `name`. */
@@ -180,11 +202,18 @@ export function entrySegments(entryName: string): string[] {
   return segs;
 }
 
+/** An empty part of a path, or one that is only a dot. */
+const NEEDLESS_PART = /(?:^|\/)\.?(?:\/|$)/;
+
 /**
  * The path a name means: `./a//b/./c/` is `a/b/c`. Empty for the archive's own root. One
  * that starts at the disk's root keeps its slash, so it is never taken for one inside.
+ *
+ * Most names need only a cut at their ends, and that copies nothing.
  */
 export function entryPath(name: string): string {
+  const inside = name.slice(name.startsWith("./") ? 2 : 0, name.endsWith("/") ? -1 : undefined);
+  if (!NEEDLESS_PART.test(inside)) return inside;
   const path = name
     .split("/")
     .filter((part) => part !== "" && part !== ".")

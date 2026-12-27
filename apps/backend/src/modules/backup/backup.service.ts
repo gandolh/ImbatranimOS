@@ -991,12 +991,11 @@ export class BackupService implements OnApplicationBootstrap {
       throw new BadRequestException("That file could not be read as a .tar.gz archive");
     }
     const made = refuseUnsafeEntries(members, MAX_MEMBERS);
-    const paths = new Set(members.map((m) => entryPath(m.name)));
-    for (const { name, kind, target } of members) {
-      if (kind === "second name" && !paths.has(entryPath(target))) {
-        throw new BadRequestException(`That backup has a second name for a file it doesn't hold: ${name}`);
-      }
-    }
+    const secondNames = members.filter((m) => m.kind === "second name");
+    const missing = new Set(secondNames.map((m) => entryPath(m.target)));
+    if (missing.size > 0) for (const { name } of members) missing.delete(entryPath(name));
+    const lost = secondNames.find((m) => missing.has(entryPath(m.target)));
+    if (lost) throw new BadRequestException(`That backup has a second name for a file it doesn't hold: ${lost.name}`);
     const totalBytes = members.reduce((sum, m) => sum + m.size, 0);
     return { members, totalBytes, neededBytes: totalBytes + made * BLOCK_BYTES };
   }

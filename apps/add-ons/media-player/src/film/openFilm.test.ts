@@ -1,0 +1,152 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { openFilm } from "./openFilm";
+import { browserWithMediaSource, makeFilm, Player, serve, settled } from "./testFilm";
+
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+
+async function open(film: Parameters<typeof makeFilm>[0], from = 0) {
+  const browser = browserWithMediaSource();
+  const server = serve(await makeFilm(film));
+  const player = new Player();
+  const closing = new AbortController();
+  const onFailed = vi.fn();
+  const start = await openFilm(player as unknown as HTMLVideoElement, "/film.mkv", {
+    signal: closing.signal,
+    from: () => from,
+    onFailed,
+  });
+  /** The film's seconds the browser holds, picture first. */
+  const held = () => browser.film().buffers.map((buffer) => [buffer.held[0]?.[0], buffer.held.at(-1)?.[1]]);
+  return { browser, server, player, closing, onFailed, start, held };
+}
+
+describe("a film rewrapped in the tab", () => {
+  it("holds a minute ahead of the playhead and no more, picture and sound", async () => {
+    const { start, player, held, browser } = await open({ seconds: 300, keyEvery: 5, sound: "aac" });
+    expect(start).toBe("playing");
+    expect(player.src).toBe("blob:film");
+    expect(browser.film().types).toEqual(['video/mp4; codecs="avc1.42c00a"', 'audio/mp4; codecs="mp4a.40.2"']);
+    const [picture, sound] = await settled(held);
+    // The second at 60 is read; the group of pictures it starts closes with the next one.
+    expect(picture).toEqual([0, 60]);
+    expect(sound[0]).toBe(0);
+    expect(sound[1]).toBeGreaterThanOrEqual(58);
+    expect(sound[1]).toBeLessThanOrEqual(61);
+    player.playTo(20);
+    expect((await settled(held))[0]).toEqual([0, 80]);
+  });
+
+  it("lets go of what is more than half a minute behind", async () => {
+    const { player, held } = await open({ seconds: 300, keyEvery: 5, sound: "aac" });
+    await settled(held);
+    player.playTo(29);
+    expect((await settled(held))[0]).toEqual([0, 85]);
+    player.playTo(47);
+    const [picture, sound] = await settled(held);
+    expect(picture[0]).toBeGreaterThanOrEqual(17);
+    expect(picture[0]).toBeLessThanOrEqual(47);
+    expect(sound[0]).toBeGreaterThanOrEqual(17);
+    expect(sound[0]).toBeLessThanOrEqual(47);
+  });
+
+  it("keeps the pictures being shown when a whole group is longer than what it lets go", async () => {
+    const { player, held } = await open({ seconds: 300, keyEvery: 50 });
+    await settled(held);
+    player.playTo(45);
+    await settled(held);
+    player.playTo(95);
+    const [picture] = await settled(held);
+    expect(picture[0]).toBe(50);
+  });
+
+  it("starts again at a seek outside what it holds, and reads nothing in between", async () => {
+    const { player, held, server } = await open({ seconds: 3000, keyEvery: 5, sound: "aac", bytes: 16384 });
+    await settled(held);
+    const before = server.asked.length;
+    player.currentTime = 2502;
+    const [picture] = await settled(held);
+    expect(picture).toEqual([2500, 2560]);
+    const size = Math.max(...server.asked.map(([, to]) => to));
+    expect(server.asked.slice(before).filter(([from]) => from > size * 0.4 && from < size * 0.75)).toEqual([]);
+  });
+
+  it("goes on with the same conversion after a seek inside what it holds", async () => {
+    const { player, held } = await open({ seconds: 300, keyEvery: 5 });
+    await settled(held);
+    player.currentTime = 33;
+    expect((await settled(held))[0]).toEqual([0, 90]);
+  });
+
+  it("begins at the second it is given", async () => {
+    const { player, held } = await open({ seconds: 300, keyEvery: 5 }, 142);
+    expect(player.currentTime).toBe(142);
+    expect((await settled(held))[0]).toEqual([140, 200]);
+  });
+
+  it("has ended once all of it is there, also when the beginning is let go after that", async () => {
+    const { player, held, browser } = await open({ seconds: 80, keyEvery: 5, sound: "aac" });
+    player.playTo(25);
+    await settled(held);
+    expect(browser.film().readyState).toBe("ended");
+    player.playTo(70);
+    expect((await settled(held))[0][0]).toBeGreaterThanOrEqual(40);
+    expect(browser.film().readyState).toBe("ended");
+  });
+
+  it("says that a picture is HEVC when the browser can't decode it, and leaves the element alone", async () => {
+    const { start, player } = await open({ seconds: 10, keyEvery: 5, picture: "hevc" });
+    expect(start).toBe("no HEVC");
+    expect(player.src).toBe("");
+  });
+
+  it("tells once that the file can't be read any more", async () => {
+    const { player, server, held, onFailed } = await open({ seconds: 3000, keyEvery: 5, sound: "aac", bytes: 16384 });
+    await settled(held);
+    server.down = true;
+    player.currentTime = 2502;
+    await settled(() => onFailed.mock.calls.length);
+    expect(onFailed.mock.calls).toEqual([["network"]]);
+  });
+
+  it("asks for nothing more once it is closed", async () => {
+    const { player, server, held, closing, onFailed } = await open({ seconds: 3000, keyEvery: 5, bytes: 16384 });
+    await settled(held);
+    closing.abort();
+    const asked = server.asked.length;
+    player.playTo(1000);
+    player.currentTime = 2000;
+    await settled(() => server.asked.length);
+    expect(server.asked).toHaveLength(asked);
+    expect(player.src).toBe("");
+    expect(onFailed).not.toHaveBeenCalled();
+  });
+});
+
+describe("a film with Dolby sound", () => {
+  it("starts the decoder's worker from a file of our own address, never from a blob", async () => {
+    const workers: string[] = [];
+    vi.stubGlobal(
+      "Worker",
+      class extends EventTarget {
+        constructor(url: string | URL) {
+          super();
+          workers.push(String(url));
+        }
+        postMessage() {}
+        terminate() {}
+      },
+    );
+    vi.stubGlobal("AudioEncoder", {
+      isConfigSupported: async (config: { codec: string }) => ({ supported: config.codec === "opus" }),
+    });
+    const { start, browser } = await open({ seconds: 20, keyEvery: 5, sound: "ac3" });
+    expect(start).toBe("playing");
+    expect(browser.film().types[1]).toBe('audio/mp4; codecs="opus"');
+    await settled(() => workers.length);
+    expect(workers).toHaveLength(1);
+    expect(workers[0]).toMatch(/^\/[^/].*\/mediabunny-ac3\.worker\.js$/);
+  });
+});

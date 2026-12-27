@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  firstSecond,
   forgetPosition,
   rememberPosition,
   RESUME_MAX_ENTRIES,
@@ -84,5 +85,19 @@ describe("forgetPosition", () => {
 describe("resumeKey", () => {
   it("separates the same path in different roots", () => {
     expect(resumeKey("home", "a.mp4")).not.toBe(resumeKey("notes", "a.mp4"));
+  });
+});
+
+describe("firstSecond", () => {
+  it("is where the window had the track, inside its length and without a word about it", () => {
+    expect(firstSecond({ startAt: 42, resumeAt: 100 }, 300)).toEqual({ second: 42, isResumed: false });
+    expect(firstSecond({ startAt: 0, resumeAt: 100 }, 300)).toEqual({ second: 0, isResumed: false });
+    expect(firstSecond({ startAt: 400, resumeAt: null }, 300)).toEqual({ second: 300, isResumed: false });
+  });
+
+  it("is the place remembered from another time, when that is worth going back to", () => {
+    expect(firstSecond({ startAt: null, resumeAt: 100 }, 300)).toEqual({ second: 100, isResumed: true });
+    expect(firstSecond({ startAt: null, resumeAt: 30 }, 300)).toEqual({ second: 0, isResumed: false });
+    expect(firstSecond({ startAt: null, resumeAt: null }, 300)).toEqual({ second: 0, isResumed: false });
   });
 });

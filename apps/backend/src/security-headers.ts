@@ -10,6 +10,8 @@ function policy(browserProxyOrigin: string | null): string {
     "frame-ancestors 'none'",
     "form-action 'self'",
     "img-src 'self' data: blob:",
+    // A film the Media Player rewraps is a Media Source, which has a blob address.
+    "media-src 'self' blob:",
     "font-src 'self' data:",
     "style-src 'self' 'unsafe-inline'",
     "script-src 'self' 'wasm-unsafe-eval'",

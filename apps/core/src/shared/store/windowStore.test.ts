@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  clearLayout,
   computeSnapGeometry,
   fullScreenArea,
   fullScreenOnTop,
@@ -609,6 +610,8 @@ describe("snapped windows share their edge", () => {
     return [position.x, position.y, size.width, size.height];
   };
   const at70 = { x: 0.7, left: 0.5, right: 0.5 };
+  const LAYOUT = "imbatranimos:window-layout";
+  const LINES = "imbatranimos:snap-splits";
 
   beforeEach(() => {
     window.innerWidth = 1600;
@@ -675,28 +678,77 @@ describe("snapped windows share their edge", () => {
     expect(box(open("left"))).toEqual([0, 0, 800, 956]);
   });
 
-  it("stays through a reload, and is half in a layout kept without one", () => {
+  const reload = () => {
+    useWindowStore.setState({ windows: [], snapSplits: {} });
+    store().restoreLayout();
+    store().reflowToViewport();
+    return store().windows.map((w) => box(w.id));
+  };
+  const halves = [
+    [0, 0, 800, 956],
+    [800, 0, 800, 956],
+  ];
+
+  it("stays through a reload", () => {
     open("left");
     open("right");
     store().setSnapSplit(1, at70);
     store().persistLayout();
-    const reload = () => {
-      useWindowStore.setState({ windows: [], snapSplits: {} });
-      store().restoreLayout();
-      store().reflowToViewport();
-      return store().windows.map((w) => box(w.id));
-    };
     expect(reload()).toEqual([
       [0, 0, 1120, 956],
       [1120, 0, 480, 956],
     ]);
+  });
 
-    const { windows } = JSON.parse(sessionStorage.getItem("imbatranimos:window-layout")!) as { windows: unknown[] };
-    sessionStorage.setItem("imbatranimos:window-layout", JSON.stringify(windows));
-    expect(reload()).toEqual([
-      [0, 0, 800, 956],
-      [800, 0, 800, 956],
+  it("is kept beside the windows, which stay the plain list a shell without lines reads", () => {
+    open("left");
+    open("right");
+    store().setSnapSplit(1, at70);
+    store().persistLayout();
+    const kept = JSON.parse(sessionStorage.getItem(LAYOUT)!) as { appId: string; snapState: string }[];
+    expect(kept.map((w) => [w.appId, w.snapState])).toEqual([
+      ["files", "left"],
+      ["files", "right"],
     ]);
+  });
+
+  it.each([
+    ["nothing is kept for them", null],
+    ["what is kept is not JSON", "{"],
+    ["what is kept is no object", "null"],
+  ])("is half when %s", (_what, lines) => {
+    const kept = { appId: "files", title: "", workspaceId: 1, isMaximized: false, isVisible: true, zIndex: 1 };
+    const place = { position: { x: 0, y: 0 }, size: DEFAULT };
+    sessionStorage.setItem(
+      LAYOUT,
+      JSON.stringify([
+        { ...kept, ...place, snapState: "left" },
+        { ...kept, ...place, snapState: "right" },
+      ]),
+    );
+    if (lines !== null) sessionStorage.setItem(LINES, lines);
+    expect(reload()).toEqual(halves);
+  });
+
+  it("is half through a reload once the windows it was set for are gone", () => {
+    const [files, notes] = [open("left"), open("right")];
+    store().setSnapSplit(1, at70);
+    store().persistLayout();
+    store().closeWindow(files);
+    store().closeWindow(notes);
+    open("left");
+    open("right");
+    store().persistLayout();
+    expect(reload()).toEqual(halves);
+  });
+
+  it("leaves the tab with the layout on a log-off", () => {
+    open("left");
+    store().setSnapSplit(1, at70);
+    store().persistLayout();
+    expect([LAYOUT, LINES].map((key) => sessionStorage.getItem(key) === null)).toEqual([false, false]);
+    clearLayout();
+    expect([LAYOUT, LINES].map((key) => sessionStorage.getItem(key))).toEqual([null, null]);
   });
 
   it("lets a window off its half where it is", () => {

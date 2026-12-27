@@ -214,10 +214,11 @@ export type PersistedWindow = {
 /** Where the lines between the snapped windows of each workspace are; a workspace without an entry has halves. */
 type SnapSplits = Partial<Record<WorkspaceId, SnapSplit>>;
 
-/** The tab's layout as it is kept. An older tab kept the windows alone, as an array. */
 type KeptLayout = { windows: PersistedWindow[]; snapSplits?: SnapSplits };
 
 const LAYOUT_STORAGE_KEY = "imbatranimos:window-layout";
+/** Kept apart from the windows, so that an older shell in the same tab still reads those as the array it expects. */
+const SNAP_SPLITS_KEY = "imbatranimos:snap-splits";
 const ACTIVE_WORKSPACE_KEY = "imbatranimos:active-workspace";
 
 /**
@@ -307,24 +308,32 @@ export function keepLinuxPlaces(windows: WindowInstance[]): void {
 }
 
 export function saveLayout(windows: WindowInstance[], snapSplits: SnapSplits = {}): void {
-  const data: KeptLayout = {
-    windows: [...windows.filter((w) => !isLinuxWindow(w.appId) || w.linux).map(persisted), ...linuxPlaces],
-    ...(Object.keys(snapSplits).length > 0 ? { snapSplits } : {}),
-  };
+  const kept = [...windows.filter((w) => !isLinuxWindow(w.appId) || w.linux).map(persisted), ...linuxPlaces];
   try {
-    sessionStore()?.setItem(LAYOUT_STORAGE_KEY, JSON.stringify(data));
+    const store = sessionStore();
+    store?.setItem(LAYOUT_STORAGE_KEY, JSON.stringify(kept));
+    if (Object.keys(snapSplits).length > 0) store?.setItem(SNAP_SPLITS_KEY, JSON.stringify(snapSplits));
+    else store?.removeItem(SNAP_SPLITS_KEY);
   } catch {
     // quota exceeded or private mode — silently skip
   }
 }
 
-function readKeptLayout(): KeptLayout {
+function keptJson(key: string): unknown {
   try {
-    const kept = JSON.parse(sessionStore()?.getItem(LAYOUT_STORAGE_KEY) ?? "[]") as KeptLayout | PersistedWindow[];
-    return Array.isArray(kept) ? { windows: kept } : { ...kept, windows: kept.windows ?? [] };
+    return JSON.parse(sessionStore()?.getItem(key) ?? "null");
   } catch {
-    return { windows: [] };
+    return null;
   }
+}
+
+function readKeptLayout(): KeptLayout {
+  const windows = keptJson(LAYOUT_STORAGE_KEY);
+  const snapSplits = keptJson(SNAP_SPLITS_KEY);
+  return {
+    windows: Array.isArray(windows) ? (windows as PersistedWindow[]) : [],
+    ...(snapSplits ? { snapSplits } : {}),
+  };
 }
 
 export function loadLayout(): PersistedWindow[] {
@@ -340,6 +349,7 @@ function loadSnapSplits(): SnapSplits {
 
 export function clearLayout(): void {
   sessionStore()?.removeItem(LAYOUT_STORAGE_KEY);
+  sessionStore()?.removeItem(SNAP_SPLITS_KEY);
 }
 
 /** What a full-screen window covers: the whole tab, or down to the taskbar on a touch-only screen, where that stays. */

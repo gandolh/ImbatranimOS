@@ -195,9 +195,9 @@ describe("Linux windows after a reload", () => {
     expect(linuxWindows()[0].position).not.toEqual({ x: 410, y: 120 });
     useWindowStore.getState().persistLayout();
     const saved = JSON.parse(sessionStorage.getItem("imbatranimos:window-layout")!) as {
-      windows: { linux?: { toplevel: number } }[];
-    };
-    expect(saved.windows.map((p) => p.linux?.toplevel)).toEqual([6]);
+      linux?: { toplevel: number };
+    }[];
+    expect(saved.map((p) => p.linux?.toplevel)).toEqual([6]);
   });
 
   it("give a new session no old places, even under the same ids", () => {

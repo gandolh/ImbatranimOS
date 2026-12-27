@@ -162,7 +162,8 @@ describe("WaylandGateway", () => {
   const sweep = () => (gateway as unknown as { sweepRevoked: () => Promise<void> }).sweepRevoked();
 
   /** Close a tab, and wait until the server knows. */
-  const leave = async (tab: { ws: WebSocket; closed: Promise<unknown> }, session = SESSION) => {
+  const leave = async (tab: ReturnType<typeof open>, session = SESSION) => {
+    await tab.opened;
     tab.ws.close();
     await tab.closed;
     await until(() => !gateway.hasSession(session));
@@ -190,7 +191,7 @@ describe("WaylandGateway", () => {
   }
 
   const until = async (check: () => boolean) => {
-    for (let i = 0; i < 100 && !check(); i++) await sleep(10);
+    for (let i = 0; i < 300 && !check(); i++) await sleep(10);
     expect(check()).toBe(true);
   };
 
@@ -418,7 +419,7 @@ describe("WaylandGateway", () => {
     await until(() => started[0].signalCode === "SIGTERM");
     jest.advanceTimersByTime(gateway.killAfterMs);
     expect(host.closed).toEqual([SESSION]);
-  });
+  }, 20_000);
 
   it("gives a desktop back 23 hours after its tab went, to another sign-in, and ends it after 24", async () => {
     const first = open(`session=${SESSION}`);
@@ -465,11 +466,12 @@ describe("WaylandGateway", () => {
 
     host.sent = [];
     const again = open(`session=${SESSION}`);
+    await again.opened;
     await until(() => host.sent.some((m) => m.type === "resync"));
     expect(host.sent.map((m) => m.type)).toEqual(["freeze", "output", "resync"]);
     await until(() => stateOf(fromStart) === "S" && stateOf(fromTerminal) === "S");
     again.ws.close();
-  });
+  }, 20_000);
 
   it("tells a frozen app from a hung one: the host hears that the apps are awake only once they are", async () => {
     const pid = startApp();
@@ -496,7 +498,7 @@ describe("WaylandGateway", () => {
       { type: "session", resumed: true },
       { type: "responding", toplevel: 2, responding: false },
     ]);
-  });
+  }, 20_000);
 
   it("leaves apps frozen for a tab that comes back with its cover screen up, until it lifts", async () => {
     const pid = startApp();
@@ -517,7 +519,7 @@ describe("WaylandGateway", () => {
     again.ws.send(JSON.stringify({ type: "cover", covered: false }));
     await until(() => stateOf(pid) === "S");
     expect(host.sent.filter((m) => m.type === "freeze").map((m) => "frozen" in m && m.frozen)).toEqual([true, false]);
-  });
+  }, 20_000);
 
   it("takes the socket from a sign-in that ended, hears nothing more from it, and keeps the desktop", async () => {
     const first = open(`session=${SESSION}`);

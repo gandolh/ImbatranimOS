@@ -9,7 +9,7 @@ tags: [backend, files, backup]
 
 Promoted on 2026-12-27 to [brief
 296](../briefs/todo/296-a-restore-says-that-the-disk-is-full-for-the-database-too.md), [brief
-297](../briefs/todo/297-files-lists-the-start-of-a-tar-with-very-many-files.md) and [brief
+297](../briefs/done/297-files-lists-the-start-of-a-tar-with-very-many-files.md) and [brief
 298](../briefs/blocked/298-extract-says-that-a-folder-is-read-only.md) (waits for its drawing).
 
 Left by [brief 272](../briefs/done/272-a-failed-unpacking-says-why-and-not-its-command.md), which gave a failed `tar` and a full

@@ -27,15 +27,21 @@ const LONGEST_BEFORE_THE_NAME = 80;
 /** A path has 4,096 bytes at most, and a line can hold two of them with every character escaped. */
 const LONGEST_LINE = 40_000;
 
+interface Limits {
+  timeout: number;
+  maxBytes?: number;
+  maxLines?: number;
+  tooManyLines?: () => Error;
+}
+
 /**
  * Give `take` the lines that `tar` writes, one by one: a list of 200,000 names is longer than one would keep whole. Only
  * `\n` ends a line, because a name may have an `\r` in it. `tar` is stopped as soon as there is more than the limits
  * allow.
  */
-function eachLineOfTar(
+export function eachLineOfTar(
   args: string[],
-  { timeout, maxBytes, maxLines }: { timeout: number; maxBytes: number; maxLines: number },
-  tooManyLines: () => Error,
+  { timeout, maxBytes = Infinity, maxLines = Infinity, tooManyLines = () => tooMany(maxLines) }: Limits,
   take: (line: string) => void,
 ): Promise<void> {
   return new Promise((resolve, reject) => {
@@ -89,20 +95,16 @@ export async function readTarListing(
   compression: string,
   { maxEntries, ...limits }: { timeout: number; maxBytes: number; maxEntries: number },
 ): Promise<{ lines: string[]; entries: TarEntry[] }> {
-  const list = (flags: string, maxLines: number, tooManyLines: () => Error, take: (line: string) => void) =>
-    eachLineOfTar([`-${flags}${compression}f`, archiveAbs], { ...limits, maxLines }, tooManyLines, take);
   const lines: string[] = [];
-  await list(
-    "t",
-    maxEntries,
-    () => tooMany(maxEntries),
-    (line) => lines.push(ownCopy(line)),
+  await eachLineOfTar([`-t${compression}f`, archiveAbs], { ...limits, maxLines: maxEntries }, (line) =>
+    lines.push(ownCopy(line)),
   );
 
   const entries: TarEntry[] = [];
   let read = 0;
   let readable = true;
-  await list("tv", lines.length, unreadable, (line) => {
+  const noMore = { ...limits, maxLines: lines.length, tooManyLines: unreadable };
+  await eachLineOfTar([`-tv${compression}f`, archiveAbs], noMore, (line) => {
     if (readable) readable = addEntry(entries, lines[read], line);
     read++;
   });

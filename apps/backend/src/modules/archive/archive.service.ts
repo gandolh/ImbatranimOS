@@ -24,6 +24,7 @@ import { openZipEntry, readZipDirectory, ZipFormatError } from "./zip-reader";
 import { DEFLATE_LEVEL, ZipWriter } from "./zip-writer";
 import {
   closedFolders,
+  eachLineOfTar,
   entryPath,
   entrySegments,
   readTarListing,
@@ -487,17 +488,15 @@ export class ArchiveService {
     truncated: boolean;
   }> {
     const flag = this.tarFlag(flavour);
-    const { stdout } = await execFileAsync("tar", [`-tv${flag}f`, archiveAbs], {
-      timeout: TAR_TIMEOUT_MS,
-      env: childEnv(),
-      maxBuffer: TAR_MAX_BUFFER,
-    }).catch((err: unknown) => this.tarFailed(err, flavour));
-    const lines = stdout.split("\n").filter((l) => l.trim().length > 0);
-    const truncated = lines.length > MAX_ENTRIES();
+    const maxEntries = MAX_ENTRIES();
     const entries: ArchiveEntry[] = [];
-    for (const line of lines.slice(0, MAX_ENTRIES())) {
-      entries.push(parseTarListLine(line));
-    }
+    let truncated = false;
+    // `tar` reads to the end all the same, so that an archive with damage further on isn't shown as a whole one.
+    await eachLineOfTar([`-tv${flag}f`, archiveAbs], { timeout: TAR_TIMEOUT_MS }, (line) => {
+      if (line.trim() === "") return;
+      if (entries.length < maxEntries) entries.push(parseTarListLine(line));
+      else truncated = true;
+    }).catch((err: unknown) => this.tarFailed(err, flavour));
     return { entries, refused: [], encrypted: false, truncated };
   }
 

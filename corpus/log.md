@@ -8532,7 +8532,7 @@ code before it became a brief. Nothing was built.
 - [Brief 296](briefs/todo/296-a-restore-says-that-the-disk-is-full-for-the-database-too.md), A restore says that the
   disk is full when the database runs out of room too: a restore whose database fills the disk answers with the
   sentence for a full disk.
-- [Brief 297](briefs/todo/297-files-lists-the-start-of-a-tar-with-very-many-files.md), Files lists the start of a tar
+- [Brief 297](briefs/done/297-files-lists-the-start-of-a-tar-with-very-many-files.md), Files lists the start of a tar
   with very many files and doesn't call it damaged: a tar with more names than fit into 32 MB opens in Files with the
   start of its list.
 - [Brief 298](briefs/blocked/298-extract-says-that-a-folder-is-read-only.md), waits for its drawing, Extract says in
@@ -8642,3 +8642,9 @@ are closed: [the icons of Linux apps](todos/what-linux-apps-icons-left-open.md) 
 The server reads `tar`'s long listing line by line and keeps only the names. A backup with 200,000 names of 560 letters takes it to 467 MB
 instead of 807, and to 664 instead of 1,325 with an emoji in each name. What is refused, and the words for it, stay the same.
 [Brief 293](briefs/done/293-a-long-listing-of-a-backup-takes-less-memory.md) has the numbers. Ready for deploy.
+
+## [2026-12-27] done | Files lists the start of a tar with very many files
+
+A tar whose list is longer than 32 MB, about 400,000 files, was called damaged. Files now shows its first 10,000 entries and says that the list
+is cut short, as it does for every tar with more than 10,000. `tar` still reads to the end, so real damage is still named.
+[Brief 297](briefs/done/297-files-lists-the-start-of-a-tar-with-very-many-files.md) has the numbers. Ready for deploy.

@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   setMinSizeResolver,
+  titleBarHeight,
   topVisibleWindowId,
   useWindowStore,
   type SnapRegion,
@@ -188,6 +189,40 @@ describe("a title-band button on a touch-only screen", () => {
     expect(close.className).toContain("touch:h-[44px]");
     expect(close.className).toContain("touch:w-[44px]");
     expect(close.parentElement!.parentElement!.className).toContain("touch:h-[48px]");
+  });
+});
+
+describe("the title bar's height", () => {
+  const { innerWidth, matchMedia } = window;
+  afterEach(() => {
+    window.innerWidth = innerWidth;
+    window.matchMedia = matchMedia;
+    document.documentElement.removeAttribute("data-os-theme");
+  });
+
+  it("is the one that a Linux app's window is sized with, in each look, on a touch screen and on a phone", () => {
+    useWindowStore.setState({ windows: [win("a", 1)], nextZIndex: 2, activeWorkspace: 1 });
+    renderA(() => undefined);
+    const bar = container.querySelector('[title="Close"]')!.closest("[style]")!;
+    const drawn = Object.fromEntries(
+      [...bar.classList].flatMap((c) => {
+        const [, variant, height] = /^(?:(\w+):)?h-\[(\d+)px\]$/.exec(c) ?? [];
+        return height ? [[variant ?? "classic", Number(height)]] : [];
+      }),
+    );
+    const sizedWith = (look: string, width: number, touch = false) => {
+      document.documentElement.setAttribute("data-os-theme", look);
+      window.innerWidth = width;
+      window.matchMedia = ((query: string) => ({ matches: touch, media: query })) as unknown as typeof matchMedia;
+      return titleBarHeight();
+    };
+    expect(drawn).toEqual({ classic: 30, apricot: 40, touch: 48, phone: 48 });
+    expect(drawn).toEqual({
+      classic: sizedWith("classic", 1280),
+      apricot: sizedWith("apricot", 1280),
+      touch: sizedWith("apricot", 1280, true),
+      phone: sizedWith("apricot", 599),
+    });
   });
 });
 
@@ -392,6 +427,37 @@ describe("the edge that snapped windows share", () => {
     act(() => useWindowStore.getState().hideWindow("b"));
     drag("e", [999, 400], [1590, 400]);
     expect(boxes()[0]).toEqual([0, 0, 1280, 956]);
+  });
+
+  it.each([
+    ["classic", 624],
+    ["apricot", 614],
+  ])("stops where a Linux window under it is at its smallest, with our title bar in the %s look", (look, line) => {
+    document.documentElement.setAttribute("data-os-theme", look);
+    useLinuxWindowsStore.getState().add({
+      toplevel: 7,
+      windowId: "b",
+      pid: 0,
+      parent: null,
+      modal: false,
+      title: "b",
+      appId: "foot",
+      width: 400,
+      height: 300,
+      scale: 1,
+      geometry: { x: 0, y: 0, width: 400, height: 300 },
+      decorations: "server",
+      min: { width: 100, height: 300 },
+      max: { width: 0, height: 0 },
+    });
+    snap({ a: "tl", b: "bl" });
+    drag("s", [400, 477], [400, 900]);
+    expect([boxes()[0], boxes()[1]]).toEqual([
+      [0, 0, 800, line],
+      [0, line, 800, 956 - line],
+    ]);
+    act(() => useLinuxWindowsStore.getState().clear());
+    document.documentElement.removeAttribute("data-os-theme");
   });
 
   it("moves both lines from the corner where they meet", () => {

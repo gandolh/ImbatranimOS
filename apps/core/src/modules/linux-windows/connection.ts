@@ -5,6 +5,7 @@ import {
   fullScreenArea,
   keepLinuxPlaces,
   takeLinuxPlace,
+  titleBarHeight,
   topVisibleWindowId,
   useWindowStore,
 } from "../../shared/store/windowStore";
@@ -619,7 +620,7 @@ export class LinuxWindowsConnection {
       return;
     }
     const s = shape(m);
-    const chrome = linuxWindowChrome(s.decorations === "server");
+    const chrome = linuxWindowChrome(s.decorations === "server", titleBarHeight());
     const key = { session: this.session, toplevel: m.toplevel };
     const place = this.resuming ? takeLinuxPlace(key) : null;
     const parentId = s.parent === null ? undefined : windowForToplevel(s.parent)?.windowId;

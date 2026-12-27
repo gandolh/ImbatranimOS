@@ -13,6 +13,7 @@ import {
   setMinSizeResolver,
   TASKBAR_HEIGHT,
   taskbarHeight,
+  titleBarHeight,
   TITLEBAR_MIN_VISIBLE,
   useWindowStore,
 } from "./windowStore";
@@ -1027,6 +1028,25 @@ describe("a touch-only screen", () => {
     touchOnly(false);
     expect(taskbarHeight(1280)).toBe(44);
     expect(taskbarHeight(390)).toBe(56);
+  });
+
+  it("has a 48 px title bar in both looks, as a phone does, and a mouse screen 40 in Apricot and 30 in Classic", () => {
+    const { innerWidth } = window;
+    const looks = () =>
+      ["apricot", "classic"].map((look) => {
+        document.documentElement.setAttribute("data-os-theme", look);
+        return titleBarHeight();
+      });
+    window.innerWidth = 1280;
+    touchOnly(false);
+    expect(looks()).toEqual([40, 30]);
+    touchOnly(true);
+    expect(looks()).toEqual([48, 48]);
+    touchOnly(false);
+    window.innerWidth = 390;
+    expect(looks()).toEqual([48, 48]);
+    window.innerWidth = innerWidth;
+    document.documentElement.removeAttribute("data-os-theme");
   });
 
   it("opens every window maximized above the taskbar at any width (2026-12-11)", () => {

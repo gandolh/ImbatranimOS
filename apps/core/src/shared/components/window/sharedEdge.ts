@@ -1,13 +1,13 @@
 import { linuxWindowChrome } from "../../../modules/linux-windows/kind";
 import { useLinuxWindowsStore } from "../../../modules/linux-windows/linuxWindowsStore";
 import { HALVES, linesAt, moveLines } from "../../store/snapSplit";
-import { appMinSize, desktopSize, useWindowStore, type WindowInstance } from "../../store/windowStore";
+import { appMinSize, desktopSize, titleBarHeight, useWindowStore, type WindowInstance } from "../../store/windowStore";
 
 /** The smallest a window gets: the app's own minimum, and for a Linux app our frame around it. */
 export function smallestSize({ id, appId }: Pick<WindowInstance, "id" | "appId">): { width: number; height: number } {
   const linux = useLinuxWindowsStore.getState().byWindow[id];
   if (!linux) return appMinSize(appId);
-  const chrome = linuxWindowChrome(linux.decorations === "server");
+  const chrome = linuxWindowChrome(linux.decorations === "server", titleBarHeight());
   return {
     width: Math.max(120, linux.min.width + chrome.width),
     height: Math.max(80, linux.min.height + chrome.height),

@@ -155,6 +155,12 @@ export function taskbarHeight(width: number = window.innerWidth): number {
   return isPhoneWidth(width) || isTouchOnly() ? PHONE_TASKBAR_HEIGHT : TASKBAR_HEIGHT;
 }
 
+/** The height of a window's title bar (`Window.tsx`): 48 on a phone or any touch-only screen, else 40 in Apricot and 30 in Classic. */
+export function titleBarHeight(): number {
+  if (isPhoneWidth(window.innerWidth) || isTouchOnly()) return 48;
+  return document.documentElement.getAttribute("data-os-theme") === "apricot" ? 40 : 30;
+}
+
 export const TITLEBAR_MIN_VISIBLE = 28;
 
 type MinSizeResolver = (appId: string) => { width: number; height: number };

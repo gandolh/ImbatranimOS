@@ -8581,7 +8581,7 @@ code before it became a brief. Nothing was built.
   one window, not all: a window's record that can't be read is skipped at a reload, and the others open.
 - [Brief 317](briefs/todo/317-a-linux-apps-picture-keeps-up-with-a-dragged-edge.md), A Linux app's picture keeps up
   with a dragged edge: a window with a new size no longer waits for the host's next step.
-- [Brief 318](briefs/todo/318-a-linux-window-opens-as-tall-as-its-picture.md), A Linux window with our title bar opens
+- [Brief 318](briefs/done/318-a-linux-window-opens-as-tall-as-its-picture.md), A Linux window with our title bar opens
   as tall as its picture: a Linux app's window no longer cuts the bottom ten pixels in the Apricot look.
 - [Brief 319](briefs/todo/319-the-session-bus-ends-with-its-session.md), A session bus never outlives its session: the
   session bus is counted from the moment it starts, so its session's end stops it.
@@ -8647,3 +8647,9 @@ It keeps the place from before the snap now. [Brief 315](briefs/done/315-a-snapp
 One damaged entry in the list the tab keeps stopped every window from coming back after a reload. The check that the server's copy of the desktop
 went through reads the tab's list too now, so only the damaged window is missing.
 [Brief 316](briefs/done/316-a-damaged-window-record-costs-one-window.md). Ready for deploy.
+
+## [2026-12-27] done | A Linux window with our title bar opens as tall as its picture
+
+The window of a Linux app that leaves its title bar to the desktop was sized with the classic bar's 30 px in every look, so Apricot, whose bar is 40,
+cut ten rows off the picture. One function answers the bar's height now, for the window and for the smallest height at a shared edge.
+[Brief 318](briefs/done/318-a-linux-window-opens-as-tall-as-its-picture.md). Ready for deploy.

@@ -384,7 +384,6 @@ export class LinuxAppsService implements OnModuleDestroy {
       commit === pins.image?.commit
         ? required(this.paths, "the Linux apps paths").indexDir
         : pinIndexDir(required(this.paths, "the Linux apps paths"), commit);
-    this.touchIndex();
     return this.loadRows(commit, dir);
   }
 
@@ -422,9 +421,8 @@ export class LinuxAppsService implements OnModuleDestroy {
   }
 
   /**
-   * The index is large in memory. It goes 5 minutes after the last search or comparison, with one collection, because
-   * an idle backend runs none and would keep the memory. A list of another pin, which nobody holds after the comparison,
-   * goes in the same collection.
+   * The index is large in memory. It goes 5 minutes after the last search, with one collection, because an idle backend
+   * runs none and would keep the memory.
    */
   private touchIndex(): void {
     if (this.idleTimer) clearTimeout(this.idleTimer);

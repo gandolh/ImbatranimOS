@@ -1,7 +1,7 @@
 import { ConflictException } from "@nestjs/common";
 import type { ChildProcess } from "child_process";
 import { EventEmitter } from "events";
-import { copyFileSync, mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "fs";
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "fs";
 import { tmpdir } from "os";
 import { join } from "path";
 import { constants, PerformanceObserver, type PerformanceEntry } from "perf_hooks";
@@ -16,7 +16,6 @@ import {
   resolveFileInHome,
   type OpenIcon,
 } from "./linux-apps.service";
-import { pinIndexDir } from "./linux-apps.paths";
 
 const mockSpawn = jest.fn<ChildProcess, unknown[]>();
 const mockRun = jest.fn((...args: unknown[]) => {
@@ -256,25 +255,6 @@ describe("LinuxAppsService", () => {
       expect((await apps.status()).index).toBe("building");
       expect(await apps.search("firefox")).toHaveLength(1);
       expect(await asked()).toBe(0);
-    });
-
-    it("another pin's list, read to compare versions, goes with the same one collection", async () => {
-      const other = "d".repeat(40);
-      const dir = pinIndexDir(m.paths, other);
-      mkdirSync(dir, { recursive: true });
-      copyFileSync(join(m.paths.indexDir, "packages.json.br"), join(dir, "packages.json.br"));
-      const compared = async () => {
-        const rows = await apps.rowsFor(other);
-        expect(rows.map((row) => row[0])).toContain("firefox");
-        return new WeakRef(rows);
-      };
-      const list = await compared();
-      await turn();
-      expect(list.deref()).toBeDefined();
-      await turn();
-      jest.advanceTimersByTime(5 * MINUTE);
-      expect(list.deref()).toBeUndefined();
-      expect(await asked()).toBe(1);
     });
   });
 

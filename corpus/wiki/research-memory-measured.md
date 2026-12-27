@@ -78,15 +78,11 @@ Measured on the built backend's modules with the real list, without the server r
 The memory comes back 5 to 10 seconds after the collection, not at once, because V8 keeps the freed pages for a while. On the
 busy machine it took more than 12 seconds twice.
 
-**Another pin's list.** An update check reads the list of a second nixpkgs commit, compares and lets it go. It gets the same
-timer and the same one collection. It didn't need it here: the backend read 119 to 121 just after such a comparison and
-37 to 39 a minute later, before the timer. Reading a list allocates enough for V8 to collect by itself, and by then nobody
-holds this one. The drop after it gave back at most 1.3.
-
 ## Left as it is
 
 | What | Number | Why |
 |---|---|---|
+| The same drop for a list of another pin, which an update check reads to compare versions and lets go | at most 1.3 | V8 collects that one by itself: the backend read 119 to 121 just after a comparison, and 37 to 39 a minute later. A collection that buys nothing is a pause for nothing |
 | One string for each package in place of an array | 15.2 in place of 33.5, in a test apart | With the cut, the list is in memory for minutes |
 | An empty stand-in for libphonenumber-js, which only class-validator's phone check loads | 1.6 | It replaces a dependency's own dependency, and breaks the day somebody uses that check |
 | One collection 60 seconds after the last archive job | 1.3, and the brief's bar was 60 | Measured, not built. [Round 44](research-performance-sweep-9.md) found 121 of dead Buffers after ten jobs. In this image the backend was back at 76 within 30 seconds of a job of 5,604 files |

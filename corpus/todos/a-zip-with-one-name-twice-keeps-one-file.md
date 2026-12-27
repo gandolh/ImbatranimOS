@@ -7,7 +7,7 @@ tags: [archive, files]
 
 # A zip that holds one name twice keeps one file, and says nothing
 
-Promoted on 2026-12-27 to [brief 294](../briefs/todo/294-the-later-of-two-zip-entries-with-one-name-wins.md).
+Promoted on 2026-12-27 to [brief 294](../briefs/done/294-the-later-of-two-zip-entries-with-one-name-wins.md).
 
 `extractZip` in `apps/backend/src/modules/archive/archive.service.ts` puts a zip's entries in a map by their name, so of
 two entries with one name the later one is unpacked and the first is gone without a word. With the same stored name it

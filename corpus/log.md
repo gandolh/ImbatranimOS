@@ -8524,7 +8524,7 @@ code before it became a brief. Nothing was built.
 - [Brief 293](briefs/done/293-a-long-listing-of-a-backup-takes-less-memory.md), The preview of a backup with very long
   names takes about half the memory: the long listing of a tar is read line by line and not kept, and a path no longer
   copies its name.
-- [Brief 294](briefs/todo/294-the-later-of-two-zip-entries-with-one-name-wins.md), Of two zip entries with one name,
+- [Brief 294](briefs/done/294-the-later-of-two-zip-entries-with-one-name-wins.md), Of two zip entries with one name,
   the later one is what lands on the disk: a zip that writes one path twice always leaves the later one, as `unzip -o`
   does.
 - [Brief 295](briefs/todo/295-files-previews-the-text-of-a-subtitle-file.md), Files previews the text of a subtitle
@@ -8654,3 +8654,10 @@ is cut short, as it does for every tar with more than 10,000. `tar` still reads 
 SQLite has a code of its own for a full disk. When a restore met it, the restore was undone and Settings said "Internal server error". It gets
 the sentence for a full disk now. [Brief 296](briefs/done/296-a-restore-says-that-the-disk-is-full-for-the-database-too.md) has the cases.
 Ready for deploy.
+
+## [2026-12-27] done | Of two zip entries for one path, the later one is unpacked
+
+"a.txt" and "./a.txt" in one zip were written at the same time into one file, which came out as a mix of the two or as the old one. Files now
+unpacks only the later one, as `unzip -o` does, and says nothing about it. The rule is on
+[the decisions page](wiki/decisions-desktop.md#2026-12-27--archives-in-files-of-two-zip-entries-for-one-path-the-later-one-is-unpacked), and
+[brief 294](briefs/done/294-the-later-of-two-zip-entries-with-one-name-wins.md) has the comparison. Ready for deploy.

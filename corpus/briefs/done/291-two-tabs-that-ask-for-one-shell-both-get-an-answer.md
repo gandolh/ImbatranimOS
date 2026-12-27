@@ -75,7 +75,7 @@ did not change for this.
 | Acceptance | Evidence |
 |---|---|
 | The two tests pass as plain `it`s and fail with the fix taken out | Held by `pty.replay.spec.ts`; the fix was taken out once |
-| `check-models.mjs run verify-terminal-sessions` gives the recorded results | Run and recorded, eleven configs with those of [292](../todo/292-what-a-page-says-while-it-waits-for-its-shell-counts.md) and 180 |
+| `check-models.mjs run verify-terminal-sessions` gives the recorded results | Run and recorded, eleven configs with those of [292](292-what-a-page-says-while-it-waits-for-its-shell-counts.md) and 180 |
 | `npm run check` exits 0 | Not run here: once for the whole batch, on the merged main |
 
 **Walked** in Chromium at 1280x800, on the built server and client. Two duplicates of a tab asked 25 ms apart, while its answer took 1.4 seconds. The

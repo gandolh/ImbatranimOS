@@ -8472,3 +8472,10 @@ A duplicated tab asks for the shell of the tab it was made from. When two asked 
 dropped a tab that had answered, and that asker got an empty Terminal. They wait for one ping now. The first one that asked gets the shell of a tab
 that is gone, and the others are told. The path came from [brief 180](briefs/todo/180-a-checked-model-of-app-installs-and-terminal-sessions.md)'s
 model. See [the outcome](briefs/done/291-two-tabs-that-ask-for-one-shell-both-get-an-answer.md). Ready for deploy.
+
+## [2026-12-27] done | What a page says while it waits for its shell counts
+
+A page on a new network asks for its shell, and the server waits up to 2 seconds for the old connection to answer. What the page sent in that time was
+lost: a command that was typed, and that its window was closed, so the shell ran on for a day. It is kept now until the shell is the page's own, and
+counts only then. A page that has been signed out meanwhile changes nothing. See
+[the outcome](briefs/done/292-what-a-page-says-while-it-waits-for-its-shell-counts.md). Ready for deploy.

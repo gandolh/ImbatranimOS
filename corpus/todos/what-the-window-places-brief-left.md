@@ -7,7 +7,7 @@ tags: [windows, linux-apps]
 
 # What the window-places brief left
 
-Promoted on 2026-12-27 to [brief 314](../briefs/todo/314-linux-apps-without-a-name-dont-share-a-place.md), [brief
+Promoted on 2026-12-27 to [brief 314](../briefs/done/314-linux-apps-without-a-name-dont-share-a-place.md), [brief
 315](../briefs/done/315-a-snapped-window-that-is-maximised-keeps-its-own-size.md) and [brief
 316](../briefs/done/316-a-damaged-window-record-costs-one-window.md).
 

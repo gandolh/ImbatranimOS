@@ -7,6 +7,9 @@
  */
 export const LINUX_APP_PREFIX = "linux:";
 
+/** The id of every window whose app gives no name of its own, so it says nothing about which program it is. */
+export const NAMELESS_LINUX_APP = `${LINUX_APP_PREFIX}app`;
+
 export function isLinuxWindow(appId: string): boolean {
   return appId.startsWith(LINUX_APP_PREFIX);
 }

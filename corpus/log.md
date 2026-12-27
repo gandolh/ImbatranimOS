@@ -8573,7 +8573,7 @@ code before it became a brief. Nothing was built.
   same three buttons as every window.
 - [Brief 313](briefs/todo/313-an-x11-app-that-starts-full-screen-is-full-screen.md), An X11 app that starts full
   screen is full screen: the host reads an X11 app's wish for full screen from before its window shows.
-- [Brief 314](briefs/todo/314-linux-apps-without-a-name-dont-share-a-place.md), A Linux app that gives no name doesn't
+- [Brief 314](briefs/done/314-linux-apps-without-a-name-dont-share-a-place.md), A Linux app that gives no name doesn't
   open where another one was: a Linux app without an id no longer opens where another nameless app was closed.
 - [Brief 315](briefs/done/315-a-snapped-window-that-is-maximised-keeps-its-own-size.md), A snapped window that is
   maximised keeps its own size: maximising a snapped window no longer makes its half the size it floats at.
@@ -8660,3 +8660,8 @@ After a reload and in the next tab, Image Viewer, Media Player and Notepad may r
 the window had, and the server gives the new window the folder it had given that one. The rules are on
 [the decisions page](wiki/decisions-sessions-and-weight.md#the-folder-comes-back-with-the-window). Pictures that Notepad attached itself stay empty,
 which is [a todo](todos/a-notes-assets-folder-doesnt-come-back.md). Ready for deploy.
+
+## [2026-12-27] done | A Linux app without a name keeps no place
+
+Every Linux app that gives no name of its own shared one remembered place, so it could open where another program was. None is kept or read for them
+now, and they open in the middle. [Brief 314](briefs/done/314-linux-apps-without-a-name-dont-share-a-place.md). Ready for deploy.

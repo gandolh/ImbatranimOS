@@ -12,7 +12,7 @@ import {
 import { useAuthStore } from "../auth/store/authStore";
 import { useLinuxAppsPrefs } from "../../shared/store/keyboardLayout";
 import { busyElsewhere, launchOf, served, watchPresses } from "./launches";
-import { LINUX_APP_PREFIX, linuxWindowChrome } from "./kind";
+import { LINUX_APP_PREFIX, linuxWindowChrome, NAMELESS_LINUX_APP } from "./kind";
 import { decodableVideoCodecs, OPTIONAL_ENCODINGS, paintFrame, parseFrame, VideoStreams } from "./frames";
 import { streamStats, useStreamStatsSwitch } from "./streamStats";
 import { linuxClipboard } from "./clipboard";
@@ -628,7 +628,7 @@ export class LinuxWindowsConnection {
     const launch = this.resuming || parentId ? null : launchOf({ launch: m.launch ?? "", appId: m.app_id, pid: s.pid });
     const windows = useWindowStore.getState();
     const windowId = windows.openWindow(
-      LINUX_APP_PREFIX + (m.app_id || "app"),
+      m.app_id ? LINUX_APP_PREFIX + m.app_id : NAMELESS_LINUX_APP,
       s.title,
       place?.size ?? {
         width: s.geometry.width + chrome.width,

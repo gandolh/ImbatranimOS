@@ -8590,7 +8590,7 @@ code before it became a brief. Nothing was built.
 - [Brief 321](briefs/todo/321-notifications-wait-for-the-next-tab.md), A notification sent while no tab shows the
   desktop is in the next tab's bell: notifications of a left desktop are kept, the last 50, and the next tab finds
   them unread in its bell.
-- [Brief 322](briefs/todo/322-the-folder-comes-back-with-the-window.md), Image Viewer, Media Player and Notepad have
+- [Brief 322](briefs/done/322-the-folder-comes-back-with-the-window.md), Image Viewer, Media Player and Notepad have
   their folder again after a reload: after a reload or in the next tab, Image Viewer, Media Player and Notepad have
   the folder that the desktop gave their window before.
 - [Brief 323](briefs/todo/323-a-window-whose-app-was-uninstalled-closes.md), A window whose app was uninstalled closes
@@ -8653,3 +8653,10 @@ went through reads the tab's list too now, so only the damaged window is missing
 The window of a Linux app that leaves its title bar to the desktop was sized with the classic bar's 30 px in every look, so Apricot, whose bar is 40,
 cut ten rows off the picture. One function answers the bar's height now, for the window and for the smallest height at a shared edge.
 [Brief 318](briefs/done/318-a-linux-window-opens-as-tall-as-its-picture.md). Ready for deploy.
+
+## [2026-12-27] done | The folder comes back with the window
+
+After a reload and in the next tab, Image Viewer, Media Player and Notepad may read the folder of their file again. The kept layout names only the id
+the window had, and the server gives the new window the folder it had given that one. The rules are on
+[the decisions page](wiki/decisions-sessions-and-weight.md#the-folder-comes-back-with-the-window). Pictures that Notepad attached itself stay empty,
+which is [a todo](todos/a-notes-assets-folder-doesnt-come-back.md). Ready for deploy.

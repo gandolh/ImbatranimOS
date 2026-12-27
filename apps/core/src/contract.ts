@@ -72,7 +72,8 @@ export type AppConfig = {
    * directly in it) for that window. For an app that works on a file's
    * neighbours: a player's queue, a viewer's next image, a document's
    * relative images. Without it, the app gets the file alone. An open the
-   * app makes itself never brings the folder.
+   * app makes itself never brings the folder. After a reload, and in the next
+   * tab, the desktop gives the window the same folder again.
    */
   readsOpenedFolder?: boolean;
   /**

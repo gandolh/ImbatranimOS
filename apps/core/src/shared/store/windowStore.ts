@@ -117,6 +117,8 @@ export type WindowInstance = {
    * and maximised state stay as they are, for when it ends.
    */
   fullScreen?: boolean;
+  /** The id it had before the page loaded: the server knows by it which folder the desktop gave that window. */
+  before?: string;
   /** What the app keeps across a reload (`system.window.saveState`): at most {@link WINDOW_STATE_MAX} characters. */
   savedState?: string;
   /**
@@ -173,6 +175,12 @@ export function appMinSize(appId: string): { width: number; height: number } {
   return minSizeResolver(appId);
 }
 
+let readsFolder: (appId: string) => boolean = () => false;
+/** Which apps get the folder of an opened file (`readsOpenedFolder`): the kept layout names their windows' ids. */
+export function setFolderReaders(reads: (appId: string) => boolean): void {
+  readsFolder = reads;
+}
+
 const CASCADE_STEP = 32;
 
 /**
@@ -206,6 +214,8 @@ export function clampToDesktop(
 }
 
 export type PersistedWindow = {
+  /** Kept only for an app that {@link setFolderReaders} names; the window that comes back has another. */
+  id?: string;
   appId: string;
   title: string;
   /**
@@ -285,6 +295,7 @@ export function loadActiveWorkspace(): WorkspaceId {
 
 function persisted(w: PersistedWindow): PersistedWindow {
   return {
+    ...(w.id !== undefined && readsFolder(w.appId) ? { id: w.id } : {}),
     appId: w.appId,
     title: w.title,
     workspaceId: w.workspaceId,
@@ -1370,6 +1381,7 @@ export const useWindowStore = create<WindowStore>((set, get) => ({
       zIndex: p.zIndex,
       snapState: p.snapState,
       workspaceId: clampWorkspace(p.workspaceId),
+      ...(typeof p.id === "string" && readsFolder(p.appId) ? { before: p.id } : {}),
       ...(typeof p.savedState === "string" && p.savedState.length <= WINDOW_STATE_MAX
         ? { savedState: p.savedState }
         : {}),

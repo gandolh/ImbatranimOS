@@ -12,6 +12,9 @@ let left: { id: string; layout: string } | null | "never";
 /** The last windows written for each desktop. */
 let rows: Map<string, Row>;
 let writeStatus: number;
+/** The folders that windows asked to have again, and what the server's answer waits for. */
+let again: { instanceId: string; appId: string; from: string }[];
+let againAnswer: Promise<void>;
 /** The apps the owner's list opens in a new tab. */
 let startupApps: string[];
 
@@ -26,7 +29,18 @@ function screenOf(width: number, height: number) {
 /** One page of the browser, signed in: every module as a page load makes it, over the tab's own storage. */
 async function load() {
   vi.resetModules();
-  const [{ api }, { useAuthStore }, store, lib, { useLinuxWindowsStore }, ui, startup, list, copy] = await Promise.all([
+  const [
+    { api },
+    { useAuthStore },
+    store,
+    lib,
+    { useLinuxWindowsStore },
+    ui,
+    startup,
+    list,
+    copy,
+    { createAppInstance },
+  ] = await Promise.all([
     import("../../lib/axios"),
     import("../../modules/auth/store/authStore"),
     import("../store/windowStore"),
@@ -36,11 +50,16 @@ async function load() {
     import("./startup"),
     import("../store/startupStore"),
     import("./desktopLayout"),
+    import("../../system/appInstance"),
   ]);
   useAuthStore.setState({ authenticated: true });
   if (startupApps?.length) list.useStartupStore.setState({ apps: startupApps });
   api.defaults.adapter = (config) => {
     requests.push(`${config.method} ${config.url}`);
+    if (config.url === "/files/grants/again") {
+      again.push(JSON.parse(config.data as string) as (typeof again)[number]);
+      return againAnswer.then(() => ({ data: "", status: 204, statusText: "No Content", headers: {}, config }));
+    }
     if (left === "never") {
       return new Promise((_, reject) => setTimeout(() => reject(new Error("timeout")), config.timeout));
     }
@@ -62,7 +81,8 @@ async function load() {
     await startup.runStartupApps();
   };
   const state = () => store.useWindowStore.getState();
-  return { ...store, ...lib, state, windows, changed, open, socket, ui, start, PAGE_ID: copy.PAGE_ID };
+  const { PAGE_ID } = copy;
+  return { ...store, ...lib, state, windows, changed, open, socket, ui, start, PAGE_ID, createAppInstance };
 }
 
 /** A new tab: nothing in its storage. */
@@ -107,6 +127,8 @@ beforeEach(() => {
   rows = new Map();
   writeStatus = 204;
   startupApps = [];
+  again = [];
+  againAnswer = Promise.resolve();
   screenOf(1280, 800);
   sessionStorage.clear();
   localStorage.clear();
@@ -251,6 +273,93 @@ describe("a page that loads", () => {
       expect(empty.windows()).toEqual([]);
       expect(empty.ui.desktopSessionId()).toBe(DESKTOP);
     }
+  });
+});
+
+describe("the folder of an opened file", () => {
+  const keptIds = () =>
+    (JSON.parse(sessionStorage.getItem("imbatranimos:window-layout") ?? "[]") as PersistedWindow[]).map((w) => [
+      w.appId,
+      w.id,
+    ]);
+  const idsOf = (page: Page) => page.windows().map((w) => [w.appId, w.id]);
+
+  it("is asked for again after a reload, by the id from before, for the apps that read it", async () => {
+    const before = await newTab();
+    const [picture, track, note] = ["image-viewer", "media-player", "notepad", "file-manager"].map(before.open);
+    await before.changed();
+    expect(keptIds()).toEqual([
+      ["image-viewer", picture],
+      ["media-player", track],
+      ["notepad", note],
+      ["file-manager", undefined],
+    ]);
+    expect(again).toEqual([]);
+
+    const after = await load();
+    await after.start();
+    await vi.advanceTimersByTimeAsync(0);
+    const [newPicture, newTrack, newNote] = after.windows().map((w) => w.id);
+    expect(after.windows().map((w) => w.id)).not.toContain(picture);
+    expect(again).toEqual([
+      { instanceId: newPicture, appId: "image-viewer", from: picture },
+      { instanceId: newTrack, appId: "media-player", from: track },
+      { instanceId: newNote, appId: "notepad", from: note },
+    ]);
+    expect(keptIds()).toEqual([...idsOf(after).slice(0, 3), ["file-manager", undefined]]);
+  });
+
+  it("is asked for by the next tab too, from the server's copy of the desktop", async () => {
+    const first = await newTab();
+    first.socket(true);
+    const picture = first.open("image-viewer");
+    first.open("calculator");
+    await first.changed();
+
+    left = rowOf(first.ui.desktopSessionId());
+    const next = await newTab();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(again).toEqual([{ instanceId: next.windows()[0].id, appId: "image-viewer", from: picture }]);
+  });
+
+  it("comes before the app's first call, and the app goes on without it when it can't be given", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    vi.stubEnv("VITE_API_URL", "http://localhost:3000/api");
+    const before = await newTab();
+    before.open("image-viewer");
+    await before.changed();
+
+    let refuse!: (err: Error) => void;
+    againAnswer = new Promise((_, reject) => (refuse = reject));
+    const sent: string[] = [];
+    vi.stubGlobal("fetch", (input: string | Request) => {
+      sent.push(new URL(typeof input === "string" ? input : input.url, "http://localhost").pathname);
+      return Promise.resolve(new Response("[]", { status: 201, headers: { "Content-Type": "application/json" } }));
+    });
+    const after = await load();
+    await after.start();
+    const [{ id }] = after.windows();
+    const listing = after.createAppInstance("image-viewer", id).http.get("/files");
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(again).toHaveLength(1);
+    expect(sent).toEqual([]);
+
+    refuse(new Error("Request failed with status code 500"));
+    await expect(listing).resolves.toMatchObject({ status: 201 });
+    expect(sent.at(-1)).toMatch(/\/files$/);
+    vi.restoreAllMocks();
+    vi.unstubAllEnvs();
+  });
+
+  it("is not asked for by a layout from before, nor for an app that doesn't read it", async () => {
+    await newTab();
+    const older = [win("image-viewer"), win("calculator", { id: "old-1" }), win("notepad", { id: 7 as never })];
+    sessionStorage.setItem("imbatranimos:window-layout", JSON.stringify(older));
+    const after = await load();
+    await after.start();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(after.windows().map((w) => w.appId)).toEqual(["image-viewer", "calculator", "notepad"]);
+    expect(again).toEqual([]);
   });
 });
 

@@ -95,3 +95,31 @@ All settled. None is open.
 - The existing tests of `apps/backend/test/file-grants.e2e-spec.ts` and `apps/core/src/system/fileGrants.test.ts` pass
   unchanged.
 - `npm run check` exits 0.
+
+## Outcome (2026-12-27)
+
+Built as written. After a reload and in the next tab, a window of Image Viewer, Media Player or Notepad has the folder that
+the desktop gave it before, to read. Ready for deploy (`server`; it has a server half and a web half).
+
+- **The server's row decides.** `POST /api/files/grants/again` takes the new window's id, its app and the id from before
+  (`from`). It looks for the newest `listing` of that id and that app and writes the same folder for the new id. A path in
+  the call is dropped, a folder that is gone gives nothing, and a call with an app's token gets 403 (`USER_ONLY`). A row
+  older than the 30 days, which the next grant sweeps, isn't copied either.
+- **The kept layout names an id for these three apps alone** (`setFolderReaders` in the window store, answered from the
+  registry's `readsOpenedFolder`), in the tab's storage and in the server's copy. An older layout has none and asks nothing.
+- **The call goes out as the windows come back,** in `show()` of `leftDesktop.ts`, through the pending list of
+  `fileGrants.ts`, so an app's first call waits for it. No app's code changed. It also waits for what the old id is still
+  being given: in development React runs the start twice, and the second time asks on behalf of the first one's window.
+- **Tests first:** seven of the grants' spec, four of the e2e spec, three of `fileGrants.test.ts` and three of
+  `leftDesktop.test.ts` failed on the old code. They hold the right app, the newest one, no other kind of grant, a folder
+  beside it (403), a file below it (403), writing (403), the rows from before unchanged, and the listing that waits. The
+  tests that were there pass unchanged.
+- **The two manifests aren't touched:** they had `readsOpenedFolder` already, and that is all it takes.
+- **Pictures that Notepad attached itself stay empty after a reload.** They are in `assets/` below the note's folder, which
+  is a grant of its own that this brief leaves out, and attaching a new one is refused as before. A picture beside the note
+  shows. Read in the code, not seen, and the question is
+  [a todo](../../todos/a-notes-assets-folder-doesnt-come-back.md).
+- **Two reloads within a moment can lose the folder:** the second page asks with an id that the server may not know yet.
+  Opening the file from Files gives it back, as before this brief.
+- **Not run by this build:** the walk in Chromium at both sizes, the throwaway copy of a database and the full
+  `npm run check`. They run once for the six briefs of this batch (315, 316, 318, 322, 314 and 323), after their merge.

@@ -70,7 +70,9 @@ interface Row {
  *   across a backend restart: core mints the window a new token for the same
  *   instance id, and the grants still match it. They end when the window
  *   closes (core drops them, and ending the copy's token does too), and any
- *   left behind by a page that went away are swept by age.
+ *   left behind by a page that went away are swept by age. Until then such a
+ *   window's folder can be given to the one that comes back for it
+ *   ({@link newestListing}).
  */
 @Injectable()
 export class FileGrants {
@@ -125,6 +127,22 @@ export class FileGrants {
       kind: r.kind,
       createdAt: r.created_at,
     }));
+  }
+
+  /**
+   * The folder the desktop gave this copy last to read, for the window that
+   * comes back after a reload; null when there is none that is this app's, or
+   * the next grant sweeps it.
+   */
+  newestListing(instanceId: string, appId: string, now = Date.now()): string | null {
+    const row = this.dbs.db
+      .prepare(
+        `SELECT path FROM file_grants
+         WHERE instance_id = ? AND app_id = ? AND kind = 'listing' AND created_at >= ?
+         ORDER BY created_at DESC, rowid DESC LIMIT 1`,
+      )
+      .get(instanceId, appId, now - GRANT_MAX_AGE_MS) as { path: string } | undefined;
+    return row?.path ?? null;
   }
 
   /** End every grant of every copy of one app: it was uninstalled. */

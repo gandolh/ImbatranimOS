@@ -186,6 +186,40 @@ describe("FileGrants", () => {
     expect(grants.covers(docs, "list", `${HOME}/Music`)).toBe(false);
   });
 
+  describe("the folder a window had", () => {
+    const DAY = 24 * 60 * 60_000;
+    const NOW = 100 * DAY;
+
+    it("is its newest listing, of that window and that app", () => {
+      grants.grant(docs, `${HOME}/Pictures`, "listing", NOW - 3);
+      grants.grant(docs, `${HOME}/Music`, "listing", NOW - 1);
+      grants.grant(docs, `${HOME}/Videos`, "listing", NOW - 2);
+      grants.grant(copy("office-docs", "w2"), `${HOME}/Documents`, "listing", NOW);
+      expect(grants.newestListing("w1", "office-docs", NOW)).toBe(`${HOME}/Music`);
+      expect(grants.newestListing("w1", "hollow", NOW)).toBeNull();
+      expect(grants.newestListing("w3", "office-docs", NOW)).toBeNull();
+    });
+
+    it("is the later one of two given in the same millisecond", () => {
+      grants.grant(docs, `${HOME}/b`, "listing", NOW);
+      grants.grant(docs, `${HOME}/a`, "listing", NOW);
+      expect(grants.newestListing("w1", "office-docs", NOW)).toBe(`${HOME}/a`);
+    });
+
+    it.each(["file", "read", "folder", "assets"] as GrantKind[])("is never a %s grant", (kind) => {
+      grants.grant(docs, `${HOME}/given`, kind, NOW);
+      expect(grants.newestListing("w1", "office-docs", NOW)).toBeNull();
+      grants.grant(docs, `${HOME}/Music`, "listing", NOW - 1);
+      expect(grants.newestListing("w1", "office-docs", NOW)).toBe(`${HOME}/Music`);
+    });
+
+    it("is none once the grant is as old as the ones the next grant sweeps", () => {
+      grants.grant(docs, `${HOME}/Music`, "listing", NOW - 30 * DAY);
+      expect(grants.newestListing("w1", "office-docs", NOW)).toBe(`${HOME}/Music`);
+      expect(grants.newestListing("w1", "office-docs", NOW + 1)).toBeNull();
+    });
+  });
+
   it("ends with its window, and the same path given again replaces it", () => {
     grants.grant(docs, `${HOME}/a`, "file");
     grants.grant(docs, `${HOME}/a`, "folder");

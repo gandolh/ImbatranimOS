@@ -70,6 +70,23 @@ workspace on screen, the page that may write it and when it was left.
 - **An emptied desktop has no row**, so the next tab starts fresh, startup apps included.
 - *Consequence*: a Terminal's window keeps the folder its shell is in beside the shell's token, on the server too.
 
+### The folder comes back with the window
+_2026-12-27_, the owner. Image Viewer, Media Player and Notepad may read the folder of a file that the desktop opened with
+them (`readsOpenedFolder`). After a reload and in the next tab the desktop gives the window that comes back the same folder,
+so next and previous, the playlist and the pictures beside a note work again.
+- **The server's own row decides, never a path from the page.** The kept layout names the id that the window had, for these
+  apps alone. The server looks for the newest `listing` of that id and that app and writes the same folder for the new id
+  (`POST /api/files/grants/again`). It gives back no other kind of grant, and nothing for a folder that is gone.
+- **Only the desktop may ask.** A call with an app's token gets 403, so an app can't give itself a folder.
+- The desktop asks as it puts the windows back, and an app's first call waits for the answer. When it can't be given, the
+  window is there with its file alone.
+- The window that went keeps its row until the sweep after 30 days, so a day without a tab loses nothing.
+
+Rejected: the folder's path in the kept layout, since whatever writes to the tab's storage could then name any folder.
+**Why**: a reload isn't a new decision of the user's, and what comes back is only what the desktop had given.
+- *Consequence*: the `assets/` folder beside a note is another grant and doesn't come back, so a picture that Notepad
+  attached itself stays empty until the note is opened from Files ([todo](../todos/a-notes-assets-folder-doesnt-come-back.md)).
+
 ## Two GiB are for the apps, not for the OS
 _2026-12-23_. The container may have 2 GiB so that Linux apps fit. The OS itself, meaning the backend, the Wayland
 host, the session buses and the sound server, stays under 50 MiB at rest, 58 MiB in use and 78 MiB after heavy work.

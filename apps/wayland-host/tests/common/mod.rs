@@ -143,6 +143,7 @@ pub struct Client {
     pub compositor: u32,
     pub wm_base: u32,
     pub shm: u32,
+    pub seat: u32,
     /// `xdg_wm_dialog_v1`, 0 when the host doesn't offer it.
     pub wm_dialog: u32,
 }
@@ -165,6 +166,7 @@ impl Client {
             compositor: 0,
             wm_base: 0,
             shm: 0,
+            seat: 0,
             wm_dialog: 0,
         };
         c.req(1, 1, &REGISTRY.to_le_bytes());
@@ -177,6 +179,7 @@ impl Client {
         c.compositor = c.bind(&globals, "wl_compositor", 4);
         c.wm_base = c.bind(&globals, "xdg_wm_base", 1);
         c.shm = c.bind(&globals, "wl_shm", 1);
+        c.seat = c.bind(&globals, "wl_seat", 5);
         if globals.contains_key("xdg_wm_dialog_v1") {
             c.wm_dialog = c.bind(&globals, "xdg_wm_dialog_v1", 1);
         }

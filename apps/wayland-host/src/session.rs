@@ -1385,7 +1385,9 @@ impl SessionState {
     }
 
     pub fn key(&mut self, keycode: u32, pressed: bool) {
-        if (self.focused.is_none() && self.grabs.is_empty()) || keycode == 0 || keycode > 767 {
+        // A key that comes up after its window lost the focus still counts, or the next focused window would find it held.
+        let nobody = self.focused.is_none() && self.grabs.is_empty();
+        if (nobody && pressed) || keycode == 0 || keycode > 767 {
             return;
         }
         let state = if pressed { KeyState::Pressed } else { KeyState::Released };

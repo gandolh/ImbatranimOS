@@ -1,4 +1,3 @@
-import { required } from "../../lib/required";
 import { Injectable, Logger, OnModuleInit } from "@nestjs/common";
 import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -181,14 +180,15 @@ export class SessionBusService implements OnModuleInit {
         }
         done(false);
       });
-      child.once("spawn", () => {
-        const pid = required(child.pid, "the session bus's pid");
+      const { pid } = child;
+      if (pid !== undefined) {
+        // Not at "spawn": without a Wayland host the session ends before Node says it, and would leave the bus behind.
         this.apps.record(session, pid, "bus");
         child.once("exit", () => {
           this.apps.exited(session, pid);
           done(false);
         });
-      });
+      }
       child.stdout?.once("data", () => done(true));
       child.unref();
     });

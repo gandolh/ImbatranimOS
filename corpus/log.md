@@ -8583,7 +8583,7 @@ code before it became a brief. Nothing was built.
   with a dragged edge: a window with a new size no longer waits for the host's next step.
 - [Brief 318](briefs/todo/318-a-linux-window-opens-as-tall-as-its-picture.md), A Linux window with our title bar opens
   as tall as its picture: a Linux app's window no longer cuts the bottom ten pixels in the Apricot look.
-- [Brief 319](briefs/todo/319-the-session-bus-ends-with-its-session.md), A session bus never outlives its session: the
+- [Brief 319](briefs/done/319-the-session-bus-ends-with-its-session.md), A session bus never outlives its session: the
   session bus is counted from the moment it starts, so its session's end stops it.
 - [Brief 320](briefs/todo/320-the-linux-apps-pages-say-what-is-true.md), The pages about Linux apps say what is true
   today: the linux apps pages catch up with x11 copy and paste, cursors, notifications and icons.
@@ -8642,3 +8642,9 @@ are closed: [the icons of Linux apps](todos/what-linux-apps-icons-left-open.md) 
 A Terminal's job runs on after its tab closed, and the notification it sent at its end was lost. The server keeps the last 50 of a desktop now, in memory,
 until a page says that it has them: also what went into the socket of a laptop that slept. The next tab has them in its bell, unread, at the time they
 were sent, with no toast. See [the outcome](briefs/done/321-notifications-wait-for-the-next-tab.md). Ready for deploy.
+
+## [2026-12-27] done | A session bus never outlives its session
+
+On a machine without a Wayland host each try of a tab left a `dbus-daemon` behind: Node reports the missing host before it reports that the bus has
+started, so the session was over when its bus was written down. It is written down right after the start now, and ends with its session. See
+[the outcome](briefs/done/319-the-session-bus-ends-with-its-session.md). Ready for deploy.

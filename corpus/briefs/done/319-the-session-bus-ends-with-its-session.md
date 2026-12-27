@@ -62,3 +62,21 @@ All settled. None is open.
   dialog.
 - `apps/backend/src/modules/wayland/wayland.gateway.spec.ts` passes unchanged.
 - `npm run check` exits 0. Deploy step: `server`, the owner's.
+
+## Outcome (2026-12-27)
+
+Built as decided. Ready for deploy (`server`).
+
+`SessionBusService.startDaemon` records the bus right after `spawn`, where its pid is known. A bus that can't start has no
+pid and records nothing. The cause was the one that was read: the new test left two of its three buses alive on the old
+code (the third had the socket of the first one).
+
+The test is in `bus.integration.spec.ts`, on real processes: the gateway, the host service with a `WAYLAND_HOST_BIN` that
+names no file, and `dbus-daemon`. Three tabs are refused, two of them for one desktop, and no bus is left.
+
+| Acceptance | Evidence |
+|---|---|
+| Sign in, reload twice, `SIGTERM`: none of its buses is left | [The log](../../log.md), the walk of 2026-12-27; the test above for the reloads |
+| With the real host the bus runs as before | The same walk |
+| `wayland.gateway.spec.ts` passes unchanged | Untouched, and passes |
+| `npm run check` exits 0 | Once for the whole batch, after brief 325 |

@@ -9,7 +9,8 @@ import { ConfigModule } from "../../config/config.module";
 import { DbModule } from "../../db/db.module";
 import { AppTokens } from "../app-identity/app-tokens";
 import { APP_TOKEN_HEADER } from "../app-identity/app-identity.types";
-import { IdentityTestModule, TEST_COOKIE } from "../identity/testing";
+import { type FakeIdentityService, IdentityTestModule, TEST_COOKIE } from "../identity/testing";
+import { LocalIdentityService } from "../local-identity/local-identity.service";
 import { DesktopSessionsModule } from "./desktop-sessions.module";
 import { DesktopSessions } from "./desktop-sessions.service";
 
@@ -99,6 +100,16 @@ describe("/desktop-sessions", () => {
     await left(NEXT).set("Cookie", TEST_COOKIE).set(APP_TOKEN_HEADER, token).expect(403);
     await put(MINE, written).set("Cookie", TEST_COOKIE).set(APP_TOKEN_HEADER, token).expect(403);
     expect(await take(NEXT)).toEqual({ desktop: { id: MINE, layout: "mine" } });
+  });
+
+  it("gives a left desktop to no tab whose sign-in has ended", async () => {
+    await put(MINE, { tab: PAGE, layout: "mine", leaving: true }).set("Cookie", TEST_COOKIE).expect(204);
+    const identity = app.get<FakeIdentityService>(LocalIdentityService);
+    identity.forget();
+    await left(NEXT).set("Cookie", TEST_COOKIE).expect(401);
+    identity.signInAs("next-session", "subject_test");
+    const next = await left(NEXT).set("Cookie", TEST_COOKIE.replace("test-session", "next-session")).expect(200);
+    expect(next.body).toEqual({ desktop: { id: MINE, layout: "mine" } });
   });
 
   it("refuses a page or a desktop without a proper id, and windows that are no text", async () => {

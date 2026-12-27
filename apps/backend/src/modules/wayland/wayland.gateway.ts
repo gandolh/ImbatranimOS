@@ -90,8 +90,9 @@ export type SessionHooks = {
  * asks the host for that session's display (`wayland-<id>`), forwards the
  * session's toplevel events as JSON and its frames as binary messages, and
  * tells the host when the socket has room for a window's next frame. The
- * same checks as the Terminal: the session cookie and Origin on upgrade, and
- * the sweep that closes a socket whose sign-in ended.
+ * same checks as the Terminal: the session cookie and Origin on upgrade, the
+ * sign-in again when a socket had to wait for its session, and the sweep that
+ * closes a socket whose sign-in ended.
  *
  * A session outlives its socket for as long as {@link DesktopSessions} keeps
  * it: a tab that names its id (a reload has it from sessionStorage) takes it
@@ -218,13 +219,15 @@ export class WaylandGateway implements OnApplicationBootstrap, OnModuleDestroy {
           this.detach(existing, held);
           held.terminate();
         }
-        if (this.live.get(id) === existing && !existing.ws) {
-          clearInterval(wait);
-          this.onConnection(ws, id, output, opener);
-        } else if (late) {
-          clearInterval(wait);
-          ws.close(CLOSE_SESSION_IN_USE, "session-in-use");
-        }
+        const free = this.live.get(id) === existing && !existing.ws;
+        if (!free && !late) return;
+        clearInterval(wait);
+        void this.signedIn(opener.cookie).then((still) => {
+          if (ws.readyState !== ws.OPEN) return;
+          if (!still) ws.close(CLOSE_REVOKED, "session-revoked");
+          else if (free) this.onConnection(ws, id, output, opener);
+          else ws.close(CLOSE_SESSION_IN_USE, "session-in-use");
+        });
       }, 50);
       return;
     }
@@ -463,15 +466,17 @@ export class WaylandGateway implements OnApplicationBootstrap, OnModuleDestroy {
     for (const s of [...this.live.values()]) {
       const { ws } = s;
       if (!ws) continue;
-      const still = await authorizeUpgrade(
-        { headers: { cookie: s.cookie } },
-        this.identity,
-        this.config.get("FRONTEND_URL"),
-      );
+      const still = await this.signedIn(s.cookie);
       if (still || s.ws !== ws) continue;
       this.detach(s, ws);
       ws.close(CLOSE_REVOKED, "session-revoked");
     }
+  }
+
+  /** Whether the sign-in of a socket that was let in is still valid. */
+  private async signedIn(cookie: string | undefined): Promise<boolean> {
+    const caller = await authorizeUpgrade({ headers: { cookie } }, this.identity, this.config.get("FRONTEND_URL"));
+    return caller !== null;
   }
 }
 

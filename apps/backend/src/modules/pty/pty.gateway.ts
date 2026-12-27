@@ -11,6 +11,7 @@ import { LocalIdentityService } from "../auth/ws-auth";
 import { PtySession } from "./pty-session";
 import { isPtyUpgrade, authorizeUpgrade } from "./pty-upgrade";
 import {
+  CLOSE_REVOKED,
   CLOSE_SHELL_ATTACHED,
   DEFAULT_COLS,
   DEFAULT_ROWS,
@@ -148,7 +149,13 @@ export class PtyGateway implements OnApplicationBootstrap, OnModuleDestroy {
         }
 
         const cwd = await this.startDir(req.url);
+        const still = await this.signedIn(req.headers.cookie);
         if (socket.destroyed) return;
+        if (!still) {
+          socket.write("HTTP/1.1 401 Unauthorized\r\n\r\n");
+          socket.destroy();
+          return;
+        }
         socket.off("error", onSocketError);
         required(this.wss, "the relay server").handleUpgrade(req, socket, head, (ws) => {
           this.onConnection(ws, req, cwd);
@@ -248,7 +255,7 @@ export class PtyGateway implements OnApplicationBootstrap, OnModuleDestroy {
   /**
    * A tab comes back for its shell. Detached: it attaches. Held by a socket that still answers: that is another
    * tab, refused with {@link CLOSE_SHELL_ATTACHED}. Held by one that doesn't: a half-open connection the tab left
-   * behind, dropped, and the shell attaches.
+   * behind, dropped, and the shell attaches. The sign-in may end during that wait, so it is looked at again.
    */
   private resume(entry: LiveSession, ws: WebSocket, cookie: string | undefined, cols: number, rows: number): void {
     const attach = (): void => {
@@ -266,12 +273,10 @@ export class PtyGateway implements OnApplicationBootstrap, OnModuleDestroy {
       attach();
       return;
     }
-    void entry.session.probe(RESUME_PROBE_MS).then((held) => {
-      if (held) {
-        ws.close(CLOSE_SHELL_ATTACHED, "shell-attached");
-        return;
-      }
-      attach();
+    void entry.session.probe(RESUME_PROBE_MS).then(async (held) => {
+      if (!(await this.signedIn(cookie))) ws.close(CLOSE_REVOKED, "session-revoked");
+      else if (held) ws.close(CLOSE_SHELL_ATTACHED, "shell-attached");
+      else attach();
     });
   }
 
@@ -301,9 +306,15 @@ export class PtyGateway implements OnApplicationBootstrap, OnModuleDestroy {
     for (const entry of [...this.live]) {
       if (!entry.session.attached) continue;
       const { cookie } = entry;
-      const still = await authorizeUpgrade({ headers: { cookie } }, this.identity, this.config.get("FRONTEND_URL"));
-      if (!still && entry.cookie === cookie) entry.session.release(4401, "session-revoked");
+      const still = await this.signedIn(cookie);
+      if (!still && entry.cookie === cookie) entry.session.release(CLOSE_REVOKED, "session-revoked");
     }
+  }
+
+  /** Whether the sign-in of a socket that was let in is still valid. */
+  private async signedIn(cookie: string | undefined): Promise<boolean> {
+    const caller = await authorizeUpgrade({ headers: { cookie } }, this.identity, this.config.get("FRONTEND_URL"));
+    return caller !== null;
   }
 
   onModuleDestroy(): void {

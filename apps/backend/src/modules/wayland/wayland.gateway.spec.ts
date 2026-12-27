@@ -84,6 +84,8 @@ describe("WaylandGateway", () => {
   const caller: Caller = { subject: "s", username: "owner", sid: "sid" };
   /** The cookies that are signed in. */
   const signIns = new Set<string>();
+  /** What the sign-in tells its listeners after a password change. */
+  let signInsEnded: () => void = () => undefined;
   const started: ChildProcess[] = [];
 
   const start = async (hours: number) => {
@@ -100,7 +102,7 @@ describe("WaylandGateway", () => {
         {
           provide: LocalIdentityService,
           useValue: {
-            onSignInsEnded: () => undefined,
+            onSignInsEnded: (listener: () => void) => (signInsEnded = listener),
             authenticate: (cookie: string | undefined) =>
               signIns.has(cookie ?? "")
                 ? Promise.resolve({ ...caller, sid: `sid of ${cookie}` })
@@ -551,18 +553,48 @@ describe("WaylandGateway", () => {
     expect([0, 2, 4, 5, 6, 7].every((i) => gateway.hasSession(id(i)))).toBe(true);
   });
 
-  it("gives a desktop to the tab that comes back while its old connection is dead but not closed", async () => {
+  /** The desktop's connection is dead but not closed, and a tab of the sign-in `cookie` waits for it. */
+  const waitsForDesktop = async (cookie = "imb_session=good") => {
     const old = open(`session=${SESSION}`, { ...signedIn, autoPong: false });
     await old.opened;
     await until(() => host.listeners.has(SESSION));
     jest.useFakeTimers({ doNotFake: HELD.filter((name) => !name.endsWith("Interval")) });
-    const again = open(`session=${SESSION}`);
-    await again.opened;
+    const waiting = open(`session=${SESSION}`, { headers: { cookie } });
+    await waiting.opened;
     await sleep(100);
+    return waiting;
+  };
+
+  it("gives a desktop to the tab that comes back while its old connection is dead but not closed", async () => {
+    const again = await waitsForDesktop();
     jest.advanceTimersByTime(2_100);
     await until(() => again.messages.length > 0);
     expect(again.messages[0].text).toEqual({ type: "session", resumed: true });
     expect(host.opened).toHaveLength(1);
+  });
+
+  it("gives a desktop to no tab whose sign-in ended while it waited, and keeps it for one that is signed in", async () => {
+    signIns.add("imb_session=next");
+    const waiting = await waitsForDesktop("imb_session=next");
+    signIns.delete("imb_session=next");
+    jest.advanceTimersByTime(2_100);
+    expect((await waiting.closed).code).toBe(4401);
+    expect([gateway.hasSession(SESSION), waiting.messages, host.closed]).toEqual([false, [], []]);
+
+    const again = open(`session=${SESSION}`);
+    await until(() => again.messages.length > 0);
+    expect(again.messages[0].text).toEqual({ type: "session", resumed: true });
+  });
+
+  it("ends a desktop that a tab waits for when a password change ends every sign-in", async () => {
+    signIns.add("imb_session=next");
+    const waiting = await waitsForDesktop("imb_session=next");
+    signIns.clear();
+    signInsEnded();
+    await until(() => host.closed.length > 0);
+    jest.advanceTimersByTime(2_100);
+    expect((await waiting.closed).code).toBe(4401);
+    expect([host.closed, waiting.messages]).toEqual([[SESSION], []]);
   });
 
   it("freezes the apps under the cover screen and wakes them after, without forwarding the cover", async () => {

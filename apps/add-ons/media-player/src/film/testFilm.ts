@@ -46,6 +46,10 @@ type FilmPlan = {
   sound?: "aac" | "ac3";
   /** Of one picture. A film of small ones is read whole at once. */
   bytes?: number;
+  /** Width and height, 176 by 144 when left out. */
+  size?: [number, number];
+  /** What the film says about its colours: nothing when left out. */
+  colours?: VideoColorSpaceInit;
 };
 
 /** One picture a second, a key frame every `keyEvery` seconds, and one packet of sound a second. */
@@ -58,7 +62,10 @@ export async function makeFilm(film: FilmPlan) {
   const sound = film.sound ? new EncodedAudioPacketSource(film.sound) : null;
   if (sound) output.addAudioTrack(sound);
   await output.start();
-  const videoMeta = { decoderConfig: { ...(codec === "hevc" ? HEVC : AVC), codedWidth: 176, codedHeight: 144 } };
+  const [codedWidth, codedHeight] = film.size ?? [176, 144];
+  const videoMeta = {
+    decoderConfig: { ...(codec === "hevc" ? HEVC : AVC), codedWidth, codedHeight, colorSpace: film.colours },
+  };
   for (let second = 0; second < film.seconds; second += 1) {
     const isKey = second % film.keyEvery === 0;
     const bytes = new Uint8Array(film.bytes ?? 8);
@@ -96,6 +103,8 @@ type Range = [number, number];
 class FakeSourceBuffer extends EventTarget {
   updating = false;
   held: Range[] = [];
+  /** What was put in first: the head of the MP4, with the first piece or alone. */
+  first: Uint8Array | null = null;
   private scale = 0;
   private readonly source: Source;
 
@@ -105,6 +114,7 @@ class FakeSourceBuffer extends EventTarget {
   }
 
   appendBuffer(data: Uint8Array) {
+    this.first ??= data;
     const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
     const at = (box: string) => {
       const name = [...box].map((letter) => letter.charCodeAt(0));

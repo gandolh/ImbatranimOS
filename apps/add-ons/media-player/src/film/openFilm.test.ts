@@ -125,6 +125,39 @@ describe("a film rewrapped in the tab", () => {
   });
 });
 
+describe("the colours of a rewrapped film", () => {
+  /** The colr box of the first piece: primaries, transfer and matrix by their numbers in ISO 23091-2, then the range. */
+  async function colr(film: Pick<Parameters<typeof makeFilm>[0], "size" | "colours">) {
+    const { browser, held } = await open({ seconds: 10, keyEvery: 5, ...film });
+    await settled(held);
+    const first = browser.film().buffers[0].first ?? new Uint8Array();
+    const at = [...first.keys()].find((i) => String.fromCharCode(...first.subarray(i, i + 8)) === "colrnclx");
+    if (at === undefined) return null;
+    const view = new DataView(first.buffer, first.byteOffset + at + 8, 7);
+    return [view.getUint16(0), view.getUint16(2), view.getUint16(4), view.getUint8(6)];
+  }
+
+  it("are named by the size of the picture when the film names none", async () => {
+    expect(await colr({ size: [1276, 718] })).toEqual([6, 6, 6, 0]);
+    expect(await colr({ size: [1280, 720] })).toEqual([1, 1, 1, 0]);
+  });
+
+  it("are the film's own when it names them, whatever its size", async () => {
+    const named = (name: "bt709" | "smpte170m") => ({
+      primaries: name,
+      transfer: name,
+      matrix: name,
+      fullRange: false,
+    });
+    expect(await colr({ size: [640, 360], colours: named("bt709") })).toEqual([1, 1, 1, 0]);
+    expect(await colr({ size: [1280, 720], colours: named("smpte170m") })).toEqual([6, 6, 6, 0]);
+  });
+
+  it("stay as they are when it names one of the three", async () => {
+    expect(await colr({ size: [640, 360], colours: { matrix: "bt709" } })).toEqual([2, 2, 1, 0]);
+  });
+});
+
 describe("a film with Dolby sound", () => {
   it("starts the decoder's worker from a file of our own address, never from a blob", async () => {
     const workers: string[] = [];

@@ -8613,7 +8613,7 @@ code before it became a brief. Nothing was built.
 - [Brief 329](briefs/blocked/329-a-terminal-reconnects-after-an-ended-sign-in.md), waits for its drawing, A Terminal
   has a Reconnect button after an ended sign-in: after an ended sign-in a Terminal comes back to its shell with
   Reconnect, without a reload of the page.
-- [Brief 330](briefs/todo/330-a-film-without-a-colour-matrix-has-the-right-colours.md), A rewrapped film that names no
+- [Brief 330](briefs/done/330-a-film-without-a-colour-matrix-has-the-right-colours.md), A rewrapped film that names no
   colours looks as it does in the browser's own player: a rewrapped film that doesn't name its colour matrix gets the
   one that the browser's own player would assume.
 - [Brief 331](briefs/todo/331-a-film-plays-the-sound-track-the-browser-can.md), A film whose first sound track can't
@@ -8636,3 +8636,9 @@ apps, so it is closed without a build, and the points of [the Wayland walk](todo
 about them need nothing more. Firefox stays the browser and Code Editor the editor. Two todos have no open point left and
 are closed: [the icons of Linux apps](todos/what-linux-apps-icons-left-open.md) and
 [the unused exports and git briefs](todos/what-the-unused-exports-and-git-briefs-left.md).
+
+## [2026-12-27] done | A rewrapped film that names no colours looks as it does in the browser's own player
+
+A film that names neither primaries, transfer nor matrix gets the ones Chrome's `<video>` would take: BT.601 under 720 lines and BT.709 from there
+on, and BT.601 at every size for VP9 and AV1. A film that names any of the three stays as it was. The measured colours are in
+[the outcome](briefs/done/330-a-film-without-a-colour-matrix-has-the-right-colours.md). Ready for deploy.

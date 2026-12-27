@@ -66,3 +66,36 @@ All settled. None is open.
   names them.
 - The other tests of `apps/add-ons/media-player/src/film/openFilm.test.ts` pass unchanged.
 - `npm run check` exits 0.
+
+## Outcome (2026-12-27)
+
+Built. Ready for deploy (`server`). The guess is `withColours` in `apps/add-ons/media-player/src/film/filmColours.ts`, and `copyPicture` puts the
+decoder's configuration through it.
+
+**The border on `<video>`,** measured in Chrome 156, is 720 lines for H.264: 718 is drawn as BT.601 and 720 as BT.709. Media Source Extensions
+draw every silent film as BT.709. Two things came out of the measurement that the brief didn't have:
+
+- **The lines are those the film is shown with.** 960x576 with pixels half as wide as they are high is shown on 1152 lines, and `<video>` draws it as
+  BT.709.
+- **VP9 and AV1 have no border.** `<video>` draws a silent one as BT.601 at 1280x720 too, so the player names BT.601 for them at every size. The
+  brief's goal, what `<video>` shows, decided it.
+
+Red, green, blue and white, each read in the middle of its field. "MKV" is the film rewrapped by the player's own code on a page of its own.
+
+| Silent film | MP4 in `<video>` | MKV before | MKV after |
+|---|---|---|---|
+| H.264, 640x360 | 254,0,0 / 0,254,1 / 0,0,253 / 255,255,255 | 255,24,0 / 0,215,1 / 0,14,253 / 255,255,255 | as the MP4 |
+| H.264, 1280x534 | 254,0,0 / 0,254,1 / 0,0,253 / 255,255,255 | 255,24,0 / 0,215,1 / 0,14,253 / 255,255,255 | as the MP4 |
+| H.264, 1276x718 | 254,0,0 / 0,254,1 / 0,0,253 / 255,255,255 | 255,24,0 / 0,215,1 / 0,14,253 / 255,255,255 | as the MP4 |
+| H.264, 1280x720 | 255,24,0 / 0,215,1 / 0,14,253 / 255,255,255 | as the MP4 | as the MP4 |
+| H.264, 960x576 shown on 1152 lines | 255,24,0 / 0,215,1 / 0,14,253 / 255,255,255 | as the MP4 | as the MP4 |
+| VP9 and AV1, 640x360 and 1280x720 | 254,0,0 / 0,254,1 / 0,0,253 / 255,255,255 | 255,24,0 / 0,215,1 / 0,14,253 / 255,255,255 | as in `<video>` |
+
+A film that names its colours shows what it showed: BT.601 at 1280x720 is 254,0,0 / 0,254,1 / 0,0,253 / 255,255,255, and BT.709 at 640x360 is
+253,0,2 / 0,255,10 / 0,0,239 / 252,255,252, both before and after and the same as their MP4s.
+
+**Left as it is, as decided:** a film that names only its matrix. At 640x360 with BT.709 named alone, `<video>` shows 230,0,2 for red and the player
+253,0,2.
+
+The tests read the `colr` box of the first piece. Five of them failed before the guess was there. The same films in the built desktop are in
+[the log](../../log.md), in the entry about the walk of briefs 295 to 333. The full `npm run check` runs once, on the merged main.

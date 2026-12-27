@@ -31,6 +31,7 @@ import {
 import { bufferedRanges } from "../lib/transport";
 import { fitsAhead, isWithinReach, letGoBefore } from "./bufferWindow";
 import { fileInRanges, Unread } from "./fileInRanges";
+import { withColours } from "./filmColours";
 import { Lane } from "./lane";
 
 /** How far the sound may be read past the picture: near enough that both come from the same part of the file. */
@@ -128,7 +129,8 @@ class Run {
     const source = new EncodedVideoPacketSource(picture.codec);
     output.addVideoTrack(source);
     await output.start();
-    const meta = { decoderConfig: (await picture.track.getDecoderConfig()) ?? undefined };
+    const config = await picture.track.getDecoderConfig();
+    const meta = { decoderConfig: config ? withColours(config, picture.codec) : undefined };
     for await (const packet of sink.packets(key, undefined, { verifyKeyPackets: true })) {
       // The frames of an open group that belong before its key frame can't be decoded without the group before.
       if (packet.timestamp < key.timestamp) continue;

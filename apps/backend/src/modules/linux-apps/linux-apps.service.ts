@@ -233,6 +233,8 @@ export class LinuxAppsService implements OnModuleDestroy {
   private rows: PackageRow[] | null = null;
   private building: Promise<PackageRow[]> | null = null;
   private indexError: string | null = null;
+  /** The pin whose list was read last. It is still ready after its rows left memory. */
+  private readPin: string | null = null;
   /** Counts moves of the pin, so a list read before one isn't kept after it. */
   private indexEpoch = 0;
   private idleTimer: NodeJS.Timeout | null = null;
@@ -302,6 +304,7 @@ export class LinuxAppsService implements OnModuleDestroy {
     else if (c.index !== c.pin) index = "mismatch";
     else if (this.rows) index = "ready";
     else if (this.indexError) index = "failed";
+    else if (this.readPin === c.pin) index = "ready";
     else {
       index = "building";
       void this.ensureIndex().catch(() => undefined);
@@ -332,7 +335,9 @@ export class LinuxAppsService implements OnModuleDestroy {
         throw new ConflictException(
           `The package list is from ${c.index.slice(0, 12)}, but the pin is ${c.pin.slice(0, 12)}`,
         );
-      return this.loadRows(c.index, required(c.indexDir, "the index folder"));
+      const rows = await this.loadRows(c.index, required(c.indexDir, "the index folder"));
+      this.readPin = c.pin;
+      return rows;
     })();
     const epoch = this.indexEpoch;
     try {

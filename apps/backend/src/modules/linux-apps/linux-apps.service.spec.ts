@@ -219,19 +219,20 @@ describe("LinuxAppsService", () => {
 
     it("goes 5 minutes after the last search, and the next search reads it again", async () => {
       await apps.search("firefox");
+      const list = new WeakRef(await apps.ensureIndex());
       jest.advanceTimersByTime(5 * MINUTE - 1);
-      expect((await apps.status()).index).toBe("ready");
+      expect(await asked()).toBe(0);
       jest.advanceTimersByTime(1);
-      expect((await apps.status()).index).toBe("building");
+      expect(list.deref()).toBeUndefined();
       expect(await apps.search("firefox")).toHaveLength(1);
     });
 
     it("stays while somebody searches every few minutes", async () => {
-      await apps.search("firefox");
+      const list = await apps.ensureIndex();
       jest.advanceTimersByTime(4 * MINUTE);
       await apps.search("icon");
       jest.advanceTimersByTime(4 * MINUTE);
-      expect((await apps.status()).index).toBe("ready");
+      expect(await apps.ensureIndex()).toBe(list);
       expect(await asked()).toBe(0);
     });
 
@@ -250,11 +251,42 @@ describe("LinuxAppsService", () => {
 
     it("goes all the same where a collection can't be asked for", async () => {
       jest.spyOn(v8, "setFlagsFromString").mockImplementation(() => undefined);
+      const list = await apps.ensureIndex();
+      jest.advanceTimersByTime(5 * MINUTE);
+      const again = await apps.ensureIndex();
+      expect(again).not.toBe(list);
+      expect(again).toEqual(list);
+      expect(await asked()).toBe(0);
+    });
+
+    it("is still ready after it went, and asking for the status doesn't read it back", async () => {
       await apps.search("firefox");
       jest.advanceTimersByTime(5 * MINUTE);
-      expect((await apps.status()).index).toBe("building");
+      expect((await apps.status()).index).toBe("ready");
+      jest.advanceTimersByTime(5 * MINUTE);
+      expect(await asked()).toBe(1);
       expect(await apps.search("firefox")).toHaveLength(1);
-      expect(await asked()).toBe(0);
+    });
+
+    it("has failed, and isn't ready, when it can't be read again", async () => {
+      await apps.search("firefox");
+      jest.advanceTimersByTime(5 * MINUTE);
+      writeFileSync(join(m.paths.cacheDir, `index-${COMMIT}.json`), "damaged");
+      writeFileSync(join(m.paths.indexDir, "packages.json.br"), "damaged");
+      await expect(apps.search("firefox")).rejects.toThrow();
+      expect((await apps.status()).index).toBe("failed");
+    });
+
+    it("is read for a new pin, whose list nobody has asked for yet", async () => {
+      await apps.search("firefox");
+      jest.advanceTimersByTime(5 * MINUTE);
+      const moved = "d".repeat(40);
+      writeFileSync(m.paths.pinFile, `NIXPKGS_COMMIT=${moved}\n`);
+      writeFileSync(join(m.paths.indexDir, "git-revision"), moved + "\n");
+      apps.invalidateIndex();
+      expect((await apps.status()).index).toBe("building");
+      await apps.ensureIndex();
+      expect((await apps.status()).index).toBe("ready");
     });
   });
 

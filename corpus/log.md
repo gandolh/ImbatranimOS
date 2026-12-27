@@ -8465,3 +8465,7 @@ Closing a tab leaves its desktop on the server. Terminal jobs finish, Linux apps
 it ends after 24 hours (`DESKTOP_KEEP_HOURS`), at a log off, or at a restore. A new password ends every desktop but the one of the tab that changed
 it. foot and Firefox, left for an hour, used no processor time and came back with their text. The rules are on
 [the decisions page](wiki/decisions-sessions-and-weight.md#how-a-left-desktop-is-kept). Ready for deploy.
+
+## [2026-12-27] done | The Marketplace's socket proxy looks at the sign-in again before it connects a tab
+
+It does so once the app's server has answered, as the Terminal and the Linux windows do since [brief 216](briefs/done/216-a-desktop-keeps-running-when-its-tab-goes.md).

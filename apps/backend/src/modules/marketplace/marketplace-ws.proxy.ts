@@ -7,6 +7,7 @@ import { WebSocket, WebSocketServer, type RawData } from "ws";
 import type { Env } from "../../config/env.schema";
 import { UpgradeRoutes } from "../../upgrade-routes";
 import { LocalIdentityService } from "../auth/ws-auth";
+import { CLOSE_REVOKED } from "../pty/pty.constants";
 import { authorizeUpgrade } from "../pty/pty-upgrade";
 import { MarketplaceServers } from "./marketplace-servers.service";
 import { MarketplaceService } from "./marketplace.service";
@@ -28,8 +29,8 @@ interface Live {
  * A service app's WebSocket, reached through the desktop's own port (brief
  * 120). The app's server listens on 127.0.0.1 only; this is the one way in,
  * and it asks exactly what the terminal asks: a live session, from the
- * desktop's origin. Sessions are re-checked every
- * {@link REVOKE_SWEEP_MS}, as the terminal's are.
+ * desktop's origin. The session is looked at again once the app's server
+ * answered, and every {@link REVOKE_SWEEP_MS} after, as the terminal's is.
  *
  * The upstream connection carries no cookie and no Authorization: the
  * desktop's session is the backend's, never the app server's.
@@ -129,6 +130,12 @@ export class MarketplaceWsProxy implements OnApplicationBootstrap, OnModuleDestr
         if (!socket.destroyed) refuse("502 Bad Gateway");
         return;
       }
+      const still = await this.signedIn(req.headers.cookie);
+      if (!still || socket.destroyed) {
+        upstream.terminate();
+        if (!socket.destroyed) refuse("401 Unauthorized");
+        return;
+      }
       if (upstream.protocol) this.chosenProtocol.set(req, upstream.protocol);
 
       socket.off("error", onSocketError);
@@ -182,16 +189,17 @@ export class MarketplaceWsProxy implements OnApplicationBootstrap, OnModuleDestr
   /** Close every socket whose session ended. See PtyGateway. */
   private async sweepRevoked(): Promise<void> {
     for (const entry of [...this.live]) {
-      const still = await authorizeUpgrade(
-        { headers: { cookie: entry.cookie } },
-        this.identity,
-        this.config.get("FRONTEND_URL"),
-      );
-      if (!still) {
-        entry.client.close(4401, "session-revoked");
+      if (!(await this.signedIn(entry.cookie))) {
+        entry.client.close(CLOSE_REVOKED, "session-revoked");
         entry.upstream.terminate();
       }
     }
+  }
+
+  /** Whether the sign-in of a socket that was let in is still valid. */
+  private async signedIn(cookie: string | undefined): Promise<boolean> {
+    const caller = await authorizeUpgrade({ headers: { cookie } }, this.identity, this.config.get("FRONTEND_URL"));
+    return caller !== null;
   }
 }
 

@@ -102,6 +102,38 @@ export type NativeUrlRecord =
     }
   | { ok: false; damaged: string };
 
+function storedSource(id: string, text: string | null): { source: AppSource; trust: UrlTrust } | null {
+  const stored = nativeSourceSchema.safeParse(json(text));
+  if (!stored.success || deriveAppId(stored.data.repo, stored.data.subdir) !== id) return null;
+  const { trust, ...source } = stored.data;
+  return { source, trust };
+}
+
+function storedManifest(
+  id: string,
+  text: string | null,
+  source: AppSource,
+  options: { allowLocalRepos: boolean },
+): { descriptor: Descriptor; manifest: unknown } | null {
+  const manifest = json(text);
+  const parsed = parseNativeManifest(manifest, source, options);
+  return parsed.ok && parsed.descriptor.id === id ? { descriptor: parsed.descriptor, manifest } : null;
+}
+
+/**
+ * What the listing shows of an app from a URL whose accepted install has not ended: its descriptor, source and trust
+ * record, from its row in `marketplace_installs`, by the same rules as {@link readNativeUrlRow}. Null when the row
+ * holds no manifest yet or no longer reads.
+ */
+export function readAcceptedUrlInstall(
+  row: Pick<InstalledRow, "id" | "source" | "manifest">,
+  options: { allowLocalRepos: boolean },
+): { descriptor: Descriptor; source: AppSource; trust: UrlTrust } | null {
+  const stored = storedSource(row.id, row.source);
+  const read = stored && storedManifest(row.id, row.manifest, stored.source, options);
+  return stored && read ? { descriptor: read.descriptor, source: stored.source, trust: stored.trust } : null;
+}
+
 /**
  * The descriptor, source and trust record of a URL app that runs natively,
  * or which part of its row is damaged, by install's rules: the source has its shape and derives the row's id, `ref`
@@ -117,11 +149,9 @@ export function readNativeUrlRow(row: InstalledRow, options: { allowLocalRepos: 
   if (row.runtime !== "native" || !URL_APP_ID.test(String(row.id))) {
     return damaged("id");
   }
-  const stored = nativeSourceSchema.safeParse(json(row.source));
-  if (!stored.success || deriveAppId(stored.data.repo, stored.data.subdir) !== row.id) {
-    return damaged("source");
-  }
-  const { trust, ...source } = stored.data;
+  const stored = storedSource(row.id, row.source);
+  if (!stored) return damaged("source");
+  const { source, trust } = stored;
   if (row.ref !== source.commit) return damaged("commit");
   if (
     typeof row.build_id !== "string" ||
@@ -131,10 +161,7 @@ export function readNativeUrlRow(row: InstalledRow, options: { allowLocalRepos: 
     return damaged("build id");
   }
   if (row.root !== storedRoot(source.subdir)) return damaged("folder");
-  const manifest = json(row.manifest);
-  const parsed = parseNativeManifest(manifest, source, options);
-  if (!parsed.ok || parsed.descriptor.id !== row.id) {
-    return damaged("manifest");
-  }
-  return { ok: true, descriptor: parsed.descriptor, source, trust, manifest };
+  const read = storedManifest(row.id, row.manifest, source, options);
+  if (!read) return damaged("manifest");
+  return { ok: true, descriptor: read.descriptor, source, trust, manifest: read.manifest };
 }

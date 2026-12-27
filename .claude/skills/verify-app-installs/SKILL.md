@@ -1,6 +1,6 @@
 ---
 name: verify-app-installs
-description: Model-checks installing and removing a Marketplace app, so that an accepted install ends as the app or as a failure in the list, and an uninstalled app stays gone with its server stopped. Use before and after a change to MarketplaceService's install, installFromUrl, enqueue, build, uninstall, removeBuilds, serverSpec or sweepStaleBuilds, to MarketplaceServers' acquire or stop, to MarketplaceUrlApps' check or install, or to PendingInspections.
+description: Model-checks installing and removing a Marketplace app, so that an accepted install ends as the app or as a failure in the list, and an uninstalled app stays gone with its server stopped. Use before and after a change to MarketplaceService's install, installFromUrl, enqueue, build, uninstall, removeBuilds, serverSpec, failCutOffInstalls or sweepStaleBuilds, to MarketplaceServers' acquire or stop, to MarketplaceUrlApps' check or install, or to PendingInspections.
 ---
 
 # Verify app installs
@@ -20,30 +20,30 @@ anything else can come in after it.
 
 ## What it says
 
-With no restart, every rule but `CloneStays` holds for the code as it is (`Installs.today.cfg`). An app that is being
-installed can't be uninstalled, and one that is being uninstalled takes no install and starts no server. Two paths are
-still open:
+Every rule but `CloneStays` holds for the code as it is, over two restarts (`Installs.today.cfg`). An app that is being
+installed can't be uninstalled, and one that is being uninstalled takes no install and starts no server. An accepted
+install is in the database until the app has its row or is uninstalled, so a restart leaves a failure in the list. One
+path is still open:
 
 | Config | The path | Breaks |
 |---|---|---|
-| `Installs.today-restart.cfg` | The backend restarts during an install. `jobs` was in memory | `InstallIsSeen` |
 | `Installs.today-clone.cfg` | Two checks of one app wait for an answer. The first is installed, and the second is accepted when its row is written. The clean-up of the first removes the clone of the second | `CloneStays` |
 
-The first is [brief 290](../../../corpus/briefs/todo/290-an-install-that-a-restart-cut-off-says-so.md). The other has no
-brief. With both fixed every rule holds, also over two restarts (`Installs.fixed.cfg`).
+It has no brief. With it fixed every rule holds (`Installs.fixed.cfg`).
 
-Six configs each take a rule of the code away. The last four are paths the code had until 2026-12-27:
+Seven configs each take a rule of the code away. The last five are paths the code had until 2026-12-27:
 
 | Config | Without this | Breaks |
 |---|---|---|
 | `Installs.no-queue.cfg` | builds and URL checks taking turns | `OneAtATime` |
 | `Installs.no-refusal.cfg` | the refusal of an uninstall while the app is being installed | `GoneStaysGone` |
+| `Installs.no-kept-install.cfg` | the row in `marketplace_installs`. The backend restarts during an install, and `jobs` was in memory | `InstallIsSeen` |
 | `Installs.no-uninstall-mark.cfg` | the map `uninstalling`. An uninstall waits for the app's server to end. An install is accepted. The uninstall goes on and deletes the new install's job. The build fails, and the list shows nothing | `InstallIsSeen` |
 | `Installs.no-uninstall-mark-files.cfg` | the same. The uninstall removes the folder of the build, which then writes its row | `RowHasFiles` |
 | `Installs.no-uninstall-mark-comes-back.cfg` | the same. With the job gone, a second install is accepted, and the end of the first deletes the second one's job. So the next uninstall is not refused, answers, and the second install brings the app back | `GoneStaysGone` |
 | `Installs.no-uninstall-mark-server.cfg` | the same map. A window in another tab asks for the server while the uninstall waits for the old one to end, and a new one starts. The uninstall ends and leaves it | `GoneStopsServer` |
 
-`marketplace.replay.spec.ts` has each path on the real code. The two that are still open are tests that are expected to
+`marketplace.replay.spec.ts` has each path on the real code. The one that is still open is a test that is expected to
 fail (`it.failing`).
 
 What it leaves out: two apps at once, which share only the queue. The app's data, tokens and recents. A server that

@@ -7,12 +7,12 @@ EXTENDS Integers, Sequences, FiniteSets
 
 CONSTANTS
   Installs, Uninstalls, Restarts,  \* how many of each there can be
-  OneQueue,                  \* three rules of the code, TRUE as it is: builds and URL checks take turns,
+  OneQueue,                  \* four rules of the code, TRUE as it is: builds and URL checks take turns,
   RefusesWhileInstalling,    \* an uninstall is refused while an install of the app waits or runs,
-  RefusesWhileUninstalling,  \* and an app being uninstalled takes no install and starts no server
-  KeepsAccepted,             \* two rules it does not have, FALSE as it is: an accepted install is in the database until
-                             \* it is installed or dealt with,
-  KeepsQueuedClone           \* and a clean-up leaves the clone of an install that waits its turn
+  RefusesWhileUninstalling,  \* an app being uninstalled takes no install and starts no server,
+  KeepsAccepted,             \* and an accepted install is in the database until it is installed or dealt with
+  KeepsQueuedClone           \* a rule it does not have, FALSE as it is: a clean-up leaves the clone of an install that
+                             \* waits its turn
 
 I == 1..Installs
 U == 1..Uninstalls
@@ -28,7 +28,7 @@ VARIABLES
   build,            \* where each install is
   cloned,           \* the installs that build the checked clone in place
   job,              \* the install whose Job `jobs` has under the app's id, 0 for none
-  saved,            \* the one the database has, where KeepsAccepted
+  saved,            \* the one the table marketplace_installs has, where KeepsAccepted
   uninstall,        \* where each uninstall is
   names,            \* the folders each clean-up read and still has to remove, installs first, then uninstalls
   check,            \* where the URL check is: PendingInspections holds its folder while "cloning" or "held"
@@ -70,7 +70,7 @@ Holds(d) ==
 ------------------------------------------------------------------------------
 (* What the person asks for *)
 
-(* install and enqueue, installFromUrl and enqueue: no await from the check to the queue *)
+(* install and enqueue, installFromUrl and enqueue: no await from the check to the queue, the database's row included *)
 Accept(i) ==
   /\ build[i] = "none" /\ \A j \in I : j < i => build[j] # "none"
   /\ ~Installing
@@ -159,7 +159,7 @@ BuildStopsServer(i) ==
   /\ UNCHANGED <<queue, running, cloned, job, saved, uninstall, names, check, dirs, row, untouched, gone, settled,
                  restarts>>
 
-(* build: the INSERT and jobs.delete(id), whichever Job that is *)
+(* build: the transaction of the INSERT and forgetAccepted, and jobs.delete(id), whichever Job that is *)
 BuildWritesRow(i) ==
   /\ build[i] = "stopping" /\ build' = [build EXCEPT ![i] = "written"]
   /\ row' = Folder(i) /\ job' = 0 /\ saved' = 0
@@ -193,7 +193,7 @@ UninstallStops(u) ==
   /\ UNCHANGED <<queue, running, build, cloned, job, saved, names, check, dirs, row, server, untouched, gone, settled,
                  restarts>>
 
-(* uninstall: the DELETE, jobs.delete(id) and urlJobs.delete(id) *)
+(* uninstall: the transaction of the DELETE and forgetAccepted, jobs.delete(id) and urlJobs.delete(id) *)
 UninstallDeletesRow(u) ==
   /\ uninstall[u] = "stopping" /\ uninstall' = [uninstall EXCEPT ![u] = "deleted"]
   /\ row' = None /\ job' = 0 /\ saved' = 0
@@ -221,7 +221,8 @@ UninstallRemovesBuild(u) ==
   /\ UNCHANGED <<queue, running, build, cloned, job, saved, check, row, server, untouched, settled, restarts>>
 
 ------------------------------------------------------------------------------
-(* The backend stops and starts again: what was in memory is gone, and sweepStaleBuilds removes what no row names *)
+(* The backend stops and starts again: what was in memory is gone, failCutOffInstalls makes a failed Job of the install
+   that the database still has, and sweepStaleBuilds removes the builds that no row names *)
 SweepStaleBuilds ==
   /\ restarts < Restarts /\ restarts' = restarts + 1
   /\ queue' = <<>> /\ running' = {}

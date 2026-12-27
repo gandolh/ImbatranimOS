@@ -19,6 +19,7 @@ const SERVER = `require("http").createServer((_, res) => res.end()).listen(proce
 process.on("SIGTERM", () => setTimeout(() => process.exit(), 500));`;
 
 const URL_ID = deriveAppId(REPO, null);
+const CUT_OFF = { state: "failed", reason: "The server restarted before this was installed. Install it again." };
 
 /**
  * The paths that `.claude/skills/verify-app-installs` found, on the real code. A path that breaks a rule today is a
@@ -68,6 +69,18 @@ describe("the Marketplace, in the orders the model found", () => {
     const db = new DbService(config);
     db.onModuleInit();
     return db;
+  };
+
+  /** Ends the backend where it is, with the database as it is then, and starts another one on the same files. */
+  const restart = async () => {
+    dbs.onModuleDestroy();
+    for (const stop of stops ?? []) stop();
+    stops = null;
+    await store.settled();
+    dbs = openDb();
+    pendings = new PendingInspections();
+    store = start(dbs, pendings, standIn);
+    await store.onModuleInit();
   };
 
   beforeEach(async () => {
@@ -152,6 +165,10 @@ describe("the Marketplace, in the orders the model found", () => {
     await writeApp(dir);
     const native = { descriptor: parsed.descriptor, manifest };
     return pendings.add({ id: URL_ID, buildId, dir, root: "", source, native });
+  };
+
+  const installFromUrl = async (build: string) => {
+    await new MarketplaceUrlApps(store, config, pendings).install(await checked(build), true);
   };
 
   /** Goes on once `count` waits for a server's end have begun. */
@@ -286,19 +303,119 @@ describe("the Marketplace, in the orders the model found", () => {
     expect(await listed()).toMatchObject({ installed: { missing: false }, job: null });
   });
 
-  it.failing("an install that a restart cut off is a failure in the list", async () => {
+  it("an install that a restart cut off is a failure in the list, and Install works", async () => {
     stops = [];
     install();
     await waiting(1);
+    await restart();
+    expect(await listed()).toEqual({ installed: null, job: CUT_OFF });
 
-    const db = openDb();
-    try {
-      const restarted = start(db, new PendingInspections(), standIn);
-      await restarted.onModuleInit();
-      expect(await listed(restarted)).toMatchObject({ installed: null, job: { state: "failed" } });
-    } finally {
-      db.onModuleDestroy();
-    }
+    await installed();
+    await restart();
+    expect(await listed()).toMatchObject({ installed: { missing: false }, job: null });
+  });
+
+  it("an app from a URL whose install a restart cut off stays in the list, and a new check installs it", async () => {
+    stops = [];
+    await installFromUrl("00000001");
+    await waiting(1);
+    await restart();
+    const source = { url: REPO, repo: REPO, ref: "main", commit: SHA, subdir: null };
+    expect(await store.listed(URL_ID)).toMatchObject([
+      { name: "Notes", source, trust: { by: "owner", verified: false }, installed: null, job: CUT_OFF },
+    ]);
+
+    await installFromUrl("00000002");
+    await store.settled();
+    await restart();
+    expect(await store.listed(URL_ID)).toMatchObject([{ name: "Notes", installed: { missing: false }, job: null }]);
+  });
+
+  it("an install that had failed before the restart is still a failure, and its log says why", async () => {
+    fetchFails = true;
+    install();
+    await store.settled();
+    expect((await listed()).job).toEqual({ state: "failed", reason: "Fetching the source: no network" });
+    await restart();
+
+    expect(await listed()).toEqual({ installed: null, job: CUT_OFF });
+    expect(await store.log("demo")).toContain("no network");
+  });
+
+  it("an update that a restart cut off says so, and the app it was for is still there", async () => {
+    await installed();
+    stops = [];
+    install();
+    await waiting(1);
+    await restart();
+    expect(await listed()).toMatchObject({ installed: { missing: false }, job: CUT_OFF });
+  });
+
+  it("a failure that was cleared does not come back with the next restart", async () => {
+    stops = [];
+    install();
+    await waiting(1);
+    await installFromUrl("00000001");
+    await restart();
+    expect(await store.listed(URL_ID)).toHaveLength(1);
+    await store.uninstall("demo");
+    await store.uninstall(URL_ID);
+    await restart();
+
+    expect(await listed()).toEqual({ installed: null, job: null });
+    expect(await store.listed(URL_ID)).toEqual([]);
+  });
+
+  it("an install that a backup holds unended is a failure in the list after a restore", async () => {
+    stops = [];
+    install();
+    await waiting(1);
+    const copy = join(home, "copy.sqlite");
+    dbs.snapshotTo(copy);
+    stops[0]();
+    await store.settled();
+    stops = null;
+    await store.uninstall("demo");
+    dbs.replaceWith(copy);
+
+    expect(await listed()).toEqual({ installed: null, job: CUT_OFF });
+  });
+
+  it("an app from a URL whose kept manifest no longer reads leaves the rest of the list as it is", async () => {
+    stops = [];
+    install();
+    await waiting(1);
+    await installFromUrl("00000001");
+    dbs.db.prepare("UPDATE marketplace_installs SET manifest = '{' WHERE id = ?").run(URL_ID);
+    await restart();
+
+    expect(await store.listed(URL_ID)).toEqual([]);
+    expect((await listed()).job).toEqual(CUT_OFF);
+  });
+
+  it("an app's row and its accepted install change together, or neither does", async () => {
+    const refuse = (what: string) =>
+      dbs.db.exec(
+        `CREATE TRIGGER refused BEFORE ${what} ON marketplace_installs BEGIN SELECT RAISE(ABORT, 'disk full'); END`,
+      );
+    refuse("INSERT");
+    expect(() => store.install("demo")).toThrow("disk full");
+    expect(await listed()).toEqual({ installed: null, job: null });
+    dbs.db.exec("DROP TRIGGER refused");
+
+    refuse("DELETE");
+    install();
+    await store.settled();
+    expect(await listed()).toEqual({ installed: null, job: { state: "failed", reason: "disk full" } });
+    dbs.db.exec("DROP TRIGGER refused");
+
+    await installed();
+    fetchFails = true;
+    install();
+    await store.settled();
+    refuse("DELETE");
+    await expect(store.uninstall("demo")).rejects.toThrow("disk full");
+    expect(store.row("demo")).toBeDefined();
   });
 
   it.failing("the clean-up of one install leaves the clone of the next one that was accepted", async () => {

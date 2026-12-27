@@ -16,7 +16,7 @@ function isAlreadyApplied(err: unknown, pattern: RegExp): boolean {
 }
 
 /** The newest schema this build knows; a restore refuses anything newer. */
-export const LEDGER_VERSION = 20;
+export const LEDGER_VERSION = 21;
 
 @Injectable()
 export class DbService implements OnModuleInit, OnApplicationBootstrap, OnModuleDestroy {
@@ -313,6 +313,11 @@ export class DbService implements OnModuleInit, OnApplicationBootstrap, OnModule
         toVersion: 20,
         name: "desktop-layouts",
         run: () => this.stepDesktopLayouts(),
+      },
+      {
+        toVersion: 21,
+        name: "marketplace-installs",
+        run: () => this.stepMarketplaceInstalls(),
       },
     ];
 
@@ -867,6 +872,22 @@ export class DbService implements OnModuleInit, OnApplicationBootstrap, OnModule
         tab TEXT NOT NULL,
         layout TEXT NOT NULL,
         left_at INTEGER
+      )
+    `);
+  }
+
+  /**
+   * Step 21 — the Marketplace installs that were accepted and have not ended as an installed app, by the descriptor's
+   * id, so that one a restart cut off can say so. For an app from a URL, `source` and `manifest` are what
+   * `marketplace_apps` would keep; `manifest` is NULL as long as the build has not read it.
+   */
+  private stepMarketplaceInstalls() {
+    this.db.exec(`
+      CREATE TABLE IF NOT EXISTS marketplace_installs (
+        id TEXT PRIMARY KEY,
+        accepted_at INTEGER NOT NULL,
+        source TEXT,
+        manifest TEXT
       )
     `);
   }

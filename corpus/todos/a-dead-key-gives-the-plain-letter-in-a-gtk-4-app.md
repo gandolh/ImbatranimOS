@@ -1,11 +1,13 @@
 ---
 title: A dead key gives the plain letter in a GTK 4 app
 created: 2026-12-26
-status: open
+status: promoted
 tags: [linux-apps, input, gtk]
 ---
 
 # A dead key gives the plain letter in a GTK 4 app
+
+Promoted on 2026-12-27 to [brief 306](../briefs/todo/306-a-dead-key-makes-its-letter-in-every-linux-app.md).
 
 Found by the walk of [brief 271](../briefs/done/271-an-open-gtk-4-app-follows-a-new-icon-set.md), which changed
 nothing about it: the build before that brief does the same.
@@ -18,7 +20,7 @@ With the Romanian layout, in GNOME Text Editor:
   acute.
 
 In Chromium and VSCodium the same keys give `é`, on X11 and on Wayland (the walk of
-[brief 205](../briefs/blocked/205-linux-apps-start-on-wayland.md)), so the layout and the host send the dead key.
+[brief 205](../briefs/superseded/205-linux-apps-start-on-wayland.md)), so the layout and the host send the dead key.
 
 Not tried: a GTK 3 app, a Qt app, an X11 app, the desktop's own apps, and a layout with dead keys on the first level,
 such as the German or the French one.

@@ -1,0 +1,83 @@
+# Brief 326: The row of a failed install can be ended and its reason read
+
+**Blocked by:** the owner's yes to its drawing on the design board
+
+**Depends on:** 325, which changes the same service.
+
+**Builder:** Sonnet: one button with its route, and a line that wraps.
+
+**Before you start:** run `brief-board guide`.
+
+Filed 2026-12-27 from this repo's open todos, which the owner had read and asked to be built: stored data stays as it
+is, and nothing a person sees changes without an approved drawing. The code was read again before filing. Line numbers
+are from that day.
+
+## Context
+
+When an update of an installed app fails, its row in the Marketplace says "Install failed" until a later install works
+or the app is uninstalled, though the app runs. On a phone the reason is cut off after a few words. The row gets a way
+out and shows the whole reason.
+
+The buttons are in `apps/core/src/modules/settings/MarketplaceSettings.tsx:359-385`. Update is there only while the
+catalog names another commit, and an app from a URL never has it, because its listed commit is the installed one.
+Clear is there only on an app that isn't installed. So an installed app whose last install failed can have Open, Log
+and Uninstall, and none of them ends the line.
+
+The reason is one line that is cut to the row's width, with the rest in a tooltip (line 344 of the same file). A phone
+shows no tooltip. Seen in the walk of brief 290: at 390 px the row read "Install failed: The server restart…", and
+beside four buttons "Install failed: The…". The log has the reason of a build that failed, and not the one of a
+restart.
+
+## To draw first
+
+- **A button "Dismiss"** on the row of an installed app whose last install failed, in the quiet style of Log and
+  Uninstall, between those two. A press puts the line back to what it says without the failure, such as "Installed ·
+  1a2b3c4". It asks nothing, because nothing is lost.
+- **The whole reason:** on a failed row the line wraps to as many lines as it needs. The other states stay on one
+  line.
+- **At 390 px** the buttons of a failed row stand under the text, so that the text has the row's width.
+- Three rows to draw, at 1280x800 and 390x844, light and dark: an app that isn't installed and failed (Install, Log,
+  Clear), an installed one that failed (Open, Log, Dismiss, Uninstall), and one with nothing wrong, as it is today.
+
+## Decisions
+
+All settled. None is open.
+
+- **Dismiss forgets the failure and nothing else:** the job in memory and its row in `marketplace_installs`. The app,
+  its build, its data and its log stay.
+- **A route of its own,** signed in like the others. It answers 409 while an install of that app waits or runs, and
+  404 when there is no failure to forget.
+- **Clear stays what it is** on an app that isn't installed.
+- **Update stays beside Dismiss** when there is a newer commit, and an install that works ends the line as today.
+- **Stored data stays as it is:** one row goes, by the person's own press, as with Clear today. No other row or file
+  changes.
+- **The model:** the service is covered by `verify-app-installs`. Its steps are followed, and `check-models` is clean
+  at the end.
+
+## Files you OWN
+
+- `apps/core/src/modules/settings/MarketplaceSettings.tsx` with its test
+- `apps/backend/src/modules/marketplace/marketplace.controller.ts`,
+  `apps/backend/src/modules/marketplace/marketplace.service.ts`, with their specs
+- `.claude/skills/verify-app-installs/`
+
+## Files you must NOT touch
+
+- `packages/ui/`, `apps/core/src/modules/settings/InstallFromUrl.tsx`,
+  `apps/backend/src/modules/marketplace/marketplace-url.service.ts`
+
+## What to do
+
+1. The route and its specs: a failed update, one that runs, no failure, and a restart after it, which brings nothing
+   back.
+2. The row as drawn.
+3. The skill's steps.
+
+## Acceptance
+
+- In the dev container an update is cut off by a restart of the backend. The row has the whole sentence at 390x844 and
+  at 1280x800. Dismiss puts "Installed" back, and it is still so after another restart. Captures beside the drawing.
+- The app of that row opens before and after, and its log reads the same.
+- On a throwaway copy of a database, the rows of the other apps are the same before and after.
+- The existing tests of the pane that name other states pass unchanged.
+- `npm run check` exits 0.

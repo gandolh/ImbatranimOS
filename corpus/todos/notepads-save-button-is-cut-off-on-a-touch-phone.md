@@ -1,11 +1,13 @@
 ---
 title: Notepad's Save button is cut off on a touch phone
 created: 2026-12-27
-status: open
+status: promoted
 tags: [notepad, ui, phone]
 ---
 
 # Notepad's Save button is cut off on a touch phone
+
+Promoted on 2026-12-27 to [brief 305](../briefs/todo/305-notepads-bar-grows-with-its-buttons-on-a-touch-screen.md).
 
 Seen in the walk of [brief 218](../briefs/done/218-windows-come-back-with-what-was-open.md), and older than it.
 

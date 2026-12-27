@@ -1,7 +1,7 @@
 ---
 title: What the unused-exports and git briefs left
 created: 2026-12-24
-status: open
+status: promoted
 tags: [backend, notepad, git]
 ---
 
@@ -24,3 +24,6 @@ Left by [brief 188](../briefs/done/188-exports-nobody-uses-go.md) and
    avoids it by asking with `top` after its first status; that is imbatranim-apps' brief 30.
 4. **`check:conventions` needs a git repository.** `depcruise --cache` fails in a copy of the tree that isn't one. A
    scratch copy gets `git init` and one commit first.
+
+Closed on 2026-12-27: no point is open. The branch without the opened folder is settled on this side (the Git app names the
+repository's top in every call), and the note about `check:conventions` is in `CLAUDE.md`.

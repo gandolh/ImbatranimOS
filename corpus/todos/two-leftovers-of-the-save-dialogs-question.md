@@ -1,11 +1,15 @@
 ---
 title: Two leftovers of the save dialog's question
 created: 2026-12-27
-status: open
+status: promoted
 tags: [files, imbatranim-apps]
 ---
 
 # Two leftovers of the save dialog's question
+
+Promoted on 2026-12-27 to [brief 301](../briefs/blocked/301-a-question-with-a-long-name-fits-the-screen.md) (waits for
+its drawing) and [brief 302](../briefs/blocked/302-the-save-dialog-says-when-a-typed-folder-isnt-there.md) (waits for
+its drawing).
 
 [Brief 288](../briefs/done/288-saving-over-a-file-in-another-folder-asks-first.md) made the save dialog ask before it
 replaces a file in another folder. Its builder saw two things beside the brief and left them.

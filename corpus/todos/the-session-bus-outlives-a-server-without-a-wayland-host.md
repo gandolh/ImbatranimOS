@@ -1,11 +1,13 @@
 ---
 title: The session bus outlives a server without a Wayland host
 created: 2026-12-27
-status: open
+status: promoted
 tags: [linux-apps, backend]
 ---
 
 # The session bus outlives a server without a Wayland host
+
+Promoted on 2026-12-27 to [brief 319](../briefs/todo/319-the-session-bus-ends-with-its-session.md).
 
 Seen twice in the walk of [brief 217](../briefs/done/217-the-next-tab-continues-your-desktop.md), and once more in the
 walk of [brief 290](../briefs/done/290-an-install-that-a-restart-cut-off-says-so.md).

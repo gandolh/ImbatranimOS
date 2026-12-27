@@ -1,11 +1,13 @@
 ---
 title: The host writes frames ahead of waiting messages
 created: 2026-12-27
-status: open
+status: promoted
 tags: [linux-apps, wayland-host]
 ---
 
 # The host writes frames ahead of waiting messages
+
+Promoted on 2026-12-27 to [brief 308](../briefs/todo/308-a-linux-window-is-announced-before-its-first-picture.md).
 
 Read in the code by the builder of [brief 216](../briefs/done/216-a-desktop-keeps-running-when-its-tab-goes.md), and not
 seen happen.

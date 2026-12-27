@@ -1,11 +1,15 @@
 ---
 title: What the window-places brief left
 created: 2026-12-24
-status: open
+status: promoted
 tags: [windows, linux-apps]
 ---
 
 # What the window-places brief left
+
+Promoted on 2026-12-27 to [brief 314](../briefs/todo/314-linux-apps-without-a-name-dont-share-a-place.md), [brief
+315](../briefs/todo/315-a-snapped-window-that-is-maximised-keeps-its-own-size.md) and [brief
+316](../briefs/todo/316-a-damaged-window-record-costs-one-window.md).
 
 Promoted on 2026-12-24 to [brief 264](../briefs/done/264-a-maximised-window-that-is-snapped-keeps-its-own-size.md) and
 [brief 265](../briefs/done/265-logging-off-remembers-where-the-windows-were.md). What is still open is marked below.

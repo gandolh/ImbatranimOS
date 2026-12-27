@@ -1,6 +1,8 @@
+> SUPERSEDED 2026-12-27, without a build: the owner left Chromium and VSCodium out of the desktop (asked about their sandbox, the answer was "Leave both out"), and this brief's Acceptance is those two apps. Firefox stays the browser and Code Editor the editor. What the walk found beside them is in briefs 309 to 313 and 320.
+
 # Brief 205: Linux apps start on Wayland
 
-**Blocked by:** Chromium and VSCodium starting with a sandbox of their own, a larger shared memory folder, and their
+**Was blocked by:** Chromium and VSCodium starting with a sandbox of their own, a larger shared memory folder, and their
 three title bar buttons. The note at the end has the walk.
 
 **Depends on:** none. Brief 192 changes `terminalEnv` too, so don't build them at the same time.
@@ -108,3 +110,6 @@ folder is large enough for them, their title bars have their three buttons, and 
 
 2026-12-27: [brief 212](../done/212-full-screen-is-full-screen.md) is built, so that wait is over. The host tells an app that it is full screen and
 when that ends. What Chromium on Wayland does with F11 and a page's own button now wasn't tried, since it doesn't start in the container.
+
+2026-12-27: closed without a build. The four variables are not set, and nothing of the first try is in the repo. The SDL games have
+[brief 309](../todo/309-sdl-games-play-with-their-sound-on.md) and [brief 310](../todo/310-a-game-that-needs-opengl-opens.md).

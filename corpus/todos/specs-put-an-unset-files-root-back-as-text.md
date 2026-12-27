@@ -1,11 +1,13 @@
 ---
 title: Specs put an unset FILES_ROOT back as the text "undefined"
 created: 2026-12-25
-status: open
+status: promoted
 tags: [tests, files]
 ---
 
 # Specs put an unset FILES_ROOT back as the text "undefined"
+
+Promoted on 2026-12-27 to [brief 300](../briefs/todo/300-the-backend-tests-have-a-home-of-their-own.md).
 
 Found after [brief 244](../briefs/done/244-one-hunk-of-an-old-text-file-is-staged-as-it-is.md): the repository had a file
 `apps/backend/undefined/docs/notes.txt`, in git since 2026-11-11.

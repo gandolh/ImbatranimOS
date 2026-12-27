@@ -1,11 +1,14 @@
 ---
 title: A Terminal could reconnect after an ended sign-in
 created: 2026-12-27
-status: open
+status: promoted
 tags: [terminal, ui]
 ---
 
 # A Terminal could reconnect after an ended sign-in
+
+Promoted on 2026-12-27 to [brief 329](../briefs/blocked/329-a-terminal-reconnects-after-an-ended-sign-in.md) (waits
+for its drawing).
 
 From the builder of [brief 216](../briefs/done/216-a-desktop-keeps-running-when-its-tab-goes.md). Since that brief a shell
 waits for the next sign-in, so the Terminal's text after an ended sign-in reads "Session ended. Sign in again, then

@@ -1,11 +1,13 @@
 ---
 title: A notification sent while no tab is open is lost
 created: 2026-12-27
-status: open
+status: promoted
 tags: [notifications, linux-apps, sessions]
 ---
 
 # A notification sent while no tab is open is lost
+
+Promoted on 2026-12-27 to [brief 321](../briefs/todo/321-notifications-wait-for-the-next-tab.md).
 
 Noticed by the builder of [brief 216](../briefs/done/216-a-desktop-keeps-running-when-its-tab-goes.md). Since that brief a
 desktop runs on for 24 hours after its tab closed, and a Terminal's job may finish in that time.

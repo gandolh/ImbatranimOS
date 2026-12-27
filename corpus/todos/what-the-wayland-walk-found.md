@@ -1,23 +1,32 @@
 ---
 title: What the Wayland walk found
 created: 2026-12-26
-status: open
+status: promoted
 tags: [linux-apps, wayland, chromium, sdl, sound]
 ---
 
 # What the Wayland walk found
 
-Left by the walk of [brief 205](../briefs/blocked/205-linux-apps-start-on-wayland.md), which installed Chromium,
+Promoted on 2026-12-27 to [brief 309](../briefs/todo/309-sdl-games-play-with-their-sound-on.md), [brief
+310](../briefs/todo/310-a-game-that-needs-opengl-opens.md), [brief
+311](../briefs/todo/311-an-x11-app-pastes-romanian-letters-whole.md), [brief
+312](../briefs/blocked/312-gtk-3-apps-with-their-own-title-bar-get-three-buttons.md) (waits for its drawing), [brief
+313](../briefs/todo/313-an-x11-app-that-starts-full-screen-is-full-screen.md) and [brief
+320](../briefs/todo/320-the-linux-apps-pages-say-what-is-true.md).
+
+Left by the walk of [brief 205](../briefs/superseded/205-linux-apps-start-on-wayland.md), which installed Chromium,
 VSCodium and two SDL games in the dev container and tried them before and after. The brief has the tables. The first
 point had [brief 287](../briefs/done/287-a-trial-of-chromiums-sandbox-in-the-container.md), a trial that shipped nothing.
-None of the others is planned.
 
-- **Chromium doesn't start.** Its sandbox needs user namespaces or a setuid helper, and the container gives neither.
+The owner left Chromium and VSCodium out on 2026-12-27, so brief 205 closed without a build and the points marked
+"(Closed.)" below need nothing more. The others have the briefs named above.
+
+- (Closed.) **Chromium doesn't start.** Its sandbox needs user namespaces or a setuid helper, and the container gives neither.
   It starts with `--no-sandbox`, which takes away what keeps a web page from the person's files. VSCodium was only
   tried with that flag. Not checked: whether the production container is the same, and which other apps built on
   Chromium's engine there are in the pane.
   [The three ways out are measured](../wiki/research-chromium-sandbox.md), and the owner chooses.
-- **The shared memory folder holds 64 MB,** Docker's default. VSCodium on Wayland, maximised on a screen of scale 2,
+- (Closed.) **The shared memory folder holds 64 MB,** Docker's default. VSCodium on Wayland, maximised on a screen of scale 2,
   maps 69 MB at 1440x900 and 100 MB at 1920x1080, and ends at its start. What an app keeps there counts against the
   container's memory.
   VSCodium needs this as well as a [working sandbox](../wiki/research-chromium-sandbox.md).
@@ -28,7 +37,7 @@ None of the others is planned.
 - **Pasting `ăâ` into an X11 app arrives broken.** Seen in Chromium on X11. On Wayland the same paste is whole.
 - **An app that draws its own title bar on Wayland shows Close alone.** Firefox does today, and Chromium and VSCodium
   did once they were on Wayland. The cause wasn't looked for. A GTK 4 app has its three buttons.
-- **VSCodium on Wayland still starts Xwayland:** its keyboard module opens the X display.
+- (Closed.) **VSCodium on Wayland still starts Xwayland:** its keyboard module opens the X display.
 - **LTris2 asks for full screen at its start and gets a window of one pixel** on X11.
-- **VS Code can't be installed from the pane.** It isn't in the binary cache, and the machine builds nothing.
+- (Closed.) **VS Code can't be installed from the pane.** It isn't in the binary cache, and the machine builds nothing.
 - **`docs/architecture.md` says that copy and paste doesn't cross to X11 apps.** It does, but for the letters above.

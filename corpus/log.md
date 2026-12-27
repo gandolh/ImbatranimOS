@@ -7249,7 +7249,7 @@ Filed from [the rendering plan](wiki/research-rendering-plan.md), at the owner's
   waits behind a video in another window. Built only if 201's number asks for it.
 - [Brief 204](briefs/todo/204-a-trial-of-video-encoding-on-the-graphics-chip.md), A trial of video encoding on the
   graphics chip: a script the owner runs once; nothing goes into the OS.
-- [Brief 205](briefs/blocked/205-linux-apps-start-on-wayland.md), Linux apps start on Wayland: Chromium, VS Code and SDL
+- [Brief 205](briefs/superseded/205-linux-apps-start-on-wayland.md), Linux apps start on Wayland: Chromium, VS Code and SDL
   games stop going through X11.
 - [Brief 206](briefs/todo/206-the-host-listens-to-what-apps-already-say.md), The host listens to what apps already say:
   video starts sooner, the screen stays on during a film, and a cropped video shows right.
@@ -8333,7 +8333,7 @@ portal can't say "not set", and the captures show that nothing else moved. Its w
 
 ## [2026-12-26] todo | Brief 205 waits: what the Wayland walk found
 
-[Brief 205](briefs/blocked/205-linux-apps-start-on-wayland.md) walked Chromium, VSCodium and two SDL games before and
+[Brief 205](briefs/superseded/205-linux-apps-start-on-wayland.md) walked Chromium, VSCodium and two SDL games before and
 after, and changed nothing: each of its four variables left an app worse or moved nothing. Chromium doesn't start in the
 container at all without its sandbox switched off, VSCodium ends on Wayland because the shared memory folder is 64 MB,
 and an SDL game finds no OpenGL. The brief is in `blocked/` with its tables, and
@@ -8514,3 +8514,125 @@ only sends the file. MP4, WebM and MP3 load none of the new code. A film in HEVC
 A large film over a slow link starts and seeks slowly, which the owner accepted. The packages, their licences and sizes are on
 [the decisions page](wiki/decisions-sessions-and-weight.md#the-browsers-own-player-first-and-an-mkv-rewrapped-in-the-tab); what was measured and
 what is left are in [the outcome](briefs/done/224-the-media-player-opens-mkv-films.md). Ready for deploy.
+
+## [2026-12-27] todo | Briefs 293 to 334 filed: the open todos become briefs
+
+The owner had the Backlog's open todos read on 2026-12-27 and asked for every item to be built, with two rules: stored
+data stays as it is, and a person sees no difference without an approved drawing. Each item was checked again in the
+code before it became a brief. Nothing was built.
+
+- [Brief 293](briefs/todo/293-a-long-listing-of-a-backup-takes-less-memory.md), The preview of a backup with very long
+  names takes about half the memory: the long listing of a tar is read line by line and not kept, and a path no longer
+  copies its name.
+- [Brief 294](briefs/todo/294-the-later-of-two-zip-entries-with-one-name-wins.md), Of two zip entries with one name,
+  the later one is what lands on the disk: a zip that writes one path twice always leaves the later one, as `unzip -o`
+  does.
+- [Brief 295](briefs/todo/295-files-previews-the-text-of-a-subtitle-file.md), Files previews the text of a subtitle
+  file: the preview pane shows the text of an .srt or .vtt file.
+- [Brief 296](briefs/todo/296-a-restore-says-that-the-disk-is-full-for-the-database-too.md), A restore says that the
+  disk is full when the database runs out of room too: a restore whose database fills the disk answers with the
+  sentence for a full disk.
+- [Brief 297](briefs/todo/297-files-lists-the-start-of-a-tar-with-very-many-files.md), Files lists the start of a tar
+  with very many files and doesn't call it damaged: a tar with more names than fit into 32 MB opens in Files with the
+  start of its list.
+- [Brief 298](briefs/blocked/298-extract-says-that-a-folder-is-read-only.md), waits for its drawing, Extract says in
+  plain words that a folder is read-only: an unpacking into a folder that can't be written says so and names the
+  folder.
+- [Brief 299](briefs/todo/299-the-backend-tests-take-their-temp-folders-away.md), The backend's tests take their
+  temporary folders away: no backend spec leaves a folder in the temp folder.
+- [Brief 300](briefs/todo/300-the-backend-tests-have-a-home-of-their-own.md), The backend's tests have a home folder
+  of their own from the start: Jest points FILES_ROOT at a temporary folder for every backend test, so none can write
+  beside the source or into a real home.
+- [Brief 301](briefs/blocked/301-a-question-with-a-long-name-fits-the-screen.md), waits for its drawing, A question
+  with a long file name fits the screen: the kit's confirm box is never wider or higher than the screen, and a long
+  name in it wraps.
+- [Brief 302](briefs/blocked/302-the-save-dialog-says-when-a-typed-folder-isnt-there.md), waits for its drawing, The
+  save dialog says when a typed folder isn't there: a name that ends in a slash and names no folder no longer becomes
+  a file.
+- [Brief 303](briefs/todo/303-the-web-build-lists-the-licences-of-its-packages.md), The web build carries the licence
+  texts of every package in it: the desktop's build writes a file with the licence of every package it bundles, and
+  the notice by hand is checked against what is installed.
+- [Brief 304](briefs/todo/304-the-command-palette-puts-the-named-app-first.md), The command palette puts the app you
+  name first: an app's name typed into the command palette puts that app first, so Enter opens it.
+- [Brief 305](briefs/todo/305-notepads-bar-grows-with-its-buttons-on-a-touch-screen.md), Notepad's bar grows with its
+  buttons on a touch screen: on a touch screen Notepad's bar is as high as its buttons and wraps when they don't fit.
+- [Brief 306](briefs/todo/306-a-dead-key-makes-its-letter-in-every-linux-app.md), A dead key makes its letter in every
+  Linux app: a dead key and a letter give the accented letter in GTK 4 apps too.
+- [Brief 307](briefs/todo/307-search-hides-the-launchers-the-desktop-hides.md), Search doesn't list a launcher that
+  the desktop hides: search leaves out the launcher of an app that is gone or turned off.
+- [Brief 308](briefs/todo/308-a-linux-window-is-announced-before-its-first-picture.md), A Linux window is announced
+  before its first picture: the host sends what waits in the outbox before the frames of the same step.
+- [Brief 309](briefs/todo/309-sdl-games-play-with-their-sound-on.md), SDL games start and play with their sound on: a
+  game made with SDL no longer ends at its start on the desktop's sound server.
+- [Brief 310](briefs/todo/310-a-game-that-needs-opengl-opens.md), A game that needs OpenGL opens, or we know what it
+  would cost: software OpenGL comes with the first SDL game, or its numbers are on a page.
+- [Brief 311](briefs/todo/311-an-x11-app-pastes-romanian-letters-whole.md), An X11 app is offered only the text types
+  that can hold the text: text with letters outside Latin-1 is no longer offered to X11 apps as STRING.
+- [Brief 312](briefs/blocked/312-gtk-3-apps-with-their-own-title-bar-get-three-buttons.md), waits for its drawing,
+  Linux apps with their own title bar show Minimise and Maximise too: a GTK 3 app that draws its own title bar has the
+  same three buttons as every window.
+- [Brief 313](briefs/todo/313-an-x11-app-that-starts-full-screen-is-full-screen.md), An X11 app that starts full
+  screen is full screen: the host reads an X11 app's wish for full screen from before its window shows.
+- [Brief 314](briefs/todo/314-linux-apps-without-a-name-dont-share-a-place.md), A Linux app that gives no name doesn't
+  open where another one was: a Linux app without an id no longer opens where another nameless app was closed.
+- [Brief 315](briefs/todo/315-a-snapped-window-that-is-maximised-keeps-its-own-size.md), A snapped window that is
+  maximised keeps its own size: maximising a snapped window no longer makes its half the size it floats at.
+- [Brief 316](briefs/todo/316-a-damaged-window-record-costs-one-window.md), A damaged record in the saved layout costs
+  one window, not all: a window's record that can't be read is skipped at a reload, and the others open.
+- [Brief 317](briefs/todo/317-a-linux-apps-picture-keeps-up-with-a-dragged-edge.md), A Linux app's picture keeps up
+  with a dragged edge: a window with a new size no longer waits for the host's next step.
+- [Brief 318](briefs/todo/318-a-linux-window-opens-as-tall-as-its-picture.md), A Linux window with our title bar opens
+  as tall as its picture: a Linux app's window no longer cuts the bottom ten pixels in the Apricot look.
+- [Brief 319](briefs/todo/319-the-session-bus-ends-with-its-session.md), A session bus never outlives its session: the
+  session bus is counted from the moment it starts, so its session's end stops it.
+- [Brief 320](briefs/todo/320-the-linux-apps-pages-say-what-is-true.md), The pages about Linux apps say what is true
+  today: the linux apps pages catch up with x11 copy and paste, cursors, notifications and icons.
+- [Brief 321](briefs/todo/321-notifications-wait-for-the-next-tab.md), A notification sent while no tab shows the
+  desktop is in the next tab's bell: notifications of a left desktop are kept, the last 50, and the next tab finds
+  them unread in its bell.
+- [Brief 322](briefs/todo/322-the-folder-comes-back-with-the-window.md), Image Viewer, Media Player and Notepad have
+  their folder again after a reload: after a reload or in the next tab, Image Viewer, Media Player and Notepad have
+  the folder that the desktop gave their window before.
+- [Brief 323](briefs/todo/323-a-window-whose-app-was-uninstalled-closes.md), A window whose app was uninstalled closes
+  after a reload: a kept window whose Marketplace app is gone closes once the list of apps is known, and one whose app
+  is late says "Loading…".
+- [Brief 324](briefs/todo/324-an-accepted-installs-clone-stays-until-it-is-built.md), The clone of an accepted install
+  stays until it is built: the clean-up after one install leaves the clone of the next one that was accepted.
+- [Brief 325](briefs/todo/325-install-works-on-the-failed-row-of-an-app-from-a-url.md), Install works on the failed
+  row of an app from a URL: install on the failed row of an app from a URL builds the commit that was checked and
+  trusted, and no longer answers "Not Found".
+- [Brief 326](briefs/blocked/326-a-failed-installs-row-can-be-ended-and-read.md), waits for its drawing, The row of a
+  failed install can be ended and its reason read: a failed update has a button that puts its row back, and the whole
+  reason can be read on a phone.
+- [Brief 327](briefs/blocked/327-a-failed-install-with-a-damaged-record-can-be-cleared.md), waits for its drawing, A
+  failed install whose record is damaged is named and can be cleared: a failed install from a URL whose stored record
+  no longer reads has a line in the Marketplace and a way to clear it.
+- [Brief 328](briefs/todo/328-a-terminal-closed-while-offline-ends-its-shell.md), A Terminal that is closed while
+  offline ends its shell at the next connection: a Terminal window that is closed without a connection ends its shell
+  once the connection is back.
+- [Brief 329](briefs/blocked/329-a-terminal-reconnects-after-an-ended-sign-in.md), waits for its drawing, A Terminal
+  has a Reconnect button after an ended sign-in: after an ended sign-in a Terminal comes back to its shell with
+  Reconnect, without a reload of the page.
+- [Brief 330](briefs/todo/330-a-film-without-a-colour-matrix-has-the-right-colours.md), A rewrapped film that names no
+  colours looks as it does in the browser's own player: a rewrapped film that doesn't name its colour matrix gets the
+  one that the browser's own player would assume.
+- [Brief 331](briefs/todo/331-a-film-plays-the-sound-track-the-browser-can.md), A film whose first sound track can't
+  be played plays the next one that can: a film whose main sound is DTS or TrueHD plays another track in the same
+  language when it has one.
+- [Brief 332](briefs/blocked/332-a-silent-film-says-why.md), waits for its drawing, A film whose sound can't be played
+  says so: a film that plays without its sound names the kind of sound that is missing.
+- [Brief 333](briefs/todo/333-an-mkv-at-4x-drops-no-more-than-its-mp4.md), An MKV at four times the speed plays about
+  as smoothly as its MP4: the frames that a rewrapped film drops at 4x are explained, and mended where the cause is
+  ours.
+- [Brief 334](briefs/blocked/334-the-media-player-fits-a-phone.md), waits for its drawing, Every control of the Media
+  Player can be reached on a phone: in a narrow window the Media Player's queue stands under the film and its controls
+  take two rows.
+
+## [2026-12-27] decision | Brief 205 closes without a build, and two todos close
+
+The owner was asked how Chromium and VSCodium should start in the container, and left both out: no seccomp rule for user
+namespaces and no `--no-sandbox`. [Brief 205](briefs/superseded/205-linux-apps-start-on-wayland.md) stood on those two
+apps, so it is closed without a build, and the points of [the Wayland walk](todos/what-the-wayland-walk-found.md) that are
+about them need nothing more. Firefox stays the browser and Code Editor the editor. Two todos have no open point left and
+are closed: [the icons of Linux apps](todos/what-linux-apps-icons-left-open.md) and
+[the unused exports and git briefs](todos/what-the-unused-exports-and-git-briefs-left.md).

@@ -1,7 +1,7 @@
 ---
 title: What Linux apps' icons left open
 created: 2026-12-24
-status: open
+status: promoted
 tags: [icons, linux-apps, gtk, qt]
 ---
 
@@ -32,3 +32,7 @@ GTK 3 and GTK 4 apps. The calls are in
 - **A GTK 4 app whose own file says `gtk-font-rendering=manual` and names no hint style** hints slightly since
   [brief 271](../briefs/done/271-an-open-gtk-4-app-follows-a-new-icon-set.md), where it followed fontconfig before. Read
   in GTK 4's source by that brief's builder, not tried. The Settings portal has no word for "not set".
+
+Closed on 2026-12-27: no point is open. The dark GTK 3 app and the research page's line are in
+[brief 320](../briefs/todo/320-the-linux-apps-pages-say-what-is-true.md); the rest was built, decided or is a limit that the
+wiki names.

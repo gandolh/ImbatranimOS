@@ -1,11 +1,13 @@
 ---
 title: A second check's clone goes with the first install
 created: 2026-12-27
-status: open
+status: promoted
 tags: [marketplace, backend]
 ---
 
 # A second check's clone goes with the first install
+
+Promoted on 2026-12-27 to [brief 324](../briefs/todo/324-an-accepted-installs-clone-stays-until-it-is-built.md).
 
 The one path that the checked model of app installs still finds in the code. The config is `Installs.today-clone.cfg` in
 [verify-app-installs](../../.claude/skills/verify-app-installs/SKILL.md), and the rule it breaks is `CloneStays`.

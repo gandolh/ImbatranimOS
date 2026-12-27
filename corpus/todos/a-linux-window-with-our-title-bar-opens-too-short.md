@@ -1,11 +1,13 @@
 ---
 title: A Linux window with our title bar opens too short
 created: 2026-12-27
-status: open
+status: promoted
 tags: [linux-apps, window-manager]
 ---
 
 # A Linux window with our title bar opens too short
+
+Promoted on 2026-12-27 to [brief 318](../briefs/todo/318-a-linux-window-opens-as-tall-as-its-picture.md).
 
 Seen in the walk of [brief 212](../briefs/done/212-full-screen-is-full-screen.md), and older than it. When an app lets
 the desktop draw its title bar, the window that opens for it is about 10 px lower than the app's own picture.

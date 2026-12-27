@@ -1,11 +1,13 @@
 ---
 title: A backup with very long names needs more memory than the proposed cap
 created: 2026-12-26
-status: open
+status: promoted
 tags: [backend, backup, infrastructure]
 ---
 
 # A backup with very long names needs more memory than the proposed cap
+
+Promoted on 2026-12-27 to [brief 293](../briefs/todo/293-a-long-listing-of-a-backup-takes-less-memory.md).
 
 Found on 2026-12-26 by a read-only review of briefs 272 to 276 and 284. Not tried.
 

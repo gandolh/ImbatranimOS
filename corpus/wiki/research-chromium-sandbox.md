@@ -14,7 +14,7 @@ and changed nothing. The owner picks one, or none.
 | | 1. The container allows user namespaces | 2. A setuid helper in the image | 3. The apps start with `--no-sandbox` |
 |---|---|---|---|
 | Chromium | starts | not tried: by its source the helper gives up | starts |
-| VSCodium | starts | can't use one | starts, as the walk of [brief 205](../briefs/blocked/205-linux-apps-start-on-wayland.md) saw; not run again |
+| VSCodium | starts | can't use one | starts, as the walk of [brief 205](../briefs/superseded/205-linux-apps-start-on-wayland.md) saw; not run again |
 | Walls up in Chromium, by `chrome://sandbox` | namespace sandbox, own process numbers, own network, seccomp filter, and Yama for the main process. "You are adequately sandboxed." | none, since it doesn't start | none. "You are NOT adequately sandboxed." |
 | Walls up in VSCodium's window, by `/proc` | the same namespaces and a filter of its own | none | not measured |
 | Opened to other programs | each can be root in a user namespace of its own, and own a network there. Mounting stays refused | a root program that any program in the container can start | nothing new, but a page that breaks out of the engine has the person's files |

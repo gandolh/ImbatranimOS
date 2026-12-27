@@ -1,11 +1,13 @@
 ---
 title: An MKV drops two frames in five at 4x
 created: 2026-12-27
-status: open
+status: promoted
 tags: [media-player, performance]
 ---
 
 # An MKV drops two frames in five at 4x
+
+Promoted on 2026-12-27 to [brief 333](../briefs/todo/333-an-mkv-at-4x-drops-no-more-than-its-mp4.md).
 
 Left by [brief 224](../briefs/done/224-the-media-player-opens-mkv-films.md). At four times the speed a film the Media Player rewraps drops 40 to 44 % of
 its frames (9,635 and 10,567 of 23,988 in four minutes, 640x360 at 25 frames a second). The MP4 of the same film dropped 3 %

@@ -64,3 +64,25 @@ All settled. None is open.
 - `git status` is clean after a full run of both test commands, and the temp folder has no folder of the setup left.
 - The same tests run and pass as before, by the counts that Jest prints.
 - `npm run check` exits 0, `knip` included.
+
+## Outcome (2026-12-27)
+
+Built as decided, with one difference. Tests alone, so nothing to deploy.
+
+- **One new file,** `apps/backend/test/fixtures/files-root.setup.ts`, named as `globalSetup` in both Jest settings. It makes a folder `imb-tests-home-…`
+  in the temp folder and points `FILES_ROOT` at it, also when the shell has a value.
+- **No global teardown, against the decision.** One was built first and left the folder in 4 of 12 runs with a short time limit: a test that ran out
+  of time goes on after the teardown too, and makes the folder again. The setup file now removes it when Jest's process ends: none left in 12 runs.
+- **It ends in `export =`,** because the lint refuses a default export and Jest takes this form as well.
+- **No spec expects the variable unset or the real home** (`grep` over all that name it).
+
+| Acceptance | Evidence |
+|---|---|
+| `archive.compressed-file.spec.ts` with `--testTimeout=5` makes no folder "undefined" | Before: `apps/backend/undefined/docs`. After: none, with `FILES_ROOT` unset and set, also with limits of 3 to 15 ms, ten runs |
+| An invented `FILES_ROOT` stays empty | Before: `docs` was in it. After: empty, in all of those runs |
+| `git status` is clean after both suites, and no folder of the setup is left | Clean, and only the caches of Jest and Node are in the temp folder |
+| The same tests run and pass | 2869 tests (2866 passed, 3 skipped) and 283 passed, as many as before |
+| `npm run check` exits 0, `knip` included | `knip` exits 0. The whole check wasn't run here: once for the whole batch, on the merged main |
+
+A test that runs out of time still leaves its own folders in the temp folder (`imb-lone-…`), for the same reason: it writes after its `afterEach`. A
+run that passes leaves none.

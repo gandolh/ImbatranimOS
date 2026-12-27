@@ -8540,7 +8540,7 @@ code before it became a brief. Nothing was built.
   folder.
 - [Brief 299](briefs/done/299-the-backend-tests-take-their-temp-folders-away.md), The backend's tests take their
   temporary folders away: no backend spec leaves a folder in the temp folder.
-- [Brief 300](briefs/todo/300-the-backend-tests-have-a-home-of-their-own.md), The backend's tests have a home folder
+- [Brief 300](briefs/done/300-the-backend-tests-have-a-home-of-their-own.md), The backend's tests have a home folder
   of their own from the start: Jest points FILES_ROOT at a temporary folder for every backend test, so none can write
   beside the source or into a real home.
 - [Brief 301](briefs/blocked/301-a-question-with-a-long-name-fits-the-screen.md), waits for its drawing, A question
@@ -8642,3 +8642,10 @@ are closed: [the icons of Linux apps](todos/what-linux-apps-icons-left-open.md) 
 Both backend suites leave nothing in the temp folder but the caches of Jest and Node. Besides the four places of
 [brief 299](briefs/done/299-the-backend-tests-take-their-temp-folders-away.md), the spec with the real session bus left a folder now and then:
 `rmSync` stops without a word when another process takes a file away under it, and `rm` of `fs/promises` goes on. Nothing to deploy.
+
+## [2026-12-27] done | The backend's tests have a home folder of their own
+
+Both Jest settings start with a setup file that points `FILES_ROOT` at a temporary folder, whatever the shell has. A test that runs out of time and
+writes late no longer makes a folder "undefined" in the repo, and never writes into a real home. The folder goes when Jest's process ends, not in a
+global teardown: such a test can go on after that one too. [Brief 300](briefs/done/300-the-backend-tests-have-a-home-of-their-own.md). Nothing to
+deploy.

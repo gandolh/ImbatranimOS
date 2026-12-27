@@ -7,23 +7,22 @@
   ],
   "runs": {
     "Installs.today.cfg": "holds",
-    "Installs.today-clone.cfg": "CloneStays",
-    "Installs.fixed.cfg": "holds",
     "Installs.no-queue.cfg": "OneAtATime",
     "Installs.no-refusal.cfg": "GoneStaysGone",
     "Installs.no-kept-install.cfg": "InstallIsSeen",
     "Installs.no-uninstall-mark.cfg": "InstallIsSeen",
     "Installs.no-uninstall-mark-files.cfg": "RowHasFiles",
     "Installs.no-uninstall-mark-comes-back.cfg": "GoneStaysGone",
-    "Installs.no-uninstall-mark-server.cfg": "GoneStopsServer"
+    "Installs.no-uninstall-mark-server.cfg": "GoneStopsServer",
+    "Installs.no-kept-clone.cfg": "CloneStays"
   },
   "confirmed": {
     "code": {
-      "apps/backend/src/modules/marketplace/marketplace.service.ts": "1ad5f3a4f6da08053626a137d5668b17bbf7c862",
+      "apps/backend/src/modules/marketplace/marketplace.service.ts": "b41800d1ea48fe7f4ce19373a0db35afdad31e66",
       "apps/backend/src/modules/marketplace/marketplace-servers.service.ts": "5fef872107f3bb4e9950abacc11657a36435f9ef",
       "apps/backend/src/modules/marketplace/marketplace-url.service.ts": "d68414e68123d379270ef5ad314a59ff03181473",
       "apps/backend/src/modules/marketplace/pending-inspections.ts": "4cedeeb08e1eeccbb7253a357add2cb4af7fbf5f"
     },
-    "model": "c0d98a2b36bc78ca8ec8442f917910812eb6ff05bdc2cde57cdae2c6520b62c1"
+    "model": "ef28963240b5ac3c59ed11bf6340ad80326a88aeace0bec8050b9c74eaaa8b55"
   }
 }

@@ -11,7 +11,7 @@ import { ConfigService } from "@nestjs/config";
 import { randomBytes } from "crypto";
 import { promises as fs } from "fs";
 import { tmpdir } from "os";
-import { dirname, join, posix, relative, resolve, sep } from "path";
+import { basename, dirname, join, posix, relative, resolve, sep } from "path";
 
 import type { Env } from "../../config/env.schema";
 import { DbService } from "../../db/db.service";
@@ -225,6 +225,11 @@ export class MarketplaceService implements OnModuleInit {
    * build the uninstall would delete, and starts no server, which would outlive it.
    */
   private readonly uninstalling = new Map<string, number>();
+  /**
+   * The folders of the checked clones that accepted installs build in place, by name, until the app's row names one or
+   * its build has failed. No row and no check names such a folder while it waits its turn.
+   */
+  private readonly acceptedClones = new Set<string>();
   /**
    * Builds run one at a time: two at once is twice the memory and CPU. A URL
    * check's clone takes its turn here too, so git work never
@@ -660,6 +665,8 @@ export class MarketplaceService implements OnModuleInit {
       .run(id, acceptedAt, url && sourceColumn(url), url?.d ? JSON.stringify(url.manifest) : null);
     const job: Job = { state: "queued" };
     this.jobs.set(id, job);
+    const clone = url?.fetched ? basename(url.fetched.dir) : null;
+    if (clone !== null) this.acceptedClones.add(clone);
     this.queue = this.queue
       .then(() => this.build(id, target, job))
       .catch(async (err: unknown) => {
@@ -669,7 +676,8 @@ export class MarketplaceService implements OnModuleInit {
         if (target.kind === "url" && target.fetched) {
           await fs.rm(target.fetched.dir, { recursive: true, force: true }).catch(() => undefined);
         }
-      });
+      })
+      .finally(() => clone !== null && this.acceptedClones.delete(clone));
     return job;
   }
 
@@ -926,6 +934,8 @@ export class MarketplaceService implements OnModuleInit {
     })();
     this.jobs.delete(id);
     this.urlJobs.delete(id);
+    // From here on the row names the folder, and an uninstall may remove it.
+    this.acceptedClones.delete(basename(dir));
     log.push(`\n✓ Installed ${d.name} (${buildId})`);
     await writeLog();
     await this.removeBuilds(id, buildId);
@@ -1086,13 +1096,15 @@ export class MarketplaceService implements OnModuleInit {
   }
 
   /**
-   * Remove `<id>@*` build directories except `keep`, and except a URL check's
-   * clone still cloning or waiting for consent (it is not a build yet).
+   * Remove `<id>@*` build directories except `keep`, except a URL check's
+   * clone still cloning or waiting for consent (it is not a build yet), and
+   * except the clone of an accepted install that waits for its turn.
    */
   async removeBuilds(id: string, keep: string | null): Promise<void> {
     const names = await fs.readdir(this.appsDir()).catch(() => [] as string[]);
     for (const name of names) {
-      if (name.startsWith(`${id}@`) && name !== `${id}@${keep}` && !this.pendings.holds(name)) {
+      const waits = this.pendings.holds(name) || this.acceptedClones.has(name);
+      if (name.startsWith(`${id}@`) && name !== `${id}@${keep}` && !waits) {
         await fs.rm(join(this.appsDir(), name), {
           recursive: true,
           force: true,

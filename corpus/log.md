@@ -8596,7 +8596,7 @@ code before it became a brief. Nothing was built.
 - [Brief 323](briefs/todo/323-a-window-whose-app-was-uninstalled-closes.md), A window whose app was uninstalled closes
   after a reload: a kept window whose Marketplace app is gone closes once the list of apps is known, and one whose app
   is late says "Loading…".
-- [Brief 324](briefs/todo/324-an-accepted-installs-clone-stays-until-it-is-built.md), The clone of an accepted install
+- [Brief 324](briefs/done/324-an-accepted-installs-clone-stays-until-it-is-built.md), The clone of an accepted install
   stays until it is built: the clean-up after one install leaves the clone of the next one that was accepted.
 - [Brief 325](briefs/todo/325-install-works-on-the-failed-row-of-an-app-from-a-url.md), Install works on the failed
   row of an app from a URL: install on the failed row of an app from a URL builds the commit that was checked and
@@ -8660,3 +8660,9 @@ It is corrected, with six lines of the wiki, the rules and a comment that were o
 A Terminal window that was closed without a connection left its shell running for a day, in one of the 12 places. The tab writes the shell down now and
 asks for its end when it has a connection again, also after a reload. The server ends it unless a tab that answers shows it. See
 [the outcome](briefs/done/328-a-terminal-closed-while-offline-ends-its-shell.md). Ready for deploy.
+
+## [2026-12-27] done | The clone of an accepted install stays until it is built
+
+Two checks of one app were installed one after the other, and when the second was accepted in the moment after the first, the clean-up of the first deleted
+its clone. The service remembers the clones of accepted installs now. It was the last path that the checked model of app installs found in the code:
+every rule holds. See [the outcome](briefs/done/324-an-accepted-installs-clone-stays-until-it-is-built.md). Ready for deploy.

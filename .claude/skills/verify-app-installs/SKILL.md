@@ -20,19 +20,12 @@ anything else can come in after it.
 
 ## What it says
 
-Every rule but `CloneStays` holds for the code as it is, over two restarts (`Installs.today.cfg`). An app that is being
-installed can't be uninstalled, and one that is being uninstalled takes no install and starts no server. An accepted
-install is in the database until the app has its row or is uninstalled, so a restart leaves a failure in the list. One
-path is still open:
+Every rule holds for the code as it is, over two restarts (`Installs.today.cfg`). An app that is being installed can't be
+uninstalled, and one that is being uninstalled takes no install and starts no server. An accepted install is in the
+database until the app has its row or is uninstalled, so a restart leaves a failure in the list. The clone it builds stays
+until the app's row names it or the build has failed.
 
-| Config | The path | Breaks |
-|---|---|---|
-| `Installs.today-clone.cfg` | Two checks of one app wait for an answer. The first is installed, and the second is accepted when its row is written. The clean-up of the first removes the clone of the second | `CloneStays` |
-
-It is [a todo](../../../corpus/todos/a-second-checks-clone-goes-with-the-first-install.md). With it fixed every rule holds
-(`Installs.fixed.cfg`).
-
-Seven configs each take a rule of the code away. The last five are paths the code had until 2026-12-27:
+Eight configs each take a rule of the code away. The last six are paths the code had until 2026-12-27:
 
 | Config | Without this | Breaks |
 |---|---|---|
@@ -43,9 +36,9 @@ Seven configs each take a rule of the code away. The last five are paths the cod
 | `Installs.no-uninstall-mark-files.cfg` | the same. The uninstall removes the folder of the build, which then writes its row | `RowHasFiles` |
 | `Installs.no-uninstall-mark-comes-back.cfg` | the same. With the job gone, a second install is accepted, and the end of the first deletes the second one's job. So the next uninstall is not refused, answers, and the second install brings the app back | `GoneStaysGone` |
 | `Installs.no-uninstall-mark-server.cfg` | the same map. A window in another tab asks for the server while the uninstall waits for the old one to end, and a new one starts. The uninstall ends and leaves it | `GoneStopsServer` |
+| `Installs.no-kept-clone.cfg` | the set `acceptedClones`. Two checks of one app wait for an answer. The first is installed, and the second is accepted when its row is written. The clean-up of the first removes the clone of the second | `CloneStays` |
 
-`marketplace.replay.spec.ts` has each path on the real code. The one that is still open is a test that is expected to
-fail (`it.failing`).
+`marketplace.replay.spec.ts` has each path on the real code.
 
 What it leaves out: two apps at once, which share only the queue. The app's data, tokens and recents. A server that
 crashes or that nobody needs any more. A check that expires, which counts as cancelled. The steps inside a build: they

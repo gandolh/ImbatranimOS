@@ -22,8 +22,8 @@ const URL_ID = deriveAppId(REPO, null);
 const CUT_OFF = { state: "failed", reason: "The server restarted before this was installed. Install it again." };
 
 /**
- * The paths that `.claude/skills/verify-app-installs` found, on the real code. A path that breaks a rule today is a
- * test that is expected to fail. The fetch is a stand-in that writes the app's files; an app's server is one too,
+ * The paths that `.claude/skills/verify-app-installs` found, on the real code. A path that breaks a rule is a test that
+ * is expected to fail (`it.failing`). Today none does. The fetch is a stand-in that writes the app's files; an app's server is one too,
  * but for the test that is about it.
  */
 describe("the Marketplace, in the orders the model found", () => {
@@ -441,7 +441,7 @@ describe("the Marketplace, in the orders the model found", () => {
     expect(store.row("demo")).toBeDefined();
   });
 
-  it.failing("the clean-up of one install leaves the clone of the next one that was accepted", async () => {
+  it("the clean-up of one install leaves the clone of the next one that was accepted", async () => {
     const urlApps = new MarketplaceUrlApps(store, config, pendings);
     const [one, two] = [await checked("00000001"), await checked("00000002")];
     jest.spyOn(store, "removeBuilds").mockImplementationOnce(async (app, keep) => {
@@ -453,5 +453,38 @@ describe("the Marketplace, in the orders the model found", () => {
     await store.settled();
 
     expect((await store.listed(URL_ID))[0]).toMatchObject({ installed: { missing: false }, job: null });
+  });
+
+  /** The build folders of the app from a URL, by the last part of their name. */
+  const builds = async () =>
+    (await fs.readdir(store.appsDir())).filter((name) => name.startsWith(`${URL_ID}@`)).map((name) => name.slice(-8));
+
+  it("the clone of an accepted install goes when its build fails, and counts as any other build once it is installed", async () => {
+    await installFromUrl("00000001");
+    await store.settled();
+    expect(await builds()).toEqual(["00000001"]);
+
+    const spoilt = await checked("00000002");
+    await fs.rm(join(store.buildDir(URL_ID, `${SHA.slice(0, 12)}-00000002`), "dist"), { recursive: true });
+    await new MarketplaceUrlApps(store, config, pendings).install(spoilt, true);
+    await store.settled();
+    expect((await store.listed(URL_ID))[0].job).toMatchObject({ state: "failed" });
+    expect(await builds()).toEqual(["00000001"]);
+
+    await installFromUrl("00000003");
+    await store.settled();
+    expect(await builds()).toEqual(["00000003"]);
+  });
+
+  it("an app that is uninstalled in the moment after its install leaves no build", async () => {
+    jest.spyOn(store, "removeBuilds").mockImplementationOnce(async (app, keep) => {
+      await store.uninstall(app);
+      await store.removeBuilds(app, keep);
+    });
+    await installFromUrl("00000001");
+    await store.settled();
+
+    expect(await store.listed(URL_ID)).toEqual([]);
+    expect(await builds()).toEqual([]);
   });
 });

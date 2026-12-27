@@ -65,3 +65,23 @@ All settled. None is open.
   `CloneStays` holds in `Installs.today.cfg`. `check-models` is clean at the end.
 - After both installs the apps folder has one build of that app, the one that its row names.
 - `npm run check` exits 0.
+
+## Outcome (2026-12-27)
+
+Built as decided. Ready for deploy (`server`).
+
+`MarketplaceService.acceptedClones` has the folder names of the clones that accepted installs build in place. `enqueue`
+writes one down, and `removeBuilds` leaves it.
+
+- **The name goes when the app's row names the folder,** or when the build has failed. The brief said when the build has
+  ended, and that is a moment later: an uninstall right after the install would have left the folder until the next start.
+- **The model** keeps the clone in every config that describes the code, and `CloneStays` is a rule of
+  `Installs.today.cfg`. `Installs.fixed.cfg` is gone, and `Installs.today-clone.cfg` is `Installs.no-kept-clone.cfg`.
+  `GoneStaysGone` is stricter: a clone may be there after an uninstall only while its check waits. Before, any was allowed.
+
+| Acceptance | Evidence |
+|---|---|
+| "the clean-up of one install leaves the clone of the next one that was accepted" as a plain `it` | Only `it.failing` became `it`. It failed with "null is not a directory in the repository" on the old code |
+| `check-models.mjs run verify-app-installs`, `CloneStays` holds in `Installs.today.cfg` | Nine configs, each with its recorded result; `check-models` clean |
+| After both installs one build of the app, the one its row names | `marketplace.replay.spec.ts`: a good build, one that fails, and one more, with the folders after each |
+| `npm run check` exits 0 | Once for the whole batch, after brief 325 |

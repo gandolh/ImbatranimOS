@@ -78,7 +78,7 @@ Rejected: a lower cap that keeps the OS honest by itself, because the kernel the
 **Why**: a cap says what may be used and a budget says who may use it. It rested at about 48 MiB on that day, counted
 as anonymous memory like the three numbers.
 - *Consequence*: a new service in the backend is weighed against the budget. Work that needs a large library runs in a
-  short process of its own, as [brief 225](../briefs/todo/225-large-photo-folders-open-with-small-pictures.md) does.
+  short process of its own, as [brief 225](../briefs/done/225-large-photo-folders-open-with-small-pictures.md) does.
 
 ## Served as today, with room for a second address
 _2026-12-23_. A Docker container, its ports on the machine itself, and a proxy or tunnel in front of it. Nothing

@@ -40,7 +40,7 @@ At rest for 18 hours the container held 50 MiB (47.7 MiB of it anonymous) and us
 | A memory budget for the OS itself | Adopt | [215](../briefs/todo/215-the-os-itself-stays-small.md) |
 | A desktop that outlives its tab (`tmux`) | Adopt | [216](../briefs/todo/216-a-desktop-keeps-running-when-its-tab-goes.md) to [219](../briefs/blocked/219-your-desktop-moves-to-the-device-in-your-hand.md) |
 | MKV and Dolby sound read in the tab (Mediabunny) | Adopt, after a trial | [224](../briefs/todo/224-the-media-player-opens-mkv-films.md) |
-| Thumbnails made on the server | Adapt: a short process, not a library in the backend | [225](../briefs/todo/225-large-photo-folders-open-with-small-pictures.md) |
+| Thumbnails made on the server | Adapt: a short process, not a library in the backend | [225](../briefs/done/225-large-photo-folders-open-with-small-pictures.md) |
 | The desktop's file dialog for Linux apps (portal) | Adopt | [226](../briefs/done/226-linux-apps-use-the-desktops-file-dialog.md) |
 | Android's Share list | Adopt | [227](../briefs/todo/227-share-from-android-into-files.md) |
 | Compressed swap for the container | The machine's, not the OS's. `memory.reclaim` can't be written inside an ordinary container | The deployment |

@@ -166,8 +166,10 @@ function ResizeHandle({ direction, instanceId, minSize }: ResizeHandleProps) {
   return (
     <div
       onPointerDown={onPointerDown}
+      // Selected text under the edge: the browser would take the drag for a drag of that text, and end ours.
+      onDragStart={(e) => e.preventDefault()}
       onDoubleClick={() => centreSharedEdge(instanceId, direction)}
-      className={cn("absolute z-10 touch-none", cursorMap[direction], positionClasses[direction], corner)}
+      className={cn("absolute z-10 touch-none select-none", cursorMap[direction], positionClasses[direction], corner)}
     />
   );
 }

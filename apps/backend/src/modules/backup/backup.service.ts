@@ -1189,7 +1189,9 @@ export class BackupService implements OnApplicationBootstrap {
    */
   private translateDiskFull(err: unknown): Error {
     const message = err instanceof Error ? err.message : String(err);
-    if (isDiskFull(err) || /ENOSPC/.test(message)) {
+    const { code } = (err ?? {}) as { code?: unknown };
+    // A data move that fails when the restored database is opened comes as text alone.
+    if (isDiskFull(err) || code === "SQLITE_FULL" || /ENOSPC|SQLITE_FULL/.test(message)) {
       this.logger.warn(`The disk filled up during a restore: ${forTheLog(err)}`);
       return new PayloadTooLargeException(
         "The disk filled up while restoring. Your home directory was left unchanged. Free some space and try again.",

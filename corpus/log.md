@@ -8529,7 +8529,7 @@ code before it became a brief. Nothing was built.
   does.
 - [Brief 295](briefs/todo/295-files-previews-the-text-of-a-subtitle-file.md), Files previews the text of a subtitle
   file: the preview pane shows the text of an .srt or .vtt file.
-- [Brief 296](briefs/todo/296-a-restore-says-that-the-disk-is-full-for-the-database-too.md), A restore says that the
+- [Brief 296](briefs/done/296-a-restore-says-that-the-disk-is-full-for-the-database-too.md), A restore says that the
   disk is full when the database runs out of room too: a restore whose database fills the disk answers with the
   sentence for a full disk.
 - [Brief 297](briefs/done/297-files-lists-the-start-of-a-tar-with-very-many-files.md), Files lists the start of a tar
@@ -8648,3 +8648,9 @@ instead of 807, and to 664 instead of 1,325 with an emoji in each name. What is 
 A tar whose list is longer than 32 MB, about 400,000 files, was called damaged. Files now shows its first 10,000 entries and says that the list
 is cut short, as it does for every tar with more than 10,000. `tar` still reads to the end, so real damage is still named.
 [Brief 297](briefs/done/297-files-lists-the-start-of-a-tar-with-very-many-files.md) has the numbers. Ready for deploy.
+
+## [2026-12-27] done | A restore says that the disk is full when the database runs out of room too
+
+SQLite has a code of its own for a full disk. When a restore met it, the restore was undone and Settings said "Internal server error". It gets
+the sentence for a full disk now. [Brief 296](briefs/done/296-a-restore-says-that-the-disk-is-full-for-the-database-too.md) has the cases.
+Ready for deploy.

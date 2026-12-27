@@ -90,7 +90,7 @@ doesn't run it.
 - **It exits** 0 when every state is within its limit, 1 when one is over, and 2 when it couldn't measure.
 - **`--try`** waits 10 seconds in each state, about a minute and a half in all. It shows that everything works, and its
   numbers mean nothing.
-- **`--limits 50,58,97`** sets other limits, in the order of the states.
+- **`--limits 50,58,78`** sets other limits, in the order of the states.
 - **The container** is named `bench-memory`, on `127.0.0.1:8215`, with 2 GiB and no swap. `BENCH_CONTAINER` and
   `BENCH_PORT` change the name and the port. It goes with its volumes at the end, after a failure and after Ctrl+C, but
   not after a `kill -9`.

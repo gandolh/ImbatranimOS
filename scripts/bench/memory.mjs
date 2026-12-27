@@ -30,7 +30,7 @@ export const STATES = [
   {
     name: "heavy",
     what: "after a backup, an archive, a Marketplace build and a package search",
-    limit: 97,
+    limit: 78,
     settle: 600,
     needs: ["backend", "Wayland host", "session bus"],
   },

@@ -1,6 +1,8 @@
 # Brief 302: The save dialog says when a typed folder isn't there
 
-**Blocked by:** the owner's yes to its drawing on the design board
+**Drawing:** design/302-the-save-dialog-says-when-a-typed-folder-isnt-there/, approved 2026-12-27. The owner chose B:
+the list stays, and a red line above the name field says: There is no folder "New folder" here. Where a number here
+and the drawing differ, the drawing wins.
 
 **Depends on:** none.
 
@@ -29,7 +31,8 @@ gets a sentence in the list's place, "Could not read that folder." (lines 61 and
 The save dialog after a press of Save with "New folder/" typed, in light and dark, at 1280x800 and on a phone at
 390x844:
 
-- in the place of the list, in the look of "Could not read that folder.": **That folder isn't there.**
+- above the name field, in red, with the list still shown (the owner's pick of 2026-12-27, B): **There is no folder
+  "New folder" here.** Drawn beside it and not picked: "That folder isn't there." in the place of the list.
 - the typed name stays in the field, so it can be mended;
 - nothing else in the dialog changes.
 
@@ -46,6 +49,16 @@ All settled. None is open.
 - **Stored data stays as it is.** One case that wrote a file by mistake no longer writes. Files with a folder's name
   that were made that way stay where they are.
 
+## From the drawing (2026-12-27)
+
+Found while the proposal was drawn. Where a line here and a line above differ, this one wins.
+
+- **The line names all that was typed, without the last slash:** `There is no folder "Beds/Old plans/spring" here.`
+- **A second case stops writing.** "readme.txt/" typed beside a file readme.txt offers to overwrite that file today.
+  It gets the same line, and nothing is asked or written. It needs a test of its own, the fourth.
+- The dialog keeps its size, and the list is one line lower. On a wide screen the line starts at the left while the
+  field is in the right half; it was shown that way and approved.
+
 ## Files you OWN
 
 - `apps/core/src/shared/components/files/FilePicker.tsx`, `apps/core/src/shared/components/files/FilePicker.test.tsx`
@@ -58,14 +71,17 @@ All settled. None is open.
 
 ## What to do
 
-1. Wait for the owner's yes to the words.
+1. The owner said yes on 2026-12-27: the Drawing line above has it.
 2. Write the cases and see them fail: "New folder/" in the folder shown, "Garden 2027/New folder/" one level down, and
    "New folder/." The existing cases for "Garden 2027/", "./" and "Nowhere/new.txt" stay as they are.
 3. Keep the slash long enough to know that a folder was meant.
 
 ## Acceptance
 
-- The three new cases pick nothing, keep the typed name and show the sentence. Before, each picked a file.
+- The built page or picture is captured beside the pictures in
+  `design/302-the-save-dialog-says-when-a-typed-folder-isnt-there/`, and the outcome names every difference.
+- The four new cases (the three above and "readme.txt/" beside a file readme.txt) pick nothing, keep the typed name
+  and show the line with the typed folder's name. Before, three picked a file and the fourth asked "Replace file?".
 - The existing cases of `FilePicker.test.tsx` pass without a change to them.
 - In the dev container, a walk with "New folder/" from Notepad's Save as shows the drawn dialog, and the folder on the
   disk lists the same before and after. A name typed over it then saves.

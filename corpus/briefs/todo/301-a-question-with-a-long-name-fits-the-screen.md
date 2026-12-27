@@ -73,7 +73,7 @@ Found while the proposal was drawn. Where a line here and a line above differ, t
 
 ## What to do
 
-1. Wait for the owner's yes to the drawing.
+1. The owner said yes on 2026-12-27: the Drawing line above has it.
 2. Capture three ordinary questions before the change: Files' "Replace file?", the Trash's "Delete permanently?" and
    Settings' question before an uninstall.
 3. Add the limits and the wrapping.

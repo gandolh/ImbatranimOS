@@ -1,6 +1,7 @@
 # Brief 332: A film whose sound can't be played says so
 
-**Blocked by:** the owner's yes to its drawing on the design board
+**Drawing:** design/332-a-silent-film-says-why/, approved 2026-12-27. Where a number here and the drawing differ, the
+drawing wins.
 
 **Depends on:** 331, after which only films without any playable sound are silent.
 
@@ -31,7 +32,8 @@ The player has one notice that stands over a film, "Resumed at 42:12" with "Star
   kind: "This browser can't play this film's sound."
 - **It has a small close button,** and it goes by itself after the film has played for 10 seconds.
 - **With "Resumed at" there as well,** it stands under it.
-- At 1280x800 with a wide window, and at 390x844, where the sentence takes two lines. Light and dark.
+- At 1280x800 with a wide window, and at 390x844, where the Dolby TrueHD sentence takes two lines and the DTS one
+  fits on one. Light and dark.
 
 ## Decisions
 
@@ -43,6 +45,16 @@ All settled. None is open.
 - **It comes again when the film is opened again,** and nothing is stored about it.
 - **Only for a film that the player rewraps.** What `<video>` plays by itself reports no missing sound, so there is
   nothing to go by.
+
+## From the drawing (2026-12-27)
+
+Found while the proposal was drawn. Where a line here and a line above differ, this one wins.
+
+- **The sketch's 10 seconds start again after a pause.** The builder counts played time, so a pause doesn't bring
+  the notice back for another 10 seconds.
+- In the drawing the notice was there after 8.5 s of play and gone after 11.5 s.
+- On a phone the notice is about 49 px high, because its Close button is finger-sized.
+- `sketch.patch` does not apply together with brief 334's (both change `TrackStage.tsx`).
 
 ## Files you OWN
 
@@ -61,6 +73,8 @@ All settled. None is open.
 
 ## Acceptance
 
+- The built page or picture is captured beside the pictures in `design/332-a-silent-film-says-why/`, and the outcome
+  names every difference.
 - In the built desktop in Chromium, with films made by ffmpeg: one with DTS alone and one with TrueHD alone show their
   sentence, and one with AAC and one without sound show none. Captures beside the drawing at both sizes.
 - The notice is gone 10 seconds into the film, and at once after a press on its close button.

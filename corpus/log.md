@@ -8546,7 +8546,7 @@ code before it became a brief. Nothing was built.
 - [Brief 301](briefs/todo/301-a-question-with-a-long-name-fits-the-screen.md), waits for its drawing, A question
   with a long file name fits the screen: the kit's confirm box is never wider or higher than the screen, and a long
   name in it wraps.
-- [Brief 302](briefs/blocked/302-the-save-dialog-says-when-a-typed-folder-isnt-there.md), waits for its drawing, The
+- [Brief 302](briefs/todo/302-the-save-dialog-says-when-a-typed-folder-isnt-there.md), waits for its drawing, The
   save dialog says when a typed folder isn't there: a name that ends in a slash and names no folder no longer becomes
   a file.
 - [Brief 303](briefs/done/303-the-web-build-lists-the-licences-of-its-packages.md), The web build carries the licence
@@ -8568,7 +8568,7 @@ code before it became a brief. Nothing was built.
   would cost: software OpenGL comes with the first SDL game, or its numbers are on a page.
 - [Brief 311](briefs/todo/311-an-x11-app-pastes-romanian-letters-whole.md), An X11 app is offered only the text types
   that can hold the text: text with letters outside Latin-1 is no longer offered to X11 apps as STRING.
-- [Brief 312](briefs/blocked/312-gtk-3-apps-with-their-own-title-bar-get-three-buttons.md), waits for its drawing,
+- [Brief 312](briefs/todo/312-gtk-3-apps-with-their-own-title-bar-get-three-buttons.md), waits for its drawing,
   Linux apps with their own title bar show Minimise and Maximise too: a GTK 3 app that draws its own title bar has the
   same three buttons as every window.
 - [Brief 313](briefs/todo/313-an-x11-app-that-starts-full-screen-is-full-screen.md), An X11 app that starts full
@@ -8619,12 +8619,12 @@ code before it became a brief. Nothing was built.
 - [Brief 331](briefs/todo/331-a-film-plays-the-sound-track-the-browser-can.md), A film whose first sound track can't
   be played plays the next one that can: a film whose main sound is DTS or TrueHD plays another track in the same
   language when it has one.
-- [Brief 332](briefs/blocked/332-a-silent-film-says-why.md), waits for its drawing, A film whose sound can't be played
+- [Brief 332](briefs/todo/332-a-silent-film-says-why.md), waits for its drawing, A film whose sound can't be played
   says so: a film that plays without its sound names the kind of sound that is missing.
 - [Brief 333](briefs/todo/333-an-mkv-at-4x-drops-no-more-than-its-mp4.md), An MKV at four times the speed plays about
   as smoothly as its MP4: the frames that a rewrapped film drops at 4x are explained, and mended where the cause is
   ours.
-- [Brief 334](briefs/blocked/334-the-media-player-fits-a-phone.md), waits for its drawing, Every control of the Media
+- [Brief 334](briefs/todo/334-the-media-player-fits-a-phone.md), waits for its drawing, Every control of the Media
   Player can be reached on a phone: in a narrow window the Media Player's queue stands under the film and its controls
   take two rows.
 
@@ -8720,3 +8720,32 @@ the installed package, and the licence of the four fonts. A test in `scripts/` s
 on a screen changed, and the desktop asks for none of the files. [Brief 303](briefs/done/303-the-web-build-lists-the-licences-of-its-packages.md).
 Ready for deploy. Two things are left as todos: [two texts that the build can't see](todos/two-licence-texts-the-web-build-cant-see.md), and
 [turbo, which doesn't notice an add-on's new package](todos/a-new-version-in-an-add-on-doesnt-rebuild-the-desktop.md).
+
+## [2026-12-27] unblocked | Brief 302: the owner's yes to the drawing
+
+[Brief 302](briefs/todo/302-the-save-dialog-says-when-a-typed-folder-isnt-there.md) is free to build. The owner chose
+B: the list stays, and a red line above the name field says: There is no folder "New folder" here. The pictures, their
+README and the sketch are in `design/302-the-save-dialog-says-when-a-typed-folder-isnt-there/`. Moved from `blocked/`
+to `todo/`.
+
+## [2026-12-27] unblocked | Brief 334: the owner's yes to the drawing
+
+[Brief 334](briefs/todo/334-the-media-player-fits-a-phone.md) is free to build. The pictures, their README and the
+sketch are in `design/334-the-media-player-fits-a-phone/`. Moved from `blocked/` to `todo/`.
+
+## [2026-12-27] unblocked | Brief 332: the owner's yes to the drawing
+
+[Brief 332](briefs/todo/332-a-silent-film-says-why.md) is free to build. The pictures, their README and the sketch are
+in `design/332-a-silent-film-says-why/`. Moved from `blocked/` to `todo/`.
+
+## [2026-12-27] unblocked | Brief 312: the owner's yes to the drawing
+
+[Brief 312](briefs/todo/312-gtk-3-apps-with-their-own-title-bar-get-three-buttons.md) is free to build. The pictures
+and their README are in `design/312-gtk-3-apps-with-their-own-title-bar-get-three-buttons/`. Moved from `blocked/` to
+`todo/`.
+
+## [2026-12-27] filed | Brief 335: a note's attached pictures come back after a reload
+
+[Brief 335](briefs/todo/335-a-notes-attached-pictures-come-back-after-a-reload.md) is filed from the todo that brief 322
+left, after the owner's yes: after a reload a Notepad window gets its `assets` grant back with its folder, so attached
+pictures show and a new one can be attached. The same call does it, and the server's own row decides.

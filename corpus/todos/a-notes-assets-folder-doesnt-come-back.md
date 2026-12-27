@@ -1,7 +1,7 @@
 ---
 title: A note's assets folder doesn't come back after a reload
 created: 2026-12-27
-status: open
+status: promoted
 tags: [notepad, files, app-identity]
 ---
 
@@ -19,4 +19,5 @@ The owner said yes on 2026-12-27 to "the pictures of a note show again". Whether
 whether the window may add files again without a new open, is the owner's to say: it is leave to write, not only to read.
 The way would be the same: the newest `assets` row of the window's old id, by `POST /api/files/grants/again`.
 
-Done when a note with an attached picture shows it after a reload, or the owner says it stays as it is.
+The owner said yes on 2026-12-27: it comes back too. Promoted to [brief
+335](../briefs/todo/335-a-notes-attached-pictures-come-back-after-a-reload.md).

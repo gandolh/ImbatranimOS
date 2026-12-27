@@ -1,6 +1,7 @@
 # Brief 334: Every control of the Media Player can be reached on a phone
 
-**Blocked by:** the owner's yes to its drawing on the design board
+**Drawing:** design/334-the-media-player-fits-a-phone/, approved 2026-12-27. Where a number here and the drawing
+differ, the drawing wins.
 
 **Depends on:** none. Not beside 332, which changes `TrackStage.tsx` too.
 
@@ -44,12 +45,30 @@ All settled. None is open.
 
 - **The window's width decides, not the screen's,** with a container query as the appearance settings have
   (`apps/core/src/modules/settings/AppearanceSettings.tsx:194`). So a window that was made narrow on a desktop is
-  mended too. The slider goes by the `phone` variant, since it is about the device.
+  mended too. The slider goes by the `touch` variant: `phone` means a screen under 600 px, so the slider would come back on a
+  phone held on its side.
 - **The buttons are as large for a finger as the kit makes them elsewhere on a phone.** No size of their own.
 - **Order, names and shortcuts of the controls stay,** so a keyboard and a screen reader meet the same player.
 - **The queue is one list in both layouts,** moved by CSS and not made twice, so its scroll and focus survive a turn
   of the phone.
 - **Stored data isn't touched.**
+
+## From the drawing (2026-12-27)
+
+Found while the proposal was drawn. Where a line here and a line above differ, this one wins.
+
+- **"In two rows" is three lines:** the timeline, then two rows of buttons.
+- **"About 400 px" is wrong.** With finger-sized buttons the row needs about 585 px. With a mouse it fits in 358 px, so
+  a narrow desktop window is cut today only because the queue stands beside it.
+- **The controls don't follow the window's width.** In the sketch they are two groups that wrap when they don't fit:
+  the phone looks as drawn, and a narrow desktop window keeps one row.
+- **Queue rows are 44 px high on a touch screen** (27 today), and a film takes at most half the window's height when
+  there is a queue. Both were shown and approved. An upright film was not drawn.
+- **The accepted cost:** in a window of 360 by 260 the queue shows one row, where it showed five.
+- The timeline is still 13 px high for a finger. Left as it is; name it in the outcome.
+- The drawing has five tracks, not ten, and its buttons were measured, not pressed: the Acceptance's presses are the
+  builder's.
+- `sketch.patch` does not apply together with brief 332's (both change `TrackStage.tsx`).
 
 ## Files you OWN
 
@@ -69,8 +88,10 @@ All settled. None is open.
 
 ## Acceptance
 
+- The built page or picture is captured beside the pictures in `design/334-the-media-player-fits-a-phone/`, and the
+  outcome names every difference.
 - In the built desktop in Chromium at 390x844 with touch, with a folder of ten tracks: each control is pressed once
-  and does its work, and the film is 390 px wide. Captures beside the drawing, light and dark.
+  and does its work, and the film is 388 px wide (the window has a border). Captures beside the drawing, light and dark.
 - At 360 px and at 390 px no control lies outside the window: a script reads each button's box.
 - At 560x420 and 1280x800 a capture is the same as before the change.
 - The existing tests of `apps/add-ons/media-player/src/MediaPlayer.test.tsx` pass unchanged.

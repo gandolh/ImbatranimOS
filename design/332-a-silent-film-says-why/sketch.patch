@@ -1,0 +1,100 @@
+--- a/apps/add-ons/media-player/src/film/openFilm.ts
++++ b/apps/add-ons/media-player/src/film/openFilm.ts
+@@ -58,6 +58,8 @@
+   from: (duration: number) => number;
+   /** Called once, when a film that was playing can't go on. */
+   onFailed: (cause: "network" | "decode") => void;
++  /** Called when the film has sound that can't be played, with its name; null for one without a name here. */
++  onNoSound?: (sound: string | null) => void;
+ };
+ 
+ /** One conversion, from a second of the film to its end. A seek outside what is held ends it and starts another. */
+@@ -334,6 +336,9 @@
+   }
+ }
+ 
++/** Sound that no browser plays, by the name people know. */
++const SOUND_NAMES: Record<string, string> = { dts: "DTS", truehd: "Dolby TrueHD" };
++
+ export async function openFilm(video: HTMLVideoElement, url: string, options: FilmOptions): Promise<FilmStart> {
+   const { signal, from, onFailed } = options;
+   signal.throwIfAborted();
+@@ -350,6 +355,7 @@
+ 
+     const track = await input.getPrimaryAudioTrack();
+     const sound = track && (await planSound(track));
++    if (track && !sound) options.onNoSound?.(SOUND_NAMES[(await track.getCodec()) ?? ""] ?? null);
+     const duration = (await input.getDurationFromMetadata()) ?? (await input.computeDuration());
+     signal.throwIfAborted();
+     const film = new Film(video, { track: picture, codec }, sound, onFailed);
+--- a/apps/add-ons/media-player/src/components/TrackStage.tsx
++++ b/apps/add-ons/media-player/src/components/TrackStage.tsx
+@@ -1,5 +1,5 @@
+ import { useCallback, useEffect, useRef, useState } from "react";
+-import { AlertTriangle, Download, Music, RotateCcw } from "lucide-react";
++import { AlertTriangle, Download, Music, RotateCcw, X } from "lucide-react";
+ import {
+   Button,
+   fileName,
+@@ -93,6 +93,13 @@
+   const [playbackRate, setPlaybackRate] = useState(initialRate);
+   const [subtitlesOn, setSubtitlesOn] = useState<boolean | null>(null);
+   const [resumedFrom, setResumedFrom] = useState<number | null>(null);
++  /** What is said of a film whose sound can't be played, until it has played for 10 seconds. */
++  const [soundNote, setSoundNote] = useState<string | null>(null);
++  useEffect(() => {
++    if (soundNote === null || !isPlaying) return;
++    const timer = setTimeout(() => setSoundNote(null), 10_000);
++    return () => clearTimeout(timer);
++  }, [soundNote, isPlaying]);
+   const [isFilmFirst] = useState(() => isRewrappedFirst(path, kind));
+   const mediaRef = useRef<HTMLMediaElement | null>(null);
+   const stageRef = useRef<HTMLDivElement | null>(null);
+@@ -179,6 +186,12 @@
+           openFilm(el as HTMLVideoElement, src, {
+             signal: closing.signal,
+             from: (length) => firstSecond(liveRef.current, length).second,
++            onNoSound: (sound) =>
++              setSoundNote(
++                sound
++                  ? `This film's sound is ${sound}, which this browser can't play.`
++                  : "This browser can't play this film's sound.",
++              ),
+             onFailed: (cause) => {
+               const code = cause === "network" ? MediaError.MEDIA_ERR_NETWORK : MediaError.MEDIA_ERR_DECODE;
+               fail(mediaErrorReport({ code }, path, name));
+@@ -451,8 +464,9 @@
+           </>
+         )}
+ 
++        <div className="pointer-events-none absolute inset-x-2 top-2 flex flex-col items-center gap-1 *:pointer-events-auto">
+         {resumedFrom !== null && (
+-          <div className="rounded-control border-outline-variant bg-surface-container-low absolute top-2 left-1/2 flex -translate-x-1/2 items-center gap-2 border px-2 py-1">
++          <div className="rounded-control border-outline-variant bg-surface-container-low flex items-center gap-2 border px-2 py-1">
+             <span className="font-ui text-on-surface-variant text-label">Resumed at {formatTime(resumedFrom)}</span>
+             <button
+               type="button"
+@@ -464,6 +478,23 @@
+             </button>
+           </div>
+         )}
++        <div role="status">
++          {soundNote && (
++            <div className="rounded-control border-outline-variant bg-surface-container-low flex items-center gap-1 border py-0.5 pr-0.5 pl-2">
++              <span className="font-ui text-on-surface-variant text-label">{soundNote}</span>
++              <Button
++                variant="ghost"
++                size="sm"
++                className="h-6 w-6 shrink-0 p-0"
++                aria-label="Close"
++                onClick={() => setSoundNote(null)}
++              >
++                <X size={12} />
++              </Button>
++            </div>
++          )}
++        </div>
++        </div>
+ 
+         {errorMsg && (
+           <div className="bg-surface-dim/95 absolute inset-0 flex flex-col items-center justify-center gap-3 px-6 text-center">

@@ -1,6 +1,7 @@
 # Brief 312: Linux apps with their own title bar show Minimise and Maximise too
 
-**Blocked by:** the owner's yes to its drawing on the design board
+**Drawing:** design/312-gtk-3-apps-with-their-own-title-bar-get-three-buttons/, approved 2026-12-27. Where a number
+here and the drawing differ, the drawing wins.
 
 **Depends on:** none. Not beside 321, which changes the same spec.
 
@@ -50,6 +51,18 @@ All settled. None is open.
 - **Stored data stays as it is:** one key is added to a file the desktop writes already, by the same careful write,
   and every other line of it stays byte for byte.
 
+## From the drawing (2026-12-27)
+
+Found while the proposal was drawn. Where a line here and a line above differ, this one wins.
+
+- **The key, as it was written by hand for the captures,** under `[org/gnome/desktop/wm/preferences]` in the home's
+  GLib keyfile: `button-layout='menu:minimize,maximize,close'`. The brief's cause is proved by it.
+- **No menu button appears at the left** in either app.
+- **The phone picture can't show Firefox's three buttons.** Its window is 500 px wide on a 390 px screen and is cut at
+  the right; today's Close is out of sight there too. No way to scroll there was found (not tried with a finger). On a
+  phone the key helps Mousepad, not Firefox. That was shown and approved.
+- On a phone Firefox's first tab shrinks from about 120 to 95 px.
+
 ## Files you OWN
 
 - `apps/backend/src/modules/linux-apps/toolkit-icons.ts`, with `toolkit-icons.spec.ts` and
@@ -69,6 +82,8 @@ All settled. None is open.
 
 ## Acceptance
 
+- The built page or picture is captured beside the pictures in
+  `design/312-gtk-3-apps-with-their-own-title-bar-get-three-buttons/`, and the outcome names every difference.
 - Firefox and Mousepad look as in the approved captures, and the two new buttons minimise and maximise their window.
 - A home whose keyfile names `close:` keeps it. On a throwaway copy the other lines of the keyfile and the two
   `settings.ini` files are the same bytes before and after.

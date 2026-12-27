@@ -76,7 +76,7 @@ Found while the proposal was drawn. Where a line here and a line above differ, t
 
 ## What to do
 
-1. Wait for the owner's yes to the words.
+1. The owner said yes on 2026-12-27: the Drawing line above has it.
 2. Change the case at line 297 of the spec to the new sentence, and add one for a read-only destination with a tar, a
    zip and a compressed single file. See them fail.
 3. Turn the error into the sentence where the folder is known.

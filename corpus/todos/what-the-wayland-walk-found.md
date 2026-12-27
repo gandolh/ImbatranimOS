@@ -10,7 +10,7 @@ tags: [linux-apps, wayland, chromium, sdl, sound]
 Promoted on 2026-12-27 to [brief 309](../briefs/todo/309-sdl-games-play-with-their-sound-on.md), [brief
 310](../briefs/todo/310-a-game-that-needs-opengl-opens.md), [brief
 311](../briefs/todo/311-an-x11-app-pastes-romanian-letters-whole.md), [brief
-312](../briefs/blocked/312-gtk-3-apps-with-their-own-title-bar-get-three-buttons.md) (waits for its drawing), [brief
+312](../briefs/todo/312-gtk-3-apps-with-their-own-title-bar-get-three-buttons.md), [brief
 313](../briefs/todo/313-an-x11-app-that-starts-full-screen-is-full-screen.md) and [brief
 320](../briefs/todo/320-the-linux-apps-pages-say-what-is-true.md).
 

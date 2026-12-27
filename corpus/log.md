@@ -8549,7 +8549,7 @@ code before it became a brief. Nothing was built.
 - [Brief 302](briefs/blocked/302-the-save-dialog-says-when-a-typed-folder-isnt-there.md), waits for its drawing, The
   save dialog says when a typed folder isn't there: a name that ends in a slash and names no folder no longer becomes
   a file.
-- [Brief 303](briefs/todo/303-the-web-build-lists-the-licences-of-its-packages.md), The web build carries the licence
+- [Brief 303](briefs/done/303-the-web-build-lists-the-licences-of-its-packages.md), The web build carries the licence
   texts of every package in it: the desktop's build writes a file with the licence of every package it bundles, and
   the notice by hand is checked against what is installed.
 - [Brief 304](briefs/todo/304-the-command-palette-puts-the-named-app-first.md), The command palette puts the app you
@@ -8649,3 +8649,11 @@ Both Jest settings start with a setup file that points `FILES_ROOT` at a tempora
 writes late no longer makes a folder "undefined" in the repo, and never writes into a real home. The folder goes when Jest's process ends, not in a
 global teardown: such a test can go on after that one too. [Brief 300](briefs/done/300-the-backend-tests-have-a-home-of-their-own.md). Nothing to
 deploy.
+
+## [2026-12-27] done | The web build carries the licence texts of its packages
+
+The desktop's `licenses/` folder has the licence of each of the 112 packages behind its scripts, written by Vite's own setting, Monaco's notices out of
+the installed package, and the licence of the four fonts. A test in `scripts/` says when a new version makes the Media Player's notice wrong. Nothing
+on a screen changed, and the desktop asks for none of the files. [Brief 303](briefs/done/303-the-web-build-lists-the-licences-of-its-packages.md).
+Ready for deploy. Two things are left as todos: [two texts that the build can't see](todos/two-licence-texts-the-web-build-cant-see.md), and
+[turbo, which doesn't notice an add-on's new package](todos/a-new-version-in-an-add-on-doesnt-rebuild-the-desktop.md).

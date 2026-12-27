@@ -111,7 +111,8 @@ install script or native part. Each is loaded when a film first needs it:
 | `@mediabunny/ac3` | MPL-2.0; the decoder inside is FFmpeg, LGPL-2.1 or later | Dolby sound (AC-3, E-AC-3) | 306 kB, and a worker of 294 kB |
 
 The licence texts and a notice that says where the source is ship with the desktop, in `licenses/`
-(`apps/core/public/licenses/`). A new version of either package means a look at the notice.
+(`apps/core/public/licenses/`). A new version of either package means a look at the notice, and a test in `scripts/` says so.
+The build writes the licences of every other package it bundles into the same folder.
 Rejected: `UrlSource`, Mediabunny's own way to read an address. It asks for the rest of the file and hangs up, which made the
 server write 2.5 to 7 times the bytes.
 **Why**: a film is converted by the device that watches it, so the server's memory and CPU stay out of it.

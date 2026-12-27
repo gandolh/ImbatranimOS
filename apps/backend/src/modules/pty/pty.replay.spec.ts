@@ -215,6 +215,20 @@ describe("a Terminal's shell, in the orders the model found", () => {
     expect(alive(pid)).toBe(true);
   });
 
+  it("a tab that sends what can't be read while it waits is ended, and the first tab keeps the shell", async () => {
+    const { lost: holder, back: waiting } = await comesBack();
+    // Text that isn't UTF-8, which RFC 6455 answers with 1007.
+    waiting.ws.send(Buffer.from([0xff]), { binary: false });
+    await until(() => waiting.code !== null);
+    expect(waiting.code).toBe(1007);
+
+    holder.ws.pong();
+    await pause(50);
+    type(holder, "echo HEARD=$((40+2))\r");
+    await until(() => holder.text.includes("HEARD=42"));
+    expect(holder.code).toBeNull();
+  });
+
   it("nothing counts that a page sent while it waited, when its sign-in ended meanwhile", async () => {
     const { back, pid } = await comesBack(PHONE);
     const closed = await tab(PHONE);

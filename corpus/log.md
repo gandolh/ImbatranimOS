@@ -8501,3 +8501,8 @@ frames ahead of waiting messages, a notification sent while no tab is open is lo
 leaves its shell. Each is in [todos/](todos/). [Brief 219](briefs/blocked/219-your-desktop-moves-to-the-device-in-your-hand.md)
 has a note from the builder of 217. [status.md](wiki/status.md) names the fourteen briefs closed that day, and its line
 about the memory limit gives the README's numbers.
+## [2026-12-27] done | A socket that errors while it waits is ended
+
+Every WebSocket of the Terminal, the Linux windows and the Browser's relay has an `error` listener from the moment it opens. A socket that
+errors while it waits, or while it is refused, is ended and takes no shell and no desktop. The tab that has them keeps them, and the server
+runs on. A mend of [brief 292](briefs/done/292-what-a-page-says-while-it-waits-for-its-shell-counts.md).

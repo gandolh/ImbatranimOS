@@ -197,7 +197,11 @@ export class WaylandGateway implements OnApplicationBootstrap, OnModuleDestroy {
         return refuse("401 Unauthorized");
       }
       socket.off("error", onSocketError);
-      this.wss.handleUpgrade(req, socket, head, (ws) => this.onConnection(ws, session, output, opener));
+      this.wss.handleUpgrade(req, socket, head, (ws) => {
+        // ws closes a socket that errors. attach listens only once the socket has the desktop.
+        ws.on("error", () => undefined);
+        this.onConnection(ws, session, output, opener);
+      });
     })();
   }
 

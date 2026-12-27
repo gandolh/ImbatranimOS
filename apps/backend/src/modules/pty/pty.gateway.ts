@@ -158,6 +158,8 @@ export class PtyGateway implements OnApplicationBootstrap, OnModuleDestroy {
         }
         socket.off("error", onSocketError);
         required(this.wss, "the relay server").handleUpgrade(req, socket, head, (ws) => {
+          // ws closes a socket that errors. PtySession listens only once the socket has a shell.
+          ws.on("error", () => undefined);
           this.onConnection(ws, req, cwd);
         });
       })();

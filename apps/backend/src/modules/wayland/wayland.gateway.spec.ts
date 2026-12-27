@@ -625,6 +625,21 @@ describe("WaylandGateway", () => {
     expect([host.closed, waiting.messages]).toEqual([[SESSION], []]);
   });
 
+  it("ends a tab that sends what can't be read while it waits, and leaves the desktop with the tab that has it", async () => {
+    const holder = open(`session=${SESSION}`);
+    await holder.opened;
+    await until(() => host.listeners.has(SESSION));
+    const waiting = open(`session=${SESSION}`);
+    await waiting.opened;
+    // Text that isn't UTF-8, which RFC 6455 answers with 1007.
+    waiting.ws.send(Buffer.from([0xff]), { binary: false });
+    expect((await waiting.closed).code).toBe(1007);
+
+    host.listeners.get(SESSION)?.audio(Buffer.from([7]));
+    await until(() => holder.messages.some(({ binary }) => binary?.at(-1) === 7));
+    expect([waiting.messages, gateway.hasSession(SESSION), host.closed]).toEqual([[], true, []]);
+  });
+
   it("freezes the apps under the cover screen and wakes them after, without forwarding the cover", async () => {
     const c = open(`session=${SESSION}`);
     await c.opened;

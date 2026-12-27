@@ -1,5 +1,5 @@
 ---
-summary: Vocabulary for the desktop's icons (2026-12-04) — Desktop folder and launcher, the phone's windows sheet (2026-12-11), and the synonyms they displace (desktop directory, shortcut, desktop file). The rest of the vocabulary is in glossary.md.
+summary: Vocabulary for the desktop's icons (2026-12-04) — Desktop folder and launcher, the phone's windows sheet (2026-12-11), the left desktop a new tab goes on with (2026-12-27), and the synonyms they displace (desktop directory, shortcut, desktop file). The rest of the vocabulary is in glossary.md.
 updated: 2026-12-27
 ---
 

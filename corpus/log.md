@@ -7318,7 +7318,7 @@ From [the weight and reach research](wiki/research-weight-and-reach.md), after t
 - **Weight.** [215](briefs/todo/215-the-os-itself-stays-small.md): the OS's own memory gets three limits and a script
   that checks them. The container may have 2 GiB now, for Linux apps, so brief 207's `MemoryMax` follows.
 - **Persistence.** [216](briefs/todo/216-a-desktop-keeps-running-when-its-tab-goes.md): programs outlive the tab for 24
-  hours. [217](briefs/todo/217-the-next-tab-continues-your-desktop.md): the next tab, on any device, continues the
+  hours. [217](briefs/done/217-the-next-tab-continues-your-desktop.md): the next tab, on any device, continues the
   desktop. [218](briefs/todo/218-windows-come-back-with-what-was-open.md): apps come back with their files and unsaved
   text. [219](briefs/blocked/219-your-desktop-moves-to-the-device-in-your-hand.md): a desktop that is open elsewhere
   moves over. It waits for the owner's yes to its drawing.
@@ -8406,3 +8406,11 @@ On a link slower than 30 ms the Terminal shows a letter typed at the prompt at o
 added, the p95 from key to letter went from 121 ms or more to under 4. A wrong guess leaves nothing behind, and a password question never shows
 one. The rules are on
 [the Terminal's decisions page](wiki/decisions-terminal.md#letters-typed-at-the-prompt-show-before-the-shell-answers). Ready for deploy.
+
+## [2026-12-27] done | The next tab continues your desktop
+
+A new tab, on any device, goes on with the desktop that was left last: windows, workspace, shells and Linux apps. Two tabs open together stay two
+desktops, and one page writes each. A window keeps a place for each size of screen, so a phone in between changes nothing on the laptop. After a
+restart of the server the windows come back and the programs don't. A new tab asks the server once, and with 100 ms added its desktop took a press
+a quarter of a second after it was drawn. In the kit, still 1.11.0, `renewDesktopSessionId` takes an optional id: the desktop the tab goes on with.
+The rules are on [the decisions page](wiki/decisions-sessions-and-weight.md#how-the-next-tab-finds-it). Ready for deploy.

@@ -5,7 +5,7 @@ import type { AddressInfo, Server } from "net";
 import { WebSocket } from "ws";
 import { PtyGateway } from "./pty.gateway";
 import { WaylandGateway } from "../wayland/wayland.gateway";
-import { CLOSE_SHELL_ATTACHED, RESUME_PROBE_MS } from "./pty.constants";
+import { CLOSE_REVOKED, CLOSE_SHELL_ATTACHED, RESUME_PROBE_MS } from "./pty.constants";
 import { LocalIdentityService } from "../auth/ws-auth";
 import { UpgradeRoutes } from "../../upgrade-routes";
 import { FilesService } from "../files/files.service";
@@ -15,6 +15,8 @@ import { DesktopSessions } from "../desktop-sessions/desktop-sessions.service";
 const realTimeout = setTimeout;
 const pause = (ms: number) => new Promise((r) => realTimeout(r, ms));
 const SHELL = "session=desktop-of-one-tab&resume=token-for-window-1";
+const LAPTOP = "imb_session=laptop";
+const PHONE = "imb_session=phone";
 
 /**
  * The paths that `.claude/skills/verify-terminal-sessions` found, on the real gateway with real sockets and shells.
@@ -24,6 +26,7 @@ describe("a Terminal's shell, in the orders the model found", () => {
   let app: INestApplication<Server>;
   let url: string;
   let open: Tab[];
+  let signedIn: Set<string | undefined>;
 
   interface Tab {
     ws: WebSocket;
@@ -44,7 +47,11 @@ describe("a Terminal's shell, in the orders the model found", () => {
         DesktopSessions,
         {
           provide: LocalIdentityService,
-          useValue: { onSignInsEnded: () => undefined, authenticate: () => Promise.resolve(caller) },
+          useValue: {
+            onSignInsEnded: () => undefined,
+            authenticate: (cookie: string | undefined) =>
+              signedIn.has(cookie) ? Promise.resolve(caller) : Promise.reject(new Error("the sign-in has ended")),
+          },
         },
         { provide: WaylandGateway, useValue: { x11Display: () => null } },
         { provide: ConfigService, useValue: { get: (key: keyof typeof settings) => settings[key] } },
@@ -54,6 +61,7 @@ describe("a Terminal's shell, in the orders the model found", () => {
     await app.listen(0);
     url = `ws://127.0.0.1:${(app.getHttpServer().address() as AddressInfo).port}/api/pty`;
     open = [];
+    signedIn = new Set([LAPTOP, PHONE]);
   });
 
   afterEach(async () => {
@@ -68,8 +76,8 @@ describe("a Terminal's shell, in the orders the model found", () => {
   };
 
   /** A tab that asks for the shell, and answers a ping only when the test says so. */
-  const tab = async (): Promise<Tab> => {
-    const ws = new WebSocket(`${url}?${SHELL}`, { autoPong: false });
+  const tab = async (cookie = LAPTOP): Promise<Tab> => {
+    const ws = new WebSocket(`${url}?${SHELL}`, { autoPong: false, headers: { cookie } });
     const made: Tab = { ws, text: "", pings: 0, code: null };
     open.push(made);
     // eslint-disable-next-line @typescript-eslint/no-base-to-string
@@ -140,6 +148,21 @@ describe("a Terminal's shell, in the orders the model found", () => {
     await until(() => [first, second].some(({ code }) => code === CLOSE_SHELL_ATTACHED));
     expect([first.code, second.code]).toEqual([null, CLOSE_SHELL_ATTACHED]);
     expect(await pidOf(first)).toBe(pid);
+  });
+
+  it("of two tabs that ask, one whose sign-in ended meanwhile is told so, and the other gets the shell", async () => {
+    const lost = await tab();
+    const pid = await pidOf(lost);
+    holdClocks();
+    const signedOut = await tab(PHONE);
+    await until(() => lost.pings === 1);
+    const other = await tab();
+    await pause(50);
+    signedIn.delete(PHONE);
+    jest.advanceTimersByTime(RESUME_PROBE_MS);
+    await until(() => signedOut.code !== null);
+    expect([signedOut.code, other.code]).toEqual([CLOSE_REVOKED, null]);
+    expect(await pidOf(other)).toBe(pid);
   });
 
   /** The network of the tab went away without a word, and the tab asks for its shell on a new socket. */

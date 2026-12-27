@@ -1,9 +1,11 @@
 import { ConflictException } from "@nestjs/common";
 import type { ChildProcess } from "child_process";
 import { EventEmitter } from "events";
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "fs";
+import { copyFileSync, mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "fs";
 import { tmpdir } from "os";
 import { join } from "path";
+import { constants, PerformanceObserver, type PerformanceEntry } from "perf_hooks";
+import v8 from "v8";
 import { brotliCompressSync } from "zlib";
 import type { WaylandGateway } from "../wayland/wayland.gateway";
 import { SessionApps } from "../wayland/session-apps";
@@ -14,6 +16,7 @@ import {
   resolveFileInHome,
   type OpenIcon,
 } from "./linux-apps.service";
+import { pinIndexDir } from "./linux-apps.paths";
 
 const mockSpawn = jest.fn<ChildProcess, unknown[]>();
 const mockRun = jest.fn((...args: unknown[]) => {
@@ -57,6 +60,7 @@ async function read(icon: Promise<OpenIcon>): Promise<{ type: string; body: stri
 
 const SESSION = "abcdefghijklmnop";
 const COMMIT = "c".repeat(40);
+const MINUTE = 60_000;
 
 function machine() {
   const root = mkdtempSync(join(tmpdir(), "linux-apps-"));
@@ -172,6 +176,106 @@ describe("LinuxAppsService", () => {
       },
     ]);
     expect((await apps.status()).index).toBe("ready");
+  });
+
+  describe("the package list in memory", () => {
+    const { NODE_PERFORMANCE_GC_MAJOR: MAJOR, NODE_PERFORMANCE_GC_FLAGS_FORCED: FORCED } = constants;
+    let forced: number;
+    let collections: PerformanceObserver;
+    const turn = () => new Promise((resolve) => setImmediate(resolve));
+    const count = (entries: PerformanceEntry[]) => {
+      for (const { detail } of entries as (PerformanceEntry & { detail: { kind: number; flags: number } })[])
+        if (detail.kind === MAJOR && detail.flags & FORCED) forced++;
+    };
+    /** The full collections somebody asked for since the test began. V8's own don't count. */
+    const asked = async () => {
+      for (let i = 0; i < 3; i++) await turn();
+      count(collections.takeRecords());
+      return forced;
+    };
+
+    beforeEach(() => {
+      forced = 0;
+      collections = new PerformanceObserver((list) => count(list.getEntries()));
+      collections.observe({ entryTypes: ["gc"] });
+      jest.useFakeTimers({
+        doNotFake: [
+          "Date",
+          "hrtime",
+          "nextTick",
+          "performance",
+          "queueMicrotask",
+          "setImmediate",
+          "clearImmediate",
+          "setInterval",
+          "clearInterval",
+        ],
+      });
+    });
+    afterEach(() => {
+      collections.disconnect();
+      jest.useRealTimers();
+      jest.restoreAllMocks();
+    });
+
+    it("goes 5 minutes after the last search, and the next search reads it again", async () => {
+      await apps.search("firefox");
+      jest.advanceTimersByTime(5 * MINUTE - 1);
+      expect((await apps.status()).index).toBe("ready");
+      jest.advanceTimersByTime(1);
+      expect((await apps.status()).index).toBe("building");
+      expect(await apps.search("firefox")).toHaveLength(1);
+    });
+
+    it("stays while somebody searches every few minutes", async () => {
+      await apps.search("firefox");
+      jest.advanceTimersByTime(4 * MINUTE);
+      await apps.search("icon");
+      jest.advanceTimersByTime(4 * MINUTE);
+      expect((await apps.status()).index).toBe("ready");
+      expect(await asked()).toBe(0);
+    });
+
+    it("is collected once each time it goes", async () => {
+      await apps.search("firefox");
+      await apps.search("icon");
+      expect(await asked()).toBe(0);
+      jest.advanceTimersByTime(5 * MINUTE);
+      expect(await asked()).toBe(1);
+      jest.advanceTimersByTime(30 * MINUTE);
+      expect(await asked()).toBe(1);
+      await apps.search("firefox");
+      jest.advanceTimersByTime(5 * MINUTE);
+      expect(await asked()).toBe(2);
+    });
+
+    it("goes all the same where a collection can't be asked for", async () => {
+      jest.spyOn(v8, "setFlagsFromString").mockImplementation(() => undefined);
+      await apps.search("firefox");
+      jest.advanceTimersByTime(5 * MINUTE);
+      expect((await apps.status()).index).toBe("building");
+      expect(await apps.search("firefox")).toHaveLength(1);
+      expect(await asked()).toBe(0);
+    });
+
+    it("another pin's list, read to compare versions, goes with the same one collection", async () => {
+      const other = "d".repeat(40);
+      const dir = pinIndexDir(m.paths, other);
+      mkdirSync(dir, { recursive: true });
+      copyFileSync(join(m.paths.indexDir, "packages.json.br"), join(dir, "packages.json.br"));
+      const compared = async () => {
+        const rows = await apps.rowsFor(other);
+        expect(rows.map((row) => row[0])).toContain("firefox");
+        return new WeakRef(rows);
+      };
+      const list = await compared();
+      await turn();
+      expect(list.deref()).toBeDefined();
+      await turn();
+      jest.advanceTimersByTime(5 * MINUTE);
+      expect(list.deref()).toBeUndefined();
+      expect(await asked()).toBe(1);
+    });
   });
 
   it("says so, and installs nothing, when the index is not from the pinned commit", async () => {

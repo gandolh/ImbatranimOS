@@ -14,10 +14,10 @@ Everything lands in `$XDG_CACHE_HOME/imbatranim-bench/` (default `~/.cache/imbat
 | `replay.mjs <file.cast>` | Writes a recording's output without its pauses |
 | `run.mjs <workload.mjs> [--warmups 2] [--runs 10]` | Runs a workload: warmups, runs, median and p95, the machine and cap; saves `results/<name>-<time>.json` |
 | `workloads/terminal-cat.mjs` | `cat` of the 50 MB input through a desktop Terminal window (needs `BENCH_STATE`, a signed-in Playwright storage state) |
-
 | `rendering.mjs` | Where a Linux window's frame spends its time: five workloads, one CPU and two (below) |
+| `memory.mjs <image>` | The OS's own memory in three states of the production image, against a limit for each: 21 minutes (below) |
 
-The tests: `node --test scripts/bench/generate.test.mjs scripts/bench/rendering.test.mjs`.
+The tests: `node --test scripts/bench/generate.test.mjs scripts/bench/rendering.test.mjs scripts/bench/memory.test.mjs`.
 
 A workload module for `run.mjs` exports `name` and `run()` (resolving with the milliseconds one run took, measured by the
 workload itself), and optionally `setup()` and `teardown()`.
@@ -71,3 +71,28 @@ desktop, the backend and the inputs, and after the memory cap. A changed build s
 that it can't set 1 GiB. `--no-memory-cap` measures without it. The CPU cap works either way.
 
 **`--prepare --raw`** also writes `clip.rgba`, the clip as raw frames, 2.1 GB.
+
+## How much memory the OS itself takes
+
+`memory.mjs` starts one container of a production image, drives it into three states and adds up what the backend, the
+Wayland host and the session buses hold in each. What it counts, the limits and the readings are on
+[research-memory-measured.md](../../corpus/wiki/research-memory-measured.md).
+
+```bash
+node scripts/bench/memory.mjs <image>
+```
+
+Run it before a deploy that changes the backend's dependencies, the Node version or the Wayland host. `npm run check`
+doesn't run it.
+
+- **It needs** Docker, the Node of `.nvmrc`, the repo's `node_modules`, Playwright's Chromium and a network: the third
+  state builds a Marketplace suite.
+- **It exits** 0 when every state is within its limit, 1 when one is over, and 2 when it couldn't measure.
+- **`--try`** waits 10 seconds in each state, about a minute and a half in all. It shows that everything works, and its
+  numbers mean nothing.
+- **`--limits 50,58,97`** sets other limits, in the order of the states.
+- **The container** is named `bench-memory`, on `127.0.0.1:8215`, with 2 GiB and no swap. `BENCH_CONTAINER` and
+  `BENCH_PORT` change the name and the port. It goes with its volumes at the end, after a failure and after Ctrl+C, but
+  not after a `kill -9`.
+- **The sign-in** is made up for the run. `BENCH_USERNAME` and `BENCH_PASSWORD` set another.
+- **The readings** are saved as `results/memory-<time>.json`.

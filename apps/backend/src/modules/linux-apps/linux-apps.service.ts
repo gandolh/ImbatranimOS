@@ -1,3 +1,4 @@
+import { collectGarbage } from "../../lib/collect-garbage";
 import { required } from "../../lib/required";
 import {
   BadRequestException,
@@ -40,7 +41,7 @@ const run = promisify(execFile);
 export const SEARCH_LIMIT = 50;
 const LOG_MAX = 64 * 1024;
 const JOB_TIMEOUT_MS = 30 * 60_000;
-const INDEX_IDLE_MS = 15 * 60_000;
+const INDEX_IDLE_MS = 5 * 60_000;
 /**
  * The icon themes Settings offers, each with a priority of its own in the
  * profile. Every theme package carries `hicolor/index.theme`, and nix takes
@@ -383,6 +384,7 @@ export class LinuxAppsService implements OnModuleDestroy {
       commit === pins.image?.commit
         ? required(this.paths, "the Linux apps paths").indexDir
         : pinIndexDir(required(this.paths, "the Linux apps paths"), commit);
+    this.touchIndex();
     return this.loadRows(commit, dir);
   }
 
@@ -419,11 +421,16 @@ export class LinuxAppsService implements OnModuleDestroy {
     }
   }
 
-  /** The index is large in memory; it goes when nobody has searched for a while. */
+  /**
+   * The index is large in memory. It goes 5 minutes after the last search or comparison, with one collection, because
+   * an idle backend runs none and would keep the memory. A list of another pin, which nobody holds after the comparison,
+   * goes in the same collection.
+   */
   private touchIndex(): void {
     if (this.idleTimer) clearTimeout(this.idleTimer);
     this.idleTimer = setTimeout(() => {
       this.rows = null;
+      collectGarbage();
     }, INDEX_IDLE_MS);
     this.idleTimer.unref();
   }

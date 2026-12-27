@@ -1,6 +1,6 @@
 ---
 summary: Research (2026-11-06) on the owner's question whether the OS's own apps (the add-ons, Files, Settings, Terminal, imbatranim-office's Docs, Sheets, Slides, PDF and CAD, the marketplace apps) should become Linux apps streamed through the Wayland host like Firefox, or be swapped for native ones such as LibreOffice. Recommendation, for the owner to confirm, no. The 1 GiB cap holds one Firefox, the Android phone's on-screen keyboard can't type into a Linux window, every keystroke would cross the link, and locked calls (office 2026-10-21, Linux apps 2026-10-23, themes) stand against it. Native programs stay optional installs from Settings → Linux apps. Has server cost, user and code tables, and Nix closure sizes at the pin for LibreOffice, OnlyOffice, Gnumeric, zathura, Evince, qpdfview, QCAD and LibreCAD. Measured the same day (research-native-apps-via-wayland-measured.md): the latency and phone-keyboard claims hold, the memory claim narrows to big programs, and the no stands, narrowed.
-updated: 2026-11-06
+updated: 2026-12-27
 ---
 
 # Research: the OS's own apps as Linux apps? (2026-11-06)
@@ -27,7 +27,7 @@ QCAD and the rest have no memory or CPU figures here.
 
 | | Kit app or add-on (in the tab) | Linux app (streamed) | Source |
 |---|---|---|---|
-| Server memory | Nothing per app. The container at rest is 388 MiB `memory.current`, 67 MiB anon | Firefox, one window: 506-593 MB PSS; 590 MiB anon idle in the container. Writer 306 MiB PSS; xterm with Xwayland 20 MiB (2026-11-06) | [infrastructure/README.md](../../infrastructure/README.md) "the container cap"; [brief 04](../briefs/done/04-popups-and-firefox-in-a-window.md); the measured page |
+| Server memory | Nothing per app. The container at rest is 388 MiB `memory.current`, 67 MiB anon | Firefox, one window: 506-593 MB PSS; 590 MiB anon idle in the container. Writer 306 MiB PSS; xterm with Xwayland 20 MiB (2026-11-06) | [research-memory-measured.md](research-memory-measured.md); [brief 04](../briefs/done/04-popups-and-firefox-in-a-window.md); the measured page |
 | Server CPU, idle | 0 | Firefox 1.8-2.9% of a core, Wayland host 0.2% | brief 04 |
 | Server CPU, busy | 0: the engine runs in the owner's browser | Scrolling: Firefox 22.4% + host 19.1% (WebP encoding); on 2026-11-06 Firefox 25% + host 28% + the backend 10% relaying frames. Video: 16.5% + 6.2% | brief 04 |
 | Link, idle | 0 | 0 | brief 04 |

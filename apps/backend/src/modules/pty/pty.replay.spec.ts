@@ -18,7 +18,7 @@ const SHELL = "session=desktop-of-one-tab&resume=token-for-window-1";
 
 /**
  * The paths that `.claude/skills/verify-terminal-sessions` found, on the real gateway with real sockets and shells.
- * Each of them breaks a rule today, so each test is expected to fail.
+ * A path that breaks a rule today is a test that is expected to fail.
  */
 describe("a Terminal's shell, in the orders the model found", () => {
   let app: INestApplication<Server>;
@@ -118,14 +118,28 @@ describe("a Terminal's shell, in the orders the model found", () => {
     return { holder, asking };
   };
 
-  it.failing("a tab that answers keeps its shell when two others ask for it", async () => {
+  it("a tab that answers keeps its shell when two others ask for it", async () => {
     const { holder } = await twoAsk();
     expect(holder.code).toBeNull();
   });
 
-  it.failing("both of two tabs that ask for a shell get an answer", async () => {
+  it("both of two tabs that ask for a shell get an answer", async () => {
     const { asking } = await twoAsk();
     expect(asking.map(({ code }) => code)).toEqual([CLOSE_SHELL_ATTACHED, CLOSE_SHELL_ATTACHED]);
+  });
+
+  it("the first of two tabs that ask gets the shell of a tab that is gone, and the other is told", async () => {
+    const lost = await tab();
+    const pid = await pidOf(lost);
+    holdClocks();
+    const first = await tab();
+    await until(() => lost.pings === 1);
+    const second = await tab();
+    await pause(50);
+    jest.advanceTimersByTime(RESUME_PROBE_MS);
+    await until(() => [first, second].some(({ code }) => code === CLOSE_SHELL_ATTACHED));
+    expect([first.code, second.code]).toEqual([null, CLOSE_SHELL_ATTACHED]);
+    expect(await pidOf(first)).toBe(pid);
   });
 
   /** The network of the tab went away without a word, and the tab asks for its shell on a new socket. */

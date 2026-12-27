@@ -8,13 +8,14 @@ EXTENDS Integers, FiniteSets
 
 CONSTANTS
   Sockets,          \* how many sockets ask for the shell, the first one that started it included
-  NotesClose,       \* five rules of the code, TRUE as it is: the tab's `close` frame is kept until its socket ends,
+  NotesClose,       \* six rules of the code, TRUE as it is: the tab's `close` frame is kept until its socket ends,
   LooksForHolder,   \* a shell that a socket holds takes no other,
   StopsClock,       \* the keep time stops when a tab is back,
   Releases,         \* the sweep takes the shell from a socket whose sign-in has ended,
-  ComparesCookie,   \* and only while it is still the socket the sweep looked at
-  SharesProbe,      \* two rules it does not have, FALSE as it is: a second one who asks waits for the same ping,
-  HearsAsker        \* and what a socket says while it waits counts, its `close` frame too
+  ComparesCookie,   \* and only while it is still the socket the sweep looked at,
+  SharesProbe,      \* a second one who asks waits for the same ping
+  HearsAsker        \* one rule it does not have, FALSE as it is: what a socket says while it waits counts, its
+                    \* `close` frame too
 
 K == 1..Sockets
 SignIns == {1, 2}
@@ -66,7 +67,8 @@ Bind(k) ==
   /\ meant' = (HearsAsker /\ k \in shut)
 
 (* onSocketGone for the socket that shows the shell. Then DesktopSessions.left starts the keep time, and settleProbe
-   gives the shell to one that asked. Its `attach` does nothing for a socket that has closed in the meantime. *)
+   gives the shell to one that asked: the first in the code, any of them here. Its `attach` does nothing for a socket
+   that has closed in the meantime. *)
 OnSocketGone ==
   IF meant THEN Dispose("window") /\ UNCHANGED behind
   ELSE

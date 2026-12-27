@@ -313,6 +313,20 @@ describe("PtySession", () => {
       expect(s.attach(makeFakeSocket())).toBe(true);
     });
 
+    it("answers two that ask with one ping, and pings again for the next one", async () => {
+      const s = new PtySession(pty, socket);
+      const both = [s.probe(2_000), s.probe(2_000)];
+      expect(socket.ping).toHaveBeenCalledTimes(1);
+      socket.emit("pong");
+      await expect(Promise.all(both)).resolves.toEqual([true, true]);
+      jest.advanceTimersByTime(2_000);
+      expect(socket.terminate).not.toHaveBeenCalled();
+
+      const next = s.probe(2_000);
+      jest.advanceTimersByTime(2_000);
+      await expect(next).resolves.toBe(false);
+    });
+
     it("drops a socket that doesn't answer and detaches the pty", async () => {
       const s = new PtySession(pty, socket);
       const held = s.probe(2_000);

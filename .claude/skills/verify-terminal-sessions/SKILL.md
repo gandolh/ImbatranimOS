@@ -23,30 +23,31 @@ and when nobody came back within `DESKTOP_KEEP_HOURS`. Those are meant.
 
 ## What it says
 
-`RunningStays`, `OneTab` and `SignedOutLoses` hold for the code as it is (`Shells.today-rest.cfg`). Three rules break,
-all in the 2 seconds in which the server waits for the answer to its ping:
+Every rule but `ClosedEnds` holds for the code as it is (`Shells.today.cfg`). Two tabs that ask for one shell wait for
+the same ping. One path is still open, in the 2 seconds in which the server waits for the answer to it:
 
 | Config | The path | Breaks |
 |---|---|---|
-| `Shells.today.cfg` | A tab shows the shell. Two more ask for it, and each starts a ping of its own. The tab answers. That settles the second ping alone. The first one's timer still runs, and drops the tab that answered | `AnsweringKeeps` |
-| `Shells.today-asker.cfg` | The same start. The first one that asked never gets an answer | `AskerIsAnswered` |
 | `Shells.today-close.cfg` | A tab's old connection hangs, and it asks for its shell on a new one. The person closes the window while the server waits for the ping. Nobody listens to the new socket yet, so the shell waits for a tab | `ClosedEnds` |
 
-`pty.replay.spec.ts` has each path on the real gateway, as a test that is expected to fail (`it.failing`), and one more
-for the third: what is typed in those 2 seconds is lost too. The first two are
-[brief 291](../../../corpus/briefs/todo/291-two-tabs-that-ask-for-one-shell-both-get-an-answer.md), the third is
-[brief 292](../../../corpus/briefs/todo/292-what-a-page-says-while-it-waits-for-its-shell-counts.md).
+What is typed in those 2 seconds is lost too. Both are
+[brief 292](../../../corpus/briefs/todo/292-what-a-page-says-while-it-waits-for-its-shell-counts.md). With its fix all six
+rules hold (`Shells.fixed.cfg`).
 
-With the fix of brief 291 alone all rules but `ClosedEnds` hold (`Shells.shared-ping.cfg`), with both all six
-(`Shells.fixed.cfg`). Five configs each take one rule of the code away:
+Seven configs each take one rule of the code away. The first two are paths the code had until 2026-12-27:
 
 | Config | Without this | Breaks |
 |---|---|---|
+| `Shells.no-shared-ping.cfg` | the one ping for all who ask. A tab shows the shell, and two more ask for it, each with a ping of its own. The tab answers. That settles the second ping alone. The first one's timer still runs, and drops the tab that answered | `AnsweringKeeps` |
+| `Shells.no-shared-ping-asker.cfg` | the same. The first one that asked never gets an answer | `AskerIsAnswered` |
 | `Shells.close-not-noted.cfg` | the `close` frame being kept until its socket ends | `ClosedEnds` |
 | `Shells.two-holders.cfg` | the look whether a socket holds the shell already | `OneTab` |
 | `Shells.clock-goes-on.cfg` | the keep time stopping when a tab is back | `RunningStays` |
 | `Shells.no-release.cfg` | the sweep taking the shell from a socket | `SignedOutLoses` |
 | `Shells.any-cookie.cfg` | the sweep looking whether the shell still has the sign-in it asked about | `AnsweringKeeps` |
+
+`pty.replay.spec.ts` has the ping's paths on the real gateway. What is still open is a test there that is expected to
+fail (`it.failing`).
 
 What it leaves out: a password change and a restore. The Linux windows of a desktop, which share `DesktopSessions`. A
 shell that no tab can come back to, because its socket gave no names. The output and what is typed. A tab that answers

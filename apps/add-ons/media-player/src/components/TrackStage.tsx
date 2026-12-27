@@ -169,6 +169,9 @@ export function TrackStage({
     el.addEventListener("ended", handleEnded);
     el.addEventListener("error", handleError);
 
+    // A short or kept file can be known before this effect runs, and its event is gone by then.
+    if (el.readyState >= HTMLMediaElement.HAVE_METADATA) handleLoadedMetadata();
+
     el.playbackRate = initialRate;
     if (autoPlay) {
       el.play().catch(() => {

@@ -64,7 +64,15 @@ The server keeps a left desktop for 24 hours (`DESKTOP_KEEP_HOURS`, see
 Log off does that at once. A sign-in that runs out ends nothing: the desktop
 waits for the next one. When the machine already has as many desktops or
 shells as it takes, a new one ends the desktop that was left the longest ago,
-and never one that is open. A restart of the server ends them all.
+and never one that is open.
+
+The next new tab, in any browser and on any device, goes on with the desktop
+you left last: its windows, the workspace on screen and what runs in it. On a
+phone every window fills the screen, and back on the first screen they are
+where they were. Two tabs open side by side are two desktops. For an empty
+one, log off and sign in again in the same tab. A restart of the server ends
+the programs and keeps the windows: apps open again, and a Terminal starts a
+new shell in the folder the old one was in.
 
 ### X11 apps
 

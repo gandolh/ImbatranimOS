@@ -30,8 +30,9 @@ export function desktopSessionId(): string {
   return renewDesktopSessionId();
 }
 
-export function renewDesktopSessionId(): string {
-  const id = randomId();
+/** Gives the tab another desktop: `other`, one that was left, or a new one. */
+export function renewDesktopSessionId(other?: string): string {
+  const id = other !== undefined && VALID.test(other) ? other : randomId();
   fallback = id;
   try {
     store()?.setItem(KEY, id);

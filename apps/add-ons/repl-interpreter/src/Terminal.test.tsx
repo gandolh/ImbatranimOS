@@ -183,6 +183,7 @@ const requestAttention = vi.fn();
 const documented = vi.fn((_docs: { id: string; keys: string }[]) => () => undefined);
 let closeGuard: (() => boolean | Promise<boolean>) | null = null;
 let focused = false;
+let keptState: string | null = null;
 const openApp = vi.fn((_appId: string, _payload?: unknown) => "w2");
 function makeSystem(): SystemHandle {
   return {
@@ -197,8 +198,10 @@ function makeSystem(): SystemHandle {
           closeGuard = null;
         };
       },
-      savedState: () => null,
-      saveState: () => undefined,
+      savedState: () => keptState,
+      saveState: (state: string | null) => {
+        keptState = state;
+      },
       setTitle,
       setProgress,
       requestAttention,
@@ -212,6 +215,7 @@ function makeSystem(): SystemHandle {
 const settle = () => act(async () => new Promise((r) => setTimeout(r, 0)));
 
 beforeEach(async () => {
+  keptState = null;
   sendInput.mockClear();
   sendClose.mockClear();
   openApp.mockClear();
@@ -275,6 +279,23 @@ function button(label: string): HTMLButtonElement {
 }
 
 describe("the shell's marks and titles", () => {
+  it("keeps the folder the shell is in beside its token, for a new shell there when this one has ended", () => {
+    const t = term();
+    act(() => {
+      t.emitOsc(7, "file://vm/srv/early");
+    });
+    expect(keptState).toBeNull();
+    keptState = "token-1";
+    act(() => {
+      t.emitOsc(7, "file://vm/srv/my%20files");
+    });
+    expect(keptState).toBe("token-1 /srv/my files");
+    act(() => {
+      t.emitOsc(7, "file://vm/srv");
+    });
+    expect(keptState).toBe("token-1 /srv");
+  });
+
   it("follows the shell through a command, and keeps a marker at each prompt", () => {
     const t = term();
     const shown = () => ({ ...pane().dataset });

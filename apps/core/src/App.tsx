@@ -15,7 +15,8 @@ import { PowerDialog } from "./shared/components/power/PowerDialog";
 import { AltTabSwitcher } from "./shared/components/switcher/AltTabSwitcher";
 import { useWindowHotkeys } from "./shared/hooks/useWindowHotkeys";
 import { useIdleLock } from "./shared/hooks/useIdleLock";
-import { runStartupApps } from "./shared/lib/startup";
+import { runStartupApps, startupHasRun } from "./shared/lib/startup";
+import { copyDesktop, restoreDesktop } from "./shared/lib/leftDesktop";
 import { FilePortalHost } from "./system/filePortal";
 import { OldDataNoticeHost } from "./shared/components/OldDataNotice";
 import { loadMarketplace } from "./shared/registry/marketplace";
@@ -118,15 +119,17 @@ export function App() {
     },
   ]);
 
-  const restoreLayout = useWindowStore((s) => s.restoreLayout);
   const persistLayout = useWindowStore((s) => s.persistLayout);
+  /** A new tab takes no press until it knows whether it goes on with a desktop that was left. */
+  const [restored, setRestored] = useState(startupHasRun);
 
   useEffect(() => {
     setMinSizeResolver((appId) => APP_REGISTRY.find((a) => a.id === appId)?.minSize ?? { width: 240, height: 180 });
-    restoreLayout();
-    useWindowStore.getState().reflowToViewport();
-    void runStartupApps(firstListing.current ?? undefined);
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+    void restoreDesktop().then(() => {
+      setRestored(true);
+      return runStartupApps(firstListing.current ?? undefined);
+    });
+  }, []);
 
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -161,11 +164,12 @@ export function App() {
       persistTimer.current = setTimeout(() => {
         persistTimer.current = undefined;
         persistLayout();
+        copyDesktop();
       }, 500);
     };
     schedule();
     const unsubscribe = useWindowStore.subscribe((state, prev) => {
-      if (state.windows !== prev.windows) schedule();
+      if (state.windows !== prev.windows || state.activeWorkspace !== prev.activeWorkspace) schedule();
     });
 
     return () => {
@@ -183,13 +187,21 @@ export function App() {
       persistLayout();
     };
     const onVisibilityChange = () => {
-      if (document.visibilityState === "hidden") flush();
+      if (document.visibilityState !== "hidden") return;
+      flush();
+      copyDesktop();
+    };
+    const onPageHide = () => {
+      flush();
+      copyDesktop(true);
     };
     window.addEventListener("beforeunload", flush);
+    window.addEventListener("pagehide", onPageHide);
     document.addEventListener("visibilitychange", onVisibilityChange);
 
     return () => {
       window.removeEventListener("beforeunload", flush);
+      window.removeEventListener("pagehide", onPageHide);
       document.removeEventListener("visibilitychange", onVisibilityChange);
     };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -198,14 +210,14 @@ export function App() {
   useIdleLock();
 
   return (
-    <div className="bg-surface relative h-dvh w-screen overflow-hidden">
+    <div className="bg-surface relative h-dvh w-screen overflow-hidden" inert={!restored || undefined}>
       <Desktop wallpaper={wallpaper} />
       <Taskbar />
       <ToastHost />
       <FilePortalHost />
       <OldDataNoticeHost />
       <BackgroundServices />
-      <LinuxWindowsService />
+      {restored && <LinuxWindowsService />}
       <ShortcutsOverlay />
       <PowerDialog />
       <AltTabSwitcher />

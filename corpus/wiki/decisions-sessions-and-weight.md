@@ -30,7 +30,7 @@ protected a small server's memory. A frozen app costs only memory, and 24 hours 
 - *Consequence*: the server holds a layout for each desktop, which the backup leaves out.
 
 ### How a left desktop is kept
-_2026-12-27_, the processes only; the windows' arrangement is still the tab's own. The backend's `desktop-sessions` module
+_2026-12-27_, the processes; the windows are [below](#how-the-next-tab-finds-it). The backend's `desktop-sessions` module
 holds each desktop's parts, which are its Linux windows and one shell for each Terminal, and it alone says how long a part
 without a socket waits (`DESKTOP_KEEP_HOURS`, 24). The two gateways own the processes and tell it when a socket comes and
 goes.
@@ -44,6 +44,27 @@ goes.
   seconds ago, which may be a reload.
 - **A job that ignores the hang-up (`nohup`) ends with the desktop too**, 5 seconds after it. It still outlives a closed
   Terminal window.
+
+### How the next tab finds it
+_2026-12-27_. Each desktop with a window open has one row in the server's database (`desktop_layouts`): its windows, the
+workspace on screen, the page that may write it and when it was left.
+- **A new tab takes the row that was left last, in one statement**, so two tabs opened together never get the same one.
+  A tab that had a desktop before the page loaded reads its own `sessionStorage` and asks nobody. That is also how a tab
+  gets an empty desktop: log off, then sign in there.
+- **Here "open" is the windows socket alone**, which every signed-in tab holds. For what ends a desktop or makes room, any
+  socket counts, a shell's too. Where they differ, a tab lost its windows socket and kept a Terminal's: a new tab may take
+  that desktop, nobody ends it, and the first tab goes on as a desktop of its own.
+- **Without the Wayland host there is no such socket**, so the tab writes its windows every 30 seconds and counts as there
+  for 90 after each. It says so when it goes, and a tab that crashed is given up after the 90.
+- **One page writes a desktop.** A page makes an id when it loads and names it on the socket and on each write. A laptop
+  that slept while a phone went on with its desktop is refused, and becomes a desktop of its own.
+- **A window has a place for each size of screen it was on**, six at most, by the tab's exact size. A phone gives every
+  window its own place and keeps the others, so the first screen finds its places and its split again. On a size that is
+  new, the places used last are fitted to it.
+- **A restart of the server keeps the rows** and gives the tabs that were open 90 seconds to come back. A log off, a
+  password change, a restore and the 24 hours end them with their desktop. A backup has none.
+- **An emptied desktop has no row**, so the next tab starts fresh, startup apps included.
+- *Consequence*: a Terminal's window keeps the folder its shell is in beside the shell's token, on the server too.
 
 ## Two GiB are for the apps, not for the OS
 _2026-12-23_. The container may have 2 GiB so that Linux apps fit. The OS itself, meaning the backend, the Wayland

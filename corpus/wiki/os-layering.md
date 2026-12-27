@@ -117,8 +117,8 @@ authentication, so there is no server to read at the moment the value is needed.
 
 - **Session = ephemeral, per-tab window layout.** Pure-SSH: new tab = fresh desktop; close tab = its windows are gone;
   no server-side session persistence, no reattach/GC. This kills the shared-`localStorage` bug — each tab holds its
-  own session, nothing shared. (Revised 2026-12-23: a desktop outlives its tab. Its shells and
-  Linux apps do [since 2026-12-27](decisions-sessions-and-weight.md#how-a-left-desktop-is-kept), its layout not yet.)
+  own session, nothing shared. (Revised 2026-12-23, built 2026-12-27: a desktop outlives its
+  tab, and the next tab [goes on with it](decisions-sessions-and-weight.md#how-the-next-tab-finds-it).)
 - **User config = durable dotfiles.** Wallpaper, accent, desktop icon positions, pinned taskbar items are **not**
   session state — they're `$HOME` dotfiles: persisted server-side (SQLite in the home volume, which auth already owns)
   and shared across all sessions, exactly like `.bashrc` across SSH logins.

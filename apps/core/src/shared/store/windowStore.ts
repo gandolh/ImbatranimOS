@@ -81,6 +81,16 @@ export type LinuxWindowKey = { session: string; toplevel: number };
 /** The most an app keeps with its window across a reload (`system.window.saveState`), in characters. */
 export const WINDOW_STATE_MAX = 512;
 
+/** Where a window is on one size of screen. */
+export type ScreenPlace = {
+  position: { x: number; y: number };
+  size: { width: number; height: number };
+  isMaximized: boolean;
+  snapState?: SnapRegion | undefined;
+  /** The lines of its workspace, for a snapped window. */
+  split?: SnapSplit | undefined;
+};
+
 export type WindowInstance = {
   id: string;
   appId: string;
@@ -108,6 +118,11 @@ export type WindowInstance = {
   fullScreen?: boolean;
   /** What the app keeps across a reload (`system.window.saveState`): at most {@link WINDOW_STATE_MAX} characters. */
   savedState?: string;
+  /**
+   * Where it was on screens of another size, by "1280x800", the one used last at the end. For the tab that goes on
+   * with this desktop there.
+   */
+  elsewhere?: Record<string, ScreenPlace>;
   /** A task's progress on the taskbar button (`system.window.setProgress`); not kept across a reload. */
   progress?: WindowProgress;
   /** The window asked for attention and hasn't been focused since (`system.window.requestAttention`). */
@@ -209,10 +224,11 @@ export type PersistedWindow = {
   linux?: LinuxWindowKey;
   /** What the app kept with the window, handed back to it after the reload. */
   savedState?: string;
+  elsewhere?: Record<string, ScreenPlace>;
 };
 
 /** Where the lines between the snapped windows of each workspace are; a workspace without an entry has halves. */
-type SnapSplits = Partial<Record<WorkspaceId, SnapSplit>>;
+export type SnapSplits = Partial<Record<WorkspaceId, SnapSplit>>;
 
 /** The tab's layout as it is kept. An older tab kept the windows alone, as an array. */
 type KeptLayout = { windows: PersistedWindow[]; snapSplits?: SnapSplits };
@@ -259,7 +275,7 @@ export function loadActiveWorkspace(): WorkspaceId {
   }
 }
 
-function persisted(w: WindowInstance): PersistedWindow {
+function persisted(w: PersistedWindow): PersistedWindow {
   return {
     appId: w.appId,
     title: w.title,
@@ -273,6 +289,7 @@ function persisted(w: WindowInstance): PersistedWindow {
     ...(w.fullScreen ? { fullScreen: true } : {}),
     ...(w.linux ? { linux: w.linux } : {}),
     ...(w.savedState !== undefined ? { savedState: w.savedState } : {}),
+    ...(w.elsewhere ? { elsewhere: w.elsewhere } : {}),
   };
 }
 
@@ -306,7 +323,7 @@ export function keepLinuxPlaces(windows: WindowInstance[]): void {
   }
 }
 
-export function saveLayout(windows: WindowInstance[], snapSplits: SnapSplits = {}): void {
+export function saveLayout(windows: PersistedWindow[], snapSplits: SnapSplits = {}): void {
   const data: KeptLayout = {
     windows: [...windows.filter((w) => !isLinuxWindow(w.appId) || w.linux).map(persisted), ...linuxPlaces],
     ...(Object.keys(snapSplits).length > 0 ? { snapSplits } : {}),
@@ -1301,6 +1318,7 @@ export const useWindowStore = create<WindowStore>((set, get) => ({
                   snapState: place.snapState,
                   fullScreen: place.fullScreen === true,
                   workspaceId: clampWorkspace(place.workspaceId),
+                  ...(place.elsewhere ? { elsewhere: place.elsewhere } : {}),
                 },
                 state.snapSplits,
               )
@@ -1315,7 +1333,8 @@ export const useWindowStore = create<WindowStore>((set, get) => ({
     const persisted = layout.filter((p) => !isLinuxWindow(p.appId));
     const snapSplits = loadSnapSplits();
     if (persisted.length === 0) {
-      set({ snapSplits: usedSplits([], snapSplits) });
+      const linuxOnly = linuxPlaces.length > 0;
+      set({ snapSplits: usedSplits([], snapSplits), ...(linuxOnly ? { activeWorkspace: loadActiveWorkspace() } : {}) });
       return;
     }
 
@@ -1335,6 +1354,7 @@ export const useWindowStore = create<WindowStore>((set, get) => ({
       ...(typeof p.savedState === "string" && p.savedState.length <= WINDOW_STATE_MAX
         ? { savedState: p.savedState }
         : {}),
+      ...(p.elsewhere ? { elsewhere: p.elsewhere } : {}),
     }));
 
     set({

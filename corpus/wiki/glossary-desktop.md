@@ -1,6 +1,6 @@
 ---
 summary: Vocabulary for the desktop's icons (2026-12-04) — Desktop folder and launcher, the phone's windows sheet (2026-12-11), and the synonyms they displace (desktop directory, shortcut, desktop file). The rest of the vocabulary is in glossary.md.
-updated: 2026-12-11
+updated: 2026-12-27
 ---
 
 # Glossary: the desktop
@@ -27,3 +27,8 @@ open-window count) opens, to switch to a window or close it; it takes the task
 strip's place there.
 _Avoid_: recents, app switcher, task switcher (those name Alt+Tab),
 overview.
+
+**Left desktop**:
+A desktop that no tab shows and the server keeps, with its programs and its
+windows. The next new tab goes on with the one that was left last.
+_Avoid_: detached session, saved session, background desktop, old desktop.

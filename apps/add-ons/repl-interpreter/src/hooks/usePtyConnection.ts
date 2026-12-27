@@ -21,6 +21,8 @@ type UsePtyConnectionArgs = {
 export type ShellTokenKeep = {
   saved(): string | null;
   save(token: string | null): void;
+  /** The folder the shell was in, where a new one starts when it has ended. */
+  folder?(): string | null;
 };
 
 function newToken(): string {
@@ -86,7 +88,9 @@ export function usePtyConnection({ getTerm, generation, keep, start, onOutput }:
       setStatus({ kind: "connecting" });
       let everOpened = false;
 
-      const ws = new WebSocket(buildPtyUrl(term.cols, term.rows, { token, resume }, resume ? null : start));
+      const folder = resume ? keep?.folder?.() : null;
+      const from = resume ? (folder ? { cwd: folder } : null) : start;
+      const ws = new WebSocket(buildPtyUrl(term.cols, term.rows, { token, resume }, from));
       socket = ws;
 
       ws.onopen = () => {

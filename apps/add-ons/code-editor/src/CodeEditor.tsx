@@ -263,7 +263,9 @@ export function CodeEditor({ windowId }: { windowId: string }) {
     if (reveal !== undefined) {
       pendingRevealRef.current.delete(activeId);
       const line = Math.min(Math.max(1, reveal), model.getLineCount());
-      editor.revealLineInCenter(line);
+      // The first tab takes room the editor hasn't measured yet, and a line near the end would lie below its edge.
+      editor.layout();
+      editor.revealLineInCenter(line, monaco.editor.ScrollType.Immediate);
       editor.setPosition({ lineNumber: line, column: 1 });
     }
     lastActiveRef.current = activeId;

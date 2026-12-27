@@ -1,0 +1,158 @@
+import { Test } from "@nestjs/testing";
+import type { INestApplication } from "@nestjs/common";
+import { ConfigService } from "@nestjs/config";
+import type { AddressInfo, Server } from "net";
+import { WebSocket } from "ws";
+import { PtyGateway } from "./pty.gateway";
+import { WaylandGateway } from "../wayland/wayland.gateway";
+import { CLOSE_SHELL_ATTACHED, RESUME_PROBE_MS } from "./pty.constants";
+import { LocalIdentityService } from "../auth/ws-auth";
+import { UpgradeRoutes } from "../../upgrade-routes";
+import { FilesService } from "../files/files.service";
+import { DesktopSessions } from "../desktop-sessions/desktop-sessions.service";
+
+/** A test's own waits, while the gateway's clocks are moved by hand. */
+const realTimeout = setTimeout;
+const pause = (ms: number) => new Promise((r) => realTimeout(r, ms));
+const SHELL = "session=desktop-of-one-tab&resume=token-for-window-1";
+
+/**
+ * The paths that `.claude/skills/verify-terminal-sessions` found, on the real gateway with real sockets and shells.
+ * Each of them breaks a rule today, so each test is expected to fail.
+ */
+describe("a Terminal's shell, in the orders the model found", () => {
+  let app: INestApplication<Server>;
+  let url: string;
+  let open: Tab[];
+
+  interface Tab {
+    ws: WebSocket;
+    text: string;
+    /** Pings of the server that the tab has not answered. */
+    pings: number;
+    code: number | null;
+  }
+
+  beforeEach(async () => {
+    const settings = { FRONTEND_URL: "http://localhost:5173", DESKTOP_KEEP_HOURS: 24 };
+    const caller = { subject: "subject_owner", username: "owner", sid: "sid_a" };
+    const moduleRef = await Test.createTestingModule({
+      providers: [
+        PtyGateway,
+        UpgradeRoutes,
+        FilesService,
+        DesktopSessions,
+        {
+          provide: LocalIdentityService,
+          useValue: { onSignInsEnded: () => undefined, authenticate: () => Promise.resolve(caller) },
+        },
+        { provide: WaylandGateway, useValue: { x11Display: () => null } },
+        { provide: ConfigService, useValue: { get: (key: keyof typeof settings) => settings[key] } },
+      ],
+    }).compile();
+    app = moduleRef.createNestApplication({ logger: false });
+    await app.listen(0);
+    url = `ws://127.0.0.1:${(app.getHttpServer().address() as AddressInfo).port}/api/pty`;
+    open = [];
+  });
+
+  afterEach(async () => {
+    jest.useRealTimers();
+    for (const { ws } of open) ws.terminate();
+    await app.close();
+  });
+
+  const until = async (check: () => boolean) => {
+    for (let i = 0; i < 300 && !check(); i++) await pause(10);
+    expect(check()).toBe(true);
+  };
+
+  /** A tab that asks for the shell, and answers a ping only when the test says so. */
+  const tab = async (): Promise<Tab> => {
+    const ws = new WebSocket(`${url}?${SHELL}`, { autoPong: false });
+    const made: Tab = { ws, text: "", pings: 0, code: null };
+    open.push(made);
+    // eslint-disable-next-line @typescript-eslint/no-base-to-string
+    ws.on("message", (data) => (made.text += data.toString()));
+    ws.on("ping", () => (made.pings += 1));
+    ws.on("close", (code) => (made.code = code));
+    await new Promise((resolve, reject) => ws.on("open", resolve).on("error", reject));
+    return made;
+  };
+
+  const type = ({ ws }: Tab, data: string) => ws.send(JSON.stringify({ type: "input", data }));
+
+  const pidOf = async (of: Tab) => {
+    type(of, "echo PID=$$\r");
+    await until(() => /PID=\d+/.test(of.text));
+    return Number(/PID=(\d+)/.exec(of.text)?.[1]);
+  };
+
+  const alive = (pid: number) => {
+    try {
+      process.kill(pid, 0);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+
+  /** From here on the server's time limits pass when the test says so. Sockets and shells stay real. */
+  const holdClocks = () =>
+    jest.useFakeTimers({
+      doNotFake: ["Date", "hrtime", "nextTick", "queueMicrotask", "setImmediate", "clearImmediate", "setInterval"],
+    });
+
+  /** One tab shows the shell, and two more ask for it before the first has answered the server's ping. */
+  const twoAsk = async () => {
+    const holder = await tab();
+    await pidOf(holder);
+    holdClocks();
+    const asking = [await tab(), await tab()];
+    await until(() => holder.pings > 0);
+    await pause(50);
+    for (let i = 0; i < holder.pings; i++) holder.ws.pong();
+    await until(() => asking.some(({ code }) => code === CLOSE_SHELL_ATTACHED));
+    jest.advanceTimersByTime(RESUME_PROBE_MS);
+    await pause(100);
+    return { holder, asking };
+  };
+
+  it.failing("a tab that answers keeps its shell when two others ask for it", async () => {
+    const { holder } = await twoAsk();
+    expect(holder.code).toBeNull();
+  });
+
+  it.failing("both of two tabs that ask for a shell get an answer", async () => {
+    const { asking } = await twoAsk();
+    expect(asking.map(({ code }) => code)).toEqual([CLOSE_SHELL_ATTACHED, CLOSE_SHELL_ATTACHED]);
+  });
+
+  /** The network of the tab went away without a word, and the tab asks for its shell on a new socket. */
+  const comesBack = async () => {
+    const lost = await tab();
+    const pid = await pidOf(lost);
+    holdClocks();
+    const back = await tab();
+    await until(() => lost.pings === 1);
+    return { back, pid };
+  };
+
+  it.failing("a window that is closed while it waits for its shell ends the shell", async () => {
+    const { back, pid } = await comesBack();
+    back.ws.send(JSON.stringify({ type: "close" }));
+    back.ws.close();
+    await until(() => back.code !== null);
+    jest.advanceTimersByTime(RESUME_PROBE_MS);
+    await until(() => !alive(pid));
+  });
+
+  it.failing("what is typed while the shell is on its way arrives", async () => {
+    const { back } = await comesBack();
+    type(back, "echo HEARD=$((40+2))\r");
+    await pause(50);
+    jest.advanceTimersByTime(RESUME_PROBE_MS);
+    await until(() => back.text.includes("PID="));
+    await until(() => back.text.includes("HEARD=42"));
+  });
+});

@@ -1,0 +1,28 @@
+{
+  "covers": [
+    "apps/backend/src/modules/marketplace/marketplace.service.ts",
+    "apps/backend/src/modules/marketplace/marketplace-servers.service.ts",
+    "apps/backend/src/modules/marketplace/marketplace-url.service.ts",
+    "apps/backend/src/modules/marketplace/pending-inspections.ts"
+  ],
+  "runs": {
+    "Installs.today.cfg": "InstallIsSeen",
+    "Installs.today-files.cfg": "RowHasFiles",
+    "Installs.today-comes-back.cfg": "GoneStaysGone",
+    "Installs.today-server.cfg": "GoneStopsServer",
+    "Installs.today-restart.cfg": "InstallIsSeen",
+    "Installs.today-clone.cfg": "CloneStays",
+    "Installs.fixed.cfg": "holds",
+    "Installs.no-queue.cfg": "OneAtATime",
+    "Installs.no-refusal.cfg": "GoneStaysGone"
+  },
+  "confirmed": {
+    "code": {
+      "apps/backend/src/modules/marketplace/marketplace.service.ts": "923df2b25e4d75349c2e1b04bb7b70fbdb083cce",
+      "apps/backend/src/modules/marketplace/marketplace-servers.service.ts": "5fef872107f3bb4e9950abacc11657a36435f9ef",
+      "apps/backend/src/modules/marketplace/marketplace-url.service.ts": "d68414e68123d379270ef5ad314a59ff03181473",
+      "apps/backend/src/modules/marketplace/pending-inspections.ts": "4cedeeb08e1eeccbb7253a357add2cb4af7fbf5f"
+    },
+    "model": "cce5441322b2441a18987d4608a0f68f7b3f678759a76d02e65690a3391c6b44"
+  }
+}

@@ -166,4 +166,13 @@ export default [
     files: WEB.map((dir) => `${dir}/**/*.{ts,tsx}`),
     rules: { "better-tailwindcss/no-unknown-classes": ["error", { ignore: ["custom-scrollbar", "md-preview"] }] },
   },
+
+  {
+    // Jest's name for a test that is expected to fail. The rule knows Vitest's alone.
+    name: "imbatranimos/replay-specs",
+    files: ["apps/backend/src/**/*.replay.spec.ts"],
+    rules: {
+      "vitest/no-standalone-expect": ["error", { additionalTestBlockFunctions: ["it.failing"] }],
+    },
+  },
 ];

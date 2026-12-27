@@ -8,6 +8,7 @@ Start with the [main README](../README.md). This folder holds what it links to.
 | [architecture.md](architecture.md) | The container, the desktop and the apps, and how opening the Terminal flows through them |
 | [adding-an-app.md](adding-an-app.md) | The add-on contract and the four steps to add an app to the desktop |
 | [backup.md](backup.md) | Where your data lives, backing it up and restoring it, and what to do about a lost password |
+| [user-flows.md](user-flows.md) | Five flows as charts, with what happens when something goes wrong: signing in, a Terminal after a reload, installing an app, saving a file, a restore |
 | [images/](images/shots.md) | The GIF and screenshots used in the README, desktop and phone, and how each was made |
 
 Going deeper:

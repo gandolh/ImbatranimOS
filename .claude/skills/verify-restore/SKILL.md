@@ -58,11 +58,8 @@ open stops the undo, and the desktop stays closed.
 
 ## Run it
 
-The vendored house style has no `check-models.mjs` before 1.11.0. Until then the script comes from the personal-skills
-plugin's `house-style/bin/`, run from this repo's root:
-
 ```sh
-node <the plugin>/house-style/bin/check-models.mjs run verify-restore
+node vendor/house-style/bin/check-models.mjs run verify-restore
 npm test -w apps/backend -- backup.cut-short backup.undo-file
 ```
 

@@ -69,6 +69,12 @@ describe("ThumbnailsService", () => {
     existsSync(join(work, "started")) ? readFileSync(join(work, "started"), "utf8").trim().split("\n") : [];
   const of = (path: string) => thumbnails.of(null, "home", path);
   const keptNames = async () => (existsSync(cache) ? await fs.readdir(cache) : []);
+  /** A kept file that takes no room on the disk. */
+  const keep = (name: string, mib: number, usedAt: number) => {
+    writeFileSync(join(cache, name), "");
+    truncateSync(join(cache, name), mib * MIB);
+    utimesSync(join(cache, name), usedAt, usedAt);
+  };
 
   beforeEach(async () => {
     work = await fs.mkdtemp(join(tmpdir(), "imb-thumbnails-"));
@@ -186,11 +192,6 @@ describe("ThumbnailsService", () => {
     await fs.mkdir(cache, { recursive: true });
     await of("a.png");
     const [kept] = await keptNames();
-    const keep = (name: string, mib: number, usedAt: number) => {
-      writeFileSync(join(cache, name), "");
-      truncateSync(join(cache, name), mib * MIB);
-      utimesSync(join(cache, name), usedAt, usedAt);
-    };
     // "a" was used first of all, and is used once more below.
     utimesSync(join(cache, kept), 1_000, 1_000);
     keep("older.webp", 60, 2_000);
@@ -210,6 +211,22 @@ describe("ThumbnailsService", () => {
     const names = await keptNames();
     expect(names).not.toContain("older.webp");
     expect(names).toEqual(expect.arrayContaining(["newer.webp", "last.webp", kept]));
+  });
+
+  it("answers a picture whose clean-up fails, and cleans up after the next one", async () => {
+    await fs.mkdir(cache, { recursive: true });
+    keep("old.webp", 201, 1_000);
+    // Its files can be written and read by name, and can't be listed.
+    await fs.chmod(cache, 0o300);
+    const first = await of("a.png");
+    await fs.chmod(cache, 0o700);
+    expect(String(first)).toBe("small picture a");
+    expect(await keptNames()).toContain("old.webp");
+
+    await fs.writeFile(join(home, "b.png"), "picture b");
+    expect(String(await of("b.png"))).toBe("small picture b");
+    expect(await keptNames()).toHaveLength(2);
+    expect(await keptNames()).not.toContain("old.webp");
   });
 
   (REAL ? describe : describe.skip)("with the real vipsthumbnail, where it is installed", () => {

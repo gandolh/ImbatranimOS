@@ -65,11 +65,14 @@ export class ThumbnailsService {
       const bytes = await this.make(abs, staged);
       if (!bytes) return null;
       await fs.rename(staged, kept);
-      this.cleanup = this.cleanup.then(() => this.cleanUp(dir, bytes.length));
+      // One that fails is tried again after the next picture, and this one is kept all the same.
+      this.cleanup = this.cleanup
+        .then(() => this.cleanUp(dir, bytes.length))
+        .catch((err: unknown) => this.warn("The kept thumbnails could not be cleaned up", err));
       await this.cleanup;
       return bytes;
     } catch (err) {
-      this.logger.warn(`A thumbnail could not be kept: ${(err as NodeJS.ErrnoException).code ?? String(err)}`);
+      this.warn("A thumbnail could not be kept", err);
       return null;
     } finally {
       await fs.rm(staged, { force: true }).catch(() => undefined);
@@ -105,6 +108,10 @@ export class ThumbnailsService {
     const next = this.waiting.shift();
     if (next) next();
     else this.running--;
+  }
+
+  private warn(what: string, err: unknown): void {
+    this.logger.warn(`${what}: ${(err as NodeJS.ErrnoException).code ?? String(err)}`);
   }
 
   /** Counts what is kept, once at first and then only past the limit, and deletes what was used longest ago. */

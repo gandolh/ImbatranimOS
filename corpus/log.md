@@ -8672,3 +8672,21 @@ every rule holds. See [the outcome](briefs/done/324-an-accepted-installs-clone-s
 The row of an app from a URL whose install had failed said "Install it again", and its Install button answered "Not Found". It builds the commit again that
 was checked and trusted, from the accepted install that the database keeps. See
 [the outcome](briefs/done/325-install-works-on-the-failed-row-of-an-app-from-a-url.md). Ready for deploy.
+
+## [2026-12-27] done | The walk of 2026-12-27 for briefs 319, 320, 321, 325 and 328
+
+One session on a scratch system with the built server, the built page and the real Wayland host. The numbers of brief 328 are from a second start of
+its part, because the script had typed into the wrong window in the first. Brief 324 has nothing to see and was not walked. `npm run check` runs once for all
+six, on the merged code.
+
+- **321:** a job in the Terminal sent its notification 12.6 s before the next tab was there. The bell had it once, unread, with the time it was sent, and
+  no toast came. A click ran its default action (`ActionInvoked`). A second one was sent during a minute without a network: it was in the bell once, 62 s
+  old, with no toast. With the tab open a toast came 1.1 s after Enter, and after a reload each of the three was there once.
+- **319:** without a host, a sign-in and two reloads were three failed starts and left no bus, and none was there after `SIGTERM`. With the real host
+  `notify-send` showed, the text editor (GTK 4) opened our file dialog, and no bus was left after a log off.
+- **320:** a word copied in xterm was pasted into Notepad, and one copied in Notepad into xterm. A click on a notification ran its default action.
+- **328:** four Terminals, the network cut, three closed: four shells ran on. One was left 2.7 s after the network was back, with its output, and it took
+  keys. The same with a reload in place of the network: 2 s. A Terminal closed with a connection ended its shell in 0.3 s, and the tab's list was empty.
+- **325:** the server was stopped during the build of an app from a URL. Its row said "The server restarted before this was installed. Install it again.",
+  Install was accepted (202), and the app was installed and opened. The row and the log name the commit that was checked, and the rows of the two
+  other installed apps were the same before and after.

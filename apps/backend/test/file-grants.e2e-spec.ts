@@ -412,6 +412,104 @@ describe("Files by grant (e2e)", () => {
     await as(saver).list("Fresh").expect(403);
   });
 
+  describe("a window that comes back after a reload", () => {
+    const again = (to: Copy, from: string, more: object = {}, via?: Copy) => {
+      const req = http
+        .post("/api/files/grants/again")
+        .set("Cookie", TEST_COOKIE)
+        .send({ instanceId: to.instanceId, appId: to.appId, from, ...more });
+      return via ? req.set(APP_TOKEN_HEADER, via.token) : req;
+    };
+    const opened = async (appId: string, path: string) => {
+      const who = await open(appId);
+      await http
+        .post("/api/files/grants")
+        .set("Cookie", TEST_COOKIE)
+        .send({ instanceId: who.instanceId, appId, root: "home", path, withFolder: true, withAssets: true })
+        .expect(204);
+      return who;
+    };
+    const rows = () =>
+      app
+        .get(DbService)
+        .db.prepare("SELECT instance_id, app_id, path, kind, created_at FROM file_grants ORDER BY rowid")
+        .all() as { instance_id: string; app_id: string; path: string; kind: string }[];
+
+    beforeEach(() => {
+      mkdirSync(join(home, "Pictures"));
+      writeFileSync(join(home, "Pictures/a.png"), "a");
+    });
+
+    it("has the folder that its window had before, to read, and no other", async () => {
+      const before = await opened("image-viewer", "Documents/plan.txt");
+      const was = rows();
+      const back = await open("image-viewer");
+      await as(back).list("Documents").expect(403);
+
+      await again(back, before.instanceId).expect(204);
+      await as(back).list("Documents").expect(200);
+      await as(back).read("Documents/other.txt").expect(200);
+      await as(back).write("Documents/other.txt", "no").expect(403);
+      await as(back).read("Documents/sub/deep.txt").expect(403);
+      await as(back).upload("Documents/assets/new.png", "no").expect(403);
+      await as(back).list("Pictures").expect(403);
+      await as(back).list("").expect(403);
+
+      expect(rows().slice(0, was.length)).toEqual(was);
+      expect(rows().slice(was.length)).toEqual([
+        expect.objectContaining({
+          instance_id: back.instanceId,
+          app_id: "image-viewer",
+          path: join(home, "Documents"),
+          kind: "listing",
+        }),
+      ]);
+      const next = await open("image-viewer");
+      await again(next, back.instanceId).expect(204);
+      await as(next).list("Documents").expect(200);
+    });
+
+    it("gets nothing from another app's window, a picked folder, a window nobody knows, or a path in the call", async () => {
+      const viewer = await opened("image-viewer", "Documents/plan.txt");
+      const picker = await open("media-player");
+      await give(picker, "Pictures", "folder").expect(204);
+      const was = rows();
+
+      const player = await open("media-player");
+      await again(player, viewer.instanceId).expect(204);
+      await again(player, picker.instanceId).expect(204);
+      await again(player, randomUUID(), { root: "home", path: "Pictures" }).expect(204);
+      expect(rows()).toEqual(was);
+      await as(player).list("Documents").expect(403);
+      await as(player).list("Pictures").expect(403);
+      await again(player, "../w").expect(400);
+    });
+
+    it("only the desktop asks: an app's own call is refused", async () => {
+      const before = await opened("notepad", "Documents/plan.txt");
+      const back = await open("notepad");
+      for (const via of [back, before]) {
+        const res = await again(back, before.instanceId, {}, via).expect(403);
+        expect(codeOf(res)).toBe(USER_ONLY);
+      }
+      await as(back).list("Documents").expect(403);
+      await http
+        .post("/api/files/grants/again")
+        .send({ instanceId: back.instanceId, appId: "notepad", from: before.instanceId })
+        .expect(401);
+    });
+
+    it("a folder that is gone gives nothing", async () => {
+      const before = await opened("image-viewer", "Pictures/a.png");
+      rmSync(join(home, "Pictures"), { recursive: true });
+      const was = rows();
+      await again(await open("image-viewer"), before.instanceId).expect(204);
+      writeFileSync(join(home, "Pictures"), "a file now");
+      await again(await open("image-viewer"), before.instanceId).expect(204);
+      expect(rows()).toEqual(was);
+    });
+  });
+
   describe("an OS-made open can let the app add to an assets folder beside the file", () => {
     const withAssets = (to: Copy, path: string, via?: Copy) => {
       const req = http.post("/api/files/grants").set("Cookie", TEST_COOKIE).send({

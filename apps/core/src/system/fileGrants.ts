@@ -59,13 +59,31 @@ export function grantFile(
   if (expect !== undefined) body.expect = expect;
   if (withFolder) body.withFolder = true;
   if (withAssets) body.withAssets = true;
-  const call: Promise<void> = new Promise((resolve) => {
+  const call = new Promise((resolve) => {
     resolve(client.post("/files/grants", body));
-  }).then(
+  });
+  return settling(target, call, `${given.root}:${given.path}`);
+}
+
+/**
+ * Give the window that came back after a reload, or in the next tab, the
+ * folder its window had before, to read. `from` is the id it had then: the
+ * server finds the folder by that and the app, so no path goes out from here.
+ * It waits for what `from` is still being given itself, when the desktop puts
+ * its windows back twice.
+ */
+export function grantFolderAgain(target: GrantTarget, from: string): void {
+  const call = grantsSettled(from).then(() => api.post("/files/grants/again", { ...target, from }));
+  void settling(target, call, "the folder it had before");
+}
+
+/** `call` as one of the copy's grants, which its own calls wait for. Never rejects. */
+function settling(target: GrantTarget, call: Promise<unknown>, what: string): Promise<void> {
+  const settled = call.then(
     () => undefined,
     (err: unknown) => {
       // eslint-disable-next-line no-console -- no client logger yet (2026-11-11)
-      console.warn(`[system] ${target.appId} was not given ${given.root}:${given.path}`, err);
+      console.warn(`[system] ${target.appId} was not given ${what}`, err);
     },
   );
   let waiting = pending.get(target.instanceId);
@@ -73,14 +91,14 @@ export function grantFile(
     waiting = new Set();
     pending.set(target.instanceId, waiting);
   }
-  waiting.add(call);
-  void call.finally(() => {
-    waiting.delete(call);
+  waiting.add(settled);
+  void settled.finally(() => {
+    waiting.delete(settled);
     if (waiting.size === 0 && pending.get(target.instanceId) === waiting) {
       pending.delete(target.instanceId);
     }
   });
-  return call;
+  return settled;
 }
 
 /**

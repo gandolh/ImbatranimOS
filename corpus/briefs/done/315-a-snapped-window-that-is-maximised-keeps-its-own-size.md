@@ -54,3 +54,18 @@ All settled. None is open.
 - The tests of briefs 264 and 212 in `windowStore.test.ts` pass unchanged.
 - The stored places of three made-up apps are the same text before and after.
 - `npm run check` exits 0. Deploy step: `server`, the owner's.
+
+## Outcome (2026-12-27)
+
+Built as written. A snapped window that is maximised goes back to the place and size it had before the snap, and the next
+window of its app opens there too. Ready for deploy (`server`).
+
+- **Where it is.** `maximizeWindow` in `apps/core/src/shared/store/windowStore.ts` alone. The place in `preSnapStates` goes
+  into the record from before maximising and leaves its own list at that moment. Without one, after a reload, the half is
+  kept as before.
+- **Tests first:** three failed on the old code, each with the half (800 by 956) in place of the window's own 960 by 700:
+  maximised and restored; maximised, snapped again and let go; maximised and closed, then the app's next window restored.
+  The fourth, a reload in between, passed before and after: the half is all that is known then. The tests of briefs 212 and
+  264 pass unchanged.
+- **Not run by this build:** the walk with Notepad in a browser, and the full `npm run check`. Six briefs were built in one
+  go (315, 316, 318, 322, 314 and 323), and both run once, after their merge.

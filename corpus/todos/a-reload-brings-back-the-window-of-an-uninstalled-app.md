@@ -7,7 +7,7 @@ tags: [marketplace, window-manager]
 
 # A reload brings back the window of an uninstalled app
 
-Promoted on 2026-12-27 to [brief 323](../briefs/todo/323-a-window-whose-app-was-uninstalled-closes.md).
+Promoted on 2026-12-27 to [brief 323](../briefs/done/323-a-window-whose-app-was-uninstalled-closes.md).
 
 Seen in the walk of [brief 290](../briefs/done/290-an-install-that-a-restart-cut-off-says-so.md). The cause wasn't looked
 for.

@@ -62,3 +62,23 @@ All settled. None is open.
 - `foot` started with a window of 80 by 24 says 24 rows in both looks.
 - Mousepad and Firefox open at the same size as before.
 - `npm run check` exits 0. Deploy step: `server`, the owner's.
+
+## Outcome (2026-12-27)
+
+Built as written. The window of a Linux app that leaves its title bar to the desktop opens with room for the bar that is
+drawn: 40 px in Apricot, 30 in Classic, 48 on a phone or a touch-only screen. Ready for deploy (`server`).
+
+- **Where it is.** `titleBarHeight()` is beside `taskbarHeight()` in `apps/core/src/shared/store/windowStore.ts`.
+  `linuxWindowChrome` in `kind.ts` takes the height as an argument, from `connection.ts` for a new window and from
+  `sharedEdge.ts` for the smallest height at a shared edge. `kind.ts` still imports nothing.
+- **The bar and the number are held together** by a test in `Window.test.tsx`: it reads the heights from the class list of
+  the rendered bar and compares each with what the function answers in that look, on that screen.
+- **Tests first:** four failed on the old code. A window for an 800 by 600 picture was 632 high in Apricot and is 642; the
+  line above a Linux window whose own minimum is 300 px stopped at 624 of 956 and stops at 614; and the two tests of the
+  function, which wasn't there. The same tests in the classic look passed before and after. An app that draws its own bar
+  gets 602 in both.
+- **An open window keeps its size when the look changes,** which the same test holds, and one that comes back after a
+  reload has its kept size (`placesAfterReload.test.ts`, unchanged).
+- **Not run by this build:** mpv with a 640x360 film, `foot` at 80 by 24, Mousepad and Firefox in the dev container, and
+  the full `npm run check`. They run once for the six briefs of this batch (315, 316, 318, 322, 314 and 323), after their
+  merge. Until then nobody has seen the last row of the film.

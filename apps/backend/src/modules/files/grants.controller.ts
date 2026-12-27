@@ -72,6 +72,22 @@ export class GrantFileDto {
   withAssets?: boolean;
 }
 
+export class GrantAgainDto {
+  /** The window that came back. */
+  @IsString()
+  @Matches(INSTANCE_ID)
+  instanceId!: string;
+
+  @IsString()
+  @Matches(APP_ID)
+  appId!: string;
+
+  /** The id that window had before the page loaded. The folder comes from the grant kept for it, never from the call. */
+  @IsString()
+  @Matches(INSTANCE_ID)
+  from!: string;
+}
+
 /**
  * `/api/files/grants`: how a running copy of an app is given a file.
  *
@@ -88,6 +104,10 @@ export class GrantFileDto {
  *   window as Start's recents would. Core makes an
  *   app's `openApp` this way, with the app's token, so an app can't open
  *   itself with a path to be given it.
+ * - `POST again` gives a window that came back after a reload, or in the next
+ *   tab, the folder its window had before: the newest `listing` of that id and
+ *   that app, and nothing when there is none or the folder is gone. The user's
+ *   alone.
  * - `DELETE :instanceId` ends what a copy was given: its window closed. The
  *   user's alone.
  *
@@ -150,6 +170,17 @@ export class GrantsController {
         this.grants.grant(target, assetsKey, "assets");
       }
     }
+  }
+
+  @Post("again")
+  @HttpCode(204)
+  async again(@CallingApp() who: AppIdentity | null, @Body() dto: GrantAgainDto): Promise<void> {
+    requireUser(who, "give a window the folder it had before");
+    const folder = this.grants.newestListing(dto.from, dto.appId);
+    if (folder === null) return;
+    const there = await fs.stat(folder).catch(() => null);
+    if (!there?.isDirectory()) return;
+    this.grants.grant({ instanceId: dto.instanceId, appId: dto.appId }, folder, "listing");
   }
 
   /**

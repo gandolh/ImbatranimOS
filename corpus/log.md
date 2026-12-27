@@ -8573,15 +8573,15 @@ code before it became a brief. Nothing was built.
   same three buttons as every window.
 - [Brief 313](briefs/todo/313-an-x11-app-that-starts-full-screen-is-full-screen.md), An X11 app that starts full
   screen is full screen: the host reads an X11 app's wish for full screen from before its window shows.
-- [Brief 314](briefs/todo/314-linux-apps-without-a-name-dont-share-a-place.md), A Linux app that gives no name doesn't
+- [Brief 314](briefs/done/314-linux-apps-without-a-name-dont-share-a-place.md), A Linux app that gives no name doesn't
   open where another one was: a Linux app without an id no longer opens where another nameless app was closed.
-- [Brief 315](briefs/todo/315-a-snapped-window-that-is-maximised-keeps-its-own-size.md), A snapped window that is
+- [Brief 315](briefs/done/315-a-snapped-window-that-is-maximised-keeps-its-own-size.md), A snapped window that is
   maximised keeps its own size: maximising a snapped window no longer makes its half the size it floats at.
-- [Brief 316](briefs/todo/316-a-damaged-window-record-costs-one-window.md), A damaged record in the saved layout costs
+- [Brief 316](briefs/done/316-a-damaged-window-record-costs-one-window.md), A damaged record in the saved layout costs
   one window, not all: a window's record that can't be read is skipped at a reload, and the others open.
 - [Brief 317](briefs/todo/317-a-linux-apps-picture-keeps-up-with-a-dragged-edge.md), A Linux app's picture keeps up
   with a dragged edge: a window with a new size no longer waits for the host's next step.
-- [Brief 318](briefs/todo/318-a-linux-window-opens-as-tall-as-its-picture.md), A Linux window with our title bar opens
+- [Brief 318](briefs/done/318-a-linux-window-opens-as-tall-as-its-picture.md), A Linux window with our title bar opens
   as tall as its picture: a Linux app's window no longer cuts the bottom ten pixels in the Apricot look.
 - [Brief 319](briefs/todo/319-the-session-bus-ends-with-its-session.md), A session bus never outlives its session: the
   session bus is counted from the moment it starts, so its session's end stops it.
@@ -8590,10 +8590,10 @@ code before it became a brief. Nothing was built.
 - [Brief 321](briefs/todo/321-notifications-wait-for-the-next-tab.md), A notification sent while no tab shows the
   desktop is in the next tab's bell: notifications of a left desktop are kept, the last 50, and the next tab finds
   them unread in its bell.
-- [Brief 322](briefs/todo/322-the-folder-comes-back-with-the-window.md), Image Viewer, Media Player and Notepad have
+- [Brief 322](briefs/done/322-the-folder-comes-back-with-the-window.md), Image Viewer, Media Player and Notepad have
   their folder again after a reload: after a reload or in the next tab, Image Viewer, Media Player and Notepad have
   the folder that the desktop gave their window before.
-- [Brief 323](briefs/todo/323-a-window-whose-app-was-uninstalled-closes.md), A window whose app was uninstalled closes
+- [Brief 323](briefs/done/323-a-window-whose-app-was-uninstalled-closes.md), A window whose app was uninstalled closes
   after a reload: a kept window whose Marketplace app is gone closes once the list of apps is known, and one whose app
   is late says "Loading…".
 - [Brief 324](briefs/todo/324-an-accepted-installs-clone-stays-until-it-is-built.md), The clone of an accepted install
@@ -8666,3 +8666,37 @@ and the sketch are in `design/327-a-failed-install-with-a-damaged-record-can-be-
 [Brief 329](briefs/todo/329-a-terminal-reconnects-after-an-ended-sign-in.md) is free to build. The owner chose the
 shorter sentence, B: "Session ended. Press Reconnect to come back to this shell." The pictures, their README and the
 sketch are in `design/329-a-terminal-reconnects-after-an-ended-sign-in/`. Moved from `blocked/` to `todo/`.
+## [2026-12-27] done | A snapped window that is maximised keeps its own size
+
+Maximising a snapped window kept its half as the place to go back to, so restoring it, and the app's next window, came out as large as that half.
+It keeps the place from before the snap now. [Brief 315](briefs/done/315-a-snapped-window-that-is-maximised-keeps-its-own-size.md). Ready for deploy.
+
+## [2026-12-27] done | A damaged record in the saved layout costs one window
+
+One damaged entry in the list the tab keeps stopped every window from coming back after a reload. The check that the server's copy of the desktop
+went through reads the tab's list too now, so only the damaged window is missing.
+[Brief 316](briefs/done/316-a-damaged-window-record-costs-one-window.md). Ready for deploy.
+
+## [2026-12-27] done | A Linux window with our title bar opens as tall as its picture
+
+The window of a Linux app that leaves its title bar to the desktop was sized with the classic bar's 30 px in every look, so Apricot, whose bar is 40,
+cut ten rows off the picture. One function answers the bar's height now, for the window and for the smallest height at a shared edge.
+[Brief 318](briefs/done/318-a-linux-window-opens-as-tall-as-its-picture.md). Ready for deploy.
+
+## [2026-12-27] done | The folder comes back with the window
+
+After a reload and in the next tab, Image Viewer, Media Player and Notepad may read the folder of their file again. The kept layout names only the id
+the window had, and the server gives the new window the folder it had given that one. The rules are on
+[the decisions page](wiki/decisions-sessions-and-weight.md#the-folder-comes-back-with-the-window). Pictures that Notepad attached itself stay empty,
+which is [a todo](todos/a-notes-assets-folder-doesnt-come-back.md). Ready for deploy.
+
+## [2026-12-27] done | A Linux app without a name keeps no place
+
+Every Linux app that gives no name of its own shared one remembered place, so it could open where another program was. None is kept or read for them
+now, and they open in the middle. [Brief 314](briefs/done/314-linux-apps-without-a-name-dont-share-a-place.md). Ready for deploy.
+
+## [2026-12-27] done | A window whose app was uninstalled closes
+
+A tab that reloads after another one uninstalled an app had that app's window back, with "Unknown app" in it. It closes now, once the list of installed
+apps was read, also in a new tab that takes the desktop. A window whose app is only late says "Loading…" until then.
+[Brief 323](briefs/done/323-a-window-whose-app-was-uninstalled-closes.md). Ready for deploy.

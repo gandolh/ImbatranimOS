@@ -15,6 +15,7 @@ import {
   taskOf,
   type DialogLink,
 } from "./windowDialogs";
+import { readWindow } from "./keptWindows";
 import { HALVES, readSplit, snapRect, type SnapRegion, type SnapSplit } from "./snapSplit";
 import { readWindowPlace, rememberWindowPlace } from "./windowPlaces";
 
@@ -116,6 +117,8 @@ export type WindowInstance = {
    * and maximised state stay as they are, for when it ends.
    */
   fullScreen?: boolean;
+  /** The id it had before the page loaded: the server knows by it which folder the desktop gave that window. */
+  before?: string;
   /** What the app keeps across a reload (`system.window.saveState`): at most {@link WINDOW_STATE_MAX} characters. */
   savedState?: string;
   /**
@@ -154,6 +157,12 @@ export function taskbarHeight(width: number = window.innerWidth): number {
   return isPhoneWidth(width) || isTouchOnly() ? PHONE_TASKBAR_HEIGHT : TASKBAR_HEIGHT;
 }
 
+/** The height of a window's title bar (`Window.tsx`): 48 on a phone or any touch-only screen, else 40 in Apricot and 30 in Classic. */
+export function titleBarHeight(): number {
+  if (isPhoneWidth(window.innerWidth) || isTouchOnly()) return 48;
+  return document.documentElement.getAttribute("data-os-theme") === "apricot" ? 40 : 30;
+}
+
 export const TITLEBAR_MIN_VISIBLE = 28;
 
 type MinSizeResolver = (appId: string) => { width: number; height: number };
@@ -164,6 +173,12 @@ export function setMinSizeResolver(resolver: MinSizeResolver): void {
 
 export function appMinSize(appId: string): { width: number; height: number } {
   return minSizeResolver(appId);
+}
+
+let readsFolder: (appId: string) => boolean = () => false;
+/** Which apps get the folder of an opened file (`readsOpenedFolder`): the kept layout names their windows' ids. */
+export function setFolderReaders(reads: (appId: string) => boolean): void {
+  readsFolder = reads;
 }
 
 const CASCADE_STEP = 32;
@@ -199,6 +214,8 @@ export function clampToDesktop(
 }
 
 export type PersistedWindow = {
+  /** Kept only for an app that {@link setFolderReaders} names; the window that comes back has another. */
+  id?: string;
   appId: string;
   title: string;
   /**
@@ -278,6 +295,7 @@ export function loadActiveWorkspace(): WorkspaceId {
 
 function persisted(w: PersistedWindow): PersistedWindow {
   return {
+    ...(w.id !== undefined && readsFolder(w.appId) ? { id: w.id } : {}),
     appId: w.appId,
     title: w.title,
     workspaceId: w.workspaceId,
@@ -348,7 +366,7 @@ function readKeptLayout(): KeptLayout {
   const windows = keptJson(LAYOUT_STORAGE_KEY);
   const snapSplits = keptJson(SNAP_SPLITS_KEY);
   return {
-    windows: Array.isArray(windows) ? (windows as PersistedWindow[]) : [],
+    windows: Array.isArray(windows) ? windows.flatMap(readWindow) : [],
     ...(snapSplits ? { snapSplits } : {}),
   };
 }
@@ -1061,9 +1079,11 @@ export const useWindowStore = create<WindowStore>((set, get) => ({
       const win = state.windows.find((w) => w.id === id);
       if (!win) return state;
 
+      const { [id]: beforeSnapped, ...preSnapStates } = state.preSnapStates;
+      const floating = win.snapState ? (beforeSnapped ?? win) : win;
       const preMaximizeStates = {
         ...state.preMaximizeStates,
-        [id]: { position: win.position, size: win.size },
+        [id]: { position: floating.position, size: floating.size },
       };
 
       const windows = state.windows.map((w) =>
@@ -1071,7 +1091,7 @@ export const useWindowStore = create<WindowStore>((set, get) => ({
           ? { ...w, isMaximized: true, snapState: undefined, position: { x: 0, y: 0 }, size: desktopSize() }
           : w,
       );
-      return { ...laidOut(windows, state.snapSplits), preMaximizeStates };
+      return { ...laidOut(windows, state.snapSplits), preMaximizeStates, preSnapStates };
     });
   },
 
@@ -1361,6 +1381,7 @@ export const useWindowStore = create<WindowStore>((set, get) => ({
       zIndex: p.zIndex,
       snapState: p.snapState,
       workspaceId: clampWorkspace(p.workspaceId),
+      ...(typeof p.id === "string" && readsFolder(p.appId) ? { before: p.id } : {}),
       ...(typeof p.savedState === "string" && p.savedState.length <= WINDOW_STATE_MAX
         ? { savedState: p.savedState }
         : {}),

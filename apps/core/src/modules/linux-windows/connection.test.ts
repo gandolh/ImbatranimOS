@@ -244,6 +244,50 @@ async function connected(): Promise<FakeSocket> {
   return socket;
 }
 
+describe("a Linux app's new window", WITH_WAITS, () => {
+  const { innerWidth, innerHeight } = window;
+  afterEach(() => {
+    window.innerWidth = innerWidth;
+    window.innerHeight = innerHeight;
+    document.documentElement.removeAttribute("data-os-theme");
+  });
+
+  it.each([
+    ["classic", 632],
+    ["apricot", 642],
+  ])("is as tall as the app's picture, our title bar and the border in the %s look", async (look, height) => {
+    window.innerWidth = 1600;
+    window.innerHeight = 1000;
+    document.documentElement.setAttribute("data-os-theme", look);
+    const socket = await connected();
+    socket.say(created(5));
+    socket.say({ ...created(6), app_id: "mousepad", decorations: "client" });
+    expect(linuxWindows().map((w) => w.size)).toEqual([
+      { width: 802, height },
+      { width: 802, height: 602 },
+    ]);
+    document.documentElement.setAttribute("data-os-theme", look === "classic" ? "apricot" : "classic");
+    socket.say({ ...created(5), type: "toplevel_updated", title: "another page" });
+    expect(linuxWindows()[0]!.size).toEqual({ width: 802, height });
+  });
+
+  it.each([
+    ["gives no name opens in the middle, not where another one was", "", { x: 399, y: 162 }],
+    ["has a name opens where its last one was closed", "mousepad", { x: 30, y: 40 }],
+  ])("of an app that %s", async (_name, app_id, position) => {
+    localStorage.clear();
+    window.innerWidth = 1600;
+    window.innerHeight = 1000;
+    const socket = await connected();
+    socket.say({ ...created(5), app_id });
+    expect(linuxWindows()[0]!.position).toEqual({ x: 399, y: 162 });
+    useWindowStore.getState().updatePosition(linuxWindows()[0]!.id, { x: 30, y: 40 });
+    socket.say({ type: "toplevel_destroyed", toplevel: 5 });
+    socket.say({ ...created(6), app_id });
+    expect(linuxWindows().map((w) => w.position)).toEqual([position]);
+  });
+});
+
 describe("a Linux app's dialog", WITH_WAITS, () => {
   const dialog = (toplevel: number, parent: number | null, more: object = {}) => ({
     ...created(toplevel),

@@ -33,6 +33,20 @@ describe("an app's remembered place", () => {
     expect(readWindowPlace("linux:foot")).toEqual({ position: { x: 7, y: 8 } });
   });
 
+  it("is never that of a Linux app without a name: none is read, and what is stored stays as it is", () => {
+    const stored = JSON.stringify([
+      ["files", FILES],
+      ["linux:app", { position: { x: 1, y: 2 } }],
+      ["linux:foot", { position: { x: 7, y: 8 } }],
+    ]);
+    localStorage.setItem(KEY, stored);
+    expect(readWindowPlace("linux:app")).toBeNull();
+    rememberWindowPlace("linux:app", { position: { x: 3, y: 4 } });
+    expect(localStorage.getItem(KEY)).toBe(stored);
+    rememberWindowPlace("notepad", NOTES);
+    expect(localStorage.getItem(KEY)).toBe(`${stored.slice(0, -1)},${JSON.stringify(["notepad", NOTES])}]`);
+  });
+
   it("is read from this version's key only", () => {
     const stored = JSON.stringify([["files", FILES]]);
     localStorage.setItem("imbatranimos:window-places", stored);

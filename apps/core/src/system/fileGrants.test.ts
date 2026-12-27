@@ -5,7 +5,7 @@ import type { SystemHttp } from "@imbatranim/ui";
 const { post } = vi.hoisted(() => ({ post: vi.fn() }));
 vi.mock("../lib/axios", () => ({ api: { post, get: vi.fn(async () => ({ data: [] })) } }));
 
-import { grantFile, grantsSettled } from "./fileGrants";
+import { grantFile, grantFolderAgain, grantsSettled } from "./fileGrants";
 import { openApp } from "../shared/intents/openApp";
 import { useWindowStore } from "../shared/store/windowStore";
 import { useIntentStore } from "../shared/store/intentStore";
@@ -67,6 +67,47 @@ describe("grantFile", () => {
     ).resolves.toBeUndefined();
     await expect(grantsSettled("w3")).resolves.toBeUndefined();
     expect(warn).toHaveBeenCalled();
+    warn.mockRestore();
+  });
+});
+
+describe("grantFolderAgain", () => {
+  it("names the window from before and no path, and the new window's calls wait for the answer", async () => {
+    const held = deferred();
+    post.mockReturnValueOnce(held.promise);
+    grantFolderAgain({ appId: "image-viewer", instanceId: "new-1" }, "old-1");
+    let settled = false;
+    void grantsSettled("new-1").then(() => {
+      settled = true;
+    });
+    await vi.waitFor(() =>
+      expect(post.mock.calls).toEqual([
+        ["/files/grants/again", { instanceId: "new-1", appId: "image-viewer", from: "old-1" }],
+      ]),
+    );
+    expect(settled).toBe(false);
+    held.resolve();
+    await grantsSettled("new-1");
+    expect(settled).toBe(true);
+  });
+
+  it("goes out after what the window from before is still being given", async () => {
+    const held = deferred();
+    post.mockReturnValueOnce(held.promise);
+    grantFolderAgain({ appId: "image-viewer", instanceId: "new-2" }, "old-2");
+    grantFolderAgain({ appId: "image-viewer", instanceId: "new-3" }, "new-2");
+    await new Promise((r) => setTimeout(r));
+    expect(post).toHaveBeenCalledTimes(1);
+    held.resolve();
+    await grantsSettled("new-3");
+    expect(post.mock.calls.map(([, body]) => (body as { from: string }).from)).toEqual(["old-2", "new-2"]);
+  });
+
+  it("settles when it is refused", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    post.mockRejectedValueOnce(new Error("Request failed with status code 500"));
+    grantFolderAgain({ appId: "image-viewer", instanceId: "new-4" }, "old-4");
+    await expect(grantsSettled("new-4")).resolves.toBeUndefined();
     warn.mockRestore();
   });
 });

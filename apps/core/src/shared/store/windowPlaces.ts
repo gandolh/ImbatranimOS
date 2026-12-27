@@ -1,3 +1,5 @@
+import { NAMELESS_LINUX_APP } from "../../modules/linux-windows/kind";
+
 /** Where an app's window was when it last closed, as a new one opens there. */
 export type WindowPlace = {
   position: { x: number; y: number };
@@ -42,13 +44,17 @@ function readAll(): Entry[] {
   }
 }
 
+/** Linux apps that give no name share one id, so a place under it may be another program's: none is read or kept. */
+const hasPlaces = (appId: string) => appId !== NAMELESS_LINUX_APP;
+
 export function readWindowPlace(appId: string): WindowPlace | null {
+  if (!hasPlaces(appId)) return null;
   return readAll().find(([id]) => id === appId)?.[1] ?? null;
 }
 
 /** Never throws: a window has to close with the storage blocked or full too. */
 export function rememberWindowPlace(appId: string, place: WindowPlace): void {
-  if (!isPlace(place)) return;
+  if (!hasPlaces(appId) || !isPlace(place)) return;
   const others = readAll().filter(([id]) => id !== appId);
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify([...others, [appId, place]].slice(-MAX_APPS)));

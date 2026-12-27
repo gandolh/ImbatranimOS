@@ -1,6 +1,6 @@
 ---
 summary: Locked calls from the 2026-11-06 imbatranim-apps grill on how apps are trusted and kept apart, shaped by Unix, Windows, Android and macOS practice (research-unix-and-windows-conventions.md). Apps run as their own identity with Unix modes on their files (rwx for owner, group, others; a private group per app plus its install group; private by default), kept and enforced by the OS since the container has one Linux user. Installable apps keep data in XDG-style folders per kind and see other files only by grant (opened through the OS or picked). URL apps run natively once trusted, which revisits 2026-10-07: verified ones come from a verified.json in imbatranim-apps pinned per OS release, the rest need the owner's trust each version. WASM threads are on (COOP/COEP).
-updated: 2026-11-09
+updated: 2026-12-27
 ---
 
 # Decisions: app identity and trust (2026-11-06)
@@ -99,7 +99,7 @@ gives it:
 - one opened with it through the OS (Files, Start's recents, Open With);
 - one picked in `system.fs.pick*`.
 
-A grant lasts for that window. Built-in apps are held to the same rule
+A grant lasts for that window, and [an opened file's folder comes back with it](decisions-sessions-and-weight.md#the-folder-comes-back-with-the-window). Built-in apps are held to the same rule
 since 2026-11-09 (the owner's stricter default above).
 
 **Why:** Android's scoped storage, Flatpak's document portal and the macOS

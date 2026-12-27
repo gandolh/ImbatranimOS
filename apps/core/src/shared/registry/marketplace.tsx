@@ -33,6 +33,7 @@ import {
 import { api } from "../../lib/axios";
 import { pruneKitStyles } from "../../modules/marketplace/kitStyles";
 import { preloadKitApp } from "../../modules/marketplace/kitPreload";
+import { isLinuxWindow } from "../../modules/linux-windows/kind";
 import { APP_REGISTRY } from "../../manifest";
 import type { AppConfig } from "../../contract";
 
@@ -259,11 +260,43 @@ const useRegistryStore = create<{
   ids: string[];
   /** Listed apps left out because a built-in app has their id. */
   clashes: string[];
+  /** A listing was read since the page loaded, so an app that isn't in the registry is not just late. */
+  read: boolean;
 }>(() => ({
   version: 0,
   ids: [],
   clashes: [],
+  read: false,
 }));
+
+let noteFirstListing: (listing: MarketplaceListing) => void;
+
+/** The first listing that was read since the page loaded. One that can't be read leaves it to the next. */
+export const firstListing = new Promise<MarketplaceListing>((resolve) => (noteFirstListing = resolve));
+
+/** False until the {@link firstListing}: an app that isn't in the registry may still come. */
+export function useAppsKnown(): boolean {
+  return useRegistryStore((s) => s.read);
+}
+
+/**
+ * Of `windows`, the ids of those whose app the listing says is gone: not installed, or not listed at all. A window
+ * stays while a problem could be about its app. That of an app from a URL names it; a catalog file that can't be read
+ * doesn't say which apps are in it, so any problem keeps the window of any other app.
+ */
+export function windowsOfGoneApps(
+  windows: readonly { id: string; appId: string }[],
+  { apps, problems }: MarketplaceListing,
+  registered: ReadonlySet<string>,
+): string[] {
+  const isGone = (appId: string) => {
+    if (registered.has(appId) || isLinuxWindow(appId)) return false;
+    const app = apps.find((a) => a.id === appId);
+    if (app && (app.installed || (app.job && app.job.state !== "failed"))) return false;
+    return !problems.some((p) => !appId.startsWith("x-") || p.appId === appId);
+  };
+  return windows.filter((w) => isGone(w.appId)).map((w) => w.id);
+}
 
 /**
  * Tell the components that render from `APP_REGISTRY` that it changed, for
@@ -439,6 +472,10 @@ export async function loadMarketplace(): Promise<MarketplaceListing> {
     if (clashes.join() !== useRegistryStore.getState().clashes.join()) {
       useRegistryStore.setState({ clashes });
     }
+  }
+  if (!useRegistryStore.getState().read) {
+    useRegistryStore.setState({ read: true });
+    noteFirstListing(data);
   }
   return data;
 }

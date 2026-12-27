@@ -13,6 +13,7 @@ import {
   setMinSizeResolver,
   TASKBAR_HEIGHT,
   taskbarHeight,
+  titleBarHeight,
   TITLEBAR_MIN_VISIBLE,
   useWindowStore,
 } from "./windowStore";
@@ -140,6 +141,88 @@ describe("a maximised window that is snapped", () => {
     expect(shown()).toEqual({
       position: { x: 200, y: 119 },
       size: { width: 1200, height: 717 },
+      isMaximized: false,
+      snapState: undefined,
+    });
+  });
+});
+
+describe("a snapped window that is maximised", () => {
+  const { innerWidth, innerHeight } = window;
+  const store = () => useWindowStore.getState();
+  const shown = (id: string) => {
+    const { position, size, isMaximized, snapState } = store().windows.find((w) => w.id === id)!;
+    return { position, size, isMaximized, snapState };
+  };
+  const OWN = {
+    position: { x: 620, y: 30 },
+    size: { width: 960, height: 700 },
+    isMaximized: false,
+    snapState: undefined,
+  };
+  /** A window at its own place and size, snapped to the left half (800 by 956). */
+  const snapped = () => {
+    const id = store().openWindow("files", "A", DEFAULT, MIN);
+    store().updatePosition(id, OWN.position);
+    store().updateSize(id, OWN.size);
+    store().snapWindow(id, "left");
+    return id;
+  };
+
+  beforeEach(() => {
+    window.sessionStorage.clear();
+    window.innerWidth = 1600;
+    window.innerHeight = 1000;
+  });
+  afterEach(() => {
+    window.sessionStorage.clear();
+    window.innerWidth = innerWidth;
+    window.innerHeight = innerHeight;
+  });
+
+  it("goes back to the place and size from before it was snapped, not to its half", () => {
+    const id = snapped();
+    store().maximizeWindow(id);
+    expect(shown(id)).toEqual({
+      position: { x: 0, y: 0 },
+      size: { width: 1600, height: 956 },
+      isMaximized: true,
+      snapState: undefined,
+    });
+    expect(store().preSnapStates).toEqual({});
+    store().restoreWindow(id);
+    expect(shown(id)).toEqual(OWN);
+  });
+
+  it("has them too when it is snapped again and let go", () => {
+    const id = snapped();
+    store().maximizeWindow(id);
+    store().snapWindow(id, "right");
+    store().unsnap(id);
+    expect(shown(id)).toEqual(OWN);
+  });
+
+  it("closed then: the app's next window goes back to them", () => {
+    const id = snapped();
+    store().maximizeWindow(id);
+    store().closeWindow(id);
+    const next = store().openWindow("files", "A", DEFAULT, MIN);
+    expect(shown(next).isMaximized).toBe(true);
+    store().restoreWindow(next);
+    expect(shown(next)).toEqual(OWN);
+  });
+
+  it("keeps its half when a reload lost the place from before it was snapped", () => {
+    snapped();
+    store().persistLayout();
+    useWindowStore.setState({ windows: [], preMaximizeStates: {}, preSnapStates: {}, nextZIndex: 1 });
+    store().restoreLayout();
+    const { id } = store().windows[0];
+    store().maximizeWindow(id);
+    store().restoreWindow(id);
+    expect(shown(id)).toEqual({
+      position: { x: 0, y: 0 },
+      size: { width: 800, height: 956 },
       isMaximized: false,
       snapState: undefined,
     });
@@ -945,6 +1028,25 @@ describe("a touch-only screen", () => {
     touchOnly(false);
     expect(taskbarHeight(1280)).toBe(44);
     expect(taskbarHeight(390)).toBe(56);
+  });
+
+  it("has a 48 px title bar in both looks, as a phone does, and a mouse screen 40 in Apricot and 30 in Classic", () => {
+    const { innerWidth } = window;
+    const looks = () =>
+      ["apricot", "classic"].map((look) => {
+        document.documentElement.setAttribute("data-os-theme", look);
+        return titleBarHeight();
+      });
+    window.innerWidth = 1280;
+    touchOnly(false);
+    expect(looks()).toEqual([40, 30]);
+    touchOnly(true);
+    expect(looks()).toEqual([48, 48]);
+    touchOnly(false);
+    window.innerWidth = 390;
+    expect(looks()).toEqual([48, 48]);
+    window.innerWidth = innerWidth;
+    document.documentElement.removeAttribute("data-os-theme");
   });
 
   it("opens every window maximized above the taskbar at any width (2026-12-11)", () => {

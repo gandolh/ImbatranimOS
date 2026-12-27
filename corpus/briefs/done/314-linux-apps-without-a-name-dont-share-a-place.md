@@ -54,3 +54,19 @@ All settled. None is open.
 - In a browser: Mousepad, moved and closed, opens where it was. The stored places of three made-up apps, and one under
   `linux:app`, are the same text before and after.
 - `npm run check` exits 0. Deploy step: `server`, the owner's.
+
+## Outcome (2026-12-27)
+
+Built as written. A Linux app that gives no name of its own opens in the middle of the desktop, as an app does the first
+time, and its last place isn't written down. Ready for deploy (`server`).
+
+- **Where it is.** The rule is in `apps/core/src/shared/store/windowPlaces.ts`, for the read and for the write. The id
+  `linux:app` is the constant `NAMELESS_LINUX_APP` in `kind.ts`, which `connection.ts` gives such a window too.
+- **What is stored stays:** a place that was kept under `linux:app` before is still in the browser's storage, as the same
+  text, and nothing reads it. It goes when 200 newer apps have a place, as any other does.
+- **Tests first:** two failed on the old code. The second window of an app with an empty `app_id` opened at 30, 40, where
+  the first one was closed, and not at 399, 162; and `readWindowPlace` answered the place kept under `linux:app`. The same
+  test with the name `mousepad` passed before and after. `placesAfterReload.test.ts` passes unchanged.
+- **An app whose own name is "app"** has the same id and counts as nameless too.
+- **Not run by this build:** Mousepad moved, closed and opened in a browser, and the full `npm run check`. Both run once
+  for the six briefs of this batch (315, 316, 318, 322, 314 and 323), after their merge.

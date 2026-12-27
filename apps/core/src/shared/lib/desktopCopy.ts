@@ -14,6 +14,7 @@ import {
   type ScreenPlace,
   type SnapSplits,
 } from "../store/windowStore";
+import { readWindow } from "../store/keptWindows";
 import { layoutText, PAGE_ID, placesScreen } from "./desktopLayout";
 import { markStartupRan } from "./startup";
 
@@ -33,30 +34,6 @@ const WRITE_TIMEOUT_MS = 10_000;
 const KEEPALIVE_MAX_BYTES = 60 * 1024;
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null;
-const isPair = (v: unknown, a: string, b: string) => isRecord(v) && Number.isFinite(v[a]) && Number.isFinite(v[b]);
-
-function isPlace(v: unknown): v is ScreenPlace {
-  return isRecord(v) && isPair(v.position, "x", "y") && isPair(v.size, "width", "height");
-}
-
-/** A window of the server's copy, with what an older version didn't write filled in; none when it names no app. */
-function readWindow(v: unknown, index: number): PersistedWindow[] {
-  if (!isRecord(v) || typeof v.appId !== "string") return [];
-  const place = isPlace(v) ? v : { position: { x: 0, y: 0 }, size: { width: 800, height: 600 } };
-  const elsewhere = isRecord(v.elsewhere) ? Object.entries(v.elsewhere).filter(([, p]) => isPlace(p)) : [];
-  return [
-    {
-      ...(v as PersistedWindow),
-      title: typeof v.title === "string" ? v.title : v.appId,
-      position: place.position,
-      size: place.size,
-      isMaximized: v.isMaximized === true,
-      isVisible: v.isVisible !== false,
-      zIndex: Number.isFinite(v.zIndex) ? Number(v.zIndex) : index + 1,
-      elsewhere: Object.fromEntries(elsewhere) as Record<string, ScreenPlace>,
-    },
-  ];
-}
 
 function read(text: string): Kept {
   let raw: unknown;

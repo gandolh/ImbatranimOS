@@ -56,3 +56,23 @@ All settled. None is open.
 - The tests in `apps/core/src/shared/store/workspaces.test.ts` that restore an older and a corrupt layout pass
   unchanged, and so does `apps/core/src/shared/lib/leftDesktop.test.ts`.
 - `npm run check` exits 0. Deploy step: `server`, the owner's.
+
+## Outcome (2026-12-27)
+
+Built as written. A record in the tab's layout that can't be read costs its own window, and the others come back at their
+places. Ready for deploy (`server`).
+
+- **One check for both lists.** `readWindow` is in `apps/core/src/shared/store/keptWindows.ts`; the tab's layout
+  (`readKeptLayout`) and the server's copy (`desktopCopy.ts`) both read through it.
+- **What it does with a damaged record:** one that names no app is skipped. A place or a size that is no number gives the
+  default place, 800 by 600 at the top left, as the server's copy had it already. A `snapState` that names no half or
+  quarter is left out, also in the places a window keeps for other screens.
+- **One change to what was there:** a window without places for other screens no longer gets an empty list of them, so a
+  good layout is read as the same text that was written. A test holds that, with a field this version doesn't know.
+- **Tests first:** seven of the eight in `keptWindows.test.ts` failed on the old code. `null` threw "Cannot read
+  properties of null (reading 'appId')", and a record without an app threw at `startsWith`. The restore tests of
+  `workspaces.test.ts` and `leftDesktop.test.ts` pass unchanged.
+- **Not run by this build:** the reload in a browser with `null` in the storage, and the full `npm run check`. Both run
+  once for the six briefs of this batch (315, 316, 318, 322, 314 and 323), after their merge.
+- **One import warning more:** the module takes two types from the window store, which reads it, so `depcruise` counts 53
+  circular imports in the core, all warnings, instead of 52.

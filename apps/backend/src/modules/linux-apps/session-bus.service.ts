@@ -42,11 +42,11 @@ const isU32 = (v: unknown): v is number => typeof v === "number" && Number.isInt
  *
  * The bus starts with the session, from the image's `dbus-daemon` (Alpine's,
  * about 0.7 MB). It runs in its own process group, recorded with the
- * session's apps, so it sleeps with them under the cover screen and stops
- * when the session ends. Every app the session starts, from Start or a
- * Terminal, gets its address (`terminalEnv`): Firefox keeps one instance and
- * opens New Window in it, and apps can notify. Nothing is shared between
- * sessions, and there is no system bus.
+ * session's apps, so it stops when the session ends. It stays awake while the
+ * apps are frozen, since a Terminal's jobs aren't. Every app the session
+ * starts, from Start or a Terminal, gets its address (`terminalEnv`): Firefox
+ * keeps one instance and opens New Window in it, and apps can notify. Nothing
+ * is shared between sessions, and there is no system bus.
  *
  * The desktop's look reaches Linux apps from here: the mode and the accent
  * through each session's Settings portal, and the icon theme's name through
@@ -179,7 +179,7 @@ export class SessionBusService implements OnModuleInit {
       });
       child.once("spawn", () => {
         const pid = required(child.pid, "the session bus's pid");
-        this.apps.record(session, pid);
+        this.apps.record(session, pid, "bus");
         child.once("exit", () => {
           this.apps.exited(session, pid);
           done(false);

@@ -34,8 +34,9 @@ _2026-12-27_, the processes; the windows are [below](#how-the-next-tab-finds-it)
 holds each desktop's parts, which are its Linux windows and one shell for each Terminal, and it alone says how long a part
 without a socket waits (`DESKTOP_KEEP_HOURS`, 24). The two gateways own the processes and tell it when a socket comes and
 goes.
-- **What has a window freezes after 30 seconds**, with the cover screen's SIGSTOP. Everything else runs on. The apps are
-  awake again before the Wayland host hears of it, so it never takes a frozen app for one that hangs.
+- **What has a window freezes after 30 seconds**, with the cover screen's SIGSTOP. Everything else runs on, the desktop's
+  D-Bus session bus too, since a Terminal's job may need it. The apps are awake again before the Wayland host hears of
+  it, so it never takes a frozen app for one that hangs.
 - **A desktop is found by its id, and a shell by its token too, never by the sign-in**: there is one owner. The end of a
   sign-in closes its sockets and ends nothing. A log off ends its own desktop, and a restore ends all of them.
 - **A password change ends every desktop but the ones open on the sign-in that made it.** That sign-in goes on too, and

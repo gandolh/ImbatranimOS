@@ -10,7 +10,7 @@ import { UpgradeRoutes } from "../../upgrade-routes";
 import { DesktopSessions, type DesktopPart } from "../desktop-sessions/desktop-sessions.service";
 import { WaylandHostService } from "./wayland-host.service";
 import { clampRatio, clampSize, parseCodecs, toHostMessage } from "./wayland-input";
-import { clientGroups, liveGroups, SessionApps, signalGroups } from "./session-apps";
+import { clientGroups, liveGroups, procGroups, SessionApps, signalGroups, stopProcess } from "./session-apps";
 import {
   AUDIO_DROP_ABOVE,
   CLOSE_REVOKED,
@@ -394,7 +394,7 @@ export class WaylandGateway implements OnApplicationBootstrap, OnModuleDestroy {
     if (s.ws?.readyState === s.ws?.OPEN) s.ws?.send(text);
   }
 
-  /** The session's apps: started from Start, and connected from a Terminal. */
+  /** The session's apps, started from Start and connected from a Terminal, and its bus. */
   private groupsOf(s: LiveSession): number[] {
     return [...new Set([...this.apps.groups(s.id), ...clientGroups(s.clientPids)])];
   }
@@ -416,10 +416,17 @@ export class WaylandGateway implements OnApplicationBootstrap, OnModuleDestroy {
     this.host.send({ type: "freeze", session: s.id, frozen });
   }
 
-  /** Stop the session's apps that run; one that connects while the others are frozen joins them. */
+  /**
+   * Stop the session's apps that run; one that connects while the others are frozen joins them. The session's bus
+   * stays awake, so a Terminal's job that needs it goes on. An app with windows that the bus started shares its
+   * group, and stops by itself.
+   */
   private stopApps(s: LiveSession): void {
-    const running = this.groupsOf(s).filter((group) => !s.stopped.has(group));
+    const bus = this.apps.bus(s.id);
+    const running = this.groupsOf(s).filter((group) => group !== bus && !s.stopped.has(group));
     for (const group of signalGroups(running, "SIGSTOP")) s.stopped.add(group);
+    if (bus === null) return;
+    for (const pid of s.clientPids) if (procGroups(pid)?.pgrp === bus) stopProcess(pid);
   }
 
   private wakeApps(s: LiveSession): void {

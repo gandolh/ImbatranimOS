@@ -3,6 +3,7 @@ import type { INestApplication } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import type { AddressInfo, Server } from "net";
 import { spawn, type ChildProcess } from "child_process";
+import { once } from "events";
 import { readFileSync } from "fs";
 import { WebSocket, type RawData } from "ws";
 import { PtyGateway } from "../pty/pty.gateway";
@@ -471,6 +472,30 @@ describe("WaylandGateway", () => {
     expect(host.sent.map((m) => m.type)).toEqual(["freeze", "output", "resync"]);
     await until(() => stateOf(fromStart) === "S" && stateOf(fromTerminal) === "S");
     again.ws.close();
+  }, 20_000);
+
+  it("leaves the session's bus awake while the apps are frozen, and ends it with the desktop", async () => {
+    const pid = startApp();
+    const bus = spawn("sh", ["-c", "sleep 1000 & echo $!; exec sleep 1000"], { detached: true });
+    started.push(bus);
+    const [line] = (await once(bus.stdout, "data")) as [Buffer];
+    const startedByBus = Number(line.toString());
+    const first = open(`session=${SESSION}`);
+    await first.opened;
+    apps.record(SESSION, pid);
+    apps.record(SESSION, bus.pid!, "bus");
+    holdClocks();
+    await leave(first);
+    jest.advanceTimersByTime(30_000);
+    await until(() => stateOf(pid) === "T");
+    host.listeners.get(SESSION)!.message({ type: "clients", session: SESSION, pids: [startedByBus] });
+    await until(() => stateOf(startedByBus) === "T");
+    expect(stateOf(bus.pid!)).toBe("S");
+
+    await leave(open(`session=${SESSION}`));
+    await until(() => stateOf(pid) === "S" && stateOf(startedByBus) === "S");
+    desktops.end(SESSION);
+    await until(() => bus.signalCode === "SIGTERM");
   }, 20_000);
 
   it("tells a frozen app from a hung one: the host hears that the apps are awake only once they are", async () => {

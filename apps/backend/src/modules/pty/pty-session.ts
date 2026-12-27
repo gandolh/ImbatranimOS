@@ -115,6 +115,8 @@ export class PtySession {
   private ringSize = 0;
   /** Settles the pending {@link probe}: true on the socket's pong, false once the socket is gone. */
   private settleProbe: ((held: boolean) => void) | null = null;
+  /** The answer of the pending {@link probe}, for everyone who asks before it is there. */
+  private probing: Promise<boolean> | null = null;
 
   constructor(
     private readonly pty: PtyLike,
@@ -179,13 +181,15 @@ export class PtySession {
    * Asks the attached socket whether its peer is still there: a ping, and `ms` for the pong. A peer that doesn't
    * answer is a half-open connection (a phone that changed networks leaves one behind, its tab already
    * reconnecting): its socket is dropped and the pty detached, so the tab coming back can {@link attach}.
-   * Resolves true while a live tab holds the pty, false once it is free.
+   * Resolves true while a live tab holds the pty, false once it is free. Whoever asks while a ping is on its way gets
+   * that ping's answer, in the order they asked, so the first one attaches.
    */
   probe(ms: number): Promise<boolean> {
     const socket = this.socket;
     if (this.disposed || socket === null) return Promise.resolve(false);
     if (!socket.ping) return Promise.resolve(true);
-    return new Promise((resolve) => {
+    if (this.probing) return this.probing;
+    const answer = new Promise<boolean>((resolve) => {
       const timer = this.setTimeoutFn(() => {
         try {
           socket.terminate?.();
@@ -198,16 +202,19 @@ export class PtySession {
       const settle = (held: boolean): void => {
         if (this.settleProbe !== settle) return;
         this.settleProbe = null;
+        this.probing = null;
         this.clearTimeoutFn(timer);
         resolve(held && this.attached);
       };
       this.settleProbe = settle;
-      try {
-        socket.ping?.();
-      } catch {
-        /* the timer answers */
-      }
     });
+    this.probing = answer;
+    try {
+      socket.ping();
+    } catch {
+      /* the timer answers */
+    }
+    return answer;
   }
 
   /** Resizes the pty (SIGWINCH), clamped to the gateway's bounds. */

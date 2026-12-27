@@ -1,6 +1,6 @@
 ---
-summary: How the OS measures before it builds (2026-11-22): the bar is written first, inputs are generated from fixed seeds into ~/.cache/imbatranim-bench (never the repo), five asciicast recordings, one runner (two warmups, ten runs, median and p95, a lock), production's one-CPU and 1 GiB cap, "measured, not built" as a valid end, and the first baseline: a 50 MB cat through the Terminal.
-updated: 2026-11-22
+summary: How the OS measures before it builds (2026-11-22): the bar is written first, inputs are generated from fixed seeds into ~/.cache/imbatranim-bench (never the repo), five asciicast recordings, one runner (two warmups, ten runs, median and p95, a lock), production's one-CPU and 1 GiB cap, "measured, not built" as a valid end, the first baseline: a 50 MB cat through the Terminal, and the check of the OS's own memory (2026-12-27).
+updated: 2026-12-27
 ---
 
 # How we measure
@@ -29,6 +29,14 @@ the same inputs, the same method and the same cap, so every such brief uses what
    v2, as brief 89 did: `echo "100000 100000" > /sys/fs/cgroup/cpu.max` and
    `echo 1073741824 > /sys/fs/cgroup/memory.max` (from a root shell in the container); the runner reads both
    files and records them.
+
+## Checks with a limit
+
+A benchmark compares two builds. A check has a limit, and fails when a build passes it.
+
+| Check | What it reads | When to run it |
+|---|---|---|
+| `node scripts/bench/memory.mjs <image>`, 21 minutes | The OS's own memory: `Pss_Anon` plus `SwapPss` over the backend, the Wayland host and the session buses, in three states of the production image. Readings and limits: [research-memory-measured.md](research-memory-measured.md) | Before a deploy that changes the backend's dependencies, the Node version or the Wayland host |
 
 ## The inputs
 

@@ -215,6 +215,8 @@ export class BrowserProxyServer implements OnApplicationBootstrap, OnModuleDestr
         const entry: LiveRelay = { ws, cookie: req.headers.cookie };
         this.live.add(entry);
         ws.on("close", () => this.live.delete(entry));
+        // ws closes a socket that errors, and the Wisp server listens only for that close.
+        ws.on("error", () => undefined);
         void this.runRelay(ws, req);
       });
     })();

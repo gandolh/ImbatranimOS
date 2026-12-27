@@ -20,7 +20,7 @@
   "confirmed": {
     "code": {
       "apps/backend/src/modules/pty/pty-session.ts": "1d3d01006fd16bbe2263dc5b6905307ddbec9c0d",
-      "apps/backend/src/modules/pty/pty.gateway.ts": "f10939935eb38ebff43f0218469481de382d4642",
+      "apps/backend/src/modules/pty/pty.gateway.ts": "d01f064e638914b277edf1f2db307c57ad087a91",
       "apps/backend/src/modules/desktop-sessions/desktop-sessions.service.ts": "9e331657abc72841d9372db7f18208f129e98920"
     },
     "model": "2d12da504c0bfbbf4ba644a49692bd88c91277972205b0a43568457389089ca5"

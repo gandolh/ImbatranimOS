@@ -146,6 +146,88 @@ describe("a maximised window that is snapped", () => {
   });
 });
 
+describe("a snapped window that is maximised", () => {
+  const { innerWidth, innerHeight } = window;
+  const store = () => useWindowStore.getState();
+  const shown = (id: string) => {
+    const { position, size, isMaximized, snapState } = store().windows.find((w) => w.id === id)!;
+    return { position, size, isMaximized, snapState };
+  };
+  const OWN = {
+    position: { x: 620, y: 30 },
+    size: { width: 960, height: 700 },
+    isMaximized: false,
+    snapState: undefined,
+  };
+  /** A window at its own place and size, snapped to the left half (800 by 956). */
+  const snapped = () => {
+    const id = store().openWindow("files", "A", DEFAULT, MIN);
+    store().updatePosition(id, OWN.position);
+    store().updateSize(id, OWN.size);
+    store().snapWindow(id, "left");
+    return id;
+  };
+
+  beforeEach(() => {
+    window.sessionStorage.clear();
+    window.innerWidth = 1600;
+    window.innerHeight = 1000;
+  });
+  afterEach(() => {
+    window.sessionStorage.clear();
+    window.innerWidth = innerWidth;
+    window.innerHeight = innerHeight;
+  });
+
+  it("goes back to the place and size from before it was snapped, not to its half", () => {
+    const id = snapped();
+    store().maximizeWindow(id);
+    expect(shown(id)).toEqual({
+      position: { x: 0, y: 0 },
+      size: { width: 1600, height: 956 },
+      isMaximized: true,
+      snapState: undefined,
+    });
+    expect(store().preSnapStates).toEqual({});
+    store().restoreWindow(id);
+    expect(shown(id)).toEqual(OWN);
+  });
+
+  it("has them too when it is snapped again and let go", () => {
+    const id = snapped();
+    store().maximizeWindow(id);
+    store().snapWindow(id, "right");
+    store().unsnap(id);
+    expect(shown(id)).toEqual(OWN);
+  });
+
+  it("closed then: the app's next window goes back to them", () => {
+    const id = snapped();
+    store().maximizeWindow(id);
+    store().closeWindow(id);
+    const next = store().openWindow("files", "A", DEFAULT, MIN);
+    expect(shown(next).isMaximized).toBe(true);
+    store().restoreWindow(next);
+    expect(shown(next)).toEqual(OWN);
+  });
+
+  it("keeps its half when a reload lost the place from before it was snapped", () => {
+    snapped();
+    store().persistLayout();
+    useWindowStore.setState({ windows: [], preMaximizeStates: {}, preSnapStates: {}, nextZIndex: 1 });
+    store().restoreLayout();
+    const { id } = store().windows[0];
+    store().maximizeWindow(id);
+    store().restoreWindow(id);
+    expect(shown(id)).toEqual({
+      position: { x: 0, y: 0 },
+      size: { width: 800, height: 956 },
+      isMaximized: false,
+      snapState: undefined,
+    });
+  });
+});
+
 describe("a full-screen window", () => {
   const { innerWidth, innerHeight, matchMedia } = window;
   const store = () => useWindowStore.getState();

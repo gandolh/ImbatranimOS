@@ -8575,7 +8575,7 @@ code before it became a brief. Nothing was built.
   screen is full screen: the host reads an X11 app's wish for full screen from before its window shows.
 - [Brief 314](briefs/todo/314-linux-apps-without-a-name-dont-share-a-place.md), A Linux app that gives no name doesn't
   open where another one was: a Linux app without an id no longer opens where another nameless app was closed.
-- [Brief 315](briefs/todo/315-a-snapped-window-that-is-maximised-keeps-its-own-size.md), A snapped window that is
+- [Brief 315](briefs/done/315-a-snapped-window-that-is-maximised-keeps-its-own-size.md), A snapped window that is
   maximised keeps its own size: maximising a snapped window no longer makes its half the size it floats at.
 - [Brief 316](briefs/todo/316-a-damaged-window-record-costs-one-window.md), A damaged record in the saved layout costs
   one window, not all: a window's record that can't be read is skipped at a reload, and the others open.
@@ -8636,3 +8636,8 @@ apps, so it is closed without a build, and the points of [the Wayland walk](todo
 about them need nothing more. Firefox stays the browser and Code Editor the editor. Two todos have no open point left and
 are closed: [the icons of Linux apps](todos/what-linux-apps-icons-left-open.md) and
 [the unused exports and git briefs](todos/what-the-unused-exports-and-git-briefs-left.md).
+
+## [2026-12-27] done | A snapped window that is maximised keeps its own size
+
+Maximising a snapped window kept its half as the place to go back to, so restoring it, and the app's next window, came out as large as that half.
+It keeps the place from before the snap now. [Brief 315](briefs/done/315-a-snapped-window-that-is-maximised-keeps-its-own-size.md). Ready for deploy.

@@ -1061,9 +1061,11 @@ export const useWindowStore = create<WindowStore>((set, get) => ({
       const win = state.windows.find((w) => w.id === id);
       if (!win) return state;
 
+      const { [id]: beforeSnapped, ...preSnapStates } = state.preSnapStates;
+      const floating = win.snapState ? (beforeSnapped ?? win) : win;
       const preMaximizeStates = {
         ...state.preMaximizeStates,
-        [id]: { position: win.position, size: win.size },
+        [id]: { position: floating.position, size: floating.size },
       };
 
       const windows = state.windows.map((w) =>
@@ -1071,7 +1073,7 @@ export const useWindowStore = create<WindowStore>((set, get) => ({
           ? { ...w, isMaximized: true, snapState: undefined, position: { x: 0, y: 0 }, size: desktopSize() }
           : w,
       );
-      return { ...laidOut(windows, state.snapSplits), preMaximizeStates };
+      return { ...laidOut(windows, state.snapSplits), preMaximizeStates, preSnapStates };
     });
   },
 

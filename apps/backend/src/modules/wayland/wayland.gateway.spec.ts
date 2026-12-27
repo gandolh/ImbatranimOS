@@ -468,8 +468,9 @@ describe("WaylandGateway", () => {
     host.sent = [];
     const again = open(`session=${SESSION}`);
     await again.opened;
-    await until(() => host.sent.some((m) => m.type === "resync"));
-    expect(host.sent.map((m) => m.type)).toEqual(["freeze", "output", "resync"]);
+    await until(() => host.sent.length >= 3);
+    // The windows are announced first: a frame the thaw brings before its window is one the tab drops.
+    expect(host.sent.map((m) => m.type)).toEqual(["output", "resync", "freeze"]);
     await until(() => stateOf(fromStart) === "S" && stateOf(fromTerminal) === "S");
     again.ws.close();
   }, 20_000);

@@ -235,11 +235,12 @@ export class WaylandGateway implements OnApplicationBootstrap, OnModuleDestroy {
       existing.cookie = opener.cookie;
       this.attach(existing, ws);
       this.desktops.holdsWindows(id, existing.part, opener.tab);
-      this.freeze(existing, { away: false });
       this.safeSend(existing, JSON.stringify({ type: "session", resumed: true }));
       const { width, height, ratio, codecs } = output;
       this.host.send({ type: "output", session: id, width, height, ratio });
       this.host.send({ type: "resync", session: id, codecs });
+      // Only then the thaw: it starts the host's frames, and one that comes before its window is lost.
+      this.freeze(existing, { away: false });
       return;
     }
     if (this.ending.has(id)) {

@@ -281,4 +281,17 @@ describe("a film in the Media Player", () => {
     expect(media().hasAttribute("src")).toBe(false);
     expect(JSON.parse(state ?? "")).toEqual({ root: "home", path: "Films/a.mkv", second: 2502 });
   });
+
+  it("keeps its play button at Play once it has failed, whatever is pressed", async () => {
+    const server = serve(await makeFilm({ seconds: 20, keyEvery: 5 }));
+    server.down = true;
+    await openAt("Films/a.mkv", 0);
+    await refuse(4);
+    expect(container.textContent).toContain("a.mkv. This browser can’t play this file format.");
+    // An element with nothing to play still says that it plays when it is asked to.
+    play.mockImplementationOnce(async () => void media().dispatchEvent(new Event("play")));
+    await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="Play"]')?.click());
+    expect(play).toHaveBeenCalledTimes(1);
+    expect(container.querySelector('[aria-label="Play"]')).not.toBeNull();
+  });
 });

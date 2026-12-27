@@ -133,7 +133,8 @@ export function TrackStage({
       liveRef.current.onProgress(el.currentTime, el.duration);
     }
     function handlePlay() {
-      setIsPlaying(true);
+      // An element that a failure left empty says it plays too, and then waits for ever.
+      if (!closing.signal.aborted) setIsPlaying(true);
     }
     function handlePause() {
       setIsPlaying(false);

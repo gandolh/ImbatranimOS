@@ -8538,7 +8538,7 @@ code before it became a brief. Nothing was built.
 - [Brief 298](briefs/blocked/298-extract-says-that-a-folder-is-read-only.md), waits for its drawing, Extract says in
   plain words that a folder is read-only: an unpacking into a folder that can't be written says so and names the
   folder.
-- [Brief 299](briefs/todo/299-the-backend-tests-take-their-temp-folders-away.md), The backend's tests take their
+- [Brief 299](briefs/done/299-the-backend-tests-take-their-temp-folders-away.md), The backend's tests take their
   temporary folders away: no backend spec leaves a folder in the temp folder.
 - [Brief 300](briefs/todo/300-the-backend-tests-have-a-home-of-their-own.md), The backend's tests have a home folder
   of their own from the start: Jest points FILES_ROOT at a temporary folder for every backend test, so none can write
@@ -8636,3 +8636,9 @@ apps, so it is closed without a build, and the points of [the Wayland walk](todo
 about them need nothing more. Firefox stays the browser and Code Editor the editor. Two todos have no open point left and
 are closed: [the icons of Linux apps](todos/what-linux-apps-icons-left-open.md) and
 [the unused exports and git briefs](todos/what-the-unused-exports-and-git-briefs-left.md).
+
+## [2026-12-27] done | The backend's tests take their temporary folders away
+
+Both backend suites leave nothing in the temp folder but the caches of Jest and Node. Besides the four places of
+[brief 299](briefs/done/299-the-backend-tests-take-their-temp-folders-away.md), the spec with the real session bus left a folder now and then:
+`rmSync` stops without a word when another process takes a file away under it, and `rm` of `fs/promises` goes on. Nothing to deploy.

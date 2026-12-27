@@ -279,7 +279,7 @@ describe("LogService", () => {
 
     it("returns nothing, rather than failing, when there is no log yet", async () => {
       const fresh = new LogService();
-      process.env.FILES_ROOT = await fs.mkdtemp(join(os.tmpdir(), "imb-b84-empty-"));
+      process.env.FILES_ROOT = await fs.mkdtemp(join(home, "imb-b84-empty-"));
       await fresh.onModuleInit();
       await expect(fresh.tail()).resolves.toEqual({
         entries: [],

@@ -15,6 +15,9 @@ let writeStatus: number;
 /** The folders that windows asked to have again, and what the server's answer waits for. */
 let again: { instanceId: string; appId: string; from: string }[];
 let againAnswer: Promise<void>;
+/** What the server answers when it is asked for the apps, one after the other, and what the left desktop waits for. */
+let listings: ({ apps: unknown[]; problems: unknown[] } | "unreadable")[];
+let leftAnswer: Promise<void>;
 /** The apps the owner's list opens in a new tab. */
 let startupApps: string[];
 
@@ -40,6 +43,7 @@ async function load() {
     list,
     copy,
     { createAppInstance },
+    { loadMarketplace },
   ] = await Promise.all([
     import("../../lib/axios"),
     import("../../modules/auth/store/authStore"),
@@ -51,6 +55,7 @@ async function load() {
     import("../store/startupStore"),
     import("./desktopLayout"),
     import("../../system/appInstance"),
+    import("../registry/marketplace"),
   ]);
   useAuthStore.setState({ authenticated: true });
   if (startupApps?.length) list.useStartupStore.setState({ apps: startupApps });
@@ -60,10 +65,15 @@ async function load() {
       again.push(JSON.parse(config.data as string) as (typeof again)[number]);
       return againAnswer.then(() => ({ data: "", status: 204, statusText: "No Content", headers: {}, config }));
     }
+    const answer = (data: unknown) => ({ data, status: 200, statusText: "OK", headers: {}, config });
+    if (config.url === "/marketplace") {
+      const listing = listings.shift();
+      return listing === "unreadable" ? Promise.reject(new Error("502")) : Promise.resolve(answer(listing));
+    }
     if (left === "never") {
       return new Promise((_, reject) => setTimeout(() => reject(new Error("timeout")), config.timeout));
     }
-    return Promise.resolve({ data: { desktop: left }, status: 200, statusText: "OK", headers: {}, config });
+    return leftAnswer.then(() => answer({ desktop: left }));
   };
   const windows = () => store.useWindowStore.getState().windows;
   /** What App does 500 ms after a change. */
@@ -82,7 +92,8 @@ async function load() {
   };
   const state = () => store.useWindowStore.getState();
   const { PAGE_ID } = copy;
-  return { ...store, ...lib, state, windows, changed, open, socket, ui, start, PAGE_ID, createAppInstance };
+  const mods = { ...store, ...lib, ui, PAGE_ID, createAppInstance, loadMarketplace };
+  return { ...mods, state, windows, changed, open, socket, start };
 }
 
 /** A new tab: nothing in its storage. */
@@ -129,6 +140,8 @@ beforeEach(() => {
   startupApps = [];
   again = [];
   againAnswer = Promise.resolve();
+  listings = [];
+  leftAnswer = Promise.resolve();
   screenOf(1280, 800);
   sessionStorage.clear();
   localStorage.clear();
@@ -273,6 +286,100 @@ describe("a page that loads", () => {
       expect(empty.windows()).toEqual([]);
       expect(empty.ui.desktopSessionId()).toBe(DESKTOP);
     }
+  });
+});
+
+describe("a window whose app was uninstalled meanwhile", () => {
+  const listed = (id: string, installed: object | null) => ({
+    ...{
+      id,
+      descriptorId: id,
+      descriptorName: id,
+      name: id,
+      description: "",
+      meta: [],
+      type: "static",
+      icon: "package",
+    },
+    window: { defaultSize: { w: 800, h: 600 }, minSize: { w: 240, h: 180 } },
+    ...{ capabilities: [], multiInstance: false, opens: [], minSystemVersion: 1, ref: "a", runtime: "native" },
+    ...{ installed, job: null, server: { state: "stopped" } },
+  });
+  const build = { ref: "a", buildId: "b1", installedAt: 0, entryPath: "marketplace/apps/x/app.mjs", missing: false };
+  /** The desktop from before: a gone app's window, a kept one's and one of the desktop's own. */
+  const KEPT = [
+    win("slow-clock", { zIndex: 3 }),
+    win("orbits", { zIndex: 2, position: { x: 300, y: 90 } }),
+    win("notepad", { position: { x: 10, y: 20 } }),
+  ];
+  const listing = () => ({ apps: [listed("slow-clock", null), listed("orbits", build)], problems: [] });
+  const shown = (page: Page) => page.windows().map((w) => [w.appId, w.position.x, w.position.y]);
+  const ALL = [
+    ["slow-clock", 40, 50],
+    ["orbits", 300, 90],
+    ["notepad", 10, 20],
+  ];
+  const reloaded = async () => {
+    await newTab();
+    sessionStorage.setItem("imbatranimos:window-layout", JSON.stringify(KEPT));
+    const page = await load();
+    await page.start();
+    return page;
+  };
+
+  it("closes once the list of apps is read, and leaves the others and the app's remembered place", async () => {
+    const places = JSON.stringify([["slow-clock", { position: { x: 1, y: 2 } }]]);
+    localStorage.setItem("imbatranimos:window-places:v1", places);
+    listings = [listing()];
+    const page = await reloaded();
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(shown(page)).toEqual(ALL);
+
+    await page.loadMarketplace();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(shown(page)).toEqual(ALL.slice(1));
+    expect(localStorage.getItem("imbatranimos:window-places:v1")).toBe(places);
+    await page.changed();
+    expect(page.loadLayout().map((w) => w.appId)).toEqual(["orbits", "notepad"]);
+  });
+
+  it("closes in a new tab too, whose desktop comes after the list", async () => {
+    left = { id: DESKTOP, layout: JSON.stringify({ windows: KEPT, workspace: 1, screen: "1280x800" }) };
+    let arrive!: () => void;
+    leftAnswer = new Promise((resolve) => (arrive = resolve));
+    listings = [listing()];
+    sessionStorage.clear();
+    const page = await load();
+    const started = page.start();
+    await page.loadMarketplace();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(page.windows()).toEqual([]);
+
+    arrive();
+    await started;
+    await vi.advanceTimersByTimeAsync(0);
+    expect(shown(page)).toEqual(ALL.slice(1));
+  });
+
+  it("waits through a list that can't be read for the next one that can", async () => {
+    listings = ["unreadable", listing()];
+    const page = await reloaded();
+    await expect(page.loadMarketplace()).rejects.toThrow("502");
+    await vi.advanceTimersByTimeAsync(0);
+    expect(shown(page)).toEqual(ALL);
+    await page.loadMarketplace();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(shown(page)).toEqual(ALL.slice(1));
+  });
+
+  it("is looked for once a page: a later list closes nothing", async () => {
+    listings = [{ ...listing(), apps: [listed("slow-clock", build), listed("orbits", build)] }, listing()];
+    const page = await reloaded();
+    await page.loadMarketplace();
+    await vi.advanceTimersByTimeAsync(0);
+    await page.loadMarketplace();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(shown(page)).toEqual(ALL);
   });
 });
 

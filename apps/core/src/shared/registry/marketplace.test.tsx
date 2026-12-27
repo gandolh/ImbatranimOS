@@ -19,7 +19,9 @@ import {
   rebuildFixesKit,
   syncMarketplaceApps,
   useBuiltInClashes,
+  windowsOfGoneApps,
   type MarketplaceApp,
+  type MarketplaceListing,
 } from "./marketplace";
 import { candidatesFor, resolveOpener, useAssociationStore } from "./associations";
 import { useAddonStore } from "../store/addonStore";
@@ -202,6 +204,49 @@ describe("apps from a URL in the registry", () => {
     expect(second).toBeDefined();
     expect(second).not.toBe(first);
     syncMarketplaceApps([]);
+  });
+});
+
+describe("the windows whose app is gone", () => {
+  const URL_APP = "x-0123456789ab";
+  const line = (appId?: string) => ({ file: "f.json", problem: "not JSON", ...(appId ? { appId } : {}) });
+  const failed = { state: "failed", reason: "npm ci failed" } as const;
+  /** Which of these apps' windows go, for the apps and the problems of a listing. */
+  const gone = (appIds: string[], apps: MarketplaceApp[], problems: MarketplaceListing["problems"] = []) =>
+    windowsOfGoneApps(
+      appIds.map((appId, i) => ({ id: `${i}`, appId })),
+      { apps, problems },
+      new Set(["notepad", "running"]),
+    ).map((id) => appIds[Number(id)]);
+
+  it.each([
+    ["listed as not installed", app("clock-2", null)],
+    ["not installed, after an install that failed", app("clock-2", null, { job: failed })],
+    ["not listed", app("other", {})],
+  ])("are the ones of an app that is %s", (_name, listed) => {
+    expect(gone(["clock-2", "notepad", "clock-2"], [listed])).toEqual(["clock-2", "clock-2"]);
+  });
+
+  it.each([
+    ["in the registry, whatever the list says", "running", app("running", null)],
+    ["the desktop's own, which no list has", "notepad", app("other", {})],
+    ["a Linux one", "linux:firefox", app("other", {})],
+    ["installed, with its build missing", "clock-2", app("clock-2", { missing: true })],
+    ["installed, after an update that failed", "clock-2", app("clock-2", { missing: true }, { job: failed })],
+    ["being installed", "clock-2", app("clock-2", null, { job: { state: "building" } })],
+    ["waiting for its install", URL_APP, app(URL_APP, null, { job: { state: "queued" } })],
+  ])("are never the ones of an app that is %s", (_name, appId, listed) => {
+    expect(gone([appId], [listed])).toEqual([]);
+  });
+
+  it("aren't the ones of a catalog app while the list has any problem: it could be about that app", () => {
+    expect(gone(["clock-2"], [], [line()])).toEqual([]);
+    expect(gone(["clock-2"], [], [line("another")])).toEqual([]);
+  });
+
+  it("of an app from a URL stay for a problem that names it, and for no other", () => {
+    expect(gone([URL_APP], [], [line(URL_APP)])).toEqual([]);
+    expect(gone([URL_APP], [], [line(), line("x-ffffffffffff")])).toEqual([URL_APP]);
   });
 });
 

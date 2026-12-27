@@ -1,6 +1,7 @@
 import { api } from "../../lib/axios";
 import { APP_REGISTRY } from "../../manifest";
 import { grantFolderAgain } from "../../system/fileGrants";
+import { firstListing, windowsOfGoneApps, type MarketplaceListing } from "../registry/marketplace";
 import { setFolderReaders, useWindowStore } from "../store/windowStore";
 import type * as DesktopCopy from "./desktopCopy";
 import { layoutText, PAGE_ID } from "./desktopLayout";
@@ -14,6 +15,8 @@ let asked: Promise<void> | undefined;
 let restored = false;
 /** The layout as it was restored, which the server has already, but for new window ids: it has the ones from before. */
 let base: string | null = null;
+/** Once for each page: when the windows are back and the apps are known, whichever comes last. */
+let goneAppsClosed: Promise<void> | undefined;
 let copy: typeof DesktopCopy | undefined;
 let loading = false;
 
@@ -52,6 +55,14 @@ function show(): void {
   persistLayout();
   base = layoutText();
   restored = true;
+  goneAppsClosed ??= firstListing.then(closeGoneApps);
+}
+
+/** An app that was uninstalled in another tab has no window here: the kept layout couldn't know. */
+function closeGoneApps(listing: MarketplaceListing): void {
+  const { windows, closeWindow } = useWindowStore.getState();
+  const registered = new Set(APP_REGISTRY.map((a) => a.id));
+  for (const id of windowsOfGoneApps(windows, listing, registered)) closeWindow(id, { remember: false });
 }
 
 /**

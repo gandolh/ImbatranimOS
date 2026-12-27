@@ -76,3 +76,26 @@ All settled. None is open.
 - With the answer of `/api/marketplace` held back for 5 seconds, that window says "Loading…" and then shows its app.
 - On a throwaway home the app's data folders are the same before and after.
 - `npm run check` exits 0.
+
+## Outcome (2026-12-27)
+
+Built as written. A kept window whose app was uninstalled closes once the list of installed apps was read and the desktop's
+windows are back, whichever comes last. Until then a window without an app says "Loading…". Ready for deploy (`server`).
+
+- **Which windows go:** `windowsOfGoneApps` in `apps/core/src/shared/registry/marketplace.tsx`, a pure function of the
+  windows, the listing and the ids in the registry. An app that is installed, being installed or waiting for its install
+  keeps its window; one whose install failed and that isn't installed doesn't.
+- **When:** `firstListing` in the same file is the first list that could be read, and `show()` in `leftDesktop.ts` closes the
+  windows after it, once for each page. A tab that reloads and a new tab that takes the desktop both go through there, so
+  `App.tsx` didn't change.
+- **Any problem in the list keeps every catalog app's window,** as decided, also one that is about another app, such as a
+  damaged `verified.json` or an app that left the catalog. While such a line is there, "Unknown app" stays as before. An app
+  from a URL needs a line with its own id.
+- **Without a list the window keeps "Loading…":** when the server can't answer, the next list is read when the Marketplace
+  pane opens or the page reloads.
+- **Tests first:** sixteen failed on the old code, twelve of them for the function that wasn't there. The others: the list
+  after the windows, the windows after the list, a list that can't be read and then one that can, and the text of a window
+  without an app. They also hold that the app's remembered place and the other windows stay as they were.
+- **Not run by this build:** the walk with two tabs, the answer held back for five seconds, the app's data folders on a
+  throwaway home and the full `npm run check`. They run once for the six briefs of this batch (315, 316, 318, 322, 314 and
+  323), after their merge.

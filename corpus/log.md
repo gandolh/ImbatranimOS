@@ -8593,7 +8593,7 @@ code before it became a brief. Nothing was built.
 - [Brief 322](briefs/done/322-the-folder-comes-back-with-the-window.md), Image Viewer, Media Player and Notepad have
   their folder again after a reload: after a reload or in the next tab, Image Viewer, Media Player and Notepad have
   the folder that the desktop gave their window before.
-- [Brief 323](briefs/todo/323-a-window-whose-app-was-uninstalled-closes.md), A window whose app was uninstalled closes
+- [Brief 323](briefs/done/323-a-window-whose-app-was-uninstalled-closes.md), A window whose app was uninstalled closes
   after a reload: a kept window whose Marketplace app is gone closes once the list of apps is known, and one whose app
   is late says "Loading…".
 - [Brief 324](briefs/todo/324-an-accepted-installs-clone-stays-until-it-is-built.md), The clone of an accepted install
@@ -8665,3 +8665,9 @@ which is [a todo](todos/a-notes-assets-folder-doesnt-come-back.md). Ready for de
 
 Every Linux app that gives no name of its own shared one remembered place, so it could open where another program was. None is kept or read for them
 now, and they open in the middle. [Brief 314](briefs/done/314-linux-apps-without-a-name-dont-share-a-place.md). Ready for deploy.
+
+## [2026-12-27] done | A window whose app was uninstalled closes
+
+A tab that reloads after another one uninstalled an app had that app's window back, with "Unknown app" in it. It closes now, once the list of installed
+apps was read, also in a new tab that takes the desktop. A window whose app is only late says "Loading…" until then.
+[Brief 323](briefs/done/323-a-window-whose-app-was-uninstalled-closes.md). Ready for deploy.

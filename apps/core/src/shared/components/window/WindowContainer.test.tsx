@@ -15,8 +15,9 @@ const { registry, chunk } = vi.hoisted(() => ({
   chunk: { gate: null as Gate | null },
 }));
 vi.mock("../../../manifest", () => ({ APP_REGISTRY: registry }));
-vi.mock("../../registry/marketplace", () => ({ useRegistryVersion: () => 0 }));
 
+import { api } from "../../../lib/axios";
+import { loadMarketplace } from "../../registry/marketplace";
 import { useWindowStore } from "../../store/windowStore";
 import { useAuthStore } from "../../../modules/auth/store/authStore";
 import { WindowContainer } from "./WindowContainer";
@@ -139,5 +140,24 @@ describe("a new window", () => {
     });
     flushFrames();
     expect(document.activeElement).toBe(cmd);
+  });
+});
+
+describe("a window whose app isn't in the registry", () => {
+  it("says it is loading until the list of installed apps was read, and only then that the app is unknown", async () => {
+    const get = vi.spyOn(api, "get");
+    open("slow-clock");
+    expect(container.textContent).toContain("Loading…");
+    expect(container.textContent).not.toContain("Unknown app");
+
+    get.mockRejectedValueOnce(new Error("502"));
+    await act(() => loadMarketplace().catch(() => undefined));
+    expect(container.textContent).toContain("Loading…");
+
+    get.mockResolvedValueOnce({ data: { apps: [], problems: [] } });
+    await act(() => loadMarketplace());
+    expect(container.textContent).toContain("Unknown app: slow-clock");
+    expect(container.textContent).not.toContain("Loading…");
+    get.mockRestore();
   });
 });

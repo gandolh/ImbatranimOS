@@ -8,7 +8,7 @@ import { SystemProvider } from "@imbatranim/ui";
 import { createSystemHandle } from "../../../system/createSystemHandle";
 import { AppErrorBoundary } from "./AppErrorBoundary";
 import { AppErrorFallback } from "./AppErrorFallback";
-import { useRegistryVersion } from "../../registry/marketplace";
+import { useAppsKnown, useRegistryVersion } from "../../registry/marketplace";
 import { focusIntoNewWindowSoon } from "./focusIntoWindow";
 import { isLinuxWindow } from "../../../modules/linux-windows/kind";
 import { useLinuxWindowsStore } from "../../../modules/linux-windows/linuxWindowsStore";
@@ -164,23 +164,27 @@ function WindowBody({
           fallback={(error) => <AppErrorFallback appName={appName} error={error} onReload={reload} onClose={close} />}
         >
           <SystemProvider system={system}>
-            <Suspense
-              fallback={
-                <div className="text-on-surface-variant text-note flex h-full items-center justify-center p-3">
-                  Loading…
-                </div>
-              }
-            >
+            <Suspense fallback={<AppOnItsWay />}>
               <AppComponent windowId={windowId} />
               <FirstFocus windowId={windowId} />
             </Suspense>
           </SystemProvider>
         </AppErrorBoundary>
       ) : (
-        <div className="text-on-surface-variant text-note p-3">Unknown app: {appId}</div>
+        <NoApp appId={appId} />
       )}
     </>
   );
+}
+
+function AppOnItsWay() {
+  return <div className="text-on-surface-variant text-note flex h-full items-center justify-center p-3">Loading…</div>;
+}
+
+/** An installed app is in the registry only once the list of them was read, so until then this one may just be late. */
+function NoApp({ appId }: { appId: string }) {
+  if (!useAppsKnown()) return <AppOnItsWay />;
+  return <div className="text-on-surface-variant text-note p-3">Unknown app: {appId}</div>;
 }
 
 function FirstFocus({ windowId }: { windowId: string }) {

@@ -265,13 +265,24 @@ export class MarketplaceService implements OnModuleInit {
    * An accepted install that this process has no job for did not end: a restart cut it off, or it had failed before
    * that, or it came with a backup that was restored since the start. It becomes a failed job. It doesn't start again
    * by itself, since a build that took the server down would do that at every start.
+   *
+   * A row from before the app was installed says nothing about it and goes: a version without this table can install
+   * an app and leave the row.
    */
   private failCutOffInstalls(): void {
     const accepted = this.dbs.db
-      .prepare("SELECT id, source, manifest FROM marketplace_installs ORDER BY id")
-      .all() as Pick<InstalledRow, "id" | "source" | "manifest">[];
+      .prepare(
+        `SELECT kept.id, kept.source, kept.manifest, app.installed_at > kept.accepted_at AS stale
+           FROM marketplace_installs kept LEFT JOIN marketplace_apps app ON app.id = kept.id
+          ORDER BY kept.id`,
+      )
+      .all() as (Pick<InstalledRow, "id" | "source" | "manifest"> & { stale: number | null })[];
     for (const row of accepted) {
       if (this.jobs.has(row.id)) continue;
+      if (row.stale) {
+        this.forgetAccepted(row.id);
+        continue;
+      }
       this.jobs.set(row.id, { state: "failed", reason: CUT_OFF });
       if (!isUrlAppId(row.id)) continue;
       const read = readAcceptedUrlInstall(row, {
@@ -638,13 +649,15 @@ export class MarketplaceService implements OnModuleInit {
 
   /**
    * The install is in the database before it is accepted, and stays there until the app has its row or is uninstalled,
-   * also when it fails: a restart would lose the failure otherwise ({@link failCutOffInstalls}).
+   * also when it fails: a restart would lose the failure otherwise ({@link failCutOffInstalls}). An update is never
+   * written down as older than the app it is for, whatever the clock says.
    */
   private enqueue(id: string, target: BuildTarget): Job {
     const url = target.kind === "url" ? target : null;
+    const acceptedAt = Math.max(Date.now(), this.row(id)?.installed_at ?? 0);
     this.dbs.db
       .prepare("INSERT OR REPLACE INTO marketplace_installs (id, accepted_at, source, manifest) VALUES (?, ?, ?, ?)")
-      .run(id, Date.now(), url && sourceColumn(url), url?.d ? JSON.stringify(url.manifest) : null);
+      .run(id, acceptedAt, url && sourceColumn(url), url?.d ? JSON.stringify(url.manifest) : null);
     const job: Job = { state: "queued" };
     this.jobs.set(id, job);
     this.queue = this.queue

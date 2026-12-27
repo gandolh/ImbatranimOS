@@ -50,6 +50,8 @@ What it leaves out: two apps at once, which share only the queue. The app's data
 crashes or that nobody needs any more. A check that expires, which counts as cancelled. The steps inside a build: they
 are one step that needs the folder, and one that fails. The model lets any app be installed both from the catalog and
 from a URL, which is more than the code allows, so a new path has to be replayed.
+An older version of the backend is left out too. It can install an app on the same database and leave the kept install of
+that app there. `failCutOffInstalls` drops one that is older than the app's row. In the model that is never so.
 
 ## Run it
 

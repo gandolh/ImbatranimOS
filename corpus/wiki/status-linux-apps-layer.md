@@ -140,7 +140,7 @@ the host hands it back as `launch` on `toplevel_created`. The rules are on
 - **The keyboard:** a Linux window that opened from Start used to leave the keyboard on the Start button until a click. One that was waited for
   takes it now. A window nobody started from the desktop still opens on top and leaves the keyboard where it was.
 
-Since brief 212 (2026-12-27) an app that asks for full screen gets the whole browser tab, without title bar and taskbar, and `configure` tells it so
+Since [brief 212](../briefs/done/212-full-screen-is-full-screen.md) (2026-12-27) an app that asks for full screen gets the whole browser tab, without title bar and taskbar, and `configure` tells it so
 (`fullscreen`). Before, its window was maximised and the app was told only that. The rules are on
 [the decisions page](decisions-linux-apps-built.md#a-linux-apps-full-screen-fills-the-browser-tab).
 

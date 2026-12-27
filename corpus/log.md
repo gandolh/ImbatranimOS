@@ -7279,7 +7279,7 @@ Filed from [the Hyprland research](wiki/research-hyprland.md), at the owner's wo
   behind it, and with one taskbar button for both.
 - [Brief 211](briefs/done/211-an-app-opens-where-you-started-it.md), An app opens where you started it: on that workspace,
   and without taking the keyboard from someone who is typing.
-- [Brief 212](briefs/todo/212-full-screen-is-full-screen.md), Full screen is full screen: no title bar and no taskbar, and
+- [Brief 212](briefs/done/212-full-screen-is-full-screen.md), Full screen is full screen: no title bar and no taskbar, and
   the app is told that it got it.
 - [Brief 213](briefs/done/213-windows-remember-their-size-and-place.md), Windows remember their size and place, per app
   and per browser. The random step at opening goes.
@@ -8406,3 +8406,10 @@ On a link slower than 30 ms the Terminal shows a letter typed at the prompt at o
 added, the p95 from key to letter went from 121 ms or more to under 4. A wrong guess leaves nothing behind, and a password question never shows
 one. The rules are on
 [the Terminal's decisions page](wiki/decisions-terminal.md#letters-typed-at-the-prompt-show-before-the-shell-answers). Ready for deploy.
+
+## [2026-12-27] done | Full screen is full screen
+
+A Linux app that asks for full screen fills the browser tab and is told so, where its window was only maximised before. The taskbar is away while it is
+in front, and its end puts the window back exactly. mpv, Firefox, Mousepad and xterm were walked. The walk also found that a workspace key left Ctrl held
+in a Linux app, which is mended. The rules are on
+[the decisions page](wiki/decisions-linux-apps-built.md#a-linux-apps-full-screen-fills-the-browser-tab). Ready for deploy.

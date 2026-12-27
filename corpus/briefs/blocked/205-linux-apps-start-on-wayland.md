@@ -1,7 +1,7 @@
 # Brief 205: Linux apps start on Wayland
 
-**Blocked by:** Chromium and VSCodium starting with a sandbox of their own, a larger shared memory folder, their three
-title bar buttons, and [brief 212](../todo/212-full-screen-is-full-screen.md). The note at the end has the walk.
+**Blocked by:** Chromium and VSCodium starting with a sandbox of their own, a larger shared memory folder, and their
+three title bar buttons. The note at the end has the walk.
 
 **Depends on:** none. Brief 192 changes `terminalEnv` too, so don't build them at the same time.
 
@@ -104,4 +104,7 @@ with it, and a value of the backend's own environment didn't win over the table.
 
 **Before this brief is built again:** Chromium and VSCodium start with a sandbox of their own, the shared memory
 folder is large enough for them, their title bars have their three buttons, and full screen is
-[brief 212](../todo/212-full-screen-is-full-screen.md)'s. The SDL variables wait for a game that finds OpenGL.
+[brief 212](../done/212-full-screen-is-full-screen.md)'s. The SDL variables wait for a game that finds OpenGL.
+
+2026-12-27: [brief 212](../done/212-full-screen-is-full-screen.md) is built, so that wait is over. The host tells an app that it is full screen and
+when that ends. What Chromium on Wayland does with F11 and a page's own button now wasn't tried, since it doesn't start in the container.

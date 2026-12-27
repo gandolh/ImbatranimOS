@@ -11,9 +11,12 @@ const PROGRAMS = ["the first tar in PATH", ...(existsSync(BUSYBOX) ? ["busybox t
 
 const DAMAGED = "The tar.gz file is damaged or not tar.gz";
 
-/** `count` names of 3,827 letters, in folders whose names a disk can take. */
+/** Folders whose names a disk can take, one in another. */
+const FOLDERS = `${"n".repeat(250)}/`.repeat(15);
+
+/** `count` names of 3,827 letters. */
 const names = (count: number): string[] =>
-  Array.from({ length: count }, (_, i) => `${`${"n".repeat(250)}/`.repeat(15)}${String(i).padStart(62, "0")}`);
+  Array.from({ length: count }, (_, i) => `${FOLDERS}${String(i).padStart(62, "0")}`);
 
 describe.each(PROGRAMS)("Files — a tar whose list is longer than 32 MB, with %s", (program) => {
   let home: string;
@@ -30,6 +33,8 @@ describe.each(PROGRAMS)("Files — a tar whose list is longer than 32 MB, with %
       await fs.symlink(BUSYBOX, join(work, "tar"));
       process.env.PATH = `${work}:${prevPath}`;
     }
+    // Files looks where each name would go, folder by folder up to one that is there. With the last one there, it asks once.
+    await fs.mkdir(join(home, "long", FOLDERS), { recursive: true });
     service = new ArchiveService(new FilesService());
   });
 

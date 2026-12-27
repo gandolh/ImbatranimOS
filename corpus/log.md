@@ -8552,7 +8552,7 @@ code before it became a brief. Nothing was built.
 - [Brief 303](briefs/todo/303-the-web-build-lists-the-licences-of-its-packages.md), The web build carries the licence
   texts of every package in it: the desktop's build writes a file with the licence of every package it bundles, and
   the notice by hand is checked against what is installed.
-- [Brief 304](briefs/todo/304-the-command-palette-puts-the-named-app-first.md), The command palette puts the app you
+- [Brief 304](briefs/done/304-the-command-palette-puts-the-named-app-first.md), The command palette puts the app you
   name first: an app's name typed into the command palette puts that app first, so Enter opens it.
 - [Brief 305](briefs/todo/305-notepads-bar-grows-with-its-buttons-on-a-touch-screen.md), Notepad's bar grows with its
   buttons on a touch screen: on a touch screen Notepad's bar is as high as its buttons and wraps when they don't fit.
@@ -8653,3 +8653,9 @@ choice. The tones that were measured are in [the outcome](briefs/done/331-a-film
 
 The preview pane in Files shows the text of an `.srt` and a `.vtt` file, where it showed a card with the name. Nothing else about them changes: not
 their icon, and not what opens them. [Brief 295](briefs/done/295-files-previews-the-text-of-a-subtitle-file.md). Ready for deploy.
+
+## [2026-12-27] done | The command palette puts the app you name first
+
+With something typed, the palette lists apps first, the best match on top, in the order Start has. "Media Player" and Enter opens the Media Player,
+where it opened Calculator. In both places an app whose whole name was typed stands above one whose name goes on. The palette still shows every
+result. [Brief 304](briefs/done/304-the-command-palette-puts-the-named-app-first.md). Ready for deploy.

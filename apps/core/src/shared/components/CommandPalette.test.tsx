@@ -5,8 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const DEEP = `projects/${"a-folder-with-a-long-name/".repeat(7)}quarterly-revenue-forecast.md`;
 
-vi.mock("../commands/coreSources", () => ({}));
-vi.mock("../commands/CommandSourcesRegistry", () => ({
+vi.mock("../commands/CommandSourcesRegistry", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../commands/CommandSourcesRegistry")>()),
   searchAllSources: vi.fn(() =>
     Promise.resolve([
       { id: "file:deep", label: "quarterly-revenue-forecast.md", subtitle: DEEP, group: "Files" },
@@ -16,6 +16,9 @@ vi.mock("../commands/CommandSourcesRegistry", () => ({
   activateItem: vi.fn(),
 }));
 
+import { APP_REGISTRY } from "../../manifest";
+import { appsSource } from "../commands/appsSource";
+import { activateItem, searchAllSources, type CommandItem } from "../commands/CommandSourcesRegistry";
 import { CommandPalette } from "./CommandPalette";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -24,6 +27,7 @@ let container: HTMLDivElement;
 let root: Root;
 
 beforeEach(() => {
+  vi.mocked(activateItem).mockClear();
   vi.useFakeTimers();
   container = document.createElement("div");
   document.body.appendChild(container);
@@ -53,6 +57,72 @@ function option(dialog: HTMLElement, label: string): HTMLElement {
   if (!found) throw new Error(`no "${label}" result`);
   return found;
 }
+
+async function type(dialog: HTMLElement, text: string) {
+  const field = dialog.querySelector("input");
+  if (!field) throw new Error("no field");
+  act(() => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(field, text);
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(100);
+  });
+}
+
+const shown = (dialog: HTMLElement) =>
+  [...dialog.querySelectorAll('[role="option"]')].map((o) => o.querySelector("span")?.textContent);
+
+describe("the order of the results", () => {
+  const calculator = { id: "app:calculator", label: "Calculator", subtitle: "Sums", group: "Apps" };
+  const player = { id: "app:media-player", label: "Media Player", subtitle: "Films and music", group: "Apps" };
+  const command = { id: "cmd:repeat", label: "Media Player: repeat", group: "Media Player" };
+  const file = { id: "file:home:file:a.txt", label: "a.txt", subtitle: "a.txt", group: "Files" };
+  const recent = { id: "recent:home:notepad:a.txt", label: "a.txt", subtitle: "a.txt", group: "Recent files" };
+  const found = (items: CommandItem[]) =>
+    vi.mocked(searchAllSources).mockResolvedValueOnce([]).mockResolvedValueOnce(items);
+
+  it("has the app that was named on top, and Enter opens it", async () => {
+    found([calculator, command, player]);
+    const dialog = await openPalette();
+    await type(dialog, "Media Player");
+    expect(shown(dialog)).toEqual(["Media Player", "Calculator", "Media Player: repeat"]);
+    act(() => void dialog.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })));
+    expect(activateItem).toHaveBeenCalledExactlyOnceWith(player);
+  });
+
+  it("puts apps before the other groups and leaves nothing out", async () => {
+    const many = ["a", "b", "c", "d", "e", "f"].map((x) => ({ id: `app:${x}`, label: `Note ${x}`, group: "Apps" }));
+    found([command, calculator, file, recent, ...many]);
+    const dialog = await openPalette();
+    await type(dialog, "note");
+    expect(shown(dialog)).toEqual([
+      ...many.map(({ label }) => label),
+      "Calculator",
+      "Media Player: repeat",
+      "a.txt",
+      "a.txt",
+    ]);
+  });
+
+  it("stays as it was found while nothing is typed", async () => {
+    vi.mocked(searchAllSources).mockResolvedValueOnce([file, calculator, player]);
+    expect(shown(await openPalette())).toEqual(["a.txt", "Calculator", "Media Player"]);
+  });
+
+  it("has each installed app on top once its whole name is typed", async () => {
+    const dialog = await openPalette();
+    const first: (string | null | undefined)[] = [];
+    for (const { name } of APP_REGISTRY) {
+      const apps = await appsSource.search(name, { http: {} as never });
+      vi.mocked(searchAllSources).mockResolvedValueOnce([command, ...apps]);
+      await type(dialog, name);
+      first.push(shown(dialog)[0]);
+    }
+    expect(first.length).toBeGreaterThan(10);
+    expect(first).toEqual(APP_REGISTRY.map(({ name }) => name));
+  });
+});
 
 describe("the palette on touch", () => {
   it("ends a long path with an ellipsis in its row", async () => {

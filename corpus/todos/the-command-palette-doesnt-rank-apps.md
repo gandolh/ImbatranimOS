@@ -7,7 +7,7 @@ tags: [shell, search]
 
 # The command palette doesn't rank apps
 
-Promoted on 2026-12-27 to [brief 304](../briefs/todo/304-the-command-palette-puts-the-named-app-first.md).
+Promoted on 2026-12-27 to [brief 304](../briefs/done/304-the-command-palette-puts-the-named-app-first.md).
 
 Seen in the walk of [brief 224](../briefs/done/224-the-media-player-opens-mkv-films.md), and older than it. "Media Player" typed into the command palette lists
 Calculator first and Media Player second, so Enter opens Calculator.

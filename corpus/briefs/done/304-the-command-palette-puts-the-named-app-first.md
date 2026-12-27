@@ -68,3 +68,17 @@ All settled. None is open.
   Player. "Terminal", Enter opens a Terminal. "calculator" typed into Start shows what it showed before.
 - The spec `apps/core/e2e/palette.spec.ts` passes without a change to it.
 - `npm run check` exits 0.
+
+## Outcome (2026-12-27)
+
+Built as decided. Ready for deploy (`server`). `orderedApps` in `apps/core/src/shared/commands/coreSources.ts` holds the order. `rankApps`, which is
+Start's, and the new `appsFirst`, which is the palette's, both use it. An app whose whole name is what was typed has a tier of its own above the
+names that only start with it, in both places.
+
+- **The palette's test keeps the real ordering now.** Only the search and the opening are replaced in `CommandPalette.test.tsx`.
+- **One test goes through the list of installed apps** and types each whole name with a command of an add-on found first. Before the change it failed,
+  as did the test with Enter, the one with more than five apps, and the one of the whole name in `coreSources.test.ts`.
+- The cases of `coreSources.test.ts` that were there pass without a change to them, and so do Start's.
+
+The walk in the built desktop, with `palette.spec.ts`, is in [the log](../../log.md), in the entry about the walk of briefs 295 to 333. The full
+`npm run check` runs once, on the merged main.

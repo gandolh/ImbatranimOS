@@ -109,8 +109,8 @@ install script or native part. Each is loaded when a film first needs it:
 | `mediabunny` with our own part | MPL-2.0 | an MKV, or a film `<video>` refused | 106 kB |
 | `@mediabunny/ac3` | MPL-2.0; the decoder inside is FFmpeg, LGPL-2.1 or later | Dolby sound (AC-3, E-AC-3) | 306 kB, and a worker of 294 kB |
 
-The source of both is [Mediabunny's repository](https://github.com/Vanilagy/mediabunny). The README of `@mediabunny/ac3` names
-the FFmpeg commit and the commands that build the decoder.
+The licence texts and a notice that says where the source is ship with the desktop, in `licenses/`
+(`apps/core/public/licenses/`). A new version of either package means a look at the notice.
 Rejected: `UrlSource`, Mediabunny's own way to read an address. It asks for the rest of the file and hangs up, which made the
 server write 2.5 to 7 times the bytes.
 **Why**: a film is converted by the device that watches it, so the server's memory and CPU stay out of it.

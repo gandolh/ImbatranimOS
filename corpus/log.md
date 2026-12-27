@@ -8491,3 +8491,13 @@ the same day, by briefs [289](briefs/done/289-an-app-being-uninstalled-takes-no-
 [292](briefs/done/292-what-a-page-says-while-it-waits-for-its-shell-counts.md), and the ninth is
 [a todo](todos/a-second-checks-clone-goes-with-the-first-install.md). `npm run check` fails now when code changes under a model. See
 [the outcome](briefs/done/180-a-checked-model-of-app-installs-and-terminal-sessions.md).
+
+## [2026-12-27] todo | What the briefs of 27 December left
+
+Eight todos from the builders' reports of briefs 212 to 225 and 289 to 292: a Linux app's picture trails a dragged edge,
+the session bus outlives a server without a Wayland host, a reload brings back the window of an uninstalled app,
+Notepad's Save button is cut off on a touch phone, a Terminal could reconnect after an ended sign-in, the host writes
+frames ahead of waiting messages, a notification sent while no tab is open is lost, and a Terminal closed while offline
+leaves its shell. Each is in [todos/](todos/). [Brief 219](briefs/blocked/219-your-desktop-moves-to-the-device-in-your-hand.md)
+has a note from the builder of 217. [status.md](wiki/status.md) names the fourteen briefs closed that day, and its line
+about the memory limit gives the README's numbers.

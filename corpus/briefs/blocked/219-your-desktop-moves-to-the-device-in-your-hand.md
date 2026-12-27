@@ -18,6 +18,10 @@ Claude's.
 up the phone: that desktop counts as open, so the phone gets an empty one. Remote desktops and `tmux` solve this the
 same way. The new screen takes over, and the old one says so.
 
+- **From the builder of [217](../done/217-the-next-tab-continues-your-desktop.md), known from the code and not walked:** a laptop that wakes
+  after the other device closed its tab takes the desktop back with its own older arrangement, because its page writes
+  what it has once the desktop is free again. This brief decides which arrangement wins.
+
 ## To draw first
 
 New things on a screen are drawn and approved before they are built. Three are needed, on a phone and on a desktop:

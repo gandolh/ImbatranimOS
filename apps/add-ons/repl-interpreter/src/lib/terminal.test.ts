@@ -19,11 +19,13 @@ describe("classifyClose", () => {
     expect(v.message).toBe("Shell exited.");
   });
 
-  it("never reconnects on a revoked session, and says to sign in", () => {
+  it("never reconnects on a revoked session, and says to sign in and reload, since the shell runs on", () => {
     const v = classifyClose(CLOSE_SESSION_REVOKED, "session-revoked", true);
     expect(v.retry).toBe(false);
     expect(v.terminal).toBe(true);
     expect(v.message).toMatch(/sign in/i);
+    expect(v.message).toMatch(/reload/i);
+    expect(v.message).not.toMatch(/new shell/i);
   });
 
   it("does not retry a shell that could not be spawned", () => {

@@ -8577,7 +8577,7 @@ code before it became a brief. Nothing was built.
   open where another one was: a Linux app without an id no longer opens where another nameless app was closed.
 - [Brief 315](briefs/done/315-a-snapped-window-that-is-maximised-keeps-its-own-size.md), A snapped window that is
   maximised keeps its own size: maximising a snapped window no longer makes its half the size it floats at.
-- [Brief 316](briefs/todo/316-a-damaged-window-record-costs-one-window.md), A damaged record in the saved layout costs
+- [Brief 316](briefs/done/316-a-damaged-window-record-costs-one-window.md), A damaged record in the saved layout costs
   one window, not all: a window's record that can't be read is skipped at a reload, and the others open.
 - [Brief 317](briefs/todo/317-a-linux-apps-picture-keeps-up-with-a-dragged-edge.md), A Linux app's picture keeps up
   with a dragged edge: a window with a new size no longer waits for the host's next step.
@@ -8641,3 +8641,9 @@ are closed: [the icons of Linux apps](todos/what-linux-apps-icons-left-open.md) 
 
 Maximising a snapped window kept its half as the place to go back to, so restoring it, and the app's next window, came out as large as that half.
 It keeps the place from before the snap now. [Brief 315](briefs/done/315-a-snapped-window-that-is-maximised-keeps-its-own-size.md). Ready for deploy.
+
+## [2026-12-27] done | A damaged record in the saved layout costs one window
+
+One damaged entry in the list the tab keeps stopped every window from coming back after a reload. The check that the server's copy of the desktop
+went through reads the tab's list too now, so only the damaged window is missing.
+[Brief 316](briefs/done/316-a-damaged-window-record-costs-one-window.md). Ready for deploy.

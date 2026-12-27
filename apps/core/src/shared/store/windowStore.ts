@@ -15,6 +15,7 @@ import {
   taskOf,
   type DialogLink,
 } from "./windowDialogs";
+import { readWindow } from "./keptWindows";
 import { HALVES, readSplit, snapRect, type SnapRegion, type SnapSplit } from "./snapSplit";
 import { readWindowPlace, rememberWindowPlace } from "./windowPlaces";
 
@@ -348,7 +349,7 @@ function readKeptLayout(): KeptLayout {
   const windows = keptJson(LAYOUT_STORAGE_KEY);
   const snapSplits = keptJson(SNAP_SPLITS_KEY);
   return {
-    windows: Array.isArray(windows) ? (windows as PersistedWindow[]) : [],
+    windows: Array.isArray(windows) ? windows.flatMap(readWindow) : [],
     ...(snapSplits ? { snapSplits } : {}),
   };
 }

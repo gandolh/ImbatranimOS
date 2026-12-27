@@ -1,6 +1,6 @@
 # Brief 292: What a page says while it waits for its shell counts
 
-**Depends on:** [291](291-two-tabs-that-ask-for-one-shell-both-get-an-answer.md): the same wait.
+**Depends on:** [291](../done/291-two-tabs-that-ask-for-one-shell-both-get-an-answer.md): the same wait.
 
 **Builder:** Sonnet: one function of the gateway, with the tests that are there already.
 

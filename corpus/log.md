@@ -8465,3 +8465,10 @@ Closing a tab leaves its desktop on the server. Terminal jobs finish, Linux apps
 it ends after 24 hours (`DESKTOP_KEEP_HOURS`), at a log off, or at a restore. A new password ends every desktop but the one of the tab that changed
 it. foot and Firefox, left for an hour, used no processor time and came back with their text. The rules are on
 [the decisions page](wiki/decisions-sessions-and-weight.md#how-a-left-desktop-is-kept). Ready for deploy.
+
+## [2026-12-27] done | Two tabs that ask for one shell both get an answer
+
+A duplicated tab asks for the shell of the tab it was made from. When two asked at once, each started a ping of its own: the timer of the first one
+dropped a tab that had answered, and that asker got an empty Terminal. They wait for one ping now. The first one that asked gets the shell of a tab
+that is gone, and the others are told. The path came from [brief 180](briefs/todo/180-a-checked-model-of-app-installs-and-terminal-sessions.md)'s
+model. See [the outcome](briefs/done/291-two-tabs-that-ask-for-one-shell-both-get-an-answer.md). Ready for deploy.

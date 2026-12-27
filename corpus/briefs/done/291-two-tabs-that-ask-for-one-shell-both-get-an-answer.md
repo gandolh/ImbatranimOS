@@ -1,6 +1,6 @@
 # Brief 291: Two tabs that ask for one shell both get an answer
 
-**Depends on:** [180](180-a-checked-model-of-app-installs-and-terminal-sessions.md).
+**Depends on:** [180](../todo/180-a-checked-model-of-app-installs-and-terminal-sessions.md).
 
 **Builder:** Sonnet: one method, with the tests that are there already.
 
@@ -56,3 +56,29 @@ The model passes this fix: `Shells.shared-ping.cfg`.
 - The two tests pass as plain `it`s, and fail with the fix taken out.
 - `check-models.mjs run verify-terminal-sessions` gives the recorded results.
 - `npm run check` exits 0. Deploy step: `server`.
+
+## Outcome (2026-12-27)
+
+Built as decided. Ready for deploy (`server`).
+
+`PtySession.probe` keeps the promise of the ping that is on its way and gives it to everybody who asks before the answer. One ping, one timer. A tab
+that answers keeps its shell, and the others are told that another tab has it. When it doesn't, the first one that asked gets the shell. The gateway
+did not change for this.
+
+- **The two paths** are plain tests. Each failed for its own reason before the fix, and both fail again with the fix taken out.
+- **Three tests more:** a silent tab and two that ask, on the real gateway. One ping for two in `pty-session.spec.ts`. And two tabs that ask, of
+  which one is signed out while it waits: that one is told so, and the other gets the shell. The look at the sign-in after the ping came on the same
+  day with [brief 216](216-a-desktop-keeps-running-when-its-tab-goes.md), and no test had both.
+- **The model:** `SharesProbe` is a rule the code has. `Shells.shared-ping.cfg`, which this brief names, became `Shells.today.cfg`. The two old paths
+  are `Shells.no-shared-ping.cfg` and `Shells.no-shared-ping-asker.cfg`.
+
+| Acceptance | Evidence |
+|---|---|
+| The two tests pass as plain `it`s and fail with the fix taken out | Held by `pty.replay.spec.ts`; the fix was taken out once |
+| `check-models.mjs run verify-terminal-sessions` gives the recorded results | Run and recorded, eleven configs with those of [292](../todo/292-what-a-page-says-while-it-waits-for-its-shell-counts.md) and 180 |
+| `npm run check` exits 0 | Not run here: once for the whole batch, on the merged main |
+
+**Walked** in Chromium at 1280x800, on the built server and client. Two duplicates of a tab asked 25 ms apart, while its answer took 1.4 seconds. The
+first tab kept its shell, and both duplicates said "This shell is open in another tab; starting a new one." With the first tab gone without a word, the
+first duplicate that asked had its shell and the other a new one. On the server without the fix the same walk cut the first tab off and left one
+duplicate with an empty Terminal. Nothing on the screen changed, so there are no pictures of a phone or of dark mode.

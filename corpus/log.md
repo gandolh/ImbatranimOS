@@ -8406,3 +8406,10 @@ On a link slower than 30 ms the Terminal shows a letter typed at the prompt at o
 added, the p95 from key to letter went from 121 ms or more to under 4. A wrong guess leaves nothing behind, and a password question never shows
 one. The rules are on
 [the Terminal's decisions page](wiki/decisions-terminal.md#letters-typed-at-the-prompt-show-before-the-shell-answers). Ready for deploy.
+
+## [2026-12-27] done | An app being uninstalled takes no install
+
+An uninstall waits up to five seconds for the app's server to end. An install in that time lost its job or its files, or brought the app back
+later, and a window could start a server that outlived the app. An install, one from a URL and a window's request for the server are now told
+that the app is being uninstalled. The path that the model of app installs still finds is
+[a todo](todos/a-second-checks-clone-goes-with-the-first-install.md). Ready for deploy.

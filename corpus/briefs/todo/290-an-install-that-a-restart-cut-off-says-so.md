@@ -1,6 +1,6 @@
 # Brief 290: An install that a restart cut off says so
 
-**Depends on:** [289](289-an-app-being-uninstalled-takes-no-install.md): the same functions.
+**Depends on:** [289](../done/289-an-app-being-uninstalled-takes-no-install.md): the same functions.
 
 **Builder:** Opus: a migration, and what an app from a URL needs to be listed after a restart.
 
@@ -33,7 +33,7 @@ All settled. None is open.
 - **The row is in a backup,** like the rest of the database. After a restore the list says that the install did not end,
   which is true: a backup leaves the builds out.
 
-The model passes this fix with [289](289-an-app-being-uninstalled-takes-no-install.md)'s, over two restarts
+The model passes this fix with [289](../done/289-an-app-being-uninstalled-takes-no-install.md)'s, over two restarts
 (`KeepsAccepted` in `Installs.fixed.cfg`).
 
 ## Files you OWN

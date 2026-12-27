@@ -29,7 +29,8 @@ path is still open:
 |---|---|---|
 | `Installs.today-clone.cfg` | Two checks of one app wait for an answer. The first is installed, and the second is accepted when its row is written. The clean-up of the first removes the clone of the second | `CloneStays` |
 
-It has no brief. With it fixed every rule holds (`Installs.fixed.cfg`).
+It is [a todo](../../../corpus/todos/a-second-checks-clone-goes-with-the-first-install.md). With it fixed every rule holds
+(`Installs.fixed.cfg`).
 
 Seven configs each take a rule of the code away. The last five are paths the code had until 2026-12-27:
 

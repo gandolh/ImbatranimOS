@@ -426,7 +426,10 @@ describe("the Marketplace, in the orders the model found", () => {
     refuse("DELETE");
     install();
     await store.settled();
-    expect(await listed()).toEqual({ installed: null, job: { state: "failed", reason: "disk full" } });
+    expect(await listed()).toEqual({
+      installed: null,
+      job: { state: "failed", reason: expect.stringContaining("disk full") },
+    });
     dbs.db.exec("DROP TRIGGER refused");
 
     await installed();

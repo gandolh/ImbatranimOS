@@ -102,5 +102,6 @@ Acceptance:
 Three rules were broken once each, and a test failed for each: the first entry wins, the choice is looked at after the rule, and the entries
 in the order of their names.
 
-**A file and a folder with one path** ("a" and "a/") also count as one entry now, by the brief's rule, and the later one is made. Before, such a
-zip was refused as damaged, and `unzip -o` stops at it with an error. No such zip was seen.
+**A file and a folder for one path** ("a" and "a/", or "a" and "a/b") are no two versions of one thing, so such a zip is refused as before, with
+nothing of it left in the destination, and `unzip -o` stops at it too. The answer is a 400 with "Corrupt or unreadable zip archive". When the file
+comes long before the folder, it is still a 500, and Files shows the system's own error with a path; that is as it was.

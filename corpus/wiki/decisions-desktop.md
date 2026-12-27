@@ -67,7 +67,8 @@ A zip can hold one file twice: some programs add the newer version to a zip that
 - **The later entry in the zip's directory wins, and nothing is said.** Whoever wrote the name again meant to replace the first. `unzip -o`
   does the same, busybox's and Info-ZIP's alike.
 - **One path is one entry.** "a.txt" and "./a.txt" lead to one place, so only the later one is unpacked. Before, both were written at the
-  same time into one file, and it came out as a mix of the two or as the old one.
+  same time into one file, and it came out as a mix of the two or as the old one. A file "a" and a folder "a/" are no two versions of one
+  thing, so a zip with both is refused, as `unzip -o` stops at it.
 - **A choice comes first.** When a person extracts chosen rows, the rule decides only between those. The list shows every entry the zip has.
 - **The limits count what is left out too,** by the sizes and the number of entries in the directory.
 - **Rejected: a message that an entry was left out.** It would come up for a zip that is in order, and there is nothing to do about it.

@@ -76,6 +76,55 @@ describe("Extract — a zip with several entries for one path", () => {
     expect(await unpack(files)).toEqual({ "in/a.txt": NEW });
   });
 
+  it("makes a folder once that comes twice", async () => {
+    const files: Packed = [
+      ["in/", ""],
+      ["./in/", ""],
+      ["in/a.txt", NEW],
+    ];
+
+    expect(await unpack(files)).toEqual({ "in/a.txt": NEW });
+  });
+
+  it.each<[string, Packed]>([
+    [
+      "a file, then a folder",
+      [
+        ["a", OLD],
+        ["a/", ""],
+      ],
+    ],
+    [
+      "a folder, then a file",
+      [
+        ["a/", ""],
+        ["a", OLD],
+      ],
+    ],
+    [
+      "a file, then a file in a folder of that name",
+      [
+        ["a", OLD],
+        ["a/b.txt", NEW],
+      ],
+    ],
+    [
+      "a file, a folder and a newer file",
+      [
+        ["a", OLD],
+        ["a/", ""],
+        ["./a", NEW],
+      ],
+    ],
+  ])("refuses one path for %s, and leaves nothing of the zip", async (_, files) => {
+    await fs.mkdir(join(home, "out"));
+    await fs.writeFile(join(home, "out/mine.txt"), "mine");
+
+    await expect(unpack(files)).rejects.toMatchObject({ status: 400, message: "Corrupt or unreadable zip archive" });
+
+    expect(await filesBelow(home)).toEqual(["made.zip", "out/mine.txt"]);
+  });
+
   it("unpacks the chosen one when only one of them is chosen", async () => {
     const files: Packed = [
       ["a.txt", "the first"],

@@ -589,11 +589,13 @@ export class ArchiveService {
       }
     }
     // "a.txt" and "./a.txt" are one file. A program adds the newer version behind the older one, so the later entry wins.
-    const byPath = new Map<string, { entry: ZipEntry; isFolder: boolean }>();
+    // A file and a folder for one path are no two versions: both stay, and unpacking the two fails.
+    const byPath = new Map<string, { rel: string; entry: ZipEntry; isFolder: boolean }>();
     for (const { name, entry } of named) {
       if (only && !only.has(name)) continue;
       const rel = relative(destAbs, required(absByName.get(name), name));
-      byPath.set(rel, { entry, isFolder: name.endsWith("/") });
+      const isFolder = name.endsWith("/");
+      byPath.set(isFolder ? `${rel}/` : rel, { rel, entry, isFolder });
     }
 
     const tmpVirtual = join(
@@ -605,7 +607,8 @@ export class ArchiveService {
     try {
       let fileCount = 0;
       let actualTotal = 0;
-      const extractOne = async (rel: string, { entry, isFolder }: { entry: ZipEntry; isFolder: boolean }) => {
+      const wanted = [...byPath.values()];
+      const extractOne = async ({ rel, entry, isFolder }: (typeof wanted)[number]): Promise<void> => {
         if (!rel) return;
         const target = join(stagingAbs, rel);
         if (isFolder) {
@@ -637,14 +640,13 @@ export class ArchiveService {
         }
         fileCount++;
       };
-      const wanted = [...byPath];
       let next = 0;
       const failures: Error[] = [];
       const worker = async (): Promise<void> => {
         while (failures.length === 0 && next < wanted.length) {
-          const [rel, one] = required(wanted[next++], "the next entry");
+          const one = required(wanted[next++], "the next entry");
           try {
-            await extractOne(rel, one);
+            await extractOne(one);
           } catch (err) {
             failures.push(err instanceof Error ? err : new BadRequestException("Corrupt or unreadable zip archive"));
           }

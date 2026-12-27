@@ -183,6 +183,39 @@ describe("a page that loads", () => {
     expect(page.windows()).toEqual([]);
   });
 
+  it("in a new tab has two snapped windows with the edge they shared, and keeps it through a reload", async () => {
+    const first = await newTab();
+    first.socket(true);
+    const [files, notes] = ["files", "notepad"].map(first.open);
+    first.state().snapWindow(files, "left");
+    first.state().snapWindow(notes, "right");
+    first.state().setSnapSplit(1, { x: 0.7, left: 0.5, right: 0.5 });
+    await first.changed();
+    const id = first.ui.desktopSessionId();
+    expect(first.windows().map((w) => [w.position.x, w.size.width])).toEqual([
+      [0, 896],
+      [896, 384],
+    ]);
+
+    left = rowOf(id);
+    const next = await newTab();
+    const splitAndPlaces = (page: Page) => [
+      page.state().snapSplits[1],
+      page.windows().map((w) => [w.appId, w.snapState, w.position.x, w.size.width]),
+    ];
+    const kept = [
+      { x: 0.7, left: 0.5, right: 0.5 },
+      [
+        ["files", "left", 0, 896],
+        ["notepad", "right", 896, 384],
+      ],
+    ];
+    expect(splitAndPlaces(next)).toEqual(kept);
+    const reloaded = await load();
+    await reloaded.start();
+    expect(splitAndPlaces(reloaded)).toEqual(kept);
+  });
+
   it("starts with the startup apps alone when none was left, and when the answer doesn't come in five seconds", async () => {
     startupApps = ["calculator"];
     const fresh = await newTab();

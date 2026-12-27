@@ -417,6 +417,13 @@ describe("the edge that snapped windows share", () => {
     ]);
   });
 
+  it("is dragged itself while text is selected, not that text", () => {
+    snap({ a: "left", c: "right" });
+    const textDrag = new Event("dragstart", { bubbles: true, cancelable: true });
+    act(() => void handle("e").dispatchEvent(textDrag));
+    expect(textDrag.defaultPrevented).toBe(true);
+  });
+
   it("shows a window that is dragged to a side the room it will get there", () => {
     snap({ b: "left" });
     act(() => useWindowStore.getState().setSnapSplit(1, { x: 0.7, left: 0.5, right: 0.5 }));

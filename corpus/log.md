@@ -7283,7 +7283,7 @@ Filed from [the Hyprland research](wiki/research-hyprland.md), at the owner's wo
   the app is told that it got it.
 - [Brief 213](briefs/done/213-windows-remember-their-size-and-place.md), Windows remember their size and place, per app
   and per browser. The random step at opening goes.
-- [Brief 214](briefs/todo/214-snapped-windows-share-their-edge.md), Snapped windows share their edge: dragging it resizes
+- [Brief 214](briefs/done/214-snapped-windows-share-their-edge.md), Snapped windows share their edge: dragging it resizes
   both sides.
 
 They change the same files, so they go one at a time: 209 to 212 not beside 202, 203 or 206, and 208 not beside 206.
@@ -8413,3 +8413,9 @@ A Linux app that asks for full screen fills the browser tab and is told so, wher
 in front, and its end puts the window back exactly. mpv, Firefox, Mousepad and xterm were walked. The walk also found that a workspace key left Ctrl held
 in a Linux app, which is mended. The rules are on
 [the decisions page](wiki/decisions-linux-apps-built.md#a-linux-apps-full-screen-fills-the-browser-tab). Ready for deploy.
+
+## [2026-12-27] done | Snapped windows share their edge
+
+Dragging the edge between two snapped windows moves both, with no gap at any width, and each workspace keeps where its lines are through a reload.
+Beside a Linux app the picture has its new width 118 ms after the pointer stops (median of 15), over the tenth of a second the brief asked for: the
+host's 33 ms steps are part of it. [Brief 214](briefs/done/214-snapped-windows-share-their-edge.md) has the numbers. Ready for deploy.

@@ -74,3 +74,47 @@ All settled. None is open.
   and their processes used no CPU in between.
 - Logging off leaves no process of that desktop after 10 seconds. A password change does the same for two desktops.
 - `npm run check` exits 0. Deploy step: `server`, the owner's.
+
+## Outcome (2026-12-27)
+
+Built. Closing a tab leaves its desktop: Terminal jobs run on, Linux apps freeze after 30 seconds, and the server keeps it for 24 hours
+(`DESKTOP_KEEP_HOURS`). Log off ends it at once. Ready for deploy (`server`).
+
+- **How it works** is on [the decisions page](../../wiki/decisions-sessions-and-weight.md#how-a-left-desktop-is-kept), and for the owner in
+  `docs/architecture.md`, "After the tab is closed".
+- **Decided: a password change spares the desktop of the tab that made it.** The brief says every desktop, and took it that a new password ends
+  every sign-in. It ends every other one, so the tab that changed it stays open and signed in. Ending its Linux apps there would lose unsaved work
+  with no word on the screen. Every other desktop ends, open or left.
+- **Log off's request is in `localSignOut`** (`authApi.ts`), not in `sessionActions.ts`, so "Log off instead" on the cover screen ends the desktop too.
+- **A desktop left less than 30 seconds ago isn't ended for a new one**, since it may be a reload.
+- **Added: a dead connection gives way.** A second socket for a desktop pings the first, as the Terminal did already. Without it a phone that
+  changed networks got a new id, and its desktop would have waited 24 hours for nobody.
+- **Both gateways look at the sign-in again before a waiting tab gets its shell or its windows,** and close the socket of one that has ended.
+- **The session's D-Bus bus stays awake while the apps are frozen,** under the cover screen too. It froze with them at first, and a job that asked it
+  something waited for the tab. An app with windows that the bus started still freezes.
+- **On a comeback the server asks for the windows first and thaws after.** The other way round, a window's whole picture sometimes left before the
+  window was announced, and the tab dropped it: 8 of 550 comebacks against the real host, none of 550 in this order. The window stayed blank until
+  the app drew.
+- **`nohup` doesn't save a job from the end of its desktop**: 5 seconds after the hang-up what is left gets SIGKILL.
+- **A tab whose sign-in ended gets its Linux windows back by itself after the next sign-in, and its Terminals after a reload.** The Terminal says so.
+
+Walked with foot, Firefox and Terminals on the merged code, with brief 217 in it, at 1280x800 and 390x844, light and dark. The hour ran before the
+last mend, which changes only the order of a comeback; everything else ran after it.
+
+| Acceptance | What was seen |
+|---|---|
+| `sleep 120 && echo done > ~/ran`, the tab closed at once | the file was there 125 s later |
+| foot and Firefox after 10 minutes, no CPU | all 10 processes stood at the ticks they had 34 s after the close: foot 5, Firefox's main process 1813 (100 a second) |
+| the same after an hour | the same ticks at 60.2 minutes. Both windows were back with their text, both took keys, and no "isn't responding" box came in 10 s |
+| Log off leaves nothing after 10 s | from Start and from the cover screen: no process, no bus, no display socket. A second desktop's processes went on |
+| A password change, two desktops | one open on another sign-in and one left: nothing of either after 10 s. The desktop of the tab that changed it went on |
+| `npm run check` | run by the controller on the merge |
+
+With 217 the id no longer has to be put back by hand: a browser that knew nothing of the desktop got it, with both windows, the same shell and
+foot's text, in five of five tries, the window 1.2 seconds after the page began to load.
+With `DESKTOP_KEEP_HOURS=0` the desktop was there after 27 s, awake, and gone after 36. A left desktop with foot and a Terminal costs about
+15 MiB, and 4 more in the host.
+A phone that changes networks was not walked; the tests hold it with a socket that never answers.
+
+**Tests:** the service with fake timers, both gateways with real sockets, shells and processes, the route's refusals. 13 failed on the old
+gateways, and three rules broken one at a time were each seen by a test. Each mend has one that failed without it.

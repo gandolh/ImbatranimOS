@@ -28,7 +28,7 @@ Settings → Linux apps searches the release's list (streamed into a 12 MB
 index), installs and removes from the tab that holds the session, and frees
 space; installed apps appear in Start and launch into the tab. 06 is done:
 an app lives with its tab (a reload within 30 s finds it, closing the tab
-stops it), sleeps under the cover screen, and goes quiet when hidden or
+stops it; since 2026-12-27 it [waits 24 hours, frozen](decisions-sessions-and-weight.md#how-a-left-desktop-is-kept)), sleeps under the cover screen, and goes quiet when hidden or
 minimized; tini is PID 1. The owner merged the branch into `main` on 2026-11-03 (PR 1, `0cba6ab`), and this repo's `main` merged it after the theme briefs. The
 grill of 2026-11-03 settled what it left open
 ([decisions-linux-apps-built.md](decisions-linux-apps-built.md)).

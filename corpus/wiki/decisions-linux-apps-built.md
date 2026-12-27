@@ -32,7 +32,8 @@ already stops everything the session started, so nothing is left behind.
   ([decisions-terminal.md](decisions-terminal.md)). Built 2026-11-22: an app
   started with a bare `&` ends when its Terminal window closes; `nohup`,
   `disown` and `setsid` keep it for the session, and `docs/architecture.md`
-  says so.
+  says so. Since 2026-12-27 the session ends at the log off or
+  [24 hours after the tab](decisions-sessions-and-weight.md#how-a-left-desktop-is-kept), not 30 s.
 
 ## Changes and launches come only from the tab that holds the session
 _2026-11-03_ — In the Linux apps pane, installing, removing and Free space,

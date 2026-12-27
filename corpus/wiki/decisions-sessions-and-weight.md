@@ -6,7 +6,7 @@ updated: 2026-12-27
 # Decisions: sessions, weight, addresses and light games (2026-12-23)
 
 Answered by the owner after [the weight and reach research](research-weight-and-reach.md). Changing one needs an
-explicit revisit and a `log.md` entry. None of it is built when this is written.
+explicit revisit and a `log.md` entry.
 
 ## A desktop outlives its tab
 _2026-12-23_. The owner: "I think we should have some persistence layer, as most as it is reasonable to implement it".
@@ -14,7 +14,7 @@ Closing a tab leaves the desktop, and logging off ends it. It is kept for 24 hou
 freeze. The next tab continues the desktop that was left last, on any device. Apps come back with what was open, and
 unsaved text as a draft. Two tabs open together stay two desktops.
 
-It comes in four steps: [216](../briefs/todo/216-a-desktop-keeps-running-when-its-tab-goes.md) the processes,
+It comes in four steps: [216](../briefs/done/216-a-desktop-keeps-running-when-its-tab-goes.md) the processes (built 2026-12-27),
 [217](../briefs/todo/217-the-next-tab-continues-your-desktop.md) the windows,
 [218](../briefs/todo/218-windows-come-back-with-what-was-open.md) their contents and
 [219](../briefs/blocked/219-your-desktop-moves-to-the-device-in-your-hand.md) the hand-over between two open devices,

@@ -30,7 +30,8 @@ display.
   `/api/pty` (backend `pty` module; session check on upgrade,
   backpressure, revocation sweep). The fork's HTTP `repl` module is
   deleted — absorbed. Since 2026-11-22 a shell outlives a socket that
-  closes without the window's `close` frame for 30 s, and the window
+  closes without the window's `close` frame, for
+  [24 hours](decisions-sessions-and-weight.md#how-a-left-desktop-is-kept) since 2026-12-27, and the window
   comes back to it with the token it keeps across a reload
   (`system.window.saveState`; [decisions-terminal.md](decisions-terminal.md)).
 - **Files** — explorer over the real home dir (`files` module, `home`

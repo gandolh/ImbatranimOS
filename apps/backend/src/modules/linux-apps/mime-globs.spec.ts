@@ -1,5 +1,5 @@
 import { claimOfGlob, claimsOf, loadGlobs, parseGlobs } from "./mime-globs";
-import { mkdirSync, mkdtempSync, writeFileSync } from "fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "fs";
 import { tmpdir } from "os";
 import { join } from "path";
 
@@ -17,6 +17,17 @@ const GLOBS2 = [
 ].join("\n");
 
 describe("shared-mime-info globs", () => {
+  const profiles: string[] = [];
+  const makeProfile = () => {
+    const profile = mkdtempSync(join(tmpdir(), "globs-"));
+    profiles.push(profile);
+    return profile;
+  };
+
+  afterEach(() => {
+    for (const profile of profiles.splice(0)) rmSync(profile, { recursive: true, force: true });
+  });
+
   it("reads an extension, or a whole name, as the claim a glob makes", () => {
     expect(claimOfGlob("*.odt")).toBe("odt");
     expect(claimOfGlob("*.ODT")).toBe("odt");
@@ -48,7 +59,7 @@ describe("shared-mime-info globs", () => {
   });
 
   it("loads the profile's database, or says it is not there", async () => {
-    const profile = mkdtempSync(join(tmpdir(), "globs-"));
+    const profile = makeProfile();
     const noImage = join(profile, "no-image-mime");
     expect(await loadGlobs(profile, noImage)).toMatchObject({
       missing: expect.stringContaining("globs2") as string,
@@ -60,7 +71,7 @@ describe("shared-mime-info globs", () => {
   });
 
   it("falls back to the image's database when the profile has none", async () => {
-    const profile = mkdtempSync(join(tmpdir(), "globs-"));
+    const profile = makeProfile();
     const image = join(profile, "image-mime");
     mkdirSync(image, { recursive: true });
     writeFileSync(join(image, "globs2"), GLOBS2);

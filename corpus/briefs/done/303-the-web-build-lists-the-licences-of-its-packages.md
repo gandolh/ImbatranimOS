@@ -85,3 +85,35 @@ All settled. None is open.
 - `npm run check` exits 0.
 
 Deploy step: `server`, the owner's.
+
+## Outcome (2026-12-27)
+
+Built as decided. Ready for deploy (`server`).
+
+- **`licenses/PACKAGES.txt`** is Vite's own list (`build.license`), 161 kB. It has 112 packages: 107 under MIT, 2 ISC, 2 MPL-2.0 and 1 BSD-3-Clause.
+  **Each has its licence name and its text,** so there is none to name here.
+- **`licenses/MONACO-NOTICES.txt`** is copied by the build out of the Monaco that the Code Editor resolves. The build fails when the file isn't there.
+- **`licenses/OFL-1.1.txt`** is in the repo, with the four copyright lines as they stand in the font files.
+- **`scripts/media-player-notice.test.mjs`** compares `NOTICE.txt` with both installed packages and with the FFmpeg commit in the decoder's README. In a
+  scratch copy a wrong version of either, a wrong commit and a missing line each failed, with a sentence that says what to write where.
+
+**What is in the build and not in the list,** each with its reason:
+
+- **Monaco's five workers** are built apart. Their maps name Monaco alone, which is listed.
+- **`assets/mediabunny-ac3.worker-*.js`** is copied as a file. `@mediabunny/ac3` is listed, and `NOTICE.txt` covers it.
+- **Three small scripts of Vite and Rolldown** (`preload-helper`, `rolldown-runtime`, `__vite-browser-external`, 3 kB together): the build tool writes
+  them, and no package is behind them.
+- **Tailwind CSS** writes the stylesheet, and Vite's list looks at scripts alone. The stylesheet begins with its name, version, licence and address.
+- **Inside Monaco:** DOMPurify, which Monaco's notices don't name, and nine parts of Microsoft's own (`esm/external/`), under the licence of Monaco.
+  Tailwind's and DOMPurify's texts are [a todo](../../todos/two-licence-texts-the-web-build-cant-see.md).
+
+| Acceptance | Evidence |
+|---|---|
+| Every package in the source maps has a line | 252 maps, the five workers' among them, name 112 packages. The list has the same 112 |
+| The files under `assets/` have the same names and sizes | 648 before and after, and the same bytes |
+| Each file of the folder answers 200 as text to a signed-in person | On the built server with the built web files, not in the image: all six answer 200, `text/plain; charset=utf-8`, and open in a tab. As `NOTICE.txt` does today, they also answer without a sign-in |
+| The first load asks for none of them | 127 requests in Chromium, none for a licence file |
+| `npm run check` exits 0 | Not run here: once for the whole batch, on the merged main. Typecheck, ESLint, Prettier and the new test pass |
+
+**Found on the way, and older:** a new version of a package that only an add-on uses doesn't make turbo build the desktop again, so a kept build could
+be sent with the old package and the old list. It is [a todo](../../todos/a-new-version-in-an-add-on-doesnt-rebuild-the-desktop.md).

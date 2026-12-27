@@ -3,7 +3,7 @@
 Each file is one family's latin subset, served from the desktop's own origin.
 Three are variable on the `wght` axis; Solway is its one weight, 700.
 `index.css` says why they are vendored. All four are under the SIL Open Font
-License 1.1.
+License 1.1. Its text and their copyright lines are in `apps/core/public/licenses/OFL-1.1.txt`.
 
 | File | Family, version | Source | Used for |
 |---|---|---|---|

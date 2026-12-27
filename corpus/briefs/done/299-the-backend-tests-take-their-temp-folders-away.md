@@ -57,3 +57,24 @@ All settled. None is open.
   that folder holds nothing but Jest's own cache. Before the change it held the four kinds.
 - The same tests run and pass as before, by the counts that Jest prints.
 - `npm run check` exits 0.
+
+## Outcome (2026-12-27)
+
+Built as decided. Tests alone, so nothing to deploy.
+
+- **The upload tests** (`imb-up-`, `imb-155-`) stage their file in the spec's own `outside` folder, and the empty home of the log test
+  (`imb-b84-empty-`) is made inside the test's home. The `afterEach` that was there removes both, so nothing has to be written down.
+- **`mime-globs.spec.ts`** had no clean-up. It writes each profile folder down as it makes it, and a new `afterEach` removes them.
+- **A fifth place, found by the first run:** `linux-apps/dbus/bus.integration.spec.ts` removes its folders but left one now and then (`imb-bus-`,
+  `imb-run-`), 3 in 12 runs of the spec. It stops its `dbus-daemon` and removes the folder at once, while the daemon takes its socket away. Node's
+  `rmSync` stops at a file that goes under it and reports nothing: in a test of its own it left the folder 20 times in 20. `rm` of `fs/promises` goes
+  on, 0 in 20. The spec uses that now, and 12 runs left nothing.
+
+| Acceptance | Evidence |
+|---|---|
+| With `TMPDIR` on a new empty folder, both suites leave nothing but Jest's cache | Before: 2 `globs-`, 2 `imb-155-`, 1 `imb-b84-empty-`, 8 `imb-up-`, 1 `imb-bus-`, 1 `imb-run-`. After: `jest_rs`, which is Jest's, and `node-compile-cache`, which is Node's. The e2e suite left only those two before, too |
+| The same tests run and pass | 2869 and 283 tests before and after. After: 2866 passed and 3 skipped, and 283 passed |
+| `npm run check` exits 0 | Not run here: once for the whole batch, on the merged main. `npm run check:fast` exits 0 |
+
+The run before had 18 failures, all in tests that need `xz` or GNU `tar`, which the dev image lacks. The runs after had both in their `PATH`, from a
+scratch folder. They were made together with [brief 300](300-the-backend-tests-have-a-home-of-their-own.md).

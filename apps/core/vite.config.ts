@@ -1,5 +1,6 @@
-import { writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { readFile, writeFile } from "node:fs/promises";
+import { createRequire } from "node:module";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { brotliCompress, constants, gzip } from "node:zlib";
@@ -10,6 +11,7 @@ import type { ISOLATION_HEADERS } from "../backend/src/security-headers.ts";
 
 const CORE_DIR = fileURLToPath(new URL(".", import.meta.url));
 const BACKEND_DIR = fileURLToPath(new URL("../backend", import.meta.url));
+const CODE_EDITOR = new URL("../add-ons/code-editor/package.json", import.meta.url);
 
 function devProxy(base: string, backendPort: string) {
   const prefix = base.replace(/\/+$/, "");
@@ -81,15 +83,31 @@ function precompress(): Plugin {
   };
 }
 
+function monacoNotices(): Plugin {
+  return {
+    name: "imbatranim:monaco-notices",
+    apply: "build",
+    async generateBundle() {
+      const entry = createRequire(CODE_EDITOR).resolve("monaco-editor");
+      this.emitFile({
+        type: "asset",
+        fileName: "licenses/MONACO-NOTICES.txt",
+        source: await readFile(join(dirname(entry), "../../ThirdPartyNotices.txt")),
+      });
+    },
+  };
+}
+
 export default defineConfig(({ mode }) => {
   const base = loadEnv(mode, CORE_DIR, "VITE_BASE").VITE_BASE || "/";
   const backendPort = loadEnv(mode, BACKEND_DIR, "PORT").PORT || "3001";
 
   return {
     base,
-    plugins: [react(), tailwindcss(), precompress()],
+    plugins: [react(), tailwindcss(), precompress(), monacoNotices()],
     build: {
       chunkSizeWarningLimit: 2_800,
+      license: { fileName: "licenses/PACKAGES.txt" },
     },
     server: {
       proxy: devProxy(base, backendPort),

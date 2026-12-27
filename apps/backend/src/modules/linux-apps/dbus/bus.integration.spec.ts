@@ -1,6 +1,7 @@
 import { execFile, spawn, spawnSync, type ChildProcess } from "node:child_process";
 import { once } from "node:events";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
@@ -44,9 +45,9 @@ withBus("the notification service on a real session bus", () => {
     await once(daemon.stdout!, "data");
   });
 
-  afterAll(() => {
+  afterAll(async () => {
     daemon.kill();
-    rmSync(dir, { recursive: true, force: true });
+    await rm(dir, { recursive: true, force: true });
   });
 
   it("answers GLib's calls, and tells listeners when one closes", async () => {
@@ -243,10 +244,11 @@ withBus("the bus the backend starts for a desktop session", () => {
       FILES_ROOT: join(runtimeDir, "home"),
     };
   });
-  afterEach(() => {
+  // The daemons take their sockets away as they end. `rmSync` stops at a file that goes under it and says nothing.
+  afterEach(async () => {
     for (const pid of pids.splice(0)) process.kill(pid);
     process.env = kept;
-    rmSync(runtimeDir, { recursive: true, force: true });
+    await rm(runtimeDir, { recursive: true, force: true });
   });
 
   const ask = (address: string, method: string) =>

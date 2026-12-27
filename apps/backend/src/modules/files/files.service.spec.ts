@@ -554,7 +554,7 @@ describe("FilesService (jail + real filesystem)", () => {
 
   describe("uploadFile is atomic", () => {
     async function stageTmp(content: string): Promise<string> {
-      const dir = await fs.mkdtemp(join(os.tmpdir(), "imb-up-"));
+      const dir = await fs.mkdtemp(join(outside, "imb-up-"));
       const p = join(dir, "upload.bin");
       await fs.writeFile(p, content);
       return p;
@@ -652,7 +652,7 @@ describe("FilesService (jail + real filesystem)", () => {
 
   describe("saves detect external changes", () => {
     const tmpUpload = async (content: string) => {
-      const dir = await fs.mkdtemp(join(os.tmpdir(), "imb-155-"));
+      const dir = await fs.mkdtemp(join(outside, "imb-155-"));
       const p = join(dir, "up.bin");
       await fs.writeFile(p, content);
       return p;

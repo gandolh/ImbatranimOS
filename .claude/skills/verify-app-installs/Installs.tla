@@ -7,11 +7,11 @@ EXTENDS Integers, Sequences, FiniteSets
 
 CONSTANTS
   Installs, Uninstalls, Restarts,  \* how many of each there can be
-  OneQueue,                  \* two rules of the code, TRUE as it is: builds and URL checks take turns,
-  RefusesWhileInstalling,    \* and an uninstall is refused while an install of the app waits or runs
-  RefusesWhileUninstalling,  \* three rules it does not have, FALSE as it is: an app being uninstalled takes no install
-                             \* and starts no server,
-  KeepsAccepted,             \* an accepted install is in the database until it is installed or dealt with,
+  OneQueue,                  \* three rules of the code, TRUE as it is: builds and URL checks take turns,
+  RefusesWhileInstalling,    \* an uninstall is refused while an install of the app waits or runs,
+  RefusesWhileUninstalling,  \* and an app being uninstalled takes no install and starts no server
+  KeepsAccepted,             \* two rules it does not have, FALSE as it is: an accepted install is in the database until
+                             \* it is installed or dealt with,
   KeepsQueuedClone           \* and a clean-up leaves the clone of an install that waits its turn
 
 I == 1..Installs
@@ -57,6 +57,8 @@ Folder(i) == IF i \in cloned THEN Check ELSE i
 
 (* isInstalling *)
 Installing == job # 0 /\ Waits(job)
+
+(* The map `uninstalling` *)
 Uninstalling == \E u \in U : uninstall[u] \in {"stopping", "deleted", "cleaning"}
 
 (* PendingInspections.holds *)

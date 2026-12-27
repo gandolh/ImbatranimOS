@@ -220,6 +220,11 @@ export class MarketplaceService implements OnModuleInit {
    */
   private readonly urlJobs = new Map<string, Known>();
   /**
+   * The descriptors being uninstalled, with how many uninstalls each has. Such an app takes no install, whose job and
+   * build the uninstall would delete, and starts no server, which would outlive it.
+   */
+  private readonly uninstalling = new Map<string, number>();
+  /**
    * Builds run one at a time: two at once is twice the memory and CPU. A URL
    * check's clone takes its turn here too, so git work never
    * overlaps.
@@ -306,6 +311,13 @@ export class MarketplaceService implements OnModuleInit {
   isInstalling(id: string): boolean {
     const job = this.jobs.get(id);
     return !!job && job.state !== "failed";
+  }
+
+  /** A 409 while the app is being uninstalled. */
+  private refuseWhileUninstalling(d: Descriptor): void {
+    if (this.uninstalling.has(d.id)) {
+      throw new ConflictException(`${d.name} is being uninstalled; wait for that to finish`);
+    }
   }
 
   row(id: string): InstalledRow | undefined {
@@ -523,6 +535,7 @@ export class MarketplaceService implements OnModuleInit {
     if (this.jobs.has(id) && this.jobs.get(id)?.state !== "failed") {
       throw new ConflictException(`${d.name} is being installed`);
     }
+    this.refuseWhileUninstalling(d);
     const cwd = this.installedRoot(row);
     if (cwd === null) throw new ConflictException(`${d.name} has no build here. Reinstall it`);
     return {
@@ -553,6 +566,7 @@ export class MarketplaceService implements OnModuleInit {
     if (this.isInstalling(id)) {
       throw new ConflictException(`${d.name} is already being installed`);
     }
+    this.refuseWhileUninstalling(d);
     if (!url) return this.enqueue(id, { kind: "catalog", d });
     const verified = this.verified();
     const listed = verifiedEntry(verified, url.source.repo, url.source.subdir);
@@ -576,6 +590,7 @@ export class MarketplaceService implements OnModuleInit {
     if (this.isInstalling(id)) {
       throw new ConflictException(`${target.d.name} is already being installed`);
     }
+    this.refuseWhileUninstalling(target.d);
     this.urlJobs.set(id, {
       d: target.d,
       url: { source: target.source, trust: target.trust },
@@ -636,7 +651,7 @@ export class MarketplaceService implements OnModuleInit {
    * caches of its apps. Their settings, data and state stay for a reinstall,
    * and so do their recents, unless `removeData`, which takes those folders
    * first (if they can't be removed, the app stays installed and the error
-   * says so), then their recents.
+   * says so), then their recents. Until it ends, the app is {@link uninstalling}.
    */
   async uninstall(id: string, { removeData = false }: { removeData?: boolean } = {}): Promise<void> {
     if (!isAppId(id)) throw new NotFoundException();
@@ -647,29 +662,36 @@ export class MarketplaceService implements OnModuleInit {
     const row = this.row(id);
     if (!row && !job) throw new NotFoundException();
     const apps = appsOfRow(row, id);
-    await this.installed.whileLeaving(apps, async () => {
-      for (const app of apps) {
-        this.appTokens.revokeApp(app);
-        this.grants.revokeApp(app);
-      }
-      await this.servers.stop(id);
-      if (removeData) {
-        try {
-          await this.data.removeFolders(apps, KEPT_DATA_KINDS);
-        } catch (err) {
-          throw new InternalServerErrorException(
-            `Its data could not be removed, so it is still installed: ${String(err)}`,
-          );
+    this.uninstalling.set(id, (this.uninstalling.get(id) ?? 0) + 1);
+    try {
+      await this.installed.whileLeaving(apps, async () => {
+        for (const app of apps) {
+          this.appTokens.revokeApp(app);
+          this.grants.revokeApp(app);
         }
-        this.recent.removeApps(apps);
-      }
-      this.dbs.db.prepare("DELETE FROM marketplace_apps WHERE id = ?").run(id);
-      this.jobs.delete(id);
-      this.urlJobs.delete(id);
-      await this.removeBuilds(id, null);
-      await fs.rm(this.logPath(id), { force: true });
-      await this.data.removeCaches(apps);
-    });
+        await this.servers.stop(id);
+        if (removeData) {
+          try {
+            await this.data.removeFolders(apps, KEPT_DATA_KINDS);
+          } catch (err) {
+            throw new InternalServerErrorException(
+              `Its data could not be removed, so it is still installed: ${String(err)}`,
+            );
+          }
+          this.recent.removeApps(apps);
+        }
+        this.dbs.db.prepare("DELETE FROM marketplace_apps WHERE id = ?").run(id);
+        this.jobs.delete(id);
+        this.urlJobs.delete(id);
+        await this.removeBuilds(id, null);
+        await fs.rm(this.logPath(id), { force: true });
+        await this.data.removeCaches(apps);
+      });
+    } finally {
+      const left = (this.uninstalling.get(id) ?? 1) - 1;
+      if (left > 0) this.uninstalling.set(id, left);
+      else this.uninstalling.delete(id);
+    }
   }
 
   private async build(id: string, target: BuildTarget, job: Job): Promise<void> {

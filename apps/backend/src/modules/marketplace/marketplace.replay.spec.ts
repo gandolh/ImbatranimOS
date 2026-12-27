@@ -18,6 +18,8 @@ const REPO = "https://example.com/r.git";
 const SERVER = `require("http").createServer((_, res) => res.end()).listen(process.env.PORT, process.env.HOST);
 process.on("SIGTERM", () => setTimeout(() => process.exit(), 500));`;
 
+const URL_ID = deriveAppId(REPO, null);
+
 /**
  * The paths that `.claude/skills/verify-app-installs` found, on the real code. A path that breaks a rule today is a
  * test that is expected to fail. The fetch is a stand-in that writes the app's files; an app's server is one too,
@@ -33,6 +35,7 @@ describe("the Marketplace, in the orders the model found", () => {
   /** The waits for a server's end that have not ended, oldest first. Null: none waits. */
   let stops: (() => void)[] | null;
   let fetchFails: boolean;
+  let removalFails: boolean;
 
   const standIn = {
     status: () => ({ state: "stopped" }),
@@ -48,7 +51,8 @@ describe("the Marketplace, in the orders the model found", () => {
 
   const start = (db: DbService, held: PendingInspections, run: MarketplaceServers) => {
     const revoke = { revokeApp: () => undefined } as never;
-    const data = { removeFolders: () => Promise.resolve(), removeCaches: () => Promise.resolve() } as never;
+    const removeFolders = () => (removalFails ? Promise.reject(new Error("no")) : Promise.resolve());
+    const data = { removeFolders, removeCaches: () => Promise.resolve() } as never;
     const recent = { removeApps: () => undefined } as never;
     const installed = new InstalledApps(db, config);
     const made = new MarketplaceService(db, config, run, held, data, revoke, revoke, installed, recent);
@@ -95,6 +99,7 @@ describe("the Marketplace, in the orders the model found", () => {
     servers = new MarketplaceServers();
     stops = null;
     fetchFails = false;
+    removalFails = false;
     store = start(dbs, pendings, standIn);
   });
 
@@ -129,13 +134,33 @@ describe("the Marketplace, in the orders the model found", () => {
     return { installed, job };
   };
 
+  /** A checked app from a URL, "Notes", that waits for Install or Cancel, with its clone on the disk. */
+  const checked = async (build: string) => {
+    const source = { url: REPO, repo: REPO, ref: "main", commit: SHA, subdir: null };
+    const manifest = {
+      schemaVersion: 2,
+      name: "Notes",
+      type: "static",
+      build: { command: ["node", "-e", "0"], entry: "dist/app.mjs" },
+      capabilities: [],
+      minSystemVersion: 2,
+    };
+    const parsed = parseNativeManifest(manifest, source, { allowLocalRepos: false });
+    if (!parsed.ok) throw new Error(parsed.problem);
+    const buildId = `${SHA.slice(0, 12)}-${build}`;
+    const dir = store.buildDir(URL_ID, buildId);
+    await writeApp(dir);
+    const native = { descriptor: parsed.descriptor, manifest };
+    return pendings.add({ id: URL_ID, buildId, dir, root: "", source, native });
+  };
+
   /** Goes on once `count` waits for a server's end have begun. */
   const waiting = async (count: number) => {
     for (let i = 0; i < 300 && (stops?.length ?? 0) < count; i++) await new Promise((r) => setTimeout(r, 10));
     expect(stops).toHaveLength(count);
   };
 
-  it.failing("an install accepted during an uninstall ends as the app or as a failure in the list", async () => {
+  it("an install accepted during an uninstall ends as the app or as a failure in the list", async () => {
     await installed();
     stops = [];
     const uninstall = store.uninstall("demo");
@@ -149,7 +174,7 @@ describe("the Marketplace, in the orders the model found", () => {
     expect({ accepted, seen: app !== null || job?.state === "failed" }).toEqual({ accepted, seen: accepted });
   });
 
-  it.failing("an app installed during an uninstall has its files", async () => {
+  it("an app installed during an uninstall has its files", async () => {
     await installed();
     stops = [];
     const uninstall = store.uninstall("demo");
@@ -162,7 +187,7 @@ describe("the Marketplace, in the orders the model found", () => {
     expect((await listed()).installed?.missing ?? false).toBe(false);
   });
 
-  it.failing("an app that was uninstalled last does not come back", async () => {
+  it("an app that was uninstalled last does not come back", async () => {
     await installed();
     let free = () => {};
     const before = store.runQueued(() => new Promise<void>((r) => (free = r)));
@@ -190,7 +215,7 @@ describe("the Marketplace, in the orders the model found", () => {
     expect({ gone, row: gone && store.row("demo") !== undefined }).toEqual({ gone, row: false });
   });
 
-  it.failing("an app's server does not run on after its uninstall, though a window asks for it meanwhile", async () => {
+  it("an app's server does not run on after its uninstall, though a window asks for it meanwhile", async () => {
     store = start(dbs, pendings, servers);
     await installed();
     const ask = () => servers.acquire("demo", () => store.serverSpec("demo")).catch(() => null);
@@ -200,6 +225,54 @@ describe("the Marketplace, in the orders the model found", () => {
     await uninstall;
 
     expect(servers.status("demo").state).toBe("stopped");
+  });
+
+  it("an app being uninstalled says so to an install, to one from its URL and to a window that wants its server", async () => {
+    const urlApps = new MarketplaceUrlApps(store, config, pendings);
+    await urlApps.install(await checked("00000001"), true);
+    await installed();
+    const update = await checked("00000002");
+    const refusal = async (ask: () => unknown) => {
+      try {
+        await ask();
+      } catch (err) {
+        if (err instanceof ConflictException) return err.message;
+        throw err;
+      }
+      return null;
+    };
+    stops = [];
+    const uninstalls = [store.uninstall("demo"), store.uninstall(URL_ID)];
+
+    const demo = "Demo is being uninstalled; wait for that to finish";
+    expect(await refusal(() => store.install("demo"))).toBe(demo);
+    expect(await refusal(() => store.serverSpec("demo"))).toBe(demo);
+    expect(await refusal(() => urlApps.install(update, true))).toBe(
+      "Notes is being uninstalled; wait for that to finish",
+    );
+    for (const stop of stops) stop();
+    stops = null;
+    await Promise.all(uninstalls);
+
+    await urlApps.install(update, true);
+    await store.settled();
+    expect((await store.listed(URL_ID))[0]).toMatchObject({ installed: { missing: false }, job: null });
+  });
+
+  it("an app takes an install again once its last uninstall has ended, also one that failed", async () => {
+    await installed();
+    stops = [];
+    removalFails = true;
+    const failed = store.uninstall("demo", { removeData: true });
+    const second = store.uninstall("demo", { removeData: true });
+    stops[0]();
+    await expect(failed).rejects.toThrow("it is still installed");
+    expect(install()).toBe(false);
+
+    stops[1]();
+    await expect(second).rejects.toThrow("it is still installed");
+    stops = null;
+    await installed();
   });
 
   it("an app can't be uninstalled while its install waits, and stays installed", async () => {
@@ -229,19 +302,8 @@ describe("the Marketplace, in the orders the model found", () => {
   });
 
   it.failing("the clean-up of one install leaves the clone of the next one that was accepted", async () => {
-    const id = deriveAppId(REPO, null);
-    const source = { url: REPO, repo: REPO, ref: "main", commit: SHA, subdir: null };
-    const build = { command: ["node", "-e", "0"], entry: "dist/app.mjs" };
-    const manifest = { schemaVersion: 2, name: "Notes", type: "static", build, capabilities: [], minSystemVersion: 2 };
-    const parsed = parseNativeManifest(manifest, source, { allowLocalRepos: false });
-    if (!parsed.ok) throw new Error(parsed.problem);
     const urlApps = new MarketplaceUrlApps(store, config, pendings);
-    const checked = async (buildId: string) => {
-      const dir = store.buildDir(id, buildId);
-      await writeApp(dir);
-      return pendings.add({ id, buildId, dir, root: "", source, native: { descriptor: parsed.descriptor, manifest } });
-    };
-    const [one, two] = [await checked(`${SHA.slice(0, 12)}-00000001`), await checked(`${SHA.slice(0, 12)}-00000002`)];
+    const [one, two] = [await checked("00000001"), await checked("00000002")];
     jest.spyOn(store, "removeBuilds").mockImplementationOnce(async (app, keep) => {
       await urlApps.install(two, true);
       await store.removeBuilds(app, keep);
@@ -250,6 +312,6 @@ describe("the Marketplace, in the orders the model found", () => {
     await store.settled();
     await store.settled();
 
-    expect((await store.listed(id))[0]).toMatchObject({ installed: { missing: false }, job: null });
+    expect((await store.listed(URL_ID))[0]).toMatchObject({ installed: { missing: false }, job: null });
   });
 });

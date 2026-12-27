@@ -20,29 +20,31 @@ anything else can come in after it.
 
 ## What it says
 
-`OneAtATime` holds for the code as it is. The other five break. The code marks an app as being installed, so an
-uninstall is refused then. Nothing marks one that is being uninstalled.
+With no restart, every rule but `CloneStays` holds for the code as it is (`Installs.today.cfg`). An app that is being
+installed can't be uninstalled, and one that is being uninstalled takes no install and starts no server. Two paths are
+still open:
 
 | Config | The path | Breaks |
 |---|---|---|
-| `Installs.today.cfg` | An uninstall waits for the app's server to end. An install is accepted. The uninstall goes on and deletes the new install's job. The build fails, and the list shows nothing | `InstallIsSeen` |
-| `Installs.today-files.cfg` | The same start. The uninstall removes the folder of the build, which then writes its row | `RowHasFiles` |
-| `Installs.today-comes-back.cfg` | The same start. With the job gone, a second install is accepted, and the end of the first deletes the second one's job. So the next uninstall is not refused, answers, and the second install brings the app back | `GoneStaysGone` |
-| `Installs.today-server.cfg` | An uninstall waits for the server to end. A window in another tab asks for the server, and a new one starts. The uninstall ends and leaves it | `GoneStopsServer` |
 | `Installs.today-restart.cfg` | The backend restarts during an install. `jobs` was in memory | `InstallIsSeen` |
 | `Installs.today-clone.cfg` | Two checks of one app wait for an answer. The first is installed, and the second is accepted when its row is written. The clean-up of the first removes the clone of the second | `CloneStays` |
 
-`marketplace.replay.spec.ts` has each path on the real code, as a test that is expected to fail (`it.failing`). The first
-four are [brief 289](../../../corpus/briefs/todo/289-an-app-being-uninstalled-takes-no-install.md), the fifth is
-[brief 290](../../../corpus/briefs/todo/290-an-install-that-a-restart-cut-off-says-so.md). The last one has no brief.
+The first is [brief 290](../../../corpus/briefs/todo/290-an-install-that-a-restart-cut-off-says-so.md). The other has no
+brief. With both fixed every rule holds, also over two restarts (`Installs.fixed.cfg`).
 
-With the three fixes together every rule holds, also over two restarts (`Installs.fixed.cfg`). Two more configs take a
-rule of the code away:
+Six configs each take a rule of the code away. The last four are paths the code had until 2026-12-27:
 
 | Config | Without this | Breaks |
 |---|---|---|
 | `Installs.no-queue.cfg` | builds and URL checks taking turns | `OneAtATime` |
 | `Installs.no-refusal.cfg` | the refusal of an uninstall while the app is being installed | `GoneStaysGone` |
+| `Installs.no-uninstall-mark.cfg` | the map `uninstalling`. An uninstall waits for the app's server to end. An install is accepted. The uninstall goes on and deletes the new install's job. The build fails, and the list shows nothing | `InstallIsSeen` |
+| `Installs.no-uninstall-mark-files.cfg` | the same. The uninstall removes the folder of the build, which then writes its row | `RowHasFiles` |
+| `Installs.no-uninstall-mark-comes-back.cfg` | the same. With the job gone, a second install is accepted, and the end of the first deletes the second one's job. So the next uninstall is not refused, answers, and the second install brings the app back | `GoneStaysGone` |
+| `Installs.no-uninstall-mark-server.cfg` | the same map. A window in another tab asks for the server while the uninstall waits for the old one to end, and a new one starts. The uninstall ends and leaves it | `GoneStopsServer` |
+
+`marketplace.replay.spec.ts` has each path on the real code. The two that are still open are tests that are expected to
+fail (`it.failing`).
 
 What it leaves out: two apps at once, which share only the queue. The app's data, tokens and recents. A server that
 crashes or that nobody needs any more. A check that expires, which counts as cancelled. The steps inside a build: they

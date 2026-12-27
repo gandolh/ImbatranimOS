@@ -163,6 +163,12 @@ export type DesktopItem =
   | { kind: "launcher"; key: string; path: string; label: string; app: AppConfig }
   | { kind: "folder" | "file"; key: string; path: string; label: string };
 
+/** The app a launcher opens, or undefined when it names none of `apps`: the desktop and search then hide it. */
+export function launcherApp<T extends AppRef>(launcher: Launcher | undefined, apps: readonly T[]): T | undefined {
+  const appId = openedApp(launcher);
+  return appId === null ? undefined : apps.find((app) => app.id === appId);
+}
+
 const byName = (a: DesktopItem, b: DesktopItem) =>
   a.key.localeCompare(b.key, undefined, { numeric: true, sensitivity: "base" });
 
@@ -171,7 +177,6 @@ export function desktopItems(
   launchers: Readonly<Record<string, Launcher>>,
   apps: readonly AppConfig[],
 ): DesktopItem[] {
-  const order = new Map(apps.map((app, i) => [app.id, i]));
   const shown: { at: number; item: DesktopItem }[] = [];
   const folders: DesktopItem[] = [];
   const files: DesktopItem[] = [];
@@ -184,11 +189,10 @@ export function desktopItems(
       files.push({ ...base, kind: "file" });
     } else {
       const launcher = launchers[entry.path];
-      const appId = openedApp(launcher);
-      const at = appId === null ? undefined : order.get(appId);
-      if (at === undefined) continue;
-      const app = apps[at];
-      shown.push({ at, item: { ...base, kind: "launcher", label: launcher?.name ?? app.name, app } });
+      const app = launcherApp(launcher, apps);
+      if (!app) continue;
+      const label = launcher?.name ?? app.name;
+      shown.push({ at: apps.indexOf(app), item: { ...base, kind: "launcher", label, app } });
     }
   }
   shown.sort((a, b) => a.at - b.at || byName(a.item, b.item));

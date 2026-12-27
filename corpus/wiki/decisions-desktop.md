@@ -1,6 +1,6 @@
 ---
 summary: The desktop is ~/Desktop (decided 2026-12-02, built 2026-12-04 in brief 126) — folders and files on it are real, an app icon is a launcher (a freedesktop desktop entry naming the app in X-Imbatranim-App, never run through Exec=), today's icons were seeded once in place, a new app gets one launcher once, a folder opens in Files, positions are keyed by file name, and the folder is listed every 15 s because 5 s missed the at-rest bar.
-updated: 2026-12-04
+updated: 2026-12-27
 ---
 
 # Decisions: the desktop
@@ -25,8 +25,9 @@ apps in them. Built 2026-12-04 (brief 126).
 - **No `Exec=` line is ever run.** The desktop and Files open the app the
   launcher names through `openApp`, so a file dropped in `~/Desktop` can't
   start a program. A launcher with no `X-Imbatranim-App`, or naming an app that
-  isn't installed or is turned off, is hidden on the desktop and stays in the
-  folder; a retired built-in's launcher opens its successor.
+  isn't installed or is turned off, is hidden on the desktop and in search
+  (since 2026-12-27) and stays in the folder; a retired built-in's launcher
+  opens its successor.
 - **Seeded once.** The first sign-in after the upgrade wrote a launcher for
   every app the desktop showed (the enabled apps minus Settings), at the place
   its icon had. The desktop store records that the seeding ran and every app

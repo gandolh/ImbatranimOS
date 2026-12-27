@@ -8558,7 +8558,7 @@ code before it became a brief. Nothing was built.
   buttons on a touch screen: on a touch screen Notepad's bar is as high as its buttons and wraps when they don't fit.
 - [Brief 306](briefs/todo/306-a-dead-key-makes-its-letter-in-every-linux-app.md), A dead key makes its letter in every
   Linux app: a dead key and a letter give the accented letter in GTK 4 apps too.
-- [Brief 307](briefs/todo/307-search-hides-the-launchers-the-desktop-hides.md), Search doesn't list a launcher that
+- [Brief 307](briefs/done/307-search-hides-the-launchers-the-desktop-hides.md), Search doesn't list a launcher that
   the desktop hides: search leaves out the launcher of an app that is gone or turned off.
 - [Brief 308](briefs/todo/308-a-linux-window-is-announced-before-its-first-picture.md), A Linux window is announced
   before its first picture: the host sends what waits in the outbox before the frames of the same step.
@@ -8659,3 +8659,9 @@ their icon, and not what opens them. [Brief 295](briefs/done/295-files-previews-
 With something typed, the palette lists apps first, the best match on top, in the order Start has. "Media Player" and Enter opens the Media Player,
 where it opened Calculator. In both places an app whose whole name was typed stands above one whose name goes on. The palette still shows every
 result. [Brief 304](briefs/done/304-the-command-palette-puts-the-named-app-first.md). Ready for deploy.
+
+## [2026-12-27] done | Search doesn't list a launcher that the desktop hides
+
+Start's search and the command palette leave out a launcher in the Desktop folder that names no app, or one that was removed or is turned off, as the
+desktop does. One rule serves both. The file stays where it is, and Files still shows it.
+[Brief 307](briefs/done/307-search-hides-the-launchers-the-desktop-hides.md). Ready for deploy.

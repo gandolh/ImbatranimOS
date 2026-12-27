@@ -69,7 +69,7 @@ Rejected for now: moving to Tailscale, or putting it in the image.
 with nothing installed.
 - *Consequence*: the slow way stays the normal one, so work that hides delay counts more
   ([221](../briefs/todo/221-the-tab-says-when-it-is-ready-for-the-next-frame.md),
-  [222](../briefs/todo/222-typed-letters-show-at-once-on-a-slow-link.md)).
+  [222](../briefs/done/222-typed-letters-show-at-once-on-a-slow-link.md)).
 
 ## No emulator yet, but light games must stay possible
 _2026-12-23_. The owner names the emulator when the time comes. Until then no brief for one. The desktop must stay

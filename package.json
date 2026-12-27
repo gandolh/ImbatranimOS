@@ -1,6 +1,6 @@
 {
   "name": "imbatranimos",
-  "version": "1.835.0",
+  "version": "1.836.0",
   "private": true,
   "license": "AGPL-3.0-only",
   "packageManager": "npm@11.21.3",
@@ -34,7 +34,7 @@
     "house-style:sync": "node vendor/house-style/bin/sync.mjs",
     "check": "node vendor/house-style/bin/check.mjs typecheck lint format:check check:conventions test",
     "check:fast": "node scripts/check-fast.mjs",
-    "check:conventions": "knip && depcruise apps/core/src packages/ui/src apps/add-ons/*/src apps/backend/src --cache node_modules/.cache/dependency-cruiser && node vendor/house-style/bin/check-base-ui.mjs"
+    "check:conventions": "knip && depcruise apps/core/src packages/ui/src apps/add-ons/*/src apps/backend/src --cache node_modules/.cache/dependency-cruiser && node vendor/house-style/bin/check-base-ui.mjs && node vendor/house-style/bin/check-models.mjs"
   },
   "dependencies": {
     "domutils": "file:./vendor/domutils-compat"

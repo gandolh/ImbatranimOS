@@ -1,0 +1,28 @@
+{
+  "covers": [
+    "apps/backend/src/modules/pty/pty-session.ts",
+    "apps/backend/src/modules/pty/pty.gateway.ts",
+    "apps/backend/src/modules/desktop-sessions/desktop-sessions.service.ts"
+  ],
+  "runs": {
+    "Shells.today.cfg": "AnsweringKeeps",
+    "Shells.today-asker.cfg": "AskerIsAnswered",
+    "Shells.today-close.cfg": "ClosedEnds",
+    "Shells.today-rest.cfg": "holds",
+    "Shells.shared-ping.cfg": "holds",
+    "Shells.fixed.cfg": "holds",
+    "Shells.close-not-noted.cfg": "ClosedEnds",
+    "Shells.two-holders.cfg": "OneTab",
+    "Shells.clock-goes-on.cfg": "RunningStays",
+    "Shells.no-release.cfg": "SignedOutLoses",
+    "Shells.any-cookie.cfg": "AnsweringKeeps"
+  },
+  "confirmed": {
+    "code": {
+      "apps/backend/src/modules/pty/pty-session.ts": "6abc2ac4ee4276492a6ceda9bf34f48c670ec740",
+      "apps/backend/src/modules/pty/pty.gateway.ts": "510af28487fdab26c517e661657bc11fc6618c29",
+      "apps/backend/src/modules/desktop-sessions/desktop-sessions.service.ts": "ffbbec4c3f36c2760c5dd44b6f3f296de789eecc"
+    },
+    "model": "4648e0b7a3abd275db2c3f6f04d80d5cd11e5b43d0cddd7f1c013a9feea62a87"
+  }
+}

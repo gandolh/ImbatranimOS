@@ -1,0 +1,74 @@
+---
+name: verify-app-installs
+description: Model-checks installing and removing a Marketplace app, so that an accepted install ends as the app or as a failure in the list, and an uninstalled app stays gone with its server stopped. Use before and after a change to MarketplaceService's install, installFromUrl, enqueue, build, uninstall, removeBuilds, serverSpec or sweepStaleBuilds, to MarketplaceServers' acquire or stop, to MarketplaceUrlApps' check or install, or to PendingInspections.
+---
+
+# Verify app installs
+
+One TLA+ model of one app: two installs, two uninstalls, one check of its URL, its server, and up to two restarts of the
+backend. TLC, a model checker, tries them in every order. One step is what runs between two `await`s, so
+anything else can come in after it.
+
+| Rule in `Installs.tla` | The harm when it breaks |
+|---|---|
+| `InstallIsSeen`: an accepted install ends as the installed app or as a failure in the list | The person waits for an app that never comes, and nothing says so |
+| `GoneStaysGone`: after "uninstalled" the app has no row and no build until somebody installs it again | An app that was removed is back |
+| `GoneStopsServer`: after "uninstalled" its server doesn't run | A program of a removed app runs on, from files that are deleted |
+| `RowHasFiles`: an installed app has the folder its row names | The desktop shows an app that can't open |
+| `OneAtATime`: one build or URL check runs at a time | Two builds take twice the memory, and the machine runs out |
+| `CloneStays`: the clone of an accepted install stays until its build has ended | The install fails for no reason of its own |
+
+## What it says
+
+`OneAtATime` holds for the code as it is. The other five break. The code marks an app as being installed, so an
+uninstall is refused then. Nothing marks one that is being uninstalled.
+
+| Config | The path | Breaks |
+|---|---|---|
+| `Installs.today.cfg` | An uninstall waits for the app's server to end. An install is accepted. The uninstall goes on and deletes the new install's job. The build fails, and the list shows nothing | `InstallIsSeen` |
+| `Installs.today-files.cfg` | The same start. The uninstall removes the folder of the build, which then writes its row | `RowHasFiles` |
+| `Installs.today-comes-back.cfg` | The same start. With the job gone, a second install is accepted, and the end of the first deletes the second one's job. So the next uninstall is not refused, answers, and the second install brings the app back | `GoneStaysGone` |
+| `Installs.today-server.cfg` | An uninstall waits for the server to end. A window in another tab asks for the server, and a new one starts. The uninstall ends and leaves it | `GoneStopsServer` |
+| `Installs.today-restart.cfg` | The backend restarts during an install. `jobs` was in memory | `InstallIsSeen` |
+| `Installs.today-clone.cfg` | Two checks of one app wait for an answer. The first is installed, and the second is accepted when its row is written. The clean-up of the first removes the clone of the second | `CloneStays` |
+
+`marketplace.replay.spec.ts` has each path on the real code, as a test that is expected to fail (`it.failing`). The first
+four are [brief 289](../../../corpus/briefs/todo/289-an-app-being-uninstalled-takes-no-install.md), the fifth is
+[brief 290](../../../corpus/briefs/todo/290-an-install-that-a-restart-cut-off-says-so.md). The last one has no brief.
+
+With the three fixes together every rule holds, also over two restarts (`Installs.fixed.cfg`). Two more configs take a
+rule of the code away:
+
+| Config | Without this | Breaks |
+|---|---|---|
+| `Installs.no-queue.cfg` | builds and URL checks taking turns | `OneAtATime` |
+| `Installs.no-refusal.cfg` | the refusal of an uninstall while the app is being installed | `GoneStaysGone` |
+
+What it leaves out: two apps at once, which share only the queue. The app's data, tokens and recents. A server that
+crashes or that nobody needs any more. A check that expires, which counts as cancelled. The steps inside a build: they
+are one step that needs the folder, and one that fails. The model lets any app be installed both from the catalog and
+from a URL, which is more than the code allows, so a new path has to be replayed.
+
+## Run it
+
+```sh
+node vendor/house-style/bin/check-models.mjs run verify-app-installs
+npx jest marketplace
+```
+
+The first needs Java 11 or later and takes seconds. The second runs in the dev container, in `apps/backend`.
+
+## When you change the code
+
+1. Change the model in the same way. The comment over each action names its function, and one action is what runs between
+   two `await`s. A new `await` splits an action in two.
+2. Run both commands. Read a broken rule's path with `/statechart`, then find each of its steps in the code. If a step
+   can't happen there, the model is wrong. If every step can, it is a bug, and a test in `marketplace.replay.spec.ts`
+   shows it.
+3. A fix turns an `it.failing` red. Make it a plain `it`, set the constant in every `Installs.today*.cfg` to `TRUE`, and
+   write the new result into `model.json`. Keep one config with `FALSE` under a name of its own, for the rule that the
+   fix added.
+4. `check-models.mjs sync verify-app-installs` records the files' contents in `model.json`, once every run gives its
+   recorded result. Run it only after the steps before.
+
+A change to the listing, to the served files, to how git or npm is called, or to a limit needs only step 4.

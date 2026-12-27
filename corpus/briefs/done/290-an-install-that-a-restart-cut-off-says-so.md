@@ -6,7 +6,7 @@
 
 **Before you start:** run `brief-board guide`.
 
-Filed 2026-12-27 from [brief 180](../todo/180-a-checked-model-of-app-installs-and-terminal-sessions.md)'s model. The path was seen on the real code
+Filed 2026-12-27 from [brief 180](180-a-checked-model-of-app-installs-and-terminal-sessions.md)'s model. The path was seen on the real code
 (`marketplace.replay.spec.ts`).
 
 ## Context
@@ -82,7 +82,7 @@ its row.
   `Installs.no-kept-install.cfg`. The dropped row needed no change of the model, which has one version of the code and no clock; the skill says so.
 - **`verify-restore`:** the new step runs inside `migrate()` like the others and adds no change on the disk to a restore or a start. Its ten configs gave
   their recorded results, and `backup.cut-short` and `backup.undo-file` passed. It is recorded with
-  [brief 180](../todo/180-a-checked-model-of-app-installs-and-terminal-sessions.md).
+  [brief 180](180-a-checked-model-of-app-installs-and-terminal-sessions.md).
 
 | Acceptance | Evidence |
 |---|---|

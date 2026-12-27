@@ -29,6 +29,10 @@ window still ends the shell at once.
 - It lives in the backend that already owns the ptys. No new process.
 - *Revised 2026-12-27*: a shell waits 24 hours for its window, with its jobs, and a sign-in that ends closes its
   socket and leaves it running. A log off ends it ([how a left desktop is kept](decisions-sessions-and-weight.md#how-a-left-desktop-is-kept)).
+- *Added 2026-12-27*: a tab that asks for a shell another socket holds waits up to 2 seconds for that socket to answer.
+  Everybody who asks meanwhile waits for the same answer, what a page sends in the wait counts once the shell is its
+  own, and its sign-in is looked at again after the wait. A checked model holds these rules
+  ([verify-terminal-sessions](../../.claude/skills/verify-terminal-sessions/SKILL.md)).
 
 Rejected: tmux or dtach in the image as the session holder (a second
 terminal emulator between the pty and xterm, its own key bindings and

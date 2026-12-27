@@ -1,6 +1,6 @@
 # Brief 291: Two tabs that ask for one shell both get an answer
 
-**Depends on:** [180](../todo/180-a-checked-model-of-app-installs-and-terminal-sessions.md).
+**Depends on:** [180](180-a-checked-model-of-app-installs-and-terminal-sessions.md).
 
 **Builder:** Sonnet: one method, with the tests that are there already.
 

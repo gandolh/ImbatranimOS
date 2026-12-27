@@ -1,12 +1,12 @@
 # Brief 289: An app being uninstalled takes no install
 
-**Depends on:** [180](../todo/180-a-checked-model-of-app-installs-and-terminal-sessions.md).
+**Depends on:** [180](180-a-checked-model-of-app-installs-and-terminal-sessions.md).
 
 **Builder:** Sonnet: one set in one service, with the tests that are there already.
 
 **Before you start:** run `brief-board guide`.
 
-Filed 2026-12-27 from [brief 180](../todo/180-a-checked-model-of-app-installs-and-terminal-sessions.md)'s model. Four paths, each seen on the real code
+Filed 2026-12-27 from [brief 180](180-a-checked-model-of-app-installs-and-terminal-sessions.md)'s model. Four paths, each seen on the real code
 (`marketplace.replay.spec.ts`).
 
 ## Context

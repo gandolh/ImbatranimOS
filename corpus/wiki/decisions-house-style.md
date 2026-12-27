@@ -19,8 +19,9 @@ revisit and a `log.md` entry.
 - **One ESLint config at the root** (`eslint.config.mjs`) calls the vendored `houseStyle()`, with the three import
   boundary blocks (core, the kit, the add-ons) kept as they were. The six typed rules, no `any`, no `!` in source,
   no enum, no default export outside configs and no `// TODO:` are errors. `check` is typecheck, lint, format
-  check, conventions (knip, dependency-cruiser, `check-base-ui` warn-only) and tests; `check:fast` is the typecheck of
-  the changed workspaces plus ESLint on the changed files.
+  check, conventions (knip, dependency-cruiser, `check-base-ui` warn-only, `check-models`) and tests; `check:fast` is
+  the typecheck of the changed workspaces plus ESLint on the changed files. `check-models` fails when code changes under
+  one of the checked models in `.claude/skills/verify-*`. It doesn't run them, because that needs Java.
 - **The NestJS backend is a carve-out.** It takes the formatter and the typed lint it already ran
   (`recommendedTypeChecked`, `no-floating-promises` raised to an error), `no-explicit-any`, `no-non-null-assertion`
   and the console rule. It keeps parameter properties, decorators and `emitDecoratorMetadata`, so `erasableSyntaxOnly`

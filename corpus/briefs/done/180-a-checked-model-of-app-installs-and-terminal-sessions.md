@@ -152,3 +152,49 @@ leaves out, and the commit it was read from.
 - Before: merge my-personal-skills' branch, push the tag `house-style-v1.11.0`, update the plugin to 0.98.0.
 - Before: Java 11 or later on the machine that builds this (`java -version`). TLC downloads itself.
 - After: read what broke, if anything did, and say which fix goes first.
+
+## Outcome (2026-12-27)
+
+Built. Two checked models with their skills, a test for each path they found, five charts of the main flows, and `check-models.mjs` at the end of
+`check:conventions`. No product code changed in this brief, so it has nothing to deploy. The fixes are in briefs of their own, all built the same day.
+
+- **App installs** ([verify-app-installs](../../../.claude/skills/verify-app-installs/SKILL.md)). One build at a time held, and the other rules broke.
+  The suspicion was right, and it had more ends than this brief thought: a failure nobody sees, a row without files, an app that comes back, and a
+  server that runs on ([289](289-an-app-being-uninstalled-takes-no-install.md)). A restart lost an install without a word
+  ([290](290-an-install-that-a-restart-cut-off-says-so.md)). One path is still open:
+  [a second check's clone goes with the first install](../../todos/a-second-checks-clone-goes-with-the-first-install.md).
+- **Terminal sessions** ([verify-terminal-sessions](../../../.claude/skills/verify-terminal-sessions/SKILL.md)). The keep time, one tab for a shell and
+  the sweep for ended sign-ins held. The 2 seconds of the ping did not: two tabs that asked at once cut off the one that answered
+  ([291](291-two-tabs-that-ask-for-one-shell-both-get-an-answer.md)), and what a page said while it waited was lost
+  ([292](292-what-a-page-says-while-it-waits-for-its-shell-counts.md)). Every rule holds now.
+- **A rule was added on the last day:** a tab gets the shell only on a sign-in that was looked at after its last wait. The model found that the gateway
+  looked once, before the waits. Both gateways look again since [216](216-a-desktop-keeps-running-when-its-tab-goes.md), and the model has the two
+  looks and a config without each.
+- **Each path was a test that was expected to fail,** nine from the models and one for what is typed during the ping. Nine are plain tests now, and the
+  open one still is `it.failing`.
+- **What changed since the brief was written,** by [216](216-a-desktop-keeps-running-when-its-tab-goes.md):
+  - Rules 1 and 3: the 30 seconds are `DESKTOP_KEEP_HOURS`, 24 hours unless set. A log off, a full server, a password change and a restore end a
+    shell too, and are meant to.
+  - Rule 4 was "when a sign-in ends, its shells end". Now its sockets close, and the shell waits for the next sign-in.
+- **The house style was at 1.11.2 already,** so step 1 had nothing to sync, and `check-base-ui` had no finding.
+- **ESLint knows `it.failing`** in `*.replay.spec.ts`. Its rule about an `expect` outside a test knew Vitest's `it.fails` alone.
+
+The three models on the final code, each run on 2026-12-27 after its changed files were read:
+
+| Model | Configs | On the code as it is | Changed in its files since round 1 |
+|---|---|---|---|
+| `verify-app-installs` | 10 as recorded | every rule but `CloneStays` | 289 and 290, which changed the model with the code |
+| `verify-restore` | 10 as recorded | every rule | two steps in `migrate()`, and the copy for a backup leaves the desktops' windows out. No change on the disk in a restore or a start, so none in the model |
+| `verify-terminal-sessions` | 11 as recorded | every rule | the second look at the sign-in, 291 and 292, all three in the model. The listeners of 217 don't touch a shell |
+
+| Acceptance | Evidence |
+|---|---|
+| `npm run check` passes | Not run here: once for the whole batch, on the merged main |
+| `check-models.mjs run` gives the recorded result for every config, and a config of each skill breaks a rule | 31 of 31. Eight, seven and ten configs break one |
+| Every suspicion has an answer | One, right: a replay and brief 289 |
+| With one line changed in a covered file, `check-models.mjs` fails | A line added to `pty-session.ts`: exit 1. Undone: exit 0 |
+| No change to product code outside step 1 | None in the commit of round 1 (`2bfaaf68`) |
+| Every chart in `docs/user-flows.md` shows on GitHub | Not run: the page has to be pushed first. All five were drawn with Mermaid 11, in light and dark, and looked at |
+
+The Terminal's chart was read again after [217](217-the-next-tab-continues-your-desktop.md): a new tab goes on with the desktop that was left last, its
+Terminals too. The screens of the other four did not change since they were read. What a restart does to an install is under its chart, by 290.

@@ -7133,7 +7133,7 @@ From 8.3.5; core's range is `^8.3.8`. GHSA-p4f5-76q4-ffq7 (critical): a dev serv
 
 ## [2026-12-22] todo | Brief 180 filed: a checked model of app installs and terminal sessions, and charts of the main flows
 
-My-personal-skills read this repo for code whose steps can happen in more than one order. What qualifies: installing and removing an app and terminal sessions. The reading left one suspicion, none run yet. The brief also asks for `docs/user-flows.md` and takes house-style 1.11.0. See [the brief](briefs/todo/180-a-checked-model-of-app-installs-and-terminal-sessions.md).
+My-personal-skills read this repo for code whose steps can happen in more than one order. What qualifies: installing and removing an app and terminal sessions. The reading left one suspicion, none run yet. The brief also asks for `docs/user-flows.md` and takes house-style 1.11.0. See [the brief](briefs/done/180-a-checked-model-of-app-installs-and-terminal-sessions.md).
 
 ## [2026-12-22] maintenance | The README and docs match what a fresh install does
 
@@ -8470,7 +8470,7 @@ it. foot and Firefox, left for an hour, used no processor time and came back wit
 
 A duplicated tab asks for the shell of the tab it was made from. When two asked at once, each started a ping of its own: the timer of the first one
 dropped a tab that had answered, and that asker got an empty Terminal. They wait for one ping now. The first one that asked gets the shell of a tab
-that is gone, and the others are told. The path came from [brief 180](briefs/todo/180-a-checked-model-of-app-installs-and-terminal-sessions.md)'s
+that is gone, and the others are told. The path came from [brief 180](briefs/done/180-a-checked-model-of-app-installs-and-terminal-sessions.md)'s
 model. See [the outcome](briefs/done/291-two-tabs-that-ask-for-one-shell-both-get-an-answer.md). Ready for deploy.
 
 ## [2026-12-27] done | What a page says while it waits for its shell counts
@@ -8479,3 +8479,12 @@ A page on a new network asks for its shell, and the server waits up to 2 seconds
 lost: a command that was typed, and that its window was closed, so the shell ran on for a day. It is kept now until the shell is the page's own, and
 counts only then. A page that has been signed out meanwhile changes nothing. See
 [the outcome](briefs/done/292-what-a-page-says-while-it-waits-for-its-shell-counts.md). Ready for deploy.
+
+## [2026-12-27] done | Checked models of app installs and terminal sessions
+
+Two TLA+ models with their skills, `verify-app-installs` and `verify-terminal-sessions`, and [docs/user-flows.md](../docs/user-flows.md) with five
+charts. A checker tried the steps of an install and of a Terminal's shell in every order and found nine paths that broke a rule. Eight are fixed
+the same day, by briefs [289](briefs/done/289-an-app-being-uninstalled-takes-no-install.md) to
+[292](briefs/done/292-what-a-page-says-while-it-waits-for-its-shell-counts.md), and the ninth is
+[a todo](todos/a-second-checks-clone-goes-with-the-first-install.md). `npm run check` fails now when code changes under a model. See
+[the outcome](briefs/done/180-a-checked-model-of-app-installs-and-terminal-sessions.md).

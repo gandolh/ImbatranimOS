@@ -6,7 +6,7 @@
 
 **Before you start:** run `brief-board guide`.
 
-Filed 2026-12-27 from [brief 180](../todo/180-a-checked-model-of-app-installs-and-terminal-sessions.md)'s model. Both paths were seen on the real gateway
+Filed 2026-12-27 from [brief 180](180-a-checked-model-of-app-installs-and-terminal-sessions.md)'s model. Both paths were seen on the real gateway
 (`pty.replay.spec.ts`).
 
 ## Context
@@ -76,7 +76,7 @@ as no other tab has it. When another tab has the shell, nothing of it counts.
 | Acceptance | Evidence |
 |---|---|
 | The two tests pass as plain `it`s and fail with the fix taken out | Held by `pty.replay.spec.ts`; the fix was taken out once |
-| `check-models.mjs run verify-terminal-sessions` gives the recorded results | Run and recorded, eleven configs with those of 291 and [180](../todo/180-a-checked-model-of-app-installs-and-terminal-sessions.md) |
+| `check-models.mjs run verify-terminal-sessions` gives the recorded results | Run and recorded, eleven configs with those of 291 and [180](180-a-checked-model-of-app-installs-and-terminal-sessions.md) |
 | `npm run check` exits 0 | Not run here: once for the whole batch, on the merged main |
 
 **Walked** in Chromium at 1280x800, on the built server and client, with a connection that is lost on the page's side and stays open and silent on the

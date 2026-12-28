@@ -3,7 +3,7 @@
 ## smithay
 
 `smithay/` is smithay 0.7.0 as published on crates.io (upstream commit
-`a166cf4c94b5aedc332a65aa1dd753e8148829c3`), with three changes.
+`a166cf4c94b5aedc332a65aa1dd753e8148829c3`), with four changes.
 
 1. **X11 pastes over 64 KiB** (2026-11-09), in `src/xwayland/xwm/mod.rs`:
    when an outgoing selection transfer becomes incremental (INCR, over
@@ -30,13 +30,22 @@
    asks to map the window, and keeps the full-screen state it finds, or that
    there is none. From then on the property is the window manager's, as
    before. Only full screen is read, no other state.
+4. **A paste that is over leaves the list** (2026-12-28), in
+   `src/xwayland/xwm/mod.rs`, in the callback that reads the pasted text:
+   an outgoing selection transfer that didn't become incremental is taken
+   off `outgoing` once it is read. Before, it stayed there, and at the same
+   window's next paste the window manager refused it once more, ahead of the
+   new answer. xterm and Java go by the time in the answer and ignored that.
+   Tk and Emacs took it for the new answer, asked for a poorer type, and got
+   broken letters. An incremental transfer still leaves the list when its
+   last piece is taken.
 
 Removed from the published crate: its CI workflow, `Cargo.lock`,
 `.gitignore`, `Cargo.toml.orig` and the registry's marker files. Nothing
 else differs.
 
 Before you drop the directory and the `[patch.crates-io]` entry in
-`../Cargo.toml` for a newer smithay release, look at all three:
+`../Cargo.toml` for a newer smithay release, look at all four:
 
 - Does it select `PropertyChange` on the requestor for INCR transfers?
   smithay master still lacked it on 2026-11-09.
@@ -44,3 +53,6 @@ Before you drop the directory and the `[patch.crates-io]` entry in
   directory for the second change, or decide the finding again.
 - Does it read `_NET_WM_STATE` when a window asks to be mapped?
   `tests/x11.rs` fails without it.
+- Does a finished transfer leave `outgoing`? The newest release, 0.7.1
+  (2026-12-16), still keeps it. smithay master takes it off (`907cdaa7`,
+  seen 2026-12-28). `tests/x11.rs` fails without it.

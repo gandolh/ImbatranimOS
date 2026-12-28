@@ -325,13 +325,15 @@ selection: Wayland apps paste it through the window manager, and the host
 reads it the same way and sends it as `clipboard`, as for a Wayland app's
 copy. An X11 copy without text (an image) empties the session's selection;
 when the X11 app lets it go, or Xwayland exits, a selection that was its copy
-empties too. When the tab's text (a paste) or a Wayland app's text becomes
-the selection, the window manager takes `CLIPBOARD` and offers it to X11
-apps as `UTF8_STRING`, `TEXT` and `STRING`, writing the text as UTF-8; a
-Wayland copy without text leaves them an empty `CLIPBOARD`. Xwayland starting
-offers what the selection already holds. `PRIMARY` is bridged the same way
-with the session's primary selection, which the tab's `clipboard` text fills
-too, but an X11 app's `PRIMARY` is never read for the tab.
+empties too. When the tab's text (a paste) or a Wayland app's text becomes the
+selection, the window manager takes `CLIPBOARD` and offers it to X11 apps as
+`UTF8_STRING`, `TEXT` and `STRING`, writing the text as UTF-8; the tab's text
+comes without `STRING`, which is Latin-1, when it has a letter that Latin-1
+lacks. A Wayland copy without text leaves them an empty `CLIPBOARD`. Xwayland
+starting offers what the selection already holds, always as all three.
+`PRIMARY` is bridged the same way with the session's primary selection, which
+the tab's `clipboard` text fills too, but an X11 app's `PRIMARY` is never read
+for the tab.
 
 X11 apps draw their own cursors: Xwayland sets them as cursor surfaces, which
 reach the tab as `cursor` images.

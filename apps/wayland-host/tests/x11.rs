@@ -20,8 +20,9 @@ struct App {
 }
 
 impl App {
-    /// Tells the server what the app does (see `play`). Once the host has heard of it, the server answers with what the
-    /// window says it is then: `full` screen or `none`.
+    /// Tells the server what the app does (see `play`). Once the host has heard of it, the server answers with what
+    /// was pasted, with the types the app was offered, or else with what the window says it is then: `full` screen or
+    /// `none`.
     fn does(&mut self, what: &str) -> String {
         self.words.get_mut().write_all(format!("{what}\n").as_bytes()).unwrap();
         let mut answer = String::new();
@@ -154,6 +155,36 @@ fn a_window_shown_again_is_full_screen_only_if_the_app_says_so_again() {
     assert_eq!(app.does("state?"), "full");
 }
 
+/// What an X11 app is told it can have the tab's `text` as, in both selections.
+fn offered(text: &str) -> [String; 2] {
+    let (_host, mut control, mut app) = with_x11_app();
+    control.send(json!({"type": "clipboard", "session": SID, "text": text}));
+    control.settle();
+    [app.does("types CLIPBOARD"), app.does("types PRIMARY")]
+}
+
+#[test]
+fn text_that_latin_1_cannot_hold_is_not_offered_as_string() {
+    // Romanian ă is not in Latin-1, â is.
+    assert_eq!(offered("ăâ"), ["TARGETS TIMESTAMP UTF8_STRING TEXT"; 2]);
+}
+
+#[test]
+fn text_that_latin_1_can_hold_is_offered_as_string_too() {
+    // The last letter of Latin-1 is ÿ.
+    assert_eq!(offered("é ÿ plain"), ["TARGETS TIMESTAMP UTF8_STRING TEXT STRING"; 2]);
+}
+
+#[test]
+fn a_window_that_pastes_again_is_answered_again() {
+    let (_host, mut control, mut app) = with_x11_app();
+    for text in ["ăâ", "plain"] {
+        control.send(json!({"type": "clipboard", "session": SID, "text": text}));
+        control.settle();
+        assert_eq!([app.does("paste"), app.does("paste")], [text; 2]);
+    }
+}
+
 // The play X server.
 
 const ROOT: u32 = 1;
@@ -164,6 +195,8 @@ const CREATE_NOTIFY: u8 = 16;
 const UNMAP_NOTIFY: u8 = 18;
 const MAP_REQUEST: u8 = 20;
 const PROPERTY_NOTIFY: u8 = 28;
+const SELECTION_REQUEST: u8 = 30;
+const SELECTION_NOTIFY: u8 = 31;
 const CLIENT_MESSAGE: u8 = 33;
 const ATOM: u32 = 4;
 const WM_HINTS: u32 = 35;
@@ -172,8 +205,14 @@ struct X {
     out: UnixStream,
     sequence: u16,
     atoms: HashMap<String, u32>,
-    /// The state each window says it is in (`_NET_WM_STATE`).
-    states: HashMap<u32, Vec<u32>>,
+    /// What was written to a window's properties, by window and property, when it is a list of 4-byte words.
+    properties: HashMap<(u32, u32), Vec<u32>>,
+    /// The same for text.
+    texts: HashMap<(u32, u32), String>,
+    /// Who holds each selection.
+    owners: HashMap<u32, u32>,
+    /// The property that each answer to a request for a selection names, 0 for a refusal.
+    answers: Vec<u32>,
     /// How often the window manager read a window's `WM_HINTS`.
     hints_read: u32,
 }
@@ -182,6 +221,10 @@ impl X {
     fn atom(&mut self, name: &str) -> u32 {
         let next = 100 + self.atoms.len() as u32;
         *self.atoms.entry(name.into()).or_insert(next)
+    }
+
+    fn name(&self, atom: u32) -> String {
+        self.atoms.iter().find(|(_, a)| **a == atom).map(|(name, _)| name.clone()).unwrap()
     }
 
     /// A reply or an event of 32 bytes: its first two bytes, then 4-byte words after the sequence number.
@@ -209,20 +252,29 @@ impl X {
                 self.send([1, 0], &[0, atom], &[]);
             }
             // ChangeProperty.
-            18 if word(1) == self.atom("_NET_WM_STATE") => {
-                let (window, count) = (word(0), word(4) as usize);
-                self.states.insert(window, (0..count).map(|i| word(5 + i)).collect());
+            18 if body[12] == 32 => {
+                let words = (0..word(4) as usize).map(|i| word(5 + i)).collect();
+                self.properties.insert((word(0), word(1)), words);
             }
             // GetProperty.
             20 => {
                 let (window, property) = (word(0), word(1));
-                let state = self.states.get(&window).cloned().filter(|_| property == self.atom("_NET_WM_STATE"));
                 self.hints_read += u32::from(property == WM_HINTS);
-                match state {
-                    Some(s) => self.send([1, 32], &[s.len() as u32, ATOM, 0, s.len() as u32], &s),
+                match self.properties.get(&(window, property)).cloned() {
+                    Some(p) => self.send([1, 32], &[p.len() as u32, ATOM, 0, p.len() as u32], &p),
                     None => self.send([1, 0], &[], &[]),
                 }
             }
+            18 if body[12] == 8 => {
+                let text = String::from_utf8(body[20..20 + word(4) as usize].to_vec()).unwrap();
+                self.texts.insert((word(0), word(1)), text);
+            }
+            // SetSelectionOwner.
+            22 => {
+                self.owners.insert(word(1), word(0));
+            }
+            // SendEvent, of an answer to a request for a selection.
+            25 if body[8] == SELECTION_NOTIFY => self.answers.push(word(7)),
             // GetAtomName (none) and GetInputFocus.
             17 | 43 => self.send([1, 0], &[], &[]),
             // QueryExtension: whether it is there, its own request number, its first event and error.
@@ -288,7 +340,16 @@ fn the_x_server() {
         )
     };
     ready.write_all(b"0\n").unwrap();
-    let x = X { out: wm.try_clone().unwrap(), sequence: 0, atoms: HashMap::from([("WM_HINTS".into(), WM_HINTS)]), states: HashMap::new(), hints_read: 0 };
+    let x = X {
+        out: wm.try_clone().unwrap(),
+        sequence: 0,
+        atoms: HashMap::from([("WM_HINTS".into(), WM_HINTS)]),
+        properties: HashMap::new(),
+        texts: HashMap::new(),
+        owners: HashMap::new(),
+        answers: Vec::new(),
+        hints_read: 0,
+    };
     let x = Arc::new((Mutex::new(x), Condvar::new()));
     let answering = Arc::clone(&x);
     std::thread::spawn(move || {
@@ -310,6 +371,8 @@ fn the_x_server() {
 /// What the app does: `window` makes its window, `state full` and `state none` write what it wants to be before it
 /// shows, `map` asks to show it and `hide` takes it away, `ask 1` and `ask 0` send the message for full screen on and
 /// off, `surface` gives the window its Wayland surface, `picture` draws. `state?` does nothing, for its answer.
+/// `types CLIPBOARD` and `types PRIMARY` ask who holds that selection which types it can be had in. `paste` asks for the
+/// clipboard's text, and takes the first answer for its own, as Tk does: it is that text, or `refused`.
 fn play(told: UnixStream, x: &(Mutex<X>, Condvar), mut wayland: Client) {
     let mut say = told.try_clone().unwrap();
     let mut surface = Toplevel { surface: 0, xdg_surface: 0, toplevel: 0 };
@@ -317,10 +380,11 @@ fn play(told: UnixStream, x: &(Mutex<X>, Condvar), mut wayland: Client) {
     for line in BufReader::new(told).lines().map_while(Result::ok) {
         let mut s = x.0.lock().unwrap();
         let (state, full) = (s.atom("_NET_WM_STATE"), s.atom("_NET_WM_STATE_FULLSCREEN"));
+        let mut pasted = None;
         match line.as_str() {
             "window" => s.send([CREATE_NOTIFY, 0], &[ROOT, WINDOW, 0, 4 | 4 << 16], &[]),
             "state full" | "state none" => {
-                s.states.insert(WINDOW, if line == "state full" { vec![full] } else { Vec::new() });
+                s.properties.insert((WINDOW, state), if line == "state full" { vec![full] } else { Vec::new() });
                 s.send([PROPERTY_NOTIFY, 0], &[WINDOW, state], &[]);
             }
             "map" => s.send([MAP_REQUEST, 0], &[ROOT, WINDOW], &[]),
@@ -351,6 +415,23 @@ fn play(told: UnixStream, x: &(Mutex<X>, Condvar), mut wayland: Client) {
                 s = x.0.lock().unwrap();
             }
             "state?" => {}
+            "types CLIPBOARD" | "types PRIMARY" => {
+                let (selection, targets) = (s.atom(&line["types ".len()..]), s.atom("TARGETS"));
+                let owner = s.owners.get(&selection).copied().unwrap_or(0);
+                s.send([SELECTION_REQUEST, 0], &[0, owner, WINDOW, selection, targets, targets], &[]);
+            }
+            "paste" => {
+                let [selection, target, property] = ["CLIPBOARD", "UTF8_STRING", "PASTED"].map(|name| s.atom(name));
+                let owner = s.owners.get(&selection).copied().unwrap_or(0);
+                s.texts.remove(&(WINDOW, property));
+                let answers = s.answers.len();
+                s.send([SELECTION_REQUEST, 0], &[0, owner, WINDOW, selection, target, property], &[]);
+                s = x.1.wait_while(s, |s| s.answers.len() == answers).unwrap();
+                pasted = Some(match s.answers[answers] {
+                    0 => "refused".into(),
+                    p => s.texts.get(&(WINDOW, p)).cloned().unwrap_or_default(),
+                });
+            }
             other => panic!("the app can't do \"{other}\""),
         }
         // The window manager takes what it is told in order: once it reads this property again it has had all of it.
@@ -358,9 +439,18 @@ fn play(told: UnixStream, x: &(Mutex<X>, Condvar), mut wayland: Client) {
         let read = s.hints_read + if line == "window" { 2 } else { 1 };
         s.send([PROPERTY_NOTIFY, 0], &[WINDOW, WM_HINTS], &[]);
         let s = x.1.wait_while(s, |s| s.hints_read < read).unwrap();
-        let says_full = s.states.get(&WINDOW).is_some_and(|states| states.contains(&full));
+        let list = |s: &X, name: &str| -> Vec<String> {
+            let property = s.atoms.get(name).copied().unwrap_or(0);
+            s.properties.get(&(WINDOW, property)).into_iter().flatten().map(|atom| s.name(*atom)).collect()
+        };
+        let answer = match pasted {
+            Some(text) => text,
+            None if line.starts_with("types") => list(&s, "TARGETS").join(" "),
+            None if list(&s, "_NET_WM_STATE").contains(&"_NET_WM_STATE_FULLSCREEN".into()) => "full".into(),
+            None => "none".into(),
+        };
         drop(s);
-        say.write_all(if says_full { b"full\n" } else { b"none\n" }).unwrap();
+        say.write_all(format!("{answer}\n").as_bytes()).unwrap();
     }
     std::process::exit(0);
 }

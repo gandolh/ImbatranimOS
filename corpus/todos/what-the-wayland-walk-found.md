@@ -9,7 +9,7 @@ tags: [linux-apps, wayland, chromium, sdl, sound]
 
 Promoted on 2026-12-27 to [brief 309](../briefs/done/309-sdl-games-play-with-their-sound-on.md), [brief
 310](../briefs/done/310-a-game-that-needs-opengl-opens.md), [brief
-311](../briefs/todo/311-an-x11-app-pastes-romanian-letters-whole.md), [brief
+311](../briefs/done/311-an-x11-app-pastes-romanian-letters-whole.md), [brief
 312](../briefs/todo/312-gtk-3-apps-with-their-own-title-bar-get-three-buttons.md), [brief
 313](../briefs/done/313-an-x11-app-that-starts-full-screen-is-full-screen.md) and [brief
 320](../briefs/done/320-the-linux-apps-pages-say-what-is-true.md).
@@ -36,10 +36,12 @@ The owner left Chromium and VSCodium out on 2026-12-27, so brief 205 closed with
 - (Closed.) **SDL's PulseAudio driver crashes on the session's sound server.** LTris2 and Tux Paint end at their start with it,
   and SDLPoP does with its sound on. With sound off, SDLPoP and LTris2 run. They start and are heard since
   [brief 309](../briefs/done/309-sdl-games-play-with-their-sound-on.md).
-- **Pasting `ăâ` into an X11 app arrives broken.** Seen in Chromium on X11. On Wayland the same paste is whole.
+- (Closed.) **Pasting `ăâ` into an X11 app arrives broken.** Seen in Chromium on X11. On Wayland the same paste is whole. Tk and
+  Emacs did it too, from the second paste on, and paste whole since
+  [brief 311](../briefs/done/311-an-x11-app-pastes-romanian-letters-whole.md). Chromium wasn't tried again.
 - **An app that draws its own title bar on Wayland shows Close alone.** Firefox does today, and Chromium and VSCodium
   did once they were on Wayland. The cause wasn't looked for. A GTK 4 app has its three buttons.
 - (Closed.) **VSCodium on Wayland still starts Xwayland:** its keyboard module opens the X display.
-- **LTris2 asks for full screen at its start and gets a window of one pixel** on X11.
+- (Closed.) **LTris2 asks for full screen at its start and gets a window of one pixel** on X11.
 - (Closed.) **VS Code can't be installed from the pane.** It isn't in the binary cache, and the machine builds nothing.
 - **`docs/architecture.md` says that copy and paste doesn't cross to X11 apps.** It does, but for the letters above.

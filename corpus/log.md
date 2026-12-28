@@ -8566,7 +8566,7 @@ code before it became a brief. Nothing was built.
   game made with SDL no longer ends at its start on the desktop's sound server.
 - [Brief 310](briefs/done/310-a-game-that-needs-opengl-opens.md), A game that needs OpenGL opens, or we know what it
   would cost: software OpenGL comes with the first SDL game, or its numbers are on a page.
-- [Brief 311](briefs/todo/311-an-x11-app-pastes-romanian-letters-whole.md), An X11 app is offered only the text types
+- [Brief 311](briefs/done/311-an-x11-app-pastes-romanian-letters-whole.md), An X11 app is offered only the text types
   that can hold the text: text with letters outside Latin-1 is no longer offered to X11 apps as STRING.
 - [Brief 312](briefs/todo/312-gtk-3-apps-with-their-own-title-bar-get-three-buttons.md), waits for its drawing,
   Linux apps with their own title bar show Minimise and Maximise too: a GTK 3 app that draws its own title bar has the
@@ -8914,3 +8914,10 @@ where 20 was the least. Firefox and SDLPoP stay as they are with it, and GTK 4 n
 LTris2, SDLPoP and Tux Paint crashed at their start, because SDL copies the name of the default source and the session's sound server named none. It names the
 monitor of its sink now. Tux Paint was then silent: SDL games write more than they are asked for, and the server forgot the surplus, so that both sides
 waited for good. It counts it now, as PulseAudio does. See [the outcome](briefs/done/309-sdl-games-play-with-their-sound-on.md). Ready for deploy.
+
+## [2026-12-28] done | An X11 app that pastes again gets the text whole
+
+From the second paste into the same window on, Tk and Emacs got broken letters. The vendored smithay kept a finished paste in its list and refused it once more ahead of
+the next answer, and those two then asked for a poorer type. A finished paste leaves the list now, the fourth change to that copy. The tab's text is also
+offered as `STRING` only when Latin-1 holds every letter. xterm and Java paste as before. See
+[the outcome](briefs/done/311-an-x11-app-pastes-romanian-letters-whole.md). Ready for deploy.

@@ -2064,11 +2064,10 @@ where
                                     SelectionTarget::Primary => &mut xwm.primary,
                                 };
 
-                                if let Some(transfer) = selection
-                                    .outgoing
-                                    .iter_mut()
-                                    .find(|t| t.request.requestor == requestor)
+                                if let Some(pos) =
+                                    selection.outgoing.iter().position(|t| t.request.requestor == requestor)
                                 {
+                                    let transfer = &mut selection.outgoing[pos];
                                     match read_selection_callback(&xwm.conn, &xwm.atoms, fd.as_fd(), transfer)
                                     {
                                         Ok(OutgoingAction::WaitForReadable) => {
@@ -2080,6 +2079,9 @@ where
                                         }
                                     };
                                     let _ = transfer.token.take();
+                                    if !transfer.incr {
+                                        selection.outgoing.remove(pos);
+                                    }
                                 }
 
                                 Ok(PostAction::Remove)

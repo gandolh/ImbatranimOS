@@ -167,3 +167,11 @@ Writer together use 0.5% more memory. Moving three installed apps through Settin
 1,488 MiB, with Nix at 754 MiB RSS and `/nix` at twice the apps' size until Free space. A new image's pin never
 rebuilds installed apps, since boot never downloads: they stay on the old release until an Update or Upgrade from
 Settings ([the brief](../briefs/done/170-the-linux-apps-move-to-nixos-26-11-before-26-05-ends.md)). The pane reads an app's version from every store path, so GIMP and LibreOffice show one too (2026-12-15, [brief 172](../briefs/done/172-the-linux-apps-pane-reads-every-apps-version.md)). Settings → Updates offers Rebuild when an installed app was built from another commit than the current pin's (each profile element's locked `url` names it): the same rebuild onto the pin the desktop has, with no pin move, after the Linux apps are closed. In the dev container it moved three apps from 26.05 to 26.11.2320 in 180 s, with Nix at 739 MiB RSS (2026-12-16, [brief 173](../briefs/done/173-updates-rebuilds-the-apps-a-newer-image-pin-left-behind.md)). Update and Upgrade now list each app from its installed version too, a finished job's title reads "Rebuilt on NixOS 26.11, build 2320 (…)", and the Rebuild deletes the previous pin's generation when Go back can't use it (2026-12-20, [brief 176](../briefs/done/176-update-and-upgrade-count-from-the-installed-versions.md), 1.661.0, ready for deploy).
+
+## Later: an X11 app pastes whole, again and again (2026-12-28)
+
+From the second paste into the same window on, Tk and Emacs got broken letters, because the window manager refused the
+paste that was over once more. A finished paste leaves its list since
+[brief 311](../briefs/done/311-an-x11-app-pastes-romanian-letters-whole.md), the fourth change to the vendored smithay.
+The desktop's text is offered as X's old `STRING` only when Latin-1 holds every letter. xterm with no language set
+stays in Latin-1 and shows `#` for `ă`.

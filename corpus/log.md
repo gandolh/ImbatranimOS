@@ -8746,7 +8746,7 @@ and their README are in `design/312-gtk-3-apps-with-their-own-title-bar-get-thre
 
 ## [2026-12-27] filed | Brief 335: a note's attached pictures come back after a reload
 
-[Brief 335](briefs/todo/335-a-notes-attached-pictures-come-back-after-a-reload.md) is filed from the todo that brief 322
+[Brief 335](briefs/done/335-a-notes-attached-pictures-come-back-after-a-reload.md) is filed from the todo that brief 322
 left, after the owner's yes: after a reload a Notepad window gets its `assets` grant back with its folder, so attached
 pictures show and a new one can be attached. The same call does it, and the server's own row decides.
 
@@ -8761,3 +8761,11 @@ keeps its size and place. [Brief 301](briefs/done/301-a-question-with-a-long-nam
 "New folder/" typed as the name, with no such folder, saves nothing now. A red line above the name field names the folder, the
 list stays and the name can be mended. Before, a file with the folder's name was saved, and "readme.txt/" offered to overwrite
 a file readme.txt. [Brief 302](briefs/done/302-the-save-dialog-says-when-a-typed-folder-isnt-there.md). Ready for deploy.
+
+## [2026-12-28] done | Notepad can attach a picture again after a reload
+
+After a reload and in the next tab Notepad has the `assets/` folder of its note again, so one more picture goes into it without
+a dialog. The pictures attached before showed all along: their address goes out as the user's own call.
+`POST /api/files/grants/again` gives the newest `assets` grant with the folder it lies in, after the checks of the first
+grant. In a note without an `assets/` folder the first picture still opens the save dialog, until it is opened from Files.
+[Brief 335](briefs/done/335-a-notes-attached-pictures-come-back-after-a-reload.md). Ready for deploy (`server`).

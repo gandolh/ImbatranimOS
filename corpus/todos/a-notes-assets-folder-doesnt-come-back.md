@@ -20,4 +20,7 @@ whether the window may add files again without a new open, is the owner's to say
 The way would be the same: the newest `assets` row of the window's old id, by `POST /api/files/grants/again`.
 
 The owner said yes on 2026-12-27: it comes back too. Promoted to [brief
-335](../briefs/todo/335-a-notes-attached-pictures-come-back-after-a-reload.md).
+335](../briefs/done/335-a-notes-attached-pictures-come-back-after-a-reload.md).
+
+Closed on 2026-12-28: the brief is built, and a new picture can be attached after a reload. The first point above was wrong:
+the attached pictures showed all along, since their address goes out as the user's own call.

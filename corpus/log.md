@@ -8546,7 +8546,7 @@ code before it became a brief. Nothing was built.
 - [Brief 301](briefs/done/301-a-question-with-a-long-name-fits-the-screen.md), waits for its drawing, A question
   with a long file name fits the screen: the kit's confirm box is never wider or higher than the screen, and a long
   name in it wraps.
-- [Brief 302](briefs/todo/302-the-save-dialog-says-when-a-typed-folder-isnt-there.md), waits for its drawing, The
+- [Brief 302](briefs/done/302-the-save-dialog-says-when-a-typed-folder-isnt-there.md), waits for its drawing, The
   save dialog says when a typed folder isn't there: a name that ends in a slash and names no folder no longer becomes
   a file.
 - [Brief 303](briefs/done/303-the-web-build-lists-the-licences-of-its-packages.md), The web build carries the licence
@@ -8723,7 +8723,7 @@ Ready for deploy. Two things are left as todos: [two texts that the build can't 
 
 ## [2026-12-27] unblocked | Brief 302: the owner's yes to the drawing
 
-[Brief 302](briefs/todo/302-the-save-dialog-says-when-a-typed-folder-isnt-there.md) is free to build. The owner chose
+[Brief 302](briefs/done/302-the-save-dialog-says-when-a-typed-folder-isnt-there.md) is free to build. The owner chose
 B: the list stays, and a red line above the name field says: There is no folder "New folder" here. The pictures, their
 README and the sketch are in `design/302-the-save-dialog-says-when-a-typed-folder-isnt-there/`. Moved from `blocked/`
 to `todo/`.
@@ -8755,3 +8755,9 @@ pictures show and a new one can be attached. The same call does it, and the serv
 The kit's question box has the ordinary dialog's two limits, a long name wraps, and a long message scrolls between the title
 and the buttons. On a phone both buttons were off the screen before, and at 1280 px Replace was cut. An ordinary question
 keeps its size and place. [Brief 301](briefs/done/301-a-question-with-a-long-name-fits-the-screen.md). Ready for deploy.
+
+## [2026-12-28] done | The save dialog says when a typed folder isn't there
+
+"New folder/" typed as the name, with no such folder, saves nothing now. A red line above the name field names the folder, the
+list stays and the name can be mended. Before, a file with the folder's name was saved, and "readme.txt/" offered to overwrite
+a file readme.txt. [Brief 302](briefs/done/302-the-save-dialog-says-when-a-typed-folder-isnt-there.md). Ready for deploy.

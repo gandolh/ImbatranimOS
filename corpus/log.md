@@ -8535,7 +8535,7 @@ code before it became a brief. Nothing was built.
 - [Brief 297](briefs/done/297-files-lists-the-start-of-a-tar-with-very-many-files.md), Files lists the start of a tar
   with very many files and doesn't call it damaged: a tar with more names than fit into 32 MB opens in Files with the
   start of its list.
-- [Brief 298](briefs/todo/298-extract-says-that-a-folder-is-read-only.md), waits for its drawing, Extract says in
+- [Brief 298](briefs/done/298-extract-says-that-a-folder-is-read-only.md), waits for its drawing, Extract says in
   plain words that a folder is read-only: an unpacking into a folder that can't be written says so and names the
   folder.
 - [Brief 299](briefs/done/299-the-backend-tests-take-their-temp-folders-away.md), The backend's tests take their
@@ -8639,7 +8639,7 @@ are closed: [the icons of Linux apps](todos/what-linux-apps-icons-left-open.md) 
 
 ## [2026-12-27] unblocked | Brief 298: the owner's yes to the drawing
 
-[Brief 298](briefs/todo/298-extract-says-that-a-folder-is-read-only.md) is free to build. The pictures, their README
+[Brief 298](briefs/done/298-extract-says-that-a-folder-is-read-only.md) is free to build. The pictures, their README
 and the sketch are in `design/298-extract-says-that-a-folder-is-read-only/`. Moved from `blocked/` to `todo/`.
 
 ## [2026-12-27] unblocked | Brief 301: the owner's yes to the drawing
@@ -8936,3 +8936,10 @@ The walk, on the same scratch system as the one before: the server was stopped w
 half. After the start the line named its repository, and the log had one warning, with the id and the word "manifest". The other apps were listed as
 before. An installed app whose record was cut the same way kept its words, and its Uninstall asked first. Clear took the line away (204) and asked nothing.
 After another restart it was still gone, and the rows of the three other apps were the same as before the stop.
+
+## [2026-12-28] done | Extract says which folder is read-only
+
+When a folder refuses what an archive has for it, Files says 'The folder "cache" is read-only, so nothing could be put into it.', or that the home folder
+is. It showed the system's error with two long paths. The sentence names the folder that refused, which can be the parent of the chosen one, because the
+files are staged beside it. Nothing is made writable, what was put into other folders before stays, and the system's error goes to the server's log.
+[Brief 298](briefs/done/298-extract-says-that-a-folder-is-read-only.md). Ready for deploy (`server`).

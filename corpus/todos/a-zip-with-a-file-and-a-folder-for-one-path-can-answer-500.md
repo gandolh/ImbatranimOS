@@ -17,4 +17,4 @@ file is written before the folder's turn comes, and the answer is 500 "Internal 
 
 A mend refuses in `extractZip` as soon as both kinds meet for one path, before anything is written, so every such zip
 gets the 400 and its sentence. It is the same kind of fault as the raw error of
-[brief 298](../briefs/todo/298-extract-says-that-a-folder-is-read-only.md).
+[brief 298](../briefs/done/298-extract-says-that-a-folder-is-read-only.md).

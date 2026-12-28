@@ -44,13 +44,11 @@ brief required, and the build added some calls of its own.
   `HEAD` after checkout is that commit.
 - **Commands are argv arrays, not shell strings.** The brief's example had
   `"npm ci"`. With no shell, a descriptor cannot chain or substitute commands.
-- **Each build is its own directory, `apps/<id>@<buildId>`, and the database
-  row names the live one.** No rename is involved, so tools that bake absolute
-  paths keep working. A failed build leaves the previous one live. At boot, a directory no row names is deleted, and
-  an install that a restart cut off is listed as failed: `marketplace_installs` keeps each one until it ends (2026-12-27),
-  or until the person clears or dismisses the failure (2026-12-28).
-  The build id is in the served URL, so the files are cached as immutable and
-  an update can never mix old and new chunks.
+- **Each build is its own directory, `apps/<id>@<buildId>`, and the database row names the live one.** No rename is
+  involved, so tools that bake absolute paths keep working. A failed build leaves the previous one live. At boot, a
+  directory no row names is deleted, and an install that a restart cut off is listed as failed: `marketplace_installs`
+  keeps each one until it ends (2026-12-27), or until the person clears or dismisses the failure (2026-12-28). The
+  build id is in the served URL, so the files are cached as immutable and an update can never mix old and new chunks.
 - **Builds see an allowlisted environment** (`PATH`, locale, a private `HOME`,
   `TMPDIR` and npm cache under `apps/.cache`), not the backend's minus a
   denylist. So no `WARD_*` setting, no database path, and no `~/.npmrc` or

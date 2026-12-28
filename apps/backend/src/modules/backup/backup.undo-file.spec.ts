@@ -5,14 +5,24 @@ import * as fs from "fs/promises";
 import { tmpdir } from "os";
 import { dirname, join, relative } from "path";
 import Database from "better-sqlite3";
-import { backUp, homeOf, type Place, startMachine } from "../../../test/fixtures/stopped-restore";
+import {
+  backUp,
+  compileBackend,
+  homeOf,
+  inAProcess,
+  type Place,
+  startMachine,
+} from "../../../test/fixtures/stopped-restore";
 import { LocalIdentityService } from "../local-identity/local-identity.service";
+import { LogService } from "../logs/log.service";
 
 const UNDO_FILE = ".imbatranim-undo.json";
 const OLD_DATABASE = ".imbatranim-undo-database";
 const NOTICE_FILE = ".imbatranim-undo-notice";
 const MARK_FILE = ".imbatranim-undo-open";
 const UNDONE = { title: "A restore was interrupted", body: "Your files are as they were before it." };
+/** A restore and the start after it take a second, and more than Jest's five on a busy machine. */
+jest.setTimeout(30_000);
 const refused = () => Object.assign(new Error("EIO: i/o error"), { code: "EIO" });
 
 describe("a restore's undo file", () => {
@@ -444,6 +454,157 @@ describe("a restore's undo file", () => {
       expect(await read("Documents/letter.txt")).toBe("edited since");
       expect(machine.service.claimNotice()).toEqual(UNDONE);
       expect(await ofRestores()).toEqual([]);
+    });
+
+    it("doesn't come when a failed restore undid itself and only its undo file stayed", async () => {
+      const restore = await withBackup();
+      keepUndoFile(2);
+      await expect(restore()).rejects.toThrow("EIO");
+      jest.restoreAllMocks();
+
+      await restart();
+
+      expect(machine.service.claimNotice()).toBeNull();
+      expect(await logged()).toBe(0);
+      expect(await ofRestores()).toEqual([]);
+    });
+
+    it("comes when a start moves an old folder back after the desktop went on", async () => {
+      const restore = await withBackup();
+      failLate();
+      keepDocumentsAway();
+      keepUndoFile(1);
+      await expect(restore()).rejects.toThrow("some of your files could not go back");
+      jest.restoreAllMocks();
+
+      await restart();
+
+      expect(await read("Documents/letter.txt")).toBe("edited since");
+      expect(machine.service.claimNotice()).toEqual(UNDONE);
+      expect(await logged()).toBe(1);
+    });
+
+    it("is there before the first move, and waits until the undo is done", async () => {
+      await cutShort();
+      await write(join(".imbatranim-rollback-1", MARK_FILE), "");
+      const real = nodeFs.renameSync;
+      const there: boolean[] = [];
+      jest.spyOn(nodeFs, "renameSync").mockImplementation((from, to) => {
+        there.push(nodeFs.existsSync(at(NOTICE_FILE)));
+        if (there.length === 2) throw refused();
+        real(from, to);
+      });
+
+      machine = await startMachine(place);
+
+      expect(there).toEqual([true, true]);
+      expect(machine.db.migrationFailure).toContain("EIO");
+      expect(machine.service.claimNotice()).toBeNull();
+      expect(await logged()).toBe(0);
+      machine = await startMachine(place);
+      expect(machine.db.migrationFailure).toBeNull();
+      expect(machine.service.claimNotice()).toEqual(UNDONE);
+      expect(await logged()).toBe(1);
+    });
+
+    /** A start that undid a restore and stopped before its line was in the log. */
+    const stoppedBeforeTheLine = async () => {
+      await cutShort();
+      const record = jest.spyOn(LogService.prototype, "record").mockImplementation(() => undefined);
+      machine = await startMachine(place);
+      record.mockRestore();
+      expect(await fs.readFile(at(NOTICE_FILE), "utf8")).toBe("");
+    };
+
+    it("has its line in the log from the next start when the first one stopped before it", async () => {
+      await stoppedBeforeTheLine();
+      expect(await logged()).toBe(0);
+
+      await restart();
+      await restart();
+
+      expect(await logged()).toBe(1);
+      expect(machine.service.claimNotice()).toEqual(UNDONE);
+    });
+
+    it("has a line of its own when the log has one about an earlier restore", async () => {
+      await cutShort();
+      machine = await startMachine(place);
+      expect(machine.service.claimNotice()).toEqual(UNDONE);
+      machine.db.onModuleDestroy();
+      await stoppedBeforeTheLine();
+      expect(await logged()).toBe(1);
+
+      await restart();
+
+      expect(await logged()).toBe(2);
+    });
+
+    it("has its line also when an older log can't be read", async () => {
+      await stoppedBeforeTheLine();
+      await write(".imbatranim/logs/system.log.1", "older");
+      await fs.chmod(at(".imbatranim/logs/system.log.1"), 0);
+
+      await restart();
+
+      expect((await read(".imbatranim/logs/system.log")).split("backup.restore-undone")).toHaveLength(2);
+      expect(machine.service.claimNotice()).toEqual(UNDONE);
+    });
+
+    describe("when somebody has something else of its name", () => {
+      let scratch: string;
+      let backend: string;
+      const LIMIT = 30_000;
+
+      beforeAll(async () => {
+        scratch = await fs.mkdtemp(join(tmpdir(), "imb-undo-notice-"));
+        backend = compileBackend(scratch);
+      }, 60_000);
+      afterAll(() => fs.rm(scratch, { recursive: true, force: true }));
+
+      it.each([
+        ["a folder", () => write(join(NOTICE_FILE, "mine.txt"), "mine"), () => read(NOTICE_FILE, "mine.txt"), "mine"],
+        [
+          "a link",
+          () => fs.symlink("not-there", at(NOTICE_FILE)),
+          async () => [await fs.readlink(at(NOTICE_FILE)), nodeFs.existsSync(at("not-there"))],
+          ["not-there", false],
+        ],
+        [
+          "a link to a file",
+          () => fs.symlink("Documents/letter.txt", at(NOTICE_FILE)),
+          async () => [await fs.readlink(at(NOTICE_FILE)), await read("Documents/letter.txt")],
+          ["Documents/letter.txt", "edited since"],
+        ],
+        [
+          "a pipe",
+          () => Promise.resolve(execFileSync("mkfifo", [at(NOTICE_FILE)])),
+          async () => (await fs.lstat(at(NOTICE_FILE))).isFIFO(),
+          true,
+        ],
+      ])(
+        "leaves %s alone, and it brings no notice",
+        async (_, make, look, content) => {
+          await cutShort();
+          await make();
+
+          await inAProcess(backend, { does: "start", place, last: 0 }, LIMIT);
+
+          expect(await look()).toEqual(content);
+          machine = await startMachine(place);
+          expect(machine.db.migrationFailure).toBeNull();
+          expect(machine.service.claimNotice()).toBeNull();
+          expect(await logged()).toBe(1);
+
+          machine.db.onModuleDestroy();
+          await cutShort();
+          machine = await startMachine(place);
+          expect(machine.service.claimNotice()).toEqual(UNDONE);
+          expect(await look()).toEqual(content);
+          expect(await ofRestores()).toEqual([NOTICE_FILE]);
+        },
+        2 * LIMIT,
+      );
     });
   });
 

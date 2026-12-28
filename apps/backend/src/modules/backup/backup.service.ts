@@ -37,8 +37,8 @@ import {
   dropUnusedRollback,
   giveOldModes,
   hasRestorePlan,
-  isNoticeDue,
   markOpenDesktop,
+  noticeLeftAt,
   OLD_DATABASE,
   type PlannedEntry,
   planRestore,
@@ -76,6 +76,9 @@ const UNDONE: BackupNotice = {
   title: "A restore was interrupted",
   body: "Your files are as they were before it.",
 };
+
+/** The name of the system log's line about it. */
+const UNDONE_EVENT = "backup.restore-undone";
 
 /** The title of the notice about a restore that failed when nobody was there to read its answer. */
 const FAILED_TITLE = "Restore failed";
@@ -231,24 +234,39 @@ export class BackupService implements OnApplicationBootstrap {
    * staged copy holds only what the archive does. It stays while an undo has steps left, which
    * read it. The files a restore had moved aside may be the only copy, so they stay.
    *
-   * The notice about the undo comes from this start or from an earlier one that nobody asked.
-   * The system log has it from the start that did the undo.
+   * The notice about the undo comes from this start or from an earlier one that nobody asked, and waits while an undo
+   * has steps left. The system log has it from the start that did the undo, or from the next one when that one stopped
+   * before its line.
    */
   async onApplicationBootstrap(): Promise<void> {
-    if (this.db.restoreUndone || isNoticeDue(homeRoot())) this.notice = UNDONE;
-    if (this.db.restoreUndone) {
-      const words = `${UNDONE.title}. ${UNDONE.body}`;
-      this.logger.warn(words);
-      this.logs.record("warn", "backup.restore-undone", words);
-    }
     const home = await this.homeRoot();
     const names = await fs.readdir(home).catch(() => [] as string[]);
-    if (names.some((name) => name.startsWith(RESTORE_ROLLBACK_PREFIX) && hasRestorePlan(home, name))) return;
+    const undoLeft = names.some((name) => name.startsWith(RESTORE_ROLLBACK_PREFIX) && hasRestorePlan(home, name));
+    const leftAt = undoLeft ? null : noticeLeftAt(homeRoot());
+    if (this.db.restoreUndone || leftAt !== null) this.notice = UNDONE;
+    if (this.db.restoreUndone || (leftAt !== null && !(await this.isUndoLogged(leftAt)))) {
+      const words = `${UNDONE.title}. ${UNDONE.body}`;
+      this.logger.warn(words);
+      this.logs.record("warn", UNDONE_EVENT, words);
+    }
+    if (undoLeft) return;
     for (const name of names) {
       if (name.startsWith(RESTORE_STAGING_PREFIX)) await this.discard(join(home, name));
       if (name.startsWith(RESTORE_ROLLBACK_PREFIX) && !dropUnusedRollback(home, name)) {
         this.reportKept(name, `An earlier restore left files behind. ${whereKept(name)}`);
       }
+    }
+  }
+
+  /** Whether the system log has the line since `leftAt`. False when it can't say: two lines are better than none. */
+  private async isUndoLogged(leftAt: Date): Promise<boolean> {
+    try {
+      const { entries } = await this.logs.tail({ q: UNDONE_EVENT });
+      return entries.some(
+        ({ event, source, t }) => event === UNDONE_EVENT && source === "server" && Date.parse(t) >= leftAt.getTime(),
+      );
+    } catch {
+      return false;
     }
   }
 

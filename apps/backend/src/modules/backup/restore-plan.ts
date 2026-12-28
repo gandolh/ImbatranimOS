@@ -45,7 +45,7 @@ const SYSTEM_FOLDER = ".imbatranim";
 
 const ALL_MODES = 0o7777;
 
-/** An empty file right in the home: a start undid a restore, and the person still has to be told. */
+/** An empty file right in the home: a start undoes a restore, and the person still has to be told. */
 const NOTICE_FILE = `${UNDO_PREFIX}-notice`;
 
 /** One entry of the backup. Only an old folder that has to be opened before it moves brings its `mode`. */
@@ -66,6 +66,7 @@ interface RestorePlan {
 
 /** What a start did about restores that were cut short. */
 interface CutShortRestores {
+  /** Whether it undid one that the person has to be told about. */
   undone: boolean;
   /** Why one could not be undone, with its folder's name. */
   failure: string | null;
@@ -200,29 +201,31 @@ function syncIfReadable(folder: string): void {
 }
 
 /**
- * Every start finds the notice from here on, until somebody was told. A full disk may take no new file. That doesn't
- * end the undo, which has every old file back by now: then only this start has the notice.
+ * Every start finds the notice from here on, until somebody was told. A full disk may take no new file, and something
+ * else of that name, a pipe say, is somebody's and stays closed. That doesn't end the undo: then only this start has the
+ * notice.
  */
 function leaveNotice(home: string): void {
   try {
-    closeSync(openSync(join(home, NOTICE_FILE), "a"));
+    closeSync(openSync(join(home, NOTICE_FILE), "wx"));
   } catch {
-    // This start tells it from memory.
+    // An earlier start left it, or this one tells it from memory.
   }
 }
 
-/** Whether an earlier start undid a restore and nobody was told yet. */
-export function isNoticeDue(home: string): boolean {
+/** When a start left the notice that nobody was told about yet, else null. Only a plain file is one. */
+export function noticeLeftAt(home: string): Date | null {
   try {
-    return isThere(join(home, NOTICE_FILE));
+    const stat = lstatSync(join(home, NOTICE_FILE));
+    return stat.isFile() ? stat.mtime : null;
   } catch {
-    return false;
+    return null;
   }
 }
 
 /** The person was told. Throws when the disk refuses it. */
 export function removeNotice(home: string): void {
-  rmSync(join(home, NOTICE_FILE), { force: true });
+  if (noticeLeftAt(home) !== null) rmSync(join(home, NOTICE_FILE), { force: true });
 }
 
 /** The folders in the home that hold old files, by name. */
@@ -241,8 +244,7 @@ export function undoCutShortRestores(home: string, database: string): CutShortRe
   for (const folder of rollbackFolders(home)) {
     try {
       if (!hasRestorePlan(home, folder)) continue;
-      undoRestore(home, folder, database);
-      undone = true;
+      if (undoRestore(home, folder, database)) undone = true;
     } catch (err) {
       const reason = err instanceof Error ? err.message : String(err);
       return {
@@ -313,23 +315,35 @@ function hasChanged(top: string, since: bigint, database: string): boolean {
  * beside the old files: everything when the desktop went on after the restore, else what changed since the undo file was
  * written, and what lies in the place of an entry that is in the staging folder already. That can also be
  * the log of a start that stayed closed.
+ *
+ * True when the person has to be told. The notice is there before the first move, so that a stop after it loses nothing.
+ * It comes also when nothing is left to move, because a stop may have come after the last move. Only when the desktop went
+ * on, the restore has told how it ended, and an undo that moves nothing says nothing.
  */
-function undoRestore(home: string, folder: string, database: string): void {
+function undoRestore(home: string, folder: string, database: string): boolean {
   const rollback = join(home, folder);
   const plan = readPlan(join(rollback, UNDO_FILE), database);
   const { mtimeNs: since } = lstatSync(join(rollback, UNDO_FILE), { bigint: true });
   const wentOn = isThere(join(rollback, MARK_FILE));
   const staging = join(home, plan.staging);
   mkdirSync(staging, { recursive: true });
-  if (plan.database !== null) {
-    const kept = join(rollback, OLD_DATABASE);
-    if (wentOn && isThere(kept)) setDatabaseAside(rollback, plan.database);
+  let tells = false;
+  const tell = (): void => {
+    if (!tells) leaveNotice(home);
+    tells = true;
+  };
+  if (!wentOn) tell();
+  const kept = join(rollback, OLD_DATABASE);
+  if (plan.database !== null && isThere(kept)) {
+    tell();
+    if (wentOn) setDatabaseAside(rollback, plan.database);
     putDatabaseBack(kept, plan.database);
   }
   const takeAway = (name: string): void => {
     const live = join(home, name);
     const staged = join(staging, name);
     const keeps = wentOn || isThere(staged) || (name !== SYSTEM_FOLDER && hasChanged(live, since, database));
+    tell();
     renameSync(live, keeps ? newerPlace(rollback, name) : staged);
   };
   for (const { name, existed } of [...plan.entries].reverse()) {
@@ -337,15 +351,16 @@ function undoRestore(home: string, folder: string, database: string): void {
     const parked = join(rollback, name);
     if (isThere(parked)) {
       if (isThere(live)) takeAway(name);
+      tell();
       renameSync(parked, live);
     } else if (!existed && !isThere(join(staging, name)) && isThere(live)) {
       takeAway(name);
     }
   }
   giveOldModes(home, folder, plan.entries);
-  leaveNotice(home);
   removeRestorePlan(home, folder);
   dropUnusedRollback(home, folder);
+  return tells;
 }
 
 const isPlainName = (value: unknown): value is string =>

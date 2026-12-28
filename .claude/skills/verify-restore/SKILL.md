@@ -12,14 +12,15 @@ a config says so.
 A restore moves each entry of the home into `.imbatranim-rollback-…` and the backup's entry from
 `.imbatranim-restore-…` into its place, then the database. Before the first move it writes `.imbatranim-undo.json` into
 the rollback folder. That file goes as the last step. A start that finds it undoes the restore before the database opens.
-Before the undo file goes then, the undo leaves the empty `.imbatranim-undo-notice` in the home, until somebody was told.
+Before its first move, the undo leaves the empty `.imbatranim-undo-notice` in the home, until somebody was told.
 
 A restore that failed undoes itself, and its undo file goes. When the disk refuses that and the desktop goes on, the restore
 leaves the empty `.imbatranim-undo-open` beside the undo file: from then on, the person works. An undo with that mark puts
 whatever lies in the place of an old entry into the rollback folder, under a name that begins with `newer-`, the backup's
 database with its log too. Without the mark, the undo asks the disk. A backup's entry goes to the staging folder, which the
 start deletes, only when nothing in it changed after the undo file was written. `.imbatranim` and the database are left out
-of that question, because the restore and the server write there themselves.
+of that question, because the restore and the server write there themselves. An undo with the mark that has nothing to move
+leaves no notice, because the failed restore told how it ended.
 
 Linux moves no read-only folder into another one. So a restore opens such an old folder first, and the undo file has the mode
 it had. An undo gives the modes back after its last move, whether it moved the folder or found it in its place.
@@ -32,6 +33,7 @@ it had. An undo gives the modes back after its last move, whether it moved the f
 | `NewWorkKept`: nothing that the person or a closed start made, or changed in what the backup brought, is in a folder that a start deletes, and no old database goes over it | New work is deleted with the backup's files |
 | `ModesBack`: an open desktop after an undone restore has every old folder with its old mode, unless the folder could not go back or the log says that the disk refused its mode | A folder that the person had closed is open, and nobody knows |
 | `NoticeWaits`: as long as nobody was told that a restore was undone, every open desktop has the word | The person thinks the backup is in |
+| `NoticeTrue`: a desktop has the word only when a restore was cut short or a start moved something back | The person hears of an interruption that never was |
 
 ## What it says
 
@@ -39,8 +41,9 @@ Every rule holds for the code as it is, with the database inside an entry that t
 and beside them (`Restore.today-database-beside.cfg`). With three refusals (`Restore.three-refusals.cfg` and
 `Restore.three-refusals-database-beside.cfg`) an entry of the backup can stay in its place although the desktop opens, and
 the undo file too, so the next start does move newer work. It goes into the rollback folder. There somebody may also delete
-the staged copy by hand. All rules but `MineStays` hold in both. Nine configs each take one rule of the code away, and a
-tenth takes the last two together:
+the staged copy by hand, and the disk may refuse the mark, so that the notice comes as after a stop. All rules but
+`MineStays` and `NoticeTrue` hold in both. Eleven configs each take one rule of the code away, and a twelfth takes the last
+two together:
 
 | Config | Without this | Breaks |
 |---|---|---|
@@ -50,6 +53,8 @@ tenth takes the last two together:
 | `Restore.undo-file-stays.cfg` | the undo file going when the restore undid itself, also after a step that failed | `MineStays` |
 | `Restore.newer-in-staging.cfg` | newer work going beside the old files, and not to the staged copy | `NewWorkKept` |
 | `Restore.notice-in-memory.cfg` | the notice's file, so that only the start that did the undo has the word | `NoticeWaits` |
+| `Restore.notice-after-moves.cfg` | the notice being there before the first move | `NoticeWaits` |
+| `Restore.notice-for-nothing.cfg` | an undo with the mark saying nothing when it moves nothing | `NoticeTrue` |
 | `Restore.modes-of-moved-alone.cfg` | the modes going back also where the undo moved nothing | `ModesBack` |
 | `Restore.no-mark.cfg` | the mark that the desktop went on | `NewWorkKept` |
 | `Restore.disk-not-asked.cfg` | the question to the disk when there is no mark | `NewWorkKept` |
@@ -66,7 +71,9 @@ log lie in one folder after a stop between the two is a test's, not the model's.
 `ModesBack` is about the old folders' modes alone. A mode that the person gives such a folder while an undo file that could
 not go is still there, goes back to the old one at the next start. A newer folder that somebody closes while no desktop is
 open stops the undo, and the desktop stays closed.
-`NoticeWaits` is about a disk that took the notice's file. A full one may not, and the undo goes on without it.
+`NoticeWaits` is about a disk that took the notice's file. A full one may not, and the undo goes on without it. The line in
+the system log, which the next start writes when the first one stopped before it, and something else of the notice's name are
+tests' alone.
 
 ## Run it
 

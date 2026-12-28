@@ -8983,3 +8983,12 @@ and what only came from the backup is deleted as before.
 A restore that failed leaves an empty mark beside its undo file when that file can't go and the desktop goes on, and an undo with the mark keeps all it
 finds. Without the mark the undo asks the disk what changed after the undo file was written. A home copied to another disk has new times everywhere, so there
 everything is kept. The checked model has the person's work, the mark and the question. Ready for deploy.
+
+## [2026-12-28] done | The notice about an undone restore comes when something was undone, and only a plain file is one
+
+A start leaves the notice "A restore was interrupted" right before it moves the first file back, so a stop at any moment after that still tells it. After a
+failed restore that had put everything back itself, a start with nothing to move says nothing. The line in the Logs app comes from the next start when the
+first one stopped before it. The words are the same.
+
+Only a plain file of the notice's name counts. A folder, a link or a pipe there is somebody's: a start neither opens nor deletes it, and goes on. The checked
+model has the new order and a rule that the notice is true. Ready for deploy.

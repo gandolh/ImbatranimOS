@@ -139,12 +139,20 @@ export function compileBackend(into: string): string {
   return join(into, relative(BACKEND, __filename).replace(/\.ts$/, ".js"));
 }
 
-/** What a process of `program` changed on the disk until it ended, one line each, and whether it was ended. */
-export async function inAProcess(program: string, work: Work): Promise<{ changes: string[]; ended: boolean }> {
+/**
+ * What a process of `program` changed on the disk until it ended, one line each, and whether it was ended. It fails when
+ * the process isn't done after `limit` milliseconds.
+ */
+export async function inAProcess(
+  program: string,
+  work: Work,
+  limit?: number,
+): Promise<{ changes: string[]; ended: boolean }> {
   const modules = [join(BACKEND, "node_modules"), join(BACKEND, "../../node_modules")];
   const child = spawn(process.execPath, [program, JSON.stringify(work)], {
     env: { ...process.env, NODE_PATH: modules.join(delimiter) },
     stdio: ["ignore", "pipe", "pipe"],
+    timeout: limit,
   });
   let out = "";
   let err = "";
@@ -154,7 +162,7 @@ export async function inAProcess(program: string, work: Work): Promise<{ changes
     child.on("error", reject);
     child.on("close", (...how) => resolve(how));
   });
-  if (code !== 0 && signal !== "SIGKILL") throw new Error(`the process failed by itself: ${err.slice(-2000)}`);
+  if (code !== 0 && signal !== "SIGKILL") throw new Error(`the process failed, or took too long: ${err.slice(-2000)}`);
   return {
     changes: out.split("\n").filter((line) => /^(create|rename|rm|rmdir|mkdir|chmod) /.test(line)),
     ended: signal !== null,

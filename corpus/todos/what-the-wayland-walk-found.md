@@ -7,7 +7,7 @@ tags: [linux-apps, wayland, chromium, sdl, sound]
 
 # What the Wayland walk found
 
-Promoted on 2026-12-27 to [brief 309](../briefs/todo/309-sdl-games-play-with-their-sound-on.md), [brief
+Promoted on 2026-12-27 to [brief 309](../briefs/done/309-sdl-games-play-with-their-sound-on.md), [brief
 310](../briefs/done/310-a-game-that-needs-opengl-opens.md), [brief
 311](../briefs/todo/311-an-x11-app-pastes-romanian-letters-whole.md), [brief
 312](../briefs/todo/312-gtk-3-apps-with-their-own-title-bar-get-three-buttons.md), [brief
@@ -33,8 +33,9 @@ The owner left Chromium and VSCodium out on 2026-12-27, so brief 205 closed with
 - (Closed.) **An SDL game gets no OpenGL.** SDL draws on Wayland only through OpenGL or Vulkan, and Nix's apps don't find a
   driver in the container. With Nix's Mesa named by hand, SDLPoP opened on Wayland. On X11 it plays without. Mesa was
   [measured and not built](../wiki/research-opengl-for-linux-apps-measured.md).
-- **SDL's PulseAudio driver crashes on the session's sound server.** LTris2 and Tux Paint end at their start with it,
-  and SDLPoP does with its sound on. With sound off, SDLPoP and LTris2 run.
+- (Closed.) **SDL's PulseAudio driver crashes on the session's sound server.** LTris2 and Tux Paint end at their start with it,
+  and SDLPoP does with its sound on. With sound off, SDLPoP and LTris2 run. They start and are heard since
+  [brief 309](../briefs/done/309-sdl-games-play-with-their-sound-on.md).
 - **Pasting `ăâ` into an X11 app arrives broken.** Seen in Chromium on X11. On Wayland the same paste is whole.
 - **An app that draws its own title bar on Wayland shows Close alone.** Firefox does today, and Chromium and VSCodium
   did once they were on Wayland. The cause wasn't looked for. A GTK 4 app has its three buttons.

@@ -154,7 +154,9 @@ Since [brief 212](../briefs/done/212-full-screen-is-full-screen.md) (2026-12-27)
 SDL copies the name of the default source without a look at whether there is one, so LTris2, SDLPoP and Tux Paint
 crashed at their start. The sound server now names the monitor of its sink, as PulseAudio does, and answers a client
 that asks for it. The list of sources stays empty: Firefox offers every source there as a microphone, a monitor too.
-Recording is refused as before.
+Recording is refused as before. SDL games also write more sound than they are asked for. The server counts
+that surplus since [brief 309](../briefs/done/309-sdl-games-play-with-their-sound-on.md), and a game that ran dry once
+is heard again.
 
 ## Later: NixOS 26.11 (2026-12-14)
 

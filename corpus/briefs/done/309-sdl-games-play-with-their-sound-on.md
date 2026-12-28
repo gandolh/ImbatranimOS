@@ -65,3 +65,35 @@ All settled. None is open.
 - Firefox plays a page's sound as before, and a page that asks for a microphone is told that there is none, as before.
 - The tests of `apps/wayland-host/src/sound/` that are there today pass unchanged.
 - The host's `cargo test --locked` and `npm run check` exit 0. Deploy step: `server`, the owner's.
+
+## Outcome (2026-12-28)
+
+Built, with two deviations. Ready for deploy (`server`). There were two faults, one behind the other.
+
+- **The crash is the missing source.** SDL copies the name of the default source without a look at whether there is one, as the brief
+  suspected. The server now names the monitor of its sink, `tab.monitor`, in what it says about itself and about the sink. It answers a client that asks for that
+  source by name or index, and the answer says whose monitor it is. Recording is still refused.
+- **The silence came after that.** Tux Paint started and played nothing. An SDL game writes more than it was asked for. PulseAudio's library keeps
+  that surplus and takes it off its next writes, and the host forgot it. After the stream ran dry once, both waited for each other for good.
+  The host now counts below zero, as PulseAudio does.
+
+**Deviations**
+
+- **`stream.rs` changed though no backtrace pointed there,** by the controller's decision. The brief kept that file shut against a guess. A trace
+  of what Tux Paint and the server told each other showed the cause, and the games can't be heard without this change.
+- **The list of sources stays empty,** where the brief wanted the monitor in it. With the monitor listed, Firefox showed a page an audio input
+  and waited for permission to use it, instead of saying that there is no microphone. SDL needs only the name.
+
+| A minute each, started from Start | Before | With the crash repaired | With both |
+|---|---|---|---|
+| LTris2 | ends at its start | open, 0 sound packets | open, 330 |
+| SDLPoP | ends at its start | open, 146 | open, 290 |
+| Tux Paint | ends at its start | open, 0 | open, 113 |
+
+LTris2 and Tux Paint sound only when something is clicked, so their numbers differ from run to run: 80 for LTris2 in another run with the crash
+repaired, and 21 in another with both.
+
+- **Firefox** plays a page's tone at 50 sound packets a second over 20 seconds, with the first change alone and with both. That is every packet there can be,
+  since one holds 20 ms. A page that asks for a microphone gets `NotFoundError`, and its list of devices is empty.
+- **Tests:** five in `pulse.rs` for the source, and one in `stream.rs` for a client that writes more than it was asked for. That one failed on the code from before
+  ("silent from round 4"). The older tests of `src/sound/` pass unchanged. The host's `cargo test --locked` exits 0.

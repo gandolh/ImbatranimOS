@@ -112,4 +112,4 @@ folder is large enough for them, their title bars have their three buttons, and 
 when that ends. What Chromium on Wayland does with F11 and a page's own button now wasn't tried, since it doesn't start in the container.
 
 2026-12-27: closed without a build. The four variables are not set, and nothing of the first try is in the repo. The SDL games have
-[brief 309](../todo/309-sdl-games-play-with-their-sound-on.md) and [brief 310](../done/310-a-game-that-needs-opengl-opens.md).
+[brief 309](../done/309-sdl-games-play-with-their-sound-on.md) and [brief 310](../done/310-a-game-that-needs-opengl-opens.md).

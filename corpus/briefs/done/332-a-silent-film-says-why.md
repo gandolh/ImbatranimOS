@@ -81,3 +81,44 @@ Found while the proposal was drawn. Where a line here and a line above differ, t
 - The notice is read by a screen reader once: it is a `status`.
 - The existing tests of `apps/add-ons/media-player/src/MediaPlayer.test.tsx` pass unchanged.
 - `npm run check` exits 0.
+
+## Outcome (2026-12-28)
+
+Built as drawn. Ready for deploy (`server`).
+
+- **`openFilm` tells it** through `onSilent`, once, when the film plays: "DTS", "Dolby TrueHD", or null for a sound without a name here. A film whose
+  picture can't be played tells nothing, so the message about the picture stands alone.
+- **The main track is the one that is named.** A film with DTS in English and AAC in another language stays silent
+  ([brief 331](331-a-film-plays-the-sound-track-the-browser-can.md)), and says DTS.
+- **The ten seconds are the film's own.** The browser keeps what was played (`played` of the element), so a pause and a jump don't count.
+- **The status holds the sentence alone,** and it is on the page before it has one. That way a screen reader reads it once, without the button.
+- **A message about a broken file takes its place.** In a narrow window the notice would have been drawn over it.
+
+**Beside the drawing,** all six proposed pictures were taken again from the built desktop, with films made the same way. At 390x844 the top of the window, with
+the notice and "Resumed at", is the same to the pixel, in light and in dark.
+
+| Difference from the drawing or the sketch | Why |
+|---|---|
+| At 1280x800 the cross is 3 px further right | It is in the middle of its button now. In the sketch it stood at the left, which shows under the pointer |
+| At 390x844 the film stands 24 px higher | The controls have two rows there since [brief 334](334-the-media-player-fits-a-phone.md). The drawing is older |
+| "Resumed at" has no width of its own any more | Both boxes are in one column, 7 px from the sides, which is also the notice's limit on a phone. At 360 px "Resumed at" is still one line |
+
+With a queue on a phone, which wasn't drawn, the notice lies over the upper part of the film: 133 px from the top of the window with "Resumed at"
+above it, where the film ends at 267.
+
+| Acceptance | Evidence |
+|---|---|
+| Captures beside the drawing | Above |
+| DTS alone and TrueHD alone show their sentence, AAC and no sound show none | Four films of 95 s made by ffmpeg, in the built desktop in Chromium, at both sizes, light and dark |
+| Gone 10 seconds into the film, and at once after Close | There at 8.5 s and gone at 10.1 s. With a pause of 11 s and a jump after 5 s of play, gone after 10.1 s played. Close by mouse, by finger and with Enter |
+| Read once, a `status` | One text came into the status in the whole time, and Chromium's accessibility tree has the sentence as the status and Close beside it. Not heard with a real screen reader |
+| `MediaPlayer.test.tsx` passes unchanged | Its 14 tests are untouched and pass, with seven new ones. The add-on has 147 |
+| `npm run check` exits 0 | Prettier, ESLint, the type check, knip, dependency-cruiser and check-base-ui exit 0. The whole check wasn't run here: once for the whole batch, on the merged main |
+
+- **Ten of the twelve new tests failed before the change.** The other two hold what stays: nothing is told of a film without sound, of one that plays
+  its sound, or of one that isn't played at all.
+- **`apps/core/e2e/mediaPlayer.spec.ts` has a case for the notice on a phone:** inside the film, no control covered, Close as large as a finger. All
+  16 runs pass on the built desktop. The new case fails on the code before, without the width limit (at 360 px), when a finger goes through the
+  notice, and when it hangs lower than the film.
+- **Fifteen rules were broken once each,** and a unit test failed each time: which films are told of, the names, the ten seconds in four ways, the
+  status in two, Close, the message about a broken file, the order under "Resumed at", and that it comes again.

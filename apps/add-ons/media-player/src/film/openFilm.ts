@@ -42,6 +42,8 @@ const SOUND_CODECS = [
   { codec: "aac", mime: 'audio/mp4; codecs="mp4a.40.2"' },
   { codec: "opus", mime: 'audio/mp4; codecs="opus"' },
 ] as const;
+/** Sound that no browser plays, by the name people know. */
+const SOUND_NAMES: Partial<Record<AudioCodec, string>> = { dts: "DTS", truehd: "Dolby TrueHD" };
 
 type PicturePlan = { track: InputVideoTrack; codec: VideoCodec };
 /** `codec` is what the browser gets: the film's own, or what its sound is encoded to. */
@@ -59,6 +61,8 @@ export type FilmOptions = {
   from: (duration: number) => number;
   /** Called once, when a film that was playing can't go on. */
   onFailed: (cause: "network" | "decode") => void;
+  /** Called once, when a film that plays has sound and none of it can be played: the main one's name, or null without one. */
+  onSilent: (sound: string | null) => void;
 };
 
 /** One conversion, from a second of the film to its end. A seek outside what is held ends it and starts another. */
@@ -337,7 +341,7 @@ class Film {
 }
 
 export async function openFilm(video: HTMLVideoElement, url: string, options: FilmOptions): Promise<FilmStart> {
-  const { signal, from, onFailed } = options;
+  const { signal, from, onFailed, onSilent } = options;
   signal.throwIfAborted();
   const input = new Input({ formats: [MATROSKA, WEBM, MP4, QTFF, MPEG_TS], source: fileInRanges(url) });
   signal.addEventListener("abort", () => input.dispose(), { once: true });
@@ -350,13 +354,16 @@ export async function openFilm(video: HTMLVideoElement, url: string, options: Fi
     const mime = `video/mp4; codecs="${await picture.getCodecParameterString()}"`;
     if (!MediaSource.isTypeSupported(mime)) return codec === "hevc" ? "no HEVC" : "not this way";
 
-    const sound = await chooseSound(input);
+    const main = await input.getPrimaryAudioTrack();
+    const mainCodec = await main?.getCodec();
+    const sound = main && (await chooseSound(input, main));
     const duration = (await input.getDurationFromMetadata()) ?? (await input.computeDuration());
     signal.throwIfAborted();
     const film = new Film(video, { track: picture, codec }, sound, onFailed);
     signal.addEventListener("abort", () => film.close(), { once: true });
     await film.open(mime, duration, from(duration));
     isPlaying = true;
+    if (main && !sound) onSilent((mainCodec && SOUND_NAMES[mainCodec]) ?? null);
     return "playing";
   } finally {
     if (!isPlaying) input.dispose();
@@ -367,9 +374,7 @@ export async function openFilm(video: HTMLVideoElement, url: string, options: Fi
  * The film's main sound. When that one can't be played, the first in the same language that can, so a film never changes its
  * language by itself. Tracks for people who can't hear or see well, and commentaries, are left out: nobody asked for one.
  */
-async function chooseSound(input: Input): Promise<SoundPlan | null> {
-  const main = await input.getPrimaryAudioTrack();
-  if (!main) return null;
+async function chooseSound(input: Input, main: InputAudioTrack): Promise<SoundPlan | null> {
   const plan = await planSound(main);
   if (plan) return plan;
 

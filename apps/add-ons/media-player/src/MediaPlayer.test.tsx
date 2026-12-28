@@ -294,4 +294,116 @@ describe("a film in the Media Player", () => {
     expect(play).toHaveBeenCalledTimes(1);
     expect(container.querySelector('[aria-label="Play"]')).not.toBeNull();
   });
+
+  describe("whose sound can't be played", () => {
+    const DTS = "This film's sound is DTS, which this browser can't play.";
+    const status = () => container.querySelectorAll('[role="status"]');
+    const said = () => [...status()].map((el) => el.textContent);
+    let played: [number, number][];
+    /** The browser adds what was played to `played`; a pause or a jump begins another range. */
+    function playOn(from: number, to: number) {
+      played.push([from, to]);
+      at = to;
+      act(() => void media().dispatchEvent(new Event("timeupdate")));
+    }
+
+    beforeEach(() => {
+      played = [];
+      vi.spyOn(HTMLMediaElement.prototype, "played", "get").mockImplementation(() => ({
+        length: played.length,
+        start: (i) => played[i][0],
+        end: (i) => played[i][1],
+      }));
+    });
+
+    it("says so by name, or without one when it has none", async () => {
+      const films = [
+        [{ sound: "dts" }, DTS],
+        [{ sound: "truehd" }, "This film's sound is Dolby TrueHD, which this browser can't play."],
+        [{ sound: "dts", dtsAs: "A_XYZ" }, "This browser can't play this film's sound."],
+      ] as const;
+      for (const [film, sentence] of films) {
+        serve(await makeFilm({ seconds: 20, keyEvery: 10, ...film }));
+        await openAt("Films/a.mkv", 0);
+        expect(said()).toEqual([sentence]);
+        act(() => root.unmount());
+        root = createRoot(container);
+      }
+    });
+
+    it("says nothing about a film without sound, or with one that plays", async () => {
+      for (const sound of [undefined, "aac"] as const) {
+        serve(await makeFilm({ seconds: 20, keyEvery: 10, sound }));
+        await openAt("Films/a.mkv", 0);
+        expect(media().getAttribute("src")).toBe("blob:film");
+        expect(said()).toEqual([""]);
+        act(() => root.unmount());
+        root = createRoot(container);
+      }
+    });
+
+    it("puts the sentence alone into a status that was there before it, so that it is read once", async () => {
+      serve(await makeFilm({ seconds: 20, keyEvery: 10, sound: "dts" }));
+      const answer = fetch;
+      let letGo = () => {};
+      const held = new Promise<void>((resolve) => (letGo = resolve));
+      vi.stubGlobal("fetch", async (...asked: Parameters<typeof fetch>) => held.then(() => answer(...asked)));
+      await openAt("Films/a.mkv", 0);
+      const [before] = status();
+      expect(said()).toEqual([""]);
+      letGo();
+      await rest();
+      expect(said()).toEqual([DTS]);
+      expect(status()[0]).toBe(before);
+      expect(before.querySelector("button")).toBeNull();
+    });
+
+    it("takes it away after ten seconds of the film were played, whatever was paused or jumped over", async () => {
+      serve(await makeFilm({ seconds: 300, keyEvery: 10, sound: "dts" }));
+      await openAt("Films/a.mkv", 142);
+      playOn(142, 148);
+      act(() => void media().dispatchEvent(new Event("pause")));
+      act(() => void media().dispatchEvent(new Event("play")));
+      playOn(148, 149);
+      playOn(200, 202.9);
+      expect(said()).toEqual([DTS]);
+      playOn(202.9, 203.1);
+      expect(said()).toEqual([""]);
+    });
+
+    it("takes it away at once when it is closed, and says it again when the film is opened again", async () => {
+      serve(await makeFilm({ seconds: 20, keyEvery: 10, sound: "dts" }));
+      await openAt("Films/a.mkv", 0);
+      const close = () => container.querySelector<HTMLButtonElement>('[aria-label="Close"]');
+      act(() => close()?.click());
+      expect(said()).toEqual([""]);
+      expect(close()).toBeNull();
+      await reload();
+      await rest();
+      expect(said()).toEqual([DTS]);
+    });
+
+    it("says it after the word about where the film goes on", async () => {
+      serve(await makeFilm({ seconds: 300, keyEvery: 10, sound: "dts" }));
+      localStorage.setItem("imbatranim:media-player:prefs", JSON.stringify({ resume: { "home:Films/a.mkv": 62 } }));
+      opened = { root: "home", openPath: "Films/a.mkv" };
+      await mount();
+      await rest();
+      Object.defineProperty(media(), "duration", { configurable: true, value: 300 });
+      act(() => void media().dispatchEvent(new Event("loadedmetadata")));
+      expect(container.textContent).toMatch(/Resumed at 1:02Start overThis film's sound is DTS/);
+    });
+
+    it("leaves the place to the message when the film fails", async () => {
+      const server = serve(await makeFilm({ seconds: 3000, keyEvery: 5, bytes: 16384, sound: "dts" }));
+      await openAt("Films/a.mkv", 0);
+      expect(said()).toEqual([DTS]);
+      server.down = true;
+      at = 2502;
+      act(() => void media().dispatchEvent(new Event("seeking")));
+      await rest();
+      expect(container.textContent).toContain("A network error interrupted playback.");
+      expect(said()).toEqual([""]);
+    });
+  });
 });

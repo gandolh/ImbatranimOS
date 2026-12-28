@@ -13,14 +13,16 @@ async function open(film: Parameters<typeof makeFilm>[0], from = 0) {
   const player = new Player();
   const closing = new AbortController();
   const onFailed = vi.fn();
+  const onSilent = vi.fn();
   const start = await openFilm(player as unknown as HTMLVideoElement, "/film.mkv", {
     signal: closing.signal,
     from: () => from,
     onFailed,
+    onSilent,
   });
   /** The film's seconds the browser holds, picture first. */
   const held = () => browser.film().buffers.map((buffer) => [buffer.held[0]?.[0], buffer.held.at(-1)?.[1]]);
-  return { browser, server, player, closing, onFailed, start, held };
+  return { browser, server, player, closing, onFailed, onSilent, start, held };
 }
 
 describe("a film rewrapped in the tab", () => {
@@ -186,6 +188,42 @@ describe("a film with more than one sound track", () => {
       ]);
     },
   );
+});
+
+describe("a film whose sound can't be played", () => {
+  /** What it tells of the sound, one entry for each time it does. */
+  async function told(film: Pick<Parameters<typeof makeFilm>[0], "picture" | "sound" | "dtsAs">) {
+    const { onSilent } = await open({ seconds: 10, keyEvery: 5, ...film });
+    return onSilent.mock.calls;
+  }
+
+  it("tells once which sound it is", async () => {
+    expect(await told({ sound: "dts" })).toEqual([["DTS"]]);
+    expect(await told({ sound: "truehd" })).toEqual([["Dolby TrueHD"]]);
+  });
+
+  it("tells of one that it has no name for", async () => {
+    expect(await told({ sound: "dts", dtsAs: "A_XYZ" })).toEqual([[null]]);
+  });
+
+  it("names the main one when the sound that would play is in another language", async () => {
+    const sound = [
+      { codec: "truehd", language: "eng" },
+      { codec: "dts", language: "eng" },
+      { codec: "aac", language: "ron" },
+    ] as const;
+    expect(await told({ sound: [...sound] })).toEqual([["Dolby TrueHD"]]);
+  });
+
+  it("tells nothing when it has no sound, or one that plays", async () => {
+    expect(await told({})).toEqual([]);
+    expect(await told({ sound: "aac" })).toEqual([]);
+    expect(await told({ sound: [{ codec: "dts" }, { codec: "opus" }] })).toEqual([]);
+  });
+
+  it("tells nothing when the film isn't played at all", async () => {
+    expect(await told({ sound: "dts", picture: "hevc" })).toEqual([]);
+  });
 });
 
 describe("the colours of a rewrapped film", () => {

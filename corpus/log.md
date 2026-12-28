@@ -8619,7 +8619,7 @@ code before it became a brief. Nothing was built.
 - [Brief 331](briefs/done/331-a-film-plays-the-sound-track-the-browser-can.md), A film whose first sound track can't
   be played plays the next one that can: a film whose main sound is DTS or TrueHD plays another track in the same
   language when it has one.
-- [Brief 332](briefs/todo/332-a-silent-film-says-why.md), waits for its drawing, A film whose sound can't be played
+- [Brief 332](briefs/done/332-a-silent-film-says-why.md), waits for its drawing, A film whose sound can't be played
   says so: a film that plays without its sound names the kind of sound that is missing.
 - [Brief 333](briefs/todo/333-an-mkv-at-4x-drops-no-more-than-its-mp4.md), An MKV at four times the speed plays about
   as smoothly as its MP4: the frames that a rewrapped film drops at 4x are explained, and mended where the cause is
@@ -8735,7 +8735,7 @@ sketch are in `design/334-the-media-player-fits-a-phone/`. Moved from `blocked/`
 
 ## [2026-12-27] unblocked | Brief 332: the owner's yes to the drawing
 
-[Brief 332](briefs/todo/332-a-silent-film-says-why.md) is free to build. The pictures, their README and the sketch are
+[Brief 332](briefs/done/332-a-silent-film-says-why.md) is free to build. The pictures, their README and the sketch are
 in `design/332-a-silent-film-says-why/`. Moved from `blocked/` to `todo/`.
 
 ## [2026-12-27] unblocked | Brief 312: the owner's yes to the drawing
@@ -8971,3 +8971,9 @@ When a folder refuses what an archive has for it, Files says 'The folder "cache"
 is. It showed the system's error with two long paths. The sentence names the folder that refused, which can be the parent of the chosen one, because the
 files are staged beside it. Nothing is made writable, what was put into other folders before stays, and the system's error goes to the server's log.
 [Brief 298](briefs/done/298-extract-says-that-a-folder-is-read-only.md). Ready for deploy (`server`).
+
+## [2026-12-28] done | A film whose sound can't be played says so
+
+A film whose only sound is DTS or Dolby TrueHD played without a word about why it was quiet. It has a small notice at the top now: "This film's sound is
+DTS, which this browser can't play." It goes after ten seconds of the film were played, or at once with its Close button, and comes again when the film
+is opened again. A film without a sound track says nothing. [Brief 332](briefs/done/332-a-silent-film-says-why.md). Ready for deploy.

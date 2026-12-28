@@ -8562,16 +8562,16 @@ code before it became a brief. Nothing was built.
   the desktop hides: search leaves out the launcher of an app that is gone or turned off.
 - [Brief 308](briefs/done/308-a-linux-window-is-announced-before-its-first-picture.md), A Linux window is announced
   before its first picture: the host sends what waits in the outbox before the frames of the same step.
-- [Brief 309](briefs/todo/309-sdl-games-play-with-their-sound-on.md), SDL games start and play with their sound on: a
+- [Brief 309](briefs/done/309-sdl-games-play-with-their-sound-on.md), SDL games start and play with their sound on: a
   game made with SDL no longer ends at its start on the desktop's sound server.
-- [Brief 310](briefs/todo/310-a-game-that-needs-opengl-opens.md), A game that needs OpenGL opens, or we know what it
+- [Brief 310](briefs/done/310-a-game-that-needs-opengl-opens.md), A game that needs OpenGL opens, or we know what it
   would cost: software OpenGL comes with the first SDL game, or its numbers are on a page.
-- [Brief 311](briefs/todo/311-an-x11-app-pastes-romanian-letters-whole.md), An X11 app is offered only the text types
+- [Brief 311](briefs/done/311-an-x11-app-pastes-romanian-letters-whole.md), An X11 app is offered only the text types
   that can hold the text: text with letters outside Latin-1 is no longer offered to X11 apps as STRING.
 - [Brief 312](briefs/done/312-gtk-3-apps-with-their-own-title-bar-get-three-buttons.md), waits for its drawing,
   Linux apps with their own title bar show Minimise and Maximise too: a GTK 3 app that draws its own title bar has the
   same three buttons as every window.
-- [Brief 313](briefs/todo/313-an-x11-app-that-starts-full-screen-is-full-screen.md), An X11 app that starts full
+- [Brief 313](briefs/done/313-an-x11-app-that-starts-full-screen-is-full-screen.md), An X11 app that starts full
   screen is full screen: the host reads an X11 app's wish for full screen from before its window shows.
 - [Brief 314](briefs/done/314-linux-apps-without-a-name-dont-share-a-place.md), A Linux app that gives no name doesn't
   open where another one was: a Linux app without an id no longer opens where another nameless app was closed.
@@ -9004,3 +9004,29 @@ first one stopped before it. The words are the same.
 
 Only a plain file of the notice's name counts. A folder, a link or a pipe there is somebody's: a start neither opens nor deletes it, and goes on. The checked
 model has the new order and a rule that the notice is true. Ready for deploy.
+## [2026-12-28] done | An X11 app that starts full screen is full screen
+
+LTris2 asks for the whole screen as it starts and got a window of one pixel. The host now hears an X11 app that asks before the tab knows its window,
+by the property `_NET_WM_STATE` or by the message for it, and tells it at once that it is heard, because SDL waits only a tenth of a second.
+`xterm -fullscreen`, LTris2 and SDLPoP fill the tab, and xterm gets its own size back when it leaves. It is the third change to the vendored smithay. See
+[the outcome](briefs/done/313-an-x11-app-that-starts-full-screen-is-full-screen.md). Ready for deploy.
+
+## [2026-12-28] done | OpenGL for Linux apps, measured and not built
+
+A game that draws through OpenGL finds no driver in the container. Mesa's software driver from Nix was measured on one CPU and 1 GiB against four
+bars written before: it adds 863 MB to a home with one SDL game, where 300 was the most, and Neverball's first level runs at 9 to 11 pictures a second,
+where 20 was the least. Firefox and SDLPoP stay as they are with it, and GTK 4 needs `GSK_RENDERER=cairo` beside it. No code changed. See
+[the outcome](briefs/done/310-a-game-that-needs-opengl-opens.md) and [the numbers](wiki/research-opengl-for-linux-apps-measured.md).
+
+## [2026-12-28] done | SDL games start with their sound on, and are heard
+
+LTris2, SDLPoP and Tux Paint crashed at their start, because SDL copies the name of the default source and the session's sound server named none. It names the
+monitor of its sink now. Tux Paint was then silent: SDL games write more than they are asked for, and the server forgot the surplus, so that both sides
+waited for good. It counts it now, as PulseAudio does. See [the outcome](briefs/done/309-sdl-games-play-with-their-sound-on.md). Ready for deploy.
+
+## [2026-12-28] done | An X11 app that pastes again gets the text whole
+
+From the second paste into the same window on, Tk and Emacs got broken letters. The vendored smithay kept a finished paste in its list and refused it once more ahead of
+the next answer, and those two then asked for a poorer type. A finished paste leaves the list now, the fourth change to that copy. The tab's text is also
+offered as `STRING` only when Latin-1 holds every letter. xterm and Java paste as before. See
+[the outcome](briefs/done/311-an-x11-app-pastes-romanian-letters-whole.md). Ready for deploy.

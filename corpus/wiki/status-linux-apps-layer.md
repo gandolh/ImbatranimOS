@@ -1,6 +1,6 @@
 ---
 summary: The first Linux apps layer (briefs 01-06) as built, 2026-11-03 - Nix in the image with Firefox, the Wayland host, input and title bars, popups, the Linux apps pane, lifecycle and sleep - moved unchanged out of status.md to keep it under its line cap. Branch, sizes and what each brief proved. Later: 89 (2026-11-17, fixed 2026-11-19), a playing video as VP8, JPEG when the tab can't decode it. On 2026-12-14 (brief 170) the pin moved to NixOS 26.11; since 2026-12-16 (brief 173) Updates offers Rebuild when a newer image pin left the apps on an older build. Since 2026-12-24 (brief 208) a Linux window that nothing can be seen of goes quiet too, and the idle cover comes no sooner for it. Since 2026-12-26 (brief 271) an open GTK 4 app follows the icon set and the mode.
-updated: 2026-12-27
+updated: 2026-12-28
 ---
 
 > Moved here unchanged from [status.md](status.md) on 2026-11-06.
@@ -146,7 +146,17 @@ Since [brief 212](../briefs/done/212-full-screen-is-full-screen.md) (2026-12-27)
 
 - **The window keeps its place, half and maximised state** under `fullScreen` in the window store, also through a reload.
 - **The taskbar** is away while the front window is full screen. A touch-only screen keeps it, and the window ends above it.
-- **An app that starts full screen** gets it when it speaks Wayland. An X11 app's wish from before its window shows isn't read by smithay.
+- **An app that starts full screen** gets it as soon as the tab knows its window. An X11 app's wish is heard since
+  [brief 313](../briefs/done/313-an-x11-app-that-starts-full-screen-is-full-screen.md) (2026-12-28), said before its window shows or right after.
+
+## Later: SDL games start with their sound on (2026-12-28)
+
+SDL copies the name of the default source without a look at whether there is one, so LTris2, SDLPoP and Tux Paint
+crashed at their start. The sound server now names the monitor of its sink, as PulseAudio does, and answers a client
+that asks for it. The list of sources stays empty: Firefox offers every source there as a microphone, a monitor too.
+Recording is refused as before. SDL games also write more sound than they are asked for. The server counts
+that surplus since [brief 309](../briefs/done/309-sdl-games-play-with-their-sound-on.md), and a game that ran dry once
+is heard again.
 
 ## Later: NixOS 26.11 (2026-12-14)
 
@@ -157,3 +167,11 @@ Writer together use 0.5% more memory. Moving three installed apps through Settin
 1,488 MiB, with Nix at 754 MiB RSS and `/nix` at twice the apps' size until Free space. A new image's pin never
 rebuilds installed apps, since boot never downloads: they stay on the old release until an Update or Upgrade from
 Settings ([the brief](../briefs/done/170-the-linux-apps-move-to-nixos-26-11-before-26-05-ends.md)). The pane reads an app's version from every store path, so GIMP and LibreOffice show one too (2026-12-15, [brief 172](../briefs/done/172-the-linux-apps-pane-reads-every-apps-version.md)). Settings → Updates offers Rebuild when an installed app was built from another commit than the current pin's (each profile element's locked `url` names it): the same rebuild onto the pin the desktop has, with no pin move, after the Linux apps are closed. In the dev container it moved three apps from 26.05 to 26.11.2320 in 180 s, with Nix at 739 MiB RSS (2026-12-16, [brief 173](../briefs/done/173-updates-rebuilds-the-apps-a-newer-image-pin-left-behind.md)). Update and Upgrade now list each app from its installed version too, a finished job's title reads "Rebuilt on NixOS 26.11, build 2320 (…)", and the Rebuild deletes the previous pin's generation when Go back can't use it (2026-12-20, [brief 176](../briefs/done/176-update-and-upgrade-count-from-the-installed-versions.md), 1.661.0, ready for deploy).
+
+## Later: an X11 app pastes whole, again and again (2026-12-28)
+
+From the second paste into the same window on, Tk and Emacs got broken letters, because the window manager refused the
+paste that was over once more. A finished paste leaves its list since
+[brief 311](../briefs/done/311-an-x11-app-pastes-romanian-letters-whole.md), the fourth change to the vendored smithay.
+The desktop's text is offered as X's old `STRING` only when Latin-1 holds every letter. xterm with no language set
+stays in Latin-1 and shows `#` for `ă`.

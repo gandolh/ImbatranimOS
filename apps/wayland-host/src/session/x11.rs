@@ -348,7 +348,9 @@ impl SessionState {
         let id = self.new_id();
         // Never the surface's own client, which is Xwayland.
         let pid = window.pid().unwrap_or(0);
-        self.windows.push(Window::new(id, pid, root, role));
+        let mut new = Window::new(id, pid, root, role);
+        new.starts_full_screen = !new.is_popup() && window.is_fullscreen();
+        self.windows.push(new);
         self.refresh_window(self.windows.len() - 1, &[]);
         self.refresh_clients();
     }
@@ -385,6 +387,22 @@ impl SessionState {
             .map(|x| x.geometry().loc)
             .unwrap_or_default();
         (at.x - origin.x, at.y - origin.y)
+    }
+
+    /// An app asks for full screen, or takes it back. Until the tab knows the window the state itself keeps the wish,
+    /// which also tells the app that it is heard: SDL waits a tenth of a second for that and then gives up, and the
+    /// tab's answer can take longer.
+    fn x11_ask_full_screen(&mut self, window: &X11Surface, on: bool) {
+        if window.is_override_redirect() {
+            return;
+        }
+        let at = self.index_of_x11(window);
+        if !at.is_some_and(|i| self.windows[i].mapped) {
+            let _ = window.set_fullscreen(on);
+        }
+        if let Some(i) = at {
+            self.ask_full_screen_at(i, on);
+        }
     }
 
     fn x11_forget(&mut self, window: &X11Surface) {
@@ -608,15 +626,11 @@ impl XwmHandler for SessionState {
     }
 
     fn fullscreen_request(&mut self, _xwm: XwmId, window: X11Surface) {
-        if let Some(i) = self.x11_toplevel(&window) {
-            self.request_at(i, "fullscreen", None);
-        }
+        self.x11_ask_full_screen(&window, true);
     }
 
     fn unfullscreen_request(&mut self, _xwm: XwmId, window: X11Surface) {
-        if let Some(i) = self.x11_toplevel(&window) {
-            self.request_at(i, "unfullscreen", None);
-        }
+        self.x11_ask_full_screen(&window, false);
     }
 
     fn minimize_request(&mut self, _xwm: XwmId, window: X11Surface) {

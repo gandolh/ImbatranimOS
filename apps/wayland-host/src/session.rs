@@ -72,8 +72,8 @@ use smithay::xwayland::{X11Surface, XWaylandClientData};
 
 use self::compose::{Accents, Typed};
 use crate::clipboard::{
-    goes_to_tab, paste_from, text_mime, HostSelection, PasteFrom, PerSelection, FILLED_BY_TAB, MAX_CLIPBOARD_BYTES,
-    OFFERED_MIME_TYPES, X11_OFFERED_MIME_TYPES,
+    goes_to_tab, paste_from, text_mime, x11_types_for, HostSelection, PasteFrom, PerSelection, FILLED_BY_TAB,
+    MAX_CLIPBOARD_BYTES, OFFERED_MIME_TYPES, X11_OFFERED_MIME_TYPES,
 };
 use crate::cursor::{Cursor, Shown};
 use crate::pixels::{
@@ -1071,9 +1071,12 @@ impl SessionState {
     }
 
     fn ask_full_screen(&mut self, surface: &ToplevelSurface, on: bool) {
-        let Some(i) = self.index_of_root(surface.wl_surface()) else {
-            return;
-        };
+        if let Some(i) = self.index_of_root(surface.wl_surface()) {
+            self.ask_full_screen_at(i, on);
+        }
+    }
+
+    fn ask_full_screen_at(&mut self, i: usize, on: bool) {
         if self.windows[i].mapped {
             self.request_at(i, if on { "fullscreen" } else { "unfullscreen" }, None);
         } else {
@@ -1927,7 +1930,7 @@ impl SessionState {
         for target in FILLED_BY_TAB {
             self.set_host_selection(target, HostSelection::Tab(Arc::clone(&text)));
         }
-        self.x11_offer(&FILLED_BY_TAB, Some(&X11_OFFERED_MIME_TYPES));
+        self.x11_offer(&FILLED_BY_TAB, Some(&x11_types_for(&text)));
     }
 
     fn host_selection(&self, target: SelectionTarget) -> Option<HostSelection> {

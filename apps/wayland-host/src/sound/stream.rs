@@ -23,7 +23,9 @@ pub struct Stream {
     buffer: VecDeque<u8>,
     pub write_index: u64,
     pub read_index: u64,
-    requested: u64,
+    /// Asked for and not written yet. Below zero after a client wrote more than was asked: PulseAudio's library takes that
+    /// off what it writes next.
+    requested: i64,
     corked: bool,
     prebuffering: bool,
     draining: Option<u32>,
@@ -70,7 +72,7 @@ impl Stream {
             events: Vec::new(),
         };
         stream.set_attr(attr);
-        stream.requested = u64::from(stream.attr.target_length);
+        stream.requested = i64::from(stream.attr.target_length);
         Ok(stream)
     }
 
@@ -128,7 +130,7 @@ impl Stream {
         let taken = data.len().min(room);
         self.buffer.extend(&data[..taken]);
         self.write_index += taken as u64;
-        self.requested = self.requested.saturating_sub(data.len() as u64);
+        self.requested -= data.len() as i64;
         if taken > 0 {
             self.underflowed = false;
         }
@@ -207,9 +209,9 @@ impl Stream {
     }
 
     pub fn take_request(&mut self) -> Option<u32> {
-        let have = self.buffer.len() as u64 + self.requested;
-        let missing = u64::from(self.attr.target_length).saturating_sub(have);
-        if missing == 0 || missing < u64::from(self.attr.minimum_request_length) {
+        let have = self.buffer.len() as i64 + self.requested;
+        let missing = i64::from(self.attr.target_length) - have;
+        if missing <= 0 || missing < i64::from(self.attr.minimum_request_length) {
             return None;
         }
         self.requested += missing;
@@ -457,6 +459,29 @@ mod tests {
         st.mix_into(&mut out);
         assert_eq!(st.take_request(), Some(9600));
         assert_eq!(st.take_request(), None);
+    }
+
+    #[test]
+    fn a_client_that_wrote_more_than_was_asked_is_not_left_waiting() {
+        let s = spec(SampleFormat::S16Le, 2, RATE);
+        let mut st = Stream::new(1, s, &ChannelMap::stereo(), attr(4096, u32::MAX), false).unwrap();
+        // What PulseAudio's library counts: what it may still write, below zero after it wrote too much.
+        let mut may_write = 4096i64;
+        for round in 0..10 {
+            if may_write > 0 {
+                st.write(&vec![1; may_write as usize]);
+                may_write = 0;
+            }
+            if round == 3 {
+                st.write(&[1; 1000]);
+                may_write -= 1000;
+            }
+            // A stream that waits for its prebuffer is asked for nothing: silent here is silent for good.
+            assert!(st.playing(), "silent from round {round}");
+            // More than the target holds, so that each round runs dry.
+            st.mix_into(&mut [0.0; 2 * 1500]);
+            may_write += i64::from(st.take_request().unwrap_or(0));
+        }
     }
 
     #[test]

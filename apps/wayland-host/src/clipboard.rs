@@ -8,6 +8,13 @@ pub const OFFERED_MIME_TYPES: [&str; 5] = ["text/plain;charset=utf-8", "text/pla
 
 pub const X11_OFFERED_MIME_TYPES: [&str; 3] = ["text/plain;charset=utf-8", "text/plain", "STRING"];
 
+/// What X11 apps are offered for `text`. X's old `STRING` holds Latin-1 only, and an owner refuses a type it can't
+/// convert to: the app asks for the next one, or pastes nothing.
+pub fn x11_types_for(text: &str) -> Vec<&'static str> {
+    let latin1 = text.chars().all(|c| c <= '\u{ff}');
+    X11_OFFERED_MIME_TYPES.into_iter().filter(|t| latin1 || *t != "STRING").collect()
+}
+
 pub const FILLED_BY_TAB: [SelectionTarget; 2] = [SelectionTarget::Clipboard, SelectionTarget::Primary];
 
 pub fn goes_to_tab(target: SelectionTarget) -> bool {

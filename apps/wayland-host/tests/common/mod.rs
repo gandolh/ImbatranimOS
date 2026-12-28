@@ -201,6 +201,8 @@ pub struct Client {
     pub seat: u32,
     /// `xdg_wm_dialog_v1`, 0 when the host doesn't offer it.
     pub wm_dialog: u32,
+    /// `xwayland_shell_v1`, which only Xwayland is offered.
+    pub xwayland_shell: u32,
 }
 
 #[derive(Clone, Copy)]
@@ -212,7 +214,10 @@ pub struct Toplevel {
 
 impl Client {
     pub fn connect(socket: &Path) -> Client {
-        let stream = UnixStream::connect(socket).unwrap();
+        Client::over(UnixStream::connect(socket).unwrap())
+    }
+
+    pub fn over(stream: UnixStream) -> Client {
         stream.set_read_timeout(Some(POLL)).unwrap();
         let mut c = Client {
             stream,
@@ -223,6 +228,7 @@ impl Client {
             shm: 0,
             seat: 0,
             wm_dialog: 0,
+            xwayland_shell: 0,
         };
         c.req(1, 1, &REGISTRY.to_le_bytes());
         let mut globals = HashMap::new();
@@ -237,6 +243,9 @@ impl Client {
         c.seat = c.bind(&globals, "wl_seat", 5);
         if globals.contains_key("xdg_wm_dialog_v1") {
             c.wm_dialog = c.bind(&globals, "xdg_wm_dialog_v1", 1);
+        }
+        if globals.contains_key("xwayland_shell_v1") {
+            c.xwayland_shell = c.bind(&globals, "xwayland_shell_v1", 1);
         }
         c
     }

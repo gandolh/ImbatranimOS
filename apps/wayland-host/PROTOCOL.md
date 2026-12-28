@@ -180,10 +180,11 @@ and only when it changed (a new name, image or hotspot), keeps it for
 sets its own again.
 `request` passes an app's `xdg_toplevel` requests to the window manager:
 `move`, `resize` (with `edges`: `n`, `s`, `e`, `w`, `ne`, `nw`, `se`, `sw`),
-`maximize`, `unmaximize`, `minimize`, `fullscreen` and `unfullscreen`. A
-Wayland app that asks for full screen before its first picture has the
-request passed right after its `toplevel_created`; smithay doesn't read
-that wish from an X11 app. Its
+`maximize`, `unmaximize`, `minimize`, `fullscreen` and `unfullscreen`. An
+app that asks for full screen before its first picture has the request
+passed right after its `toplevel_created`. An X11 app says it in
+`_NET_WM_STATE` before it maps its window, or by the message for that state
+after. Its
 `attention` (since 2026-11-23) is an `xdg_activation_v1` activation of a
 mapped toplevel's surface: the host raises and focuses nothing (only the
 owner does), and the tab marks the window's taskbar button. A tab that knows
@@ -324,13 +325,15 @@ selection: Wayland apps paste it through the window manager, and the host
 reads it the same way and sends it as `clipboard`, as for a Wayland app's
 copy. An X11 copy without text (an image) empties the session's selection;
 when the X11 app lets it go, or Xwayland exits, a selection that was its copy
-empties too. When the tab's text (a paste) or a Wayland app's text becomes
-the selection, the window manager takes `CLIPBOARD` and offers it to X11
-apps as `UTF8_STRING`, `TEXT` and `STRING`, writing the text as UTF-8; a
-Wayland copy without text leaves them an empty `CLIPBOARD`. Xwayland starting
-offers what the selection already holds. `PRIMARY` is bridged the same way
-with the session's primary selection, which the tab's `clipboard` text fills
-too, but an X11 app's `PRIMARY` is never read for the tab.
+empties too. When the tab's text (a paste) or a Wayland app's text becomes the
+selection, the window manager takes `CLIPBOARD` and offers it to X11 apps as
+`UTF8_STRING`, `TEXT` and `STRING`, writing the text as UTF-8; the tab's text
+comes without `STRING`, which is Latin-1, when it has a letter that Latin-1
+lacks. A Wayland copy without text leaves them an empty `CLIPBOARD`. Xwayland
+starting offers what the selection already holds, always as all three.
+`PRIMARY` is bridged the same way with the session's primary selection, which
+the tab's `clipboard` text fills too, but an X11 app's `PRIMARY` is never read
+for the tab.
 
 X11 apps draw their own cursors: Xwayland sets them as cursor surfaces, which
 reach the tab as `cursor` images.

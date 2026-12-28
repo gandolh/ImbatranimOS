@@ -1,6 +1,6 @@
 ---
 summary: Linux GUI apps run in the container and show as ordinary OS windows; their windows reach the tab as pixels, narrowing os-layering's "data, never pixels". Our own Wayland host in Rust (smithay) does the Wayland part, the backend relays it over the signed-in WebSocket, and the compositor stays in the browser. The OS stays Alpine; Linux apps come from Nix, installed by the user at runtime without sudo, reversing the build-time-only app stance. An app lives with its tab, survives a reload, and sleeps (SIGSTOP) under the idle cover screen. Firefox is the first app; Spotify was dropped. Settled with the owner 2026-10-23 in the Spotify grilling; the image made self-contained 2026-11-03 (base profile and package index baked in, no download at boot). The calls made once the layer was built (2026-11-03) are in decisions-linux-apps-built.md. Confirmed 2026-11-06: native apps only for heavy work, the OS's own apps and the suite stay in the tab; Open with for Linux apps is brief 46.
-updated: 2026-12-24
+updated: 2026-12-28
 ---
 
 # Decisions: Linux apps in OS windows (2026-10-23)
@@ -193,3 +193,11 @@ doesn't compile.
 **Why**: four lines in a copy we already keep, and an app can't tell.
 - *Consequence*: the vendored folder has two reasons to stay. Its `README.md`
   says what to look at before it goes.
+
+## Linux apps get no software OpenGL
+_2026-12-28_ — a game that draws through OpenGL doesn't open. Mesa in a Nix profile of its own, as Xwayland has one, was
+measured against bars written before (brief 310): it adds 863 MB where 300 was the most, and Neverball's first level runs at 9
+to 11 pictures a second where 20 was the least.
+**Why**: the numbers, on [the research page](research-opengl-for-linux-apps-measured.md).
+- *Consequence*: SDL games keep coming through Xwayland, which draws them without OpenGL. The graphics chip is
+  [brief 204's](../briefs/todo/204-a-trial-of-video-encoding-on-the-graphics-chip.md) question.

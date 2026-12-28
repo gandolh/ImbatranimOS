@@ -72,3 +72,31 @@ All settled. None is open.
 - xterm without the option, and Emacs, open as before, at the same place and size.
 - `apps/wayland-host/tests/full_screen.rs` passes unchanged.
 - The host's `cargo test --locked` and `npm run check` exit 0. Deploy step: `server`, the owner's.
+
+## Outcome (2026-12-28)
+
+Built as decided, with one addition below. Ready for deploy (`server`).
+
+- **Which way each app asks,** read from its X traffic: both send the message, and neither writes the property first. xterm sends it right after it asks to
+  show its window. LTris2 does too. The host dropped both, because the window wasn't the session's yet.
+- **SDL needs both ways.** It waits a tenth of a second for the window to say that it is full screen. Then it makes its window again, up to four times, one
+  for each way to draw that it tries. It writes the property for each new window, but only if the first one was full screen in time.
+- **The addition:** until the tab knows the window, the host answers such a message at once, by setting the window's state. With the wish only kept, LTris2
+  still got its one pixel, because the tab's answer takes longer than SDL waits. A window that the tab knows waits for the tab, as before. The tab
+  always grants full screen, so the early answer is never wrong.
+- **The state is the only place the wish is kept.** The window manager holds it in the property, and `starts_full_screen` is filled from it when the window
+  becomes the session's. No second list is needed.
+- **A window that is shown again** is full screen only if the app says so again.
+
+| App, in a tab of 1280 by 800 | Before | After |
+|---|---|---|
+| `xterm -fullscreen` | a window of 484 by 316 | 1280 by 800; Alt+Enter gives 484 by 316 back |
+| LTris2 | a window of one pixel | 1280 by 800, with its menu |
+| SDLPoP with `full` | not tried | 1280 by 800 |
+| xterm, Emacs | 484 by 316, 674 by 677 | the same, at the same place |
+
+The SDL games ran with `SDL_AUDIO_DRIVER=dummy` for this.
+
+- **Tests:** `tests/x11.rs` is new, seven cases. The host starts the test program itself in Xwayland's place. It plays an X server and one X11 app, so the
+  whole way is tested, the vendored window manager too. Five of the first six cases failed on the code from before. The cases ran 200 times in a row
+  without a failure. `tests/full_screen.rs` passes unchanged.

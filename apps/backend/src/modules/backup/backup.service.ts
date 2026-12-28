@@ -38,6 +38,7 @@ import {
   giveOldModes,
   hasRestorePlan,
   isNoticeDue,
+  markOpenDesktop,
   OLD_DATABASE,
   type PlannedEntry,
   planRestore,
@@ -657,6 +658,7 @@ export class BackupService implements OnApplicationBootstrap {
             this.logger.error(`Restore rollback could not reopen the database: ${String(reopenErr)}`);
           }
         }
+        if (planned && this.db.migrationFailure === null) this.markOpen(home, rollbackName);
         throw err;
       }
 
@@ -734,7 +736,7 @@ export class BackupService implements OnApplicationBootstrap {
   /**
    * The restore undid what it could, and the desktop goes on: a start must not undo over what the
    * person makes from here on. False when the plan could not go. Then the staged copy has to stay,
-   * because it tells a start what is already back.
+   * because it tells a start what is already back, and {@link markOpen} says that the person worked on.
    */
   private forgetPlan(home: string, rollbackName: string): boolean {
     try {
@@ -743,6 +745,15 @@ export class BackupService implements OnApplicationBootstrap {
     } catch (err) {
       this.logger.error(`Could not delete the undo file in ${rollbackName}: ${String(err)}`);
       return false;
+    }
+  }
+
+  /** {@link markOpenDesktop}. Failing to is logged: a start then goes by the times on the disk. */
+  private markOpen(home: string, rollbackName: string): void {
+    try {
+      markOpenDesktop(home, rollbackName);
+    } catch (err) {
+      this.logger.error(`Could not mark ${rollbackName} for the next start: ${String(err)}`);
     }
   }
 

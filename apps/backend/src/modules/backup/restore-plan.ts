@@ -30,8 +30,18 @@ export const UNDO_PREFIX = ".imbatranim-undo";
 const UNDO_FILE = `${UNDO_PREFIX}.json`;
 const UNDO_FILE_PART = `${UNDO_FILE}.part`;
 
+/** An empty file beside the plan: the restore failed, its plan could not go, and the desktop went on. */
+const MARK_FILE = `${UNDO_PREFIX}-open`;
+
 /** The old database, when it lies in no entry that the backup brings. */
 export const OLD_DATABASE = `${UNDO_PREFIX}-database`;
+
+/** SQLite's files beside a database. The index of a log is made anew from the log. */
+const LOGS = ["-wal", "-journal"];
+const SIDECARS = [...LOGS, "-shm"];
+
+/** The folder that a restore and the server write in themselves, whatever the person does. */
+const SYSTEM_FOLDER = ".imbatranim";
 
 const ALL_MODES = 0o7777;
 
@@ -123,6 +133,15 @@ export function removeRestorePlan(home: string, folder: string): void {
   syncFolder(join(home, folder));
 }
 
+/**
+ * The person works on although the undo file is still there: whatever a start finds in the place of an old entry may be
+ * theirs from here on, the rows in the database too. Throws when the disk refuses it.
+ */
+export function markOpenDesktop(home: string, folder: string): void {
+  closeSync(openSync(join(home, folder, MARK_FILE), "a"));
+  syncFolder(join(home, folder));
+}
+
 /** Whether the rollback folder has its undo file. True when the disk can't say, so nothing gets deleted. */
 export function hasRestorePlan(home: string, folder: string): boolean {
   try {
@@ -132,10 +151,13 @@ export function hasRestorePlan(home: string, folder: string): boolean {
   }
 }
 
-/** Delete the folder of a restore that had moved nothing yet. False when the folder holds something. */
+/**
+ * Delete the folder of a restore that had moved nothing yet, or that a start has undone. False when the folder holds
+ * something. It has no undo file any more, and without one the mark says nothing.
+ */
 export function dropUnusedRollback(home: string, folder: string): boolean {
   try {
-    rmSync(join(home, folder, UNDO_FILE_PART), { force: true });
+    for (const file of [UNDO_FILE_PART, MARK_FILE]) rmSync(join(home, folder, file), { force: true });
     rmdirSync(join(home, folder));
     return true;
   } catch {
@@ -146,7 +168,7 @@ export function dropUnusedRollback(home: string, folder: string): boolean {
 /** Put the database `kept` back at `path`, over the restored one. Nothing happens when `kept` isn't there. */
 export function putDatabaseBack(kept: string, path: string): void {
   if (!isThere(kept)) return;
-  for (const suffix of ["-wal", "-shm", "-journal"]) rmSync(path + suffix, { force: true });
+  for (const suffix of SIDECARS) rmSync(path + suffix, { force: true });
   renameSync(kept, path);
   syncFolder(dirname(path));
 }
@@ -241,25 +263,83 @@ function newerPlace(rollback: string, name: string): string {
 }
 
 /**
+ * Move the database at `path` beside the old files with its log, before the old one takes its place. The log goes last,
+ * and into the same folder also when a stop came between the two: that folder has none yet.
+ */
+function setDatabaseAside(rollback: string, path: string): void {
+  const files = ["", ...LOGS].map((suffix) => path + suffix).filter(isThere);
+  if (files.length === 0) return;
+  const place = (number: number) => join(rollback, `newer-${number}-database`);
+  let last = 1;
+  while (isThere(place(last + 1))) last++;
+  const isTaken = files.some((file) => isThere(join(place(last), basename(file))));
+  const folder = place(isTaken ? last + 1 : last);
+  mkdirSync(folder, { recursive: true });
+  for (const file of files) renameSync(file, join(folder, basename(file)));
+  syncFolder(folder);
+  syncFolder(rollback);
+}
+
+/**
+ * Whether something in the backup's entry `top` changed after `since`, when the undo file was written. Below the entry the
+ * change time says so. The entry itself got a new one when it moved into its place, so there the time of its content
+ * counts. The restore writes the database after that file, so its files and the time of their folder say nothing.
+ * True when the disk can't say. The names stay bytes, because not every one is text.
+ */
+function hasChanged(top: string, since: bigint, database: string): boolean {
+  const ignored = new Set(["", ...SIDECARS].map((suffix) => database + suffix));
+  const left = [Buffer.from(top)];
+  try {
+    for (let path = left.pop(); path !== undefined; path = left.pop()) {
+      const name = path.toString();
+      if (ignored.has(name)) continue;
+      const stat = lstatSync(path, { bigint: true });
+      const changed = name === top ? stat.mtimeNs : stat.ctimeNs;
+      if (changed > since && name !== dirname(database)) return true;
+      if (!stat.isDirectory()) continue;
+      for (const inner of readdirSync(path, { encoding: "buffer" })) {
+        left.push(Buffer.concat([path, Buffer.from("/"), inner]));
+      }
+    }
+    return false;
+  } catch {
+    return true;
+  }
+}
+
+/**
  * Undo in reverse, and look at the disk before each step, so an undo that was cut short goes on where it
- * stopped. A backup's entry goes to the staging folder, which the start then deletes. When it is there
- * already, what lies in its place is the person's, or the log of a start that stayed closed.
+ * stopped. A backup's entry goes to the staging folder, which the start then deletes. What may be the person's goes
+ * beside the old files: everything when the desktop went on after the restore, else what changed since the undo file was
+ * written, and what lies in the place of an entry that is in the staging folder already. That can also be
+ * the log of a start that stayed closed.
  */
 function undoRestore(home: string, folder: string, database: string): void {
   const rollback = join(home, folder);
   const plan = readPlan(join(rollback, UNDO_FILE), database);
+  const { mtimeNs: since } = lstatSync(join(rollback, UNDO_FILE), { bigint: true });
+  const wentOn = isThere(join(rollback, MARK_FILE));
   const staging = join(home, plan.staging);
   mkdirSync(staging, { recursive: true });
-  if (plan.database !== null) putDatabaseBack(join(rollback, OLD_DATABASE), plan.database);
+  if (plan.database !== null) {
+    const kept = join(rollback, OLD_DATABASE);
+    if (wentOn && isThere(kept)) setDatabaseAside(rollback, plan.database);
+    putDatabaseBack(kept, plan.database);
+  }
+  const takeAway = (name: string): void => {
+    const live = join(home, name);
+    const staged = join(staging, name);
+    const keeps = wentOn || isThere(staged) || (name !== SYSTEM_FOLDER && hasChanged(live, since, database));
+    renameSync(live, keeps ? newerPlace(rollback, name) : staged);
+  };
   for (const { name, existed } of [...plan.entries].reverse()) {
     const live = join(home, name);
     const parked = join(rollback, name);
-    const staged = join(staging, name);
     if (isThere(parked)) {
-      if (isThere(live)) renameSync(live, isThere(staged) ? newerPlace(rollback, name) : staged);
+      if (isThere(live)) takeAway(name);
       renameSync(parked, live);
-    } else if (!existed && !isThere(staged) && isThere(live)) {
-      renameSync(live, staged);
+    } else if (!existed && !isThere(join(staging, name)) && isThere(live)) {
+      takeAway(name);
     }
   }
   giveOldModes(home, folder, plan.entries);

@@ -8973,3 +8973,13 @@ undo file is deleted. What a restore drops, and everything else in the home and 
 
 The test that ends a process after each change on the disk counts a new file as a change too, so it also stops right after the undo file's first part and
 right after the notice. All of those homes come back whole. Ready for deploy.
+
+## [2026-12-28] done | An undo of a restore that runs late keeps what was made since
+
+When a start undoes a restore, whatever somebody made or changed after it goes beside the old files, under a name that begins with `newer-`: a folder
+from the backup with a change in it, one made anew in its place, and the backup's database with its log. The old files go back into their place as before,
+and what only came from the backup is deleted as before.
+
+A restore that failed leaves an empty mark beside its undo file when that file can't go and the desktop goes on, and an undo with the mark keeps all it
+finds. Without the mark the undo asks the disk what changed after the undo file was written. A home copied to another disk has new times everywhere, so there
+everything is kept. The checked model has the person's work, the mark and the question. Ready for deploy.

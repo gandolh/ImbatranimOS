@@ -99,3 +99,15 @@ Two things beside them, not tests:
 Done when those tests have a limit that fits their work or wait for the thing, as the ones beside them got in brief
 187.
 
+## Seen on 2026-12-28
+
+Two full checks of one commit, at a load of about 17 and about 36 on 16 processors, each stopped on tests that ran into
+their five seconds. Every file passed alone, three times of three, and none was touched by the day's briefs:
+
+- `packages/ui`: nine tests in `BottomSheet.test.tsx`, `ConfirmDialog.test.tsx`, `ContextMenu.test.tsx`,
+  `Dialog.test.tsx` and `RadioGroup.test.tsx`. Turbo then cut the backend's and the shell's tests short, so the check
+  said nothing about them until it ran again with `--continue`.
+- `apps/backend/src/modules/files/files.names.spec.ts`: "an upload with its path twice is refused, and leaves nothing
+  behind", and the same for its root.
+- `apps/backend/src/modules/backup/backup.brief80.spec.ts:486` and `backup.links.spec.ts:579`, at a load of about 25.
+

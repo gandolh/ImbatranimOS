@@ -9030,3 +9030,12 @@ From the second paste into the same window on, Tk and Emacs got broken letters. 
 the next answer, and those two then asked for a poorer type. A finished paste leaves the list now, the fourth change to that copy. The tab's text is also
 offered as `STRING` only when Latin-1 holds every letter. xterm and Java paste as before. See
 [the outcome](briefs/done/311-an-x11-app-pastes-romanian-letters-whole.md). Ready for deploy.
+
+## [2026-12-28] status | The briefs of 2026-12-28 on one page, and what they left
+
+[status-briefs-2026-12-28.md](wiki/status-briefs-2026-12-28.md) says per area what the day's briefs changed, and
+[one todo](todos/what-the-briefs-of-2026-12-28-left.md) holds what their builders noticed and left: two wordings for the
+owner, nineteen things a person can meet, and seven about tests and pages. The tests that ran into their limits in the
+day's two full checks are in [the busy-machine todo](todos/tests-that-fail-when-the-machine-is-busy.md). `CLAUDE.md`
+said that the 13 px base size is on `html`; it is on `body`, so `rem` is 16 px.
+

@@ -1,0 +1,80 @@
+---
+title: What the briefs of 2026-12-28 left
+created: 2026-12-28
+status: open
+tags: [media-player, terminal, marketplace, archive, linux-apps, tests]
+---
+
+# What the briefs of 2026-12-28 left
+
+Noticed by the builders of briefs 295, 298, 301, 302, 304 to 313, 326, 327, 329 to 332, 334 and 335, and not
+touched by them. None of it blocks those briefs. Each line says whether it was seen or only read in the code.
+
+**For the owner to say**
+
+- **`../` typed in the save dialog at the top of a place** answers 'There is no folder ".." here.' (brief 302,
+  `handleSave` in the file picker). True, and odd to read. Other words, or leave it.
+- **Does the licences page need a line for libX11's compose table?** Brief 306's `accents.compose` is made from it and
+  carries the licence at its head; the page of brief 303 doesn't name it.
+
+**What a person can meet**
+
+- **Media Player: "Playback was blocked by the browser. Press play to start." stays** after Play is pressed
+  (`apps/add-ons/media-player/src/components/TrackStage.tsx:309`). Read by two builders, not run.
+- **Media Player: two kinds of apostrophe.** `apps/add-ons/media-player/src/lib/mediaError.ts:13` and `:15` write
+  "can’t" with a curly one, the sentences of briefs 331 and 332 with a straight one. One gives way.
+- **Media Player: `ron` and `rum` count as two languages** when the next playable sound track is chosen (brief 331).
+- **Media Player: a film that names only its colour matrix** still gets other colours than `<video>` gives it
+  (brief 330 covers the film that names nothing).
+- **Notepad: a note without an `assets/` folder** still opens the save dialog for its first picture after a reload
+  (`apps/add-ons/notepad/src/components/NoteEditor.tsx:506`). Brief 335 mended the note that has the folder.
+- **Terminal: an open Terminal keeps its old ground when the mode changes**, a dark text area in a light desktop and
+  the reverse (`apps/add-ons/repl-interpreter/src/Terminal.tsx:287` with `apps/core/src/App.tsx:42`). Seen in brief
+  329's walk.
+- **Terminal at 390 px with the search field open and Reconnect shown:** the sentence has no width and the search's
+  close button is off the screen (`Terminal.tsx:658`). Seen.
+- **Command palette: Enter within 80 ms of typing** acts on the list from before the last letter. Seen in a test of
+  brief 304.
+- **Start and the palette: an open page still lists the launcher of an app that an API call removed**
+  (`apps/core/src/shared/commands/filesSource.ts`). A reload drops it.
+- **Nothing sets a language for Linux apps,** so an xterm started from the desktop works in Latin-1: it shows `#` for
+  `ă` and drops `ș` and `€`, typed or pasted. `infrastructure/Dockerfile:130` sets `LOCALE_ARCHIVE` and no `LANG`, and
+  `apps/backend/src/modules/marketplace/marketplace.service.ts:208` only passes `LANG` and `LC_ALL` through. With
+  `LC_ALL=C.UTF-8` xterm takes every letter. Seen by the builders of briefs 306 and 311.
+- **Text already held when Xwayland starts is still offered to X11 apps as `STRING`,** whatever its letters
+  (`apps/wayland-host/src/session/x11.rs:187`). Brief 311's rule covers the text set after that.
+- **Keys typed right after Start opens don't reach its search field** on a slow first load. Seen twice under heavy load
+  in brief 313's walk; it may be the walk's timing.
+- **Archive: making an archive in a read-only folder** ends as the system's raw error
+  (`apps/backend/src/modules/archive/archive.service.ts:1399`, the `mkdir` and the write after it). Brief 298 gave
+  Extract its sentence. Read, not run.
+- **Archive: a chosen folder that is a link** is named by the link for a zip and by its target for a single file. No
+  test holds either.
+- **Marketplace: "Server stopped" replaces a failure's text**, so Dismiss can stand beside a line that doesn't name the
+  failure (`MarketplaceSettings.tsx`). The sketch of brief 326 shows the same.
+- **Marketplace: a failed first install of a catalog app that has since left the catalog** is listed nowhere, and its
+  kept row stays (`list` in `marketplace.service.ts`). Read only.
+- **Files: an upload to a path below a plain file answers 500**, where an app without a grant should get 403.
+- **Files' window was still invisible (opacity 0) about three seconds after opening**, once on each build, on a busy
+  laptop.
+- **The server had not ended 150 seconds after SIGTERM** while an open page polled a running install every two seconds
+  (`MarketplaceSettings.tsx:81`), and logged "The database connection is not open" (`apps/backend/src/main.ts:39`). Its
+  other four stops took 1.5 to 9 seconds. The cause wasn't looked for.
+
+**Tests and pages**
+
+- `apps/core/playwright.config.ts` keeps its session in the system's temp folder, so two runs on one machine overwrite
+  each other's. A folder of its own for each run would end that.
+- `closeWindows` in `apps/core/e2e/desktop.ts:59` hangs on a phone when two windows are open.
+- `marketplace.replay.spec.ts`: a reinstall fails before it reaches the server's stop, because the stand-in fetch writes
+  no manifest.
+- `corpus/wiki/decisions-marketplace.md` is at its 200 lines.
+- `corpus/wiki/decisions-sessions-and-weight.md:76` says of brief 322 that "the pictures beside a note work again".
+  Probably wrong: Notepad draws them by their bare address (`MarkdownPreview.tsx:142`, `packages/ui/src/system.ts:27`).
+  Not tried on the code before 322.
+- `toolkit-icons.ts:132` has an old lint warning on `process.env`, and `writeIconTheme` writes the button layout too,
+  so its name is too small.
+- No test covers the guard for override-redirect windows in `x11_ask_full_screen`
+  (`apps/wayland-host/src/session/x11.rs:396`): of brief 313's breaks it is the one nothing noticed.
+
+Done when each line is mended, turned into a brief, or struck with its reason.

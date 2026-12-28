@@ -22,7 +22,7 @@ A real Linux desktop in the browser: a React desktop (`apps/core`), a UI kit (`p
 
 - Every commit bumps the minor version (`npm run version:bump -- --stage`), in four files.
 - The dev container is Docker, not your shell: `infrastructure-dev-1` and its Nix volume are reused, not rebuilt.
-- The root font size is 13 px (on `html`), so `rem` is not 16 px.
+- The base font size is 13 px on `body`, not on `html` (`apps/core/src/index.css`): `rem` is 16 px, `em` follows the 13.
 - The backend is TypeScript 5.9 with decorators; the rest is TypeScript 6. Lint runs once at the root with typed rules.
 - `apps/docs` (Docusaurus) is outside lint, knip and the house rules; `vendor/house-style/` is a generated copy that
   `npm run house-style:sync` refreshes. Never edit it.

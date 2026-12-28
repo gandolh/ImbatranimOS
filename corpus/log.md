@@ -8671,3 +8671,24 @@ desktop does. One rule serves both. The file stays where it is, and Files still 
 On a touch-only screen Notepad's bar is as high as its buttons and wraps when they don't fit beside the name, as brief 142 decided for every bar. Save
 was cut off at the top on a phone and on a tablet. With a mouse nothing changes.
 [Brief 305](briefs/done/305-notepads-bar-grows-with-its-buttons-on-a-touch-screen.md). Ready for deploy.
+
+## [2026-12-28] done | The walk of briefs 295 to 333, for 295, 304, 305, 307, 330 and 331
+
+The built server and the built page in Chrome, each on a scratch home, beside a build of the code from before these six briefs. Brief 333 is a
+measurement and has no part in this walk.
+
+- **295:** the preview pane showed "Şedinţă la ora nouă." from an `.srt` in windows-1250, and the text of a `.vtt`, in light and in dark. A `.sub`, a type
+  the pane doesn't know, still had its card.
+- **304:** from the taskbar's Search button, "Media Player" and Enter opened the Media Player, where the older build opened Calculator. "Terminal" and Enter
+  opened a Terminal, where the older build had a Terminal setting as its first row and opened no window. "calculator" in Start gave the same rows in both
+  builds. `palette.spec.ts` passes without a change, on the two desktop sizes and the two phone sizes.
+- **305:** at 390x844 and 820x1180, in light and dark, every button of Notepad's bar was whole and nothing ran off the side, also with a long name and
+  with the split view. The heights, and the captures with a mouse at 1280x800, are in
+  [the outcome](briefs/done/305-notepads-bar-grows-with-its-buttons-on-a-touch-screen.md).
+- **307:** the terminal foot was installed, found in both searches, and removed in Settings. Its launchers were gone from Start and from the palette without
+  a reload. Files still showed them, with the same bytes and the same dates. Calculator's launcher left both searches when the app was turned off and came
+  back with it. An app that is removed by a call to the API keeps its rows in a page that is open, because the page doesn't hear of it.
+- **330:** the four silent H.264 films, 640x360 to 1280x720, had the same red, green, blue and white as MKV and as MP4, to the last digit. The two films
+  that name their colours looked as they did in the older build.
+- **331:** the film with DTS and with AC-3 in the same language played at 880 Hz, the tone of its AC-3 track, and was silent in the older build. With the
+  AC-3 track in another language it stayed silent. The film with AAC first played its first track, at 439 Hz, in both builds.

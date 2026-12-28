@@ -186,6 +186,54 @@ describe("the shell a Terminal window names", () => {
   });
 });
 
+describe("an ended sign-in", () => {
+  const signInEnds = () => {
+    const keep = windowState();
+    mount(keep);
+    act(() => last().open());
+    act(() => last().end(4401, "session-revoked"));
+    return keep;
+  };
+
+  it("leaves the shell alone until somebody asks for it, then brings back the same one", () => {
+    const keep = signInEnds();
+    const ended = "Session ended. Press Reconnect to come back to this shell.";
+    expect(exposed.api?.status).toEqual({ kind: "closed", message: ended });
+    expect(written.join("")).toContain(ended);
+    act(() => {
+      vi.advanceTimersByTime(24 * 60 * 60 * 1000);
+    });
+    expect(FakeSocket.all).toHaveLength(1);
+
+    act(() => exposed.api?.reconnect());
+    expect(FakeSocket.all).toHaveLength(2);
+    expect(last().param("resume")).toBe(keep.value);
+    act(() => last().open());
+    expect(exposed.api?.status).toEqual({ kind: "open" });
+  });
+
+  it("says to sign in when it is asked before the new sign-in, and can be asked again after it", async () => {
+    request.mockResolvedValue(new Response(null, { status: 401 }));
+    const keep = signInEnds();
+    act(() => exposed.api?.reconnect());
+    for (const seconds of [1, 2, 4, 8, 8]) {
+      act(() => last().end(1006));
+      expect(exposed.api?.status.kind).toBe("retrying");
+      act(() => {
+        vi.advanceTimersByTime(seconds * 1000);
+      });
+    }
+    await act(async () => last().end(1006));
+    expect(exposed.api?.status).toEqual({ kind: "closed", message: "Signed out. Sign in again from the desktop." });
+    expect(FakeSocket.all).toHaveLength(7);
+
+    act(() => exposed.api?.reconnect());
+    expect(last().param("resume")).toBe(keep.value);
+    act(() => last().open());
+    expect(exposed.api?.status).toEqual({ kind: "open" });
+  });
+});
+
 describe("the folder a shell starts in", () => {
   it("goes in the URL when the window starts its shell, and not when it comes back to one", () => {
     mount(windowState(), { cwd: "/tmp/x y" });

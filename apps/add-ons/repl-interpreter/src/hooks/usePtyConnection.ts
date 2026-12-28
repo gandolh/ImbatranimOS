@@ -10,7 +10,7 @@ export type PtyStatus =
   | { kind: "connecting" }
   | { kind: "open" }
   | { kind: "retrying"; attempt: number; message: string }
-  | { kind: "closed"; message: string; canRetry: boolean };
+  | { kind: "closed"; message: string };
 
 type UsePtyConnectionArgs = {
   getTerm: () => XTerm | null;
@@ -146,11 +146,7 @@ export function usePtyConnection({ getTerm, generation, keep, start, onOutput }:
 
         if (!verdict.retry) {
           writeStatus(verdict.message);
-          setStatus({
-            kind: "closed",
-            message: verdict.message,
-            canRetry: verdict.allowManualRetry,
-          });
+          setStatus({ kind: "closed", message: verdict.message });
           return;
         }
 
@@ -158,12 +154,12 @@ export function usePtyConnection({ getTerm, generation, keep, start, onOutput }:
         if (attempt > MAX_RETRIES) {
           const give = `${verdict.message} Giving up after ${MAX_RETRIES} attempts.`;
           writeStatus(give);
-          setStatus({ kind: "closed", message: give, canRetry: true });
+          setStatus({ kind: "closed", message: give });
           if (verdict.checkAuth) {
             void describeAuthFailure().then((detail) => {
               if (!detail || disposed) return;
               writeStatus(detail);
-              setStatus({ kind: "closed", message: detail, canRetry: true });
+              setStatus({ kind: "closed", message: detail });
             });
           }
           return;

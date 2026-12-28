@@ -8610,7 +8610,7 @@ code before it became a brief. Nothing was built.
 - [Brief 328](briefs/done/328-a-terminal-closed-while-offline-ends-its-shell.md), A Terminal that is closed while
   offline ends its shell at the next connection: a Terminal window that is closed without a connection ends its shell
   once the connection is back.
-- [Brief 329](briefs/todo/329-a-terminal-reconnects-after-an-ended-sign-in.md), waits for its drawing, A Terminal
+- [Brief 329](briefs/done/329-a-terminal-reconnects-after-an-ended-sign-in.md), waits for its drawing, A Terminal
   has a Reconnect button after an ended sign-in: after an ended sign-in a Terminal comes back to its shell with
   Reconnect, without a reload of the page.
 - [Brief 330](briefs/done/330-a-film-without-a-colour-matrix-has-the-right-colours.md), A rewrapped film that names no
@@ -8663,7 +8663,7 @@ and the sketch are in `design/327-a-failed-install-with-a-damaged-record-can-be-
 
 ## [2026-12-27] unblocked | Brief 329: the owner's yes to the drawing
 
-[Brief 329](briefs/todo/329-a-terminal-reconnects-after-an-ended-sign-in.md) is free to build. The owner chose the
+[Brief 329](briefs/done/329-a-terminal-reconnects-after-an-ended-sign-in.md) is free to build. The owner chose the
 shorter sentence, B: "Session ended. Press Reconnect to come back to this shell." The pictures, their README and the
 sketch are in `design/329-a-terminal-reconnects-after-an-ended-sign-in/`. Moved from `blocked/` to `todo/`.
 ## [2026-12-27] done | A snapped window that is maximised keeps its own size
@@ -8881,3 +8881,13 @@ measurement and has no part in this walk.
   that name their colours looked as they did in the older build.
 - **331:** the film with DTS and with AC-3 in the same language played at 880 Hz, the tone of its AC-3 track, and was silent in the older build. With the
   AC-3 track in another language it stayed silent. The film with AAC first played its first track, at 439 Hz, in both builds.
+
+## [2026-12-28] done | A Terminal has a Reconnect button after an ended sign-in
+
+An open Terminal whose sign-in ended says "Session ended. Press Reconnect to come back to this shell.", with the button beside it. Before, only a reload
+of the page brought the shell back. On a phone the sentence stands on two lines, where it was cut.
+
+Walked in the dev container with Chrome at 1280x800 and 390x844, in light and dark. A Terminal had a line of output and `sleep 600` in the foreground, and
+the same sign-in was signed out from another browser. After a new sign-in in the page nothing connected by itself for 6 seconds, one press brought back
+the output and the same `sleep` process, and after Ctrl+C the shell answered. A press before the sign-in is in
+[the outcome](briefs/done/329-a-terminal-reconnects-after-an-ended-sign-in.md). Ready for deploy.

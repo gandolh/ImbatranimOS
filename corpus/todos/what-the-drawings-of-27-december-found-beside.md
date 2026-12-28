@@ -19,4 +19,6 @@ briefs, and nothing was changed.
   of an app from a URL changes what a person sees, so it is drawn first.
 - **After an ended sign-in, a press on Reconnect before signing in again** would, by the code, try five times (about 23
   seconds without a button) before it says "Signed out". It could not be walked, because the sign-in screen covers the
-  Terminal by then. Brief 329's builder says what the built Terminal does.
+  Terminal by then. Answered on 2026-12-28 in the outcome of [brief
+  329](../briefs/done/329-a-terminal-reconnects-after-an-ended-sign-in.md): it does, and a sign-in within those seconds
+  brings the shell back by itself.

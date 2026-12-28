@@ -1,6 +1,6 @@
 ---
 summary: The owner's calls of 2026-12-23 on persistence, memory, addresses and games - a desktop outlives its tab and the next tab continues it (revising 2026-08-06 and 2026-10-23), 2 GiB is for Linux apps while the OS itself stays under 78 MiB, serving stays one container behind a proxy with a second address such as Tailscale's kept possible, no emulator yet but light games must stay possible, and the Media Player rewraps in the tab only the films the browser can't play.
-updated: 2026-12-27
+updated: 2026-12-28
 ---
 
 # Decisions: sessions, weight, addresses and light games (2026-12-23)
@@ -82,7 +82,8 @@ them (`readsOpenedFolder`). After a reload and in the next tab the desktop gives
 so next and previous, the playlist and the pictures beside a note work again.
 - **The server's own row decides, never a path from the page.** The kept layout names the id that the window had, for these
   apps alone. The server looks for the newest `listing` of that id and that app and writes the same folder for the new id
-  (`POST /api/files/grants/again`). It gives back no other kind of grant, and nothing for a folder that is gone.
+  (`POST /api/files/grants/again`). It gives back no other kind of grant but the `assets` below, and nothing
+  for a folder that is gone.
 - **Only the desktop may ask.** A call with an app's token gets 403, so an app can't give itself a folder.
 - The desktop asks as it puts the windows back, and an app's first call waits for the answer. When it can't be given, the
   window is there with its file alone.
@@ -90,8 +91,9 @@ so next and previous, the playlist and the pictures beside a note work again.
 
 Rejected: the folder's path in the kept layout, since whatever writes to the tab's storage could then name any folder.
 **Why**: a reload isn't a new decision of the user's, and what comes back is only what the desktop had given.
-- *Consequence*: the `assets/` folder beside a note is another grant and doesn't come back, so a picture that Notepad
-  attached itself stays empty until the note is opened from Files ([todo](../todos/a-notes-assets-folder-doesnt-come-back.md)).
+- **A note's `assets/` folder comes back with it** (brief 335, _2026-12-28_), so Notepad can attach one more picture: the same
+  call gives that id's newest `assets`, when it lies directly in the folder given back and passes the first grant's checks.
+- *Consequence*: a note without an `assets/` folder gets none back, so its first picture after a reload opens the save dialog.
 
 ## Two GiB are for the apps, not for the OS
 _2026-12-23_. The container may have 2 GiB so that Linux apps fit. The OS itself, meaning the backend, the Wayland

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type MouseEvent } from "react";
 import { isAxiosError } from "axios";
 import { ArrowUp, File as FileIcon, Folder, HardDrive, History } from "lucide-react";
 import { api } from "../../../lib/axios";
@@ -156,6 +156,9 @@ export function FilePicker({
   const entries = loaded?.location === location ? loaded.entries : [];
   const [unseen, setUnseen] = useState(false);
   const error = unseen ? UNREADABLE : loaded?.location === location ? loaded.error : null;
+  /** The folder that was typed and isn't there, as it was typed. */
+  const [notThere, setNotThere] = useState<string | null>(null);
+  const notThereId = useId();
 
   useEffect(() => {
     if (!startIn) return;
@@ -257,6 +260,7 @@ export function FilePicker({
   function takeSaveBack() {
     saving.current = null;
     setUnseen(false);
+    setNotThere(null);
   }
 
   function changeName(to: string) {
@@ -302,6 +306,8 @@ export function FilePicker({
     if (saving.current !== save) return;
 
     if (there?.type === "directory") return openTyped(there.path);
+    // A slash at the end can only mean a folder.
+    if (/\/\.?$/.test(typed)) return setNotThere(typed.replace(/\/+\.?$/, ""));
     if (there) {
       const ok = await confirm({
         title: "Replace file?",
@@ -470,8 +476,14 @@ export function FilePicker({
         className={cn(
           "border-outline-variant bg-surface-container-low flex flex-none items-center gap-2 border-t px-2 py-1",
           phone && "flex-wrap",
+          notThere !== null && "flex-wrap gap-y-1",
         )}
       >
+        {notThere !== null && (
+          <p id={notThereId} role="alert" className="font-ui text-error text-control basis-full wrap-anywhere">
+            There is no folder "{notThere}" here.
+          </p>
+        )}
         {extensions && extensions.length > 0 && mode !== "directory" && (
           <Checkbox
             label="All files"
@@ -513,6 +525,7 @@ export function FilePicker({
               value={name}
               placeholder="File name"
               aria-label="File name"
+              aria-describedby={notThere === null ? undefined : notThereId}
               onChange={(ev) => changeName(ev.target.value)}
             />
             <Button

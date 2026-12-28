@@ -108,6 +108,8 @@ the connection of the Settings portal; the tab shows `FilePicker`, and the app g
   name or place takes back a save that still waits for its look, so a second press never answers another app's request.
 - **`..` in a typed name goes to the server as it is**, in the look and in the save. The server follows it inside the home
   and refuses it only where it leads out, so the picker asks for `../draft.txt` too.
+- **A typed name that ends in a slash is a folder, never a file** (brief 302, _2026-12-28_). When it isn't there, nothing is
+  saved or asked, and a line above the name field says which one is missing.
 **Why**: a file window streamed as pictures is small on a phone and unlike Files, and the desktop had the dialog already.
 
 ## Cursor images: a PNG and a hotspot on the existing message

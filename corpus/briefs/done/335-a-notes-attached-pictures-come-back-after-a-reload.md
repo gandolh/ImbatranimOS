@@ -70,3 +70,35 @@ All settled. None is open.
 - On a throwaway copy of a home: the rows of `file_grants` from before are the same after, and one `assets` row is
   added.
 - `npm run check` exits 0. Deploy step: `server`, the owner's.
+
+## Outcome (2026-12-28)
+
+Built as written. After a reload and in the next tab Notepad can attach one more picture to a note, beside the ones it attached
+before. Ready for deploy (`server`).
+
+- **The attached pictures had never gone.** The brief says that they stay empty after a reload, read in the code and not seen.
+  On the old code the walk shows them. Notepad's preview draws a picture by its bare address (`fs.downloadUrl`), which goes out as
+  the user's own call and needs no grant. What failed was adding one: the old code opened "Save the image" in its place. So a
+  person sees one thing that is new: the picture goes into `assets/` without a dialog.
+- **The same call gives it back.** `POST /api/files/grants/again` gives the `listing` as before. Then it looks for the newest
+  `assets` grant of the same old id and app (`newestAssets` in `file-grants.service.ts`) and writes it for the new window, when
+  it lies directly in the folder just given back, neither folder is another app's by now, and `assets/` is a real folder and
+  no link. If one of these fails, the window has its `listing` alone.
+- **No page and no app changed.** The call takes no path and no kind, and one with an app's token gets 403, as before.
+- **Walked in Chromium against the dev container's servers,** at 1280x800 and at 390x844: a note got a picture from Notepad, the
+  page was loaded again, one more was attached, a new tab took the desktop over, and a third was attached. Every picture
+  showed and lies in `assets/` on the disk. With the window's own token its folder and `assets/` answer 200, and a folder
+  beside the note's and the one above answer 403, after the reload and in the new tab.
+  On the old code `assets/` answered 403 to the window after a reload.
+- **The table `file_grants`,** on a throwaway home: the rows from before are the same, and the new window has one `assets` row
+  beside its `listing`. In development React runs the start twice, so a reload makes two windows' rows there, each with one
+  `assets` row. The new tab made one.
+- **Tests first:** the eight new ones of the spec failed on the old code, and so did the end-to-end one for what comes back.
+  The other seven end-to-end ones are refusals, which the old code passes because it gave nothing back. Each was seen to fail
+  with its check left out: a link, a file, a folder that is gone, another app's `assets/`, another app's folder around it,
+  a grant that lies elsewhere, and an app's own call. Nine rules were broken one at a time, each seen by a test. The tests
+  that were there pass unchanged.
+- **What is left:** a note that has no `assets/` folder yet still can't attach its first picture after a reload: the save dialog
+  opens, until the note is opened from Files again. The brief gives back a folder that is still there, and here is none. Read
+  in the code, not walked.
+- **Not run in this build:** the full `npm run check`.

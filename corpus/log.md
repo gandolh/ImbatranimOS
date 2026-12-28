@@ -8543,10 +8543,10 @@ code before it became a brief. Nothing was built.
 - [Brief 300](briefs/done/300-the-backend-tests-have-a-home-of-their-own.md), The backend's tests have a home folder
   of their own from the start: Jest points FILES_ROOT at a temporary folder for every backend test, so none can write
   beside the source or into a real home.
-- [Brief 301](briefs/todo/301-a-question-with-a-long-name-fits-the-screen.md), waits for its drawing, A question
+- [Brief 301](briefs/done/301-a-question-with-a-long-name-fits-the-screen.md), waits for its drawing, A question
   with a long file name fits the screen: the kit's confirm box is never wider or higher than the screen, and a long
   name in it wraps.
-- [Brief 302](briefs/todo/302-the-save-dialog-says-when-a-typed-folder-isnt-there.md), waits for its drawing, The
+- [Brief 302](briefs/done/302-the-save-dialog-says-when-a-typed-folder-isnt-there.md), waits for its drawing, The
   save dialog says when a typed folder isn't there: a name that ends in a slash and names no folder no longer becomes
   a file.
 - [Brief 303](briefs/done/303-the-web-build-lists-the-licences-of-its-packages.md), The web build carries the licence
@@ -8644,7 +8644,7 @@ and the sketch are in `design/298-extract-says-that-a-folder-is-read-only/`. Mov
 
 ## [2026-12-27] unblocked | Brief 301: the owner's yes to the drawing
 
-[Brief 301](briefs/todo/301-a-question-with-a-long-name-fits-the-screen.md) is free to build. The pictures, their
+[Brief 301](briefs/done/301-a-question-with-a-long-name-fits-the-screen.md) is free to build. The pictures, their
 README and the sketch are in `design/301-a-question-with-a-long-name-fits-the-screen/`. Moved from `blocked/` to
 `todo/`.
 
@@ -8723,7 +8723,7 @@ Ready for deploy. Two things are left as todos: [two texts that the build can't 
 
 ## [2026-12-27] unblocked | Brief 302: the owner's yes to the drawing
 
-[Brief 302](briefs/todo/302-the-save-dialog-says-when-a-typed-folder-isnt-there.md) is free to build. The owner chose
+[Brief 302](briefs/done/302-the-save-dialog-says-when-a-typed-folder-isnt-there.md) is free to build. The owner chose
 B: the list stays, and a red line above the name field says: There is no folder "New folder" here. The pictures, their
 README and the sketch are in `design/302-the-save-dialog-says-when-a-typed-folder-isnt-there/`. Moved from `blocked/`
 to `todo/`.
@@ -8746,7 +8746,7 @@ and their README are in `design/312-gtk-3-apps-with-their-own-title-bar-get-thre
 
 ## [2026-12-27] filed | Brief 335: a note's attached pictures come back after a reload
 
-[Brief 335](briefs/todo/335-a-notes-attached-pictures-come-back-after-a-reload.md) is filed from the todo that brief 322
+[Brief 335](briefs/done/335-a-notes-attached-pictures-come-back-after-a-reload.md) is filed from the todo that brief 322
 left, after the owner's yes: after a reload a Notepad window gets its `assets` grant back with its folder, so attached
 pictures show and a new one can be attached. The same call does it, and the server's own row decides.
 ## [2026-12-27] done | A notification sent while no tab is open waits in the bell
@@ -8894,3 +8894,23 @@ With the Romanian layout, AltGr and 9 and then `e` gave `e` in GNOME Text Editor
 text-input, so the host puts the accent and the letter together for an app whose text field is on, from a table of 661 sequences. An app with no field
 on, and every X11 app, gets its keys as before. Tried in GNOME Text Editor, Mousepad, FeatherPad and xterm, and with a phone-sized tab. See
 [the outcome](briefs/done/306-a-dead-key-makes-its-letter-in-every-linux-app.md). Ready for deploy.
+
+## [2026-12-28] done | A question with a long file name fits the screen
+
+The kit's question box has the ordinary dialog's two limits, a long name wraps, and a long message scrolls between the title
+and the buttons. On a phone both buttons were off the screen before, and at 1280 px Replace was cut. An ordinary question
+keeps its size and place. [Brief 301](briefs/done/301-a-question-with-a-long-name-fits-the-screen.md). Ready for deploy.
+
+## [2026-12-28] done | The save dialog says when a typed folder isn't there
+
+"New folder/" typed as the name, with no such folder, saves nothing now. A red line above the name field names the folder, the
+list stays and the name can be mended. Before, a file with the folder's name was saved, and "readme.txt/" offered to overwrite
+a file readme.txt. [Brief 302](briefs/done/302-the-save-dialog-says-when-a-typed-folder-isnt-there.md). Ready for deploy.
+
+## [2026-12-28] done | Notepad can attach a picture again after a reload
+
+After a reload and in the next tab Notepad has the `assets/` folder of its note again, so one more picture goes into it without
+a dialog. The pictures attached before showed all along: their address goes out as the user's own call.
+`POST /api/files/grants/again` gives the newest `assets` grant with the folder it lies in, after the checks of the first
+grant. In a note without an `assets/` folder the first picture still opens the save dialog, until it is opened from Files.
+[Brief 335](briefs/done/335-a-notes-attached-pictures-come-back-after-a-reload.md). Ready for deploy (`server`).

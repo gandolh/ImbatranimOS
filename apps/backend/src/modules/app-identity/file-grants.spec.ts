@@ -220,6 +220,47 @@ describe("FileGrants", () => {
     });
   });
 
+  describe("the assets folder a window had", () => {
+    const DAY = 24 * 60 * 60_000;
+    const NOW = 100 * DAY;
+    const NOTES = `${HOME}/Documents`;
+
+    it("is its newest assets grant, of that window and that app", () => {
+      grants.grant(docs, `${HOME}/Work/assets`, "assets", NOW - 2);
+      grants.grant(docs, `${NOTES}/assets`, "assets", NOW - 1);
+      grants.grant(copy("office-docs", "w2"), `${HOME}/Work/assets`, "assets", NOW);
+      expect(grants.newestAssets("w1", "office-docs", NOTES, NOW)).toBe(`${NOTES}/assets`);
+      expect(grants.newestAssets("w1", "hollow", NOTES, NOW)).toBeNull();
+      expect(grants.newestAssets("w3", "office-docs", NOTES, NOW)).toBeNull();
+    });
+
+    it("is the later one of two given in the same millisecond", () => {
+      grants.grant(docs, `${NOTES}/b`, "assets", NOW);
+      grants.grant(docs, `${NOTES}/a`, "assets", NOW);
+      expect(grants.newestAssets("w1", "office-docs", NOTES, NOW)).toBe(`${NOTES}/a`);
+    });
+
+    it("is none when the newest one doesn't lie directly in the folder", () => {
+      for (const elsewhere of [`${HOME}/Work/assets`, `${NOTES}/sub/assets`, `${NOTES}2/assets`, NOTES]) {
+        grants.revokeInstance("w1");
+        grants.grant(docs, `${NOTES}/assets`, "assets", NOW - 1);
+        grants.grant(docs, elsewhere, "assets", NOW);
+        expect([elsewhere, grants.newestAssets("w1", "office-docs", NOTES, NOW)]).toEqual([elsewhere, null]);
+      }
+    });
+
+    it.each(["file", "read", "folder", "listing"] as GrantKind[])("is never a %s grant", (kind) => {
+      grants.grant(docs, `${NOTES}/assets`, kind, NOW);
+      expect(grants.newestAssets("w1", "office-docs", NOTES, NOW)).toBeNull();
+    });
+
+    it("is none once the grant is as old as the ones the next grant sweeps", () => {
+      grants.grant(docs, `${NOTES}/assets`, "assets", NOW - 30 * DAY);
+      expect(grants.newestAssets("w1", "office-docs", NOTES, NOW)).toBe(`${NOTES}/assets`);
+      expect(grants.newestAssets("w1", "office-docs", NOTES, NOW + 1)).toBeNull();
+    });
+  });
+
   it("ends with its window, and the same path given again replaces it", () => {
     grants.grant(docs, `${HOME}/a`, "file");
     grants.grant(docs, `${HOME}/a`, "folder");

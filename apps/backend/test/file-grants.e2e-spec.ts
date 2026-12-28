@@ -499,6 +499,108 @@ describe("Files by grant (e2e)", () => {
         .expect(401);
     });
 
+    describe("with a note's assets folder", () => {
+      const SHOT = "Documents/assets/shot.png";
+      const givenTo = (who: Copy) =>
+        rows()
+          .filter((r) => r.instance_id === who.instanceId)
+          .map((r) => [r.app_id, r.kind, r.path]);
+      const listing = (path: string) => ["notepad", "listing", join(home, path)];
+      const assets = (path: string) => ["notepad", "assets", join(home, path)];
+
+      beforeEach(() => {
+        mkdirSync(join(home, "Documents/assets"));
+        writeFileSync(join(home, SHOT), "attached");
+        mkdirSync(join(home, "Elsewhere"));
+      });
+
+      it("has that folder again too: it reads what is there and adds one more, and nothing else", async () => {
+        const before = await opened("notepad", "Documents/plan.txt");
+        const was = rows();
+        const back = await open("notepad");
+        await as(back).download(SHOT).expect(403);
+        await as(back).upload("Documents/assets/new.png", "new").expect(403);
+
+        await again(back, before.instanceId).expect(204);
+        await as(back).list("Documents/assets").expect(200);
+        const shot = await as(back).download(SHOT).expect(200);
+        expect((shot.body as Buffer).toString()).toBe("attached");
+        await as(back).upload("Documents/assets/new.png", "new").expect(201);
+        expect(readFileSync(join(home, "Documents/assets/new.png"), "utf8")).toBe("new");
+
+        await as(back).upload(SHOT, "mine").expect(409);
+        await as(back).remove(SHOT).expect(403);
+        await as(back).upload("Documents/new.png", "no").expect(403);
+        await as(back).list("Documents/sub").expect(403);
+        await as(back).list("Pictures").expect(403);
+        expect(readFileSync(join(home, SHOT), "utf8")).toBe("attached");
+
+        expect(rows().slice(0, was.length)).toEqual(was);
+        expect(rows()).toHaveLength(was.length + 2);
+        expect(givenTo(back)).toEqual([listing("Documents"), assets("Documents/assets")]);
+        const next = await open("notepad");
+        await again(next, back.instanceId).expect(204);
+        await as(next).upload("Documents/assets/next.png", "next").expect(201);
+      });
+
+      const own = (path: string) => {
+        const hollow = { appId: "hollow", instanceId: "h1", windowId: null, groups: ["hollow"] };
+        app.get(ModeStore).create(hollow, join(home, path), "directory");
+      };
+      const instead = (make: (path: string) => void) => () => {
+        rmSync(join(home, "Documents/assets"), { recursive: true });
+        make(join(home, "Documents/assets"));
+      };
+      it.each<[string, () => void]>([
+        ["is a link now", instead((path) => symlinkSync(join(home, "Elsewhere"), path))],
+        ["is a file now", instead((path) => writeFileSync(path, "a file"))],
+        ["is gone", instead(() => {})],
+        ["is another app's now", () => own("Documents/assets")],
+        ["lies in a folder that is another app's now", () => own("Documents")],
+      ])("has only the note's folder again when the assets folder %s", async (_what, change) => {
+        const before = await opened("notepad", "Documents/plan.txt");
+        change();
+        const back = await open("notepad");
+        await again(back, before.instanceId).expect(204);
+        expect(givenTo(back)).toEqual([listing("Documents")]);
+        await as(back).list("Documents/assets").expect(403);
+        await as(back).upload("Documents/assets/new.png", "no");
+        expect(existsSync(join(home, "Documents/assets/new.png"))).toBe(false);
+      });
+
+      it("has the assets folder only with the folder it lies in", async () => {
+        const ask = (who: Copy, path: string, what: object) =>
+          http
+            .post("/api/files/grants")
+            .set("Cookie", TEST_COOKIE)
+            .send({ instanceId: who.instanceId, appId: who.appId, root: "home", path, ...what })
+            .expect(204);
+        const alone = await open("notepad");
+        await ask(alone, "Documents/plan.txt", { withAssets: true });
+        const moved = await opened("notepad", "Documents/plan.txt");
+        await ask(moved, "Pictures/a.png", { withFolder: true });
+
+        const first = await open("notepad");
+        await again(first, alone.instanceId).expect(204);
+        const second = await open("notepad");
+        await again(second, moved.instanceId).expect(204);
+        expect([givenTo(first), givenTo(second)]).toEqual([[], [listing("Pictures")]]);
+        for (const who of [first, second]) await as(who).download(SHOT).expect(403);
+      });
+
+      it("only the desktop asks for it, and only for the same app", async () => {
+        const before = await opened("notepad", "Documents/plan.txt");
+        const was = rows();
+        const back = await open("notepad");
+        for (const via of [back, before]) {
+          expect(codeOf(await again(back, before.instanceId, {}, via).expect(403))).toBe(USER_ONLY);
+        }
+        await again(await open("quill"), before.instanceId).expect(204);
+        expect(rows()).toEqual(was);
+        await as(back).upload("Documents/assets/new.png", "no").expect(403);
+      });
+    });
+
     it("a folder that is gone gives nothing", async () => {
       const before = await opened("image-viewer", "Pictures/a.png");
       rmSync(join(home, "Pictures"), { recursive: true });

@@ -399,6 +399,41 @@ describe("saving under a typed name", () => {
     expect(host.textContent).toContain(row);
   });
 
+  it.each([
+    ["New folder/", 'There is no folder "New folder" here.'],
+    ["Garden 2027/New folder/", 'There is no folder "Garden 2027/New folder" here.'],
+    ["New folder/.", 'There is no folder "New folder" here.'],
+    ["readme.txt/", 'There is no folder "readme.txt" here.'],
+  ])("says that a folder that is typed isn't there, and saves nothing: %s", async (name, sentence) => {
+    disk[""] = [...(disk[""] as unknown[]), entry("readme.txt")];
+    await show();
+    await save(name);
+    expect([question(), picked, field().value]).toEqual([null, [], name]);
+    expect(host.querySelector('[role="alert"]')?.textContent).toBe(sentence);
+    expect(document.getElementById(field().getAttribute("aria-describedby")!)?.textContent).toBe(sentence);
+    expect(button("draft.txt")).toBeDefined();
+    type("new.txt");
+    expect(host.textContent).not.toContain("There is no folder");
+    await press("Save");
+    expect(picked).toEqual([[{ root: "home", path: "new.txt" }]]);
+  });
+
+  it("takes that sentence back when another folder is opened, and when the typed one is there now", async () => {
+    await show();
+    await save("New folder/");
+    act(() => button("Work").click());
+    await settle();
+    expect(host.textContent).not.toContain("There is no folder");
+    await press("Save");
+    expect(host.textContent).toContain('There is no folder "New folder" here.');
+    disk.Work = [entry("Work/New folder", "directory")];
+    disk["Work/New folder"] = [];
+    await press("Save");
+    expect(host.textContent).not.toContain("There is no folder");
+    expect([...host.querySelectorAll("span")].map((s) => s.textContent)).toContain("/Work/New folder");
+    expect([picked, field().value]).toEqual([[], ""]);
+  });
+
   describe("while the look at the folder takes its time", () => {
     let answers: (() => void)[];
 

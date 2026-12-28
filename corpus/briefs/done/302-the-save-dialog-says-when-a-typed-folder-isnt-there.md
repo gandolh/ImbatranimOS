@@ -86,3 +86,26 @@ Found while the proposal was drawn. Where a line here and a line above differ, t
 - In the dev container, a walk with "New folder/" from Notepad's Save as shows the drawn dialog, and the folder on the
   disk lists the same before and after. A name typed over it then saves.
 - `npm run check` exits 0.
+
+## Outcome (2026-12-28)
+
+Built as drawn, way B. A name that ends in a slash, for a folder that isn't there, saves nothing: a red line above the name
+field says `There is no folder "New folder" here.`, the list stays and so does the typed name. Ready for deploy (`server`: the
+desktop's web files are in the same image).
+
+- **Only `FilePicker.tsx` changed,** line for line as in the approved sketch. A folder that is there opens as before, and
+  "Nowhere/new.txt" goes on saving.
+- **The line goes** when the name is changed, another folder is opened or Save is pressed again. A screen reader hears it, and
+  it describes the name field.
+- **Beside the drawing:** the dialog, the line and the list are the drawn ones at 1280x800 and at 390x844, in light and dark,
+  and so is "readme.txt/" beside a file readme.txt. The only difference is behind the dialog: the drawing's desktop has three
+  invented apps and the walk's has one.
+- **Walked in Chromium against the dev container's servers,** from Notepad's Save as, at both sizes, in light and dark. After
+  "New folder/" and after "readme.txt/" the disk was as before, and the dialog kept its size. A name typed over it then saved
+  the note's text. A name of 200 letters wraps in the line, with Save still in reach.
+- **Tests:** the four new cases failed on the old code: three had picked a file and "readme.txt/" asked "Replace file?". So did
+  a fifth, on when the line goes. The cases that were there pass unchanged. Seven rules were broken one at a time, each seen
+  by a test.
+- **A wording that a later brief may change:** `../` typed at the top of a place gets `There is no folder ".." here.` The rule of
+  this brief covers it, since the name ends in a slash, but a person who types it means the folder above.
+- **Not run in this build:** the full `npm run check`.

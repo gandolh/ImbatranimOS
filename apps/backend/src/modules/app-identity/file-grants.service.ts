@@ -72,7 +72,7 @@ interface Row {
  *   closes (core drops them, and ending the copy's token does too), and any
  *   left behind by a page that went away are swept by age. Until then such a
  *   window's folder can be given to the one that comes back for it
- *   ({@link newestListing}).
+ *   ({@link newestListing}, {@link newestAssets}).
  */
 @Injectable()
 export class FileGrants {
@@ -135,13 +135,27 @@ export class FileGrants {
    * the next grant sweeps it.
    */
   newestListing(instanceId: string, appId: string, now = Date.now()): string | null {
+    return this.newest("listing", instanceId, appId, now);
+  }
+
+  /**
+   * The `assets/` folder the desktop let this copy add to last, for the same
+   * window, as {@link newestListing} answers; null too when it doesn't lie
+   * directly in `folder`, the folder that window has again.
+   */
+  newestAssets(instanceId: string, appId: string, folder: string, now = Date.now()): string | null {
+    const path = this.newest("assets", instanceId, appId, now);
+    return path !== null && parentOf(path) === folder ? path : null;
+  }
+
+  private newest(kind: GrantKind, instanceId: string, appId: string, now: number): string | null {
     const row = this.dbs.db
       .prepare(
         `SELECT path FROM file_grants
-         WHERE instance_id = ? AND app_id = ? AND kind = 'listing' AND created_at >= ?
+         WHERE instance_id = ? AND app_id = ? AND kind = ? AND created_at >= ?
          ORDER BY created_at DESC, rowid DESC LIMIT 1`,
       )
-      .get(instanceId, appId, now - GRANT_MAX_AGE_MS) as { path: string } | undefined;
+      .get(instanceId, appId, kind, now - GRANT_MAX_AGE_MS) as { path: string } | undefined;
     return row?.path ?? null;
   }
 

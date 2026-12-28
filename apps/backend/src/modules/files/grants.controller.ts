@@ -106,7 +106,9 @@ export class GrantAgainDto {
  *   itself with a path to be given it.
  * - `POST again` gives a window that came back after a reload, or in the next
  *   tab, the folder its window had before: the newest `listing` of that id and
- *   that app, and nothing when there is none or the folder is gone. The user's
+ *   that app, and nothing when there is none or the folder is gone. With it
+ *   comes that window's newest `assets`, when it lies directly in that folder,
+ *   is a real folder still, and neither is another app's by now. The user's
  *   alone.
  * - `DELETE :instanceId` ends what a copy was given: its window closed. The
  *   user's alone.
@@ -180,7 +182,12 @@ export class GrantsController {
     if (folder === null) return;
     const there = await fs.stat(folder).catch(() => null);
     if (!there?.isDirectory()) return;
-    this.grants.grant({ instanceId: dto.instanceId, appId: dto.appId }, folder, "listing");
+    const target = { instanceId: dto.instanceId, appId: dto.appId };
+    this.grants.grant(target, folder, "listing");
+    const assets = this.grants.newestAssets(dto.from, dto.appId, folder);
+    if (assets === null || this.grants.ownedByAnother(dto.appId, [folder, assets])) return;
+    const real = await fs.lstat(assets).catch(() => null);
+    if (real?.isDirectory()) this.grants.grant(target, assets, "assets");
   }
 
   /**

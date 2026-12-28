@@ -1071,9 +1071,12 @@ impl SessionState {
     }
 
     fn ask_full_screen(&mut self, surface: &ToplevelSurface, on: bool) {
-        let Some(i) = self.index_of_root(surface.wl_surface()) else {
-            return;
-        };
+        if let Some(i) = self.index_of_root(surface.wl_surface()) {
+            self.ask_full_screen_at(i, on);
+        }
+    }
+
+    fn ask_full_screen_at(&mut self, i: usize, on: bool) {
         if self.windows[i].mapped {
             self.request_at(i, if on { "fullscreen" } else { "unfullscreen" }, None);
         } else {

@@ -1526,6 +1526,8 @@ where
                     // to prevent `set_mapped` and `configure` from failing.
                     surface.state.lock().unwrap().override_redirect = false;
 
+                    surface.read_fullscreen_wish()?;
+
                     drop(_guard);
                     state.map_window_request(xwm_id, surface);
                 }

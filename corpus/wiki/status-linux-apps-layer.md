@@ -1,6 +1,6 @@
 ---
 summary: The first Linux apps layer (briefs 01-06) as built, 2026-11-03 - Nix in the image with Firefox, the Wayland host, input and title bars, popups, the Linux apps pane, lifecycle and sleep - moved unchanged out of status.md to keep it under its line cap. Branch, sizes and what each brief proved. Later: 89 (2026-11-17, fixed 2026-11-19), a playing video as VP8, JPEG when the tab can't decode it. On 2026-12-14 (brief 170) the pin moved to NixOS 26.11; since 2026-12-16 (brief 173) Updates offers Rebuild when a newer image pin left the apps on an older build. Since 2026-12-24 (brief 208) a Linux window that nothing can be seen of goes quiet too, and the idle cover comes no sooner for it. Since 2026-12-26 (brief 271) an open GTK 4 app follows the icon set and the mode.
-updated: 2026-12-27
+updated: 2026-12-28
 ---
 
 > Moved here unchanged from [status.md](status.md) on 2026-11-06.
@@ -146,7 +146,8 @@ Since [brief 212](../briefs/done/212-full-screen-is-full-screen.md) (2026-12-27)
 
 - **The window keeps its place, half and maximised state** under `fullScreen` in the window store, also through a reload.
 - **The taskbar** is away while the front window is full screen. A touch-only screen keeps it, and the window ends above it.
-- **An app that starts full screen** gets it when it speaks Wayland. An X11 app's wish from before its window shows isn't read by smithay.
+- **An app that starts full screen** gets it as soon as the tab knows its window. An X11 app's wish is heard since
+  [brief 313](../briefs/done/313-an-x11-app-that-starts-full-screen-is-full-screen.md) (2026-12-28), said before its window shows or right after.
 
 ## Later: NixOS 26.11 (2026-12-14)
 

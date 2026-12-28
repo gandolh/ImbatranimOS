@@ -8571,7 +8571,7 @@ code before it became a brief. Nothing was built.
 - [Brief 312](briefs/todo/312-gtk-3-apps-with-their-own-title-bar-get-three-buttons.md), waits for its drawing,
   Linux apps with their own title bar show Minimise and Maximise too: a GTK 3 app that draws its own title bar has the
   same three buttons as every window.
-- [Brief 313](briefs/todo/313-an-x11-app-that-starts-full-screen-is-full-screen.md), An X11 app that starts full
+- [Brief 313](briefs/done/313-an-x11-app-that-starts-full-screen-is-full-screen.md), An X11 app that starts full
   screen is full screen: the host reads an X11 app's wish for full screen from before its window shows.
 - [Brief 314](briefs/done/314-linux-apps-without-a-name-dont-share-a-place.md), A Linux app that gives no name doesn't
   open where another one was: a Linux app without an id no longer opens where another nameless app was closed.
@@ -8894,3 +8894,10 @@ With the Romanian layout, AltGr and 9 and then `e` gave `e` in GNOME Text Editor
 text-input, so the host puts the accent and the letter together for an app whose text field is on, from a table of 661 sequences. An app with no field
 on, and every X11 app, gets its keys as before. Tried in GNOME Text Editor, Mousepad, FeatherPad and xterm, and with a phone-sized tab. See
 [the outcome](briefs/done/306-a-dead-key-makes-its-letter-in-every-linux-app.md). Ready for deploy.
+
+## [2026-12-28] done | An X11 app that starts full screen is full screen
+
+LTris2 asks for the whole screen as it starts and got a window of one pixel. The host now hears an X11 app that asks before the tab knows its window,
+by the property `_NET_WM_STATE` or by the message for it, and tells it at once that it is heard, because SDL waits only a tenth of a second.
+`xterm -fullscreen`, LTris2 and SDLPoP fill the tab, and xterm gets its own size back when it leaves. It is the third change to the vendored smithay. See
+[the outcome](briefs/done/313-an-x11-app-that-starts-full-screen-is-full-screen.md). Ready for deploy.

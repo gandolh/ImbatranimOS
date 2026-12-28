@@ -609,6 +609,39 @@ impl X11Surface {
         Ok(())
     }
 
+    /// Whether the app wants to be full screen, which it writes into `_NET_WM_STATE` before it asks to map its window.
+    /// Read then, once: from there on the property is the window manager's.
+    pub(super) fn read_fullscreen_wish(&self) -> Result<(), ConnectionError> {
+        let conn = self.conn.upgrade().ok_or(ConnectionError::UnknownError)?;
+        let fullscreen = self.atoms._NET_WM_STATE_FULLSCREEN;
+        let wished = match conn
+            .get_property(
+                false,
+                self.window,
+                self.atoms._NET_WM_STATE,
+                AtomEnum::ATOM,
+                0,
+                1024,
+            )?
+            .reply_unchecked()
+        {
+            Ok(reply) => reply
+                .as_ref()
+                .and_then(|reply| reply.value32())
+                .is_some_and(|mut states| states.any(|state| state == fullscreen)),
+            Err(ConnectionError::ParseError(_)) => false,
+            Err(err) => return Err(err),
+        };
+
+        let mut state = self.state.lock().unwrap();
+        if wished {
+            state.net_state.insert(fullscreen);
+        } else {
+            state.net_state.remove(&fullscreen);
+        }
+        Ok(())
+    }
+
     fn input_mode(&self) -> InputMode {
         let state = self.state.lock().unwrap();
         match (

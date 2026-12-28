@@ -3,7 +3,7 @@
 ## smithay
 
 `smithay/` is smithay 0.7.0 as published on crates.io (upstream commit
-`a166cf4c94b5aedc332a65aa1dd753e8148829c3`), with two changes.
+`a166cf4c94b5aedc332a65aa1dd753e8148829c3`), with three changes.
 
 1. **X11 pastes over 64 KiB** (2026-11-09), in `src/xwayland/xwm/mod.rs`:
    when an outgoing selection transfer becomes incremental (INCR, over
@@ -22,15 +22,25 @@
    build and its lockfile. `cgmath` is unmaintained (RUSTSEC-2026-0196) and
    its `swap_columns` has undefined behaviour (RUSTSEC-2026-0197), with no
    fixed version.
+3. **An app that wants to be full screen before its window shows**
+   (2026-12-28), in `src/xwayland/xwm/surface.rs` (`read_fullscreen_wish`)
+   and one call in `mod.rs`, where the window manager takes a `MapRequest`.
+   An app says so by writing `_NET_WM_STATE` before it maps its window, and
+   smithay never read that property. Now it reads it once each time the app
+   asks to map the window, and keeps the full-screen state it finds, or that
+   there is none. From then on the property is the window manager's, as
+   before. Only full screen is read, no other state.
 
 Removed from the published crate: its CI workflow, `Cargo.lock`,
 `.gitignore`, `Cargo.toml.orig` and the registry's marker files. Nothing
 else differs.
 
 Before you drop the directory and the `[patch.crates-io]` entry in
-`../Cargo.toml` for a newer smithay release, look at both:
+`../Cargo.toml` for a newer smithay release, look at all three:
 
 - Does it select `PropertyChange` on the requestor for INCR transfers?
   smithay master still lacked it on 2026-11-09.
 - Does it still ask for `cgmath` without a feature? If it does, keep the
   directory for the second change, or decide the finding again.
+- Does it read `_NET_WM_STATE` when a window asks to be mapped?
+  `tests/x11.rs` fails without it.

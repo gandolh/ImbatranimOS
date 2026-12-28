@@ -180,10 +180,11 @@ and only when it changed (a new name, image or hotspot), keeps it for
 sets its own again.
 `request` passes an app's `xdg_toplevel` requests to the window manager:
 `move`, `resize` (with `edges`: `n`, `s`, `e`, `w`, `ne`, `nw`, `se`, `sw`),
-`maximize`, `unmaximize`, `minimize`, `fullscreen` and `unfullscreen`. A
-Wayland app that asks for full screen before its first picture has the
-request passed right after its `toplevel_created`; smithay doesn't read
-that wish from an X11 app. Its
+`maximize`, `unmaximize`, `minimize`, `fullscreen` and `unfullscreen`. An
+app that asks for full screen before its first picture has the request
+passed right after its `toplevel_created`. An X11 app says it in
+`_NET_WM_STATE` before it maps its window, or by the message for that state
+after. Its
 `attention` (since 2026-11-23) is an `xdg_activation_v1` activation of a
 mapped toplevel's surface: the host raises and focuses nothing (only the
 owner does), and the tab marks the window's taskbar button. A tab that knows

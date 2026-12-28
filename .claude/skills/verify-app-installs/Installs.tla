@@ -7,9 +7,10 @@ EXTENDS Integers, Sequences, FiniteSets
 
 CONSTANTS
   Installs, Uninstalls, Restarts,  \* how many of each there can be
-  OneQueue,                  \* five rules of the code, TRUE as it is: builds and URL checks take turns,
+  OneQueue,                  \* six rules of the code, TRUE as it is: builds and URL checks take turns,
   RefusesWhileInstalling,    \* an uninstall is refused while an install of the app waits or runs,
   RefusesWhileUninstalling,  \* an app being uninstalled takes no install and starts no server,
+  DismissesFailuresOnly,     \* Dismiss is refused while an install of the app waits or runs,
   KeepsAccepted,             \* an accepted install is in the database until it is installed or dealt with,
   KeepsQueuedClone           \* and a clean-up leaves the clone of an accepted install until its build has ended
 
@@ -35,7 +36,7 @@ VARIABLES
   server,           \* the app's server runs
   untouched,        \* the uninstalls since whose start no install was accepted
   gone,             \* "uninstalled" was answered, and no install was accepted since that uninstall was asked for
-  settled,          \* the ended installs that the person has installed over or uninstalled since
+  settled,          \* the ended installs that the person has installed over, uninstalled or dismissed since
   restarts
 
 vars == <<queue, running, build, cloned, job, saved, uninstall, names, check, dirs, row, server, untouched, gone,
@@ -109,6 +110,14 @@ Uninstall(u) ==
   /\ untouched' = untouched \cup {u}
   /\ settled' = settled \cup {j \in I : Ended(j)}
   /\ UNCHANGED <<queue, running, build, cloned, job, saved, names, check, dirs, row, gone, restarts>>
+
+(* dismissFailure, which has no await: the person has read the failure of an installed app *)
+Dismiss ==
+  /\ row # None /\ job # 0
+  /\ DismissesFailuresOnly => ~Installing
+  /\ job' = 0 /\ saved' = 0
+  /\ settled' = settled \cup {j \in I : Ended(j)}
+  /\ UNCHANGED <<queue, running, build, cloned, uninstall, names, check, dirs, row, server, untouched, gone, restarts>>
 
 (* MarketplaceServers.acquire and serverSpec: an open window asks for its server *)
 Acquire ==
@@ -244,7 +253,7 @@ Next ==
                   \/ BuildWritesRow(i) \/ BuildReadsNames(i) \/ BuildRemovesOld(i)
   \/ \E u \in U : Uninstall(u) \/ UninstallStops(u) \/ UninstallDeletesRow(u) \/ UninstallReadsNames(u)
                   \/ UninstallRemovesBuild(u)
-  \/ Inspect \/ Cancel \/ CheckEnds \/ StartNext \/ Acquire \/ SweepStaleBuilds \/ Rest
+  \/ Dismiss \/ Inspect \/ Cancel \/ CheckEnds \/ StartNext \/ Acquire \/ SweepStaleBuilds \/ Rest
 
 Spec == Init /\ [][Next]_vars
 

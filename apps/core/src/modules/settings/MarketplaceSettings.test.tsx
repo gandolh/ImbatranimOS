@@ -218,6 +218,82 @@ describe("MarketplaceSettings: an app from a URL built from source", () => {
   });
 });
 
+describe("MarketplaceSettings: the row of a failed install", () => {
+  const REASON = "The server restarted before this was installed. Install it again.";
+  const failed = { state: "failed" as const, reason: REASON };
+  const row = () => container.querySelector(`[data-descriptor-id="${ID}"]`)!;
+  const labels = () => [...row().querySelectorAll("button")].map((b) => b.textContent);
+  const line = () => row().querySelector<HTMLElement>('[aria-live="polite"]')!;
+
+  /** A server that has one app and forgets its failure when it is asked to. */
+  const serve = (app: MarketplaceApp) => {
+    get.mockImplementation(() => Promise.resolve({ data: { apps: [{ ...app }], problems: [] } }));
+    del.mockImplementation((path: string) => {
+      if (path !== `/marketplace/apps/${ID}/failure`) return Promise.reject(new Error(`unexpected: ${path}`));
+      app.job = null;
+      return Promise.resolve({});
+    });
+  };
+
+  const press = async (label: string) => {
+    await act(async () => button(label)!.click());
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 0));
+    });
+  };
+
+  it("has Dismiss between Log and Uninstall on an installed app, and a press puts the line back without a question", async () => {
+    serve({ ...urlApp(), job: failed });
+    await render();
+    expect(line().textContent).toBe(`Install failed: ${REASON}`);
+    expect(labels()).toEqual(["Open", "Check for update", "Log", "Dismiss", "Uninstall"]);
+
+    await press("Dismiss");
+    expect(line().textContent).toBe("Installed · aaaaaaa");
+    expect(labels()).toEqual(["Open", "Check for update", "Log", "Uninstall"]);
+    expect(document.querySelector('[role="dialog"], [role="alertdialog"]')).toBeNull();
+  });
+
+  it("keeps Update beside Dismiss while there is a newer commit", async () => {
+    serve({ ...urlApp(), ref: NEW, trust: { by: "verified", at: 1, verified: true }, job: failed });
+    await render();
+    expect(labels()).toEqual(["Open", "Update", "Log", "Dismiss", "Uninstall"]);
+  });
+
+  it("has Clear and no Dismiss on an app that isn't installed, and neither while one is being installed", async () => {
+    serve({ ...urlApp(), installed: null, job: failed });
+    await render();
+    expect(labels()).toEqual(["Install", "Log", "Clear"]);
+
+    act(() => root.unmount());
+    root = createRoot(container);
+    serve({ ...urlApp(), job: { state: "building" } });
+    await render();
+    expect(labels()).toEqual(["Log"]);
+  });
+
+  it("says why when the server refuses, and leaves the failure where it is", async () => {
+    serve({ ...urlApp(), job: failed });
+    const message = "It is being installed; wait for that to finish";
+    del.mockRejectedValue({ response: { data: { message } } });
+    await render();
+    await press("Dismiss");
+    expect(container.textContent).toContain(message);
+    expect(line().textContent).toBe(`Install failed: ${REASON}`);
+  });
+
+  it("shows the whole reason, and cuts the line of every other state with the rest in its title", async () => {
+    serve({ ...urlApp(), job: failed });
+    await render();
+    expect(line().classList.contains("truncate")).toBe(false);
+    expect(line().title).toBe("");
+
+    await press("Dismiss");
+    expect(line().classList.contains("truncate")).toBe(true);
+    expect(line().title).toBe("Installed · aaaaaaa");
+  });
+});
+
 describe("MarketplaceSettings: problems", () => {
   it("offers Uninstall for an installed app whose record is damaged, apart from catalog problems", async () => {
     get.mockResolvedValue({

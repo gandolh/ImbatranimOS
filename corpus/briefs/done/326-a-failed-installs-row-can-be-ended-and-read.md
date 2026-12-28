@@ -95,3 +95,34 @@ Found while the proposal was drawn. Where a line here and a line above differ, t
 - On a throwaway copy of a database, the rows of the other apps are the same before and after.
 - The existing tests of the pane that name other states pass unchanged.
 - `npm run check` exits 0.
+
+## Outcome (2026-12-28)
+
+Built as drawn. Ready for deploy (`all`: the server and the page).
+
+`DELETE marketplace/apps/:id/failure` calls `MarketplaceService.dismissFailure`. It deletes the app's row in
+`marketplace_installs` and its job in memory, answers 409 while an install of the app waits or runs, and 404 when nothing
+failed or the app isn't installed (Clear is for that one).
+
+- **An app from a URL** also has an entry in `urlJobs` while its last update is a failure. Dismiss takes that too, which
+  the sketch didn't. Left behind, it would list the app as "Not installed" after a restore from before its install.
+- **The word "again." alone on a line** at 1280 px is as drawn. With Update there too, the line breaks before "Install it
+  again."
+- **The model** has the action `Dismiss` and a config of its own, `Installs.no-dismiss-refusal.cfg`: without the 409 a press
+  on an old page forgets the job of an update that was accepted since, and its failure is nowhere in the list.
+- `docs/user-flows.md` names the button.
+
+**Beside the drawing:** `proposed-rows-1280`, `proposed-dismissed-1280`, `proposed-rows-390` and its dark one, and
+`proposed-url-row-390` were taken again from the built page, at the same sizes. The rows, their buttons and every line break
+are the same. What differs is not the work of this brief: the commits, the clock, how far the window is scrolled, the
+address of the app from a URL (a folder on the scratch system) with its branch, and the rows of other apps around it. After
+the press the pointer is over Log, which has moved to where Dismiss was, so Log is painted as hovered.
+
+| Acceptance | Evidence |
+|---|---|
+| The built page beside the drawing's pictures | Above |
+| An update cut off by a restart: the whole sentence at 390x844 and 1280x800, Dismiss puts "Installed" back, also after another restart | The walk, in [the log](../../log.md) (2026-12-28) |
+| The app of that row opens before and after, and its log reads the same | The same walk |
+| On a throwaway database the rows of the other apps are the same before and after | The same walk: every row of `marketplace_apps`, and the other app's failure in `marketplace_installs` |
+| The pane's tests that name other states pass unchanged | Untouched by this brief, and pass |
+| `npm run check` exits 0 | Runs on the merged code. Here: `check:fast`, the marketplace specs of the backend, the pane's tests, and the model's ten configs |

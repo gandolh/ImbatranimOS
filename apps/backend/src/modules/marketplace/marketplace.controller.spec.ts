@@ -1,9 +1,9 @@
 process.env.DB_PATH = ":memory:";
 
-import type { INestApplication } from "@nestjs/common";
+import { NotFoundException, type INestApplication } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
 import { once } from "events";
-import { createServer, get, type IncomingMessage, type Server, type ServerResponse } from "http";
+import { createServer, get, request, type IncomingMessage, type Server, type ServerResponse } from "http";
 import type { AddressInfo } from "net";
 
 import { ConfigModule } from "../../config/config.module";
@@ -159,5 +159,47 @@ describe("the way to an app's own server", () => {
     });
     appPort = portOf(appServer);
     expect(logged).toEqual([]);
+  });
+});
+
+describe("the way to end the row of a failed install", () => {
+  let app: INestApplication<Server>;
+  const failures = new Set(["sim", "tides"]);
+  const dismissFailure = (id: string) => {
+    if (!failures.delete(id)) throw new NotFoundException();
+  };
+
+  const dismiss = async (id: string, headers: Record<string, string>) => {
+    const { port } = app.getHttpServer().address() as AddressInfo;
+    const path = `/api/marketplace/apps/${id}/failure`;
+    const asked = request({ host: "127.0.0.1", port, path, method: "DELETE", headers, agent: false }).end();
+    const [res] = (await once(asked, "response")) as [IncomingMessage];
+    res.resume();
+    return res.statusCode;
+  };
+
+  beforeAll(async () => {
+    const moduleRef = await Test.createTestingModule({
+      imports: [ConfigModule, DbModule, IdentityTestModule],
+      controllers: [MarketplaceController],
+      providers: [
+        { provide: MarketplaceService, useValue: { dismissFailure } },
+        { provide: MarketplaceServers, useValue: {} },
+        { provide: MarketplaceUrlApps, useValue: {} },
+      ],
+    }).compile();
+    app = moduleRef.createNestApplication({ logger: false });
+    app.setGlobalPrefix("api");
+    await app.listen(0, "127.0.0.1");
+  });
+
+  afterAll(() => app.close());
+
+  it("asks for a sign-in, forgets the failure of the app that is named, and says 404 when there is none", async () => {
+    expect(await dismiss("sim", {})).toBe(401);
+    expect([...failures]).toEqual(["sim", "tides"]);
+    expect(await dismiss("sim", { cookie: TEST_COOKIE })).toBe(204);
+    expect([...failures]).toEqual(["tides"]);
+    expect(await dismiss("sim", { cookie: TEST_COOKIE })).toBe(404);
   });
 });

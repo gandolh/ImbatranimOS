@@ -390,6 +390,69 @@ describe("the Marketplace, in the orders the model found", () => {
     expect(await store.listed(URL_ID)).toEqual([]);
   });
 
+  it("a failure that was dismissed leaves the app, its log and the other failures, and does not come back with the next restart", async () => {
+    await installed();
+    const app = store.row("demo");
+    stops = [];
+    install();
+    await waiting(1);
+    await installFromUrl("00000001");
+    await restart();
+    expect((await listed()).job).toEqual(CUT_OFF);
+    const log = await store.log("demo");
+    store.dismissFailure("demo");
+    expect(await listed()).toMatchObject({ installed: { missing: false }, job: null });
+    await restart();
+
+    expect(await listed()).toMatchObject({ installed: { missing: false }, job: null });
+    expect(store.row("demo")).toEqual(app);
+    expect(log).toContain("Installing Demo");
+    expect(await store.log("demo")).toBe(log);
+    expect(await store.listed(URL_ID)).toMatchObject([{ name: "Notes", installed: null, job: CUT_OFF }]);
+  });
+
+  it("an update that waits or runs can't be dismissed, and ends as the app", async () => {
+    await installed();
+    stops = [];
+    install();
+    expect(() => store.dismissFailure("demo")).toThrow(ConflictException);
+    await waiting(1);
+    expect(() => store.dismissFailure("demo")).toThrow(ConflictException);
+    expect((await listed()).job).toEqual({ state: "building" });
+    stops[0]();
+    await store.settled();
+    expect(await listed()).toMatchObject({ installed: { missing: false }, job: null });
+  });
+
+  it("there is nothing to dismiss for an app that did not fail, one that isn't installed and one that isn't there", async () => {
+    await installed();
+    expect(() => store.dismissFailure("demo")).toThrow(NotFoundException);
+    expect(() => store.dismissFailure("nobody")).toThrow(NotFoundException);
+    await store.uninstall("demo");
+    fetchFails = true;
+    install();
+    await store.settled();
+    expect(() => store.dismissFailure("demo")).toThrow(NotFoundException);
+    expect((await listed()).job).toMatchObject({ state: "failed" });
+  });
+
+  it("an app from a URL whose failure was dismissed isn't in the list after a restore from before it was installed", async () => {
+    const copy = join(home, "copy.sqlite");
+    dbs.snapshotTo(copy);
+    await installFromUrl("00000001");
+    await store.settled();
+    const spoilt = await checked("00000002");
+    await fs.rm(join(store.buildDir(URL_ID, `${SHA.slice(0, 12)}-00000002`), "dist"), { recursive: true });
+    await new MarketplaceUrlApps(store, config, pendings).install(spoilt, true);
+    await store.settled();
+    expect((await store.listed(URL_ID))[0].job).toMatchObject({ state: "failed" });
+    store.dismissFailure(URL_ID);
+    expect(await store.listed(URL_ID)).toMatchObject([{ installed: { missing: false }, job: null }]);
+    dbs.replaceWith(copy);
+
+    expect(await store.listed(URL_ID)).toEqual([]);
+  });
+
   it("an install that a backup holds unended is a failure in the list after a restore", async () => {
     stops = [];
     install();

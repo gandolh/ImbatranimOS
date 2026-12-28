@@ -769,6 +769,18 @@ export class MarketplaceService implements OnModuleInit {
     }
   }
 
+  /** Forgets that the last install of an installed app failed. The app, its build, its data and its log stay. */
+  dismissFailure(id: string): void {
+    const job = this.jobs.get(id);
+    if (job && job.state !== "failed") {
+      throw new ConflictException("It is being installed; wait for that to finish");
+    }
+    if (!job || !this.row(id)) throw new NotFoundException();
+    this.forgetAccepted(id);
+    this.jobs.delete(id);
+    this.urlJobs.delete(id);
+  }
+
   private forgetAccepted(id: string): void {
     this.dbs.db.prepare("DELETE FROM marketplace_installs WHERE id = ?").run(id);
   }

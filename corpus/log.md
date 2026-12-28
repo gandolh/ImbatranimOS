@@ -8601,7 +8601,7 @@ code before it became a brief. Nothing was built.
 - [Brief 325](briefs/done/325-install-works-on-the-failed-row-of-an-app-from-a-url.md), Install works on the failed
   row of an app from a URL: install on the failed row of an app from a URL builds the commit that was checked and
   trusted, and no longer answers "Not Found".
-- [Brief 326](briefs/todo/326-a-failed-installs-row-can-be-ended-and-read.md), waits for its drawing, The row of a
+- [Brief 326](briefs/done/326-a-failed-installs-row-can-be-ended-and-read.md), waits for its drawing, The row of a
   failed install can be ended and its reason read: a failed update has a button that puts its row back, and the whole
   reason can be read on a phone.
 - [Brief 327](briefs/todo/327-a-failed-install-with-a-damaged-record-can-be-cleared.md), waits for its drawing, A
@@ -8650,7 +8650,7 @@ README and the sketch are in `design/301-a-question-with-a-long-name-fits-the-sc
 
 ## [2026-12-27] unblocked | Brief 326: the owner's yes to the drawing
 
-[Brief 326](briefs/todo/326-a-failed-installs-row-can-be-ended-and-read.md) is free to build. The pictures, their
+[Brief 326](briefs/done/326-a-failed-installs-row-can-be-ended-and-read.md) is free to build. The pictures, their
 README and the sketch are in `design/326-a-failed-installs-row-can-be-ended-and-read/`. Moved from `blocked/` to
 `todo/`.
 
@@ -8802,3 +8802,14 @@ six, on the merged code.
 - **325:** the server was stopped during the build of an app from a URL. Its row said "The server restarted before this was installed. Install it again.",
   Install was accepted (202), and the app was installed and opened. The row and the log name the commit that was checked, and the rows of the two
   other installed apps were the same before and after.
+
+## [2026-12-28] done | The row of a failed install can be ended and its reason read
+
+An update that failed left "Install failed" on the row of an app that ran, until a later install worked or the app was uninstalled. The row has Dismiss
+now, which forgets the failure and nothing else, and it shows the whole reason, on a phone with the buttons under it. See
+[the outcome](briefs/done/326-a-failed-installs-row-can-be-ended-and-read.md). Ready for deploy.
+
+The walk, on a scratch system with the built server and the built page: an update of an installed app was cut off by a stop of the server in the middle of
+its build. After the start the row had the whole sentence at 1280x800 and at 390x844, light and dark, and the app opened. Dismiss put "Installed" and the
+commit back (204) and asked nothing. After another restart it was still so, the app opened, its log was the same text, and so was every row of
+`marketplace_apps`. The failure of another app was still there. A Dismiss while the update ran was refused (409).

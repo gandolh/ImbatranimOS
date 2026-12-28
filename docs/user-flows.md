@@ -173,9 +173,9 @@ stateDiagram-v2
   class s8 orange
 ```
 
-An update that fails leaves the version that was there. `Clear` is on the row of an app that was never installed. A server
-that restarts during an install ends it, and the row says so: "Install failed: The server restarted before this was
-installed. Install it again."
+An update that fails leaves the version that was there. Its row says why, until an install works or you press `Dismiss`.
+`Clear` is on the row of an app that was never installed. A server that restarts during an install ends it, and the row
+says so: "Install failed: The server restarted before this was installed. Install it again."
 
 Left out: an app from a URL (its check, and the question whether you trust it), and an app that is no longer in the catalog.
 

@@ -149,6 +149,13 @@ Since [brief 212](../briefs/done/212-full-screen-is-full-screen.md) (2026-12-27)
 - **An app that starts full screen** gets it as soon as the tab knows its window. An X11 app's wish is heard since
   [brief 313](../briefs/done/313-an-x11-app-that-starts-full-screen-is-full-screen.md) (2026-12-28), said before its window shows or right after.
 
+## Later: SDL games start with their sound on (2026-12-28)
+
+SDL copies the name of the default source without a look at whether there is one, so LTris2, SDLPoP and Tux Paint
+crashed at their start. The sound server now names the monitor of its sink, as PulseAudio does, and answers a client
+that asks for it. The list of sources stays empty: Firefox offers every source there as a microphone, a monitor too.
+Recording is refused as before.
+
 ## Later: NixOS 26.11 (2026-12-14)
 
 Brief 170 (0f6e67ec, 1.630.0, ready for deploy) moved the pin to `nixos-26.11.2320.ff8c1669a92f` before 26.05's end of

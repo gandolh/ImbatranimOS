@@ -5,12 +5,17 @@ use std::time::{Duration, SystemTime};
 
 use pulseaudio::protocol::{
     self, ChannelMap, ChannelVolume, Command, CreatePlaybackStreamReply, Descriptor, FormatEncoding, FormatInfo,
-    PlaybackLatency, Props, PulseError, SampleFormat, SampleSpec, ServerInfo, SinkInfo, SinkState,
+    PlaybackLatency, Prop, Props, PulseError, SampleFormat, SampleSpec, ServerInfo, SinkInfo, SinkState, SourceInfo,
+    SourceState, Volume,
 };
 
 use super::stream::{Event, Stream, RATE};
 
 pub const SINK_NAME: &str = "tab";
+/// The sink's monitor, named as PulseAudio names it. Every PulseAudio has a default source, and SDL crashes without the
+/// name of one. The list of sources leaves it out, since Firefox offers each source there as a microphone, a monitor
+/// too, and nothing can be recorded from this one.
+const MONITOR_NAME: &std::ffi::CStr = c"tab.monitor";
 const MAX_PACKET: u32 = 1024 * 1024;
 const MAX_STREAMS: usize = 32;
 const FLAG_SHMDATA: u32 = 0x8000_0000;
@@ -123,6 +128,12 @@ impl Client {
                 }
             }
             Command::GetSourceInfoList => self.reply(seq, &protocol::SourceInfoList::new()),
+            Command::GetSourceInfo(q)
+                if q.index.is_none_or(|i| i == 0) && q.name.as_deref().is_none_or(is_our_source) =>
+            {
+                self.reply(seq, &source_info())
+            }
+            Command::LookupSource(name) if is_our_source(&name) => self.reply(seq, &protocol::LookupReply(0)),
             Command::GetSourceInfo(_) | Command::LookupSource(_) | Command::CreateRecordStream(_) => {
                 self.error(seq, PulseError::NoEntity)
             }
@@ -344,6 +355,10 @@ fn is_our_sink(name: &std::ffi::CStr) -> bool {
     name == protocol::DEFAULT_SINK || name.to_bytes() == SINK_NAME.as_bytes()
 }
 
+fn is_our_source(name: &std::ffi::CStr) -> bool {
+    [MONITOR_NAME, c"@DEFAULT_SOURCE@", c"@DEFAULT_MONITOR@"].contains(&name)
+}
+
 fn mix_spec() -> SampleSpec {
     SampleSpec { format: SampleFormat::Float32Le, channels: 2, sample_rate: RATE }
 }
@@ -357,7 +372,7 @@ fn server_info() -> ServerInfo {
         sample_spec: mix_spec(),
         cookie: 0,
         default_sink_name: Some(CString::new(SINK_NAME).unwrap()),
-        default_source_name: None,
+        default_source_name: Some(MONITOR_NAME.to_owned()),
         channel_map: ChannelMap::stereo(),
     }
 }
@@ -373,7 +388,29 @@ fn sink_info(latency: Duration) -> SinkInfo {
         cvolume: ChannelVolume::norm(2),
         actual_latency: usec,
         configured_latency: usec,
+        monitor_source_index: Some(0),
+        monitor_source_name: Some(MONITOR_NAME.to_owned()),
         ..SinkInfo::new_dummy(0)
+    }
+}
+
+fn source_info() -> SourceInfo {
+    let mut props = Props::new();
+    props.set(Prop::DeviceClass, c"monitor");
+    SourceInfo {
+        index: 0,
+        name: MONITOR_NAME.to_owned(),
+        description: Some(c"Monitor of The browser tab".to_owned()),
+        props,
+        state: SourceState::Idle,
+        sample_spec: mix_spec(),
+        channel_map: ChannelMap::stereo(),
+        cvolume: ChannelVolume::norm(2),
+        base_volume: Volume::NORM,
+        monitor_of_sink_index: Some(0),
+        monitor_of_sink_name: Some(CString::new(SINK_NAME).unwrap()),
+        formats: vec![FormatInfo::new(FormatEncoding::Pcm)],
+        ..Default::default()
     }
 }
 
@@ -462,6 +499,78 @@ mod tests {
         assert_eq!(seq, 2);
         assert_eq!(info.default_sink_name.as_deref(), Some(c"tab"));
         assert_eq!(info.sample_spec.sample_rate, 48_000);
+    }
+
+    /// What the server replies to `cmd`.
+    fn reply_to<R: protocol::CommandReply>(cmd: Command) -> R {
+        let (mut client, mut ctx) = (Client::new(1), ctx());
+        handshake(&mut client, &mut ctx);
+        send(&mut client, &mut ctx, 2, &cmd);
+        let mut out = Cursor::new(&client.out[..]);
+        let (seq, reply) = protocol::read_reply_message(&mut out, protocol::MAX_VERSION).expect("a reply, no error");
+        assert_eq!(seq, 2);
+        reply
+    }
+
+    fn refused(cmd: Command) -> bool {
+        let (mut client, mut ctx) = (Client::new(1), ctx());
+        handshake(&mut client, &mut ctx);
+        send(&mut client, &mut ctx, 2, &cmd);
+        sent(&mut client) == vec![(2, Command::Error(PulseError::NoEntity))]
+    }
+
+    fn source_named(name: &std::ffi::CStr) -> Command {
+        Command::GetSourceInfo(protocol::GetSourceInfo { index: None, name: Some(name.to_owned()) })
+    }
+
+    // SDL copies the default source's name without a look whether there is one, and crashes on none.
+    #[test]
+    fn a_client_that_asks_for_the_server_is_told_a_default_source() {
+        let info: ServerInfo = reply_to(Command::GetServerInfo);
+        assert_eq!(info.default_source_name.as_deref(), Some(c"tab.monitor"));
+    }
+
+    #[test]
+    fn an_app_that_lists_microphones_finds_none() {
+        assert_eq!(reply_to::<protocol::SourceInfoList>(Command::GetSourceInfoList), vec![]);
+    }
+
+    #[test]
+    fn the_default_source_is_the_monitor_of_the_sink() {
+        let source: SourceInfo = reply_to(source_named(c"tab.monitor"));
+        assert_eq!((source.index, source.name.as_c_str()), (0, c"tab.monitor"));
+        assert_eq!(source.description.as_deref(), Some(c"Monitor of The browser tab"));
+        assert_eq!((source.monitor_of_sink_index, source.monitor_of_sink_name.as_deref()), (Some(0), Some(c"tab")));
+        assert_eq!((source.sample_spec.channels, source.cvolume.channels().len()), (2, 2));
+        let sink: SinkInfo = reply_to(Command::GetSinkInfo(protocol::GetSinkInfo { index: Some(0), name: None }));
+        assert_eq!((sink.monitor_source_index, sink.monitor_source_name.as_deref()), (Some(0), Some(c"tab.monitor")));
+    }
+
+    #[test]
+    fn the_source_is_found_by_its_name_and_no_other_is() {
+        for name in [c"tab.monitor", c"@DEFAULT_SOURCE@", c"@DEFAULT_MONITOR@"] {
+            assert_eq!(reply_to::<SourceInfo>(source_named(name)).name.as_c_str(), c"tab.monitor");
+            assert_eq!(reply_to::<protocol::LookupReply>(Command::LookupSource(name.to_owned())).0, 0);
+        }
+        for name in [c"tab", c"microphone"] {
+            assert!(refused(source_named(name)), "{name:?}");
+            assert!(refused(Command::LookupSource(name.to_owned())), "{name:?}");
+        }
+        assert!(refused(Command::GetSourceInfo(protocol::GetSourceInfo { index: Some(1), name: None })));
+    }
+
+    #[test]
+    fn nothing_can_be_recorded() {
+        for (index, name) in [(None, None), (Some(0), None), (None, Some(c"tab.monitor".to_owned()))] {
+            let params = protocol::RecordStreamParams {
+                sample_spec: mix_spec(),
+                channel_map: ChannelMap::stereo(),
+                source_index: index,
+                source_name: name,
+                ..Default::default()
+            };
+            assert!(refused(Command::CreateRecordStream(params)));
+        }
     }
 
     #[test]

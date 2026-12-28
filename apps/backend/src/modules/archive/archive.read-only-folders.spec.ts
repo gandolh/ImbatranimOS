@@ -1,12 +1,14 @@
+import { ConsoleLogger, Logger } from "@nestjs/common";
 import { execFile } from "child_process";
 import { existsSync } from "fs";
 import * as fs from "fs/promises";
 import * as os from "os";
 import { join } from "path";
 import { promisify } from "util";
+import { gzipSync } from "zlib";
 import { FilesService } from "../files/files.service";
 import { ArchiveService } from "./archive.service";
-import { type PackedEntry, tarball } from "./testing";
+import { type PackedEntry, tarball, zipFile } from "./testing";
 
 const execFileAsync = promisify(execFile);
 
@@ -294,7 +296,10 @@ describe.each(PROGRAMS)("Extract — folders that their owner can't write into, 
       await fs.chmod(join(home, "out", "Mod", "cache"), 0o555);
       const before = await contents(join(home, "out"));
 
-      await expect(extract(AGAIN)).rejects.toThrow(/EACCES/);
+      await expect(extract(AGAIN)).rejects.toMatchObject({
+        message: 'The folder "cache" is read-only, so nothing could be put into it.',
+        status: 409,
+      });
 
       expect(await contents(join(home, "out"))).toEqual(before);
     });
@@ -306,6 +311,127 @@ describe.each(PROGRAMS)("Extract — folders that their owner can't write into, 
       await expect(extract(entries)).rejects.toThrow(/is a folder here/);
 
       expect(await contents(join(home, "out"))).toEqual({ "ro/": "555", "ro/x.txt": "644 x", "taken/": "755" });
+    });
+  });
+
+  describe("a folder that refuses what is put into it", () => {
+    const PACKED: [name: string, bytes: Buffer][] = [
+      ["plans.tar.gz", tarball([file("in.txt", "in")])],
+      ["plans.zip", zipFile(3, [["in.txt", "in"]])],
+      ["plans.txt.gz", gzipSync("in")],
+    ];
+    const LOCKED = 'The folder "locked" is read-only, so nothing could be put into it.';
+    const prevNotes = process.env.NOTES_DIR;
+    let logged: string[];
+
+    beforeEach(async () => {
+      logged = [];
+      const keep = (message: unknown) => logged.push(String(message));
+      Logger.overrideLogger({ log: keep, warn: keep, error: keep });
+      await fs.mkdir(join(home, "locked", "open"), { recursive: true });
+      await fs.writeFile(join(home, "locked", "mine.txt"), "my words", { mode: 0o600 });
+      for (const [name, bytes] of PACKED) {
+        await fs.writeFile(join(home, "locked", name), bytes);
+        await fs.writeFile(join(home, name), bytes);
+      }
+      await fs.chmod(join(home, "locked"), 0o555);
+    });
+
+    afterEach(() => {
+      jest.restoreAllMocks();
+      Logger.overrideLogger(new ConsoleLogger());
+      if (prevNotes === undefined) delete process.env.NOTES_DIR;
+      else process.env.NOTES_DIR = prevNotes;
+    });
+
+    /** What an unpacking that fails says, with everything in the home as it was. */
+    const refusal = async (path: string, dest?: string, root = "home"): Promise<string> => {
+      const before = await contents(home);
+      const said = await service.extract(root, path, dest).then(
+        () => "nothing: it was unpacked",
+        (err: Error) => err.message,
+      );
+      expect(await contents(home)).toEqual(before);
+      return said;
+    };
+
+    it.each(PACKED)("is named when %s is unpacked beside itself, and the log has the error", async (name) => {
+      expect(await refusal(`locked/${name}`)).toBe(LOCKED);
+
+      expect(logged).toHaveLength(1);
+      expect(logged[0]).toContain("EACCES: permission denied");
+      expect(logged[0]).toContain(join(home, "locked"));
+    });
+
+    it("is named in the job that Files asks about", async () => {
+      const { id } = service.startExtractJob("home", "locked/plans.zip");
+      while (service.getJob(id).state === "running") await new Promise((resolve) => setTimeout(resolve, 5));
+
+      expect(service.getJob(id)).toMatchObject({ state: "failed", error: LOCKED });
+    });
+
+    it.each(PACKED)("is named when %s goes into a new folder two levels below it", async (name) => {
+      expect(await refusal(name, "locked/new/deeper")).toBe(LOCKED);
+    });
+
+    it.each(PACKED.slice(0, 2))("is named when %s goes into an open folder in it", async (name) => {
+      expect(await refusal(name, "locked/open")).toBe(LOCKED);
+    });
+
+    it.each(PACKED)("is called the home folder when it is that, for %s", async (name) => {
+      const sentence = "Your home folder is read-only, so nothing could be put into it.";
+      await fs.chmod(home, 0o555);
+      expect(await refusal(name)).toBe(sentence);
+
+      await fs.symlink(home, join(work, "way-home"));
+      process.env.FILES_ROOT = join(work, "way-home");
+      expect(await refusal(name)).toBe(sentence);
+    });
+
+    it("is called by its name when it holds the notes", async () => {
+      process.env.NOTES_DIR = join(work, "notes");
+      await fs.mkdir(process.env.NOTES_DIR);
+      await fs.writeFile(join(process.env.NOTES_DIR, "plans.zip"), zipFile(3, [["in.txt", "in"]]));
+      await fs.chmod(process.env.NOTES_DIR, 0o555);
+
+      expect(await refusal("plans.zip", undefined, "notes")).toBe(
+        'The folder "notes" is read-only, so nothing could be put into it.',
+      );
+    });
+
+    it("is named when the system says EPERM, as for a folder that nobody may change", async () => {
+      const real = jest.requireActual<typeof fs>("fs/promises");
+      const mkdir = real.mkdir;
+      jest.spyOn(real, "mkdir").mockImplementation((async (path: string, options: object) => {
+        if (!path.startsWith(join(home, "locked"))) return mkdir(path, options);
+        throw Object.assign(new Error(`EPERM: operation not permitted, mkdir '${path}'`), { code: "EPERM", path });
+      }) as never);
+
+      expect(await refusal("locked/plans.zip")).toBe(LOCKED);
+    });
+
+    it.each(PACKED)("isn't blamed when it is %s that can't be read", async (name) => {
+      const unreadable = join(home, "locked", name);
+      await fs.chmod(unreadable, 0o000);
+
+      await expect(service.extract("home", `locked/${name}`, "out")).rejects.toThrow(
+        name.endsWith(".tar.gz")
+          ? "The tar.gz file is damaged or not tar.gz"
+          : `EACCES: permission denied, open '${unreadable}'`,
+      );
+    });
+
+    it.each(PACKED)("isn't called read-only when it is one that nobody can enter, for %s", async (name) => {
+      await fs.mkdir(join(home, "no-entry", "sub"), { recursive: true });
+      await fs.chmod(join(home, "no-entry"), 0o666);
+
+      expect(await refusal(name, "no-entry/new")).toMatch(/^EACCES: permission denied/);
+      expect(await refusal(name, "no-entry/sub/new")).toMatch(/^EACCES: permission denied/);
+      expect(logged.filter((line) => line.includes("read-only"))).toEqual([]);
+    });
+
+    it("isn't meant when the place is a file", async () => {
+      expect(await refusal("plans.txt.gz", "locked/mine.txt")).toBe("Not a folder: locked/mine.txt");
     });
   });
 

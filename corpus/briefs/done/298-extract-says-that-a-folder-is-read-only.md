@@ -94,3 +94,46 @@ Found while the proposal was drawn. Where a line here and a line above differ, t
 - `npm run check` exits 0.
 
 Deploy step: `server`, the owner's.
+
+## Outcome (2026-12-28)
+
+Built as decided and as drawn. Ready for deploy (`server`).
+
+Extract names the folder that refused: 'The folder "cache" is read-only, so nothing could be put into it.', or "Your home folder
+is read-only, so nothing could be put into it." `readOnlyFolder` in `archive.service.ts` makes the sentence where `extract` ends
+with an error, so the job that Files asks about and the call that waits for the end both say it. The second one answers 409. The
+error as it was goes to the server's log.
+
+Four points that the brief and the sketch leave open:
+
+- **A compressed single file into a new folder below a read-only one** said "Not a folder: …", because the error of that `mkdir`
+  was dropped. It names the read-only folder now.
+- **An archive that can't be read** keeps its error when it lies in a read-only folder. The sketch would have blamed the folder.
+- **A folder that nobody may enter** (mode 0666, say) isn't called read-only, and neither is one below it. The system's error
+  stays.
+- **The home is compared by where it really is,** so it is "Your home folder" too when the way to it is a link. A chosen folder that is
+  a link is named by the link for a tar or a zip, and by the folder it leads to for a single file, which is staged there.
+
+**Tests first:** `archive.read-only-folders.spec.ts` has 21 new cases, each with GNU `tar` and with busybox. On the old code 14 of
+them failed, and so did the changed one of line 297. The other seven hold what stays as it was: an archive that can't be read, a
+folder that nobody may enter, a file given as the folder.
+
+**Each rule broken once, and seen by a test** (17): no `EPERM`, no `EACCES`, no look at the folder, a folder that can't be looked at
+called read-only, an unreadable archive blamed on its folder, the staged file's folder looked at, nothing in the log, a log line
+without the error, the home known by its path only, the home named like any folder, the whole path in the sentence, the wanted
+folder named and not the one that refused, a single file left out, the folder made writable, only a job says it, a sentence that
+claims nothing was unpacked, another status.
+
+**Beside the drawing:** the four proposed pictures were taken again from the built code, on the same invented home. The texts, the
+line breaks and the places are the same. No pixel differs by more than 60 of 255 in grey, and what differs is at the edges of
+letters and icons, where the drawing's pictures are compressed. There is no other difference. The dark theme at 1280x800 and the
+home at 390x844 have no drawn picture; they have the same line and notification.
+
+| Acceptance | Evidence |
+|---|---|
+| The built page beside the drawing's pictures | Above. The page came from the dev server, as the drawing's did; no file of the page changed |
+| The four cases answer with the sentence, without a path or `EACCES` | The spec, and over HTTP in the dev container: a zip over a read-only `cache`, then a `.tar.gz`, a `.zip` and a `.txt.gz` beside themselves in a read-only folder. Also a new folder in it, an open folder in it, and the Notes |
+| The folder and everything in it are the same before and after | By names, modes, sizes and checksums, for each unpacking of the walk. The comparison in the spec stayed, and the new cases compare the whole home |
+| A walk in Files shows the drawn line, light and dark, at both sizes | Eight pictures in Chromium: `cache` and the home, 1280x800 and 390x844, light and dark. The line and the notification have the sentence in each |
+| An unpacking that fails for another reason says what it says today | Random bytes named `.tar.gz` are "damaged" over HTTP. The specs of the archive and backup folders pass, 781 tests in 27 files, and only the one case of line 297 changed |
+| `npm run check` exits 0 | Not run on this branch. `check:fast` exits 0. The full check runs once after the merge |

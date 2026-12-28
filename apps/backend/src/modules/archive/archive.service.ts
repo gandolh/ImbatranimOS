@@ -79,6 +79,13 @@ async function removeMade(leaf: string, top: string): Promise<void> {
   }
 }
 
+async function mayWriteInto(folder: string): Promise<boolean> {
+  return fs.access(folder, fsConstants.W_OK).then(
+    () => true,
+    () => false,
+  );
+}
+
 const parentsFirst = (paths: Iterable<string>): string[] => [...paths].sort((a, b) => a.length - b.length);
 
 class Slots {
@@ -501,8 +508,43 @@ export class ArchiveService {
   }
 
   async extract(root: string, path: string, dest?: string, entries?: string[]): Promise<ExtractResult> {
-    const only = entries && entries.length > 0 ? new Set(entries) : undefined;
     const { abs: archiveAbs } = await this.files.resolveSafe(root, path);
+    try {
+      return await this.unpack(root, path, archiveAbs, dest, entries);
+    } catch (err) {
+      throw (await this.readOnlyFolder(err, archiveAbs)) ?? err;
+    }
+  }
+
+  /**
+   * What a person reads when a folder is read-only: the one that refused, by its name. What was put into other folders
+   * before stays there. The error itself goes to the log.
+   *
+   * Null for every other error, one about reading the archive too, and when the server may write into that folder.
+   */
+  private async readOnlyFolder(err: unknown, archiveAbs: string): Promise<ConflictException | null> {
+    const { code, path, dest } = (err ?? {}) as { code?: unknown; path?: unknown; dest?: unknown };
+    if ((code !== "EACCES" && code !== "EPERM") || path === archiveAbs) return null;
+    const refused = dest ?? path;
+    if (typeof refused !== "string") return null;
+    const folder = dirname(refused);
+    // One that can't be looked at lies in a folder that nobody may enter, which says nothing about its own mode.
+    if (!(await this.exists(folder)) || (await mayWriteInto(folder))) return null;
+    logger.warn(`A folder is read-only: ${forTheLog(err)}`);
+    const { abs: home } = await this.files.resolveSafe("home");
+    const isHome = (await fs.realpath(folder)) === (await fs.realpath(home));
+    const what = isHome ? "Your home folder" : `The folder "${basename(folder)}"`;
+    return new ConflictException(`${what} is read-only, so nothing could be put into it.`);
+  }
+
+  private async unpack(
+    root: string,
+    path: string,
+    archiveAbs: string,
+    dest?: string,
+    entries?: string[],
+  ): Promise<ExtractResult> {
+    const only = entries && entries.length > 0 ? new Set(entries) : undefined;
     const stat = await this.statFile(archiveAbs);
     if (stat.size > MAX_ARCHIVE_BYTES()) {
       throw new PayloadTooLargeException(`Archive is too large to extract (max ${MAX_ARCHIVE_BYTES()} bytes)`);
@@ -1068,10 +1110,15 @@ export class ArchiveService {
     const parent = posix.dirname(path);
     const folderVirtual = dest ?? (parent === "." ? "" : parent);
     const { abs: folderAbs } = await this.files.resolveSafe(root, folderVirtual);
-    const made = await fs.mkdir(folderAbs, { recursive: true }).catch(() => undefined);
+    let notMade: unknown;
+    const made = await fs.mkdir(folderAbs, { recursive: true }).catch((err: unknown) => {
+      notMade = err;
+      return undefined;
+    });
     const folder = await fs.stat(folderAbs).catch(() => null);
     if (!folder?.isDirectory()) {
-      throw new BadRequestException(`Not a folder: ${folderVirtual || "/"}`);
+      const readOnly = await this.readOnlyFolder(notMade, archiveAbs);
+      throw readOnly ?? new BadRequestException(`Not a folder: ${folderVirtual || "/"}`);
     }
     const realFolder = await fs.realpath(folderAbs);
     await this.sweepStaged(realFolder);

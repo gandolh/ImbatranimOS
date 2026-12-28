@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { AlertTriangle, Download, Music, RotateCcw } from "lucide-react";
 import {
   Button,
+  cn,
   fileName,
   useDocumentedShortcuts,
   useSystem,
@@ -27,6 +28,8 @@ import type { RepeatMode } from "../lib/queueOrder";
 import { formatTime } from "../lib/formatTime";
 
 type TrackStageProps = {
+  /** In a narrow window the stage is then as high as its film or its name, and the queue under it has the rest. */
+  hasQueue: boolean;
   root: string;
   path: string;
   kind: MediaKind;
@@ -55,6 +58,7 @@ type TrackStageProps = {
 };
 
 export function TrackStage({
+  hasQueue,
   root,
   path,
   kind,
@@ -429,20 +433,41 @@ export function TrackStage({
     a.remove();
   }
 
+  /** The message about it takes the place of the film or the name, and in a narrow window the height it needs. */
+  const isFailed = errorMsg !== null;
+
   return (
-    <div className="flex min-w-0 flex-1 flex-col">
-      <div ref={stageRef} className="bg-surface-dim relative flex min-h-0 flex-1 flex-col items-center justify-center">
+    <div className={cn("flex min-w-0 flex-col", hasQueue ? "@lg:flex-1" : "min-h-0 flex-1")}>
+      <div
+        ref={stageRef}
+        className={cn(
+          "bg-surface-dim relative flex min-h-0 flex-1 flex-col items-center justify-center",
+          hasQueue && isFailed && "@max-lg:py-2",
+          hasQueue && !isFailed && kind === "video" && "@max-lg:max-h-[50cqh]",
+          hasQueue && !isFailed && kind === "audio" && "@max-lg:py-6",
+          hasQueue && !isFailed && kind === "audio" && resumedFrom !== null && "@max-lg:pt-12",
+        )}
+      >
         {kind === "video" ? (
           <video
             ref={setMediaRef}
             src={isFilmFirst ? undefined : src}
             preload="metadata"
-            className="max-h-full max-w-full object-contain"
+            className={cn(
+              "max-h-full max-w-full object-contain",
+              hasQueue && "@max-lg:aspect-[auto_16/9] @max-lg:min-h-0 @max-lg:w-full @max-lg:[:fullscreen_&]:w-auto",
+              hasQueue && isFailed && "@max-lg:hidden",
+            )}
           />
         ) : (
           <>
             <audio ref={setMediaRef} src={src} preload="metadata" hidden />
-            <div className="text-on-surface-variant flex flex-col items-center gap-2 px-6 text-center">
+            <div
+              className={cn(
+                "text-on-surface-variant flex flex-col items-center gap-2 px-6 text-center",
+                hasQueue && isFailed && "@max-lg:hidden",
+              )}
+            >
               <Music size={48} strokeWidth={1} />
               <span className="font-ui text-on-surface text-control max-w-[280px] truncate">
                 {fileName(path, "audio")}
@@ -452,7 +477,7 @@ export function TrackStage({
         )}
 
         {resumedFrom !== null && (
-          <div className="rounded-control border-outline-variant bg-surface-container-low absolute top-2 left-1/2 flex -translate-x-1/2 items-center gap-2 border px-2 py-1">
+          <div className="rounded-control border-outline-variant bg-surface-container-low absolute top-2 left-1/2 flex w-max -translate-x-1/2 items-center gap-2 border px-2 py-1">
             <span className="font-ui text-on-surface-variant text-label">Resumed at {formatTime(resumedFrom)}</span>
             <button
               type="button"
@@ -466,7 +491,12 @@ export function TrackStage({
         )}
 
         {errorMsg && (
-          <div className="bg-surface-dim/95 absolute inset-0 flex flex-col items-center justify-center gap-3 px-6 text-center">
+          <div
+            className={cn(
+              "bg-surface-dim/95 absolute inset-0 flex flex-col items-center justify-center gap-3 px-6 text-center",
+              hasQueue && "@max-lg:static",
+            )}
+          >
             <AlertTriangle size={32} className="text-error" strokeWidth={1.5} />
             <span className="font-ui text-error text-control">{errorMsg}</span>
             {errorHint && <span className="font-ui text-on-surface-variant text-label max-w-[380px]">{errorHint}</span>}

@@ -7,7 +7,7 @@ tags: [media-player, phone, ui]
 
 # The Media Player at phone width
 
-Promoted on 2026-12-27 to [brief 334](../briefs/todo/334-the-media-player-fits-a-phone.md).
+Promoted on 2026-12-27 to [brief 334](../briefs/done/334-the-media-player-fits-a-phone.md).
 
 Seen in the walk of [brief 224](../briefs/done/224-the-media-player-opens-mkv-films.md), and older than it. At 390x844 with a folder open:
 

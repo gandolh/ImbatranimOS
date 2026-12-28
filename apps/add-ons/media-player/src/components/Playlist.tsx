@@ -15,7 +15,7 @@ type PlaylistProps = {
 
 export function Playlist({ tracks, activePath, durations, resume, root, onSelect }: PlaylistProps) {
   return (
-    <div className="border-outline-variant bg-surface-container-low flex h-full w-52 shrink-0 flex-col border-l">
+    <div className="border-outline-variant bg-surface-container-low flex min-h-0 flex-1 flex-col border-t @lg:h-full @lg:w-52 @lg:flex-none @lg:border-t-0 @lg:border-l">
       <div className="border-outline-variant flex items-center gap-1.5 border-b px-2 py-1.5">
         <ListMusic size={12} className="text-on-surface-variant shrink-0" />
         <span className="font-ui text-on-surface-variant text-label font-semibold">Queue · {tracks.length}</span>
@@ -31,7 +31,7 @@ export function Playlist({ tracks, activePath, durations, resume, root, onSelect
                   type="button"
                   onClick={() => onSelect(track.path)}
                   className={cn(
-                    "focus-visible:ring-primary font-ui border-outline-variant rounded-item apricot:border-transparent text-label flex w-full cursor-pointer items-center gap-1.5 border-b px-2 py-1.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-inset",
+                    "focus-visible:ring-primary font-ui border-outline-variant rounded-item apricot:border-transparent text-label touch:min-h-target flex w-full cursor-pointer items-center gap-1.5 border-b px-2 py-1.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-inset",
                     active
                       ? "bg-primary-container text-on-primary-container"
                       : "text-on-surface hover:bg-surface-container-high",

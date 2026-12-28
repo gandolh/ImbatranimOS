@@ -8624,7 +8624,7 @@ code before it became a brief. Nothing was built.
 - [Brief 333](briefs/todo/333-an-mkv-at-4x-drops-no-more-than-its-mp4.md), An MKV at four times the speed plays about
   as smoothly as its MP4: the frames that a rewrapped film drops at 4x are explained, and mended where the cause is
   ours.
-- [Brief 334](briefs/todo/334-the-media-player-fits-a-phone.md), waits for its drawing, Every control of the Media
+- [Brief 334](briefs/done/334-the-media-player-fits-a-phone.md), waits for its drawing, Every control of the Media
   Player can be reached on a phone: in a narrow window the Media Player's queue stands under the film and its controls
   take two rows.
 
@@ -8730,7 +8730,7 @@ to `todo/`.
 
 ## [2026-12-27] unblocked | Brief 334: the owner's yes to the drawing
 
-[Brief 334](briefs/todo/334-the-media-player-fits-a-phone.md) is free to build. The pictures, their README and the
+[Brief 334](briefs/done/334-the-media-player-fits-a-phone.md) is free to build. The pictures, their README and the
 sketch are in `design/334-the-media-player-fits-a-phone/`. Moved from `blocked/` to `todo/`.
 
 ## [2026-12-27] unblocked | Brief 332: the owner's yes to the drawing
@@ -8957,3 +8957,11 @@ Walked in the dev container with Firefox 162 and Mousepad 0.7.0 on a home that h
 and Maximise filled the desktop and gave the old size back, in both apps, and in Mousepad at 390x844 too. With `close:` in the keyfile a change to Classic
 altered the theme's line only, Mousepad drew Close alone at the left, and back in Apricot the file was the same bytes.
 [Brief 312](briefs/done/312-gtk-3-apps-with-their-own-title-bar-get-three-buttons.md). Ready for deploy.
+
+## [2026-12-28] done | Every control of the Media Player can be reached on a phone
+
+In a window narrower than 514 px the queue is under the film and the controls, and the controls wrap into a second row where they don't fit. The film
+has the whole width and at most half the height. On a touch screen the queue's rows are 44 px high and the volume slider is gone. The desktop's first
+size and the whole desktop are as they were. A message about a broken file gets the height it needs there.
+[Brief 334](briefs/done/334-the-media-player-fits-a-phone.md). Ready for deploy. `apps/core/e2e/mediaPlayer.spec.ts` measures it in a real browser;
+`npm run check` doesn't run it.

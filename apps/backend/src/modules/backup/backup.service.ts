@@ -947,11 +947,13 @@ export class BackupService implements OnApplicationBootstrap {
    * **Every session is revoked.** The restored database carries the
    * *backup's* owner and password, and its session table carries
    * the backup's sessions: so every session ends, and the next sign-in is with
-   * the restored password. That is on the disk before the undo file goes.
+   * the restored password.
    *
    * An installed app comes back as its row alone, because no backup holds the builds. The
    * Store shows such an app as missing its build and installs it again. A row that names no
    * build an install wrote goes: the paths made of it could lie anywhere.
+   *
+   * Both of these writes are on the disk before the undo file goes.
    *
    * With `keepAt`, the old database lies there until the restore is done, and `undo` puts it back.
    */
@@ -962,8 +964,11 @@ export class BackupService implements OnApplicationBootstrap {
     }
     if (keepAt !== undefined) undo.push(() => this.db.putBack(keepAt));
     this.db.replaceWith(snapshotAbs, keepAt);
-    this.db.writeThrough(() => this.localIdentity.revokeAll());
-    const dropped = dropForeignBuilds(this.db.db);
+    let dropped: string[] = [];
+    this.db.writeThrough(() => {
+      this.localIdentity.revokeAll();
+      dropped = dropForeignBuilds(this.db.db);
+    });
     if (dropped.length > 0) {
       this.logs.record("warn", "backup.apps-dropped", "The backup listed apps with no usable build record", {
         apps: dropped.slice(0, 20),

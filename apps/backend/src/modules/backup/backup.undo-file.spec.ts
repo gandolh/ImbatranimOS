@@ -57,9 +57,10 @@ describe("a restore's undo file", () => {
   });
 
   /** A machine with a backup that has Music, which the home has no more, and a letter edited since. */
-  const withBackup = async (extra: Record<string, string> = {}) => {
+  const withBackup = async (extra: Record<string, string> = {}, before?: () => void) => {
     machine = await startMachine(place);
     addTodo("in the backup");
+    before?.();
     await write("Music/song.txt", "la la");
     for (const [rel, content] of Object.entries(extra)) await write(rel, content);
     const tarball = join(place.root, "backup.tar.gz");
@@ -938,6 +939,58 @@ describe("a restore's undo file", () => {
     await expect(restore()).rejects.toThrow("injected");
 
     expect(levels).toEqual([2, 1]);
+    expect(todos()).toEqual(["in the backup", "since the backup"]);
+  });
+
+  /**
+   * A backup with a session and an app that names no build an install wrote. The list gets the sync level and the
+   * sessions left at the moment the restore drops that app, which `failing` ends with an error.
+   */
+  const withForeignApp = async (seen: unknown[][], failing = false) => {
+    const restore = await withBackup({}, () =>
+      machine.db.db.exec(`INSERT INTO local_session VALUES ('of the backup', 1, 1, 1);
+        INSERT INTO marketplace_apps (id, ref, build_id, root, entry, installed_at)
+        VALUES ('clock', 'main', 'no build', 'dist', 'index.html', 1)`),
+    );
+    const real = machine.db.replaceWith.bind(machine.db) as (from: string, keepAt?: string) => void;
+    jest.spyOn(machine.db, "replaceWith").mockImplementationOnce((from, keepAt) => {
+      real(from, keepAt);
+      const restored = machine.db.db;
+      restored.function("saw", (level, sessions) => {
+        seen.push([level, sessions]);
+        if (failing) throw new Error("injected: the app could not be dropped");
+        return null;
+      });
+      restored.exec(`CREATE TEMP TRIGGER watch BEFORE DELETE ON marketplace_apps BEGIN
+        SELECT saw(synchronous, (SELECT count(*) FROM local_session)) FROM pragma_synchronous; END`);
+      jest.spyOn(restored, "close").mockImplementationOnce(() => {
+        seen.push([syncLevel(restored)]);
+        return restored.close();
+      });
+    });
+    return restore;
+  };
+  const apps = () => machine.db.db.prepare("SELECT id FROM marketplace_apps").all();
+
+  it("goes when the apps with no usable build are off the disk too, after the sessions", async () => {
+    const seen: unknown[][] = [];
+    const restore = await withForeignApp(seen);
+
+    await restore();
+
+    expect([...seen, syncLevel(machine.db.db)]).toEqual([[2, 0], 1]);
+    expect(apps()).toEqual([]);
+    expect(todos()).toEqual(["in the backup"]);
+  });
+
+  it("leaves the database's sync level as it was when such an app can't be dropped", async () => {
+    const seen: unknown[][] = [];
+    const restore = await withForeignApp(seen, true);
+
+    await expect(restore()).rejects.toThrow("injected");
+
+    expect(seen).toEqual([[2, 0], [1]]);
+    expect(apps()).toEqual([{ id: "clock" }]);
     expect(todos()).toEqual(["in the backup", "since the backup"]);
   });
 

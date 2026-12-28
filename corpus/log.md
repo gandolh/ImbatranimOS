@@ -8965,3 +8965,11 @@ has the whole width and at most half the height. On a touch screen the queue's r
 size and the whole desktop are as they were. A message about a broken file gets the height it needs there.
 [Brief 334](briefs/done/334-the-media-player-fits-a-phone.md). Ready for deploy. `apps/core/e2e/mediaPlayer.spec.ts` measures it in a real browser;
 `npm run check` doesn't run it.
+
+## [2026-12-28] done | The last write of a restore is on the disk before its undo file goes
+
+A restore ends the backup's sessions and then drops the rows of apps without a usable build. Both are one write-through to the disk now, before the
+undo file is deleted. What a restore drops, and everything else in the home and the database, is the same.
+
+The test that ends a process after each change on the disk counts a new file as a change too, so it also stops right after the undo file's first part and
+right after the notice. All of those homes come back whole. Ready for deploy.

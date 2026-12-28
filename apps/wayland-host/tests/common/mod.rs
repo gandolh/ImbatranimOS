@@ -13,6 +13,7 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::{Duration, Instant};
 
 use rustix::net::{sendmsg, SendAncillaryBuffer, SendAncillaryMessage, SendFlags};
+use rustix::process::{kill_process, waitpid, Pid, Signal, WaitOptions};
 use serde_json::{json, Value};
 
 pub const SID: &str = "abcdefghijklmnop";
@@ -24,12 +25,36 @@ pub struct Host {
     dir: PathBuf,
 }
 
+impl Host {
+    /// Stops the host's process, so that what it is sent meanwhile waits for it.
+    pub fn stop(&self) {
+        kill_process(self.pid(), Signal::STOP).unwrap();
+        waitpid(Some(self.pid()), WaitOptions::UNTRACED).unwrap();
+    }
+
+    /// Lets a stopped host go on.
+    pub fn go_on(&self) {
+        kill_process(self.pid(), Signal::CONT).unwrap();
+    }
+
+    fn pid(&self) -> Pid {
+        Pid::from_child(&self.child)
+    }
+}
+
 impl Drop for Host {
     fn drop(&mut self) {
         let _ = self.child.kill();
         let _ = self.child.wait();
         let _ = std::fs::remove_dir_all(&self.dir);
     }
+}
+
+/// What the host sends: a JSON message, or a picture of a window (`width` and `height` in pixels). Sound is left out.
+#[derive(Debug, PartialEq)]
+pub enum Message {
+    Json(Value),
+    Frame { window: u64, width: u32, height: u32 },
 }
 
 pub struct Control {
@@ -48,8 +73,8 @@ impl Control {
         self.stream.write_all(&m).unwrap();
     }
 
-    /// The next JSON message whose type is one of `types`, or None when `wait` is over. The others are dropped.
-    pub fn next_of(&mut self, types: &[&str], wait: Duration) -> Option<Value> {
+    /// The next message of either kind, in the order the host sent them, or None when `wait` is over.
+    pub fn next(&mut self, wait: Duration) -> Option<Message> {
         let end = Instant::now() + wait;
         loop {
             while self.buf.len() >= 4 {
@@ -58,12 +83,14 @@ impl Control {
                     break;
                 }
                 let msg: Vec<u8> = self.buf.drain(..4 + n).collect();
-                if msg[4] != 1 {
-                    continue;
-                }
-                let v: Value = serde_json::from_slice(&msg[5..]).unwrap();
-                if types.iter().any(|t| v["type"] == *t) {
-                    return Some(v);
+                match msg[4] {
+                    1 => return Some(Message::Json(serde_json::from_slice(&msg[5..]).unwrap())),
+                    2 => {
+                        let body = &msg[6 + msg[5] as usize..];
+                        let word = |i: usize| u32::from_le_bytes(body[i * 4..i * 4 + 4].try_into().unwrap());
+                        return Some(Message::Frame { window: word(0).into(), width: word(1), height: word(2) });
+                    }
+                    _ => {}
                 }
             }
             if Instant::now() >= end {
@@ -71,6 +98,34 @@ impl Control {
             }
             fill(&mut self.stream, &mut self.buf);
         }
+    }
+
+    /// The next JSON message whose type is one of `types`, or None when `wait` is over. The others are dropped.
+    pub fn next_of(&mut self, types: &[&str], wait: Duration) -> Option<Value> {
+        let end = Instant::now() + wait;
+        loop {
+            match self.next(end.saturating_duration_since(Instant::now()))? {
+                Message::Json(v) if types.iter().any(|t| v["type"] == *t) => return Some(v),
+                _ => {}
+            }
+        }
+    }
+
+    /// The next picture, or None when `wait` is over. The JSON messages before it are dropped.
+    pub fn next_frame(&mut self, wait: Duration) -> Option<Message> {
+        let end = Instant::now() + wait;
+        loop {
+            match self.next(end.saturating_duration_since(Instant::now()))? {
+                Message::Json(_) => {}
+                frame => return Some(frame),
+            }
+        }
+    }
+
+    /// Waits until the host has done everything it was sent before: it answers an open in the round that reads it.
+    pub fn settle(&mut self) {
+        self.send(json!({"type": "session_open", "session": SID, "width": 800, "height": 600, "ratio": 1}));
+        self.recv("session_ready");
     }
 
     pub fn recv(&mut self, ty: &str) -> Value {
@@ -267,16 +322,26 @@ impl Client {
 
     /// Its first picture, 4 by 4 pixels: the host announces it.
     pub fn show(&mut self, t: Toplevel) {
+        self.ready(t);
+        self.draw(t, (4, 4), 0);
+    }
+
+    /// Asks for the window's first size and takes it. Its first picture may follow.
+    pub fn ready(&mut self, t: Toplevel) {
         self.req(t.surface, 6, &[]);
         let configure = self.until(|e| e.0 == t.xdg_surface && e.1 == 0);
         let serial = configure.last().unwrap().2.clone();
         self.req(t.xdg_surface, 4, &serial);
-        let (w, h) = (4, 4);
+    }
+
+    /// A picture of `size`, every byte of it `shade`. One the host has already changes nothing for it.
+    pub fn draw(&mut self, t: Toplevel, (w, h): (i32, i32), shade: u8) {
         let fd = rustix::fs::memfd_create("buffer", rustix::fs::MemfdFlags::CLOEXEC).unwrap();
-        rustix::fs::ftruncate(&fd, (w * h * 4) as u64).unwrap();
+        let mut file = std::fs::File::from(fd);
+        file.write_all(&vec![shade; (w * h * 4) as usize]).unwrap();
         let pool = self.new_id();
         let shm = self.shm;
-        self.req_with_fd(shm, 0, &args(&[pool as i32, w * h * 4]), &fd);
+        self.req_with_fd(shm, 0, &args(&[pool as i32, w * h * 4]), &file);
         let buffer = self.new_id();
         self.req(pool, 0, &args(&[buffer as i32, 0, w, h, w * 4, 1]));
         self.req(t.surface, 1, &args(&[buffer as i32, 0, 0]));

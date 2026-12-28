@@ -190,6 +190,112 @@ describe("what an app is told of its size", () => {
   });
 });
 
+describe("how soon an app hears of a new size", () => {
+  const size = { width: 600, height: 400 };
+  let changed: () => void;
+  beforeEach(() => {
+    vi.useFakeTimers({
+      toFake: ["setTimeout", "clearTimeout", "requestAnimationFrame", "cancelAnimationFrame", "performance"],
+    });
+    Object.assign(size, { width: 600, height: 400 });
+    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockImplementation(() => size.width);
+    vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockImplementation(() => size.height);
+    const observers: { seen: () => void; on: boolean }[] = [];
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        own: { seen: () => void; on: boolean };
+        constructor(seen: () => void) {
+          this.own = { seen, on: true };
+          observers.push(this.own);
+        }
+        observe() {}
+        disconnect() {
+          this.own.on = false;
+        }
+      },
+    );
+    changed = () => observers.filter((o) => o.on).forEach((o) => o.seen());
+    show("server", {});
+    // A whole number of the browser's pictures, so that the next one is 16 ms away.
+    vi.advanceTimersByTime(64 * 16);
+  });
+  afterEach(() => {
+    act(() => root.unmount());
+    vi.useRealTimers();
+    root = createRoot(host);
+  });
+
+  const widths = () => sent.filter((m) => m.type === "configure").map((m) => (m as unknown as { width: number }).width);
+  /** The browser tells of a new size once in each picture it draws, 16 ms apart. */
+  const becomes = (width: number) => {
+    size.width = width;
+    changed();
+  };
+  const lets = (type: "pointerup" | "pointercancel") => window.dispatchEvent(pointer(type, 0, 0));
+
+  it("sends the first change with the browser's next picture", () => {
+    becomes(610);
+    expect(widths()).toEqual([]);
+    vi.advanceTimersByTime(16);
+    expect(widths()).toEqual([610]);
+  });
+
+  it("sends one size every 33 ms while the edge moves, the one it has by then, and the last one", () => {
+    const start = performance.now();
+    const at: number[] = [];
+    setLinuxSender((m) => {
+      sent.push(m as { type: string });
+      at.push(performance.now() - start);
+    });
+    for (let i = 1; i <= 12; i++) {
+      becomes(600 + i);
+      vi.advanceTimersByTime(16);
+    }
+    vi.advanceTimersByTime(1000);
+    expect(at).toEqual([16, 49, 82, 115, 148, 181]);
+    expect(widths()).toEqual([601, 604, 606, 608, 610, 612]);
+  });
+
+  it("sends the last size at once when the pointer lets go, and only once", () => {
+    for (const type of ["pointerup", "pointercancel"] as const) {
+      becomes(size.width + 10);
+      vi.advanceTimersByTime(16);
+      becomes(size.width + 7);
+      const before = widths().length;
+      // The end of a drag lays its last move out, after the window has heard of it.
+      window.addEventListener(type, () => becomes(size.width + 5), { once: true });
+      lets(type);
+      vi.advanceTimersByTime(1);
+      expect(widths().slice(before)).toEqual([size.width]);
+      vi.advanceTimersByTime(1000);
+      expect(widths().length).toBe(before + 1);
+    }
+  });
+
+  it("sends nothing when the pointer lets go and the size is the one the app has", () => {
+    lets("pointerup");
+    becomes(610);
+    vi.advanceTimersByTime(16);
+    lets("pointerup");
+    vi.advanceTimersByTime(1000);
+    expect(widths()).toEqual([610]);
+  });
+
+  it("sends a window maximised in the middle of a drag once, at once, with its new size", () => {
+    becomes(610);
+    vi.advanceTimersByTime(16);
+    becomes(617);
+    Object.assign(size, { width: 1600, height: 1000 });
+    act(() => useWindowStore.getState().maximizeWindow("app"));
+    const told = () => sent.filter((m) => m.type === "configure").slice(1);
+    const configure = { type: "configure", toplevel: 5, fullscreen: false };
+    expect(told()).toEqual([{ ...configure, width: 1600, height: 1000, maximized: true }]);
+    vi.advanceTimersByTime(1000);
+    expect(told().length).toBe(1);
+  });
+});
+
 describe("an app that resizes itself by its own edge, on a half", () => {
   const { innerWidth, innerHeight } = window;
   beforeEach(() => {

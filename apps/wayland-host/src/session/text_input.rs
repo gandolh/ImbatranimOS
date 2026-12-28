@@ -261,6 +261,19 @@ impl SessionState {
             .find(|t| t.field.current.enabled && t.entered.as_ref() == Some(focus))
     }
 
+    /// Whether the app with the keyboard has a text field on.
+    pub(super) fn has_text_field(&self) -> bool {
+        self.active_text_input().is_some()
+    }
+
+    /// Text that keys made, for the field with the keyboard.
+    pub(super) fn type_text(&self, text: String) {
+        if let Some(t) = self.active_text_input() {
+            t.resource.commit_string(Some(text));
+            t.resource.done(t.field.commits);
+        }
+    }
+
     fn text_input_owner(&self, surface: &WlSurface) -> Option<(u32, (i32, i32))> {
         let mut i = self.index_of_root(surface)?;
         let mut offset = (0, 0);
@@ -328,6 +341,10 @@ impl SessionState {
                 let taken = ti.instances.iter().enumerate().any(|(j, t)| j != i && t.field.current.enabled);
                 let field = &mut ti.instances[i].field;
                 let refused = field.enabling() && taken;
+                if field.enabling() {
+                    // An accent waits for a letter in its own field, not in the next one.
+                    self.accents.forget();
+                }
                 field.commit(focused && !refused);
                 ti.dirty = true;
             }

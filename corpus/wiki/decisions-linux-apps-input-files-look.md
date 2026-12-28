@@ -1,6 +1,6 @@
 ---
-summary: Linux apps calls made while building briefs 45-49 (2026-11-06) - cursor images and the X11 clipboard bridge (48), a notification click via a source and an activation registry (49), the host speaks text-input-v3 itself and the phone's hidden input focuses on tap, launchers carry file types and launch takes a home-jailed file, shared-mime-info joins the image, the backend serves the Settings portal as a second bus service and the FileChooser portal beside it, with the table of who uses our file dialog (2026-12-26, brief 226), a save asks before it replaces any file its name points at (brief 288), and the fonts file answers the names apps ask for (2026-12-24, brief 242). The icon calls are in decisions-linux-apps-icons.md.
-updated: 2026-12-27
+summary: Linux apps calls made while building briefs 45-49 (2026-11-06) - cursor images and the X11 clipboard bridge (48), a notification click via a source and an activation registry (49), the host speaks text-input-v3 itself and the phone's hidden input focuses on tap, and it puts an accent and a letter together for a field that is on (2026-12-28, brief 306), launchers carry file types and launch takes a home-jailed file, shared-mime-info joins the image, the backend serves the Settings portal as a second bus service and the FileChooser portal beside it, with the table of who uses our file dialog (2026-12-26, brief 226), a save asks before it replaces any file its name points at (brief 288), and the fonts file answers the names apps ask for (2026-12-24, brief 242). The icon calls are in decisions-linux-apps-icons.md.
+updated: 2026-12-28
 ---
 
 # Decisions: Linux apps' input, files and look (2026-11-06)
@@ -25,6 +25,18 @@ nothing here is one).
 **Why**: Android raises its keyboard only for an editable element, and a tap
 that waits for the app can be too late for the browser's gesture rule, so
 "on-tap" is the default until the owner's phone says which works (open).
+
+## The host puts an accent and a letter together, for a field that is on
+_2026-12-28_ — With the Romanian layout, AltGr and 9 and then `e` gave `e` in GNOME Text Editor (brief 306). GTK 4's
+Wayland input method leaves dead keys to the display once the display offers text-input, and the host offers it to
+every app, for the phone's keyboard. So while an app has a text field on, the host keeps both keys
+(`session/compose.rs`) and sends the letter as `commit_string`. An app with no field on, and every X11 app, gets its
+keys as before and puts them together itself. The table is a file in the host: the 661 two-key sequences of libX11's
+`en_US.UTF-8` table that start with one of the layout's twelve accents. The image has libxkbcommon and not libX11's
+tables, and a package for one file isn't worth it.
+Rejected: text-input only for a tab on a touch screen (a desktop started on a laptop goes on on a phone, and GTK picks
+its input method once, at its start), and telling GTK 4 to use its `simple` input method (it would no longer hear the
+phone's keyboard).
 
 ## Linux apps open files: launchers carry types, launch takes a home-jailed file
 _2026-11-06_ — Brief 46. A launcher lists the file types it opens, from the

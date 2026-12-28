@@ -433,11 +433,15 @@ impl Host {
 
     fn tick(&mut self) {
         self.last_tick = Instant::now();
-        let mut frames = Vec::new();
-        for (id, session) in &self.sessions {
+        for session in self.sessions.values() {
             let mut s = session.borrow_mut();
             s.state.prune_clients();
             s.state.fire_idle_callbacks();
+        }
+        self.queue_messages();
+        let mut frames = Vec::new();
+        for (id, session) in &self.sessions {
+            let mut s = session.borrow_mut();
             for body in s.state.take_frames(self.encoding) {
                 frames.push(encode_frame(id, &body));
             }
@@ -447,22 +451,45 @@ impl Host {
         }
     }
 
-    fn after_dispatch(&mut self) {
+    /// Moves what the sessions have to say into the output, at the end of each round and before a step adds its frames:
+    /// the tab drops a frame of a window it hasn't heard of.
+    fn queue_messages(&mut self) {
         let mut outbound = Vec::new();
+        for session in self.sessions.values() {
+            let mut s = session.borrow_mut();
+            s.state.flush_text_input();
+            s.state.flush_cursor();
+            outbound.append(&mut s.state.outbox);
+        }
+        for msg in outbound {
+            self.send(&msg);
+        }
+    }
+
+    /// An app's first picture in the size it was sent goes at once, not with the step.
+    fn send_resized(&mut self) {
+        let mut frames = Vec::new();
+        for (id, session) in &self.sessions {
+            for body in session.borrow_mut().state.take_resized_frames(self.encoding) {
+                frames.push(encode_frame(id, &body));
+            }
+        }
+        for f in frames {
+            self.out.extend_from_slice(&f);
+        }
+    }
+
+    fn after_dispatch(&mut self) {
         let mut clipboard_reads = Vec::new();
         for (id, session) in &self.sessions {
             let mut s = session.borrow_mut();
             if let Some(reader) = s.state.start_clipboard_read() {
                 clipboard_reads.push((id.clone(), reader));
             }
-            s.state.flush_text_input();
-            s.state.flush_cursor();
             let _ = s.display.flush_clients();
-            outbound.append(&mut s.state.outbox);
         }
-        for msg in outbound {
-            self.send(&msg);
-        }
+        self.queue_messages();
+        self.send_resized();
         for (id, reader) in clipboard_reads {
             self.read_clipboard(id, reader);
         }

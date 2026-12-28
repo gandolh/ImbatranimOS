@@ -228,6 +228,10 @@ none; left out, or not on a character boundary, at the end). An edit for a
 toplevel that no longer has the enabled field is dropped. Text over 4000
 bytes, or holding a NUL, is refused; the backend refuses it first.
 
+While a field is enabled, an accent key and the letter after it reach the app
+as `commit_string` and `done` too, and not as keys: the host puts them
+together (`src/session/compose.rs`), and no message changes.
+
 The text in either message is never logged, and goes only to the session's
 own socket.
 
@@ -458,7 +462,8 @@ A toplevel has at most one frame in flight. The host sends a toplevel's frame
 at most every 33 ms, only when it has damage and no frame in flight (damage
 after a rest of 33 ms or more goes at once; with nothing to send, answer or
 settle, the host's clock stops and it sleeps), and
-holds the toplevel's `wl_surface.frame` callbacks while one is. The backend
+holds the toplevel's `wl_surface.frame` callbacks while one is. A frame never
+comes before a message that was due ahead of it. The backend
 sends `frame_ack` once the WebSocket's buffered amount is below 512 KiB.
 Damage that arrives meanwhile is folded into the next frame, so a slow link
 gets the latest picture rather than a queue, and the app draws less often.

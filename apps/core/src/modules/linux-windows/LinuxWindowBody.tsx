@@ -12,7 +12,8 @@ import { canvasFor, sendToLinuxApps, useLinuxWindowsStore } from "./linuxWindows
 import { StreamStatsOverlay } from "./StreamStatsOverlay";
 import { attachPointer } from "./pointerInput";
 
-const CONFIGURE_THROTTLE_MS = 50;
+/** An app hears of one size in this time at most: the host works in steps of it. */
+const CONFIGURE_STEP_MS = 33;
 
 type MoveGrab = { kind: "move"; x: number; y: number; posX: number; posY: number };
 
@@ -52,7 +53,7 @@ export function LinuxWindowBody({ windowId }: { windowId: string }) {
   const scale = useLinuxWindowsStore((s) => s.byWindow[windowId]?.scale ?? 1);
   const holder = useRef<HTMLDivElement>(null);
   const pointer = useRef({ down: false, x: 0, y: 0, grab: null as Grab | null });
-  const sent = useRef({ width: 0, height: 0, maximized: false, fullscreen: false });
+  const sent = useRef({ width: 0, height: 0, maximized: false, fullscreen: false, at: -Infinity });
 
   useEffect(() => {
     const el = holder.current;
@@ -180,9 +181,15 @@ export function LinuxWindowBody({ windowId }: { windowId: string }) {
   useEffect(() => {
     const el = holder.current;
     if (!el || toplevel === undefined) return;
-    let timer: ReturnType<typeof setTimeout> | null = null;
+    let timer = 0;
+    let frame = 0;
+    const cancel = () => {
+      clearTimeout(timer);
+      cancelAnimationFrame(frame);
+      timer = frame = 0;
+    };
     const flush = () => {
-      timer = null;
+      cancel();
       const width = Math.round(el.clientWidth);
       const height = Math.round(el.clientHeight);
       const t = useLinuxWindowsStore.getState().byWindow[windowId];
@@ -194,17 +201,30 @@ export function LinuxWindowBody({ windowId }: { windowId: string }) {
         isMaximized === last.maximized &&
         fullScreen === last.fullscreen;
       if (same) return;
-      sent.current = { width, height, maximized: isMaximized, fullscreen: fullScreen };
-      sendToLinuxApps({ type: "configure", toplevel, ...sent.current });
+      const size = { width, height, maximized: isMaximized, fullscreen: fullScreen };
+      sent.current = { ...size, at: performance.now() };
+      sendToLinuxApps({ type: "configure", toplevel, ...size });
     };
     const observer = new ResizeObserver(() => {
-      if (!timer) timer = setTimeout(flush, CONFIGURE_THROTTLE_MS);
+      if (timer || frame) return;
+      const wait = Math.ceil(sent.current.at + CONFIGURE_STEP_MS - performance.now());
+      if (wait > 0) timer = window.setTimeout(flush, wait);
+      else frame = requestAnimationFrame(flush);
     });
     observer.observe(el);
+    // The last size of a drag goes at once, when the drag's own end has laid it out.
+    const letGo = () => {
+      cancel();
+      timer = window.setTimeout(flush, 0);
+    };
+    window.addEventListener("pointerup", letGo);
+    window.addEventListener("pointercancel", letGo);
     flush();
     return () => {
       observer.disconnect();
-      if (timer) clearTimeout(timer);
+      window.removeEventListener("pointerup", letGo);
+      window.removeEventListener("pointercancel", letGo);
+      cancel();
     };
   }, [toplevel, windowId, isMaximized, fullScreen]);
 

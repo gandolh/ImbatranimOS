@@ -81,3 +81,30 @@ All settled. None is open.
 - The tests that are in `apps/wayland-host/tests/text_input.rs` and `apps/wayland-host/tests/keyboard.rs` today pass
   unchanged.
 - The host's `cargo test --locked` and `npm run check` exit 0. Deploy step: `server`, the owner's.
+
+## Outcome (2026-12-28)
+
+Built as decided. Ready for deploy (`server`).
+
+- **The cause is the one the brief names.** On the host from before, with the Romanian layout, GNOME Text Editor started with
+  `GTK_IM_MODULE=simple` gave `é`, and started as usual gave `e`.
+- **The four apps, before and after.** The keys were `é ñ ü É`, a plain `e`, `ă ș €`, an accent with a space, an accent with `x`, and `z`.
+
+  | App | Before | After |
+  |---|---|---|
+  | GNOME Text Editor (GTK 4) | `enuEeăș€ xz` | `éñüÉeăș€'xz` |
+  | Mousepad (GTK 3) | `éñüÉeăș€'´xz` | `éñüÉeăș€'xz` |
+  | FeatherPad (Qt) | `éñüÉeăș€'xz` | the same |
+  | xterm (X11) | `éñüÉe'z` | the same |
+
+- **xterm writes Latin-1** when no language is set, which is how the desktop starts it, so `ă ș €` never reached it. Started with `LC_ALL=C.UTF-8`
+  it got them too. An accent with `x` gives nothing there, which is xterm's own doing.
+- **One thing changed in Mousepad:** it used to write the accent itself before a letter that takes none. Now the accent is dropped there too, as decided.
+- **A phone-sized touch tab** typed into GNOME Text Editor through the hidden text field: a word being composed, a suggestion that replaced it, a
+  deletion, then `é` from keys, then the on-screen keyboard again. The app held `Bună ziua éla`, as wanted. This was a browser that plays a phone's
+  keyboard, not a real phone.
+- **One rule covers the three ways to forget an accent.** A field that is switched on starts with none waiting. A field has to be switched on again after
+  its window lost the keyboard, so a change of focus needs no line of its own.
+- **The table holds 661 sequences,** not about 770: that is the count in libX11 1.8.14.
+- **Tests:** five new ones for a field, one for an app without a field, one for the table. The five failed on the code from before. Sixteen rules were
+  broken on purpose, one at a time, and a test failed for each. `cargo test --locked` exits 0, and the tests from before are as they were.

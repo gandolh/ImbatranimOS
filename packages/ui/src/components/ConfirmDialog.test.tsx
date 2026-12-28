@@ -74,4 +74,24 @@ describe("ConfirmDialog (kit)", () => {
     await settle();
     expect(button("Confirm").disabled).toBe(false);
   });
+
+  it("scrolls the message alone, in a box no larger than the screen: the title and the buttons stay", async () => {
+    const message = <p>{"a_very_long_name".repeat(400)}</p>;
+    act(() =>
+      root.render(
+        <ConfirmDialog open title="Replace file?" message={message} onConfirm={() => {}} onCancel={() => {}} />,
+      ),
+    );
+    await settle();
+    const popup = document.querySelector<HTMLElement>('[role="alertdialog"]')!;
+    expect(popup.className).toContain("max-h-[calc(100dvh-16px-2*var(--k-dialog-inset,0px))]");
+    expect(popup.className).toContain("max-w-[calc(100vw-16px)]");
+    const scrollers = [...popup.querySelectorAll<HTMLElement>("*")].filter((e) => /overflow-y-/.test(e.className));
+    expect(scrollers).toHaveLength(1);
+    expect(scrollers[0].textContent).toBe("a_very_long_name".repeat(400));
+    expect(scrollers[0].id).toBe(popup.getAttribute("aria-describedby"));
+    const [title, , buttons] = [...popup.children];
+    expect([title.textContent, buttons.textContent]).toEqual(["Replace file?×", "CancelConfirm"]);
+    expect([title, buttons].every((band) => band.className.includes("shrink-0"))).toBe(true);
+  });
 });

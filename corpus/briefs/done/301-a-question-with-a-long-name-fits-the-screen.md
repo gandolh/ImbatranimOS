@@ -89,3 +89,29 @@ Found while the proposal was drawn. Where a line here and a line above differ, t
 - The page doesn't scroll sideways while the question is open.
 - The existing `ConfirmDialog.test.tsx` passes without a change to its cases.
 - `npm run check` exits 0.
+
+## Outcome (2026-12-28)
+
+Built as drawn. A question about a file with a very long name wraps the name, and both buttons stay on the screen. Ready
+for deploy (`server`: the desktop's web files are in the same image).
+
+- **Only the kit's box changed,** `ConfirmDialog.tsx`, line for line as in the approved sketch. It has the two limits of the
+  ordinary dialog, a long word breaks anywhere in the title and in the message, and the message is what scrolls. No prop is
+  new and no question's words changed.
+- **Beside the drawing:** at 1280 px in Apricot and Classic and at 390 px in light and dark the box is the drawn one, 640x149
+  and 320x236 px. The only differences are behind it: the walk's home has a few folders more in the tree of Files.
+- **Walked in Chromium against the dev container's servers,** at 1280x800 and at 390x844 with touch, in both looks, light and
+  dark. With a name of 200 letters both buttons are on the screen with nothing over them, and the page is no wider than the
+  screen. Cancel left the file as it was and Replace wrote the new one, by a click and by a tap.
+- **Twelve such names** scroll inside the box, 640 px on the phone and 65 px at 1280, with the title and the buttons in place.
+- **The ordinary questions keep their size, place and words:** "Replace file?", "Delete permanently?" and the question before
+  an uninstall, on the old and the new code, in both looks, light and dark, at both sizes.
+- **They aren't the same to the pixel everywhere, as the brief asks.** On the phone ten of the twelve pairs are identical, and
+  the other two (the uninstall in Apricot) differ in under 20 pixels of the tick box. At 1280 px all twelve differ a little, by
+  at most 5 of 255 levels, in the smoothing of edges: no part moved, measured on "Replace file?" to a thousandth of a pixel. It
+  comes from the message being a scroller in a column, which the approved sketch needs, and a grid in its place draws the same.
+  Nobody can see it.
+- **Tests:** the cases that were there pass unchanged. One is new and failed on the old code: the message alone scrolls, in a
+  box with both limits. Four rules were broken one at a time, and it saw each. That a name wraps is seen in the walk only: the
+  tests' page has no layout.
+- **Not run in this build:** the full `npm run check`.

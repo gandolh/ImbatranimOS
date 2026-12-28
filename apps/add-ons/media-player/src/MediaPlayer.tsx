@@ -133,11 +133,13 @@ export function MediaPlayer({ windowId: _windowId }: { windowId: string }) {
   const resumeAt = storedPosition ?? null;
 
   return (
-    <div className="bg-surface-container-lowest flex h-full flex-col">
-      <div className="flex min-h-0 flex-1">
+    <div className="bg-surface-container-lowest [container-type:size] flex h-full flex-col">
+      {/* One queue for both layouts, moved by CSS: its scroll and its focus survive a turn of the phone. */}
+      <div className="flex min-h-0 flex-1 flex-col @lg:flex-row">
         {kind && activePath ? (
           <TrackStage
             key={activePath}
+            hasQueue={showQueue}
             root={source.root}
             path={activePath}
             kind={kind}

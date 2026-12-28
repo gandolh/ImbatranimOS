@@ -96,3 +96,43 @@ Found while the proposal was drawn. Where a line here and a line above differ, t
 - At 560x420 and 1280x800 a capture is the same as before the change.
 - The existing tests of `apps/add-ons/media-player/src/MediaPlayer.test.tsx` pass unchanged.
 - `npm run check` exits 0.
+
+## Outcome (2026-12-28)
+
+Built as drawn. Ready for deploy (`server`).
+
+- **The queue** goes under the film and the controls in a window narrower than 514 px, by a container query on the player itself. It is one list, so
+  a turn of the phone keeps its focus.
+- **The controls** are two groups that wrap. Names and order are as before. The volume slider is hidden on a touch screen.
+- **A message about a broken file** needed more than the drawing had. In a narrow window with a queue it now has the place of the film or the name,
+  and the height it needs. Drawn over a song's low box, its sign was squeezed and its button touched the edge.
+- **"Resumed at"** covered half of a song's note there. The note stands lower while the word is shown, and the word keeps to one line at 360 px too.
+
+**Beside the drawing**, all eight proposed pictures were taken again and laid over it. Inside the player the only difference is the grey part of the
+timeline, which shows how much of the film was loaded at that moment. The drawing's desktop also had three installed apps' icons more.
+
+| Difference from the drawing or the brief | Why |
+|---|---|
+| The limit of half the height is on the box around the film, not on the film | On the film it would hold in full screen too. The pictures are the same at every drawn size |
+| A film narrower than the window keeps its own size in full screen, as before | The sketch's full width would have enlarged it there from a narrow window |
+| `Timebar.tsx` is unchanged | The timeline is still 13 px high for a finger, as the drawing left it |
+
+An upright film, which was not drawn, is as high as half of the window and stands in the middle.
+
+| Acceptance | Evidence |
+|---|---|
+| Captures beside the drawing | Above, light and dark |
+| At 390x844 with touch and ten tracks each control is pressed once and does its work, the film is 388 px wide | A script on the built desktop, light and dark: a row of the queue, the timeline and all eleven controls, each read from the film itself. The film is 388x218 |
+| No control outside the window at 360 and 390 px | None from 320 to 700 px in steps of 4, with a finger and with a mouse, at 1x, 1.25x and 1.5x |
+| 560x420 and 1280x800 as before | At the first size a film with a queue, a song and one film alone, on the whole desktop a film with a queue, light and dark: the same but for the grey part of the timeline |
+| `MediaPlayer.test.tsx` passes unchanged | Its 14 tests pass, and the add-on's 118 with them |
+| `npm run check` exits 0 | Prettier, ESLint and the type check of the changed files exit 0. The whole check wasn't run here: once for the whole batch, on the merged main |
+
+`apps/core/e2e/mediaPlayer.spec.ts` is new and is not part of `npm run check`. It needs a running desktop and its password:
+`OS_E2E_URL=<address> OS_E2E_PASSWORD=<password> npm run e2e -w @imbatranim/core -- mediaPlayer`.
+
+- **Before the change** 10 of its 14 runs fail: controls out of reach, the film 183 px wide, the slider there on a phone. The other four are the two
+  tests of a song's low box, which only the new layout has.
+- **Fifteen rules were broken once each,** and a test failed each time: the queue's place, step, scroll, row height and focus, the wrapping, the
+  slider, the middle of the row, the film's width, half height and full screen, the message, the note, the player as container, and the order of the
+  controls (`TransportBar.test.tsx`).

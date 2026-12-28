@@ -8624,7 +8624,7 @@ code before it became a brief. Nothing was built.
 - [Brief 333](briefs/todo/333-an-mkv-at-4x-drops-no-more-than-its-mp4.md), An MKV at four times the speed plays about
   as smoothly as its MP4: the frames that a rewrapped film drops at 4x are explained, and mended where the cause is
   ours.
-- [Brief 334](briefs/todo/334-the-media-player-fits-a-phone.md), waits for its drawing, Every control of the Media
+- [Brief 334](briefs/done/334-the-media-player-fits-a-phone.md), waits for its drawing, Every control of the Media
   Player can be reached on a phone: in a narrow window the Media Player's queue stands under the film and its controls
   take two rows.
 
@@ -8730,7 +8730,7 @@ to `todo/`.
 
 ## [2026-12-27] unblocked | Brief 334: the owner's yes to the drawing
 
-[Brief 334](briefs/todo/334-the-media-player-fits-a-phone.md) is free to build. The pictures, their README and the
+[Brief 334](briefs/done/334-the-media-player-fits-a-phone.md) is free to build. The pictures, their README and the
 sketch are in `design/334-the-media-player-fits-a-phone/`. Moved from `blocked/` to `todo/`.
 
 ## [2026-12-27] unblocked | Brief 332: the owner's yes to the drawing
@@ -8749,3 +8749,11 @@ and their README are in `design/312-gtk-3-apps-with-their-own-title-bar-get-thre
 [Brief 335](briefs/todo/335-a-notes-attached-pictures-come-back-after-a-reload.md) is filed from the todo that brief 322
 left, after the owner's yes: after a reload a Notepad window gets its `assets` grant back with its folder, so attached
 pictures show and a new one can be attached. The same call does it, and the server's own row decides.
+
+## [2026-12-28] done | Every control of the Media Player can be reached on a phone
+
+In a window narrower than 514 px the queue is under the film and the controls, and the controls wrap into a second row where they don't fit. The film
+has the whole width and at most half the height. On a touch screen the queue's rows are 44 px high and the volume slider is gone. The desktop's first
+size and the whole desktop are as they were. A message about a broken file gets the height it needs there.
+[Brief 334](briefs/done/334-the-media-player-fits-a-phone.md). Ready for deploy. `apps/core/e2e/mediaPlayer.spec.ts` measures it in a real browser;
+`npm run check` doesn't run it.

@@ -228,6 +228,10 @@ none; left out, or not on a character boundary, at the end). An edit for a
 toplevel that no longer has the enabled field is dropped. Text over 4000
 bytes, or holding a NUL, is refused; the backend refuses it first.
 
+While a field is enabled, an accent key and the letter after it reach the app
+as `commit_string` and `done` too, and not as keys: the host puts them
+together (`src/session/compose.rs`), and no message changes.
+
 The text in either message is never logged, and goes only to the session's
 own socket.
 

@@ -1,7 +1,7 @@
 use std::io::{ErrorKind, Read, Write};
 use std::os::unix::fs::PermissionsExt;
 use std::os::unix::net::{UnixListener, UnixStream};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::{Child, Command};
 use std::time::{Duration, Instant};
 
@@ -188,10 +188,14 @@ fn start() -> (Host, Control, Client) {
     control.send(json!({"type": "session_open", "session": SID, "width": 800, "height": 600, "ratio": 1}));
     let ready = control.recv("session_ready");
     let socket = dir.join(ready["display"].as_str().unwrap());
+    let client = connect(&socket);
+    (host, control, client)
+}
+
+fn connect(socket: &Path) -> Client {
     let stream = UnixStream::connect(socket).unwrap();
     stream.set_read_timeout(Some(Duration::from_millis(100))).unwrap();
-    let client = Client { stream, buf: Vec::new(), next_id: REGISTRY + 1 };
-    (host, control, client)
+    Client { stream, buf: Vec::new(), next_id: REGISTRY + 1 }
 }
 
 fn toplevel_with_text_input(client: &mut Client) {
@@ -285,4 +289,207 @@ fn a_field_with_the_keyboard_reaches_the_backend_and_its_edits_reach_the_app() {
     assert_eq!(control.recv("text_input")["enabled"], json!(true));
     client.req(TEXT_INPUT, 0, &[]);
     assert_eq!(control.recv("text_input")["enabled"], json!(false));
+}
+
+const KEYBOARD: u32 = 12;
+/// `wl_keyboard`'s key event.
+const KEY: u16 = 3;
+/// Keys by their evdev codes. With AltGr, 1 is a tilde on the Romanian layout, and 9 an acute accent.
+const ALT_GR: u32 = 100;
+const SHIFT: u32 = 42;
+const CTRL: u32 = 29;
+const ALT: u32 = 56;
+const SUPER: u32 = 125;
+const DIGIT_1: u32 = 2;
+const DIGIT_9: u32 = 10;
+const E: u32 = 18;
+const X: u32 = 45;
+const N: u32 = 49;
+
+/// What an app hears of the keys: the ones that went down (true) or up, and the text its field got.
+#[derive(Debug, PartialEq)]
+enum Heard {
+    Key(u32, bool),
+    Text(String),
+}
+
+/// An app with a keyboard, and a text field that is on while its window has it.
+fn app_with_a_field(client: &mut Client, control: &mut Control, toplevel: u32) {
+    toplevel_with_text_input(client);
+    client.req(SEAT, 1, &KEYBOARD.to_le_bytes());
+    client.next_id = KEYBOARD + 1;
+    client.roundtrip();
+    focus(control, toplevel);
+    client.text_input_until(ENTER);
+    switch(client, true);
+}
+
+fn switch(client: &mut Client, on: bool) {
+    client.req(TEXT_INPUT, if on { 1 } else { 2 }, &[]);
+    client.req(TEXT_INPUT, 7, &[]);
+    client.roundtrip();
+}
+
+fn focus(control: &mut Control, toplevel: u32) {
+    control.send(json!({"type": "focus", "session": SID, "toplevel": toplevel}));
+}
+
+fn key(control: &mut Control, keycode: u32, pressed: bool) {
+    control.send(json!({"type": "key", "session": SID, "keycode": keycode, "pressed": pressed}));
+}
+
+fn tap(control: &mut Control, keycode: u32) {
+    key(control, keycode, true);
+    key(control, keycode, false);
+}
+
+/// AltGr held, a digit, and AltGr let go: the accent on that digit.
+fn accent(control: &mut Control, digit: u32) {
+    key(control, ALT_GR, true);
+    tap(control, digit);
+    key(control, ALT_GR, false);
+}
+
+fn romanian(control: &mut Control) {
+    control.send(json!({"type": "keyboard_layout", "session": SID, "layout": "ro"}));
+}
+
+/// Everything the app has heard by now. Keys that only change others (AltGr, Shift, Ctrl, Alt, Super) are left out.
+fn heard(control: &mut Control, client: &mut Client) -> Vec<Heard> {
+    control.send(json!({"type": "session_open", "session": SID, "width": 800, "height": 600, "ratio": 1}));
+    control.recv("session_ready");
+    let mut out = Vec::new();
+    for (object, op, a) in client.roundtrip() {
+        if object == KEYBOARD && op == KEY {
+            let v = ints(&a);
+            if ![ALT_GR, SHIFT, CTRL, ALT, SUPER].contains(&(v[2] as u32)) {
+                out.push(Heard::Key(v[2] as u32, v[3] == 1));
+            }
+        } else if object == TEXT_INPUT && op == COMMIT {
+            out.push(Heard::Text(read_string(&a).0));
+        }
+    }
+    out
+}
+
+fn text(s: &str) -> Heard {
+    Heard::Text(s.into())
+}
+
+#[test]
+fn an_accent_and_a_letter_reach_a_field_as_one_letter_and_no_key() {
+    let (_host, mut control, mut client) = start();
+    romanian(&mut control);
+    app_with_a_field(&mut client, &mut control, 1);
+    accent(&mut control, DIGIT_9);
+    assert_eq!(heard(&mut control, &mut client), []);
+    key(&mut control, E, true);
+    let events = client.text_input_until(DONE);
+    assert_eq!(events.iter().map(|e| e.0).collect::<Vec<_>>(), [COMMIT, DONE]);
+    assert_eq!(read_string(&events[0].1).0, "é");
+    // The field has made one commit here and one before it had the keyboard.
+    assert_eq!(ints(&events[1].1), [2]);
+    key(&mut control, E, false);
+    // The next letter is a plain one again, down and up.
+    tap(&mut control, E);
+    assert_eq!(heard(&mut control, &mut client), [Heard::Key(E, true), Heard::Key(E, false)]);
+
+    accent(&mut control, DIGIT_9);
+    key(&mut control, SHIFT, true);
+    tap(&mut control, E);
+    key(&mut control, SHIFT, false);
+    assert_eq!(heard(&mut control, &mut client), [text("É")]);
+}
+
+#[test]
+fn a_key_that_makes_nothing_with_the_accent_goes_on_alone() {
+    let (_host, mut control, mut client) = start();
+    romanian(&mut control);
+    app_with_a_field(&mut client, &mut control, 1);
+    accent(&mut control, DIGIT_9);
+    tap(&mut control, X);
+    tap(&mut control, E);
+    let plain = [Heard::Key(X, true), Heard::Key(X, false), Heard::Key(E, true), Heard::Key(E, false)];
+    assert_eq!(heard(&mut control, &mut client), plain);
+    // An accent after an accent waits for a letter of its own.
+    accent(&mut control, DIGIT_9);
+    accent(&mut control, DIGIT_1);
+    tap(&mut control, N);
+    assert_eq!(heard(&mut control, &mut client), [text("ñ")]);
+}
+
+#[test]
+fn a_shortcut_is_no_letter_for_an_accent() {
+    let (_host, mut control, mut client) = start();
+    romanian(&mut control);
+    app_with_a_field(&mut client, &mut control, 1);
+    for held in [CTRL, ALT, SUPER] {
+        accent(&mut control, DIGIT_9);
+        key(&mut control, held, true);
+        tap(&mut control, E);
+        key(&mut control, held, false);
+        tap(&mut control, E);
+        let plain = || [Heard::Key(E, true), Heard::Key(E, false)];
+        let twice = plain().into_iter().chain(plain()).collect::<Vec<_>>();
+        assert_eq!(heard(&mut control, &mut client), twice, "with key {held} down");
+    }
+}
+
+#[test]
+fn an_accent_is_forgotten_with_the_field_it_was_typed_in() {
+    let (host, mut control, mut client) = start();
+    romanian(&mut control);
+    app_with_a_field(&mut client, &mut control, 1);
+    let mut other = connect(&host.dir.join(format!("wayland-{SID}")));
+    app_with_a_field(&mut other, &mut control, 2);
+    let plain = || [Heard::Key(E, true), Heard::Key(E, false)];
+
+    accent(&mut control, DIGIT_9);
+    assert_eq!(heard(&mut control, &mut other), []);
+    focus(&mut control, 1);
+    client.text_input_until(ENTER);
+    switch(&mut client, true);
+    tap(&mut control, E);
+    assert_eq!(heard(&mut control, &mut client), plain());
+
+    // Off and on again: the next field of the same window.
+    accent(&mut control, DIGIT_9);
+    heard(&mut control, &mut client);
+    switch(&mut client, false);
+    switch(&mut client, true);
+    tap(&mut control, E);
+    assert_eq!(heard(&mut control, &mut client), plain());
+
+    // With no field on, both keys are the app's.
+    switch(&mut client, false);
+    accent(&mut control, DIGIT_9);
+    tap(&mut control, E);
+    let both = [Heard::Key(DIGIT_9, true), Heard::Key(DIGIT_9, false)].into_iter().chain(plain());
+    assert_eq!(heard(&mut control, &mut client), both.collect::<Vec<_>>());
+}
+
+#[test]
+fn a_key_that_stayed_in_the_host_comes_up_there_too_wherever_the_keyboard_went() {
+    let (_host, mut control, mut client) = start();
+    romanian(&mut control);
+    app_with_a_field(&mut client, &mut control, 1);
+    key(&mut control, ALT_GR, true);
+    key(&mut control, DIGIT_9, true);
+    heard(&mut control, &mut client);
+    switch(&mut client, false);
+    key(&mut control, DIGIT_9, false);
+    key(&mut control, ALT_GR, false);
+    assert_eq!(heard(&mut control, &mut client), []);
+    // Its next press is an ordinary one, also when the host never heard it come up.
+    let whole = || [Heard::Key(DIGIT_9, true), Heard::Key(DIGIT_9, false)];
+    tap(&mut control, DIGIT_9);
+    assert_eq!(heard(&mut control, &mut client), whole());
+    switch(&mut client, true);
+    key(&mut control, ALT_GR, true);
+    key(&mut control, DIGIT_9, true);
+    key(&mut control, ALT_GR, false);
+    heard(&mut control, &mut client);
+    switch(&mut client, false);
+    tap(&mut control, DIGIT_9);
+    assert_eq!(heard(&mut control, &mut client), whole());
 }

@@ -7,7 +7,7 @@ tags: [linux-apps, input, gtk]
 
 # A dead key gives the plain letter in a GTK 4 app
 
-Promoted on 2026-12-27 to [brief 306](../briefs/todo/306-a-dead-key-makes-its-letter-in-every-linux-app.md).
+Promoted on 2026-12-27 to [brief 306](../briefs/done/306-a-dead-key-makes-its-letter-in-every-linux-app.md).
 
 Found by the walk of [brief 271](../briefs/done/271-an-open-gtk-4-app-follows-a-new-icon-set.md), which changed
 nothing about it: the build before that brief does the same.

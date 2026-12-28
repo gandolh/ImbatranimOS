@@ -1,3 +1,4 @@
+mod compose;
 mod text_input;
 mod x11;
 
@@ -19,7 +20,9 @@ use smithay::delegate_seat;
 use smithay::delegate_shm;
 use smithay::delegate_xdg_decoration;
 use smithay::delegate_xdg_shell;
-use smithay::input::keyboard::{FilterResult, KeyboardHandle, KeyboardTarget, KeysymHandle, ModifiersState, XkbConfig};
+use smithay::input::keyboard::{
+    FilterResult, KeyboardHandle, KeyboardTarget, Keycode, KeysymHandle, ModifiersState, XkbConfig,
+};
 use smithay::input::pointer::{
     AxisFrame, ButtonEvent, CursorImageStatus, CursorImageSurfaceData, MotionEvent, PointerHandle,
 };
@@ -67,6 +70,7 @@ use smithay::wayland::viewporter::ViewportCachedState;
 use smithay::wayland::xwayland_shell::XWaylandShellState;
 use smithay::xwayland::{X11Surface, XWaylandClientData};
 
+use self::compose::{Accents, Typed};
 use crate::clipboard::{
     goes_to_tab, paste_from, text_mime, HostSelection, PasteFrom, PerSelection, FILLED_BY_TAB, MAX_CLIPBOARD_BYTES,
     OFFERED_MIME_TYPES, X11_OFFERED_MIME_TYPES,
@@ -467,6 +471,7 @@ pub struct SessionState {
     grabs: Vec<u32>,
     keyboard_away: bool,
     text_inputs: text_input::TextInputs,
+    accents: Accents,
     clients: Vec<(u32, Arc<ClientState>)>,
     announced_pids: Option<Vec<u32>>,
     frozen: bool,
@@ -549,6 +554,7 @@ impl SessionState {
             grabs: Vec::new(),
             keyboard_away: false,
             text_inputs: Default::default(),
+            accents: Accents::new(),
             clients: Vec::new(),
             announced_pids: None,
             frozen: false,
@@ -1453,14 +1459,24 @@ impl SessionState {
         let state = if pressed { KeyState::Pressed } else { KeyState::Released };
         let keyboard = self.keyboard.clone();
         let time = self.now();
-        keyboard.input::<(), _>(
-            self,
-            (keycode + 8).into(),
-            state,
-            SERIAL_COUNTER.next_serial(),
-            time,
-            |_, _, _| FilterResult::Forward,
-        );
+        let key: Keycode = (keycode + 8).into();
+        let field = self.has_text_field();
+        let typed = keyboard.input(self, key, state, SERIAL_COUNTER.next_serial(), time, |data, held, handle| {
+            let typed = if pressed {
+                data.accents.press(key, handle.modified_sym(), held, field)
+            } else if data.accents.release(key) {
+                Typed::Accent
+            } else {
+                Typed::Key
+            };
+            match typed {
+                Typed::Key => FilterResult::Forward,
+                typed => FilterResult::Intercept(typed),
+            }
+        });
+        if let Some(Typed::Text(text)) = typed {
+            self.type_text(text);
+        }
     }
 
     /// The size and the states of the app's window. A full-screen one fills the tab whatever its greatest size is.

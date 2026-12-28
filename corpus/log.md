@@ -8556,7 +8556,7 @@ code before it became a brief. Nothing was built.
   name first: an app's name typed into the command palette puts that app first, so Enter opens it.
 - [Brief 305](briefs/todo/305-notepads-bar-grows-with-its-buttons-on-a-touch-screen.md), Notepad's bar grows with its
   buttons on a touch screen: on a touch screen Notepad's bar is as high as its buttons and wraps when they don't fit.
-- [Brief 306](briefs/todo/306-a-dead-key-makes-its-letter-in-every-linux-app.md), A dead key makes its letter in every
+- [Brief 306](briefs/done/306-a-dead-key-makes-its-letter-in-every-linux-app.md), A dead key makes its letter in every
   Linux app: a dead key and a letter give the accented letter in GTK 4 apps too.
 - [Brief 307](briefs/todo/307-search-hides-the-launchers-the-desktop-hides.md), Search doesn't list a launcher that
   the desktop hides: search leaves out the launcher of an app that is gone or turned off.
@@ -8643,3 +8643,10 @@ When a window opened in the same moment as the host's next step for another one,
 such a picture, so the window stayed empty until the app drew again. The host sends what it has to say before it adds a picture now. Two tests force
 the moment: they failed 10 times in 10 before, and pass 50 times in 50. See
 [the outcome](briefs/done/308-a-linux-window-is-announced-before-its-first-picture.md). Ready for deploy.
+
+## [2026-12-28] done | A dead key makes its letter in every Linux app
+
+With the Romanian layout, AltGr and 9 and then `e` gave `e` in GNOME Text Editor and gives `é` now. GTK 4 leaves accents to the display once it offers
+text-input, so the host puts the accent and the letter together for an app whose text field is on, from a table of 661 sequences. An app with no field
+on, and every X11 app, gets its keys as before. Tried in GNOME Text Editor, Mousepad, FeatherPad and xterm, and with a phone-sized tab. See
+[the outcome](briefs/done/306-a-dead-key-makes-its-letter-in-every-linux-app.md). Ready for deploy.

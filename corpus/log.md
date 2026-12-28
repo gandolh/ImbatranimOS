@@ -8564,7 +8564,7 @@ code before it became a brief. Nothing was built.
   before its first picture: the host sends what waits in the outbox before the frames of the same step.
 - [Brief 309](briefs/todo/309-sdl-games-play-with-their-sound-on.md), SDL games start and play with their sound on: a
   game made with SDL no longer ends at its start on the desktop's sound server.
-- [Brief 310](briefs/todo/310-a-game-that-needs-opengl-opens.md), A game that needs OpenGL opens, or we know what it
+- [Brief 310](briefs/done/310-a-game-that-needs-opengl-opens.md), A game that needs OpenGL opens, or we know what it
   would cost: software OpenGL comes with the first SDL game, or its numbers are on a page.
 - [Brief 311](briefs/todo/311-an-x11-app-pastes-romanian-letters-whole.md), An X11 app is offered only the text types
   that can hold the text: text with letters outside Latin-1 is no longer offered to X11 apps as STRING.
@@ -8901,3 +8901,10 @@ LTris2 asks for the whole screen as it starts and got a window of one pixel. The
 by the property `_NET_WM_STATE` or by the message for it, and tells it at once that it is heard, because SDL waits only a tenth of a second.
 `xterm -fullscreen`, LTris2 and SDLPoP fill the tab, and xterm gets its own size back when it leaves. It is the third change to the vendored smithay. See
 [the outcome](briefs/done/313-an-x11-app-that-starts-full-screen-is-full-screen.md). Ready for deploy.
+
+## [2026-12-28] done | OpenGL for Linux apps, measured and not built
+
+A game that draws through OpenGL finds no driver in the container. Mesa's software driver from Nix was measured on one CPU and 1 GiB against four
+bars written before: it adds 863 MB to a home with one SDL game, where 300 was the most, and Neverball's first level runs at 9 to 11 pictures a second,
+where 20 was the least. Firefox and SDLPoP stay as they are with it, and GTK 4 needs `GSK_RENDERER=cairo` beside it. No code changed. See
+[the outcome](briefs/done/310-a-game-that-needs-opengl-opens.md) and [the numbers](wiki/research-opengl-for-linux-apps-measured.md).

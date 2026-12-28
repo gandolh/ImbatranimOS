@@ -76,3 +76,22 @@ All settled. None is open.
   in the store are gone, and `nix profile list` of the user's own profile is the same as before the install.
 - If it shipped: a home with Firefox alone gets no Mesa.
 - `check-models` is clean and `npm run check` exits 0. Deploy step: `server`, the owner's, when something shipped.
+
+## Outcome (2026-12-28)
+
+**Measured, not built.** Two of the four bars fail, so nothing ships and no code changed. The method and every run are on
+[the research page](../../wiki/research-opengl-for-linux-apps-measured.md).
+
+| Bar | Measured | Holds |
+|---|---|---|
+| At most 300 MB more in a home with one SDL game | 863 MB | no |
+| Neverball's first level at 20 pictures a second or more | 9 to 11 in six runs | no |
+| Firefox and GNOME Text Editor: 5% more memory and 5% later at most | Firefox 0.3% less and 0.6% later. The editor 3.6 times the memory and twice the time, and with `GSK_RENDERER=cairo` 0.5% less and 1.9% sooner | with that |
+| SDLPoP at least as many pictures a second as today | 12 with it and without it | yes |
+
+- **Where:** a container of its own with one CPU and 1 GiB, on a machine that other builds used too. The page has the load of the runs.
+- **LLVM alone is 577 MB,** so no choice of Mesa's own drivers brings nixpkgs' package under the bar.
+- **Xwayland takes OpenGL only when it starts.** With one that started before the driver was there, Neverball says "GLX is not
+  supported" and opens no window.
+
+Steps 2 to 4 didn't happen, as the brief says for this end. `bash corpus/lint.sh` is OK.

@@ -8568,7 +8568,7 @@ code before it became a brief. Nothing was built.
   would cost: software OpenGL comes with the first SDL game, or its numbers are on a page.
 - [Brief 311](briefs/todo/311-an-x11-app-pastes-romanian-letters-whole.md), An X11 app is offered only the text types
   that can hold the text: text with letters outside Latin-1 is no longer offered to X11 apps as STRING.
-- [Brief 312](briefs/todo/312-gtk-3-apps-with-their-own-title-bar-get-three-buttons.md), waits for its drawing,
+- [Brief 312](briefs/done/312-gtk-3-apps-with-their-own-title-bar-get-three-buttons.md), waits for its drawing,
   Linux apps with their own title bar show Minimise and Maximise too: a GTK 3 app that draws its own title bar has the
   same three buttons as every window.
 - [Brief 313](briefs/todo/313-an-x11-app-that-starts-full-screen-is-full-screen.md), An X11 app that starts full
@@ -8610,7 +8610,7 @@ code before it became a brief. Nothing was built.
 - [Brief 328](briefs/done/328-a-terminal-closed-while-offline-ends-its-shell.md), A Terminal that is closed while
   offline ends its shell at the next connection: a Terminal window that is closed without a connection ends its shell
   once the connection is back.
-- [Brief 329](briefs/todo/329-a-terminal-reconnects-after-an-ended-sign-in.md), waits for its drawing, A Terminal
+- [Brief 329](briefs/done/329-a-terminal-reconnects-after-an-ended-sign-in.md), waits for its drawing, A Terminal
   has a Reconnect button after an ended sign-in: after an ended sign-in a Terminal comes back to its shell with
   Reconnect, without a reload of the page.
 - [Brief 330](briefs/done/330-a-film-without-a-colour-matrix-has-the-right-colours.md), A rewrapped film that names no
@@ -8663,7 +8663,7 @@ and the sketch are in `design/327-a-failed-install-with-a-damaged-record-can-be-
 
 ## [2026-12-27] unblocked | Brief 329: the owner's yes to the drawing
 
-[Brief 329](briefs/todo/329-a-terminal-reconnects-after-an-ended-sign-in.md) is free to build. The owner chose the
+[Brief 329](briefs/done/329-a-terminal-reconnects-after-an-ended-sign-in.md) is free to build. The owner chose the
 shorter sentence, B: "Session ended. Press Reconnect to come back to this shell." The pictures, their README and the
 sketch are in `design/329-a-terminal-reconnects-after-an-ended-sign-in/`. Moved from `blocked/` to `todo/`.
 ## [2026-12-27] done | A snapped window that is maximised keeps its own size
@@ -8740,7 +8740,7 @@ in `design/332-a-silent-film-says-why/`. Moved from `blocked/` to `todo/`.
 
 ## [2026-12-27] unblocked | Brief 312: the owner's yes to the drawing
 
-[Brief 312](briefs/todo/312-gtk-3-apps-with-their-own-title-bar-get-three-buttons.md) is free to build. The pictures
+[Brief 312](briefs/done/312-gtk-3-apps-with-their-own-title-bar-get-three-buttons.md) is free to build. The pictures
 and their README are in `design/312-gtk-3-apps-with-their-own-title-bar-get-three-buttons/`. Moved from `blocked/` to
 `todo/`.
 
@@ -8936,3 +8936,24 @@ The walk, on the same scratch system as the one before: the server was stopped w
 half. After the start the line named its repository, and the log had one warning, with the id and the word "manifest". The other apps were listed as
 before. An installed app whose record was cut the same way kept its words, and its Uninstall asked first. Clear took the line away (204) and asked nothing.
 After another restart it was still gone, and the rows of the three other apps were the same as before the stop.
+
+## [2026-12-28] done | A Terminal has a Reconnect button after an ended sign-in
+
+An open Terminal whose sign-in ended says "Session ended. Press Reconnect to come back to this shell.", with the button beside it. Before, only a reload
+of the page brought the shell back. On a phone the sentence stands on two lines, where it was cut.
+
+Walked in the dev container with Chrome at 1280x800 and 390x844, in light and dark. A Terminal had a line of output and `sleep 600` in the foreground, and
+the same sign-in was signed out from another browser. After a new sign-in in the page nothing connected by itself for 6 seconds, one press brought back
+the output and the same `sleep` process, and after Ctrl+C the shell answered. A press before the sign-in is in
+[the outcome](briefs/done/329-a-terminal-reconnects-after-an-ended-sign-in.md). Ready for deploy.
+
+## [2026-12-28] done | Linux apps with their own title bar show Minimise and Maximise too
+
+Firefox and Mousepad have Minimise, Maximise and Close at the right end of their own bar, where they had Close alone. GTK 3 takes the buttons from a GNOME
+setting whose default is Close, and the desktop now names the three in GLib's keyfile, where it writes the icon theme already. A home with a layout of its
+own keeps it.
+
+Walked in the dev container with Firefox 162 and Mousepad 0.7.0 on a home that had the theme's name and no layout. At 1280x800 Minimise hid each window
+and Maximise filled the desktop and gave the old size back, in both apps, and in Mousepad at 390x844 too. With `close:` in the keyfile a change to Classic
+altered the theme's line only, Mousepad drew Close alone at the left, and back in Apricot the file was the same bytes.
+[Brief 312](briefs/done/312-gtk-3-apps-with-their-own-title-bar-get-three-buttons.md). Ready for deploy.

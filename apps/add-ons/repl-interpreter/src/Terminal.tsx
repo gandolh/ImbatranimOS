@@ -6,7 +6,7 @@ import { Unicode11Addon } from "@xterm/addon-unicode11";
 import { WebLinksAddon } from "@xterm/addon-web-links";
 import "@xterm/xterm/css/xterm.css";
 import { ChevronDown, ChevronUp, Plug, RotateCw, Search, X } from "lucide-react";
-import { Button, useConfirm, useSystem, useSystemAppearance } from "@imbatranim/ui";
+import { Button, cn, useConfirm, useSystem, useSystemAppearance } from "@imbatranim/ui";
 import { usePtyConnection, type ShellTokenKeep } from "./hooks/usePtyConnection";
 import { useStickyModifiers } from "./hooks/useStickyModifiers";
 import { ExtraKeys } from "./ExtraKeys";
@@ -634,8 +634,15 @@ export function Terminal(_props: { windowId: string }) {
           {statusLine && (
             <>
               <Plug size={11} className="text-on-surface-variant shrink-0" />
-              <span className="font-ui text-on-surface-variant text-label min-w-0 flex-1 truncate">{statusLine}</span>
-              {status.kind === "closed" && status.canRetry && (
+              <span
+                className={cn(
+                  "font-ui text-on-surface-variant text-label min-w-0 flex-1",
+                  status.kind === "closed" ? "line-clamp-2 wrap-anywhere" : "truncate",
+                )}
+              >
+                {statusLine}
+              </span>
+              {status.kind === "closed" && (
                 <Button
                   variant="primary"
                   size="sm"

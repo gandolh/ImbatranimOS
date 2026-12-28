@@ -194,15 +194,17 @@ describe("writeIconTheme", () => {
   };
   const read = (file: string) => readFileSync(file, "utf8");
   const both = (name: string) => ({ gtk3: name, gtk4: name });
+  /** The group that names a title bar's buttons, as it is added to a keyfile without it. */
+  const BUTTONS = "[org/gnome/desktop/wm/preferences]\nbutton-layout='menu:minimize,maximize,close'\n";
 
   it("makes the three files a toolkit reads the name from, in a home that has none: GTK 3's two and GTK 4's one", () => {
     expect(writeIconTheme(config, { gtk3: "Fluent-light", gtk4: "Fluent-dark" })).toEqual([]);
-    expect(read(keyfile)).toBe("[org/gnome/desktop/interface]\nicon-theme='Fluent-light'\n");
+    expect(read(keyfile)).toBe(`[org/gnome/desktop/interface]\nicon-theme='Fluent-light'\n\n${BUTTONS}`);
     expect(read(gtk3)).toBe("[Settings]\ngtk-icon-theme-name=Fluent-light\n");
     expect(read(gtk4)).toBe("[Settings]\ngtk-icon-theme-name=Fluent-dark\n");
   });
 
-  it("keeps the other keys and the comments of each file, and writes only the one key", () => {
+  it("keeps the other keys and the comments of each file, and writes only its own", () => {
     put(
       keyfile,
       "# kept by an app\n[org/gnome/desktop/interface]\ncolor-scheme='prefer-dark'\nicon-theme='Adwaita'\n\n[org/gtk/settings/file-chooser]\nshow-hidden=true\n",
@@ -211,7 +213,7 @@ describe("writeIconTheme", () => {
     put(gtk4, "[Settings]\n# gtk 4, by hand\ngtk-cursor-theme-size=24\n");
     expect(writeIconTheme(config, both("ImbatranimOS-Classic-Dark"))).toEqual([]);
     expect(read(keyfile)).toBe(
-      "# kept by an app\n[org/gnome/desktop/interface]\ncolor-scheme='prefer-dark'\nicon-theme='ImbatranimOS-Classic-Dark'\n\n[org/gtk/settings/file-chooser]\nshow-hidden=true\n",
+      `# kept by an app\n[org/gnome/desktop/interface]\ncolor-scheme='prefer-dark'\nicon-theme='ImbatranimOS-Classic-Dark'\n\n[org/gtk/settings/file-chooser]\nshow-hidden=true\n\n${BUTTONS}`,
     );
     expect(read(gtk3)).toBe(
       "# gtk 3, by hand\n[Settings]\ngtk-icon-theme-name=ImbatranimOS-Classic-Dark\ngtk-font-name=Inter 11\n",
@@ -242,8 +244,50 @@ describe("writeIconTheme", () => {
     put(keyfile, "[org/gnome/desktop/interface]\nicon-theme='Adwaita'\n");
     chmodSync(keyfile, 0o600);
     writeIconTheme(config, both("Fluent-dark"));
-    expect(read(keyfile)).toBe("[org/gnome/desktop/interface]\nicon-theme='Fluent-dark'\n");
+    expect(read(keyfile)).toBe(`[org/gnome/desktop/interface]\nicon-theme='Fluent-dark'\n\n${BUTTONS}`);
     expect(statSync(keyfile).mode & 0o777).toBe(0o600);
+  });
+
+  it("names a title bar's three buttons in a home that names its theme already, and in the group's own place", () => {
+    put(
+      keyfile,
+      "[org/gnome/desktop/wm/preferences]\naction-double-click-titlebar='none'\n\n[org/gnome/desktop/interface]\nicon-theme='Fluent-dark'\n",
+    );
+    writeIconTheme(config, both("Fluent-dark"));
+    expect(read(keyfile)).toBe(
+      "[org/gnome/desktop/wm/preferences]\naction-double-click-titlebar='none'\nbutton-layout='menu:minimize,maximize,close'\n\n[org/gnome/desktop/interface]\nicon-theme='Fluent-dark'\n",
+    );
+  });
+
+  it.each(["button-layout='close:'", " button-layout = 'close,minimize:' ", "button-layout=''"])(
+    "leaves the buttons of a home that has a layout of its own: %j",
+    (own) => {
+      put(
+        keyfile,
+        `[org/gnome/desktop/interface]\nicon-theme='Adwaita'\n\n[org/gnome/desktop/wm/preferences]\n${own}\n`,
+      );
+      writeIconTheme(config, both("Fluent-dark"));
+      expect(read(keyfile)).toBe(
+        `[org/gnome/desktop/interface]\nicon-theme='Fluent-dark'\n\n[org/gnome/desktop/wm/preferences]\n${own}\n`,
+      );
+    },
+  );
+
+  it("takes no comment, no other key and no other group's key for a layout of the home's own", () => {
+    const others =
+      "[org/gnome/desktop/interface]\nicon-theme='Fluent-dark'\nbutton-layout='close:'\n\n[org/gnome/desktop/wm/preferences]\n#button-layout='close:'\nbutton-layout-before='close:'\n";
+    put(keyfile, others);
+    writeIconTheme(config, both("Fluent-dark"));
+    expect(read(keyfile)).toBe(`${others}button-layout='menu:minimize,maximize,close'\n`);
+  });
+
+  it("keeps the layout a person chooses while ours is written", () => {
+    const theirs =
+      "[org/gnome/desktop/interface]\nicon-theme='Fluent-dark'\n\n[org/gnome/desktop/wm/preferences]\nbutton-layout='close:'\n";
+    put(keyfile, "[org/gnome/desktop/interface]\nicon-theme='Fluent-dark'\n");
+    savedMeanwhile(keyfile, [theirs]);
+    expect(writeIconTheme(config, both("Fluent-dark"))).toEqual([]);
+    expect(read(keyfile)).toBe(theirs);
   });
 
   it("keeps a byte that is not UTF-8 as it is", () => {
@@ -267,12 +311,23 @@ describe("writeIconTheme", () => {
     expect(readdirSync(dirname(real))).toEqual(["gtk4.ini"]);
   });
 
+  it("adds the buttons through a link too", () => {
+    const real = join(dirname(config), "dotfiles", "keyfile");
+    put(real, "[org/gnome/desktop/interface]\nicon-theme='Fluent-dark'\n");
+    mkdirSync(dirname(keyfile), { recursive: true });
+    symlinkSync(real, keyfile);
+    expect(writeIconTheme(config, both("Fluent-dark"))).toEqual([]);
+    expect(lstatSync(keyfile).isSymbolicLink()).toBe(true);
+    expect(read(real)).toBe(`[org/gnome/desktop/interface]\nicon-theme='Fluent-dark'\n\n${BUTTONS}`);
+    expect(readdirSync(dirname(real))).toEqual(["keyfile"]);
+  });
+
   it("names a file it could not write and still writes the others", () => {
     mkdirSync(gtk3, { recursive: true });
     const failed = writeIconTheme(config, both("Fluent-dark"));
     expect(failed).toHaveLength(1);
     expect(failed[0]).toContain(gtk3);
-    expect(read(keyfile)).toBe("[org/gnome/desktop/interface]\nicon-theme='Fluent-dark'\n");
+    expect(read(keyfile)).toBe(`[org/gnome/desktop/interface]\nicon-theme='Fluent-dark'\n\n${BUTTONS}`);
     expect(read(gtk4)).toBe("[Settings]\ngtk-icon-theme-name=Fluent-dark\n");
     expect(readdirSync(dirname(gtk3))).toEqual(["settings.ini"]);
   });
@@ -297,7 +352,7 @@ describe("writeIconTheme", () => {
     ]);
     expect(writeIconTheme(config, both("Fluent-dark"))).toEqual([]);
     expect(read(keyfile)).toBe(
-      "[org/gnome/desktop/interface]\nicon-theme='Fluent-dark'\n\n[org/gtk/settings/file-chooser]\nshow-hidden=true\n",
+      `[org/gnome/desktop/interface]\nicon-theme='Fluent-dark'\n\n[org/gtk/settings/file-chooser]\nshow-hidden=true\n\n${BUTTONS}`,
     );
     expect(statSync(keyfile).mode & 0o777).toBe(0o600);
     expect(readdirSync(dirname(keyfile))).toEqual(["keyfile"]);
@@ -307,7 +362,7 @@ describe("writeIconTheme", () => {
     savedMeanwhile(keyfile, ["[org/gtk/settings/file-chooser]\nshow-hidden=true\n"]);
     expect(writeIconTheme(config, both("Fluent-dark"))).toEqual([]);
     expect(read(keyfile)).toBe(
-      "[org/gtk/settings/file-chooser]\nshow-hidden=true\n\n[org/gnome/desktop/interface]\nicon-theme='Fluent-dark'\n",
+      `[org/gtk/settings/file-chooser]\nshow-hidden=true\n\n[org/gnome/desktop/interface]\nicon-theme='Fluent-dark'\n\n${BUTTONS}`,
     );
     jest.restoreAllMocks();
     rmSync(gtk4);
@@ -340,11 +395,11 @@ describe("writeIconTheme", () => {
     expect(rename).toHaveBeenCalledTimes(3);
   });
 
-  it("changes only the one key in ten changes of the look, byte for byte", () => {
+  it("changes only the theme's name in ten changes of the look, byte for byte", () => {
     const parts = {
       [keyfile]: [
         "# é kept\r\n[a/b]\nx = 'y' \n\n[org/gnome/desktop/interface]\nfont-name='Inter 11'\n",
-        "\ncursor-size=24",
+        "\ncursor-size=24\n\n[org/gnome/desktop/wm/preferences]\nbutton-layout='close:'",
       ],
       [gtk3]: ["[Settings]\r\ngtk-font-name=Inter 11\r\n", "\n\n\n# end\t\n[Other]\ngtk-icon-theme-name=mine\n"],
       [gtk4]: ["; first\n[Settings]\n", "\n  gtk-cursor-theme-size = 24  \n\xff\xfe"],

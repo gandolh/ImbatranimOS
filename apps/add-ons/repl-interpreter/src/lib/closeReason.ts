@@ -3,7 +3,6 @@ export type CloseVerdict = {
   terminal: boolean;
   message: string;
   checkAuth: boolean;
-  allowManualRetry: boolean;
   newShell?: true;
 };
 
@@ -16,9 +15,8 @@ export function classifyClose(code: number, reason: string, everOpened: boolean)
     return {
       retry: false,
       terminal: true,
-      message: "Session ended. Sign in again, then reload the page to come back to this shell.",
+      message: "Session ended. Press Reconnect to come back to this shell.",
       checkAuth: false,
-      allowManualRetry: false,
     };
   }
 
@@ -28,7 +26,6 @@ export function classifyClose(code: number, reason: string, everOpened: boolean)
       terminal: false,
       message: "This shell is open in another tab; starting a new one.",
       checkAuth: false,
-      allowManualRetry: true,
       newShell: true,
     };
   }
@@ -39,7 +36,6 @@ export function classifyClose(code: number, reason: string, everOpened: boolean)
       terminal: true,
       message: "Shell exited.",
       checkAuth: false,
-      allowManualRetry: true,
     };
   }
 
@@ -49,7 +45,6 @@ export function classifyClose(code: number, reason: string, everOpened: boolean)
       terminal: true,
       message: "The shell could not be started.",
       checkAuth: false,
-      allowManualRetry: true,
     };
   }
 
@@ -59,7 +54,6 @@ export function classifyClose(code: number, reason: string, everOpened: boolean)
       terminal: false,
       message: "Backend restarting…",
       checkAuth: false,
-      allowManualRetry: true,
     };
   }
 
@@ -74,7 +68,6 @@ export function classifyClose(code: number, reason: string, everOpened: boolean)
       terminal: true,
       message: "Connection closed.",
       checkAuth: false,
-      allowManualRetry: true,
     };
   }
 
@@ -84,7 +77,6 @@ export function classifyClose(code: number, reason: string, everOpened: boolean)
       terminal: false,
       message: "Could not reach the shell…",
       checkAuth: true,
-      allowManualRetry: true,
     };
   }
 
@@ -93,7 +85,6 @@ export function classifyClose(code: number, reason: string, everOpened: boolean)
     terminal: false,
     message: "Disconnected…",
     checkAuth: false,
-    allowManualRetry: true,
   };
 }
 

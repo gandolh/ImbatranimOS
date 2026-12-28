@@ -87,3 +87,33 @@ Found while the proposal was drawn. Where a line here and a line above differ, t
   same page a press brings back the line of output and the running command. Captures beside the drawing at both sizes.
 - `apps/add-ons/repl-interpreter/src/Terminal.test.tsx` passes unchanged.
 - `npm run check` exits 0.
+
+## Outcome (2026-12-28)
+
+Built as decided. Ready for deploy (`server`).
+
+- **The bar** has Reconnect for every close that isn't tried again, and the sentence is the approved one. `allowManualRetry` and `canRetry` are gone.
+- **One difference in the code from the sketch:** the sentence stops at two lines (`line-clamp-2`). In the sketch it could take any number, so
+  the bar could grow where the search field leaves the sentence little room (by the code, not tried). No picture of the drawing changes by it.
+- **Every closed state wraps the same way,** as in the sketch: "Could not reach the shell… Giving up after 5 attempts." too. While the Terminal tries
+  again by itself its line is cut at the end, as before.
+
+**Beside the drawing.** The drawing's pictures are compressed with loss, so a pixel counts as different from 25 steps of 255 on. At 390x844 in light none
+does. At 1280x800 six do inside the window, in the letters of the `ls` listing, and four after a press. Outside the window the
+desktop had Firefox and Mousepad where the drawing had three invented apps. The drawing has no picture in dark; the bar has the same sizes there.
+
+**What a press before the new sign-in does.** The drawing couldn't show it, because the sign-in screen covers the Terminal. In the built desktop:
+
+- The sentence can come first. Of seven ends of a sign-in, the screen was there already in five and came 1.9 and 6.2 seconds later in two. For that
+  time the button can be pressed.
+- A press then tries at once and five times more, with "Could not reach the shell… reconnecting (1/5)" to "(5/5)" and no button. **Somebody who signs in
+  meanwhile gets the shell back without another press.**
+- Nobody signed in: after 23.4 seconds the bar says "Signed out. Sign in again from the desktop.", with the button. A press after the sign-in brought the
+  shell back. Under the sign-in screen the button can't be reached, so that press was made by a script.
+
+| Acceptance | Evidence |
+|---|---|
+| Captured beside the drawing | Above |
+| `sleep 600` after a line of output, the sign-in ended from another browser, a press, a new sign-in, a press | [The log](../../log.md), the walk of 2026-12-28 |
+| `Terminal.test.tsx` passes unchanged | Untouched, and passes |
+| `npm run check` exits 0 | Not run on this commit alone: it runs once, on the merged main |

@@ -19,13 +19,11 @@ describe("classifyClose", () => {
     expect(v.message).toBe("Shell exited.");
   });
 
-  it("never reconnects on a revoked session, and says to sign in and reload, since the shell runs on", () => {
+  it("never reconnects by itself on a revoked session, and names the button that brings the shell back", () => {
     const v = classifyClose(CLOSE_SESSION_REVOKED, "session-revoked", true);
     expect(v.retry).toBe(false);
     expect(v.terminal).toBe(true);
-    expect(v.message).toMatch(/sign in/i);
-    expect(v.message).toMatch(/reload/i);
-    expect(v.message).not.toMatch(/new shell/i);
+    expect(v.message).toBe("Session ended. Press Reconnect to come back to this shell.");
   });
 
   it("does not retry a shell that could not be spawned", () => {
@@ -250,21 +248,5 @@ describe("font size", () => {
   it("returns the same value at the bounds so the caller can skip a re-fit", () => {
     expect(stepFontSize(MAX_FONT_SIZE, 1)).toBe(MAX_FONT_SIZE);
     expect(stepFontSize(MIN_FONT_SIZE, -1)).toBe(MIN_FONT_SIZE);
-  });
-});
-
-describe("allowManualRetry", () => {
-  it("is false ONLY for a revoked session", () => {
-    expect(classifyClose(CLOSE_SESSION_REVOKED, "session-revoked", true).allowManualRetry).toBe(false);
-    for (const v of [
-      classifyClose(1000, "pty-exit", true),
-      classifyClose(1000, "closed", true),
-      classifyClose(1011, "spawn-failed", true),
-      classifyClose(1001, "shutdown", true),
-      classifyClose(1006, "", true),
-      classifyClose(1006, "", false),
-    ]) {
-      expect(v.allowManualRetry).toBe(true);
-    }
   });
 });

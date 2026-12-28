@@ -1,6 +1,6 @@
 ---
 summary: Terminal calls of 2026-11-20, from the Ghostty research. A Terminal's shell outlives a close it didn't mean (30 s then, 24 hours since 2026-12-27) and comes back with its screen (revisits the 2026-08-06 deferral of reattach), and bash replaces BusyBox sh as the Terminal's shell, so background jobs follow the usual Unix hang-up (revisits 2026-11-03). Also the switch for screen readers (2026-12-24), letters that show before the shell answers on a slow link (2026-12-27), and the run order of briefs 98-116 and what each waits on.
-updated: 2026-12-27
+updated: 2026-12-28
 ---
 
 # Decisions: the Terminal (2026-11-20)
@@ -34,6 +34,10 @@ window still ends the shell at once.
   runs. A shell that a tab shows is pinged first, and a tab that answers keeps it.
 - *Revised 2026-12-27*: a shell waits 24 hours for its window, with its jobs, and a sign-in that ends closes its
   socket and leaves it running. A log off ends it ([how a left desktop is kept](decisions-sessions-and-weight.md#how-a-left-desktop-is-kept)).
+- *After an ended sign-in the Terminal has Reconnect* (2026-12-28,
+  [brief 329](../briefs/done/329-a-terminal-reconnects-after-an-ended-sign-in.md)), as after every other close, and the
+  button brings the same shell back. Before, only a reload did. The page still doesn't try by itself, because each try is
+  refused until somebody signs in.
 - *Added 2026-12-27*: a tab that asks for a shell another socket holds waits up to 2 seconds for that socket to answer.
   Everybody who asks meanwhile waits for the same answer, what a page sends in the wait counts once the shell is its
   own, and its sign-in is looked at again after the wait. A checked model holds these rules

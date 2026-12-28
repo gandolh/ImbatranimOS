@@ -11,10 +11,16 @@ const TRACKS = Array.from({ length: 10 }, (_, i) => `zz-e2e-lake-${RUN}-${String
 const FILM = TRACKS[4];
 const BROKEN = `zz-e2e-lake-${RUN}-broken.mp3`;
 const SONG = `zz-e2e-lake-${RUN}-song.wav`;
-const QUEUE = "Queue · 12";
+const SILENT = `zz-e2e-lake-${RUN}-silent.mkv`;
+const QUEUE = "Queue · 13";
 /** One second of one colour, 320 by 180: narrower than a phone, as an old film is. */
 const PICTURE = Buffer.from(
   "GkXfo59ChoEBQveBAULygQRC84EIQoKEd2VibUKHgQJChYECGFOAZwEAAAAAAAIREU2bdLpNu4tTq4QVSalmU6yBoU27i1OrhBZUrmtTrIHGTbuMU6uEElTDZ1OsggERTbuMU6uEHFO7a1OsggHp7AEAAAAAAABZAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAVSalmoCrXsYMPQkBNgIRMYXZmV0GETGF2ZkSJiECPQAAAAAAAFlSua8auAQAAAAAAAD3XgQFzxYgAAAAAAAAAAZyBACK1nIN1bmSGhVZfVlA5g4EBI+ODhB3NZQDgAQAAAAAAAAqwggFAuoG0moECElTDZ+NzcwEAAAAAAABZY8CLY8WIAAAAAAAAAAFnyAEAAAAAAAAcRaOHRU5DT0RFUkSHj0xhdmMgbGlidnB4LXZwOWfIokWjiERVUkFUSU9ORIeUMDA6MDA6MDEuMDAwMDAwMDAwAAAfQ7Z16+eBAKOygQAAgIJJg0IAE/ALNgA4JBwYRAAAUGH2MAAAZxmCY/////5ogf///ZGOoqUZuqIwBoCjsoEB9ICCSYNCABPwCzYAOCQcGEQAAFBh9jAAAGcZgmP////+aIH///2RjqKlGbqiMAaAHFO7a6O7j7OBALeK94EB8YIBefCBA7uQs4IB9LeK94EB8YIBefCBNw==",
+  "base64",
+);
+/** The same length and size, with a track of DTS sound, which no browser plays. */
+const PICTURE_WITH_DTS = Buffer.from(
+  "GkXfo6NChoEBQveBAULygQRC84EIQoKIbWF0cm9za2FCh4EEQoWBAhhTgGcBAAAAAAAChRFNm3TAv4TUEHkNTbuLU6uEFUmpZlOsgaFNu4tTq4QWVK5rU6yBzE27jFOrhBJUw2dTrIIBXE27jFOrhBxTu2tTrIICaewBAAAAAAAAUwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAFUmpZqa/hFqKZDUq17GDD0JATYCETGF2ZldBhExhdmZEiYhAj0AAAAAAABZUrmtAir+EQgr5Ya4BAAAAAAAAPdeBAXPFiAAAAAAAAAABnIEAIrWcg3VuZIaFVl9WUDmDgQEj44OEO5rKAOABAAAAAAAACrCCAUC6gbSagQKuAQAAAAAAADXXgQJzxYgAAAAAAAAAApyBACK1nIN1bmSGhUFfRFRTg4EC4ZGfgQG1iEC/QAAAAAAAYmSBIBJUw2dAxb+EJVfRTHNzAQAAAAAAAFljwItjxYgAAAAAAAAAAWfIAQAAAAAAABxFo4dFTkNPREVSRIePTGF2YyBsaWJ2cHgtdnA5Z8iiRaOIRFVSQVRJT05Eh5QwMDowMDowMS4wMDAwMDAwMDAAAHNzAQAAAAAAAFJjwItjxYgAAAAAAAAAAmfIAQAAAAAAABVFo4dFTkNPREVSRIeITGF2YyBkY2FnyKJFo4hEVVJBVElPTkSHlDAwOjAwOjAwLjAwMDAwMDAwMAAAH0O2db2/hIKGkSrngQCjsoEAAICCSYNCABPwCzYAOCQcGEIAADBwAAB8ix//2rQN/+dIP+s3HPNsoupple7XCOgAHFO7a5e/hKRG1UK7j7OBALeK94EB8YICJ/CBCQ==",
   "base64",
 );
 /** Ninety seconds of silence, long enough to be gone on with. */
@@ -58,6 +64,7 @@ test.beforeAll(async ({ browser }) => {
   const files: Record<string, Buffer> = Object.fromEntries(TRACKS.map((name) => [name, PICTURE]));
   files[BROKEN] = Buffer.from("no song");
   files[SONG] = SILENCE;
+  files[SILENT] = PICTURE_WITH_DTS;
   files[FILM.replace(".webm", ".srt")] = Buffer.from("1\n00:00:00,000 --> 00:00:01,000\nThe wind turns.\n");
   for (const [name, buffer] of Object.entries(files)) {
     const file = { name, mimeType: "application/octet-stream", buffer };
@@ -178,6 +185,24 @@ test.describe("on a phone", () => {
     const word = await boxOf(win.getByText("Resumed at 1:10").locator(".."));
     const note = await boxOf(win.locator("audio + div svg"));
     expect(word.y + word.height).toBeLessThanOrEqual(note.y);
+  });
+
+  test("the word about a film's missing sound stays on the film, and a finger closes it", async ({ page }) => {
+    const win = await openTrack(page, SILENT);
+    const said = win.getByText("This film's sound is DTS, which this browser can't play.");
+    await expect(said).toBeVisible();
+    const note = said.locator("..");
+    const [frame, film, word] = [await boxOf(win), await boxOf(win.locator("video")), await boxOf(note)];
+    expect(word.x).toBeGreaterThanOrEqual(frame.x + 7);
+    expect(word.x + word.width).toBeLessThanOrEqual(frame.x + frame.width - 7);
+    expect(word.y).toBeGreaterThanOrEqual(film.y);
+    expect(word.y + word.height).toBeLessThan(film.y + film.height);
+    expect((await reach(win)).lost).toEqual([]);
+    const close = note.getByRole("button", { name: "Close" });
+    const target = await boxOf(close);
+    expect(Math.min(target.width, target.height)).toBeGreaterThanOrEqual(44);
+    await close.tap();
+    await expect(said).toHaveCount(0);
   });
 
   test("what is said of a song that can't be played stays clear of the controls", async ({ page }) => {

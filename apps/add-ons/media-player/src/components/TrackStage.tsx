@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AlertTriangle, Download, Music, RotateCcw } from "lucide-react";
+import { AlertTriangle, Download, Music, RotateCcw, X } from "lucide-react";
 import {
   Button,
   cn,
@@ -26,6 +26,9 @@ import { parseSubtitles, stripSsaOverrides } from "../lib/subtitles";
 import { firstSecond } from "../lib/resume";
 import type { RepeatMode } from "../lib/queueOrder";
 import { formatTime } from "../lib/formatTime";
+
+/** How much of a film is played before the word about its missing sound goes by itself. */
+const SOUND_NOTE_SECONDS = 10;
 
 type TrackStageProps = {
   /** In a narrow window the stage is then as high as its film or its name, and the queue under it has the rest. */
@@ -97,6 +100,8 @@ export function TrackStage({
   const [playbackRate, setPlaybackRate] = useState(initialRate);
   const [subtitlesOn, setSubtitlesOn] = useState<boolean | null>(null);
   const [resumedFrom, setResumedFrom] = useState<number | null>(null);
+  /** What is said of a film whose sound can't be played, until enough of it was played or it is closed. */
+  const [soundNote, setSoundNote] = useState<string | null>(null);
   const [isFilmFirst] = useState(() => isRewrappedFirst(path, kind));
   const mediaRef = useRef<HTMLMediaElement | null>(null);
   const stageRef = useRef<HTMLDivElement | null>(null);
@@ -129,6 +134,7 @@ export function TrackStage({
       // A film that failed is emptied, which puts the element back to 0. Its window keeps the second it had come to.
       if (closing.signal.aborted) return;
       setCurrentTime(el.currentTime);
+      if (secondsPlayed(el) >= SOUND_NOTE_SECONDS) setSoundNote(null);
       const second = Math.floor(el.currentTime);
       if (second !== lastSecond) liveRef.current.onSecond(second);
       lastSecond = second;
@@ -187,6 +193,7 @@ export function TrackStage({
               const code = cause === "network" ? MediaError.MEDIA_ERR_NETWORK : MediaError.MEDIA_ERR_DECODE;
               fail(mediaErrorReport({ code }, path, name));
             },
+            onSilent: (sound) => setSoundNote(silentFilmNote(sound)),
           }),
         )
         .catch(() => "not this way" as const);
@@ -435,6 +442,7 @@ export function TrackStage({
 
   /** The message about it takes the place of the film or the name, and in a narrow window the height it needs. */
   const isFailed = errorMsg !== null;
+  const shownNote = isFailed ? null : soundNote;
 
   return (
     <div className={cn("flex min-w-0 flex-col", hasQueue ? "@lg:flex-1" : "min-h-0 flex-1")}>
@@ -476,19 +484,46 @@ export function TrackStage({
           </>
         )}
 
-        {resumedFrom !== null && (
-          <div className="rounded-control border-outline-variant bg-surface-container-low absolute top-2 left-1/2 flex w-max -translate-x-1/2 items-center gap-2 border px-2 py-1">
-            <span className="font-ui text-on-surface-variant text-label">Resumed at {formatTime(resumedFrom)}</span>
-            <button
-              type="button"
-              onClick={startOver}
-              className="font-ui text-primary focus-visible:ring-primary text-label flex items-center gap-1 underline outline-none focus-visible:ring-2 focus-visible:ring-inset"
+        <div className="pointer-events-none absolute inset-x-2 top-2 flex flex-col items-center gap-1 *:pointer-events-auto">
+          {resumedFrom !== null && (
+            <div className="rounded-control border-outline-variant bg-surface-container-low flex items-center gap-2 border px-2 py-1">
+              <span className="font-ui text-on-surface-variant text-label">Resumed at {formatTime(resumedFrom)}</span>
+              <button
+                type="button"
+                onClick={startOver}
+                className="font-ui text-primary focus-visible:ring-primary text-label flex items-center gap-1 underline outline-none focus-visible:ring-2 focus-visible:ring-inset"
+              >
+                <RotateCcw size={11} />
+                Start over
+              </button>
+            </div>
+          )}
+          {kind === "video" && (
+            <div
+              className={cn(
+                "flex items-center gap-1",
+                shownNote &&
+                  "rounded-control border-outline-variant bg-surface-container-low border py-0.5 pr-0.5 pl-2",
+              )}
             >
-              <RotateCcw size={11} />
-              Start over
-            </button>
-          </div>
-        )}
+              {/* It is here before it has a word to say: a screen reader reads what comes into a status, not a new one. */}
+              <span role="status" className="font-ui text-on-surface-variant text-label">
+                {shownNote}
+              </span>
+              {shownNote && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="h-6 w-6 shrink-0 justify-center p-0"
+                  aria-label="Close"
+                  onClick={() => setSoundNote(null)}
+                >
+                  <X size={12} />
+                </Button>
+              )}
+            </div>
+          )}
+        </div>
 
         {errorMsg && (
           <div
@@ -537,4 +572,17 @@ export function TrackStage({
       />
     </div>
   );
+}
+
+function silentFilmNote(sound: string | null): string {
+  return sound
+    ? `This film's sound is ${sound}, which this browser can't play.`
+    : "This browser can't play this film's sound.";
+}
+
+/** What was played, without the parts that were jumped over. A second that was played twice counts once. */
+function secondsPlayed({ played }: HTMLMediaElement): number {
+  let seconds = 0;
+  for (let i = 0; i < played.length; i += 1) seconds += played.end(i) - played.start(i);
+  return seconds;
 }

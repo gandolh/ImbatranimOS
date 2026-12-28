@@ -28,7 +28,7 @@ const HEVC = {
 const KEY = { avc: [0x65, 0x88], hevc: [0x26, 0x01] };
 const DELTA = { avc: [0x41, 0x9a], hevc: [0x02, 0x01] };
 
-type Sound = "aac" | "ac3" | "dts" | "opus";
+type Sound = "aac" | "ac3" | "dts" | "opus" | "truehd";
 const SOUND: Record<Sound, { config: AudioDecoderConfig; frame: number[] }> = {
   aac: {
     config: { codec: "mp4a.40.2", sampleRate: 48000, numberOfChannels: 2, description: Uint8Array.from([0x11, 0x90]) },
@@ -45,6 +45,11 @@ const SOUND: Record<Sound, { config: AudioDecoderConfig; frame: number[] }> = {
     frame: [0x7f, 0xfe, 0x80, 0x01, 0xfc, 0x3c, 0x3f, 0xf0],
   },
   opus: { config: { codec: "opus", sampleRate: 48000, numberOfChannels: 2 }, frame: [0xfc, 0xff, 0xfe] },
+  // The head of an access unit with a major sync. No browser knows it either.
+  truehd: {
+    config: { codec: "mlpa", sampleRate: 48000, numberOfChannels: 2 },
+    frame: [0xf0, 0x04, 0, 0, 0xf8, 0x72, 0x6f, 0xba],
+  },
 };
 
 type SoundTrack = { codec: Sound; language?: string; disposition?: Partial<TrackDisposition> };
@@ -55,6 +60,8 @@ type FilmPlan = {
   picture?: "avc" | "hevc";
   /** One track, or several in their order in the file. */
   sound?: Sound | SoundTrack[];
+  /** What the file calls its DTS sound, in five letters: a kind of sound that nobody knows. */
+  dtsAs?: string;
   /** Of one picture. A film of small ones is read whole at once. */
   bytes?: number;
   /** Width and height, 176 by 144 when left out. */
@@ -92,7 +99,17 @@ export async function makeFilm(film: FilmPlan) {
     }
   }
   await output.finalize();
-  return new Uint8Array(target.buffer ?? []);
+  const file = new Uint8Array(target.buffer ?? []);
+  if (film.dtsAs) file.set(lettersOf(film.dtsAs), placeOf("A_DTS", file));
+  return file;
+}
+
+const lettersOf = (text: string) => [...text].map((letter) => letter.charCodeAt(0));
+
+/** Where `text` begins in `data`, or -1. */
+function placeOf(text: string, data: Uint8Array): number {
+  const letters = lettersOf(text);
+  return data.findIndex((_, i) => letters.every((code, j) => data[i + j] === code));
 }
 
 /** The server's ranges of one file. `asked` holds the ranges; `down` answers like a server that is gone. */
@@ -130,10 +147,7 @@ class FakeSourceBuffer extends EventTarget {
   appendBuffer(data: Uint8Array) {
     this.first ??= data;
     const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
-    const at = (box: string) => {
-      const name = [...box].map((letter) => letter.charCodeAt(0));
-      return data.findIndex((_, i) => name.every((code, j) => data[i + j] === code));
-    };
+    const at = (box: string) => placeOf(box, data);
     this.work(() => {
       const mdhd = at("mdhd");
       if (mdhd >= 0) this.scale = view.getUint32(mdhd + (data[mdhd + 4] === 1 ? 24 : 16));

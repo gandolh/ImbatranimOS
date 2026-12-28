@@ -8,20 +8,26 @@
     "Restore.today.cfg": "holds",
     "Restore.today-database-beside.cfg": "holds",
     "Restore.three-refusals.cfg": "holds",
+    "Restore.three-refusals-database-beside.cfg": "holds",
     "Restore.no-undo-file.cfg": "OpenMeansWhole",
     "Restore.database-not-kept.cfg": "OldOnce",
     "Restore.copy-goes-first.cfg": "MineStays",
     "Restore.undo-file-stays.cfg": "MineStays",
     "Restore.newer-in-staging.cfg": "NewWorkKept",
     "Restore.notice-in-memory.cfg": "NoticeWaits",
-    "Restore.modes-of-moved-alone.cfg": "ModesBack"
+    "Restore.notice-after-moves.cfg": "NoticeWaits",
+    "Restore.notice-for-nothing.cfg": "NoticeTrue",
+    "Restore.modes-of-moved-alone.cfg": "ModesBack",
+    "Restore.no-mark.cfg": "NewWorkKept",
+    "Restore.disk-not-asked.cfg": "NewWorkKept",
+    "Restore.newer-work-not-looked-for.cfg": "NewWorkKept"
   },
   "confirmed": {
     "code": {
-      "apps/backend/src/modules/backup/restore-plan.ts": "79179db7e486f76d7a698631c03422d67a4605ce",
-      "apps/backend/src/modules/backup/backup.service.ts": "07586553b05b6cb54af1bd1de2f895f4c919e1d9",
+      "apps/backend/src/modules/backup/restore-plan.ts": "b68cfa9d801470b21c761a220b8b91109877d9a9",
+      "apps/backend/src/modules/backup/backup.service.ts": "06fff427641218bdb3fcd954cae5347194649878",
       "apps/backend/src/db/db.service.ts": "574f22b0c024bd9f0c672097455e6286bfdca648"
     },
-    "model": "9f321192bc827f82152710cae3d5e53e8204cf55cfbca53b0604a495dadd2edb"
+    "model": "d08b3d69ffb694af0536677c4332384ead3a97ac7896e350219d0aa062fa4a8c"
   }
 }

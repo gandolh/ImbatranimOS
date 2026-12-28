@@ -58,7 +58,13 @@ export async function backUp(service: BackupService, to: string): Promise<void> 
 
 const CHANGES = ["rename", "rm", "rmdir", "mkdir", "chmod"] as const;
 
-/** From here on every change on the disk is printed, and the process ends right after the one with number `last`. */
+/** What can make a file. It counts as a change when the file wasn't there. */
+const MAKERS = ["open", "writeFile", "appendFile"] as const;
+
+/**
+ * From here on every change on the disk is printed, and the process ends right after the one with number `last`.
+ * A file made by `tar` or by SQLite isn't seen.
+ */
 function endAfter(root: string, last: number): void {
   let count = 0;
   const changed = (name: string, paths: unknown[]) => {
@@ -67,6 +73,28 @@ function endAfter(root: string, last: number): void {
     writeSync(1, `${[name, ...where].join(" ").replace(/[0-9a-f]{8}-[0-9a-f-]{27}/g, "ID")}\n`);
     if (++count === last) process.kill(process.pid, "SIGKILL");
   };
+  const isThere = (path: unknown) =>
+    typeof path !== "string" || nodeFs.lstatSync(path, { throwIfNoEntry: false }) !== undefined;
+  for (const name of MAKERS) {
+    const later = promises[name] as (...args: unknown[]) => Promise<unknown>;
+    Object.assign(promises, {
+      [name]: async (...args: unknown[]) => {
+        const wasThere = isThere(args[0]);
+        const answer = await later(...args);
+        if (!wasThere && isThere(args[0])) changed("create", [args[0]]);
+        return answer;
+      },
+    });
+    const now = nodeFs[`${name}Sync`] as (...args: unknown[]) => unknown;
+    Object.assign(nodeFs, {
+      [`${name}Sync`]: (...args: unknown[]) => {
+        const wasThere = isThere(args[0]);
+        const answer = now(...args);
+        if (!wasThere && isThere(args[0])) changed("create", [args[0]]);
+        return answer;
+      },
+    });
+  }
   for (const name of CHANGES) {
     const later = promises[name] as (...args: unknown[]) => Promise<unknown>;
     Object.assign(promises, {
@@ -111,12 +139,20 @@ export function compileBackend(into: string): string {
   return join(into, relative(BACKEND, __filename).replace(/\.ts$/, ".js"));
 }
 
-/** What a process of `program` changed on the disk until it ended, one line each, and whether it was ended. */
-export async function inAProcess(program: string, work: Work): Promise<{ changes: string[]; ended: boolean }> {
+/**
+ * What a process of `program` changed on the disk until it ended, one line each, and whether it was ended. It fails when
+ * the process isn't done after `limit` milliseconds.
+ */
+export async function inAProcess(
+  program: string,
+  work: Work,
+  limit?: number,
+): Promise<{ changes: string[]; ended: boolean }> {
   const modules = [join(BACKEND, "node_modules"), join(BACKEND, "../../node_modules")];
   const child = spawn(process.execPath, [program, JSON.stringify(work)], {
     env: { ...process.env, NODE_PATH: modules.join(delimiter) },
     stdio: ["ignore", "pipe", "pipe"],
+    timeout: limit,
   });
   let out = "";
   let err = "";
@@ -126,9 +162,9 @@ export async function inAProcess(program: string, work: Work): Promise<{ changes
     child.on("error", reject);
     child.on("close", (...how) => resolve(how));
   });
-  if (code !== 0 && signal !== "SIGKILL") throw new Error(`the process failed by itself: ${err.slice(-2000)}`);
+  if (code !== 0 && signal !== "SIGKILL") throw new Error(`the process failed, or took too long: ${err.slice(-2000)}`);
   return {
-    changes: out.split("\n").filter((line) => /^(rename|rm|rmdir|mkdir|chmod) /.test(line)),
+    changes: out.split("\n").filter((line) => /^(create|rename|rm|rmdir|mkdir|chmod) /.test(line)),
     ended: signal !== null,
   };
 }

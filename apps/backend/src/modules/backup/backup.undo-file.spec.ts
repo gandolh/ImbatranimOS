@@ -4,14 +4,25 @@ import nodeFs, { promises } from "fs";
 import * as fs from "fs/promises";
 import { tmpdir } from "os";
 import { dirname, join, relative } from "path";
-import type Database from "better-sqlite3";
-import { backUp, homeOf, type Place, startMachine } from "../../../test/fixtures/stopped-restore";
+import Database from "better-sqlite3";
+import {
+  backUp,
+  compileBackend,
+  homeOf,
+  inAProcess,
+  type Place,
+  startMachine,
+} from "../../../test/fixtures/stopped-restore";
 import { LocalIdentityService } from "../local-identity/local-identity.service";
+import { LogService } from "../logs/log.service";
 
 const UNDO_FILE = ".imbatranim-undo.json";
 const OLD_DATABASE = ".imbatranim-undo-database";
 const NOTICE_FILE = ".imbatranim-undo-notice";
+const MARK_FILE = ".imbatranim-undo-open";
 const UNDONE = { title: "A restore was interrupted", body: "Your files are as they were before it." };
+/** A restore and the start after it take a second, and more than Jest's five on a busy machine. */
+jest.setTimeout(30_000);
 const refused = () => Object.assign(new Error("EIO: i/o error"), { code: "EIO" });
 
 describe("a restore's undo file", () => {
@@ -27,8 +38,9 @@ describe("a restore's undo file", () => {
     await fs.writeFile(at(rel), content);
   };
   const addTodo = (text: string) => machine.db.db.prepare("INSERT INTO todos (text) VALUES (?)").run(text);
-  const todos = () =>
-    (machine.db.db.prepare("SELECT text FROM todos").all() as { text: string }[]).map((row) => row.text);
+  const todosIn = (db: Database.Database) =>
+    (db.prepare("SELECT text FROM todos").all() as { text: string }[]).map((row) => row.text);
+  const todos = () => todosIn(machine.db.db);
   const ofRestores = async () => (await fs.readdir(homeOf(place))).filter((n) => n.startsWith(".imbatranim-")).sort();
   /** What restores left in the home, but for the notice's file, which waits for whoever asks first. */
   const leftovers = async () => (await ofRestores()).filter((n) => n !== NOTICE_FILE);
@@ -57,9 +69,10 @@ describe("a restore's undo file", () => {
   });
 
   /** A machine with a backup that has Music, which the home has no more, and a letter edited since. */
-  const withBackup = async (extra: Record<string, string> = {}) => {
+  const withBackup = async (extra: Record<string, string> = {}, before?: () => void) => {
     machine = await startMachine(place);
     addTodo("in the backup");
+    before?.();
     await write("Music/song.txt", "la la");
     for (const [rel, content] of Object.entries(extra)) await write(rel, content);
     const tarball = join(place.root, "backup.tar.gz");
@@ -71,7 +84,7 @@ describe("a restore's undo file", () => {
   };
 
   /** Another program that has the database open: it ran `sql`, and stays. */
-  const openElsewhere = async (sql: string): Promise<void> => {
+  const openElsewhere = async (sql: string): Promise<ChildProcess> => {
     const code = `const db = new (require("better-sqlite3"))(process.argv[1]);
       db.exec(process.argv[2]); process.stdin.resume(); console.log("open");`;
     const child = spawn(process.execPath, ["-e", code, join(place.root, place.db), sql], {
@@ -82,6 +95,7 @@ describe("a restore's undo file", () => {
       child.stdout.once("data", resolve);
       child.once("exit", () => reject(new Error("the other program ended by itself")));
     });
+    return child;
   };
 
   /** Everything in the home but the system log: name, mode, size and checksum. */
@@ -441,6 +455,157 @@ describe("a restore's undo file", () => {
       expect(machine.service.claimNotice()).toEqual(UNDONE);
       expect(await ofRestores()).toEqual([]);
     });
+
+    it("doesn't come when a failed restore undid itself and only its undo file stayed", async () => {
+      const restore = await withBackup();
+      keepUndoFile(2);
+      await expect(restore()).rejects.toThrow("EIO");
+      jest.restoreAllMocks();
+
+      await restart();
+
+      expect(machine.service.claimNotice()).toBeNull();
+      expect(await logged()).toBe(0);
+      expect(await ofRestores()).toEqual([]);
+    });
+
+    it("comes when a start moves an old folder back after the desktop went on", async () => {
+      const restore = await withBackup();
+      failLate();
+      keepDocumentsAway();
+      keepUndoFile(1);
+      await expect(restore()).rejects.toThrow("some of your files could not go back");
+      jest.restoreAllMocks();
+
+      await restart();
+
+      expect(await read("Documents/letter.txt")).toBe("edited since");
+      expect(machine.service.claimNotice()).toEqual(UNDONE);
+      expect(await logged()).toBe(1);
+    });
+
+    it("is there before the first move, and waits until the undo is done", async () => {
+      await cutShort();
+      await write(join(".imbatranim-rollback-1", MARK_FILE), "");
+      const real = nodeFs.renameSync;
+      const there: boolean[] = [];
+      jest.spyOn(nodeFs, "renameSync").mockImplementation((from, to) => {
+        there.push(nodeFs.existsSync(at(NOTICE_FILE)));
+        if (there.length === 2) throw refused();
+        real(from, to);
+      });
+
+      machine = await startMachine(place);
+
+      expect(there).toEqual([true, true]);
+      expect(machine.db.migrationFailure).toContain("EIO");
+      expect(machine.service.claimNotice()).toBeNull();
+      expect(await logged()).toBe(0);
+      machine = await startMachine(place);
+      expect(machine.db.migrationFailure).toBeNull();
+      expect(machine.service.claimNotice()).toEqual(UNDONE);
+      expect(await logged()).toBe(1);
+    });
+
+    /** A start that undid a restore and stopped before its line was in the log. */
+    const stoppedBeforeTheLine = async () => {
+      await cutShort();
+      const record = jest.spyOn(LogService.prototype, "record").mockImplementation(() => undefined);
+      machine = await startMachine(place);
+      record.mockRestore();
+      expect(await fs.readFile(at(NOTICE_FILE), "utf8")).toBe("");
+    };
+
+    it("has its line in the log from the next start when the first one stopped before it", async () => {
+      await stoppedBeforeTheLine();
+      expect(await logged()).toBe(0);
+
+      await restart();
+      await restart();
+
+      expect(await logged()).toBe(1);
+      expect(machine.service.claimNotice()).toEqual(UNDONE);
+    });
+
+    it("has a line of its own when the log has one about an earlier restore", async () => {
+      await cutShort();
+      machine = await startMachine(place);
+      expect(machine.service.claimNotice()).toEqual(UNDONE);
+      machine.db.onModuleDestroy();
+      await stoppedBeforeTheLine();
+      expect(await logged()).toBe(1);
+
+      await restart();
+
+      expect(await logged()).toBe(2);
+    });
+
+    it("has its line also when an older log can't be read", async () => {
+      await stoppedBeforeTheLine();
+      await write(".imbatranim/logs/system.log.1", "older");
+      await fs.chmod(at(".imbatranim/logs/system.log.1"), 0);
+
+      await restart();
+
+      expect((await read(".imbatranim/logs/system.log")).split("backup.restore-undone")).toHaveLength(2);
+      expect(machine.service.claimNotice()).toEqual(UNDONE);
+    });
+
+    describe("when somebody has something else of its name", () => {
+      let scratch: string;
+      let backend: string;
+      const LIMIT = 30_000;
+
+      beforeAll(async () => {
+        scratch = await fs.mkdtemp(join(tmpdir(), "imb-undo-notice-"));
+        backend = compileBackend(scratch);
+      }, 60_000);
+      afterAll(() => fs.rm(scratch, { recursive: true, force: true }));
+
+      it.each([
+        ["a folder", () => write(join(NOTICE_FILE, "mine.txt"), "mine"), () => read(NOTICE_FILE, "mine.txt"), "mine"],
+        [
+          "a link",
+          () => fs.symlink("not-there", at(NOTICE_FILE)),
+          async () => [await fs.readlink(at(NOTICE_FILE)), nodeFs.existsSync(at("not-there"))],
+          ["not-there", false],
+        ],
+        [
+          "a link to a file",
+          () => fs.symlink("Documents/letter.txt", at(NOTICE_FILE)),
+          async () => [await fs.readlink(at(NOTICE_FILE)), await read("Documents/letter.txt")],
+          ["Documents/letter.txt", "edited since"],
+        ],
+        [
+          "a pipe",
+          () => Promise.resolve(execFileSync("mkfifo", [at(NOTICE_FILE)])),
+          async () => (await fs.lstat(at(NOTICE_FILE))).isFIFO(),
+          true,
+        ],
+      ])(
+        "leaves %s alone, and it brings no notice",
+        async (_, make, look, content) => {
+          await cutShort();
+          await make();
+
+          await inAProcess(backend, { does: "start", place, last: 0 }, LIMIT);
+
+          expect(await look()).toEqual(content);
+          machine = await startMachine(place);
+          expect(machine.db.migrationFailure).toBeNull();
+          expect(machine.service.claimNotice()).toBeNull();
+          expect(await logged()).toBe(1);
+
+          machine.db.onModuleDestroy();
+          await cutShort();
+          machine = await startMachine(place);
+          expect(machine.service.claimNotice()).toEqual(UNDONE);
+          expect(await look()).toEqual(content);
+          expect(await ofRestores()).toEqual([NOTICE_FILE]);
+        },
+        2 * LIMIT,
+      );
+    });
   });
 
   const newerIn = async (folder: string) => (await fs.readdir(at(folder))).filter((n) => n.startsWith("newer-")).sort();
@@ -507,6 +672,289 @@ describe("a restore's undo file", () => {
       (await fs.readdir(at(".imbatranim-rollback-1", n))).filter((f) => f !== "logs"),
     );
     expect((await Promise.all(files)).flat().sort()).toEqual(["first.txt", "second.txt"]);
+  });
+
+  describe("keeps what was made since it was written, beside the old files", () => {
+    const FOLDER = ".imbatranim-rollback-1";
+    const UNDO = join(FOLDER, UNDO_FILE);
+
+    /** Wait until a file made now has a later time than the undo file. The disk's clock goes in steps. */
+    const nextTick = async () => {
+      const probe = join(place.root, "probe");
+      const { mtimeNs } = await fs.lstat(at(UNDO), { bigint: true });
+      do await fs.writeFile(probe, "");
+      while ((await fs.lstat(probe, { bigint: true })).mtimeNs <= mtimeNs);
+    };
+    const start = async () => {
+      machine = await startMachine(place);
+      expect(machine.db.migrationFailure).toBeNull();
+    };
+    /** What lies beside the old files, each by the name it had. */
+    const newer = async (folder = FOLDER) =>
+      Object.fromEntries(
+        (await newerIn(folder)).map((n) => [n.replace(/^newer-([0-9a-f-]{36}-)?/, ""), at(folder, n)]),
+      );
+    /** The disk refuses what `refuses` says yes to, once, for a move by a start or by the restore's last step. */
+    const refuseMove = (refuses: (from: string, to: string) => boolean) => {
+      const real = nodeFs.renameSync;
+      let left = 1;
+      jest.spyOn(nodeFs, "renameSync").mockImplementation((from, to) => {
+        if (refuses(String(from), String(to)) && left-- > 0) throw refused();
+        real(from, to);
+      });
+    };
+    /** The restore's own undo can't move the entry of the backup away again. */
+    const keepInPlace = (name: string) => {
+      const real = promises.rename;
+      jest
+        .spyOn(promises, "rename")
+        .mockImplementation((from, to) =>
+          String(from) === at(name) && String(to).includes("-restore-") ? Promise.reject(refused()) : real(from, to),
+        );
+    };
+    const theFolder = async () => (await leftovers()).filter((n) => n.includes("-rollback-")).join();
+
+    it("when a file changed in a folder from the backup, also with its old time", async () => {
+      await write("Documents/deep/plan.txt", "in the backup");
+      await cutShort();
+      await nextTick();
+      await fs.appendFile(at("Documents/deep/plan.txt"), ", and what was added");
+      await fs.utimes(at("Documents/deep/plan.txt"), 1, 1);
+
+      await start();
+
+      expect(await fs.readdir(at("Documents"))).toEqual(["letter.txt"]);
+      expect(await read("Documents/letter.txt")).toBe("edited since");
+      const { Documents, ...others } = await newer();
+      expect(await fs.readFile(join(Documents, "deep/plan.txt"), "utf8")).toBe("in the backup, and what was added");
+      expect(others).toEqual({});
+      expect(todos()).toEqual(["the owner's"]);
+    });
+
+    it("when a file from the backup changed right in the home", async () => {
+      await cutShort();
+      await write("list.txt", "in the backup");
+      await write(join(FOLDER, "list.txt"), "the owner's");
+      await write("new.txt", "only in the backup");
+      const names = ["list.txt", "new.txt"];
+      await write(UNDO, planOf([...names.map((name) => ({ name, existed: name === "list.txt" }))], null));
+      await nextTick();
+      for (const name of names) await fs.appendFile(at(name), ", changed");
+
+      await start();
+
+      expect(await read("list.txt")).toBe("the owner's");
+      const kept = await newer();
+      expect(Object.keys(kept).sort()).toEqual(names);
+      expect(await fs.readFile(kept["list.txt"], "utf8")).toBe("in the backup, changed");
+      expect(await fs.readFile(kept["new.txt"], "utf8")).toBe("only in the backup, changed");
+    });
+
+    it("when folders were made anew and the staged copy was deleted", async () => {
+      await cutShort();
+      await nextTick();
+      await fs.rm(at(".imbatranim-restore-1"), { recursive: true });
+      await fs.rm(at("Documents"), { recursive: true });
+      await write("Documents/mine.txt", "in a new folder");
+      await write("Music/mine.txt", "in another one");
+
+      await start();
+
+      expect(await read("Documents/letter.txt")).toBe("edited since");
+      const { Documents, Music, ...others } = await newer();
+      expect(await fs.readFile(join(Documents, "mine.txt"), "utf8")).toBe("in a new folder");
+      expect(await fs.readFile(join(Music, "mine.txt"), "utf8")).toBe("in another one");
+      expect(others).toEqual({});
+    });
+
+    it("when the disk can't say what changed", async () => {
+      await write("Documents/shut/file.txt", "in the backup");
+      await fs.chmod(at("Documents/shut"), 0);
+      await cutShort();
+
+      await start();
+
+      expect(await read("Documents/letter.txt")).toBe("edited since");
+      expect(Object.keys(await newer())).toEqual(["Documents"]);
+    });
+
+    it("and nothing of the backup that only moved, whatever letters its names have", async () => {
+      await fs.writeFile(Buffer.concat([Buffer.from(at("Documents/")), Buffer.from([0x63, 0xe9])]), "an old name");
+      await cutShort();
+      await nextTick();
+      await fs.rename(at("Documents"), at("elsewhere"));
+      await fs.rename(at("elsewhere"), at("Documents"));
+
+      await start();
+
+      expect(await read("Documents/letter.txt")).toBe("edited since");
+      expect(await leftovers()).toEqual([]);
+    });
+
+    it.each([
+      ["goes with the backup's folder", "", {}],
+      ["doesn't hide a change beside it", ", changed", { data: "in the backup, changed" }],
+    ])("and the restored database in a folder of the backup %s", async (_, change, kept) => {
+      place.db = "home/data/db.sqlite";
+      await fs.mkdir(at("data"));
+      await start();
+      addTodo("the owner's");
+      machine.db.onModuleDestroy();
+      await fs.mkdir(at(FOLDER));
+      await fs.rename(at("data"), at(FOLDER, "data"));
+      await write("data/list.txt", "in the backup");
+      await fs.mkdir(at(".imbatranim-restore-1"));
+      await write(UNDO, planOf([{ name: "data", existed: true }], null));
+      await nextTick();
+      for (const suffix of ["", "-wal", "-shm"]) await write(`data/db.sqlite${suffix}`, "the backup's");
+      if (change !== "") await fs.appendFile(at("data/list.txt"), change);
+
+      await start();
+
+      expect(todos()).toEqual(["the owner's"]);
+      const texts = Object.entries(await newer().catch(() => ({}))).map(async ([name, path]) => [
+        name,
+        await fs.readFile(join(path as string, "list.txt"), "utf8"),
+      ]);
+      expect(Object.fromEntries(await Promise.all(texts))).toEqual(kept);
+    });
+
+    it("when the desktop went on with the backup's settings folder and database", async () => {
+      const restore = await withBackup();
+      failLate();
+      keepInPlace(".imbatranim");
+      keepUndoFile(1);
+      await expect(restore()).rejects.toThrow("some of your files could not go back");
+      jest.restoreAllMocks();
+      addTodo("written after the failure");
+      expect(todos()).toEqual(["in the backup", "written after the failure"]);
+
+      await restart();
+
+      expect(todos()).toEqual(["in the backup", "since the backup"]);
+      const kept = await newer(await theFolder());
+      expect(Object.keys(kept)).toEqual([".imbatranim"]);
+      const db = new Database(join(kept[".imbatranim"], "db.sqlite"), { readonly: true });
+      expect(todosIn(db)).toEqual(["in the backup", "written after the failure"]);
+      db.close();
+    });
+
+    /** A restore failed and could put neither the old database back nor the undo file away; then a row was written. */
+    const withOldDatabaseAside = async () => {
+      place.db = "data/db.sqlite";
+      await fs.mkdir(join(place.root, "data"));
+      const restore = await withBackup();
+      failLate();
+      refuseMove((from) => from.endsWith(OLD_DATABASE));
+      keepUndoFile(1);
+      await expect(restore()).rejects.toThrow("some of your files could not go back");
+      jest.restoreAllMocks();
+      const other = await openElsewhere("SELECT 1");
+      addTodo("written after the failure");
+      machine.db.onModuleDestroy();
+      other.kill("SIGKILL");
+      await new Promise((resolve) => other.once("exit", resolve));
+      expect((await fs.stat(join(place.root, "data/db.sqlite-wal"))).size).toBeGreaterThan(0);
+    };
+    /** The rows in place, and those in the only database that lies beside the old files. */
+    const bothDatabases = async () => {
+      const kept = await newer(await theFolder());
+      expect(Object.keys(kept)).toEqual(["1-database"]);
+      const db = new Database(join(kept["1-database"], "db.sqlite"));
+      const beside = todosIn(db);
+      db.close();
+      return { inPlace: todos(), beside };
+    };
+    const BOTH = {
+      inPlace: ["in the backup", "since the backup"],
+      beside: ["in the backup", "written after the failure"],
+    };
+
+    it("when the desktop went on with the backup's database, with the rows that are in its log", async () => {
+      await withOldDatabaseAside();
+
+      await start();
+
+      expect(await bothDatabases()).toEqual(BOTH);
+      expect(await read("Documents/letter.txt")).toBe("edited since");
+    });
+
+    it("when the start stopped between that database and its log", async () => {
+      await withOldDatabaseAside();
+      refuseMove((from) => from.endsWith("db.sqlite-wal"));
+      machine = await startMachine(place);
+      expect(machine.db.migrationFailure).toContain("EIO");
+
+      await start();
+
+      expect(await bothDatabases()).toEqual(BOTH);
+    });
+
+    it("and writes over no database that lies there already", async () => {
+      await withOldDatabaseAside();
+      const folder = await theFolder();
+      await write(join(folder, "newer-1-database/db.sqlite"), "somebody's");
+
+      await start();
+
+      expect(await read(folder, "newer-1-database/db.sqlite")).toBe("somebody's");
+      expect((await fs.readdir(at(folder, "newer-2-database"))).sort()).toEqual(["db.sqlite", "db.sqlite-wal"]);
+      expect(todos()).toEqual(["in the backup", "since the backup"]);
+    });
+
+    it("and nothing when the desktop stayed closed after the restore failed", async () => {
+      const restore = await withBackup();
+      failLate();
+      const real = promises.rename;
+      jest.spyOn(promises, "rename").mockImplementation((from, to) => {
+        const stays = [String(from), String(to)].includes(at("Music")) && !String(from).includes("-restore-");
+        const isOldDatabase = String(to) === at(".imbatranim") && String(from).includes("-rollback-");
+        return stays || isOldDatabase ? Promise.reject(refused()) : real(from, to);
+      });
+      keepUndoFile(1);
+      await expect(restore()).rejects.toThrow("some of your files could not go back");
+      jest.restoreAllMocks();
+      expect(machine.db.migrationFailure).toContain("a restore did not finish");
+
+      await start();
+
+      expect(todos()).toEqual(["in the backup", "since the backup"]);
+      expect(await fs.readdir(homeOf(place))).not.toContain("Music");
+      expect(await leftovers()).toEqual([]);
+    });
+
+    it("in files also when the disk took no mark that the desktop went on", async () => {
+      const restore = await withBackup();
+      failLate();
+      keepInPlace("Music");
+      keepUndoFile(1);
+      const real = nodeFs.openSync;
+      jest.spyOn(nodeFs, "openSync").mockImplementation((path, ...how) => {
+        if (String(path).endsWith(MARK_FILE)) throw refused();
+        return real(path, ...how);
+      });
+      await expect(restore()).rejects.toThrow("some of your files could not go back");
+      jest.restoreAllMocks();
+      const folder = await theFolder();
+      expect(await fs.readdir(at(folder))).toEqual([UNDO_FILE]);
+      await write("Music/mine.txt", "made after the failure");
+
+      await restart();
+
+      const { Music, ...others } = await newer(folder);
+      expect(await fs.readFile(join(Music, "mine.txt"), "utf8")).toBe("made after the failure");
+      expect(others).toEqual({});
+    });
+
+    it("and nothing for a mark that stayed there alone", async () => {
+      await start();
+      await write(join(FOLDER, MARK_FILE), "");
+
+      await restart();
+
+      expect(await leftovers()).toEqual([]);
+      expect((await machine.logs.tail({ q: "backup." })).entries).toEqual([]);
+    });
   });
 
   describe("with a read-only folder at the top of the home", () => {
@@ -938,6 +1386,58 @@ describe("a restore's undo file", () => {
     await expect(restore()).rejects.toThrow("injected");
 
     expect(levels).toEqual([2, 1]);
+    expect(todos()).toEqual(["in the backup", "since the backup"]);
+  });
+
+  /**
+   * A backup with a session and an app that names no build an install wrote. The list gets the sync level and the
+   * sessions left at the moment the restore drops that app, which `failing` ends with an error.
+   */
+  const withForeignApp = async (seen: unknown[][], failing = false) => {
+    const restore = await withBackup({}, () =>
+      machine.db.db.exec(`INSERT INTO local_session VALUES ('of the backup', 1, 1, 1);
+        INSERT INTO marketplace_apps (id, ref, build_id, root, entry, installed_at)
+        VALUES ('clock', 'main', 'no build', 'dist', 'index.html', 1)`),
+    );
+    const real = machine.db.replaceWith.bind(machine.db) as (from: string, keepAt?: string) => void;
+    jest.spyOn(machine.db, "replaceWith").mockImplementationOnce((from, keepAt) => {
+      real(from, keepAt);
+      const restored = machine.db.db;
+      restored.function("saw", (level, sessions) => {
+        seen.push([level, sessions]);
+        if (failing) throw new Error("injected: the app could not be dropped");
+        return null;
+      });
+      restored.exec(`CREATE TEMP TRIGGER watch BEFORE DELETE ON marketplace_apps BEGIN
+        SELECT saw(synchronous, (SELECT count(*) FROM local_session)) FROM pragma_synchronous; END`);
+      jest.spyOn(restored, "close").mockImplementationOnce(() => {
+        seen.push([syncLevel(restored)]);
+        return restored.close();
+      });
+    });
+    return restore;
+  };
+  const apps = () => machine.db.db.prepare("SELECT id FROM marketplace_apps").all();
+
+  it("goes when the apps with no usable build are off the disk too, after the sessions", async () => {
+    const seen: unknown[][] = [];
+    const restore = await withForeignApp(seen);
+
+    await restore();
+
+    expect([...seen, syncLevel(machine.db.db)]).toEqual([[2, 0], 1]);
+    expect(apps()).toEqual([]);
+    expect(todos()).toEqual(["in the backup"]);
+  });
+
+  it("leaves the database's sync level as it was when such an app can't be dropped", async () => {
+    const seen: unknown[][] = [];
+    const restore = await withForeignApp(seen, true);
+
+    await expect(restore()).rejects.toThrow("injected");
+
+    expect(seen).toEqual([[2, 0], [1]]);
+    expect(apps()).toEqual([{ id: "clock" }]);
     expect(todos()).toEqual(["in the backup", "since the backup"]);
   });
 

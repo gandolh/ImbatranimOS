@@ -8977,3 +8977,30 @@ files are staged beside it. Nothing is made writable, what was put into other fo
 A film whose only sound is DTS or Dolby TrueHD played without a word about why it was quiet. It has a small notice at the top now: "This film's sound is
 DTS, which this browser can't play." It goes after ten seconds of the film were played, or at once with its Close button, and comes again when the film
 is opened again. A film without a sound track says nothing. [Brief 332](briefs/done/332-a-silent-film-says-why.md). Ready for deploy.
+
+## [2026-12-28] done | The last write of a restore is on the disk before its undo file goes
+
+A restore ends the backup's sessions and then drops the rows of apps without a usable build. Both are one write-through to the disk now, before the
+undo file is deleted. What a restore drops, and everything else in the home and the database, is the same.
+
+The test that ends a process after each change on the disk counts a new file as a change too, so it also stops right after the undo file's first part and
+right after the notice. All of those homes come back whole. Ready for deploy.
+
+## [2026-12-28] done | An undo of a restore that runs late keeps what was made since
+
+When a start undoes a restore, whatever somebody made or changed after it goes beside the old files, under a name that begins with `newer-`: a folder
+from the backup with a change in it, one made anew in its place, and the backup's database with its log. The old files go back into their place as before,
+and what only came from the backup is deleted as before.
+
+A restore that failed leaves an empty mark beside its undo file when that file can't go and the desktop goes on, and an undo with the mark keeps all it
+finds. Without the mark the undo asks the disk what changed after the undo file was written. A home copied to another disk has new times everywhere, so there
+everything is kept. The checked model has the person's work, the mark and the question. Ready for deploy.
+
+## [2026-12-28] done | The notice about an undone restore comes when something was undone, and only a plain file is one
+
+A start leaves the notice "A restore was interrupted" right before it moves the first file back, so a stop at any moment after that still tells it. After a
+failed restore that had put everything back itself, a start with nothing to move says nothing. The line in the Logs app comes from the next start when the
+first one stopped before it. The words are the same.
+
+Only a plain file of the notice's name counts. A folder, a link or a pipe there is somebody's: a start neither opens nor deletes it, and goes on. The checked
+model has the new order and a rule that the notice is true. Ready for deploy.

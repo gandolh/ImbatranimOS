@@ -37,7 +37,8 @@ import {
   dropUnusedRollback,
   giveOldModes,
   hasRestorePlan,
-  isNoticeDue,
+  markOpenDesktop,
+  noticeLeftAt,
   OLD_DATABASE,
   type PlannedEntry,
   planRestore,
@@ -75,6 +76,9 @@ const UNDONE: BackupNotice = {
   title: "A restore was interrupted",
   body: "Your files are as they were before it.",
 };
+
+/** The name of the system log's line about it. */
+const UNDONE_EVENT = "backup.restore-undone";
 
 /** The title of the notice about a restore that failed when nobody was there to read its answer. */
 const FAILED_TITLE = "Restore failed";
@@ -230,24 +234,39 @@ export class BackupService implements OnApplicationBootstrap {
    * staged copy holds only what the archive does. It stays while an undo has steps left, which
    * read it. The files a restore had moved aside may be the only copy, so they stay.
    *
-   * The notice about the undo comes from this start or from an earlier one that nobody asked.
-   * The system log has it from the start that did the undo.
+   * The notice about the undo comes from this start or from an earlier one that nobody asked, and waits while an undo
+   * has steps left. The system log has it from the start that did the undo, or from the next one when that one stopped
+   * before its line.
    */
   async onApplicationBootstrap(): Promise<void> {
-    if (this.db.restoreUndone || isNoticeDue(homeRoot())) this.notice = UNDONE;
-    if (this.db.restoreUndone) {
-      const words = `${UNDONE.title}. ${UNDONE.body}`;
-      this.logger.warn(words);
-      this.logs.record("warn", "backup.restore-undone", words);
-    }
     const home = await this.homeRoot();
     const names = await fs.readdir(home).catch(() => [] as string[]);
-    if (names.some((name) => name.startsWith(RESTORE_ROLLBACK_PREFIX) && hasRestorePlan(home, name))) return;
+    const undoLeft = names.some((name) => name.startsWith(RESTORE_ROLLBACK_PREFIX) && hasRestorePlan(home, name));
+    const leftAt = undoLeft ? null : noticeLeftAt(homeRoot());
+    if (this.db.restoreUndone || leftAt !== null) this.notice = UNDONE;
+    if (this.db.restoreUndone || (leftAt !== null && !(await this.isUndoLogged(leftAt)))) {
+      const words = `${UNDONE.title}. ${UNDONE.body}`;
+      this.logger.warn(words);
+      this.logs.record("warn", UNDONE_EVENT, words);
+    }
+    if (undoLeft) return;
     for (const name of names) {
       if (name.startsWith(RESTORE_STAGING_PREFIX)) await this.discard(join(home, name));
       if (name.startsWith(RESTORE_ROLLBACK_PREFIX) && !dropUnusedRollback(home, name)) {
         this.reportKept(name, `An earlier restore left files behind. ${whereKept(name)}`);
       }
+    }
+  }
+
+  /** Whether the system log has the line since `leftAt`. False when it can't say: two lines are better than none. */
+  private async isUndoLogged(leftAt: Date): Promise<boolean> {
+    try {
+      const { entries } = await this.logs.tail({ q: UNDONE_EVENT });
+      return entries.some(
+        ({ event, source, t }) => event === UNDONE_EVENT && source === "server" && Date.parse(t) >= leftAt.getTime(),
+      );
+    } catch {
+      return false;
     }
   }
 
@@ -657,6 +676,7 @@ export class BackupService implements OnApplicationBootstrap {
             this.logger.error(`Restore rollback could not reopen the database: ${String(reopenErr)}`);
           }
         }
+        if (planned && this.db.migrationFailure === null) this.markOpen(home, rollbackName);
         throw err;
       }
 
@@ -734,7 +754,7 @@ export class BackupService implements OnApplicationBootstrap {
   /**
    * The restore undid what it could, and the desktop goes on: a start must not undo over what the
    * person makes from here on. False when the plan could not go. Then the staged copy has to stay,
-   * because it tells a start what is already back.
+   * because it tells a start what is already back, and {@link markOpen} says that the person worked on.
    */
   private forgetPlan(home: string, rollbackName: string): boolean {
     try {
@@ -743,6 +763,15 @@ export class BackupService implements OnApplicationBootstrap {
     } catch (err) {
       this.logger.error(`Could not delete the undo file in ${rollbackName}: ${String(err)}`);
       return false;
+    }
+  }
+
+  /** {@link markOpenDesktop}. Failing to is logged: a start then goes by the times on the disk. */
+  private markOpen(home: string, rollbackName: string): void {
+    try {
+      markOpenDesktop(home, rollbackName);
+    } catch (err) {
+      this.logger.error(`Could not mark ${rollbackName} for the next start: ${String(err)}`);
     }
   }
 
@@ -947,11 +976,13 @@ export class BackupService implements OnApplicationBootstrap {
    * **Every session is revoked.** The restored database carries the
    * *backup's* owner and password, and its session table carries
    * the backup's sessions: so every session ends, and the next sign-in is with
-   * the restored password. That is on the disk before the undo file goes.
+   * the restored password.
    *
    * An installed app comes back as its row alone, because no backup holds the builds. The
    * Store shows such an app as missing its build and installs it again. A row that names no
    * build an install wrote goes: the paths made of it could lie anywhere.
+   *
+   * Both of these writes are on the disk before the undo file goes.
    *
    * With `keepAt`, the old database lies there until the restore is done, and `undo` puts it back.
    */
@@ -962,8 +993,11 @@ export class BackupService implements OnApplicationBootstrap {
     }
     if (keepAt !== undefined) undo.push(() => this.db.putBack(keepAt));
     this.db.replaceWith(snapshotAbs, keepAt);
-    this.db.writeThrough(() => this.localIdentity.revokeAll());
-    const dropped = dropForeignBuilds(this.db.db);
+    let dropped: string[] = [];
+    this.db.writeThrough(() => {
+      this.localIdentity.revokeAll();
+      dropped = dropForeignBuilds(this.db.db);
+    });
     if (dropped.length > 0) {
       this.logs.record("warn", "backup.apps-dropped", "The backup listed apps with no usable build record", {
         apps: dropped.slice(0, 20),

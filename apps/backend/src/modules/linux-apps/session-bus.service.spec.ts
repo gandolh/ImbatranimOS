@@ -58,7 +58,7 @@ describe("SessionBusService and the icon theme Linux apps read", () => {
     );
   /** The same three files, made from nothing: GTK 3's two name one theme and GTK 4's names its own. */
   const naming = (gtk3: string, gtk4 = gtk3) => [
-    `[org/gnome/desktop/interface]\nicon-theme='${gtk3}'\n`,
+    `[org/gnome/desktop/interface]\nicon-theme='${gtk3}'\n\n[org/gnome/desktop/wm/preferences]\nbutton-layout='menu:minimize,maximize,close'\n`,
     `[Settings]\ngtk-icon-theme-name=${gtk3}\n`,
     `[Settings]\ngtk-icon-theme-name=${gtk4}\n`,
   ];

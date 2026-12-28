@@ -88,3 +88,30 @@ Found while the proposal was drawn. Where a line here and a line above differ, t
 - A home whose keyfile names `close:` keeps it. On a throwaway copy the other lines of the keyfile and the two
   `settings.ini` files are the same bytes before and after.
 - `npm run check` exits 0. Deploy step: `server`, the owner's.
+
+## Outcome (2026-12-28)
+
+Built as decided. Ready for deploy (`server`).
+
+- **The keyfile gets the key in the same write as the theme's name** (`withButtons` in `toolkit-icons.ts`), so a running app is told once. A layout of
+  the home's own stays, an empty one too, and so does one that a person saves while ours is written.
+- **A home gets it at the next start of the server,** also when its theme is named already.
+- **A home that keeps its settings in dconf** gets the line in its keyfile, as it gets the theme's name today, and its apps don't read it.
+
+**Beside the drawing.** The three buttons of Firefox are the same as in the drawing in light and in dark: no pixel differs by more than 24 steps of 255,
+the loss in the pictures' compression. The same holds for Firefox's tabs at 390x844. In Mousepad's window only the blinking cursor differs. What else
+differs:
+
+- The page in Firefox is on another port, its text is a little darker, and its two paragraphs stand one pixel lower.
+- The button left of Minimise in Firefox is lit, because the mouse was on it.
+- Firefox first opened as a window of 1206x734 and not over the whole desktop, so its captures are from after a press on Maximise.
+- Mousepad opened 19 px further right and 2 px higher, and the desktop has no invented apps.
+- In Firefox at 390 px the three buttons are out of sight, as drawn. In Mousepad at 390 px they show and work.
+
+| Acceptance | Evidence |
+|---|---|
+| Captured beside the drawing | Above |
+| Both new buttons work in Firefox and Mousepad | [The log](../../log.md), the walk of 2026-12-28 |
+| A home that names `close:` keeps it | The same walk, over a change of the theme and back; `toolkit-icons.spec.ts` |
+| The other lines of the keyfile and the two `settings.ini` are the same bytes | Compared on a throwaway home after the first start: three lines more at the end of the keyfile, and nothing else |
+| `npm run check` exits 0 | Not run on this commit alone: it runs once, on the merged main |

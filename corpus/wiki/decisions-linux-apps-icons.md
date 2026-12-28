@@ -1,6 +1,6 @@
 ---
 summary: How Linux icon themes are used (briefs 189, 192, 193, 271 and 281, 2026-12-22 to 2026-12-26) - the backend's lookup of an icon in a theme and `hicolor` only for Linux apps, the folders and file types Files and the desktop draw from the theme, the icon theme GTK 3 apps read from their toolkit's own files, every setting that GTK 4 apps take from our Settings portal, and why Qt stays as it is.
-updated: 2026-12-27
+updated: 2026-12-28
 ---
 
 # Decisions: Linux icon themes, in the desktop and in Linux apps
@@ -76,7 +76,10 @@ start and at every change of the look, the mode or the icon choice (`linux-apps/
   `[Settings]`. GTK 4 obeys its `settings.ini` and not the keyfile (tried with the two naming different sets).
 
 The rules:
-- **One key is written in each file.** Every other line stays, comments too, byte for byte. A file is written beside
+- **The keyfile also names a title bar's three buttons,** as a GTK 4 app has them: `button-layout='menu:minimize,maximize,close'`
+  under `[org/gnome/desktop/wm/preferences]`, only where the home names no layout of its own (brief 312, 2026-12-28, with
+  [its drawing](../../design/312-gtk-3-apps-with-their-own-title-bar-get-three-buttons/README.md)). GNOME's default is Close alone.
+- **No other key is written.** Every other line stays, comments too, byte for byte. A file is written beside
   itself and renamed, a link is followed, and a file that names the theme already is left alone.
 - **GTK 3's two files always name the light variant.** A GTK 3 window stays light when the desktop is dark, and
   Fluent's dark variant draws its small icons light: Mousepad's toolbar was blank in the first captures. GTK 4's file

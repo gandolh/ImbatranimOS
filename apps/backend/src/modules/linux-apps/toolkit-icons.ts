@@ -30,7 +30,12 @@ import { dirname, isAbsolute, join } from "node:path";
  * name the light variant. GTK 4's file follows the mode, as libadwaita's
  * windows do.
  *
- * The three files are the user's. One key is written in each, and every other
+ * GTK 3 takes the buttons of a title bar that an app draws itself from GSettings
+ * too, and GNOME's own default there is Close alone. So the keyfile also names
+ * the three that a GTK 4 app has (`dbus/gtk4-settings.ts`), unless the home
+ * names a layout already.
+ *
+ * The three files are the user's. No other key is written, and every other
  * line stays as it was.
  */
 
@@ -70,16 +75,11 @@ export function iconThemeName(raw: string | null | undefined, ground?: Mode): st
 }
 
 /**
- * `text`, a key file (GLib's format, which `settings.ini` has too), with `key`
- * set to `value` in `[group]`. The key's line is replaced where it stands:
- * the last one when it is there twice, which is the one a reader obeys. A
- * group without the key gets it after its last entry, and a file without the
- * group gets the group at its end. Every other line comes back as it was, and
- * so does the whole text when the key holds the value already.
+ * Where `key` stands in the `[group]` of a key file: the last line of it, which
+ * is the one a reader obeys, and the last entry of the group's first section,
+ * which a new one goes after. -1 for none.
  */
-export function withKey(text: string, group: string, key: string, value: string): string {
-  const entry = `${key}=${value}`;
-  const lines = text.split("\n");
+function findKey(lines: string[], group: string, key: string): { found: number; lastEntry: number } {
   const setsKey = (line: string) => {
     const t = line.trimStart();
     return t.startsWith(key) && /^\s*=/.test(t.slice(key.length));
@@ -100,6 +100,21 @@ export function withKey(text: string, group: string, key: string, value: string)
     const t = line.trim();
     if (sections === 1 && t !== "" && !t.startsWith("#")) lastEntry = i;
   });
+  return { found, lastEntry };
+}
+
+/**
+ * `text`, a key file (GLib's format, which `settings.ini` has too), with `key`
+ * set to `value` in `[group]`. The key's line is replaced where it stands:
+ * the last one when it is there twice, which is the one a reader obeys. A
+ * group without the key gets it after its last entry, and a file without the
+ * group gets the group at its end. Every other line comes back as it was, and
+ * so does the whole text when the key holds the value already.
+ */
+export function withKey(text: string, group: string, key: string, value: string): string {
+  const entry = `${key}=${value}`;
+  const lines = text.split("\n");
+  const { found, lastEntry } = findKey(lines, group, key);
   if (found >= 0) {
     if (lines[found] === entry) return text;
     lines[found] = entry;
@@ -145,42 +160,48 @@ export function toolkitIconThemes(raw: string | null | undefined): ToolkitIconTh
   return { gtk3: iconThemeName(raw, "light"), gtk4: iconThemeName(raw) };
 }
 
-/** Each file a toolkit reads the theme's name from, with the one entry that names it. */
+/** `text`, a key file, with the three buttons of a title bar named in it, or as it was when it names a layout. */
+function withButtons(text: string): string {
+  const group = "org/gnome/desktop/wm/preferences";
+  const key = "button-layout";
+  if (findKey(text.split("\n"), group, key).found >= 0) return text;
+  return withKey(text, group, key, "'menu:minimize,maximize,close'");
+}
+
+/** Each file a toolkit reads the theme's name from, with what we make of its text. */
 function toolkitFiles(
   configDir: string,
   names: ToolkitIconThemes,
-): { file: string; group: string; key: string; value: string }[] {
-  const gtk = { group: "Settings", key: "gtk-icon-theme-name" };
+): { file: string; change: (text: string) => string }[] {
+  const ini = (name: string) => (text: string) => withKey(text, "Settings", "gtk-icon-theme-name", name);
   return [
     {
       file: join(configDir, "glib-2.0", "settings", "keyfile"),
-      group: "org/gnome/desktop/interface",
-      key: "icon-theme",
-      value: `'${names.gtk3}'`,
+      change: (text) => withButtons(withKey(text, "org/gnome/desktop/interface", "icon-theme", `'${names.gtk3}'`)),
     },
-    { file: join(configDir, "gtk-3.0", "settings.ini"), ...gtk, value: names.gtk3 },
-    { file: join(configDir, "gtk-4.0", "settings.ini"), ...gtk, value: names.gtk4 },
+    { file: join(configDir, "gtk-3.0", "settings.ini"), change: ini(names.gtk3) },
+    { file: join(configDir, "gtk-4.0", "settings.ini"), change: ini(names.gtk4) },
   ];
 }
 
 /**
- * Write each toolkit's theme into its files under `configDir`, and
- * answer the files that could not be written, each with its reason. One
- * failing file doesn't stop the others.
+ * Write each toolkit's theme into its files under `configDir`, GTK 3's title
+ * bar buttons with it, and answer the files that could not be written, each
+ * with its reason. One failing file doesn't stop the others.
  *
  * A file is written beside itself and renamed over the old one, so an app
  * that reads it meanwhile gets the old text or the new, never half of one;
  * GLib's keyfile backend watches the file and a running GTK 3 app follows. A
  * link is followed, so the file it points at changes and the link stays. A
- * file that names the theme already is left alone, and no app is woken. The
+ * file that needs no change is left alone, and no app is woken. The
  * text is read and written byte for byte (Latin-1), so a line that isn't
  * UTF-8 survives.
  */
 export function writeIconTheme(configDir: string, names: ToolkitIconThemes): string[] {
   const failed: string[] = [];
-  for (const { file, group, key, value } of toolkitFiles(configDir, names)) {
+  for (const { file, change } of toolkitFiles(configDir, names)) {
     try {
-      setKeyInFile(file, group, key, value);
+      changeFile(file, change);
     } catch (e) {
       failed.push(`${file}: ${(e as Error).message}`);
     }
@@ -209,15 +230,15 @@ function lookAt(file: string): Look {
 const sameLook = (a: Look, b: Look) => a.target === b.target && a.text === b.text && a.mode === b.mode;
 
 /**
- * Set one key of one file. An app that saves a setting replaces the whole
+ * Make one change to one file. An app that saves a setting replaces the whole
  * file, as we do, so the file is looked at again just before the rename: when
  * it isn't the one that was read, the copy is thrown away and the work starts
  * over from the new text. GLib takes no lock, so ours would hold nobody back.
  */
-function setKeyInFile(file: string, group: string, key: string, value: string): void {
+function changeFile(file: string, change: (text: string) => string): void {
   for (let round = 0; round < ROUNDS; round++) {
     const seen = lookAt(file);
-    const after = withKey(seen.text, group, key, value);
+    const after = change(seen.text);
     if (after === seen.text) return;
     if (seen.mode === undefined) mkdirSync(dirname(file), { recursive: true });
     const beside = `${seen.target}.${process.pid}.tmp`;

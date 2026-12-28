@@ -7,7 +7,7 @@ tags: [media-player]
 
 # A film that names no colour matrix has slightly wrong colours
 
-Promoted on 2026-12-27 to [brief 330](../briefs/todo/330-a-film-without-a-colour-matrix-has-the-right-colours.md).
+Promoted on 2026-12-27 to [brief 330](../briefs/done/330-a-film-without-a-colour-matrix-has-the-right-colours.md).
 
 Left by [brief 224](../briefs/done/224-the-media-player-opens-mkv-films.md), seen in its trial. A film can say which matrix its colours were made with, and
 some don't. In a rewrapped one pure green came out as 0,216,2, where `<video>` shows 0,255,2 for the same MKV and

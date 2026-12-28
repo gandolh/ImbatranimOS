@@ -6,6 +6,7 @@ import {
   EncodedVideoPacketSource,
   MkvOutputFormat,
   Output,
+  type TrackDisposition,
 } from "mediabunny";
 import { vi } from "vitest";
 
@@ -27,7 +28,8 @@ const HEVC = {
 const KEY = { avc: [0x65, 0x88], hevc: [0x26, 0x01] };
 const DELTA = { avc: [0x41, 0x9a], hevc: [0x02, 0x01] };
 
-const SOUND: Record<string, { config: AudioDecoderConfig; frame: number[] }> = {
+type Sound = "aac" | "ac3" | "dts" | "opus";
+const SOUND: Record<Sound, { config: AudioDecoderConfig; frame: number[] }> = {
   aac: {
     config: { codec: "mp4a.40.2", sampleRate: 48000, numberOfChannels: 2, description: Uint8Array.from([0x11, 0x90]) },
     frame: [0x21, 0x10, 0x04, 0x60, 0x8c, 0x1c],
@@ -37,37 +39,56 @@ const SOUND: Record<string, { config: AudioDecoderConfig; frame: number[] }> = {
     config: { codec: "ac-3", sampleRate: 48000, numberOfChannels: 2 },
     frame: [0x0b, 0x77, 0, 0, 0x14, 0x40, 0x43, 0xe0],
   },
+  // It begins with the sync word of a DTS core, and no browser knows it.
+  dts: {
+    config: { codec: "dtsc", sampleRate: 48000, numberOfChannels: 2 },
+    frame: [0x7f, 0xfe, 0x80, 0x01, 0xfc, 0x3c, 0x3f, 0xf0],
+  },
+  opus: { config: { codec: "opus", sampleRate: 48000, numberOfChannels: 2 }, frame: [0xfc, 0xff, 0xfe] },
 };
+
+type SoundTrack = { codec: Sound; language?: string; disposition?: Partial<TrackDisposition> };
 
 type FilmPlan = {
   seconds: number;
   keyEvery: number;
   picture?: "avc" | "hevc";
-  sound?: "aac" | "ac3";
+  /** One track, or several in their order in the file. */
+  sound?: Sound | SoundTrack[];
   /** Of one picture. A film of small ones is read whole at once. */
   bytes?: number;
+  /** Width and height, 176 by 144 when left out. */
+  size?: [number, number];
+  /** What the film says about its colours: nothing when left out. */
+  colours?: VideoColorSpaceInit;
 };
 
-/** One picture a second, a key frame every `keyEvery` seconds, and one packet of sound a second. */
+/** One picture a second, a key frame every `keyEvery` seconds, and one packet a second of each sound. */
 export async function makeFilm(film: FilmPlan) {
   const codec = film.picture ?? "avc";
   const target = new BufferTarget();
   const output = new Output({ format: new MkvOutputFormat(), target });
   const picture = new EncodedVideoPacketSource(codec);
   output.addVideoTrack(picture);
-  const sound = film.sound ? new EncodedAudioPacketSource(film.sound) : null;
-  if (sound) output.addAudioTrack(sound);
+  const tracks = typeof film.sound === "string" ? [{ codec: film.sound }] : (film.sound ?? []);
+  const sounds = tracks.map(({ codec: name, language, disposition }: SoundTrack) => {
+    const source = new EncodedAudioPacketSource(name);
+    output.addAudioTrack(source, { languageCode: language, disposition });
+    return { source, ...SOUND[name] };
+  });
   await output.start();
-  const videoMeta = { decoderConfig: { ...(codec === "hevc" ? HEVC : AVC), codedWidth: 176, codedHeight: 144 } };
+  const [codedWidth, codedHeight] = film.size ?? [176, 144];
+  const videoMeta = {
+    decoderConfig: { ...(codec === "hevc" ? HEVC : AVC), codedWidth, codedHeight, colorSpace: film.colours },
+  };
   for (let second = 0; second < film.seconds; second += 1) {
     const isKey = second % film.keyEvery === 0;
     const bytes = new Uint8Array(film.bytes ?? 8);
     new DataView(bytes.buffer).setUint32(0, bytes.length - 4);
     bytes.set((isKey ? KEY : DELTA)[codec], 4);
     await picture.add(new EncodedPacket(bytes, isKey ? "key" : "delta", second, 1), videoMeta);
-    if (sound && film.sound) {
-      const { config, frame } = SOUND[film.sound];
-      await sound.add(new EncodedPacket(Uint8Array.from(frame), "key", second, 1), { decoderConfig: config });
+    for (const { source, config, frame } of sounds) {
+      await source.add(new EncodedPacket(Uint8Array.from(frame), "key", second, 1), { decoderConfig: config });
     }
   }
   await output.finalize();
@@ -96,6 +117,8 @@ type Range = [number, number];
 class FakeSourceBuffer extends EventTarget {
   updating = false;
   held: Range[] = [];
+  /** What was put in first: the head of the MP4, with the first piece or alone. */
+  first: Uint8Array | null = null;
   private scale = 0;
   private readonly source: Source;
 
@@ -105,6 +128,7 @@ class FakeSourceBuffer extends EventTarget {
   }
 
   appendBuffer(data: Uint8Array) {
+    this.first ??= data;
     const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
     const at = (box: string) => {
       const name = [...box].map((letter) => letter.charCodeAt(0));

@@ -772,15 +772,20 @@ describe("File Manager opening a launcher", () => {
 
 describe("File Manager previewing a text file", () => {
   /** What the server answers for a file, and how the pane shows it. */
-  async function preview(answered: { content: string; utf8?: boolean }, read: SystemHandle["fs"]["read"]) {
+  async function preview(
+    answered: { content: string; utf8?: boolean },
+    read: SystemHandle["fs"]["read"],
+    name = "b.txt",
+  ) {
+    const files = [{ ...ENTRIES[0], name, path: name }];
     const get = vi.fn(async (url: string) => ({
-      data: url === "/files/content" ? answered : ENTRIES,
+      data: url === "/files/content" ? answered : files,
       status: 200,
       headers: {},
     }));
     await renderFileManager({ get, read });
     act(() => void container.querySelector<HTMLElement>('[aria-label="Show preview pane"]')!.click());
-    act(() => void container.querySelector<HTMLElement>('[data-entry-path="b.txt"]')!.click());
+    act(() => void container.querySelector<HTMLElement>(`[data-entry-path="${name}"]`)!.click());
     await vi.waitFor(async () => {
       await act(() => new Promise((r) => setTimeout(r, 0)));
       expect(container.querySelector("pre")).not.toBeNull();
@@ -806,6 +811,11 @@ describe("File Manager previewing a text file", () => {
     const read = vi.fn(async () => old);
     expect(await preview({ content: "Ședință", utf8 }, read)).toEqual({ shown: "Ședință", requests: 1 });
     expect(read).not.toHaveBeenCalled();
+  });
+
+  it.each(["film.srt", "film.vtt", "FILM.SRT"])("shows the text of a subtitle file, %s", async (name) => {
+    const content = "00:01.000 --> 00:02.500\nBună ziua.";
+    expect(await preview({ content }, async () => old, name)).toEqual({ shown: content, requests: 1 });
   });
 
   it("shows the server's text when the bytes can't be read", async () => {

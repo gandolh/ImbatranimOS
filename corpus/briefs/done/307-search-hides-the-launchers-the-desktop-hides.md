@@ -58,3 +58,17 @@ All settled. None is open.
 - Turned off in Settings and on again, a built-in's launcher leaves the results and comes back.
 - The tests of `desktopItems` that are there today pass unchanged.
 - `npm run check` exits 0. Deploy step: `server`, the owner's.
+
+## Outcome (2026-12-27)
+
+Built as decided. Ready for deploy (`server`). The rule is `launcherApp` in `apps/core/src/shared/components/desktop/desktopFolder.ts`: the app a launcher
+opens, or nothing when it names none of the enabled apps. `desktopItems` uses it, and so does `filesSource`, which both searches read.
+
+- **How search knows the file:** the desktop keeps the launchers it has read by their path, and it reads only those that lie straight in its folder. So
+  a file in a folder of the Desktop, one outside it, and one whose text wasn't read are never left out.
+- **Tests:** a new `filesSource.test.ts`, over the backend's answers. Three of its four cases failed before: a removed app with a launcher that names
+  none, an app turned off and on again, and the two other places. The fourth holds that a missing answer hides nothing. The tests of `desktopItems`
+  pass without a change.
+
+The walk with a Linux app that was installed and removed is in [the log](../../log.md), in the entry about the walk of briefs 295 to 333. The full
+`npm run check` runs once, on the merged main.

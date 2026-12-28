@@ -61,3 +61,27 @@ All settled. None is open.
 - A film with AAC and a second track plays the first, as before.
 - The other tests of `apps/add-ons/media-player/src/film/openFilm.test.ts` pass unchanged.
 - `npm run check` exits 0.
+
+## Outcome (2026-12-27)
+
+Built as decided. Ready for deploy (`server`). `chooseSound` in `apps/add-ons/media-player/src/film/openFilm.ts` asks for the main track first. When it
+can't be played, it takes the first track of the file in the same language that can be, and passes over a commentary and a track for people who can't
+hear or see well.
+
+Three films of a minute, made with ffmpeg: H.264, a main track with a tone of 440 Hz, and an AC-3 track with one of 880 Hz. The strongest tone, read
+with an `AnalyserNode` after four seconds of playing, on a page of its own with the player's code:
+
+| Film | Before | After |
+|---|---|---|
+| DTS main, AC-3 in the same language | silent | 880 Hz |
+| DTS main, AC-3 in another language | silent | silent |
+| AAC main, AC-3 in the same language | 440 Hz | 440 Hz |
+
+- **A track without a language in the file counts as English,** because Matroska says so. Mediabunny reads it that way, so a DTS track without the
+  field and an AC-3 track marked `eng` are the same language. A track marked as unknown is the same as another unknown one, and as no other.
+- **The codes are compared as they are written.** A file that marks one track `ron` and another `rum` counts as two languages, and stays silent.
+- The test film can hold several sound tracks now, DTS and Opus among them. Five of the seven new tests failed before the change. The other two hold
+  what stays: the main track first, and silence rather than another language.
+
+The same films in the built desktop are in [the log](../../log.md), in the entry about the walk of briefs 295 to 333. The full `npm run check` runs
+once, on the merged main.

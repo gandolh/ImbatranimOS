@@ -56,46 +56,61 @@ export function unregisterAppSources(appId: string): void {
 }
 
 const APP_LIMIT = 5;
+/** The tier of an app whose letters only come in the right order somewhere in its words. */
+const LOOSE = 6;
+
+type Result = { id: string; group: string; label?: string; subtitle?: string };
+
+const typed = (query: string) => query.trim().toLowerCase();
+const isApp = (item: Result) => item.group === "Apps";
 
 function appTier(q: string, name: string, description: string, meta: string[]): number {
   const n = name.toLowerCase();
-  if (n.startsWith(q)) return 0;
-  if (n.split(/[^a-z0-9]+/).some((w) => w.startsWith(q))) return 1;
-  if (n.includes(q)) return 2;
-  if (meta.some((m) => m.toLowerCase().includes(q))) return 3;
-  if (description.toLowerCase().includes(q)) return 4;
-  return 5;
+  if (n === q) return 0;
+  if (n.startsWith(q)) return 1;
+  if (n.split(/[^a-z0-9]+/).some((w) => w.startsWith(q))) return 2;
+  if (n.includes(q)) return 3;
+  if (meta.some((m) => m.toLowerCase().includes(q))) return 4;
+  if (description.toLowerCase().includes(q)) return 5;
+  return LOOSE;
+}
+
+/** The apps among `items`, the best match for `q` on top. Equal ones stay in their order. */
+function orderedApps<T extends Result>(items: T[], q: string): { item: T; tier: number }[] {
+  const enabled = getEnabledApps();
+  return items
+    .filter(isApp)
+    .map((item) => {
+      const app = enabled.find((a) => `app:${a.id}` === item.id);
+      return { item, tier: appTier(q, item.label ?? app?.name ?? "", item.subtitle ?? "", app?.meta ?? []) };
+    })
+    .sort((a, b) => a.tier - b.tier);
+}
+
+/** The palette's order: apps first, the best match on top, then the rest as it was found. As found while nothing is typed. */
+export function appsFirst<T extends Result>(items: T[], query: string): T[] {
+  const q = typed(query);
+  if (!q) return items;
+  return [...orderedApps(items, q).map(({ item }) => item), ...items.filter((item) => !isApp(item))];
 }
 
 /**
- * Apps first, ranked by match quality and capped so files still show, then every
+ * Start's order: apps first, ranked by match quality and capped so files still show, then every
  * other group in source order. Pure subsequence matches are dropped when a better
  * one exists. Results that point at the same path (a file found by search and by
  * recents) appear once.
  */
-export function rankApps<T extends { id: string; group: string; label?: string; subtitle?: string }>(
-  items: T[],
-  query = "",
-  appLimit = APP_LIMIT,
-): T[] {
-  const q = query.trim().toLowerCase();
-  let apps = items.filter((i) => i.group === "Apps");
+export function rankApps<T extends Result>(items: T[], query = "", appLimit = APP_LIMIT): T[] {
+  const q = typed(query);
+  let apps = items.filter(isApp);
   if (q) {
-    const enabled = getEnabledApps();
-    const scored = apps.map((item, order) => {
-      const app = enabled.find((a) => `app:${a.id}` === item.id);
-      const tier = appTier(q, item.label ?? app?.name ?? "", item.subtitle ?? "", app?.meta ?? []);
-      return { item, tier, order };
-    });
-    const best = Math.min(...scored.map((s) => s.tier));
-    apps = scored
-      .filter((s) => best >= 5 || s.tier < 5)
-      .sort((a, b) => a.tier - b.tier || a.order - b.order)
-      .map((s) => s.item);
+    const ordered = orderedApps(items, q);
+    const hasBetter = ordered.some(({ tier }) => tier < LOOSE);
+    apps = ordered.filter(({ tier }) => !hasBetter || tier < LOOSE).map(({ item }) => item);
   }
   const seen = new Set<string>();
   const others = items
-    .filter((i) => i.group !== "Apps")
+    .filter((i) => !isApp(i))
     .filter((i) => {
       if (!i.subtitle) return true;
       if (seen.has(i.subtitle)) return false;

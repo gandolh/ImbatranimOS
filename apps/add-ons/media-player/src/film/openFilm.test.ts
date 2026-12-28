@@ -125,6 +125,102 @@ describe("a film rewrapped in the tab", () => {
   });
 });
 
+describe("a film with more than one sound track", () => {
+  const AAC = 'audio/mp4; codecs="mp4a.40.2"';
+  const OPUS = 'audio/mp4; codecs="opus"';
+
+  /** What the browser is given beside the picture: the sound that is heard, or nothing for a silent film. */
+  async function heard(sound: Extract<Parameters<typeof makeFilm>[0]["sound"], unknown[]>) {
+    const { browser, start } = await open({ seconds: 10, keyEvery: 5, sound });
+    expect(start).toBe("playing");
+    return browser.film().types.slice(1);
+  }
+
+  it("plays the main one when it can, whatever comes after it", async () => {
+    const others = [{ codec: "opus", language: "eng" }] as const;
+    expect(await heard([{ codec: "aac", language: "eng" }, ...others])).toEqual([AAC]);
+    expect(await heard([{ codec: "aac", language: "eng", disposition: { commentary: true } }, ...others])).toEqual([
+      AAC,
+    ]);
+  });
+
+  it("plays the next one in the same language when the main one can't be played", async () => {
+    expect(
+      await heard([
+        { codec: "dts", language: "eng" },
+        { codec: "opus", language: "eng" },
+        { codec: "aac", language: "eng" },
+      ]),
+    ).toEqual([OPUS]);
+    expect(
+      await heard([
+        { codec: "dts", language: "eng" },
+        { codec: "dts", language: "eng" },
+        { codec: "aac", language: "ron" },
+        { codec: "opus", language: "eng" },
+      ]),
+    ).toEqual([OPUS]);
+  });
+
+  it("counts two that name no language as the same", async () => {
+    expect(await heard([{ codec: "dts" }, { codec: "aac" }])).toEqual([AAC]);
+  });
+
+  it("stays silent rather than change its language", async () => {
+    expect(
+      await heard([
+        { codec: "dts", language: "eng" },
+        { codec: "aac", language: "ron" },
+      ]),
+    ).toEqual([]);
+    expect(await heard([{ codec: "dts", language: "eng" }, { codec: "aac" }])).toEqual([]);
+  });
+
+  it.each(["commentary", "hearingImpaired", "visuallyImpaired"] as const)(
+    "passes over a track that is marked %s",
+    async (mark) => {
+      const marked = { codec: "aac", language: "eng", disposition: { [mark]: true } } as const;
+      expect(await heard([{ codec: "dts", language: "eng" }, marked])).toEqual([]);
+      expect(await heard([{ codec: "dts", language: "eng" }, marked, { codec: "opus", language: "eng" }])).toEqual([
+        OPUS,
+      ]);
+    },
+  );
+});
+
+describe("the colours of a rewrapped film", () => {
+  /** The colr box of the first piece: primaries, transfer and matrix by their numbers in ISO 23091-2, then the range. */
+  async function colr(film: Pick<Parameters<typeof makeFilm>[0], "size" | "colours">) {
+    const { browser, held } = await open({ seconds: 10, keyEvery: 5, ...film });
+    await settled(held);
+    const first = browser.film().buffers[0].first ?? new Uint8Array();
+    const at = [...first.keys()].find((i) => String.fromCharCode(...first.subarray(i, i + 8)) === "colrnclx");
+    if (at === undefined) return null;
+    const view = new DataView(first.buffer, first.byteOffset + at + 8, 7);
+    return [view.getUint16(0), view.getUint16(2), view.getUint16(4), view.getUint8(6)];
+  }
+
+  it("are named by the size of the picture when the film names none", async () => {
+    expect(await colr({ size: [1276, 718] })).toEqual([6, 6, 6, 0]);
+    expect(await colr({ size: [1280, 720] })).toEqual([1, 1, 1, 0]);
+  });
+
+  it("are the film's own when it names them, whatever its size", async () => {
+    const named = (name: "bt709" | "smpte170m") => ({
+      primaries: name,
+      transfer: name,
+      matrix: name,
+      fullRange: false,
+    });
+    expect(await colr({ size: [640, 360], colours: named("bt709") })).toEqual([1, 1, 1, 0]);
+    expect(await colr({ size: [1280, 720], colours: named("smpte170m") })).toEqual([6, 6, 6, 0]);
+  });
+
+  it("stay as they are when it names one of the three", async () => {
+    expect(await colr({ size: [640, 360], colours: { matrix: "bt709" } })).toEqual([2, 2, 1, 0]);
+  });
+});
+
 describe("a film with Dolby sound", () => {
   it("starts the decoder's worker from a file of our own address, never from a blob", async () => {
     const workers: string[] = [];

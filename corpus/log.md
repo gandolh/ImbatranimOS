@@ -8527,7 +8527,7 @@ code before it became a brief. Nothing was built.
 - [Brief 294](briefs/done/294-the-later-of-two-zip-entries-with-one-name-wins.md), Of two zip entries with one name,
   the later one is what lands on the disk: a zip that writes one path twice always leaves the later one, as `unzip -o`
   does.
-- [Brief 295](briefs/todo/295-files-previews-the-text-of-a-subtitle-file.md), Files previews the text of a subtitle
+- [Brief 295](briefs/done/295-files-previews-the-text-of-a-subtitle-file.md), Files previews the text of a subtitle
   file: the preview pane shows the text of an .srt or .vtt file.
 - [Brief 296](briefs/done/296-a-restore-says-that-the-disk-is-full-for-the-database-too.md), A restore says that the
   disk is full when the database runs out of room too: a restore whose database fills the disk answers with the
@@ -8552,13 +8552,13 @@ code before it became a brief. Nothing was built.
 - [Brief 303](briefs/done/303-the-web-build-lists-the-licences-of-its-packages.md), The web build carries the licence
   texts of every package in it: the desktop's build writes a file with the licence of every package it bundles, and
   the notice by hand is checked against what is installed.
-- [Brief 304](briefs/todo/304-the-command-palette-puts-the-named-app-first.md), The command palette puts the app you
+- [Brief 304](briefs/done/304-the-command-palette-puts-the-named-app-first.md), The command palette puts the app you
   name first: an app's name typed into the command palette puts that app first, so Enter opens it.
-- [Brief 305](briefs/todo/305-notepads-bar-grows-with-its-buttons-on-a-touch-screen.md), Notepad's bar grows with its
+- [Brief 305](briefs/done/305-notepads-bar-grows-with-its-buttons-on-a-touch-screen.md), Notepad's bar grows with its
   buttons on a touch screen: on a touch screen Notepad's bar is as high as its buttons and wraps when they don't fit.
 - [Brief 306](briefs/todo/306-a-dead-key-makes-its-letter-in-every-linux-app.md), A dead key makes its letter in every
   Linux app: a dead key and a letter give the accented letter in GTK 4 apps too.
-- [Brief 307](briefs/todo/307-search-hides-the-launchers-the-desktop-hides.md), Search doesn't list a launcher that
+- [Brief 307](briefs/done/307-search-hides-the-launchers-the-desktop-hides.md), Search doesn't list a launcher that
   the desktop hides: search leaves out the launcher of an app that is gone or turned off.
 - [Brief 308](briefs/todo/308-a-linux-window-is-announced-before-its-first-picture.md), A Linux window is announced
   before its first picture: the host sends what waits in the outbox before the frames of the same step.
@@ -8613,10 +8613,10 @@ code before it became a brief. Nothing was built.
 - [Brief 329](briefs/todo/329-a-terminal-reconnects-after-an-ended-sign-in.md), waits for its drawing, A Terminal
   has a Reconnect button after an ended sign-in: after an ended sign-in a Terminal comes back to its shell with
   Reconnect, without a reload of the page.
-- [Brief 330](briefs/todo/330-a-film-without-a-colour-matrix-has-the-right-colours.md), A rewrapped film that names no
+- [Brief 330](briefs/done/330-a-film-without-a-colour-matrix-has-the-right-colours.md), A rewrapped film that names no
   colours looks as it does in the browser's own player: a rewrapped film that doesn't name its colour matrix gets the
   one that the browser's own player would assume.
-- [Brief 331](briefs/todo/331-a-film-plays-the-sound-track-the-browser-can.md), A film whose first sound track can't
+- [Brief 331](briefs/done/331-a-film-plays-the-sound-track-the-browser-can.md), A film whose first sound track can't
   be played plays the next one that can: a film whose main sound is DTS or TrueHD plays another track in the same
   language when it has one.
 - [Brief 332](briefs/todo/332-a-silent-film-says-why.md), waits for its drawing, A film whose sound can't be played
@@ -8826,3 +8826,58 @@ Ready for deploy.
 unpacks only the later one, as `unzip -o` does, and says nothing about it. The rule is on
 [the decisions page](wiki/decisions-desktop.md#2026-12-27--archives-in-files-of-two-zip-entries-for-one-path-the-later-one-is-unpacked), and
 [brief 294](briefs/done/294-the-later-of-two-zip-entries-with-one-name-wins.md) has the comparison. Ready for deploy.
+## [2026-12-27] done | A rewrapped film that names no colours looks as it does in the browser's own player
+
+A film that names neither primaries, transfer nor matrix gets the ones Chrome's `<video>` would take: BT.601 under 720 lines and BT.709 from there
+on, and BT.601 at every size for VP9 and AV1. A film that names any of the three stays as it was. The measured colours are in
+[the outcome](briefs/done/330-a-film-without-a-colour-matrix-has-the-right-colours.md). Ready for deploy.
+
+## [2026-12-27] done | A film whose first sound track can't be played plays the next one that can
+
+A film whose main sound is DTS or TrueHD plays its next sound track in the same language when the browser can play that one. A commentary, a track
+for people who can't hear or see well, and a track in another language aren't taken, so such a film stays silent. The main track is still the first
+choice. The tones that were measured are in [the outcome](briefs/done/331-a-film-plays-the-sound-track-the-browser-can.md). Ready for deploy.
+
+## [2026-12-27] done | Files previews the text of a subtitle file
+
+The preview pane in Files shows the text of an `.srt` and a `.vtt` file, where it showed a card with the name. Nothing else about them changes: not
+their icon, and not what opens them. [Brief 295](briefs/done/295-files-previews-the-text-of-a-subtitle-file.md). Ready for deploy.
+
+## [2026-12-27] done | The command palette puts the app you name first
+
+With something typed, the palette lists apps first, the best match on top, in the order Start has. "Media Player" and Enter opens the Media Player,
+where it opened Calculator. In both places an app whose whole name was typed stands above one whose name goes on. The palette still shows every
+result. [Brief 304](briefs/done/304-the-command-palette-puts-the-named-app-first.md). Ready for deploy.
+
+## [2026-12-27] done | Search doesn't list a launcher that the desktop hides
+
+Start's search and the command palette leave out a launcher in the Desktop folder that names no app, or one that was removed or is turned off, as the
+desktop does. One rule serves both. The file stays where it is, and Files still shows it.
+[Brief 307](briefs/done/307-search-hides-the-launchers-the-desktop-hides.md). Ready for deploy.
+
+## [2026-12-27] done | Notepad's bar grows with its buttons on a touch screen
+
+On a touch-only screen Notepad's bar is as high as its buttons and wraps when they don't fit beside the name, as brief 142 decided for every bar. Save
+was cut off at the top on a phone and on a tablet. With a mouse nothing changes.
+[Brief 305](briefs/done/305-notepads-bar-grows-with-its-buttons-on-a-touch-screen.md). Ready for deploy.
+
+## [2026-12-28] done | The walk of briefs 295 to 333, for 295, 304, 305, 307, 330 and 331
+
+The built server and the built page in Chrome, each on a scratch home, beside a build of the code from before these six briefs. Brief 333 is a
+measurement and has no part in this walk.
+
+- **295:** the preview pane showed "Şedinţă la ora nouă." from an `.srt` in windows-1250, and the text of a `.vtt`, in light and in dark. A `.sub`, a type
+  the pane doesn't know, still had its card.
+- **304:** from the taskbar's Search button, "Media Player" and Enter opened the Media Player, where the older build opened Calculator. "Terminal" and Enter
+  opened a Terminal, where the older build had a Terminal setting as its first row and opened no window. "calculator" in Start gave the same rows in both
+  builds. `palette.spec.ts` passes without a change, on the two desktop sizes and the two phone sizes.
+- **305:** at 390x844 and 820x1180, in light and dark, every button of Notepad's bar was whole and nothing ran off the side, also with a long name and
+  with the split view. The heights, and the captures with a mouse at 1280x800, are in
+  [the outcome](briefs/done/305-notepads-bar-grows-with-its-buttons-on-a-touch-screen.md).
+- **307:** the terminal foot was installed, found in both searches, and removed in Settings. Its launchers were gone from Start and from the palette without
+  a reload. Files still showed them, with the same bytes and the same dates. Calculator's launcher left both searches when the app was turned off and came
+  back with it. An app that is removed by a call to the API keeps its rows in a page that is open, because the page doesn't hear of it.
+- **330:** the four silent H.264 films, 640x360 to 1280x720, had the same red, green, blue and white as MKV and as MP4, to the last digit. The two films
+  that name their colours looked as they did in the older build.
+- **331:** the film with DTS and with AC-3 in the same language played at 880 Hz, the tone of its AC-3 track, and was silent in the older build. With the
+  AC-3 track in another language it stayed silent. The film with AAC first played its first track, at 439 Hz, in both builds.

@@ -53,6 +53,12 @@ describe("the core command sources", () => {
     expect(ranked.map((i) => i.id)).toEqual(["app:notepad", "app:sticky", "app:anno", "app:bm", "app:todo"]);
   });
 
+  it("puts an app with the whole name above one whose name goes on", () => {
+    const items = [app("tx-pro", "Terminal Pro", "Shell"), app("tx", "Terminal", "Shell")];
+    expect(rankApps(items, "terminal").map((i) => i.id)).toEqual(["app:tx", "app:tx-pro"]);
+    expect(rankApps(items, "term").map((i) => i.id)).toEqual(["app:tx-pro", "app:tx"]);
+  });
+
   it("drops pure subsequence matches when better ones exist, keeps them otherwise", () => {
     const items = [app("tx", "Terminal", "Shell"), app("notepad", "Notepad", "Text")];
     expect(rankApps(items, "note").map((i) => i.id)).toEqual(["app:notepad"]);

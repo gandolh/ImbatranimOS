@@ -1,5 +1,7 @@
 import { api } from "../../lib/axios";
 import { openApp } from "../intents/openApp";
+import { launcherApp, useDesktopFolderStore } from "../components/desktop/desktopFolder";
+import { getEnabledApps } from "../registry/enabledApps";
 import type { CommandSource, CommandItem } from "./CommandSourcesRegistry";
 
 const GROUP = "Files";
@@ -33,6 +35,15 @@ export function decodeId(id: string): { root: string; type: string; path: string
 }
 
 /**
+ * Whether the desktop hides this file. It knows the launchers that lie straight in its folder, by their path. One it hasn't
+ * read, and any other file, isn't hidden.
+ */
+function isHiddenLauncher(path: string): boolean {
+  const { launchers } = useDesktopFolderStore.getState();
+  return path in launchers && launcherApp(launchers[path], getEnabledApps()) === undefined;
+}
+
+/**
  * Command-palette source backed by the jailed backend FS search. Debounce is
  * handled by the palette input, so this stays a thin fetch. Any failure returns
  * [] so a down/erroring backend just drops this source (existing behavior).
@@ -47,12 +58,14 @@ export const filesSource: CommandSource = {
       const { data } = await api.get<SearchResponse>("/files/search", {
         params: { root: SEARCH_ROOT, query: q },
       });
-      return data.items.map((hit) => ({
-        id: encodeId(hit),
-        label: hit.name,
-        subtitle: hit.path,
-        group: GROUP,
-      }));
+      return data.items
+        .filter((hit) => !isHiddenLauncher(hit.path))
+        .map((hit) => ({
+          id: encodeId(hit),
+          label: hit.name,
+          subtitle: hit.path,
+          group: GROUP,
+        }));
     } catch {
       return [];
     }

@@ -7,7 +7,7 @@ tags: [linux-apps, desktop, search]
 
 # A removed Linux app leaves its launcher behind
 
-Promoted on 2026-12-27 to [brief 307](../briefs/todo/307-search-hides-the-launchers-the-desktop-hides.md).
+Promoted on 2026-12-27 to [brief 307](../briefs/done/307-search-hides-the-launchers-the-desktop-hides.md).
 
 Seen by the builder of [brief 259](../briefs/done/259-the-script-tests-run-in-the-gate.md) on 2026-12-25. After a Linux app is removed, its launcher
 `linux-<app>.desktop` stays in `~/Desktop`. The desktop hides it, but Start's search lists it as a file, with an empty icon

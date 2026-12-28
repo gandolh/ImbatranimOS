@@ -3,7 +3,7 @@ import { PaletteDialog } from "@imbatranim/ui";
 import { Search } from "lucide-react";
 import { cn } from "@imbatranim/ui";
 import { searchAllSources, activateItem, type CommandItem } from "../commands/CommandSourcesRegistry";
-import "../commands/coreSources";
+import { appsFirst } from "../commands/coreSources";
 
 type Props = {
   open: boolean;
@@ -48,7 +48,7 @@ export function CommandPalette({ open, onClose }: Props) {
       try {
         const results = await searchAllSources(query);
         if (reqId !== reqIdRef.current) return;
-        setItems(results);
+        setItems(appsFirst(results, query));
         setSelectedIndex(0);
       } finally {
         if (reqId === reqIdRef.current) setLoading(false);

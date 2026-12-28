@@ -51,3 +51,14 @@ All settled. None is open.
   invented `.vtt` shows its text. Look at a capture of each, light and dark.
 - A file of a type the pane doesn't know still shows its card.
 - `npm run check` exits 0.
+
+## Outcome (2026-12-27)
+
+Built as decided. Ready for deploy (`server`). `srt` and `vtt` are in the list of text files in `apps/add-ons/file-manager/src/lib/fileKind.ts`, which only the
+preview pane reads. The three cases (`.srt`, `.vtt` and `.SRT`) failed before. The list has one type a line now, because Prettier breaks it at that
+length.
+
+A subtitle file over 1 MB shows the same card as before with "Too large to preview" on it, as every text file does.
+
+The windows-1250 file and the captures in light and dark are in [the log](../../log.md), in the entry about the walk of briefs 295 to 333. The full
+`npm run check` runs once, on the merged main.

@@ -310,7 +310,7 @@ describe("MarketplaceSettings: problems", () => {
       },
     });
     await render();
-    expect(container.textContent).toContain("Installed apps that could not be read");
+    expect(container.textContent).toContain("Apps that could not be read");
     expect(container.textContent).toContain("Catalog entries that could not be read");
     expect(container.textContent).toContain("broken.json");
 
@@ -326,6 +326,35 @@ describe("MarketplaceSettings: problems", () => {
       await new Promise((r) => setTimeout(r, 0));
     });
     expect(del).toHaveBeenCalledWith("/marketplace/apps/x-dead00000000");
+  });
+
+  it("offers Clear, without a question, for each app from a URL that never got installed and whose record is damaged", async () => {
+    const problem = "from a URL, did not finish installing, and its stored record is damaged. Clear it";
+    const never = (appId: string) => ({ file: "github.com/o/r", problem, appId, neverInstalled: true as const });
+    const damaged = "installed from a URL, but its stored manifest is damaged. Uninstall it";
+    let problems = [
+      { file: "x-dead00000000", problem: damaged, appId: "x-dead00000000" },
+      never("x-aaaa00000000"),
+      never("x-bbbb00000000"),
+    ];
+    get.mockImplementation(() => Promise.resolve({ data: { apps: [urlApp()], problems } }));
+    del.mockImplementation((path: string) => {
+      problems = problems.filter((p) => path !== `/marketplace/apps/${p.appId}`);
+      return Promise.resolve({});
+    });
+    await render();
+    const lines = () => [...container.querySelectorAll("li")].map((li) => li.textContent);
+    const [installed, cleared] = [`x-dead00000000: ${damaged}Uninstall`, `github.com/o/r: ${problem}Clear`];
+    expect(lines()).toEqual([installed, cleared, cleared]);
+
+    const clear = [...container.querySelectorAll("li")][2].querySelector("button");
+    await act(async () => clear?.click());
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 0));
+    });
+    expect(document.querySelector('[role="dialog"], [role="alertdialog"]')).toBeNull();
+    expect(lines()).toEqual([installed, cleared]);
+    expect(problems.map((p) => p.appId)).toEqual(["x-dead00000000", "x-aaaa00000000"]);
   });
 });
 
@@ -345,7 +374,7 @@ describe("MarketplaceSettings: a prebuilt app from a URL left from before", () =
     expect(row.textContent).toContain("No longer supported");
     expect(row.textContent).toContain("github.com/o/r · main · aaaaaaa · in sub");
     expect([...row.querySelectorAll("button")].map((b) => b.textContent)).toEqual(["Uninstall"]);
-    expect(container.textContent).not.toContain("Installed apps that could not be read");
+    expect(container.textContent).not.toContain("Apps that could not be read");
   });
 
   it("names it by what the listing has when its source no longer reads", async () => {

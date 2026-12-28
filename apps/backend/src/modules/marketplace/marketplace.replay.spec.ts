@@ -1,5 +1,5 @@
 import type { ConfigService } from "@nestjs/config";
-import { ConflictException, NotFoundException } from "@nestjs/common";
+import { ConflictException, Logger, NotFoundException } from "@nestjs/common";
 import * as fs from "fs/promises";
 import * as os from "os";
 import { join } from "path";
@@ -328,6 +328,7 @@ describe("the Marketplace, in the orders the model found", () => {
     expect(await store.listed(URL_ID)).toMatchObject([
       { name: "Notes", source, trust: { by: "owner", verified: false }, installed: null, job: CUT_OFF },
     ]);
+    expect((await store.list()).problems).toEqual([]);
 
     await installFromUrl("00000002");
     await store.settled();
@@ -468,16 +469,103 @@ describe("the Marketplace, in the orders the model found", () => {
     expect(await listed()).toEqual({ installed: null, job: CUT_OFF });
   });
 
-  it("an app from a URL whose kept manifest no longer reads leaves the rest of the list as it is", async () => {
-    stops = [];
-    install();
-    await waiting(1);
-    await installFromUrl("00000001");
-    dbs.db.prepare("UPDATE marketplace_installs SET manifest = '{' WHERE id = ?").run(URL_ID);
-    await restart();
+  describe("an app from a URL that did not finish installing and whose kept record no longer reads", () => {
+    const LINE = {
+      problem: "from a URL, did not finish installing, and its stored record is damaged. Clear it",
+      appId: URL_ID,
+      neverInstalled: true,
+    };
+    let warnings: string[];
+    let warn: jest.SpyInstance;
 
-    expect(await store.listed(URL_ID)).toEqual([]);
-    expect((await listed()).job).toEqual(CUT_OFF);
+    beforeEach(() => {
+      warnings = [];
+      warn = jest.spyOn(Logger.prototype, "warn").mockImplementation((line: string) => void warnings.push(line));
+    });
+
+    afterEach(() => warn.mockRestore());
+
+    const problems = async () => (await store.list()).problems;
+
+    /** Cuts the installs of "demo" and of the app from a URL off, and one column of the latter's record in half. */
+    const cutOffWithDamaged = async (column: "manifest" | "source") => {
+      stops = [];
+      install();
+      await waiting(1);
+      await installFromUrl("00000001");
+      const half = `${column} = substr(${column}, 1, length(${column}) / 2)`;
+      dbs.db.prepare(`UPDATE marketplace_installs SET ${half} WHERE id = ?`).run(URL_ID);
+      await restart();
+      expect(await problems()).toHaveLength(1);
+    };
+
+    it("has a line that names its repository when its manifest is damaged, and the rest of the list is as it was", async () => {
+      await cutOffWithDamaged("manifest");
+
+      expect(await problems()).toEqual([{ file: "example.com/r.git", ...LINE }]);
+      expect(await store.listed(URL_ID)).toEqual([]);
+      expect(await listed()).toEqual({ installed: null, job: CUT_OFF });
+      expect(warnings).toEqual([
+        `${URL_ID}, from a URL, did not finish installing, and its stored manifest is damaged`,
+      ]);
+    });
+
+    it("has a line that names its id when its source is damaged", async () => {
+      await cutOffWithDamaged("source");
+
+      expect(await problems()).toEqual([{ file: URL_ID, ...LINE }]);
+      expect(warnings).toEqual([`${URL_ID}, from a URL, did not finish installing, and its stored source is damaged`]);
+    });
+
+    it("goes when it is cleared, and does not come back with the next restart", async () => {
+      await cutOffWithDamaged("manifest");
+      await store.uninstall(URL_ID);
+      expect(await problems()).toEqual([]);
+      await restart();
+
+      expect(await problems()).toEqual([]);
+      expect(await listed()).toEqual({ installed: null, job: CUT_OFF });
+      expect(warnings).toHaveLength(1);
+    });
+
+    it("goes when a new check installs it", async () => {
+      await cutOffWithDamaged("source");
+      await installFromUrl("00000002");
+      expect(await problems()).toEqual([]);
+      await store.settled();
+
+      expect(await problems()).toEqual([]);
+      expect(await store.listed(URL_ID)).toMatchObject([{ installed: { missing: false }, job: null }]);
+    });
+
+    it("is not an installed one: a reinstall keeps no manifest, and a damaged row has its own words", async () => {
+      await installFromUrl("00000001");
+      await store.settled();
+      fetchFails = true;
+      store.install(URL_ID);
+      await store.settled();
+      await restart();
+      expect(await store.listed(URL_ID)).toMatchObject([{ installed: { missing: false }, job: CUT_OFF }]);
+      expect(await problems()).toEqual([]);
+
+      dbs.db.prepare("UPDATE marketplace_apps SET manifest = '{' WHERE id = ?").run(URL_ID);
+      const problem = "installed from a URL, but its stored manifest is damaged. Uninstall it";
+      expect(await problems()).toEqual([{ file: URL_ID, problem, appId: URL_ID }]);
+      expect(warnings).toEqual([]);
+    });
+
+    it("is not one that a restore took away after its reinstall had failed", async () => {
+      const copy = join(home, "copy.sqlite");
+      dbs.snapshotTo(copy);
+      await installFromUrl("00000001");
+      await store.settled();
+      fetchFails = true;
+      store.install(URL_ID);
+      await store.settled();
+      dbs.replaceWith(copy);
+
+      expect(await problems()).toEqual([]);
+    });
   });
 
   it("an app's row and its accepted install change together, or neither does", async () => {

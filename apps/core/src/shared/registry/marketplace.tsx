@@ -200,13 +200,15 @@ export type MarketplaceListing = {
    * Catalog files that could not be read, and installed apps that cannot run;
    * the latter carry `appId` so the pane can uninstall them. `retired` marks a
    * prebuilt app from a URL, a kind this OS no longer runs, with its name and
-   * source as far as its record still reads.
+   * source as far as its record still reads. `neverInstalled` marks a failed
+   * install from a URL whose stored record is damaged, for the pane to clear.
    */
   problems: {
     file: string;
     problem: string;
     appId?: string;
     retired?: { name: string; source: AppSource | null };
+    neverInstalled?: true;
   }[];
 };
 

@@ -8604,7 +8604,7 @@ code before it became a brief. Nothing was built.
 - [Brief 326](briefs/done/326-a-failed-installs-row-can-be-ended-and-read.md), waits for its drawing, The row of a
   failed install can be ended and its reason read: a failed update has a button that puts its row back, and the whole
   reason can be read on a phone.
-- [Brief 327](briefs/todo/327-a-failed-install-with-a-damaged-record-can-be-cleared.md), waits for its drawing, A
+- [Brief 327](briefs/done/327-a-failed-install-with-a-damaged-record-can-be-cleared.md), waits for its drawing, A
   failed install whose record is damaged is named and can be cleared: a failed install from a URL whose stored record
   no longer reads has a line in the Marketplace and a way to clear it.
 - [Brief 328](briefs/done/328-a-terminal-closed-while-offline-ends-its-shell.md), A Terminal that is closed while
@@ -8656,7 +8656,7 @@ README and the sketch are in `design/326-a-failed-installs-row-can-be-ended-and-
 
 ## [2026-12-27] unblocked | Brief 327: the owner's yes to the drawing
 
-[Brief 327](briefs/todo/327-a-failed-install-with-a-damaged-record-can-be-cleared.md) is free to build. The owner
+[Brief 327](briefs/done/327-a-failed-install-with-a-damaged-record-can-be-cleared.md) is free to build. The owner
 chose the wording of the line beside it: no capital, no full stop, and it ends "Clear it". The pictures, their README
 and the sketch are in `design/327-a-failed-install-with-a-damaged-record-can-be-cleared/`. Moved from `blocked/` to
 `todo/`.
@@ -8813,3 +8813,14 @@ The walk, on a scratch system with the built server and the built page: an updat
 its build. After the start the row had the whole sentence at 1280x800 and at 390x844, light and dark, and the app opened. Dismiss put "Installed" and the
 commit back (204) and asked nothing. After another restart it was still so, the app opened, its log was the same text, and so was every row of
 `marketplace_apps`. The failure of another app was still there. A Dismiss while the update ran was refused (409).
+
+## [2026-12-28] done | A failed install whose record is damaged is named and can be cleared
+
+When the stored record of a failed install from a URL was damaged, the Marketplace said nothing of that app and the record stayed for ever. It has a line
+now under "Apps that could not be read", with Clear, and a start says so once in the server's log. See
+[the outcome](briefs/done/327-a-failed-install-with-a-damaged-record-can-be-cleared.md). Ready for deploy.
+
+The walk, on the same scratch system as the one before: the server was stopped while an app from a URL was built, and the manifest in its record was cut in
+half. After the start the line named its repository, and the log had one warning, with the id and the word "manifest". The other apps were listed as
+before. An installed app whose record was cut the same way kept its words, and its Uninstall asked first. Clear took the line away (204) and asked nothing.
+After another restart it was still gone, and the rows of the three other apps were the same as before the stop.

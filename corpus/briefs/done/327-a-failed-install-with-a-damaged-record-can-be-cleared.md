@@ -95,3 +95,35 @@ Found while the proposal was drawn. Where a line here and a line above differ, t
 - An installed app with a damaged record has the same words and the same button as today.
 - The rows of the other apps in that database are the same before and after.
 - `npm run check` exits 0.
+
+## Outcome (2026-12-28)
+
+Built as decided, with the approved words. Ready for deploy (`all`: the server and the page).
+
+`list` adds a problem for each accepted install of an app from a URL that has no row in `marketplace_apps` and couldn't be
+read, with its `appId` and `neverInstalled: true`. The pane shows it under "Apps that could not be read" with Clear, which is
+the `DELETE` of the app and asks nothing. A start writes one warning: the id, and whether the source or the manifest is
+damaged.
+
+- **The line names the repository** where the stored source still reads, without `https://`, as the rows above it do. Where
+  it doesn't read, it has the app's id.
+- **It comes from the database, not from the jobs in memory** as in the sketch. After a restore from before an app was
+  installed, a failed reinstall of it is still a job, and the sketch would have called a record damaged that isn't there.
+- `url-app-record.ts` is as it was. It has no reader for the source alone, so the service reads the stored source beside a
+  manifest that is known to read.
+- The line may break inside a word, so that a long repository name can't run under the button. The walk had no such name.
+- **Two tests of the pane** had the old heading and have the new one.
+- **The model:** step 4 only. No step of an install or an uninstall changed.
+
+**Beside the drawing:** `proposed-list-1280`, `proposed-list-390` and its dark one were taken again from the built page. The
+differences: the approved words in place of the drawn ones, and the repository in place of the id. The line is longer for
+both reasons: two lines at 1280 px where the drawing has one, and three at 390 px where it has two. The repository is a
+folder on the scratch system there. The rows of apps above the list are others.
+
+| Acceptance | Evidence |
+|---|---|
+| The built page beside the drawing's pictures | Above |
+| A build cut off, its manifest cut in half, a start: the line, the rest of the list as before, the warning. Clear takes it away, also after a restart | The walk, in [the log](../../log.md) (2026-12-28) |
+| An installed app with a damaged record has the same words and the same button | The same walk, and "is not an installed one: …" in `marketplace.replay.spec.ts` |
+| The rows of the other apps in that database are the same before and after | The same walk |
+| `npm run check` exits 0 | Runs on the merged code. Here: `check:fast`, the marketplace specs of the backend, the pane's tests, and the model's ten configs |

@@ -506,18 +506,27 @@ export function MarketplaceSettings({
       </div>
       {brokenApps.length > 0 && (
         <div className="mt-4">
-          <p className="text-on-surface-variant text-label mb-1 font-semibold">Installed apps that could not be read</p>
+          <p className="text-on-surface-variant text-label mb-1 font-semibold">Apps that could not be read</p>
           <ul className="text-label grid gap-1">
-            {brokenApps.map((p) => (
-              <li key={p.file} className="text-on-surface-variant flex items-center gap-2">
-                <span className="min-w-0 flex-1">
-                  <code>{p.file}</code>: {p.problem}
-                </span>
-                <Button size="sm" variant="ghost" onClick={() => void uninstallBroken(required(p.appId, "the app id"))}>
-                  Uninstall
-                </Button>
-              </li>
-            ))}
+            {brokenApps.map((p) => {
+              const appId = required(p.appId, "the app id");
+              return (
+                <li key={appId} className="text-on-surface-variant flex items-center gap-2">
+                  <span className="min-w-0 flex-1 wrap-anywhere">
+                    <code>{p.file}</code>: {p.problem}
+                  </span>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() =>
+                      void (p.neverInstalled ? forget(`/marketplace/apps/${appId}`) : uninstallBroken(appId))
+                    }
+                  >
+                    {p.neverInstalled ? "Clear" : "Uninstall"}
+                  </Button>
+                </li>
+              );
+            })}
           </ul>
         </div>
       )}

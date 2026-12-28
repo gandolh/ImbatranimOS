@@ -40,6 +40,15 @@ const FETCH_TIMEOUT_MS = 5 * 60_000;
 const BUILD_TIMEOUT_MS = 15 * 60_000;
 const NPM_CACHE_CAP_BYTES = 256 * 1024 * 1024;
 const CUT_OFF = "The server restarted before this was installed. Install it again.";
+/** Reads for every source: it stands in for a stored manifest, to read the source beside it alone. */
+const READABLE_MANIFEST = {
+  schemaVersion: NATIVE_MANIFEST_VERSION,
+  name: "App",
+  type: "static",
+  build: { command: ["true"], entry: "dist/app.mjs" },
+  capabilities: [],
+  minSystemVersion: 1,
+};
 /** The most a build may leave in the directory it serves from. */
 export const MAX_SERVED_BYTES = 256 * 1024 * 1024;
 
@@ -69,12 +78,15 @@ export interface Job {
  * it is still installed, and `DELETE marketplace/apps/:appId` removes it.
  * `retired` marks a leftover prebuilt app from a URL, which this OS no longer
  * runs, with its name and source as far as its row still reads.
+ * `neverInstalled` marks a failed install from a URL whose stored record no
+ * longer reads: the same `DELETE` clears it.
  */
 export interface ListingProblem {
   file: string;
   problem: string;
   appId?: string;
   retired?: { name: string; source: AppSource | null };
+  neverInstalled?: true;
 }
 
 /**
@@ -292,7 +304,33 @@ export class MarketplaceService implements OnModuleInit {
       if (!isUrlAppId(row.id)) continue;
       const read = this.readAccepted(row);
       if (read) this.urlJobs.set(row.id, { d: read.descriptor, url: { source: read.source, trust: read.trust } });
+      else if (row.stale === null) {
+        const part = this.acceptedSource(row) ? "manifest" : "source";
+        this.logger.warn(`${row.id}, from a URL, did not finish installing, and its stored ${part} is damaged`);
+      }
     }
+  }
+
+  /**
+   * The failed installs of apps from a URL that aren't installed and that the listing can't show as an app, since their
+   * record no longer reads. It names the repository where the record still has it. A reinstall of an installed app keeps
+   * no manifest, so one with a row of its own is never damaged here.
+   */
+  private damagedInstalls(): ListingProblem[] {
+    const kept = this.dbs.db
+      .prepare(
+        `SELECT id, source FROM marketplace_installs
+          WHERE id NOT IN (SELECT id FROM marketplace_apps) ORDER BY id`,
+      )
+      .all() as Pick<InstalledRow, "id" | "source">[];
+    return kept
+      .filter(({ id }) => isUrlAppId(id) && !this.urlJobs.has(id))
+      .map((row) => ({
+        file: this.acceptedSource(row)?.repo.replace(/^https?:\/\//, "") ?? row.id,
+        problem: "from a URL, did not finish installing, and its stored record is damaged. Clear it",
+        appId: row.id,
+        neverInstalled: true,
+      }));
   }
 
   appsDir(): string {
@@ -434,6 +472,7 @@ export class MarketplaceService implements OnModuleInit {
       if (!rows.has(id) || rows.get(id)?.runtime === "sandboxed")
         out.push(...(await this.entriesOf(k.d, undefined, k.url, verified)));
     }
+    problems.push(...this.damagedInstalls());
     return { apps: out, problems };
   }
 
@@ -637,6 +676,11 @@ export class MarketplaceService implements OnModuleInit {
 
   private readAccepted(row: Pick<InstalledRow, "id" | "source" | "manifest">) {
     return readAcceptedUrlInstall(row, { allowLocalRepos: this.config.get("MARKETPLACE_ALLOW_LOCAL_REPOS") });
+  }
+
+  /** The source of an accepted install, whatever its manifest is like. Null when it no longer reads. */
+  private acceptedSource(row: Pick<InstalledRow, "id" | "source">): AppSource | null {
+    return this.readAccepted({ ...row, manifest: JSON.stringify(READABLE_MANIFEST) })?.source ?? null;
   }
 
   /**

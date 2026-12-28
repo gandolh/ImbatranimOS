@@ -128,6 +128,13 @@ export class MarketplaceController {
     await this.marketplace.uninstall(id, { removeData: removeData === "1" });
   }
 
+  /** DELETE /api/marketplace/apps/:id/failure → forget that the last install failed; the app stays as it is. */
+  @Delete("apps/:id/failure")
+  @HttpCode(HttpStatus.NO_CONTENT)
+  dismissFailure(@Param("id") id: string): void {
+    this.marketplace.dismissFailure(id);
+  }
+
   /** GET /api/marketplace/apps/:id/log → the last build's log, and the server's output. */
   @Get("apps/:id/log")
   async log(@Param("id") id: string, @Res() res: Response): Promise<void> {

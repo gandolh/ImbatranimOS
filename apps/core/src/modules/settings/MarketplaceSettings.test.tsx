@@ -218,6 +218,82 @@ describe("MarketplaceSettings: an app from a URL built from source", () => {
   });
 });
 
+describe("MarketplaceSettings: the row of a failed install", () => {
+  const REASON = "The server restarted before this was installed. Install it again.";
+  const failed = { state: "failed" as const, reason: REASON };
+  const row = () => container.querySelector(`[data-descriptor-id="${ID}"]`)!;
+  const labels = () => [...row().querySelectorAll("button")].map((b) => b.textContent);
+  const line = () => row().querySelector<HTMLElement>('[aria-live="polite"]')!;
+
+  /** A server that has one app and forgets its failure when it is asked to. */
+  const serve = (app: MarketplaceApp) => {
+    get.mockImplementation(() => Promise.resolve({ data: { apps: [{ ...app }], problems: [] } }));
+    del.mockImplementation((path: string) => {
+      if (path !== `/marketplace/apps/${ID}/failure`) return Promise.reject(new Error(`unexpected: ${path}`));
+      app.job = null;
+      return Promise.resolve({});
+    });
+  };
+
+  const press = async (label: string) => {
+    await act(async () => button(label)!.click());
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 0));
+    });
+  };
+
+  it("has Dismiss between Log and Uninstall on an installed app, and a press puts the line back without a question", async () => {
+    serve({ ...urlApp(), job: failed });
+    await render();
+    expect(line().textContent).toBe(`Install failed: ${REASON}`);
+    expect(labels()).toEqual(["Open", "Check for update", "Log", "Dismiss", "Uninstall"]);
+
+    await press("Dismiss");
+    expect(line().textContent).toBe("Installed · aaaaaaa");
+    expect(labels()).toEqual(["Open", "Check for update", "Log", "Uninstall"]);
+    expect(document.querySelector('[role="dialog"], [role="alertdialog"]')).toBeNull();
+  });
+
+  it("keeps Update beside Dismiss while there is a newer commit", async () => {
+    serve({ ...urlApp(), ref: NEW, trust: { by: "verified", at: 1, verified: true }, job: failed });
+    await render();
+    expect(labels()).toEqual(["Open", "Update", "Log", "Dismiss", "Uninstall"]);
+  });
+
+  it("has Clear and no Dismiss on an app that isn't installed, and neither while one is being installed", async () => {
+    serve({ ...urlApp(), installed: null, job: failed });
+    await render();
+    expect(labels()).toEqual(["Install", "Log", "Clear"]);
+
+    act(() => root.unmount());
+    root = createRoot(container);
+    serve({ ...urlApp(), job: { state: "building" } });
+    await render();
+    expect(labels()).toEqual(["Log"]);
+  });
+
+  it("says why when the server refuses, and leaves the failure where it is", async () => {
+    serve({ ...urlApp(), job: failed });
+    const message = "It is being installed; wait for that to finish";
+    del.mockRejectedValue({ response: { data: { message } } });
+    await render();
+    await press("Dismiss");
+    expect(container.textContent).toContain(message);
+    expect(line().textContent).toBe(`Install failed: ${REASON}`);
+  });
+
+  it("shows the whole reason, and cuts the line of every other state with the rest in its title", async () => {
+    serve({ ...urlApp(), job: failed });
+    await render();
+    expect(line().classList.contains("truncate")).toBe(false);
+    expect(line().title).toBe("");
+
+    await press("Dismiss");
+    expect(line().classList.contains("truncate")).toBe(true);
+    expect(line().title).toBe("Installed · aaaaaaa");
+  });
+});
+
 describe("MarketplaceSettings: problems", () => {
   it("offers Uninstall for an installed app whose record is damaged, apart from catalog problems", async () => {
     get.mockResolvedValue({
@@ -234,7 +310,7 @@ describe("MarketplaceSettings: problems", () => {
       },
     });
     await render();
-    expect(container.textContent).toContain("Installed apps that could not be read");
+    expect(container.textContent).toContain("Apps that could not be read");
     expect(container.textContent).toContain("Catalog entries that could not be read");
     expect(container.textContent).toContain("broken.json");
 
@@ -250,6 +326,35 @@ describe("MarketplaceSettings: problems", () => {
       await new Promise((r) => setTimeout(r, 0));
     });
     expect(del).toHaveBeenCalledWith("/marketplace/apps/x-dead00000000");
+  });
+
+  it("offers Clear, without a question, for each app from a URL that never got installed and whose record is damaged", async () => {
+    const problem = "from a URL, did not finish installing, and its stored record is damaged. Clear it";
+    const never = (appId: string) => ({ file: "github.com/o/r", problem, appId, neverInstalled: true as const });
+    const damaged = "installed from a URL, but its stored manifest is damaged. Uninstall it";
+    let problems = [
+      { file: "x-dead00000000", problem: damaged, appId: "x-dead00000000" },
+      never("x-aaaa00000000"),
+      never("x-bbbb00000000"),
+    ];
+    get.mockImplementation(() => Promise.resolve({ data: { apps: [urlApp()], problems } }));
+    del.mockImplementation((path: string) => {
+      problems = problems.filter((p) => path !== `/marketplace/apps/${p.appId}`);
+      return Promise.resolve({});
+    });
+    await render();
+    const lines = () => [...container.querySelectorAll("li")].map((li) => li.textContent);
+    const [installed, cleared] = [`x-dead00000000: ${damaged}Uninstall`, `github.com/o/r: ${problem}Clear`];
+    expect(lines()).toEqual([installed, cleared, cleared]);
+
+    const clear = [...container.querySelectorAll("li")][2].querySelector("button");
+    await act(async () => clear?.click());
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 0));
+    });
+    expect(document.querySelector('[role="dialog"], [role="alertdialog"]')).toBeNull();
+    expect(lines()).toEqual([installed, cleared]);
+    expect(problems.map((p) => p.appId)).toEqual(["x-dead00000000", "x-aaaa00000000"]);
   });
 });
 
@@ -269,7 +374,7 @@ describe("MarketplaceSettings: a prebuilt app from a URL left from before", () =
     expect(row.textContent).toContain("No longer supported");
     expect(row.textContent).toContain("github.com/o/r · main · aaaaaaa · in sub");
     expect([...row.querySelectorAll("button")].map((b) => b.textContent)).toEqual(["Uninstall"]);
-    expect(container.textContent).not.toContain("Installed apps that could not be read");
+    expect(container.textContent).not.toContain("Apps that could not be read");
   });
 
   it("names it by what the listing has when its source no longer reads", async () => {

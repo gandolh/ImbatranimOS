@@ -1,6 +1,6 @@
 ---
 summary: The app marketplace's locked calls. The marketplace install (2026-10-06) (2026-10-06) — the kill-list revisits for the in-repo catalog (a runtime installer, a supervisor fenced to marketplace servers, native code only at pinned commits) and its build calls (commit ids, argv, per-build dirs, the allowlisted build env, capabilities as a fence). Sandboxed apps from a URL (2026-10-07) (2026-10-07) — apps from any GitHub URL, unreviewed, so prebuilt only, an opaque-origin sandboxed frame on the same port, per-window token URLs, notify as the only capability, and consent on every install and update; retired 2026-11-09, when URL apps run natively once trusted. Suites and kit apps (one catalog entry, several apps and the shared kit) are in decisions-marketplace-suites.md.
-updated: 2026-12-27
+updated: 2026-12-28
 ---
 
 # Decisions: the app marketplace (the marketplace install (2026-10-06), 2026-10-06)
@@ -44,12 +44,11 @@ brief required, and the build added some calls of its own.
   `HEAD` after checkout is that commit.
 - **Commands are argv arrays, not shell strings.** The brief's example had
   `"npm ci"`. With no shell, a descriptor cannot chain or substitute commands.
-- **Each build is its own directory, `apps/<id>@<buildId>`, and the database
-  row names the live one.** No rename is involved, so tools that bake absolute
-  paths keep working. A failed build leaves the previous one live. At boot, a directory no row names is deleted, and
-  an install that a restart cut off is listed as failed: `marketplace_installs` keeps each one until it ends (2026-12-27).
-  The build id is in the served URL, so the files are cached as immutable and
-  an update can never mix old and new chunks.
+- **Each build is its own directory, `apps/<id>@<buildId>`, and the database row names the live one.** No rename is
+  involved, so tools that bake absolute paths keep working. A failed build leaves the previous one live. At boot, a
+  directory no row names is deleted, and an install that a restart cut off is listed as failed: `marketplace_installs`
+  keeps each one until it ends (2026-12-27), or until the person clears or dismisses the failure (2026-12-28). The
+  build id is in the served URL, so the files are cached as immutable and an update can never mix old and new chunks.
 - **Builds see an allowlisted environment** (`PATH`, locale, a private `HOME`,
   `TMPDIR` and npm cache under `apps/.cache`), not the backend's minus a
   denylist. So no `WARD_*` setting, no database path, and no `~/.npmrc` or

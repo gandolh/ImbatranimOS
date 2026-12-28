@@ -152,6 +152,17 @@ export function MarketplaceSettings({
     await refresh();
   };
 
+  /** Asks the server to forget something that failed. Nothing is lost by it, so it asks no question. */
+  const forget = async (path: string) => {
+    try {
+      await api.delete(path);
+      setError(null);
+    } catch (err) {
+      setError(errorMessage(err));
+    }
+    await refresh();
+  };
+
   const removeData = useRef(false);
 
   const uninstall = async (row: Row) => {
@@ -287,6 +298,7 @@ export function MarketplaceSettings({
           const installed = app.installed;
           const missing = row.apps.some((a) => a.installed?.missing);
           const working = app.job && app.job.state !== "failed";
+          const failed = app.job?.state === "failed";
           const outdated = installed && installed.ref !== app.ref;
           const mismatched = row.apps.find(
             (a) => typeof a.sharedKit === "number" && a.sharedKit !== SHARED_KIT_VERSION,
@@ -321,7 +333,7 @@ export function MarketplaceSettings({
                 highlight === row.descriptorId ? "border-primary ring-primary ring-2" : "border-outline-variant",
               )}
             >
-              <div className="flex items-center gap-3">
+              <div className={cn("flex items-center gap-3", failed && "phone:flex-wrap")}>
                 <span className="rounded-control border-outline-variant bg-surface-container-lowest text-on-surface flex h-7 w-7 shrink-0 items-center justify-center border">
                   <Icon size={15} strokeWidth={1.75} />
                 </span>
@@ -341,7 +353,11 @@ export function MarketplaceSettings({
                       <span className="text-on-surface-variant text-label ml-2 font-semibold">With server</span>
                     )}
                   </span>
-                  <span className="text-on-surface-variant text-label block truncate" title={state} aria-live="polite">
+                  <span
+                    className={cn("text-on-surface-variant text-label block", failed ? "wrap-anywhere" : "truncate")}
+                    title={failed ? undefined : state}
+                    aria-live="polite"
+                  >
                     {rowNote?.id === app.id ? rowNote.text : state}
                   </span>
                   {nativeUrl && (
@@ -350,7 +366,7 @@ export function MarketplaceSettings({
                     </span>
                   )}
                 </span>
-                <div className="flex shrink-0 gap-1.5">
+                <div className={cn("flex shrink-0 gap-1.5", failed && "phone:basis-full phone:flex-wrap phone:pl-10")}>
                   {!row.suite && canOpen(app) && (
                     <Button size="sm" variant="primary" onClick={() => openApp(app.id)}>
                       Open
@@ -371,12 +387,21 @@ export function MarketplaceSettings({
                       Check for update
                     </Button>
                   )}
-                  {(installed || app.job?.state === "failed") && (
+                  {(installed || failed) && (
                     <Button size="sm" variant="ghost" onClick={() => void showLog(row.descriptorId)}>
                       Log
                     </Button>
                   )}
-                  {(installed || app.job?.state === "failed") && !working && (
+                  {installed && failed && (
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => void forget(`/marketplace/apps/${row.descriptorId}/failure`)}
+                    >
+                      Dismiss
+                    </Button>
+                  )}
+                  {(installed || failed) && !working && (
                     <Button size="sm" variant="ghost" onClick={() => void uninstall(row)}>
                       {installed ? "Uninstall" : "Clear"}
                     </Button>
@@ -481,18 +506,27 @@ export function MarketplaceSettings({
       </div>
       {brokenApps.length > 0 && (
         <div className="mt-4">
-          <p className="text-on-surface-variant text-label mb-1 font-semibold">Installed apps that could not be read</p>
+          <p className="text-on-surface-variant text-label mb-1 font-semibold">Apps that could not be read</p>
           <ul className="text-label grid gap-1">
-            {brokenApps.map((p) => (
-              <li key={p.file} className="text-on-surface-variant flex items-center gap-2">
-                <span className="min-w-0 flex-1">
-                  <code>{p.file}</code>: {p.problem}
-                </span>
-                <Button size="sm" variant="ghost" onClick={() => void uninstallBroken(required(p.appId, "the app id"))}>
-                  Uninstall
-                </Button>
-              </li>
-            ))}
+            {brokenApps.map((p) => {
+              const appId = required(p.appId, "the app id");
+              return (
+                <li key={appId} className="text-on-surface-variant flex items-center gap-2">
+                  <span className="min-w-0 flex-1 wrap-anywhere">
+                    <code>{p.file}</code>: {p.problem}
+                  </span>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() =>
+                      void (p.neverInstalled ? forget(`/marketplace/apps/${appId}`) : uninstallBroken(appId))
+                    }
+                  >
+                    {p.neverInstalled ? "Clear" : "Uninstall"}
+                  </Button>
+                </li>
+              );
+            })}
           </ul>
         </div>
       )}

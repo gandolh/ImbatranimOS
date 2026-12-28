@@ -1,6 +1,6 @@
 ---
 name: verify-app-installs
-description: Model-checks installing and removing a Marketplace app, so that an accepted install ends as the app or as a failure in the list, and an uninstalled app stays gone with its server stopped. Use before and after a change to MarketplaceService's install, installFromUrl, enqueue, build, uninstall, removeBuilds, serverSpec, failCutOffInstalls or sweepStaleBuilds, to MarketplaceServers' acquire or stop, to MarketplaceUrlApps' check or install, or to PendingInspections.
+description: Model-checks installing and removing a Marketplace app, so that an accepted install ends as the app or as a failure in the list, and an uninstalled app stays gone with its server stopped. Use before and after a change to MarketplaceService's install, installFromUrl, enqueue, build, uninstall, dismissFailure, removeBuilds, serverSpec, failCutOffInstalls or sweepStaleBuilds, to MarketplaceServers' acquire or stop, to MarketplaceUrlApps' check or install, or to PendingInspections.
 ---
 
 # Verify app installs
@@ -24,9 +24,10 @@ Every rule holds for the code as it is, over two restarts (`Installs.today.cfg`)
 uninstalled, and one that is being uninstalled takes no install and starts no server. An accepted install is in the
 database until the app has its row or is uninstalled, so a restart leaves a failure in the list. Install on that failure is
 an install like any other, from a URL too: it is accepted under the same rules and builds a folder of its own. The clone
-that an accepted install builds stays until the app's row names it or the build has failed.
+that an accepted install builds stays until the app's row names it or the build has failed. The person can dismiss the
+failure of an installed app: it is forgotten, over a restart too, and nothing else changes.
 
-Eight configs each take a rule of the code away. The last six are paths the code had until 2026-12-27:
+Nine configs each take a rule of the code away. All but the first two and the last are paths the code had until 2026-12-27:
 
 | Config | Without this | Breaks |
 |---|---|---|
@@ -38,6 +39,7 @@ Eight configs each take a rule of the code away. The last six are paths the code
 | `Installs.no-uninstall-mark-comes-back.cfg` | the same. With the job gone, a second install is accepted, and the end of the first deletes the second one's job. So the next uninstall is not refused, answers, and the second install brings the app back | `GoneStaysGone` |
 | `Installs.no-uninstall-mark-server.cfg` | the same map. A window in another tab asks for the server while the uninstall waits for the old one to end, and a new one starts. The uninstall ends and leaves it | `GoneStopsServer` |
 | `Installs.no-kept-clone.cfg` | the set `acceptedClones`. Two checks of one app wait for an answer. The first is installed, and the second is accepted when its row is written. The clean-up of the first removes the clone of the second | `CloneStays` |
+| `Installs.no-dismiss-refusal.cfg` | the refusal of a Dismiss while an install of the app waits or runs. The page still shows an older failure, and an update is accepted. Dismiss forgets the update's job, the build fails, and the list shows nothing | `InstallIsSeen` |
 
 `marketplace.replay.spec.ts` has each path on the real code.
 

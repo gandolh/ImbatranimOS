@@ -82,7 +82,7 @@ installed goes the road it went before, also when its last update failed.
 - **While such an app is being installed,** a second Install says so (409). It was "Not Found" before.
 - **The model** has no new step: this is the same `Accept`, and it builds a folder of its own. Its comment and the skill
   say so.
-- A record that no longer reads stays at 404, for [brief 327](../todo/327-a-failed-install-with-a-damaged-record-can-be-cleared.md).
+- A record that no longer reads stays at 404, for [brief 327](327-a-failed-install-with-a-damaged-record-can-be-cleared.md).
 
 | Acceptance | Evidence |
 |---|---|

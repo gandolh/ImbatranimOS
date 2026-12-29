@@ -9,8 +9,10 @@ How each image was made, so the next refresh is a re-run. Re-take an image when 
 | files.webp | File Manager on Home with the preview pane on and `notes.txt` selected | Start → File Manager, resize to about 820×400, click the preview-pane button, click `notes.txt`, screenshot the window element | 1440×900 @2x | demo files below | 2026-12-25 |
 | system-monitor.webp | System Monitor, Overview tab | Start → System Monitor, resize to about 640×620, wait 9 s for the graphs, screenshot the window, crop the empty bottom (`crop=iw:1036:0:0`) | 1440×900 @2x | live numbers | 2026-12-25 |
 | marketplace.webp | Settings, Marketplace section before anything is installed: install from a URL, and the catalog down to Hollow | Start → Settings, resize to about 760×790, scroll the Marketplace heading to 24 px below the top of its scroll box, screenshot the window, keep the top 1352 px (`crop=iw:1352:0:0`) | 1440×900 @2x | the catalog in `marketplace/` | 2026-12-25 |
+| linux-apps.webp | Firefox and a Terminal side by side on the desktop | install Firefox and make its page (below), type `nohup firefox "Sample folder/garden.html" >/dev/null 2>&1 &` in a Terminal, close Firefox's first-run tab and its notice, resize it to 880×540 at about (480, 48), put a 560×300 Terminal at (190, 520), then `clear`, `whoami`, `ls "Sample folder"`, `ps -o user,time,comm \| grep firefox` | 1440×900 @2x | demo files and the page below | 2026-12-29 |
 | phone-desktop.webp | The desktop on a phone: the icon grid and the phone taskbar | open the desktop, clear the notifications | Playwright `devices['iPhone 14']` (390×664 at 3×) | demo files below | 2026-12-25 |
 | phone-start.webp | Start as a full-screen sheet: search, pins, recent files, the A to Z list | tap Start, blur the search field so it shows no focus ring | `devices['iPhone 14']` | demo files and recents below | 2026-12-25 |
+| phone-windows.webp | The windows sheet on a phone, with the two windows of `linux-apps.webp` | close the desktop's tab, open the address on the phone with the same session, wait 4 s, tap the button named "Windows, 2 open" | `devices['iPhone 14']` | the desktop left by `linux-apps.webp` | 2026-12-29 |
 
 All images are in the default theme and mode, **Apricot light**, with the sunset-hills wallpaper, time zone Europe/Bucharest. Keep that look when retaking them, or say in the README which theme an image shows. Screenshots were converted with `ffmpeg -i shot.png -c:v libwebp -quality 82 shot.webp`.
 
@@ -27,7 +29,19 @@ Every image comes from a machine whose user is `imbatranim`, so the Terminal, Fi
 
 Behind a proxy that inspects TLS, the image build fails on its first download. On 2026-12-25 it was built from an export of the commit, with the proxy's certificate copied into each build stage.
 
-The windows' ids are `terminal`, `file-manager`, `system-monitor` and `settings`, as in `[data-app-id="file-manager"]`.
+On 2026-12-29 the stills were retaken this way from version 1.877.0. The screens had not changed, so the files of 2026-12-25 stayed.
+
+### Firefox in the container (2026-12-29)
+
+Settings → Linux apps loads when you scroll to it. Search for `firefox`, press Install on the row whose package is `firefox`, and wait about a minute. It takes about 2 GB on the volume. Its page is made up:
+
+```bash
+docker exec -i imbshots-imbatranimos-1 sh -c 'cat > "/home/imbatranim/Sample folder/garden.html"' < garden.html
+```
+
+Any short page with a coloured heading and two lists will do. The container ran on the host's network that day, so the prompt reads `imbatranim@vm` and not a container id.
+
+The windows' ids are `terminal`, `file-manager`, `system-monitor`, `settings` and `linux:firefox`, as in `[data-app-id="file-manager"]`.
 
 ### In the dev container
 

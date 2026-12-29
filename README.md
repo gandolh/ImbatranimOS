@@ -14,15 +14,19 @@ The name is a joke: *îmbătrânim* is Romanian for "we're getting old".
 
 - **A terminal** on the container, as a normal user without `sudo`.
 - **Your files**, in a home folder that survives an update. The icons on the desktop are files of its `Desktop` folder, and a backup is one download.
-- **16 apps**: File Manager, Notepad, a code editor, a diff tool, Paint, a media player, a calendar, System Monitor and more.
-- **A browser in the desktop** that loads pages from the machine, not from the computer you sit at.
+- **A desktop that waits for you.** Close the tab and your shells run on. For 24 hours the next tab, on any device, continues with the same windows, and the bell holds what you missed. Linux programs pause until you are back.
+- **Linux programs** such as Firefox, installed from Nix's packages in Settings. Each runs in an ordinary window, and Firefox and GTK 4 apps open and save through the desktop's own file dialog.
+- **16 apps**: File Manager, Notepad, a code editor, a diff tool, Paint, a media player, a calendar, System Monitor and more. One is a browser that loads pages from the machine, not from the computer you sit at.
 - **More apps from the Marketplace**: an [office suite with CAD, two games, a to-do list, a Git window](https://github.com/gandolh/imbatranim-apps), or an app from a GitHub repository that you trust.
-- **Linux programs** such as Firefox in ordinary windows, installed with Nix from Settings.
 - **Phones**: big touch targets, one window at a time, Start as a full screen.
 
-Other web desktops keep everything inside the browser tab. Here the tab is only the screen, and the machine keeps running after you close it. It has one owner: no other accounts, and no two-factor sign-in.
+Other web desktops keep everything inside the browser tab. Here the tab is only the screen, and the work goes on after you close it. It has one owner: no other accounts, and no two-factor sign-in.
 
 ## Screenshots
+
+Firefox, running on the machine, with a Terminal in front of it that finds its process:
+
+![Two windows on the desktop. Firefox shows a page about a community garden, opened from the home folder. The Terminal in front lists that page in Sample folder and finds Firefox among the running processes](docs/images/linux-apps.webp)
 
 | Terminal | File Manager |
 |---|---|
@@ -30,11 +34,12 @@ Other web desktops keep everything inside the browser tab. Here the tab is only 
 | **System Monitor** | **Marketplace** |
 | ![System Monitor with bars and graphs for processor, memory, swap and disk, then uptime, load and network totals](docs/images/system-monitor.webp) | ![Marketplace in Settings: a field for a GitHub address, then the catalog with Accessories, Developer, Games and Hollow, each with an Install button](docs/images/marketplace.webp) |
 
-On a phone, the desktop and Start:
+On a phone: the desktop, Start, and the same Firefox and Terminal, carried on after their tab on the computer was closed:
 
 <p align="center">
   <img src="docs/images/phone-desktop.webp" width="260" alt="The desktop on a phone: app icons in three columns above a taskbar">
   <img src="docs/images/phone-start.webp" width="260" alt="Start on a phone: a search field, six pinned apps, three recent files and the start of the list from A to Z">
+  <img src="docs/images/phone-windows.webp" width="260" alt="The windows sheet on a phone. It lists Firefox with the community garden page and a Terminal, both still open from the computer">
 </p>
 
 The files in the pictures are invented. [How each picture was made](docs/images/shots.md).

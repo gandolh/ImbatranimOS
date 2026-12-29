@@ -69,3 +69,24 @@ All settled. None is open.
   Start and letters typed at once are all in its search field. The same with Ctrl+K.
 - Before the sign-in the page asks for neither part.
 - `npm run check` exits 0. Deploy step: `server`, the owner's.
+
+## Outcome (2026-12-29)
+
+Built as decided, with one addition in `lazyPart.tsx`. Ready for deploy (`server`). The palette keeps the text that its list was found for. When the
+field holds another text, Enter searches at once and opens the first result. Start's code and the palette's are fetched when the desktop is idle
+after its start, with `whenIdle` from a file of its own.
+
+| Acceptance | Evidence |
+|---|---|
+| Typed text and Enter within 80 ms opens the first result of that text, once, and nothing of the older list | Eight tests under "Enter right after the last letter" in `CommandPalette.test.tsx`, all seen to fail: Enter at once, twice, and while the search is on its way; Escape, a close from outside, one more letter and a click on a row that is still there take it back; no result |
+| The tests of the palette, of Start and of `lazyPart.test.tsx` pass unchanged | All 506 tests of the shared components, the registry and the commands pass |
+| On a slow network, letters typed at once after a click on Start or after Ctrl+K are in the field | In the browser run of briefs 340, 341 and 345, in the log. "Start's code" in `Taskbar.test.tsx` holds that the code is asked for when the page is idle, and that the first press then draws Start in the same moment |
+| Before the sign-in the page asks for neither part | The same run |
+| `npm run check` exits 0 | Prettier, ESLint and the type check of the changed files exit 0. The whole check wasn't run here: once for the whole batch, on the merged main |
+
+- **A part whose code is there is drawn at once.** The early load alone wasn't enough. `React.lazy` draws nothing first even when the code has come,
+  and React then waits up to 300 ms before it shows the part, so the first letters after the first click were still lost. `lazyPart` keeps the code
+  that has come and draws it without `lazy`. Its tests pass unchanged.
+- **Enter that comes while the search for its text is already on its way waits for that one.** It doesn't ask a second time.
+- **Right after the palette opens, its list is still the one from the last time.** An Enter with nothing typed then waits for the new list as well,
+  and opens its first row.

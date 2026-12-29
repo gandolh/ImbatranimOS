@@ -35,6 +35,7 @@ import { pruneKitStyles } from "../../modules/marketplace/kitStyles";
 import { preloadKitApp } from "../../modules/marketplace/kitPreload";
 import { isLinuxWindow } from "../../modules/linux-windows/kind";
 import { APP_REGISTRY } from "../../manifest";
+import { whenIdle } from "../lib/whenIdle";
 import type { AppConfig } from "../../contract";
 
 /**
@@ -442,11 +443,6 @@ function syncKitHooks(): void {
       },
     );
   });
-}
-
-function whenIdle(task: () => void): void {
-  if (typeof requestIdleCallback === "function") requestIdleCallback(task, { timeout: 2000 });
-  else setTimeout(task, 0);
 }
 
 function clashesWith(apps: MarketplaceApp[], builtIn: ReadonlySet<string>): string[] {

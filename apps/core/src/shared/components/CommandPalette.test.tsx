@@ -40,8 +40,8 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-async function openPalette(): Promise<HTMLElement> {
-  act(() => root.render(<CommandPalette open onClose={() => undefined} />));
+async function openPalette(onClose: () => void = () => undefined): Promise<HTMLElement> {
+  act(() => root.render(<CommandPalette open onClose={onClose} />));
   await act(async () => {
     await vi.advanceTimersByTimeAsync(100);
   });
@@ -58,13 +58,18 @@ function option(dialog: HTMLElement, label: string): HTMLElement {
   return found;
 }
 
-async function type(dialog: HTMLElement, text: string) {
+/** Types, and lets no time pass. */
+function typeFast(dialog: HTMLElement, text: string) {
   const field = dialog.querySelector("input");
   if (!field) throw new Error("no field");
   act(() => {
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(field, text);
     field.dispatchEvent(new Event("input", { bubbles: true }));
   });
+}
+
+async function type(dialog: HTMLElement, text: string) {
+  typeFast(dialog, text);
   await act(async () => {
     await vi.advanceTimersByTimeAsync(100);
   });
@@ -121,6 +126,139 @@ describe("the order of the results", () => {
     }
     expect(first.length).toBeGreaterThan(10);
     expect(first).toEqual(APP_REGISTRY.map(({ name }) => name));
+  });
+});
+
+describe("Enter right after the last letter", () => {
+  const note = { id: "file:home:file:calls.txt", label: "calls.txt", group: "Files" };
+  const calculator = { id: "app:calculator", label: "Calculator", group: "Apps" };
+  const calendar = { id: "app:calendar", label: "Calendar", group: "Apps" };
+
+  let searches: { text: string; answer: (items: CommandItem[]) => Promise<void> }[];
+  const onClose = vi.fn();
+  const texts = () => searches.map(({ text }) => text);
+  const wait = (ms: number) => act(async () => void (await vi.advanceTimersByTimeAsync(ms)));
+  const press = (dialog: HTMLElement, key: string) =>
+    act(() => {
+      const field = dialog.querySelector("input");
+      field?.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
+    });
+
+  /** The palette with the list of an empty field, and every search from here on answered by hand. */
+  async function openWithList(...items: CommandItem[]): Promise<HTMLElement> {
+    searches = [];
+    onClose.mockClear();
+    vi.mocked(searchAllSources).mockImplementation(
+      (text) =>
+        new Promise((resolve) => {
+          searches.push({ text, answer: (found) => act(async () => resolve(found)) });
+        }),
+    );
+    const dialog = await openPalette(onClose);
+    await searches[0].answer(items);
+    expect(shown(dialog)).toEqual(items.map(({ label }) => label));
+    return dialog;
+  }
+
+  afterEach(() => void vi.mocked(searchAllSources).mockReset());
+
+  it("searches at once and opens the first result of what was typed, not of the older list", async () => {
+    const dialog = await openWithList(note, calendar);
+    typeFast(dialog, "calcu");
+    press(dialog, "Enter");
+    expect(texts()).toEqual(["", "calcu"]);
+    expect(activateItem).not.toHaveBeenCalled();
+    expect(shown(dialog)).toEqual(["calls.txt", "Calendar"]);
+
+    await searches[1].answer([note, calculator]);
+    expect(activateItem).toHaveBeenCalledExactlyOnceWith(calculator);
+    expect(onClose).toHaveBeenCalledOnce();
+
+    await wait(100);
+    expect(texts()).toEqual(["", "calcu"]);
+  });
+
+  it("opens once however often Enter is pressed", async () => {
+    const dialog = await openWithList(note);
+    typeFast(dialog, "calcu");
+    press(dialog, "Enter");
+    press(dialog, "Enter");
+    expect(texts()).toEqual(["", "calcu"]);
+    await searches[1].answer([calculator]);
+    expect(activateItem).toHaveBeenCalledExactlyOnceWith(calculator);
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it("waits for the search that is on its way when Enter comes later than that", async () => {
+    const dialog = await openWithList(note);
+    typeFast(dialog, "calcu");
+    await wait(80);
+    expect(texts()).toEqual(["", "calcu"]);
+    press(dialog, "Enter");
+    expect(activateItem).not.toHaveBeenCalled();
+    await searches[1].answer([calculator]);
+    expect(texts()).toEqual(["", "calcu"]);
+    expect(activateItem).toHaveBeenCalledExactlyOnceWith(calculator);
+  });
+
+  it("is taken back by Escape", async () => {
+    const dialog = await openWithList(note);
+    typeFast(dialog, "calcu");
+    press(dialog, "Enter");
+    press(dialog, "Escape");
+    expect(onClose).toHaveBeenCalledOnce();
+    await searches[1].answer([calculator]);
+    expect(activateItem).not.toHaveBeenCalled();
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it("is taken back by a close from outside", async () => {
+    const dialog = await openWithList(note);
+    typeFast(dialog, "calcu");
+    press(dialog, "Enter");
+    act(() => root.render(<CommandPalette open={false} onClose={onClose} />));
+    await searches[1].answer([calculator]);
+    expect(activateItem).not.toHaveBeenCalled();
+  });
+
+  it("is taken back by one more letter", async () => {
+    const dialog = await openWithList(note);
+    typeFast(dialog, "cal");
+    press(dialog, "Enter");
+    typeFast(dialog, "cale");
+    await searches[1].answer([calculator]);
+    await wait(80);
+    expect(texts()).toEqual(["", "cal", "cale"]);
+    await searches[2].answer([calendar]);
+    expect(shown(dialog)).toEqual(["Calendar"]);
+    expect(activateItem).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it("gives way to a click on a row of the list that is still there", async () => {
+    const dialog = await openWithList(note);
+    typeFast(dialog, "calcu");
+    press(dialog, "Enter");
+    act(() => option(dialog, "calls.txt").click());
+    await searches[1].answer([calculator]);
+    expect(activateItem).toHaveBeenCalledExactlyOnceWith(note);
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it("leaves the palette open and says so when nothing is found", async () => {
+    const dialog = await openWithList(note);
+    typeFast(dialog, "calcu");
+    press(dialog, "Enter");
+    await searches[1].answer([]);
+    expect(dialog.textContent).toContain("No results.");
+    expect(activateItem).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
+
+    // The Enter is spent: what is found next only shows.
+    await type(dialog, "cale");
+    await searches[2].answer([calendar]);
+    expect(shown(dialog)).toEqual(["Calendar"]);
+    expect(activateItem).not.toHaveBeenCalled();
   });
 });
 

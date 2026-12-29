@@ -26,6 +26,7 @@ import { progressWords } from "./taskWords";
 import { WindowsButton } from "./WindowsButton";
 import { PHONE } from "../../../lib/phone";
 import { useMedia } from "../../lib/useMedia";
+import { whenIdle } from "../../lib/whenIdle";
 
 const StartMenu = lazyPart("Start", () => import("./StartMenu").then((m) => m.StartMenu));
 
@@ -95,6 +96,7 @@ export function Taskbar() {
   const openPalette = usePaletteStore((s) => s.openPalette);
 
   const [startOpen, setStartOpen] = useState(false);
+  useEffect(() => whenIdle(StartMenu.preload), []);
   const keyboardUp = useKeyboardUp();
   const fullScreen = useWindowStore(fullScreenOnTop);
   const startBtnRef = useRef<HTMLButtonElement>(null);

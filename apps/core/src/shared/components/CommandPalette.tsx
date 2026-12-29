@@ -5,6 +5,9 @@ import { cn } from "@imbatranim/ui";
 import { searchAllSources, activateItem, type CommandItem } from "../commands/CommandSourcesRegistry";
 import { appsFirst } from "../commands/coreSources";
 
+/** A search under way. `found` is null when a later one took its place. */
+type Search = { text: string; found: Promise<CommandItem[] | null> };
+
 type Props = {
   open: boolean;
   onClose: () => void;
@@ -12,14 +15,57 @@ type Props = {
 
 export function CommandPalette({ open, onClose }: Props) {
   const [query, setQuery] = useState("");
-  const [items, setItems] = useState<CommandItem[]>([]);
+  // The list, and the text it was found for: null until the first one is there.
+  const [list, setList] = useState<{ for: string | null; items: CommandItem[] }>({ for: null, items: [] });
+  const { items } = list;
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [loading, setLoading] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLUListElement>(null);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const reqIdRef = useRef(0);
+  const searchRef = useRef<Search | null>(null);
   const keyboardNavRef = useRef(false);
+  /** An Enter came before the list for its text, which opens its first result when it is there. */
+  const enterWaitsRef = useRef(false);
+
+  const close = useCallback(() => {
+    enterWaitsRef.current = false;
+    onClose();
+  }, [onClose]);
+
+  const search = useCallback((text: string) => {
+    if (debounceRef.current) clearTimeout(debounceRef.current);
+    if (searchRef.current?.text === text) return searchRef.current.found;
+    setLoading(true);
+    const mine: Search = {
+      text,
+      found: searchAllSources(text).then((results) => {
+        if (searchRef.current !== mine) return null;
+        searchRef.current = null;
+        const found = appsFirst(results, text);
+        setLoading(false);
+        setList({ for: text, items: found });
+        setSelectedIndex(0);
+        return found;
+      }),
+    };
+    searchRef.current = mine;
+    return mine.found;
+  }, []);
+
+  const openFirst = useCallback(
+    async (text: string) => {
+      if (enterWaitsRef.current) return;
+      enterWaitsRef.current = true;
+      const found = await search(text);
+      if (!found || !enterWaitsRef.current) return;
+      enterWaitsRef.current = false;
+      if (found.length === 0) return;
+      activateItem(found[0]);
+      close();
+    },
+    [search, close],
+  );
 
   const [prevOpen, setPrevOpen] = useState(open);
   if (open !== prevOpen) {
@@ -38,27 +84,13 @@ export function CommandPalette({ open, onClose }: Props) {
 
   useEffect(() => {
     if (!open) return;
-
-    if (debounceRef.current) clearTimeout(debounceRef.current);
-
-    debounceRef.current = setTimeout(() => void run(), 80);
-    async function run() {
-      const reqId = ++reqIdRef.current;
-      setLoading(true);
-      try {
-        const results = await searchAllSources(query);
-        if (reqId !== reqIdRef.current) return;
-        setItems(appsFirst(results, query));
-        setSelectedIndex(0);
-      } finally {
-        if (reqId === reqIdRef.current) setLoading(false);
-      }
-    }
-
+    debounceRef.current = setTimeout(() => void search(query), 80);
     return () => {
       if (debounceRef.current) clearTimeout(debounceRef.current);
+      // Another letter, or a close from outside, takes a waiting Enter back.
+      enterWaitsRef.current = false;
     };
-  }, [query, open]);
+  }, [query, open, search]);
 
   const handleKeyDown = useCallback(
     (e: React.KeyboardEvent) => {
@@ -72,16 +104,18 @@ export function CommandPalette({ open, onClose }: Props) {
         setSelectedIndex((i) => Math.max(i - 1, 0));
       } else if (e.key === "Enter") {
         e.preventDefault();
-        if (items[selectedIndex]) {
+        if (list.for !== query) {
+          void openFirst(query);
+        } else if (items[selectedIndex]) {
           activateItem(items[selectedIndex]);
-          onClose();
+          close();
         }
       } else if (e.key === "Escape") {
         e.preventDefault();
-        onClose();
+        close();
       }
     },
-    [items, selectedIndex, onClose],
+    [list.for, items, query, selectedIndex, openFirst, close],
   );
 
   useEffect(() => {
@@ -100,7 +134,7 @@ export function CommandPalette({ open, onClose }: Props) {
     <PaletteDialog
       open={open}
       onOpenChange={(isOpen) => {
-        if (!isOpen) onClose();
+        if (!isOpen) close();
       }}
       label="Command palette"
       onKeyDown={handleKeyDown}
@@ -167,7 +201,7 @@ export function CommandPalette({ open, onClose }: Props) {
                         onMouseEnter={() => setSelectedIndex(globalIdx)}
                         onClick={() => {
                           activateItem(item);
-                          onClose();
+                          close();
                         }}
                       >
                         {/* A long name or path ends in an ellipsis in its row, so the list never scrolls sideways. A tight

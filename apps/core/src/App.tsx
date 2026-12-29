@@ -21,6 +21,7 @@ import { FilePortalHost } from "./system/filePortal";
 import { OldDataNoticeHost } from "./shared/components/OldDataNotice";
 import { loadMarketplace } from "./shared/registry/marketplace";
 import { lazyPart } from "./shared/components/lazyPart";
+import { whenIdle } from "./shared/lib/whenIdle";
 import { keyboardUp, startKeyboardWatch, subscribeKeyboard } from "./shared/lib/keyboardUp";
 
 const CommandPalette = lazyPart("Search", () =>
@@ -34,6 +35,7 @@ export function App() {
   const openPalette = usePaletteStore((s) => s.openPalette);
   const [paletteMounted, setPaletteMounted] = useState(paletteOpen);
   if (paletteOpen && !paletteMounted) setPaletteMounted(true);
+  useEffect(() => whenIdle(CommandPalette.preload), []);
 
   useEffect(() => watchSystemMode(), []);
 

@@ -9064,7 +9064,7 @@ stays, and the rest became these briefs. Nothing was built.
   without a dialog: a note without an `assets/` folder can attach its first picture after a reload.
 - [Brief 340](briefs/done/340-an-open-terminal-follows-the-desktops-mode.md), An open Terminal follows the desktop's
   mode: a Terminal that is open when the mode changes takes the new colours at once.
-- [Brief 341](briefs/todo/341-fast-typing-counts-in-palette-and-start.md), What is typed fast in the palette and in
+- [Brief 341](briefs/done/341-fast-typing-counts-in-palette-and-start.md), What is typed fast in the palette and in
   Start counts: Enter in the palette opens what was typed, not what the last search found, and Start is ready before
   it is asked for.
 - [Brief 342](briefs/todo/342-linux-apps-take-every-letter.md), Linux apps take every letter from their first second:
@@ -9190,3 +9190,10 @@ The desktop built from the three, in Chrome, with films made by ffmpeg:
 A Terminal that was open when the desktop went from light to dark kept its light text area, and the reverse. It read the page's colours before the
 desktop had written the new ones. The page gets them where the setting changes now, before any part of the desktop is drawn again.
 [Brief 340](briefs/done/340-an-open-terminal-follows-the-desktops-mode.md). Ready for deploy.
+
+## [2026-12-29] done | What is typed fast in the palette and in Start counts
+
+Enter right after the last letter opened a row of the command palette's older list. The palette knows which text its list belongs to now. When that is
+another text, Enter searches at once and opens the first result, unless Escape or one more letter comes first. The code of Start and of the palette is
+fetched when the desktop is idle after its start, and drawn in the moment of the first press, so the first letters land in the field.
+[Brief 341](briefs/done/341-fast-typing-counts-in-palette-and-start.md). Ready for deploy.

@@ -1,4 +1,4 @@
-import { Component, Suspense, lazy, type ComponentType, type ErrorInfo, type ReactNode } from "react";
+import { Component, Suspense, lazy, useState, type ComponentType, type ErrorInfo, type ReactNode } from "react";
 import { notify } from "../store/notificationStore";
 
 type BoundaryProps = { name: string; props: object; onFailure: () => void; children: ReactNode };
@@ -40,9 +40,14 @@ class PartBoundary extends Component<BoundaryProps, { failed: boolean }> {
 
 /**
  * A part of the shell kept out of the first page load: its code is a chunk of
- * its own, fetched the first time the part renders, or before that through
- * `preload` (the pointer reaching the button that opens it). It draws nothing
- * while the chunk is on its way, and nothing, with a notice, if it does not come.
+ * its own, fetched through `preload` when the desktop is idle after its start
+ * or the pointer reaches the button that opens it, and at the latest the first
+ * time the part renders. It draws nothing while the chunk is on its way, and
+ * nothing, with a notice, if it does not come.
+ *
+ * Once the chunk is there the part is drawn at once, without `lazy`. That one
+ * draws nothing first even then, and React holds back what follows an empty
+ * `Suspense` for up to 300 ms, in which a search field takes no letters.
  *
  * Unlike `React.lazy` on its own, which keeps a failure for the life of the
  * page, a part whose chunk failed asks for it again the next time it shows,
@@ -52,14 +57,22 @@ export function lazyPart<P extends object>(
   name: string,
   load: () => Promise<ComponentType<P>>,
 ): ComponentType<P> & { preload: () => void } {
-  const make = () => lazy(() => load().then((part) => ({ default: part })));
+  let arrived: ComponentType<P> | null = null;
+  const fetchPart = () =>
+    load().then((part) => {
+      arrived = part;
+      return part;
+    });
+  const make = () => lazy(() => fetchPart().then((part) => ({ default: part })));
   let current = make();
   const reset = () => {
     current = make();
   };
 
   function LazyPart(props: P) {
-    const Part = current;
+    // Kept while it is mounted: going from `lazy` to the part itself would start the part over.
+    const [atOnce] = useState(() => arrived);
+    const Part = atOnce ?? current;
     return (
       <PartBoundary name={name} props={props} onFailure={reset}>
         <Suspense fallback={null}>
@@ -69,5 +82,5 @@ export function lazyPart<P extends object>(
     );
   }
   LazyPart.displayName = `LazyPart(${name})`;
-  return Object.assign(LazyPart, { preload: () => void load().catch(() => undefined) });
+  return Object.assign(LazyPart, { preload: () => void fetchPart().catch(() => undefined) });
 }

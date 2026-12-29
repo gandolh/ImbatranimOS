@@ -52,6 +52,10 @@ const click = (label: string) => {
   });
 };
 
+/** What waits for the page to be idle. It is idle when a test says so. */
+const idle: (() => void)[] = [];
+vi.stubGlobal("requestIdleCallback", (task: () => void) => idle.push(task));
+
 beforeEach(() => {
   vi.clearAllMocks();
   useWindowStore.setState({
@@ -407,5 +411,28 @@ describe("the taskbar and a full-screen window", () => {
     act(() => row!.click());
     const b = store().windows.find((w) => w.id === "b")!;
     expect([b.fullScreen ?? false, b.isMaximized]).toEqual([false, false]);
+  });
+});
+
+describe("Start's code", () => {
+  it("is asked for once the page is idle, with no pointer or focus near the button, so the first press draws Start", async () => {
+    let asked = 0;
+    idle.length = 0;
+    vi.resetModules();
+    vi.doMock("./StartMenu", () => {
+      asked += 1;
+      return { StartMenu: () => <p>Start is open</p> };
+    });
+    const { Taskbar: FreshTaskbar } = await import("./Taskbar");
+    act(() => root.render(<FreshTaskbar />));
+    await vi.dynamicImportSettled();
+    expect(asked).toBe(0);
+
+    for (const task of idle) task();
+    await vi.dynamicImportSettled();
+    expect(asked).toBe(1);
+
+    click("Start");
+    expect(container.textContent).toContain("Start is open");
   });
 });

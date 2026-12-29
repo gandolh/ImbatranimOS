@@ -9062,7 +9062,7 @@ stays, and the rest became these briefs. Nothing was built.
   played.
 - [Brief 339](briefs/todo/339-a-notes-first-picture-needs-no-dialog.md), A note takes its first picture after a reload
   without a dialog: a note without an `assets/` folder can attach its first picture after a reload.
-- [Brief 340](briefs/todo/340-an-open-terminal-follows-the-desktops-mode.md), An open Terminal follows the desktop's
+- [Brief 340](briefs/done/340-an-open-terminal-follows-the-desktops-mode.md), An open Terminal follows the desktop's
   mode: a Terminal that is open when the mode changes takes the new colours at once.
 - [Brief 341](briefs/todo/341-fast-typing-counts-in-palette-and-start.md), What is typed fast in the palette and in
   Start counts: Enter in the palette opens what was typed, not what the last search found, and Start is ready before
@@ -9184,3 +9184,9 @@ The desktop built from the three, in Chrome, with films made by ffmpeg:
   reverse. `ffprobe` shows the codes as written. With the AC-3 track marked `eng` the film was silent and said that its sound is DTS.
 - **355:** in [its outcome](briefs/done/355-a-film-goes-on-after-a-cut-reply.md).
 - **The player's own browser test** (`apps/core/e2e/mediaPlayer.spec.ts`): its 16 runs pass.
+
+## [2026-12-29] done | An open Terminal follows the desktop's mode
+
+A Terminal that was open when the desktop went from light to dark kept its light text area, and the reverse. It read the page's colours before the
+desktop had written the new ones. The page gets them where the setting changes now, before any part of the desktop is drawn again.
+[Brief 340](briefs/done/340-an-open-terminal-follows-the-desktops-mode.md). Ready for deploy.

@@ -61,3 +61,19 @@ All settled. None is open.
   same with the System mode when the browser's preference changes.
 - The first paint of a page in dark mode shows no light flash, as today.
 - `npm run check` exits 0. Deploy step: `server`, the owner's.
+
+## Outcome (2026-12-29)
+
+Built as decided. Ready for deploy (`server`). `keepAppearanceOnPage` in `appearanceStore.ts` paints the page, then paints it again on every change of
+theme, mode or accent. `main.tsx` calls it before the first render, and the effect in `App` is gone.
+
+| Acceptance | Evidence |
+|---|---|
+| The new test passes | Both tests of `appearanceOnPage.test.tsx`: a change of mode, of theme and of accent, and one of the device's colour scheme under System. With the write in a parent's effect both failed: after a change to dark, both kinds of effect read light's colours |
+| The tests of `appearanceStore.test.ts` pass unchanged | All 277 tests of the store's folder pass |
+| An open Terminal has the colours of a new one, on two screens and under System | In the browser run of briefs 340, 341 and 345, in the log |
+| No light flash on the first paint in dark mode | The same run. The page is painted at the same line of `main.tsx` as before |
+| `npm run check` exits 0 | Prettier, ESLint and the type check of the changed files exit 0. The whole check wasn't run here: once for the whole batch, on the merged main |
+
+- **The sign-in screen follows a change too now,** since the subscription starts before the desktop does. Nothing on that screen changes the look, and
+  the device's colour scheme is still watched by the desktop alone.

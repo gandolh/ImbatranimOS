@@ -8,9 +8,9 @@ import { queryClient } from "./lib/queryClient";
 import "./index.css";
 import { App } from "./App.tsx";
 import { AuthGate } from "./modules/auth/AuthGate";
-import { useAppearanceStore, applyAppearance } from "./shared/store/appearanceStore";
+import { keepAppearanceOnPage } from "./shared/store/appearanceStore";
 
-applyAppearance(useAppearanceStore.getState());
+keepAppearanceOnPage();
 
 const motionFeatures = () => import("./lib/motionFeatures").then((mod) => mod.domMax);
 

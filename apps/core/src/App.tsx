@@ -5,7 +5,7 @@ import { useCurrentWallpaper } from "./shared/store/wallpaperStore";
 import { setMinSizeResolver, useWindowStore } from "./shared/store/windowStore";
 import { APP_REGISTRY } from "./manifest";
 import { usePaletteStore } from "./shared/store/paletteStore";
-import { useAppearanceStore, applyAppearance, watchSystemMode } from "./shared/store/appearanceStore";
+import { watchSystemMode } from "./shared/store/appearanceStore";
 import { ToastHost } from "./shared/components/notifications";
 import { BackgroundServices } from "./shared/components/BackgroundServices";
 import { LinuxWindowsService } from "./modules/linux-windows/LinuxWindowsService";
@@ -29,18 +29,11 @@ const CommandPalette = lazyPart("Search", () =>
 
 export function App() {
   const wallpaper = useCurrentWallpaper();
-  const theme = useAppearanceStore((s) => s.theme);
-  const mode = useAppearanceStore((s) => s.mode);
-  const accents = useAppearanceStore((s) => s.accents);
   const paletteOpen = usePaletteStore((s) => s.open);
   const setPaletteOpen = usePaletteStore((s) => s.setOpen);
   const openPalette = usePaletteStore((s) => s.openPalette);
   const [paletteMounted, setPaletteMounted] = useState(paletteOpen);
   if (paletteOpen && !paletteMounted) setPaletteMounted(true);
-
-  useEffect(() => {
-    applyAppearance({ theme, mode, accents });
-  }, [theme, mode, accents]);
 
   useEffect(() => watchSystemMode(), []);
 

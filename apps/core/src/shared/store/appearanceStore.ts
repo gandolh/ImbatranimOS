@@ -315,3 +315,14 @@ export function applyAppearance(state: Painted): void {
   root.style.setProperty("--accent-soft", accent.soft);
   root.style.setProperty("--accent-soft-on", accent.softOn);
 }
+
+/**
+ * Paints the page now, and again whenever the theme, the mode or an accent changes. Called before the first render, so
+ * a component that reads the colours from the page in an effect finds the new ones there. Returns what ends it.
+ */
+export function keepAppearanceOnPage(): () => void {
+  applyAppearance(useAppearanceStore.getState());
+  return useAppearanceStore.subscribe((now, before) => {
+    if (now.theme !== before.theme || now.mode !== before.mode || now.accents !== before.accents) applyAppearance(now);
+  });
+}

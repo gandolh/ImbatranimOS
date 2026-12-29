@@ -9078,7 +9078,7 @@ stays, and the rest became these briefs. Nothing was built.
   Start don't wait, unseen, for the animation code.
 - [Brief 346](briefs/todo/346-the-server-ends-within-seconds.md), The server ends within seconds, and no request meets
   a closed database: a stop closes the database last and ends open connections, so the server is gone in seconds.
-- [Brief 347](briefs/todo/347-a-restored-file-keeps-its-mode.md), A restored file has the mode it had: a restore gives
+- [Brief 347](briefs/done/347-a-restored-file-keeps-its-mode.md), A restored file has the mode it had: a restore gives
   files and folders the modes in the backup, the group's write bit too.
 - [Brief 348](briefs/todo/348-signed-out-pages-stop-asking-for-linux-windows.md), A signed-out page stops asking for
   its Linux windows: behind the sign-in screen the page waits with its Linux windows until somebody signs in.
@@ -9233,3 +9233,20 @@ A zip that names one path as a file and as a folder was refused, but with many e
 path in it. It is refused before anything is written now, always as "Corrupt or unreadable zip archive". A single file chosen from such a zip still comes
 out. The files of a new `tar.gz` are counted line by line, so a list longer than 32 MB no longer ends a finished archive as a failure.
 [Brief 361](briefs/done/361-an-archive-that-cant-be-unpacked-says-so.md). Ready for deploy.
+
+## [2026-12-30] done | A restored file has the mode it had
+
+A restore took the group's right to write away: a file of 664 came back as 644. Every file and folder has the mode of the backup now, a read-only folder
+too. `tar -p` does that with GNU's program. busybox's, the image's, accepts the option and ignores it, so the restore sets those modes itself in its
+staging folder. Extract in Files keeps to the umask, as `tar` in a shell does.
+[Brief 347](briefs/done/347-a-restored-file-keeps-its-mode.md). Ready for deploy.
+
+## [2026-12-30] done | The browser run of briefs 343 and 347
+
+The desktop built from the two, in Chrome at 1280x800, with the server in the dev container and busybox's `tar`:
+
+- **343:** a folder made read-only in a Terminal, and "Compress to .zip" on the file in it. The server answered 409, and the line in Files and the
+  notification read 'Could not create plans.txt.zip: The folder "Locked" is read-only, so nothing could be put into it.' The folder was as before.
+- **347:** a file of 664, a folder of 775 with a file of 660 in it, and the read-only folder of 555. A backup was downloaded in Settings, the first three
+  got 600, 700 and 600, and the backup was restored. After the sign-in `ls -l` in the Terminal showed `-rw-rw-r--`, `drwxrwxr-x`, `-rw-rw----` and
+  `dr-xr-xr-x`, as before the backup.

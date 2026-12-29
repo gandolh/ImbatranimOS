@@ -120,6 +120,36 @@ describe.each(PROGRAMS)("a restore of a home with read-only folders, with %s", (
     expect(logged).toEqual([]);
   });
 
+  it("gives every file and folder the mode that it had, whatever the umask takes off", async () => {
+    // A folder comes after what is in it.
+    const modes = {
+      "Shared/open.txt": "664",
+      "Shared/private.txt": "600",
+      "Shared/for-the-group.txt": "640",
+      "Shared/run.sh": "755",
+      "Shared/ș\\t [1]\n.txt": "664",
+      "Shared/Private/p.txt": "664",
+      "Shared/Closed/c.txt": "464",
+      "Shared/Private": "700",
+      "Shared/Closed": "575",
+      Shared: "775",
+    };
+    const names = Object.keys(modes);
+    for (const rel of names.filter((name) => /\.\w+$/.test(name))) await write(rel, rel);
+    for (const [rel, mode] of Object.entries(modes)) await fs.chmod(at(rel), Number.parseInt(mode, 8));
+    await backUp(machine.service, backup);
+    const before = await homeNow();
+    for (const rel of names) await fs.chmod(at(rel), 0o711);
+
+    await restore();
+
+    expect(Object.fromEntries(await Promise.all(names.map(async (rel) => [rel, await modeOf(at(rel))])))).toEqual(
+      modes,
+    );
+    expect(await homeNow()).toEqual(before);
+    expect(logged).toEqual([]);
+  });
+
   it("keeps what was put into a read-only folder since, with its mode", async () => {
     await backUp(machine.service, backup);
     await reopen("Mod/cache");
@@ -251,21 +281,42 @@ describe.each(PROGRAMS)("a restore of a home with read-only folders, with %s", (
     expect(await leftovers()).toEqual([]);
   });
 
-  it("gives the inner folder its mode before the outer one, which may keep its owner out", async () => {
+  const folder = (name: string, mode: number): PackedEntry => ({ name, type: "folder", mode });
+  const file = (name: string, content: Buffer): PackedEntry => ({ name, type: "file", content });
+  /** Write a backup with these entries by hand. */
+  const packByHand = async (entries: PackedEntry[]): Promise<void> => {
     const made = new Database(join(place.root, "made.sqlite"));
     made.exec("CREATE TABLE t(a)");
     made.close();
     const manifest = { product: "ImbatranimOS", manifestVersion: 1, createdAt: "2026-12-26T00:00:00.000Z" };
-    const file = (name: string, content: Buffer): PackedEntry => ({ name, type: "file", content });
-    const folder = (name: string, mode: number): PackedEntry => ({ name, type: "folder", mode });
-    const entries = [
+    const metadata = [
       file(BACKUP_METADATA.manifest, Buffer.from(JSON.stringify(manifest))),
       file(BACKUP_METADATA.database, await fs.readFile(join(place.root, "made.sqlite"))),
-      folder("Shut/", 0o000),
-      folder("Shut/in/", 0o555),
-      file("Shut/in/i.txt", Buffer.from("in")),
     ];
-    await fs.writeFile(backup, tarball(entries));
+    await fs.writeFile(backup, tarball([...metadata, ...entries]));
+  };
+
+  it("gives a folder above a read-only one a new folder's mode when the backup doesn't name it", async () => {
+    await packByHand([folder("Unnamed/in/ro/", 0o575), file("Unnamed/in/ro/r.txt", Buffer.from("r"))]);
+
+    await restore();
+
+    const made = ["Unnamed", "Unnamed/in", "Unnamed/in/ro"].map((rel) => modeOf(at(rel)));
+    expect(await Promise.all(made)).toEqual(["755", "755", "575"]);
+  });
+
+  it("gives a file that the backup holds twice the mode of the later one", async () => {
+    const twice = { ...file("twice.txt", Buffer.from("the first")), mode: 0o664 };
+    await packByHand([twice, { ...twice, content: Buffer.from("the second"), mode: 0o640 }]);
+
+    await restore();
+
+    expect(await modeOf(at("twice.txt"))).toBe("640");
+    expect(await fs.readFile(at("twice.txt"), "utf8")).toBe("the second");
+  });
+
+  it("gives the inner folder its mode before the outer one, which may keep its owner out", async () => {
+    await packByHand([folder("Shut/", 0o000), folder("Shut/in/", 0o555), file("Shut/in/i.txt", Buffer.from("in"))]);
 
     await restore();
 

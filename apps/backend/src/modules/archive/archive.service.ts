@@ -817,6 +817,10 @@ export class ArchiveService {
    * With `openFolders` an archive may hold folders that their owner can't write into. In the staging folder they and
    * the ones above them are open to the owner alone, because Linux moves no read-only folder into another one. The
    * caller gives them their modes, `folderModes`, once they lie in their place: the deepest first.
+   *
+   * With `keepModes` every file and folder has the mode that the archive holds for it. Without it the umask takes its
+   * part off, as `tar` in a shell does. `-p` is the option for that, and GNU's `tar` needs no more. busybox's accepts it
+   * and lets the umask take its part off all the same: {@link giveListedModes}.
    */
   async stageTarExtraction(opts: {
     root: string;
@@ -832,13 +836,15 @@ export class ArchiveService {
     timeoutMs?: number;
     keepLinks?: boolean;
     openFolders?: boolean;
+    keepModes?: boolean;
   }): Promise<{
     stagingAbs: string;
     members: string[];
     totalBytes: number;
     folderModes: ReadonlyMap<string, number>;
   }> {
-    const { root, destVirtual, tmpVirtual, archiveAbs, flavour, only, keepLinks = false, openFolders = false } = opts;
+    const { root, destVirtual, tmpVirtual, archiveAbs, flavour, only } = opts;
+    const { keepLinks = false, openFolders = false, keepModes = false } = opts;
     const maxEntries = opts.maxEntries ?? MAX_ENTRIES();
     const maxTotalBytes = opts.maxTotalBytes ?? MAX_TOTAL_BYTES();
     const timeout = opts.timeoutMs ?? TAR_TIMEOUT_MS;
@@ -871,14 +877,16 @@ export class ArchiveService {
     try {
       await fs.mkdir(unpackedAbs, { recursive: true });
       let folderModes = openFolders
-        ? await this.makeClosedFolders(unpackedAbs, entries, picked ? undefined : only)
+        ? await this.makeClosedFolders(unpackedAbs, entries, picked ? undefined : only, keepModes)
         : new Map<string, number>();
+      const takenOff = keepModes ? 0o777 & ~(await fs.stat(unpackedAbs)).mode : 0;
       const extractArgs = [
         `-x${flag}f`,
         archiveAbs,
         "-C",
         unpackedAbs,
         "--no-same-owner",
+        ...(keepModes ? ["-p"] : []),
         ...(only && !picked ? ["--", ...members.filter((m) => only.has(m))] : []),
       ];
       await execFileAsync("tar", extractArgs, {
@@ -889,6 +897,7 @@ export class ArchiveService {
       if (openFolders) {
         for (const path of ["", ...parentsFirst(folderModes.keys())]) await openFolder(join(unpackedAbs, path));
       }
+      if (takenOff !== 0) await this.giveListedModes(unpackedAbs, entries, takenOff, folderModes);
       if (picked) {
         const moved = await this.moveChosen(unpackedAbs, stagingAbs, picked);
         folderModes = new Map([...folderModes].filter(([path]) => isAtOrBelow(path, moved)));
@@ -908,25 +917,53 @@ export class ArchiveService {
    * Make the folders that their owner couldn't write into, before `tar` does. busybox's gives a folder its mode when it
    * makes it, and then can't put anything into it. A folder that is there already it leaves as it is.
    *
-   * Returns the mode that `tar` would give each: the listed one, without what the umask takes off a new folder.
+   * Returns the mode that `tar` would give each: the listed one, without what the umask takes off a new folder unless
+   * the modes are kept.
    */
   private async makeClosedFolders(
     toAbs: string,
     entries: readonly TarEntry[],
     only: ReadonlySet<string> | undefined,
+    keepModes: boolean,
   ): Promise<Map<string, number>> {
     const folders = entries.filter((entry) => entry.kind === "folder");
     if (closedFolders(folders.map(({ name, mode }) => ({ path: entryPath(name), mode }))).size === 0) return new Map();
     const onDisk = await readerOfListedNames();
     const chosen = only && new Set([...only].map((name) => entryPath(onDisk(name))));
-    const closed = closedFolders(
-      folders
-        .map(({ name, mode }) => ({ path: entryPath(onDisk(name)), mode }))
-        .filter(({ path }) => !chosen || isAtOrBelow(path, chosen)),
-    );
+    const listed = folders
+      .map(({ name, mode }) => ({ path: entryPath(onDisk(name)), mode }))
+      .filter(({ path }) => !chosen || isAtOrBelow(path, chosen));
+    const closed = closedFolders(listed);
     const { mode: ofANewFolder } = await fs.stat(toAbs);
     for (const path of parentsFirst(closed.keys())) await fs.mkdir(join(toAbs, path), { mode: OWNER_ONLY });
-    return new Map([...closed].map(([path, mode]) => [path, mode & ofANewFolder]));
+    // A folder that no entry names has no mode to keep. It gets a new one's.
+    const kept = new Set(keepModes ? listed.map(({ path }) => path) : []);
+    return new Map([...closed].map(([path, mode]) => [path, kept.has(path) ? mode : mode & ofANewFolder]));
+  }
+
+  /**
+   * Give what `tar` unpacked into `inAbs` the modes that the archive lists, where the umask took something off. The
+   * folders in `later` get theirs from the caller. Nothing lies below a link of the archive, or it would have been
+   * refused, so no path here leads out of `inAbs`.
+   */
+  private async giveListedModes(
+    inAbs: string,
+    entries: readonly TarEntry[],
+    takenOff: number,
+    later: ReadonlyMap<string, number>,
+  ): Promise<void> {
+    const withModes = entries.filter(({ kind }) => kind !== "link" && kind !== "second name");
+    if (!withModes.some(({ mode }) => (mode & takenOff) !== 0)) return;
+    const onDisk = await readerOfListedNames();
+    // Of two entries for one path the later one is on the disk.
+    const listed = new Map(withModes.map(({ name, mode }) => [entryPath(onDisk(name)), mode]));
+    for (const [path, mode] of listed) {
+      if (path === "" || later.has(path) || (mode & takenOff) === 0) continue;
+      const abs = join(inAbs, path);
+      const made = await fs.lstat(abs).catch(() => null);
+      if (!made || made.isSymbolicLink() || (made.mode & 0o777) === mode) continue;
+      await fs.chmod(abs, (made.mode & 0o7000) | mode);
+    }
   }
 
   /** The whole archive is unpacked for such a choice, so all of it has to stay under the cap. */

@@ -638,6 +638,7 @@ export class BackupService implements OnApplicationBootstrap {
         timeoutMs: RESTORE_TAR_TIMEOUT_MS,
         keepLinks: true,
         openFolders: true,
+        keepModes: true,
       });
       stagingAbs = staged.stagingAbs;
 

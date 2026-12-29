@@ -67,3 +67,26 @@ All settled. None is open.
 - In the built image: a file of 664 and a folder of 775 in the home, a backup, a restore, and `ls -l` in the Terminal
   shows both as they were.
 - `npm run check` exits 0. Deploy step: `server`, the owner's.
+
+## Outcome (2026-12-30)
+
+Built as decided, with one step more. Ready for deploy (`server`).
+
+**`-p` alone isn't enough.** GNU's `tar` keeps the modes with it. busybox's, which the image has, accepts `-p` and lets the umask take its part off all the
+same: on 1.37 a file of 664 came out as 644 with it and without it. So `stageTarExtraction` with `keepModes` passes `-p` and then gives the files and
+folders that lost a bit the mode that the archive lists (`giveListedModes`). It happens in the staging folder, before the first move, so the restore's
+model needs no new step. No link is followed. A backup without a mode that the umask cuts costs nothing more.
+
+| Acceptance | Evidence |
+|---|---|
+| Every mode of step 1 is the same before and after, with both programs | "gives every file and folder the mode that it had" in `backup.read-only-folders.spec.ts`: files of 664, 600, 640, 755 and 464, folders of 775, 700 and 575, and a name with a backslash and a line break |
+| The tests of Extract pass unchanged | `archive.read-only-folders.spec.ts` with both programs, "takes off what the umask takes off" among them. All of the archive and backup folders: 862 tests in 28 files |
+| In the built image: a file of 664 and a folder of 775, a backup, a restore, `ls -l` | Not in the image. In the desktop built from this code, in the dev container, whose `tar` is the image's: in the log, with the browser run of briefs 343 and 347 |
+| `npm run check` exits 0 | Prettier, ESLint, the type check and the conventions check exit 0. The whole check wasn't run here: once for the whole batch, on the merged main |
+
+- **Tests first.** The case above failed on the old code with both programs, and with `-p` alone it still failed with busybox's.
+- **A folder that the backup doesn't name,** above a read-only one, gets a new folder's mode and not 777. A file that the backup holds twice gets the mode
+  of the later one. A test holds each.
+- **`verify-restore`:** the model gives its recorded result in all 16 runs, and `model.json` has the new content of `backup.service.ts`.
+- **Left as it is:** a read-only folder, and one above it, loses its setgid or sticky bit in a restore, as before. The listing of a `tar` leaves those bits out,
+  and our own code sets these folders' modes. busybox's `tar` gives an ordinary user none of the special bits at all.

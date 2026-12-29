@@ -15,8 +15,8 @@ beforeAll(() => {
 
 describe("describeMediaError", () => {
   it("names each failure in plain words", () => {
-    expect(describeMediaError(err(CODES.DECODE))).toMatch(/can’t decode/);
-    expect(describeMediaError(err(CODES.SRC_NOT_SUPPORTED))).toMatch(/can’t play this file format/);
+    expect(describeMediaError(err(CODES.DECODE))).toMatch(/can't decode/);
+    expect(describeMediaError(err(CODES.SRC_NOT_SUPPORTED))).toMatch(/can't play this file format/);
     expect(describeMediaError(err(CODES.NETWORK))).toMatch(/network/);
     expect(describeMediaError(err(CODES.ABORTED))).toMatch(/aborted/);
   });

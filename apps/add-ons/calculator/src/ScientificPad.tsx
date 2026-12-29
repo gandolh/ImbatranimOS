@@ -87,7 +87,7 @@ const PAD_KEYS: Key[][] = [
     { label: "+", insert: "+" },
   ],
   [
-    { label: "e", insert: "e", title: "Euler’s number" },
+    { label: "e", insert: "e", title: "Euler's number" },
     { label: "0", insert: "0" },
     { label: ".", insert: "." },
   ],

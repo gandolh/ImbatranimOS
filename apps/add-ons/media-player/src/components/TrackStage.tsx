@@ -29,6 +29,7 @@ import { formatTime } from "../lib/formatTime";
 
 /** How much of a film is played before the word about its missing sound goes by itself. */
 const SOUND_NOTE_SECONDS = 10;
+const BLOCKED = "Playback was blocked by the browser. Press play to start.";
 
 type TrackStageProps = {
   /** In a narrow window the stage is then as high as its film or its name, and the queue under it has the rest. */
@@ -96,6 +97,8 @@ export function TrackStage({
   const [muted, setMuted] = useState(initialMuted);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [errorHint, setErrorHint] = useState("");
+  /** The browser refused to start the track without a press of Play. Over once it plays, whatever started it. */
+  const [isBlocked, setIsBlocked] = useState(false);
   const [buffered, setBuffered] = useState<[number, number][]>([]);
   const [playbackRate, setPlaybackRate] = useState(initialRate);
   const [subtitlesOn, setSubtitlesOn] = useState<boolean | null>(null);
@@ -144,7 +147,9 @@ export function TrackStage({
     }
     function handlePlay() {
       // An element that a failure left empty says it plays too, and then waits for ever.
-      if (!closing.signal.aborted) setIsPlaying(true);
+      if (closing.signal.aborted) return;
+      setIsPlaying(true);
+      setIsBlocked(false);
     }
     function handlePause() {
       setIsPlaying(false);
@@ -184,6 +189,7 @@ export function TrackStage({
       isRewrapped = true;
       setIsPlaying(false);
       setErrorMsg(null);
+      setIsBlocked(false);
       const start = await import("../film/openFilm")
         .then(({ openFilm }) =>
           openFilm(el as HTMLVideoElement, src, {
@@ -302,11 +308,11 @@ export function TrackStage({
     onStartOver();
   }, [onStartOver]);
 
-  /** What was said already stays: a film that failed is emptied, which refuses a play that still waited. */
+  /** Any other refusal is no block: a pause or an emptied element ends a start too, and a failure has its own event. */
   function play(el: HTMLMediaElement) {
-    el.play().catch(() => {
+    el.play().catch((err: unknown) => {
       if (openingRef.current) return;
-      setErrorMsg((said) => said ?? "Playback was blocked by the browser. Press play to start.");
+      if (err instanceof DOMException && err.name === "NotAllowedError") setIsBlocked(true);
     });
   }
 
@@ -441,7 +447,8 @@ export function TrackStage({
   }
 
   /** The message about it takes the place of the film or the name, and in a narrow window the height it needs. */
-  const isFailed = errorMsg !== null;
+  const message = errorMsg ?? (isBlocked ? BLOCKED : null);
+  const isFailed = message !== null;
   const shownNote = isFailed ? null : soundNote;
 
   return (
@@ -525,7 +532,7 @@ export function TrackStage({
           )}
         </div>
 
-        {errorMsg && (
+        {message && (
           <div
             className={cn(
               "bg-surface-dim/95 absolute inset-0 flex flex-col items-center justify-center gap-3 px-6 text-center",
@@ -533,7 +540,7 @@ export function TrackStage({
             )}
           >
             <AlertTriangle size={32} className="text-error" strokeWidth={1.5} />
-            <span className="font-ui text-error text-control">{errorMsg}</span>
+            <span className="font-ui text-error text-control">{message}</span>
             {errorHint && <span className="font-ui text-on-surface-variant text-label max-w-[380px]">{errorHint}</span>}
             <Button variant="default" size="sm" className="flex items-center gap-1" onClick={triggerDownload}>
               <Download size={12} />

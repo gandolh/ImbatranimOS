@@ -106,6 +106,7 @@ beforeEach(() => {
   resetOpenedFilesForTest();
   state = null;
   opened = { root: "home", openPath: "Music/a.mp3" };
+  play.mockClear();
   vi.spyOn(HTMLMediaElement.prototype, "play").mockImplementation(play);
 });
 afterEach(() => {
@@ -170,6 +171,61 @@ describe("a Media Player window after a reload", () => {
     opened = null;
     await mount();
     expect(container.textContent).toContain("Nothing open");
+  });
+});
+
+const BLOCKED = "Playback was blocked by the browser. Press play to start.";
+
+describe("a track the browser won't start by itself", () => {
+  const button = (name: string) => container.querySelector<HTMLButtonElement>(`[aria-label="${name}"]`);
+  const refuseOnce = (name: string) => play.mockImplementationOnce(() => Promise.reject(new DOMException("no", name)));
+  /** Chosen from the queue, where a track starts without its own Play button. */
+  async function choose(name: string) {
+    await mount();
+    const row = [...container.querySelectorAll("button")].find((b) => b.textContent?.includes(name));
+    await act(async () => row?.click());
+  }
+  async function pressPlay() {
+    play.mockImplementationOnce(async () => void media().dispatchEvent(new Event("play")));
+    await act(async () => button("Play")?.click());
+  }
+  function fail(code: number) {
+    vi.stubGlobal("MediaError", { MEDIA_ERR_NETWORK: 2, MEDIA_ERR_DECODE: 3, MEDIA_ERR_SRC_NOT_SUPPORTED: 4 });
+    Object.defineProperty(media(), "error", { configurable: true, value: { code } });
+    act(() => void media().dispatchEvent(new Event("error")));
+  }
+
+  it("says so until it plays", async () => {
+    refuseOnce("NotAllowedError");
+    await choose("b.mp3");
+    expect(container.textContent).toContain(BLOCKED);
+    expect(button("Pause")).toBeNull();
+    await pressPlay();
+    expect(container.textContent).not.toContain(BLOCKED);
+    expect(container.textContent).not.toContain("Download instead");
+    expect(button("Pause")).not.toBeNull();
+  });
+
+  it.each(["AbortError", "NotSupportedError"])("says nothing of a start that ended with %s", async (name) => {
+    refuseOnce(name);
+    await choose("b.mp3");
+    expect(play).toHaveBeenCalled();
+    expect(container.textContent).not.toContain(BLOCKED);
+    expect(container.textContent).not.toContain("Download instead");
+  });
+
+  it("says what is wrong with the file rather than that, and goes on saying it when Play is pressed", async () => {
+    refuseOnce("NotAllowedError");
+    await choose("b.mp3");
+    fail(3);
+    const wrong = "b.mp3. This file is corrupt or uses an encoding this browser can't decode.";
+    expect(container.textContent).toContain(wrong);
+    expect(container.textContent).not.toContain(BLOCKED);
+    refuseOnce("NotAllowedError");
+    await act(async () => button("Play")?.click());
+    expect(container.textContent).not.toContain(BLOCKED);
+    await pressPlay();
+    expect(container.textContent).toContain(wrong);
   });
 });
 
@@ -241,23 +297,34 @@ describe("a film in the Media Player", () => {
     serve(await makeFilm({ seconds: 20, keyEvery: 10 }));
     await openAt("Films/a.mp4", 0);
     await refuse(4);
-    expect(container.textContent).not.toContain("can’t play");
+    expect(container.textContent).not.toContain("can't play");
     await refuse(4);
-    expect(container.textContent).toContain("a.mp4. This browser can’t play this file format.");
+    expect(container.textContent).toContain("a.mp4. This browser can't play this file format.");
     expect(URL.createObjectURL).toHaveBeenCalledTimes(1);
+  });
+
+  it("says no more that the browser blocked it once it is tried the other way", async () => {
+    serve(await makeFilm({ seconds: 20, keyEvery: 10 }));
+    await openAt("Films/a.mp4", 0);
+    play.mockImplementationOnce(() => Promise.reject(new DOMException("no", "NotAllowedError")));
+    await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="Play"]')?.click());
+    expect(container.textContent).toContain(BLOCKED);
+    await refuse(4);
+    expect(media().getAttribute("src")).toBe("blob:film");
+    expect(container.textContent).not.toContain(BLOCKED);
   });
 
   it("says what the browser said when the other way can't play it either", async () => {
     serve(new Uint8Array(4096));
     await openAt("Films/a.webm", 0);
     await refuse(4);
-    expect(container.textContent).toContain("a.webm. This browser can’t play this file format.");
+    expect(container.textContent).toContain("a.webm. This browser can't play this file format.");
   });
 
   it("names HEVC for an MKV whose picture this device can't decode", async () => {
     serve(await makeFilm({ seconds: 20, keyEvery: 10, picture: "hevc" }));
     await openAt("Films/a.mkv", 0);
-    expect(container.textContent).toContain("a.mkv. This browser can’t play this file format.");
+    expect(container.textContent).toContain("a.mkv. This browser can't play this file format.");
     expect(container.textContent).toContain("H.265/HEVC is the usual one.");
   });
 
@@ -287,7 +354,7 @@ describe("a film in the Media Player", () => {
     server.down = true;
     await openAt("Films/a.mkv", 0);
     await refuse(4);
-    expect(container.textContent).toContain("a.mkv. This browser can’t play this file format.");
+    expect(container.textContent).toContain("a.mkv. This browser can't play this file format.");
     // An element with nothing to play still says that it plays when it is asked to.
     play.mockImplementationOnce(async () => void media().dispatchEvent(new Event("play")));
     await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="Play"]')?.click());

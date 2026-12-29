@@ -485,7 +485,7 @@ export function NoteEditor({ windowId, doc, onBack }: { windowId: string; doc: O
   const otherRoot = useCallback(() => {
     system.notify({
       title: "Could not add the image",
-      body: "Save it in the same place as the document. A link can’t reach another root.",
+      body: "Save it in the same place as the document. A link can't reach another root.",
       level: "error",
     });
   }, [system]);

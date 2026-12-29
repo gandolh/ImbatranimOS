@@ -10,9 +10,9 @@ export function describeMediaError(error: MediaFault | null): string {
     case MediaError.MEDIA_ERR_NETWORK:
       return "A network error interrupted playback.";
     case MediaError.MEDIA_ERR_DECODE:
-      return "This file is corrupt or uses an encoding this browser can’t decode.";
+      return "This file is corrupt or uses an encoding this browser can't decode.";
     case MediaError.MEDIA_ERR_SRC_NOT_SUPPORTED:
-      return "This browser can’t play this file format.";
+      return "This browser can't play this file format.";
     default:
       return "This file could not be played.";
   }

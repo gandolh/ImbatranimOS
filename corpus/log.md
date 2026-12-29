@@ -9054,7 +9054,7 @@ stays, and the rest became these briefs. Nothing was built.
 
 - [Brief 336](briefs/todo/336-two-dots-in-the-save-dialog-go-up.md), Two dots typed in the save dialog open the folder
   above: `..` typed in the save dialog opens the folder above, as the Up button does.
-- [Brief 337](briefs/todo/337-the-blocked-playback-line-goes-on-play.md), The Media Player's line about blocked
+- [Brief 337](briefs/done/337-the-blocked-playback-line-goes-on-play.md), The Media Player's line about blocked
   playback goes when the film plays: "Playback was blocked" leaves the picture once Play is pressed, and the last
   curly apostrophes go.
 - [Brief 338](briefs/todo/338-a-film-matches-both-codes-of-a-language.md), A film finds its other sound track under
@@ -9154,3 +9154,9 @@ listens on `127.0.0.1` unless `LISTEN_ADDRESS` says otherwise, and the image say
 and pictures had no preview; both work with BusyBox's programs and with GNU's now. `systemd-analyze security` gives the service 1.6, "OK". The scripts were read and not
 run to their end: the trial on a fresh machine is in the outcome's Owner steps. See [the outcome](briefs/done/207-imbatranimos-runs-without-docker.md) and
 [the reasons](wiki/running-without-docker.md). Ready for test.
+
+## [2026-12-29] done | The line about blocked playback goes when the film plays
+
+When a browser refused to start a film by itself, the Media Player said so over the picture, and the line stayed after Play. It goes as soon as the film plays now. A
+start that ended because the film was paused or emptied no longer counts as a block. "Can't" and "Euler's number" have the straight apostrophe in every add-on.
+[Brief 337](briefs/done/337-the-blocked-playback-line-goes-on-play.md). Ready for deploy.

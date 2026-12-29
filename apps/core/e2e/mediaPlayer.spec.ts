@@ -208,7 +208,7 @@ test.describe("on a phone", () => {
   test("what is said of a song that can't be played stays clear of the controls", async ({ page }) => {
     const win = await openTrack(page, BROKEN);
     const download = await boxOf(win.getByRole("button", { name: "Download instead" }));
-    const said = await boxOf(win.getByText(/can’t play this file format/));
+    const said = await boxOf(win.getByText(/can't play this file format/));
     const sign = await boxOf(win.locator("svg.text-error"));
     const [bar, seek] = [await boxOf(win.getByTitle("Close")), await boxOf(win.getByRole("slider", { name: "Seek" }))];
     expect([sign.width, sign.height]).toEqual([32, 32]);

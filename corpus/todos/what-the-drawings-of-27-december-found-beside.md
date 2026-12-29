@@ -1,11 +1,13 @@
 ---
 title: What the drawings of 27 December found beside
 created: 2026-12-27
-status: open
+status: promoted
 tags: [dialogs, marketplace, files, phone]
 ---
 
 # What the drawings of 27 December found beside
+
+Sorted on 2026-12-29 against that day's code and promoted to [brief 351](../briefs/blocked/351-a-long-name-keeps-files-toolbar-and-columns.md) (waits for its drawing), [brief 366](../briefs/todo/366-a-dialog-in-a-low-window-scrolls.md), [brief 369](../briefs/blocked/369-an-unsaved-question-fits-a-long-name.md) (waits for its drawing), [brief 371](../briefs/blocked/371-an-apps-name-is-readable-on-a-phone.md) (waits for its drawing). Reconnect pressed before signing in again was answered in the outcome of brief 329.
 
 Seen while the proposals of briefs 298, 301, 326, 327 and 329 were drawn in the real desktop. None of it is in those
 briefs, and nothing was changed.

@@ -9047,3 +9047,102 @@ track, both notices), a failed install, a Terminal that reconnects into the same
 from the pane, the phone, and the server's log. Nothing stops ordinary use. Ten things it met, all older than the day's
 briefs, are in [the day's todo](todos/what-the-briefs-of-2026-12-28-left.md) under their own heading.
 
+## [2026-12-29] todo | Briefs 336 to 372 filed: the open todos, sorted
+
+Every open todo was read against today's code. What was already repaired is closed, what waits on something outside
+stays, and the rest became these briefs. Nothing was built.
+
+- [Brief 336](briefs/todo/336-two-dots-in-the-save-dialog-go-up.md), Two dots typed in the save dialog open the folder
+  above: `..` typed in the save dialog opens the folder above, as the Up button does.
+- [Brief 337](briefs/todo/337-the-blocked-playback-line-goes-on-play.md), The Media Player's line about blocked
+  playback goes when the film plays: "Playback was blocked" leaves the picture once Play is pressed, and the last
+  curly apostrophes go.
+- [Brief 338](briefs/todo/338-a-film-matches-both-codes-of-a-language.md), A film finds its other sound track under
+  both codes of a language: two sound tracks marked `ron` and `rum` count as one language when the first can't be
+  played.
+- [Brief 339](briefs/todo/339-a-notes-first-picture-needs-no-dialog.md), A note takes its first picture after a reload
+  without a dialog: a note without an `assets/` folder can attach its first picture after a reload.
+- [Brief 340](briefs/todo/340-an-open-terminal-follows-the-desktops-mode.md), An open Terminal follows the desktop's
+  mode: a Terminal that is open when the mode changes takes the new colours at once.
+- [Brief 341](briefs/todo/341-fast-typing-counts-in-palette-and-start.md), What is typed fast in the palette and in
+  Start counts: Enter in the palette opens what was typed, not what the last search found, and Start is ready before
+  it is asked for.
+- [Brief 342](briefs/todo/342-linux-apps-take-every-letter.md), Linux apps take every letter from their first second:
+  Linux apps start in UTF-8, and text copied before the first X11 app reaches it whole.
+- [Brief 343](briefs/todo/343-compress-names-a-read-only-folder.md), Making an archive in a read-only folder says so:
+  Compress names a read-only folder as Extract does, and a folder chosen through a link keeps its chosen name.
+- [Brief 344](briefs/todo/344-files-says-that-a-pasted-name-is-taken.md), Files says that a pasted name is taken, and
+  an upload below a file is refused: a paste onto a taken name says so, and a path below a plain file answers 400 or
+  403, not 500.
+- [Brief 345](briefs/todo/345-a-new-window-shows-at-once.md), A window shows at once on a busy machine: windows and
+  Start don't wait, unseen, for the animation code.
+- [Brief 346](briefs/todo/346-the-server-ends-within-seconds.md), The server ends within seconds, and no request meets
+  a closed database: a stop closes the database last and ends open connections, so the server is gone in seconds.
+- [Brief 347](briefs/todo/347-a-restored-file-keeps-its-mode.md), A restored file has the mode it had: a restore gives
+  files and folders the modes in the backup, the group's write bit too.
+- [Brief 348](briefs/todo/348-signed-out-pages-stop-asking-for-linux-windows.md), A signed-out page stops asking for
+  its Linux windows: behind the sign-in screen the page waits with its Linux windows until somebody signs in.
+- [Brief 349](briefs/todo/349-clear-asks-nothing-a-failed-install-says-why.md), Clear asks nothing, and a failed
+  catalog install says why in words: Clear drops a failed first install without a question, and a source that can't be
+  fetched is named in words.
+- [Brief 350](briefs/blocked/350-settings-rows-say-what-installs-failed-or-stopped.md), waits for its drawing, A row
+  in Settings says what is installing, what failed and what stopped: a row in Settings shows a failure beside a
+  stopped server, a failed install that left the catalog, and the Linux app being installed.
+- [Brief 351](briefs/blocked/351-a-long-name-keeps-files-toolbar-and-columns.md), waits for its drawing, A very long
+  name leaves Files' toolbar and columns in place: Files cuts a very long name with "…" in its toolbar, its status
+  line and the details view.
+- [Brief 352](briefs/blocked/352-three-narrow-bars-keep-words-and-buttons.md), waits for its drawing, Three narrow
+  bars keep their words and buttons: the bars of the Terminal, Notepad and the Media Player keep their words and
+  buttons whole in a narrow window.
+- [Brief 353](briefs/todo/353-browser-tests-run-side-by-side.md), The browser tests run side by side, and a reinstall
+  is replayed to its end: two runs of the browser tests no longer share a folder, windows close on a phone, and the
+  replay of a reinstall gets to its end.
+- [Brief 354](briefs/todo/354-a-full-marketplace-page-gets-room-again.md), A full corpus page is split, a wrong
+  sentence goes, and a function says what it writes: the Marketplace's decisions are on two pages, a wrong clause on
+  notes is gone, and `writeIconTheme` is `writeToolkitSettings`.
+- [Brief 355](briefs/todo/355-a-film-goes-on-after-a-cut-reply.md), A film goes on after a cut reply: the Media Player
+  asks again for a part of a film whose reply was cut, and no longer calls the film corrupt.
+- [Brief 356](briefs/todo/356-a-reload-keeps-a-maximised-windows-own-size.md), A maximised window keeps its own size
+  over a reload: a maximised or snapped window goes back to its own place and size after a reload, and a Linux window
+  after a dropped connection too.
+- [Brief 357](briefs/todo/357-an-add-ons-new-package-rebuilds-the-desktop.md), A new version of an add-on's package
+  rebuilds the desktop: turbo builds, checks and tests the desktop again when an add-on or the kit gets another
+  version of a package.
+- [Brief 358](briefs/todo/358-the-licences-folder-has-every-text.md), The licences folder has every text, and says
+  when a file isn't there: the build adds the licences of Tailwind CSS and DOMPurify, and a file that isn't in the
+  licences or the assets folder is a 404.
+- [Brief 359](briefs/todo/359-a-notification-its-app-closed-leaves-the-bell.md), A notification that its app took back
+  leaves the bell: a Linux app's notification that was closed while the page had no connection leaves the bell when
+  the connection is back.
+- [Brief 360](briefs/todo/360-a-terminal-comes-back-when-the-network-does.md), A Terminal comes back when the network
+  does: a Terminal keeps trying to come back to its shell after the first 23 seconds without a connection.
+- [Brief 361](briefs/todo/361-an-archive-that-cant-be-unpacked-says-so.md), An archive that can't be unpacked says so
+  in the app's words: a zip with a file and a folder for one path is always refused in the app's words, and packing
+  very many files into a tar.gz no longer fails after the archive is written.
+- [Brief 362](briefs/todo/362-an-app-is-in-start-after-its-install.md), An app is in Start as soon as its install
+  ends: the tab follows an install with Settings closed, and learns of an uninstall in another tab when it is shown.
+- [Brief 363](briefs/todo/363-a-restore-stopped-at-its-end-is-finished.md), A restore stopped at its last step is
+  finished at the next start: a restore that a stop cuts off after its undo file has gone is finished by the next
+  start, newer files and folder modes included.
+- [Brief 364](briefs/todo/364-a-late-undo-starts-with-the-newest-restore.md), A late undo starts with the newest
+  restore, and keeps an older file put there since: two unfinished restores are undone newest first, each undo has its
+  own log line, and a file put back with its old time is kept.
+- [Brief 365](briefs/todo/365-windows-read-again-after-a-new-sign-in.md), After a new sign-in the windows read again
+  what they couldn't: when a sign-in comes back over an open desktop, the reads that had failed are made again.
+- [Brief 366](briefs/todo/366-a-dialog-in-a-low-window-scrolls.md), A dialog in a low window can be scrolled to its
+  end: the kit's ordinary dialog scrolls its content when the window is too low for it.
+- [Brief 367](briefs/todo/367-the-app-groups-move-to-the-newest-commit.md), The app groups move to the apps' newest
+  commit: the four app groups and the verified list name the newest commit of imbatranim-apps.
+- [Brief 368](briefs/blocked/368-the-desktop-says-when-an-install-is-over.md), waits for its drawing, The desktop says
+  when an install is over: a notification says that an app from the Marketplace was installed or why it wasn't, when
+  the pane isn't on the screen.
+- [Brief 369](briefs/blocked/369-an-unsaved-question-fits-a-long-name.md), waits for its drawing, A question about
+  unsaved text fits a very long name: the questions about unsaved text and about a file changed on disk wrap a very
+  long name.
+- [Brief 370](briefs/blocked/370-files-counts-what-it-shows.md), waits for its drawing, Files counts what it shows:
+  the count in Files' status bar leaves the hidden items out while they aren't shown.
+- [Brief 371](briefs/blocked/371-an-apps-name-is-readable-on-a-phone.md), waits for its drawing, An app's name can be
+  read in the Marketplace on a phone: on a phone a Marketplace row with several buttons has them under the app's name.
+- [Brief 372](briefs/blocked/372-plain-http-says-what-doesnt-work.md), waits for its drawing, On plain http the
+  desktop says what doesn't work there: on plain http Settings and the Browser each say what a browser turns off
+  there.

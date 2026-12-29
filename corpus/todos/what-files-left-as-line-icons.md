@@ -7,6 +7,8 @@ tags: [icons, file-manager, desktop]
 
 # What Files left as line icons
 
+Sorted on 2026-12-29 against that day's code. Repaired or settled since: the folder tree, the empty folder and the dialogs (brief 281); the two names without a place to be drawn (`user-home`, `user-trash`) are no fault, because nothing draws them (brief 193's outcome). **Still open:** the small drawings are one file for light and dark, which the owner kept as built on 2026-12-24; and the apps in the catalog that list files, which wait for imbatranim-apps to take kit 1.10.0 with `ThemeIcon`.
+
 Promoted on 2026-12-24 to [brief 281](../briefs/done/281-files-tree-dialogs-and-trash-follow-the-icon-set.md)
 (built 2026-12-26). What is still open is marked below.
 

@@ -1,11 +1,13 @@
 ---
 title: A maximised window gets the default size after a reload
 created: 2026-12-27
-status: open
+status: promoted
 tags: [windows, reload]
 ---
 
 # A maximised window gets the default size after a reload
+
+Promoted to [brief 356](../briefs/todo/356-a-reload-keeps-a-maximised-windows-own-size.md) on 2026-12-29.
 
 Seen on 2026-12-27 in a walk of the production build, after
 [brief 315](../briefs/done/315-a-snapped-window-that-is-maximised-keeps-its-own-size.md).

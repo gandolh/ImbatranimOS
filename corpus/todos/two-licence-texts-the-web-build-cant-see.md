@@ -1,11 +1,13 @@
 ---
 title: Two licence texts that the web build can't see
 created: 2026-12-27
-status: open
+status: promoted
 tags: [build, licences]
 ---
 
 # Two licence texts that the web build can't see
+
+Promoted to [brief 358](../briefs/todo/358-the-licences-folder-has-every-text.md) on 2026-12-29.
 
 Left by [brief 303](../briefs/done/303-the-web-build-lists-the-licences-of-its-packages.md). `licenses/PACKAGES.txt` has every package that a
 script of the desktop was made from. The code of two others is in the build without their licence text:

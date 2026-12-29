@@ -1,11 +1,13 @@
 ---
 title: A Terminal stops trying after 23 seconds offline
 created: 2026-12-27
-status: open
+status: promoted
 tags: [terminal, network]
 ---
 
 # A Terminal stops trying after 23 seconds offline
+
+Promoted to [brief 360](../briefs/todo/360-a-terminal-comes-back-when-the-network-does.md) on 2026-12-29.
 
 Noticed on 2026-12-27 by the builder of [brief 328](../briefs/done/328-a-terminal-closed-while-offline-ends-its-shell.md).
 Read in the code, and seen in the walk of that brief.

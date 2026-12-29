@@ -7,6 +7,8 @@ tags: [dependencies, docs, marketplace]
 
 # What the domutils and app-server briefs left
 
+Sorted on 2026-12-29 against that day's code. Repaired since: two apps getting one free port (brief 263), the two script tests that never ran (brief 259), the comment that named an address (3b20a66f), and the backend reference that differs between builds has its advice in the root `CLAUDE.md`. **Still open:** item 1, Scramjet's prebuilt `domutils` 3.2.2, which waits for a Scramjet release built on 4.1.
+
 Promoted on 2026-12-24 to [brief 259](../briefs/done/259-the-script-tests-run-in-the-gate.md) and [brief
 263](../briefs/done/263-two-apps-that-start-together-get-two-ports.md). What is still open is marked below.
 

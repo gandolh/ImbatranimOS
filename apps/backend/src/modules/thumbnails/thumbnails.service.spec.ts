@@ -261,7 +261,7 @@ describe("ThumbnailsService", () => {
     });
 
     it("turns a photo upright", async () => {
-      const jpeg = execFileSync(REAL!, ["stdin", "--size=400", "--path=.jpg"], { input: whitePng(400, 100) });
+      const jpeg = execFileSync(REAL!, ["stdin", "--size=400", "-o", ".jpg"], { input: whitePng(400, 100) });
       // Orientation 6: the camera was held on its side, so the picture is 100 wide and 400 tall.
       const exif = Buffer.from(
         "457869660000" + "49492a0008000000" + "0100" + "120103000100000006000000" + "00000000",

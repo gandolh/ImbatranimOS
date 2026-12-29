@@ -143,7 +143,7 @@ FROM ${PROD_DEPS} AS proddeps-out
 
 FROM ${RUNTIME_BASE} AS prod
 LABEL org.opencontainers.image.title="ImbatranimOS" \
-      org.opencontainers.image.version="1.879.0"
+      org.opencontainers.image.version="1.880.0"
 WORKDIR /app
 COPY --chown=imbatranim:imbatranim --from=proddeps-out /app/node_modules ./node_modules
 COPY --chown=imbatranim:imbatranim --from=proddeps-out /app/apps/backend/node_modules ./apps/backend/node_modules
@@ -162,15 +162,19 @@ RUN chmod 0755 /entrypoint.sh \
  && mkdir -p /home/imbatranim \
  && chown -R imbatranim:imbatranim /home/imbatranim
 USER imbatranim
+# LISTEN_ADDRESS: the server listens on 127.0.0.1 unless told otherwise, which
+# in a container nobody outside it reaches. Which of the machine's addresses
+# the published ports answer on is Docker's to say (docker-compose.yml).
 ENV NODE_ENV=production \
     PORT=8080 \
+    LISTEN_ADDRESS=* \
     STATIC_ROOT=/app/public \
     FRONTEND_URL=http://localhost:8080 \
     DB_PATH=/home/imbatranim/.imbatranim/db.sqlite \
     NOTES_DIR=/home/imbatranim/notes \
     CONFIGS_DIR=/home/imbatranim/.imbatranim/configs \
     MARKETPLACE_DIR=/app/marketplace \
-    IMAGE_VERSION=1.879.0
+    IMAGE_VERSION=1.880.0
 VOLUME /home/imbatranim
 VOLUME /nix
 EXPOSE 8080
@@ -209,6 +213,7 @@ COPY --chown=imbatranim:imbatranim marketplace ./marketplace
 COPY --chown=imbatranim:imbatranim design/icon-pack/tools/pack.mjs ./design/icon-pack/tools/
 USER imbatranim
 ENV PORT=3001 \
+    LISTEN_ADDRESS=* \
     FRONTEND_URL=http://localhost:5173 \
     DB_PATH=/home/imbatranim/.imbatranim/db.sqlite \
     NOTES_DIR=/home/imbatranim/notes \

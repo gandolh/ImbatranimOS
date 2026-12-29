@@ -50,7 +50,7 @@ A server in the container (NestJS) sends the desktop and answers its requests on
 
 ## Run it locally
 
-You need Docker with Compose. There is no ready-made image, so the first start builds one, which takes a few minutes.
+You need Docker with Compose. There is no ready-made image, so the first start builds one, which takes a few minutes. Without Docker it can run [as a service on Debian or Ubuntu](docs/getting-started.md#run-it-without-docker).
 
 ```bash
 git clone https://github.com/gandolh/ImbatranimOS.git

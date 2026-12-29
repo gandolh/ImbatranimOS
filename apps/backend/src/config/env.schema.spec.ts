@@ -1,4 +1,4 @@
-import { envSchema, ignoredEnvNotice } from "./env.schema";
+import { envSchema, ignoredEnvNotice, listenHostOf } from "./env.schema";
 
 describe("ignoredEnvNotice", () => {
   it("is null when no WARD_* variable is set", () => {
@@ -114,5 +114,28 @@ describe("DESKTOP_KEEP_HOURS", () => {
 
   it("refuses what no timer could hold, a negative number and a word", () => {
     expect([hours("501"), hours("-1"), hours("a day")]).toEqual(["refused", "refused", "refused"]);
+  });
+});
+
+describe("LISTEN_ADDRESS", () => {
+  const listensOn = (value?: string) => {
+    const parsed = envSchema.safeParse(value === undefined ? {} : { LISTEN_ADDRESS: value });
+    return parsed.success ? (listenHostOf(parsed.data.LISTEN_ADDRESS) ?? "every address") : "refused";
+  };
+
+  it("is this machine alone when it is unset or empty, and every address only when it says *", () => {
+    expect([listensOn(), listensOn(""), listensOn(" "), listensOn("*")]).toEqual([
+      "127.0.0.1",
+      "127.0.0.1",
+      "127.0.0.1",
+      "every address",
+    ]);
+  });
+
+  it("takes one address, and refuses a name, a list, a range and a port", () => {
+    expect([listensOn("192.0.2.7"), listensOn("::1")]).toEqual(["192.0.2.7", "::1"]);
+    expect(["localhost", "127.0.0.1,192.0.2.7", "192.0.2.0/24", "127.0.0.1:8080", "**"].map(listensOn)).toEqual(
+      Array(5).fill("refused"),
+    );
   });
 });

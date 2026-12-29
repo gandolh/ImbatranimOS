@@ -156,6 +156,7 @@ exist.
 |---------------|---------|--------|
 | `TRUST_PROXY` | `false` | `true` takes a client's address from the last entry of `X-Forwarded-For`, which is the one the proxy wrote. Set it where every request comes through one proxy that writes this header, as Caddy does by default. If another proxy stands in front of Caddy, let Caddy write the client's address: `header_up X-Forwarded-For {client_ip}`, with that proxy in Caddy's `trusted_proxies`. Without it `{client_ip}` is the other proxy's address. With it off, every client shares the proxy's address and therefore the sign-in backoff. |
 | `SETUP_TOKEN` | unset   | When set, claiming an unclaimed machine also needs this token. |
+| `LISTEN_ADDRESS` | `127.0.0.1`, and `*` in the image | Which address of the machine the desktop's port and the Browser's answer on: one IP address, or `*` for all. |
 
 ## Identity (what ships)
 
@@ -271,6 +272,101 @@ Unset, nothing changes.
 Tested with two names behind Caddy on 2026-12-27: the sign-in, the Terminal, a Linux app and the Browser app work at
 both. Tailscale Serve itself is untested, and so is whether live connections (the Terminal, Linux apps, the Browser
 app) pass through it.
+
+## Without Docker
+
+`native/install.sh` runs the same server as a systemd service, for Debian 13 and Ubuntu 26.04 on x86_64. How to use it
+is in [getting-started.md](../docs/getting-started.md#run-it-without-docker). Docker stays the default, because the
+service's wall is thinner. This section says what the wall is made of.
+
+**Which address it answers on.** `LISTEN_ADDRESS` names one IP address of the machine, or `*` for all of them, and
+covers both ports. Unset it is `127.0.0.1`. The image sets `*`, because nobody outside a container reaches its
+`127.0.0.1`; there the compose file's `ports` decide.
+
+**Settings** are in `/etc/imbatranim/imbatranim.env`, which root alone may read. The script writes `FRONTEND_URL`,
+`LISTEN_ADDRESS`, `PORT`, `BROWSER_PROXY_PORT` and a random `SETUP_TOKEN` there and leaves every other line as it is.
+Behind an HTTPS proxy add `TRUST_PROXY=true` and `BROWSER_PROXY_ORIGIN` as described above, then run
+`systemctl restart imbatranim`.
+
+**Where things are.** The program and its Node are in `/opt/imbatranim` and belong to root, so the desktop can't change
+its own code. The home is `/home/imbatranim`, the same path as in the container, so a backup made in one restores in
+the other. The build runs as `nobody` in a temporary folder.
+
+### What the service may not do
+
+Each line is a directive of [`native/imbatranim.service`](./native/imbatranim.service). "It" is everything that runs
+there: the server, a Terminal's programs, Linux apps, the servers of Marketplace apps.
+
+| Directive | What it stops |
+|---|---|
+| `User=imbatranim` | Running as root, or as a person. The account has no password and an end date in 1970, so no `ssh` with a key put into the home either: that shell would be outside this wall |
+| `NoNewPrivileges` | `sudo`, `su` and every program that takes its owner's rights |
+| `CapabilityBoundingSet=`, `AmbientCapabilities=` | Any piece of root's rights. Ports below 1024 too |
+| `RestrictSUIDSGID` | Making a program that runs with the desktop's rights when somebody else starts it. `chmod g+s` on a folder fails too |
+| `ProtectSystem=strict` | Writing anywhere but the home, `/nix`, its own `/tmp` and `/var/tmp`, and `/dev/shm` |
+| `ProtectHome=tmpfs`, `BindPaths=/home/imbatranim` | Seeing other people's homes, `/root` and `/run/user`: they look empty |
+| `ReadWritePaths=-/nix` | Nothing. It lets Nix install Linux apps, when `/nix` is there |
+| `InaccessiblePaths` for `/mnt`, `/media`, `/srv` | Reading other disks and what the machine serves |
+| `InaccessiblePaths` for `/run/dbus` | Asking the machine's own services for something. Over that bus an account may have programs started for it outside this wall (`loginctl enable-linger`) |
+| `PrivateTmp` | Reading the temporary files of others, and leaving some for them |
+| `PrivateDevices` | Disks, cameras, the graphics chip. `/dev/null`, `/dev/urandom` and terminals stay |
+| `ProtectProc=invisible` | Seeing the processes of other accounts. System Monitor lists its own only |
+| `PrivateIPC` | Sharing System V memory and message queues with others |
+| `RestrictAddressFamilies` | Every kind of socket but Unix, IPv4, IPv6 and netlink: no raw packets, no Bluetooth |
+| `ProtectHostname`, `ProtectClock` | Changing the machine's name or its time |
+| `ProtectControlGroups` | Changing its own memory limit |
+| `ProtectKernelTunables`, `ProtectKernelModules`, `ProtectKernelLogs` | Changing `/proc/sys` and `/sys`, loading a module, reading the kernel's log |
+| `RestrictNamespaces` | A sandbox of its own, which opens much of the kernel to an ordinary account. Browsers run without that layer, as in the container |
+| `RestrictRealtime` | Taking a processor for itself |
+| `LockPersonality`, `SystemCallArchitectures=native` | Old kernel behaviour and 32-bit programs |
+| `SystemCallFilter` | Calls that a service doesn't need: mounting, debugging other programs (`strace`, `gdb`), `io_uring`, the kernel's keyrings. Refused with "Operation not permitted" |
+| `MemoryMax=2G`, `MemorySwapMax=0` | Taking more than 2 GiB of the machine. `OOMPolicy=continue` keeps the desktop up when the kernel ends a Linux app for it |
+
+`systemd-analyze security` gives the file 1.6 of 10, "OK", where 0 is the tightest (systemd 257, 2026-12-29). To change
+a line, use `systemctl edit imbatranim`: the next `install.sh` writes the file itself again.
+
+### What the container does that this doesn't
+
+- **A file system of its own.** In the service a Terminal reads what every account of the machine may read: the names in
+  `/etc/passwd`, the installed programs, settings and logs that are open to all.
+- **A network of its own.** The service shares the machine's. From the desktop one reaches whatever listens on the
+  machine's `127.0.0.1`, such as a database or a printer's page, and those often ask for no password there. The other way
+  round, every account on the machine reaches the desktop's sign-in page and the servers of installed Marketplace apps,
+  which listen on `127.0.0.1` and ask nobody who they are. On a machine shared with people you don't trust, use Docker.
+- **`/run` and `/dev/shm` of its own.** The sockets of the machine's programs are visible, and those open to every
+  account answer. `/dev/shm` is the machine's: others see the names there.
+- **One set of programs.** The image pins its programs. Here `git`, `tar` and the rest are the distribution's, with its
+  updates.
+- **A clean end.** Removing a container leaves nothing. `uninstall.sh` leaves the packages that came from the
+  distribution, and `/nix`.
+- **Docker's AppArmor profile,** on machines that have it.
+
+And two things the service does that the container doesn't: it has a memory limit from the start, and `sudo` and `su`
+can't work in it at all.
+
+### Linux apps without Docker
+
+Without Nix and the Wayland host, Settings → Linux apps says that they aren't available on this machine, and everything
+else works. The script installs neither. What they need is what the image sets up: Nix for one user
+([nixos.org](https://nixos.org/download/)) with `/nix` owned by `imbatranim`, the files of
+[`nix/setup-image.sh`](./nix/setup-image.sh), the `NIX_*`, `FONTCONFIG_FILE`, `LOCALE_ARCHIVE` and `XDG_DATA_DIRS`
+variables of the [Dockerfile](./Dockerfile) in the settings file, and the host built with `cargo build --release` in
+`apps/wayland-host` and put at `/usr/local/bin/imbatranim-wayland-host`. Nobody tried this yet.
+
+### Checking the scripts
+
+`native/check-install.sh` runs both scripts for real, as root, and compares what is on the disk after a second run. It
+makes and deletes the account and its home, so it refuses to run outside a container. It builds the desktop, so it takes some minutes:
+
+```bash
+docker run --rm --memory 3g -v "$PWD:/src:ro" debian:trixie-slim sh -c \
+  'apt-get update -qq && apt-get install -y -qq systemd >/dev/null && sh /src/infrastructure/native/check-install.sh'
+```
+
+No systemd runs there, so it can't see the service start. After a change to the service file, run
+`systemd-analyze verify` and `systemd-analyze security --offline=true` on it.
+
+`native/node.sha256` pins the Node that the script downloads. Change it together with `.nvmrc`, or the script stops.
 
 ## Linux apps and Nix
 

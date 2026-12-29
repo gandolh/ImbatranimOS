@@ -1,0 +1,82 @@
+# imbatranimOS as a systemd service, for a machine without Docker (install.sh puts it in place).
+# What each line under "The wall" stops is in infrastructure/README.md, "Without Docker".
+# Settings (addresses, ports, the setup token) are in /etc/imbatranim/imbatranim.env. Change this file with
+# `systemctl edit imbatranim`: the next install.sh writes it again.
+
+[Unit]
+Description=imbatranimOS, a Linux desktop in the browser
+After=network.target
+
+[Service]
+Type=exec
+User=imbatranim
+Group=imbatranim
+WorkingDirectory=/opt/imbatranim/app
+Environment=NODE_ENV=production
+Environment=PATH=/opt/imbatranim/node/bin:/usr/local/bin:/usr/bin:/bin
+# The machine's own language would change the words that programs answer with, and in none at all tar spells ñ as \303\261.
+Environment=LANG=C.UTF-8
+# On a disk: Debian keeps /tmp in memory, where an uploaded backup would count against MemoryMax.
+Environment=TMPDIR=/var/tmp
+Environment=XDG_RUNTIME_DIR=/run/imbatranim
+Environment=STATIC_ROOT=/opt/imbatranim/app/public
+Environment=MARKETPLACE_DIR=/opt/imbatranim/app/marketplace
+Environment=DB_PATH=/home/imbatranim/.imbatranim/db.sqlite
+Environment=NOTES_DIR=/home/imbatranim/notes
+Environment=CONFIGS_DIR=/home/imbatranim/.imbatranim/configs
+EnvironmentFile=/etc/imbatranim/imbatranim.env
+RuntimeDirectory=imbatranim
+RuntimeDirectoryMode=0700
+# The same start as the image's.
+ExecStart=/opt/imbatranim/app/entrypoint.sh /opt/imbatranim/node/bin/node --max-semi-space-size=2 apps/backend/dist/main
+
+# As a container ends: the server is asked, and what is left after it is killed.
+KillMode=mixed
+TimeoutStopSec=30
+Restart=always
+RestartSec=5
+
+# Memory. When it runs out the kernel ends a Linux app, and the desktop goes on: systemd's default would stop it all.
+MemoryMax=2G
+MemorySwapMax=0
+OOMPolicy=continue
+
+# The wall: rights.
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+RestrictSUIDSGID=yes
+
+# The wall: files.
+ProtectSystem=strict
+ProtectHome=tmpfs
+BindPaths=/home/imbatranim
+ReadWritePaths=-/nix
+InaccessiblePaths=-/mnt -/media -/srv
+PrivateTmp=yes
+PrivateDevices=yes
+
+# The wall: the rest of the machine.
+ProtectProc=invisible
+PrivateIPC=yes
+# The machine's own bus: over it this user could have programs started outside this wall (loginctl enable-linger).
+InaccessiblePaths=-/run/dbus
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+ProtectHostname=yes
+ProtectClock=yes
+ProtectControlGroups=yes
+
+# The wall: the kernel.
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+LockPersonality=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service @sandbox @pkey mincore
+SystemCallFilter=~@keyring io_uring_setup io_uring_enter io_uring_register userfaultfd
+SystemCallErrorNumber=EPERM
+
+[Install]
+WantedBy=multi-user.target

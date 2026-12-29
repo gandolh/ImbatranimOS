@@ -8,7 +8,7 @@ import type { Duplex } from "stream";
 import { WebSocketServer, type WebSocket } from "ws";
 import { logging, server as wisp } from "@mercuryworkshop/wisp-js/server";
 
-import { browserProxyOriginOf, extraAddressAt, type Address, type Env } from "../../config/env.schema";
+import { browserProxyOriginOf, extraAddressAt, listenHostOf, type Address, type Env } from "../../config/env.schema";
 import { FRAME_EMBEDDER_POLICY } from "../../security-headers";
 import { LocalIdentityService } from "../auth/ws-auth";
 import { authorizeUpgrade } from "../pty/pty-upgrade";
@@ -104,7 +104,7 @@ export class BrowserProxyServer implements OnApplicationBootstrap, OnModuleDestr
     this.server = server;
     await new Promise<void>((resolve, reject) => {
       server.once("error", reject);
-      server.listen(port, () => {
+      server.listen(port, listenHostOf(this.config.get("LISTEN_ADDRESS", { infer: true })), () => {
         server.off("error", reject);
         resolve();
       });

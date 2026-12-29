@@ -144,6 +144,15 @@ export function isDiskFull(err: unknown): boolean {
   return code === "ENOSPC" || code === "EDQUOT" || (typeof stderr === "string" && DISK_FULL.test(stderr));
 }
 
+/**
+ * Whether `tar` packed everything and only says that some of it changed meanwhile: a file that somebody writes to, or a
+ * folder that got a new one. GNU's program ends with 1 for that, and the archive is good: it holds what each file had
+ * when it was reached. busybox's packs the same and says nothing. Ask for its words in English (`LC_ALL`).
+ */
+export function onlyChangedMeanwhile(code: unknown, stderr: string): boolean {
+  return code === 1 && /^(tar: .*: file changed as we read it\n)+$/.test(stderr);
+}
+
 const LONGEST_LOGGED = 2000;
 
 /** An error for the server's log. A program may have written a line for each file. */
@@ -1484,7 +1493,9 @@ export class ArchiveService {
     // backslashes in a name as escapes unless told not to; busybox has no such option to take.
     await execFileAsync("tar", ["-czf", destAbs, "-C", rootDir, "--no-same-owner", "--", ...rels], {
       timeout: TAR_TIMEOUT_MS,
-      env: { ...childEnv(), TAR_OPTIONS: "--no-unquote" },
+      env: { ...childEnv(), LC_ALL: "C", TAR_OPTIONS: "--no-unquote" },
+    }).catch((err: { code?: unknown; stderr: string }) => {
+      if (!onlyChangedMeanwhile(err.code, err.stderr)) throw err;
     });
     const { stdout } = await execFileAsync("tar", ["-tzf", destAbs], {
       timeout: TAR_TIMEOUT_MS,

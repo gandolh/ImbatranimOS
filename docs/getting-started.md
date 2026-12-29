@@ -4,7 +4,7 @@ How to run ImbatranimOS, claim it on the first visit, and work on the code.
 
 ## Prerequisites
 
-- Docker with Compose v2, to run it. Everything is built from this repository; there is no published image.
+- Docker with Compose v2, to run it. Everything is built from this repository; there is no published image. A machine without Docker has [a second way](#run-it-without-docker).
 - To work on the code: Node 26.15.0 (see `.nvmrc`) and npm 11.21.3 or later, plus Docker for the dev container.
 
 ## Run it with Docker
@@ -35,6 +35,25 @@ docker run -p 127.0.0.1:8080:8080 -p 127.0.0.1:8081:8081 -e BROWSER_PROXY_PORT=8
 ```
 
 This volume is called `imbatranim-home`, without the prefix. Leave out `-p 127.0.0.1:8081:8081 -e BROWSER_PROXY_PORT=8081` to run without the Browser app. Drop the `127.0.0.1:` prefixes only if you mean to expose the plain-HTTP ports to your network.
+
+## Run it without Docker
+
+Docker is the first choice: its wall between the desktop and the rest of the machine is thicker. On a machine without it, imbatranimOS runs as an ordinary systemd service on Debian 13 or Ubuntu 26.04, x86_64. Other distributions may work; nobody tried. Clone the repository as above, then:
+
+```bash
+sudo infrastructure/native/install.sh
+```
+
+The script asks four questions (which address of the machine to answer on, two ports, and the address people open), prints what it will do, and then works alone for some minutes. It installs what is missing from the distribution, downloads Node from nodejs.org, builds the desktop from your checkout, makes an account named `imbatranim` that nobody can sign in to, and starts the service. At the end it prints a setup token, which is also in the settings file: the first visit asks for it, because other accounts on the machine can reach the page too. `install.sh --dry-run` only prints the plan.
+
+- **To update,** run `git pull` and the script again. It keeps your answers, and when nothing is new it changes nothing.
+- **To remove it,** run `sudo infrastructure/native/uninstall.sh`. It asks before it deletes the home folder with your files.
+- **Your files** are in `/home/imbatranim`, and the settings in `/etc/imbatranim/imbatranim.env`.
+- **Linux apps** such as Firefox are not there. They need Nix and the Wayland host, and the script installs neither.
+
+It answers on this machine only (`127.0.0.1`) unless you say otherwise. If you let it answer on another address, you open it over plain HTTP there, and three things don't work: Linux apps have no sound, their video is heavier, and the Browser app doesn't start. An HTTPS proxy gives you all three.
+
+What the service may do and what it can't, and what the container did that the service doesn't, are in [infrastructure/README.md](../infrastructure/README.md#without-docker).
 
 ## The first visit
 
@@ -109,4 +128,4 @@ To add an app to the desktop, see [adding-an-app.md](adding-an-app.md).
 
 ## Where it runs
 
-ImbatranimOS is a server you run on an operating system you already have, in a container (Docker is the supported way today). You open it from a browser on the same machine: the compose file publishes its ports on `127.0.0.1` only. To open it from another device, drop the `127.0.0.1:` prefixes in `infrastructure/docker-compose.yml`, which puts plain HTTP on your network, or put an HTTPS proxy in front ([infrastructure/README.md](../infrastructure/README.md)). The Browser app needs HTTPS anywhere but `localhost`. The kiosk and the bootable ISO are gone (2026-12-15).
+ImbatranimOS is a server you run on an operating system you already have, in a Docker container or, without Docker, [as a systemd service](#run-it-without-docker). You open it from a browser on the same machine: both ways answer on `127.0.0.1` only. To open it from another device with Docker, drop the `127.0.0.1:` prefixes in `infrastructure/docker-compose.yml`, which puts plain HTTP on your network, or put an HTTPS proxy in front ([infrastructure/README.md](../infrastructure/README.md)). The Browser app needs HTTPS anywhere but `localhost`. The kiosk and the bootable ISO are gone (2026-12-15).

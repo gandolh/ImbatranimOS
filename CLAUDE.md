@@ -37,6 +37,16 @@ A real Linux desktop in the browser: a React desktop (`apps/core`), a UI kit (`p
 - A test's `.click()` runs promises after the whole click, a real click between its listeners: walk anything that acts
   on a dialog's answer.
 - In a walk a Terminal window's title is `~`, and Files' icon is named "File Manager".
+- In `apps/core`, `npx tsc --noEmit -p tsconfig.json` exits 0 and checks nothing, because that file only holds
+  references: use `npm run typecheck`.
+- A desktop built by hand needs `VITE_BASE=/ VITE_API_URL=/api`. Without them the page reads its own HTML as answers
+  and stays blank.
+- Under Jest the system's errors are not `instanceof Error`, so code that branches on it behaves differently in a spec
+  than in the server: reproduce such a fault with the built service in plain Node.
+- The archive specs need GNU `tar` and `xz` in `PATH`. The dev container has both only under `/nix/store`, and without
+  them 15 tests fail that have nothing to do with a change.
+- In Settings, Backup is drawn only when it is scrolled near, and the page reloads 1.5 s after a restore: a walk waits
+  before it signs in again.
 
 ## Hard rules
 

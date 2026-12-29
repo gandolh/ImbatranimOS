@@ -7,7 +7,7 @@ tags: [media-player, network]
 
 # A cut reply makes the Media Player call a film corrupt
 
-Promoted to [brief 355](../briefs/todo/355-a-film-goes-on-after-a-cut-reply.md) on 2026-12-29.
+Promoted to [brief 355](../briefs/done/355-a-film-goes-on-after-a-cut-reply.md) on 2026-12-29.
 
 Seen on 2026-12-27 while brief 334 was drawn: a tunnel cut replies in the middle (the browser reported
 `ERR_CONTENT_LENGTH_MISMATCH`), and the Media Player said that an MKV film "is corrupt". It did not ask again. A weak

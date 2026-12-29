@@ -112,9 +112,32 @@ function placeOf(text: string, data: Uint8Array): number {
   return data.findIndex((_, i) => letters.every((code, j) => data[i + j] === code));
 }
 
-/** The server's ranges of one file. `asked` holds the ranges; `down` answers like a server that is gone. */
+/**
+ * How a body ends before its end: with an error, as a browser tells of it; without one, as after some proxies; or not until
+ * the request is given up.
+ */
+type Cut = "error" | "no error" | "held";
+
+/** The first half of `part`, cut there. */
+function cutBody(part: Uint8Array<ArrayBuffer>, how: Cut, signal: AbortSignal | null | undefined) {
+  return new ReadableStream<Uint8Array<ArrayBuffer>>({
+    start(body) {
+      body.enqueue(part.subarray(0, part.byteLength / 2));
+      if (how === "no error") body.close();
+      if (how === "held") signal?.addEventListener("abort", () => body.error(signal.reason), { once: true });
+    },
+    pull(body) {
+      if (how === "error") body.error(new TypeError("network error"));
+    },
+  });
+}
+
+/**
+ * The server's ranges of one file. `asked` holds the ranges; `down` answers like a server that is gone, and `cuts` says how
+ * the next bodies are cut, one entry for each.
+ */
 export function serve(file: Uint8Array) {
-  const server = { asked: [] as [number, number][], down: false };
+  const server = { asked: [] as [number, number][], down: false, cuts: [] as Cut[] };
   vi.stubGlobal("fetch", (_url: string, init: RequestInit) => {
     if (init.signal?.aborted) return Promise.reject(new DOMException("aborted", "AbortError"));
     if (server.down) return Promise.resolve(new Response(null, { status: 404 }));
@@ -123,7 +146,9 @@ export function serve(file: Uint8Array) {
     const part = file.slice(from, to + 1);
     server.asked.push([from, from + part.byteLength]);
     const headers = { "Content-Range": `bytes ${from}-${from + part.byteLength - 1}/${file.byteLength}` };
-    return Promise.resolve(new Response(part, { status: 206, headers }));
+    const cut = server.cuts.shift();
+    const body = cut ? cutBody(part, cut, init.signal) : part;
+    return Promise.resolve(new Response(body, { status: 206, headers }));
   });
   return server;
 }

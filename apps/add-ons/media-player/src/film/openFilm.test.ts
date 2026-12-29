@@ -3,6 +3,7 @@ import { openFilm } from "./openFilm";
 import { browserWithMediaSource, makeFilm, Player, serve, settled } from "./testFilm";
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
@@ -123,6 +124,58 @@ describe("a film rewrapped in the tab", () => {
     await settled(() => server.asked.length);
     expect(server.asked).toHaveLength(asked);
     expect(player.src).toBe("");
+    expect(onFailed).not.toHaveBeenCalled();
+  });
+});
+
+describe("a film whose replies are cut in the middle", () => {
+  /** A film that plays, sent to a part that wasn't read yet, where the replies are cut. The waits pass by a clock of the test. */
+  async function openAndCut(cuts: Awaited<ReturnType<typeof open>>["server"]["cuts"]) {
+    const film = await open({ seconds: 3000, keyEvery: 5, sound: "aac", bytes: 16384 });
+    await settled(film.held);
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const before = film.server.asked.length;
+    film.server.cuts = cuts;
+    film.player.currentTime = 2502;
+    return { ...film, askedSince: () => film.server.asked.slice(before) };
+  }
+  /** In small steps, so that everything that moves between two waits comes to its end. */
+  async function pass(ms: number) {
+    for (let gone = 0; gone < ms; gone += 10) await vi.advanceTimersByTimeAsync(10);
+  }
+
+  it.each(["error", "no error"] as const)("asks again for a part that was cut once, with %s", async (how) => {
+    const { held, onFailed, askedSince } = await openAndCut([how]);
+    await pass(490);
+    const [cut] = askedSince();
+    const times = () => askedSince().filter(([from]) => from === cut[0]).length;
+    expect(times()).toBe(1);
+    await pass(500);
+    expect(times()).toBe(2);
+    expect(held()[0]).toEqual([2500, 2560]);
+    expect(onFailed).not.toHaveBeenCalled();
+  });
+
+  it("tells once that the network failed when every reply is cut, after four tries", async () => {
+    const { onFailed, askedSince } = await openAndCut(Array.from({ length: 100 }, () => "error"));
+    await pass(3400);
+    expect(onFailed).not.toHaveBeenCalled();
+    await pass(400);
+    expect(onFailed.mock.calls).toEqual([["network"]]);
+    const [cut] = askedSince();
+    expect(askedSince().filter(([from]) => from === cut[0])).toHaveLength(4);
+  });
+
+  it("asks for nothing more when it is closed in the middle of a reply", async () => {
+    const { closing, onFailed, askedSince } = await openAndCut(Array.from({ length: 100 }, () => "held"));
+    await pass(100);
+    const asked = askedSince().length;
+    expect(asked).toBeGreaterThan(0);
+    closing.abort();
+    await pass(10);
+    expect(vi.getTimerCount()).toBe(0);
+    await pass(4000);
+    expect(askedSince()).toHaveLength(asked);
     expect(onFailed).not.toHaveBeenCalled();
   });
 });

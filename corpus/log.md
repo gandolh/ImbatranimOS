@@ -9100,7 +9100,7 @@ stays, and the rest became these briefs. Nothing was built.
 - [Brief 354](briefs/todo/354-a-full-marketplace-page-gets-room-again.md), A full corpus page is split, a wrong
   sentence goes, and a function says what it writes: the Marketplace's decisions are on two pages, a wrong clause on
   notes is gone, and `writeIconTheme` is `writeToolkitSettings`.
-- [Brief 355](briefs/todo/355-a-film-goes-on-after-a-cut-reply.md), A film goes on after a cut reply: the Media Player
+- [Brief 355](briefs/done/355-a-film-goes-on-after-a-cut-reply.md), A film goes on after a cut reply: the Media Player
   asks again for a part of a film whose reply was cut, and no longer calls the film corrupt.
 - [Brief 356](briefs/todo/356-a-reload-keeps-a-maximised-windows-own-size.md), A maximised window keeps its own size
   over a reload: a maximised or snapped window goes back to its own place and size after a reload, and a Linux window
@@ -9166,3 +9166,21 @@ start that ended because the film was paused or emptied no longer counts as a bl
 A film whose main sound can't be played takes the next track in the same language. Romanian is `ron` in one file and `rum` in another, and a film that had both stayed
 silent. The browser's own table of languages decides now, for all twenty languages with two codes.
 [Brief 338](briefs/done/338-a-film-matches-both-codes-of-a-language.md). Ready for deploy.
+
+## [2026-12-29] done | A film goes on after a cut reply
+
+A connection that cut a reply in the middle made the Media Player call an MKV film corrupt and stop. It asks for that part again now, up to four
+times, as it does when no reply comes. A film whose replies stay cut says that the network failed. [Brief
+355](briefs/done/355-a-film-goes-on-after-a-cut-reply.md). Ready for deploy.
+
+## [2026-12-29] done | The browser run of briefs 337, 338 and 355
+
+The desktop built from the three, in Chrome, with films made by ffmpeg:
+
+- **337,** at 1280x800 and 390x844, with the autoplay rule that asks for a press first. A window that came back in a new tab had its film paused and
+  said nothing. The next film, chosen from the queue by a script, was refused with `NotAllowedError` and the line came. A press of Play took it away:
+  the film played, in the place of one that was never blocked.
+- **338:** a film with DTS marked `ron` and AC-3 marked `rum` played at 880 Hz, the tone of its AC-3 track, after four seconds, and so did the
+  reverse. `ffprobe` shows the codes as written. With the AC-3 track marked `eng` the film was silent and said that its sound is DTS.
+- **355:** in [its outcome](briefs/done/355-a-film-goes-on-after-a-cut-reply.md).
+- **The player's own browser test** (`apps/core/e2e/mediaPlayer.spec.ts`): its 16 runs pass.

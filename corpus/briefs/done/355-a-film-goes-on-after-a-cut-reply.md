@@ -71,3 +71,22 @@ All settled. None is open.
 - The four tests pass, and the first three failed on the old code.
 - The other tests of `apps/add-ons/media-player/src/film/` pass unchanged.
 - `npm run check` exits 0. Deploy step: `server`, the owner's.
+
+## Outcome (2026-12-29)
+
+Built as decided. Ready for deploy (`server`). `ask` in `fileInRanges.ts` reads the body too and gives back the bytes with the `Content-Range`. A body
+that breaks off, or is shorter than that header says, counts as no answer: four tries in all, with waits of a half, one and two seconds. After that
+the film ends as unread, which the person reads as a network error.
+
+| Acceptance | Evidence |
+|---|---|
+| The four tests pass, the first three failed on the old code | In "a film whose replies are cut in the middle" of `openFilm.test.ts`. On the old code nobody asked again after either kind of cut, and a film cut every time was told of as "decode" |
+| The other tests of `film/` pass unchanged | All 47 tests of the folder pass, and the 26 of `MediaPlayer.test.tsx` |
+| `npm run check` exits 0 | Prettier, ESLint and the type check of the changed files exit 0. The whole check wasn't run here: once for the whole batch, on the merged main |
+
+- **The waits pass by a clock of the test,** so it knows that nothing is asked again before the half second is over, and that the network is blamed
+  only after the fourth try.
+- **The test about a closed film passed before too.** It holds that a closed film asks for nothing more and leaves no wait behind.
+- **Tried in Chrome as well,** on the built desktop behind a proxy that cuts replies in the middle. With each range cut once (7 cuts, each an
+  `ERR_CONTENT_LENGTH_MISMATCH`) the film was read to its end and nothing was said. With its later half cut every time it couldn't be opened, and went
+  to the browser's own player after four tries, as decided.

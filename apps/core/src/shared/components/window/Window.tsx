@@ -15,6 +15,7 @@ import {
 } from "../../store/windowStore";
 import { pressTarget } from "../../store/windowDialogs";
 import { useKeyboardUp } from "../../lib/keyboardUp";
+import { motionReady } from "../../../lib/motionReady";
 import { SnapOverlay } from "./SnapOverlay";
 import { centreSharedEdge, dragSharedEdge, type SharedEdgeDrag } from "./sharedEdge";
 import { focusIntoWindowSoon, forgetWindowFocus, rememberWindowFocus } from "./focusIntoWindow";
@@ -191,6 +192,8 @@ export const Window = React.memo(function Window({
 }: WindowProps) {
   const instance = useWindowStore((s) => s.windows.find((w) => w.id === windowId));
   const still = useReducedMotion() === true;
+  // Settled as the window opens: without the animation code it shows at once, and doesn't fade when that comes.
+  const [fades] = useState(motionReady);
   useRegistryVersion();
   // On a touch-only screen the taskbar stays under a full-screen window, except while the keyboard is up.
   const touchOnly = useTouchOnly();
@@ -360,7 +363,7 @@ export const Window = React.memo(function Window({
         <m.div
           key={instance.id}
           ref={frameRef}
-          initial={still ? false : { opacity: 0, scale: fadeOnly ? 1 : 0.95 }}
+          initial={still || !fades ? false : { opacity: 0, scale: fadeOnly ? 1 : 0.95 }}
           animate={{ opacity: 1, scale: 1 }}
           exit={
             still

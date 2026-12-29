@@ -12,6 +12,7 @@ import { decodeId as decodeRecentFile } from "../../commands/recentFilesSource";
 import { useStartPinsStore } from "../../store/startPinsStore";
 import { Logo } from "../brand/Logo";
 import { sessionAction } from "../power/sessionActions";
+import { motionReady } from "../../../lib/motionReady";
 import { clearRecentFiles, useRecentFilesQuery, type RecentFile } from "../../../lib/recentFiles";
 import { openApp } from "../../intents/openApp";
 import { launchLinuxApp, linuxLauncherActions } from "../../../modules/linux-windows/launchers";
@@ -84,6 +85,8 @@ type StartMenuProps = {
 export function StartMenu({ onClose, onOpenApp, anchorRef }: StartMenuProps) {
   const menuRef = useRef<HTMLDivElement>(null);
   const still = useReducedMotion() === true;
+  // Settled as it opens: without the animation code Start shows at once, and doesn't fade when that comes.
+  const [fades] = useState(motionReady);
   const enabledApps = useEnabledApps();
   const pins = useStartPinsStore((s) => s.pins);
   const pinApp = useStartPinsStore((s) => s.pin);
@@ -252,7 +255,7 @@ export function StartMenu({ onClose, onOpenApp, anchorRef }: StartMenuProps) {
   return (
     <m.div
       ref={menuRef}
-      initial={still ? false : { opacity: 0, y: 8 }}
+      initial={still || !fades ? false : { opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: still ? 0 : 0.12, ease: "easeOut" }}
       role="menu"

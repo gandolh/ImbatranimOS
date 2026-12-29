@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
+import { LazyMotion } from "framer-motion";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const { launchLinuxApp } = vi.hoisted(() => ({ launchLinuxApp: vi.fn() }));
@@ -55,6 +56,7 @@ import { registerCommandSource, unregisterCommandSource } from "../../commands/C
 import { useAppearanceStore } from "../../store/appearanceStore";
 import { DEFAULT_START_PINS, useStartPinsStore } from "../../store/startPinsStore";
 import { useDesktopFolderStore } from "../desktop/desktopFolder";
+import { motionFeatures } from "../../../lib/motionReady";
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 Element.prototype.getAnimations ??= () => [];
 
@@ -370,5 +372,55 @@ describe("Start's size", () => {
     expect(body.className).toContain("phone:overflow-y-auto");
     const list = container.querySelector<HTMLElement>('[role="group"][aria-label="F"]')!.parentElement!;
     expect(list.className).toContain("phone:overflow-visible");
+  });
+});
+
+// Once the animation code has come it stays, so the test that it never comes for is the first one.
+describe("Start and the animation code", () => {
+  const menu = () => {
+    const el = container.querySelector<HTMLElement>('[role="menu"]');
+    if (!el) throw new Error("Start is not open");
+    return el;
+  };
+  const show = (features: () => ReturnType<typeof motionFeatures>, open: boolean) =>
+    act(() =>
+      root.render(
+        <LazyMotion features={features} strict>
+          {open && <StartMenu onClose={onClose} onOpenApp={onOpenApp} anchorRef={{ current: null }} />}
+        </LazyMotion>,
+      ),
+    );
+
+  it("shows without that code", () => {
+    show(() => new Promise(() => undefined), true);
+    expect(menu().style.opacity).toBe("1");
+    expect(menu().style.transform).toBe("none");
+  });
+
+  it("fades in once the code is there, and stays as it is when it is open by then", async () => {
+    let come = () => {};
+    const held = new Promise<void>((resolve) => (come = resolve));
+    const features = () => held.then(motionFeatures);
+    show(features, true);
+
+    const looks = new Set<string>();
+    const look = () => looks.add(`${menu().style.opacity} ${menu().style.transform}`);
+    look();
+    const watch = new MutationObserver(look);
+    watch.observe(menu(), { attributeFilter: ["style"] });
+    await act(async () => {
+      come();
+      await vi.dynamicImportSettled();
+    });
+    // Two frames, in which a fade that started now would show.
+    for (let i = 0; i < 2; i++) await new Promise((resolve) => requestAnimationFrame(resolve));
+    watch.disconnect();
+    expect([...looks]).toEqual(["1 none"]);
+
+    show(features, false);
+    show(features, true);
+    expect(menu().style.opacity).toBe("0");
+    expect(menu().style.transform).toBe("translateY(8px)");
+    await vi.waitFor(() => expect(menu().style.opacity).toBe("1"), { timeout: 4000 });
   });
 });

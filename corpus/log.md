@@ -9074,7 +9074,7 @@ stays, and the rest became these briefs. Nothing was built.
 - [Brief 344](briefs/todo/344-files-says-that-a-pasted-name-is-taken.md), Files says that a pasted name is taken, and
   an upload below a file is refused: a paste onto a taken name says so, and a path below a plain file answers 400 or
   403, not 500.
-- [Brief 345](briefs/todo/345-a-new-window-shows-at-once.md), A window shows at once on a busy machine: windows and
+- [Brief 345](briefs/done/345-a-new-window-shows-at-once.md), A window shows at once on a busy machine: windows and
   Start don't wait, unseen, for the animation code.
 - [Brief 346](briefs/todo/346-the-server-ends-within-seconds.md), The server ends within seconds, and no request meets
   a closed database: a stop closes the database last and ends open connections, so the server is gone in seconds.
@@ -9197,3 +9197,25 @@ Enter right after the last letter opened a row of the command palette's older li
 another text, Enter searches at once and opens the first result, unless Escape or one more letter comes first. The code of Start and of the palette is
 fetched when the desktop is idle after its start, and drawn in the moment of the first press, so the first letters land in the field.
 [Brief 341](briefs/done/341-fast-typing-counts-in-palette-and-start.md). Ready for deploy.
+
+## [2026-12-29] done | A window shows at once on a busy machine
+
+A window and Start began fully transparent and waited for the animation code, which loads after the page. On a busy machine that took seconds. Until
+the code is there they show at once now, without a fade. What is open when it comes stays as it is, and the next window fades in as before.
+[Brief 345](briefs/done/345-a-new-window-shows-at-once.md). Ready for deploy.
+
+## [2026-12-29] done | The browser run of briefs 340, 341 and 345
+
+The desktop built from the three, in Chrome:
+
+- **340,** at 1280x800 and 390x844. A Terminal with text stayed open while Settings went to Dark, to Light and to System, and while the device's colour
+  scheme changed under System. After each change its ground and its text had the colours of a Terminal opened then: `#1c1613` and `#f6eadf` in dark,
+  `#fbf3ea` and `#33241b` in light.
+- **340, the first paint:** with dark saved, every frame of a load was dark in a browser that had shown the desktop before. In a new browser "Starting
+  up" is light until the settings are read, since they are on the server. That part of the code didn't change.
+- **341,** with 400 ms of delay and 200 KB a second. The sign-in screen asked for neither part. Four seconds after the desktop showed, both had been
+  asked for with the pointer elsewhere. Letters typed right after a click on Start, and right after Ctrl+K, were all in the field. "calculator" and
+  Enter at once opened Calculator, once, where the older list began with Sticky Notes.
+- **345,** with the request for the animation code held back. Files opened a folder, Notepad took text, Calculator opened and closed, and Start opened,
+  each at full opacity in its first frame. In the two seconds after the code was let through no window and no menu changed in any frame. The next
+  window went from 0 to 1. With less motion no frame had a fade.

@@ -65,3 +65,19 @@ All settled. None is open.
   jumps, and the next window fades in as today.
 - With less motion asked for, everything is as today.
 - `npm run check` exits 0. Deploy step: `server`, the owner's.
+
+## Outcome (2026-12-29)
+
+Built as decided. Ready for deploy (`server`). The cause was the one the brief names. `apps/core/src/lib/motionReady.ts` holds the import for
+`LazyMotion` and remembers that it has come. A window and Start ask it once, as they open. Without the code they begin as they end.
+
+| Acceptance | Evidence |
+|---|---|
+| The new tests pass, those that were there pass unchanged | "a window and the animation code" in `Window.test.tsx` and "Start and the animation code" in `StartMenu.test.tsx`, two tests each. On the old code all four failed: the opacity was 0 with no code, and what was open when the code came faded in then. The 46 tests of the two files pass |
+| With the code held back, Files, Notepad and Start show at once and can be used and closed | In the browser run of briefs 340, 341 and 345, in the log. The window that was closed was Calculator's |
+| When it is let through nothing jumps, and the next window fades in | The same run, read from every frame |
+| With less motion everything is as today | The same run: no frame with a fade or a zoom, before the code and after it |
+| `npm run check` exits 0 | Prettier, ESLint and the type check exit 0. The whole check wasn't run here: once for the whole batch, on the merged main |
+
+- **If the code never comes,** the desktop works without fades. Before, no window would ever have been seen.
+- **Desktop icons needed nothing:** they begin where they end already.

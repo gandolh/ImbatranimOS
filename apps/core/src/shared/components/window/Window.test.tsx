@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
+import { LazyMotion } from "framer-motion";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
@@ -13,6 +14,7 @@ import {
 } from "../../store/windowStore";
 import { useAuthStore } from "../../../modules/auth/store/authStore";
 import { useLinuxWindowsStore } from "../../../modules/linux-windows/linuxWindowsStore";
+import { motionFeatures } from "../../../lib/motionReady";
 import { Window } from "./Window";
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -510,5 +512,60 @@ describe("the edge that snapped windows share", () => {
       [800, 0, 800, 956],
     ]);
     expect(useWindowStore.getState().windows[0]!.snapState).toBeUndefined();
+  });
+});
+
+// Once the animation code has come it stays, so the test that it never comes for is the first one.
+describe("a window and the animation code", () => {
+  const frame = (id: string) => {
+    const el = container.querySelector<HTMLElement>(`[data-window-id="${id}"]`);
+    if (!el) throw new Error(`no window ${id}`);
+    return el;
+  };
+  const show = (features: () => ReturnType<typeof motionFeatures>, ...ids: string[]) =>
+    act(() =>
+      root.render(
+        <LazyMotion features={features} strict>
+          {ids.map((id) => (
+            <Window key={id} windowId={id} minSize={{ width: 100, height: 100 }} isFocused={false}>
+              <p>{id}</p>
+            </Window>
+          ))}
+        </LazyMotion>,
+      ),
+    );
+
+  beforeEach(() => {
+    useWindowStore.setState({ windows: [win("a", 1), win("b", 2)], nextZIndex: 3, activeWorkspace: 1 });
+  });
+
+  it("shows without that code", () => {
+    show(() => new Promise(() => undefined), "a");
+    expect(frame("a").style.opacity).toBe("1");
+    expect(frame("a").style.transform).toBe("none");
+  });
+
+  it("fades in once the code is there, and a window that is open by then stays as it is", async () => {
+    let come = () => {};
+    const held = new Promise<void>((resolve) => (come = resolve));
+    const features = () => held.then(motionFeatures);
+    show(features, "a");
+
+    const looks = new Set<string>();
+    const look = () => looks.add(`${frame("a").style.opacity} ${frame("a").style.transform}`);
+    look();
+    const watch = new MutationObserver(look);
+    watch.observe(frame("a"), { attributeFilter: ["style"] });
+    await act(async () => {
+      come();
+      await vi.dynamicImportSettled();
+    });
+
+    show(features, "a", "b");
+    expect(frame("b").style.opacity).toBe("0");
+    expect(frame("b").style.transform).toBe("scale(0.95)");
+    await vi.waitFor(() => expect(frame("b").style.opacity).toBe("1"), { timeout: 4000 });
+    watch.disconnect();
+    expect([...looks]).toEqual(["1 none"]);
   });
 });

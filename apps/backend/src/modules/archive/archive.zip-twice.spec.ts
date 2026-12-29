@@ -10,6 +10,8 @@ type Packed = Parameters<typeof zipFile>[1];
 const MADE_ON_UNIX = 3;
 const OLD = "an old version, and longer. ".repeat(20_000);
 const NEW = "the new one";
+/** So many that what comes before them is on the disk before what comes after them. */
+const SIXTY: Packed = Array.from({ length: 60 }, (_, i) => [`a-${i}.txt`, "between"]);
 
 describe("Extract — a zip with several entries for one path", () => {
   let home: string;
@@ -25,6 +27,7 @@ describe("Extract — a zip with several entries for one path", () => {
     else process.env.FILES_ROOT = prevRoot;
     delete process.env.ARCHIVE_MAX_ENTRIES;
     delete process.env.ARCHIVE_MAX_TOTAL_BYTES;
+    await fs.chmod(home, 0o755);
     await fs.rm(home, { recursive: true, force: true });
   });
 
@@ -116,13 +119,43 @@ describe("Extract — a zip with several entries for one path", () => {
         ["./a", NEW],
       ],
     ],
+    ["a file, then a folder far behind it", [["a", NEW], ...SIXTY, ["a/", ""]]],
+    ["a file, then a file in a folder of that name far behind it", [["a", NEW], ...SIXTY, ["a/b.txt", NEW]]],
+    ["a file, then a file two folders below that name far behind it", [["a", NEW], ...SIXTY, ["a/b/c.txt", NEW]]],
   ])("refuses one path for %s, and leaves nothing of the zip", async (_, files) => {
     await fs.mkdir(join(home, "out"));
     await fs.writeFile(join(home, "out/mine.txt"), "mine");
 
-    await expect(unpack(files)).rejects.toMatchObject({ status: 400, message: "Corrupt or unreadable zip archive" });
+    const refusal = { status: 400, message: "Corrupt or unreadable zip archive" };
 
-    expect(await filesBelow(home)).toEqual(["made.zip", "out/mine.txt"]);
+    for (let time = 0; time < 20; time++) {
+      await expect(unpack(files)).rejects.toMatchObject(refusal);
+
+      expect(await filesBelow(home)).toEqual(["made.zip", "out/mine.txt"]);
+    }
+
+    // The files would be unpacked in the home first and moved to `out` after that. Here not one can be.
+    await fs.chmod(home, 0o555);
+    await expect(unpack(files)).rejects.toMatchObject(refusal);
+  });
+
+  it("unpacks the one that is chosen where one path is a file and a folder", async () => {
+    expect(await unpack([["a", NEW], ...SIXTY, ["a/", ""]], ["a"])).toEqual({ a: NEW });
+    await fs.rm(join(home, "out"), { recursive: true });
+    expect(await unpack([["a", OLD], ...SIXTY, ["a/b.txt", NEW]], ["a/b.txt"])).toEqual({ "a/b.txt": NEW });
+  });
+
+  it("takes names that only begin alike", async () => {
+    const files: Packed = [
+      ["a/", ""],
+      ["a-b", "1"],
+      ["a.txt", "2"],
+      ["a/b", "3"],
+      ["a/b-c/d", "4"],
+      ["ab/a", "5"],
+    ];
+
+    expect(await unpack(files)).toEqual({ "a-b": "1", "a.txt": "2", "a/b": "3", "a/b-c/d": "4", "ab/a": "5" });
   });
 
   it("unpacks the chosen one when only one of them is chosen", async () => {

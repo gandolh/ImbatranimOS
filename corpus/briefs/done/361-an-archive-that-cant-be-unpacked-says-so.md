@@ -75,3 +75,23 @@ All settled. None is open.
 - The tar.gz of step 3 is written, and its count is right.
 - The other tests of `apps/backend/src/modules/archive/` pass unchanged.
 - `npm run check` exits 0. Deploy step: `server`, the owner's.
+
+## Outcome (2026-12-30)
+
+Built as decided. Ready for deploy (`server`). `hasFileAsFolder` in `archive.service.ts` looks at the chosen entries before the staging folder is made.
+`compressTarGz` counts with `eachLineOfTar`, and `TAR_MAX_BUFFER` is gone.
+
+| Acceptance | Evidence |
+|---|---|
+| Every zip of step 1 answers 400 with the sentence, 20 times in a row, and nothing is left | `archive.zip-twice.spec.ts`: seven kinds of clash, the three of step 1 among them, 20 times each, then once in a home where nothing can be written |
+| The two choices come out | The same spec, "unpacks the one that is chosen where one path is a file and a folder" |
+| The `tar.gz` of step 3 is written, and its count is right | `archive.long-list.spec.ts`, "counts the files of one that it makes", with GNU's `tar` and with busybox's: 40 files in a folder of a folder, under a limit of 1,000 bytes |
+| The other tests of the archive folder pass unchanged | The whole folder, 522 tests in 13 files, with GNU `tar` and `xz` first in `PATH` |
+| `npm run check` exits 0 | Prettier, ESLint and the type check exit 0. The whole check wasn't run here: once for the whole batch, on the merged main |
+
+**Tests first.** The count failed with "stdout maxBuffer length exceeded" for both programs. The zips needed another way than step 1 has: under Jest
+the system's errors aren't of the `Error` that the code compares with, so the old code answered 400 there, and the three new cases passed. In plain
+Node the built service of before answered `EEXIST` for the first two zips and `ENOTDIR` for the third, 20 times of 20, and the new one 400. So each case
+of the table asks once more in a home that is read-only: the old code went to make its staging folder there and said so, in all seven.
+
+**One test more than the brief lists:** a zip with "a/", "a-b", "a.txt" and "a/b" comes out whole.

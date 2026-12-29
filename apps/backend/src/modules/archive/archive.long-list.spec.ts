@@ -70,6 +70,28 @@ describe.each(PROGRAMS)("Files — a tar whose list is longer than 32 MB, with %
     await expect(service.list("home", "cut.tar.gz")).rejects.toThrow(DAMAGED);
   }, 60_000);
 
+  it("counts the files of one that it makes, however long their list is", async () => {
+    const files = Array.from({ length: 40 }, (_, i) => `packed/in/${String(i).padStart(3, "0")}-${"n".repeat(60)}`);
+    await fs.mkdir(join(home, "packed/in"), { recursive: true });
+    for (const name of files) await fs.writeFile(join(home, name), "words");
+    process.env.ARCHIVE_TAR_MAX_BUFFER = "1000";
+    try {
+      // The service reads the limit as its file loads.
+      jest.resetModules();
+      const anew = jest.requireActual<{ ArchiveService: typeof ArchiveService }>("./archive.service");
+      const limited = new anew.ArchiveService(new FilesService());
+
+      expect(await limited.compress("home", ["packed"], "made.tar.gz", "targz")).toMatchObject({ entries: 40 });
+    } finally {
+      delete process.env.ARCHIVE_TAR_MAX_BUFFER;
+    }
+
+    const { entries } = await service.list("home", "made.tar.gz");
+    expect(entries.filter((entry) => !entry.directory).map((entry) => entry.name)).toEqual(
+      expect.arrayContaining(files),
+    );
+  });
+
   it("says that a name is too long for any file, however long it is", async () => {
     await fs.writeFile(join(home, "endless.tar.gz"), tarball([{ name: "a.txt", type: "file" }]));
     await fs.mkdir(join(work, "endless"));

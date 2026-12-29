@@ -9116,7 +9116,7 @@ stays, and the rest became these briefs. Nothing was built.
   the connection is back.
 - [Brief 360](briefs/todo/360-a-terminal-comes-back-when-the-network-does.md), A Terminal comes back when the network
   does: a Terminal keeps trying to come back to its shell after the first 23 seconds without a connection.
-- [Brief 361](briefs/todo/361-an-archive-that-cant-be-unpacked-says-so.md), An archive that can't be unpacked says so
+- [Brief 361](briefs/done/361-an-archive-that-cant-be-unpacked-says-so.md), An archive that can't be unpacked says so
   in the app's words: a zip with a file and a folder for one path is always refused in the app's words, and packing
   very many files into a tar.gz no longer fails after the archive is written.
 - [Brief 362](briefs/todo/362-an-app-is-in-start-after-its-install.md), An app is in Start as soon as its install
@@ -9226,3 +9226,10 @@ Files answered "Could not create" with the system's error when the folder was re
 read-only, so nothing could be put into it.', or "Your home folder …". The server asks the folder before it writes anything. A single compressed file
 that is unpacked into a link to a read-only folder is refused by the link's name, as a zip and a tar are.
 [Brief 343](briefs/done/343-compress-names-a-read-only-folder.md). Ready for deploy.
+
+## [2026-12-30] done | An archive that can't be unpacked says so in the app's words
+
+A zip that names one path as a file and as a folder was refused, but with many entries between the two the person read the system's error with a hidden
+path in it. It is refused before anything is written now, always as "Corrupt or unreadable zip archive". A single file chosen from such a zip still comes
+out. The files of a new `tar.gz` are counted line by line, so a list longer than 32 MB no longer ends a finished archive as a failure.
+[Brief 361](briefs/done/361-an-archive-that-cant-be-unpacked-says-so.md). Ready for deploy.

@@ -7,7 +7,7 @@ tags: [backend, files, archive]
 
 # A zip with a file and a folder for one path can answer 500
 
-Promoted to [brief 361](../briefs/todo/361-an-archive-that-cant-be-unpacked-says-so.md) on 2026-12-29.
+Promoted to [brief 361](../briefs/done/361-an-archive-that-cant-be-unpacked-says-so.md) on 2026-12-29.
 
 Seen on 2026-12-27 by the builder of [brief 294](../briefs/done/294-the-later-of-two-zip-entries-with-one-name-wins.md),
 over HTTP, and it was so before that brief.

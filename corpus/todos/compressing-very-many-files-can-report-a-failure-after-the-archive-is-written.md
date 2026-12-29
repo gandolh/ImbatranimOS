@@ -7,7 +7,7 @@ tags: [backend, files, archive]
 
 # Compressing very many files can report a failure after the archive is written
 
-Sorted on 2026-12-29 against that day's code and promoted to [brief 361](../briefs/todo/361-an-archive-that-cant-be-unpacked-says-so.md).
+Sorted on 2026-12-29 against that day's code and promoted to [brief 361](../briefs/done/361-an-archive-that-cant-be-unpacked-says-so.md).
 
 Left by [brief 297](../briefs/done/297-files-lists-the-start-of-a-tar-with-very-many-files.md), which made the listing
 of a very long tar read line by line. Read in the code, not seen in a run.

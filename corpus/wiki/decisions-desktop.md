@@ -1,6 +1,6 @@
 ---
 summary: The desktop is ~/Desktop (decided 2026-12-02, built 2026-12-04 in brief 126) — folders and files on it are real, an app icon is a launcher (a freedesktop desktop entry naming the app in X-Imbatranim-App, never run through Exec=), today's icons were seeded once in place, a new app gets one launcher once, a folder opens in Files, positions are keyed by file name, and the folder is listed every 15 s because 5 s missed the at-rest bar. Also archives in Files (2026-12-27): of two zip entries for one path the later one is unpacked, without a message.
-updated: 2026-12-27
+updated: 2026-12-30
 ---
 
 # Decisions: the desktop
@@ -69,7 +69,8 @@ A zip can hold one file twice: some programs add the newer version to a zip that
   does the same, busybox's and Info-ZIP's alike.
 - **One path is one entry.** "a.txt" and "./a.txt" lead to one place, so only the later one is unpacked. Before, both were written at the
   same time into one file, and it came out as a mix of the two or as the old one. A file "a" and a folder "a/" are no two versions of one
-  thing, so a zip with both is refused, as `unzip -o` stops at it.
+  thing, so a zip with both is refused, as `unzip -o` stops at it. Since [brief 361](../briefs/done/361-an-archive-that-cant-be-unpacked-says-so.md)
+  that is before anything is written, and it covers a folder that only another name implies ("a/b").
 - **A choice comes first.** When a person extracts chosen rows, the rule decides only between those. The list shows every entry the zip has.
 - **The limits count what is left out too,** by the sizes and the number of entries in the directory.
 - **Rejected: a message that an entry was left out.** It would come up for a zip that is in order, and there is nothing to do about it.

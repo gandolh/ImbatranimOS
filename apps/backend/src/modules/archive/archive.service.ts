@@ -47,7 +47,6 @@ import type {
 const execFileAsync = promisify(execFile);
 
 const TAR_TIMEOUT_MS = Number(process.env.ARCHIVE_TAR_TIMEOUT_MS) || 60_000;
-const TAR_MAX_BUFFER = Number(process.env.ARCHIVE_TAR_MAX_BUFFER) || 32 * 1024 * 1024;
 const TAR_LISTING_MAX_BYTES = Number(process.env.ARCHIVE_TAR_MAX_BUFFER) || 128 * 1024 * 1024;
 
 const ZIP_SMALL_FILE_BYTES = 2 * 1024 * 1024;
@@ -65,6 +64,7 @@ const TAR_OF: Record<LoneFlavour, TarFlavour> = {
   xz: "tarxz",
   bz2: "tarbz2",
 };
+const UNREADABLE_ZIP = "Corrupt or unreadable zip archive";
 const NO_HARD_LINKS: ReadonlySet<string> = new Set(["EPERM", "ENOTSUP", "EOPNOTSUPP", "EXDEV"]);
 
 /** Remove the folders from `leaf` up to `top`, which this call made, as long as they are empty. */
@@ -84,6 +84,19 @@ async function mayWriteInto(folder: string): Promise<boolean> {
     () => true,
     () => false,
   );
+}
+
+/** Whether a file has the path of a folder, one with an entry of its own or one that another entry's name implies. */
+function hasFileAsFolder(entries: { rel: string; isFolder: boolean }[]): boolean {
+  // With a slash at its end, each path comes right before those below it when they are sorted: "a-b/", "a/", "a/b/".
+  const paths = entries
+    .filter(({ rel }) => rel !== "")
+    .map(({ rel, isFolder }) => ({ path: `${rel}/`, isFolder }))
+    .sort((a, b) => (a.path < b.path ? -1 : Number(a.path > b.path)));
+  return paths.some(({ path, isFolder }, i) => {
+    const next = paths[i + 1];
+    return next !== undefined && next.path.startsWith(path) && (!isFolder || next.path === path);
+  });
 }
 
 const parentsFirst = (paths: Iterable<string>): string[] => [...paths].sort((a, b) => a.length - b.length);
@@ -645,7 +658,7 @@ export class ArchiveService {
       }
     }
     // "a.txt" and "./a.txt" are one file. A program adds the newer version behind the older one, so the later entry wins.
-    // A file and a folder for one path are no two versions: both stay, and unpacking the two fails.
+    // A file and a folder for one path are no two versions: both stay, and such a zip is refused.
     const byPath = new Map<string, { rel: string; entry: ZipEntry; isFolder: boolean }>();
     for (const { name, entry } of named) {
       if (only && !only.has(name)) continue;
@@ -653,6 +666,7 @@ export class ArchiveService {
       const isFolder = name.endsWith("/");
       byPath.set(isFolder ? `${rel}/` : rel, { rel, entry, isFolder });
     }
+    if (hasFileAsFolder([...byPath.values()])) throw new BadRequestException(UNREADABLE_ZIP);
 
     const tmpVirtual = join(
       dirname(destVirtual) || ".",
@@ -692,7 +706,7 @@ export class ArchiveService {
           if (err instanceof PayloadTooLargeException) throw err;
           if (isDiskFull(err)) throw fullDisk(err);
           logger.warn(`A file of a zip could not be unpacked: ${forTheLog(err)}`);
-          throw new BadRequestException("Corrupt or unreadable zip archive");
+          throw new BadRequestException(UNREADABLE_ZIP);
         }
         fileCount++;
       };
@@ -704,7 +718,7 @@ export class ArchiveService {
           try {
             await extractOne(one);
           } catch (err) {
-            failures.push(err instanceof Error ? err : new BadRequestException("Corrupt or unreadable zip archive"));
+            failures.push(err instanceof Error ? err : new BadRequestException(UNREADABLE_ZIP));
           }
         }
       };
@@ -1516,14 +1530,12 @@ export class ArchiveService {
     }).catch((err: { code?: unknown; stderr: string }) => {
       if (!onlyChangedMeanwhile(err.code, err.stderr)) throw err;
     });
-    const { stdout } = await execFileAsync("tar", ["-tzf", destAbs], {
-      timeout: TAR_TIMEOUT_MS,
-      env: childEnv(),
-      maxBuffer: TAR_MAX_BUFFER,
+    let files = 0;
+    await eachLineOfTar(["-tzf", destAbs], { timeout: TAR_TIMEOUT_MS }, (line) => {
+      if (line && !line.endsWith("/")) files++;
     });
-    const members = stdout.split("\n").filter((l) => l && !l.endsWith("/"));
     const st = await fs.stat(destAbs);
-    return { dest: basename(destAbs), entries: members.length, bytes: st.size };
+    return { dest: basename(destAbs), entries: files, bytes: st.size };
   }
 
   /**

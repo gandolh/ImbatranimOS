@@ -8,6 +8,7 @@ import { promisify } from "util";
 import { gzipSync } from "zlib";
 import { FilesService } from "../files/files.service";
 import { ArchiveService } from "./archive.service";
+import type { ArchiveFormat } from "./dto/archive.dto";
 import { type PackedEntry, tarball, zipFile } from "./testing";
 
 const execFileAsync = promisify(execFile);
@@ -344,16 +345,17 @@ describe.each(PROGRAMS)("Extract — folders that their owner can't write into, 
       else process.env.NOTES_DIR = prevNotes;
     });
 
-    /** What an unpacking that fails says, with everything in the home as it was. */
-    const refusal = async (path: string, dest?: string, root = "home"): Promise<string> => {
+    /** What a call that fails says, with everything in the home as it was. */
+    const saidBy = async (call: () => Promise<unknown>): Promise<string> => {
       const before = await contents(home);
-      const said = await service.extract(root, path, dest).then(
-        () => "nothing: it was unpacked",
+      const said = await call().then(
+        () => "nothing: it worked",
         (err: Error) => err.message,
       );
       expect(await contents(home)).toEqual(before);
       return said;
     };
+    const refusal = (path: string, dest?: string, root = "home") => saidBy(() => service.extract(root, path, dest));
 
     it.each(PACKED)("is named when %s is unpacked beside itself, and the log has the error", async (name) => {
       expect(await refusal(`locked/${name}`)).toBe(LOCKED);
@@ -432,6 +434,72 @@ describe.each(PROGRAMS)("Extract — folders that their owner can't write into, 
 
     it("isn't meant when the place is a file", async () => {
       expect(await refusal("plans.txt.gz", "locked/mine.txt")).toBe("Not a folder: locked/mine.txt");
+    });
+
+    it.each(PACKED)("has the name of the link that was chosen, for %s", async (name) => {
+      await fs.symlink("locked", join(home, "way"));
+
+      expect(await refusal(name, "way")).toBe('The folder "way" is read-only, so nothing could be put into it.');
+    });
+
+    it.each(PACKED)("is called the home folder through a link to it, for %s", async (name) => {
+      await fs.symlink(".", join(home, "way"));
+      await fs.chmod(home, 0o555);
+
+      expect(await refusal(name, "way")).toBe("Your home folder is read-only, so nothing could be put into it.");
+    });
+
+    describe.each<ArchiveFormat>(["zip", "targz"])("when a %s is made", (format) => {
+      const packing = (dest: string) => service.compress("home", ["plans.zip"], dest, format);
+
+      it("in it, is named, and the log has the error", async () => {
+        await expect(packing("locked/made")).rejects.toMatchObject({ message: LOCKED, status: 409 });
+        expect(logged).toHaveLength(1);
+        expect(logged[0]).toContain("EACCES: permission denied");
+        expect(logged[0]).toContain(join(home, "locked"));
+
+        expect(await saidBy(() => packing("locked/made"))).toBe(LOCKED);
+      });
+
+      it("in a new folder two levels below it, is named", async () => {
+        await expect(packing("locked/new/deeper/made")).rejects.toMatchObject({ message: LOCKED, status: 409 });
+
+        expect(await saidBy(() => packing("locked/new/deeper/made"))).toBe(LOCKED);
+      });
+
+      it("in the home, is called the home folder, through a link too", async () => {
+        const sentence = "Your home folder is read-only, so nothing could be put into it.";
+        await fs.symlink(".", join(home, "way"));
+        await fs.chmod(home, 0o555);
+
+        expect(await saidBy(() => packing("made"))).toBe(sentence);
+        expect(await saidBy(() => packing("way/made"))).toBe(sentence);
+      });
+
+      it("in a link to it, has the name of the link", async () => {
+        await fs.symlink("locked", join(home, "way"));
+
+        expect(await saidBy(() => packing("way/made"))).toBe(
+          'The folder "way" is read-only, so nothing could be put into it.',
+        );
+      });
+
+      it("isn't called read-only when it is one that nobody can enter", async () => {
+        await fs.mkdir(join(home, "no-entry", "sub"), { recursive: true });
+        await fs.chmod(join(home, "no-entry"), 0o666);
+
+        expect(await saidBy(() => packing("no-entry/made"))).toMatch(/^EACCES: permission denied/);
+        expect(await saidBy(() => packing("no-entry/new/made"))).toMatch(/^EACCES: permission denied/);
+        expect(logged.filter((line) => line.includes("read-only"))).toEqual([]);
+      });
+
+      it("over an archive that is there already, lets it be made anew", async () => {
+        const made = join(home, "locked", "mine.txt");
+        await packing("locked/mine.txt");
+
+        expect(await fs.readFile(made, "utf8")).not.toBe("my words");
+        expect(logged).toEqual([]);
+      });
     });
   });
 

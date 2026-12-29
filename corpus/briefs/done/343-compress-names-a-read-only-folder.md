@@ -66,3 +66,24 @@ All settled. None is open.
 - In the dev container: Files in a folder made read-only in a Terminal, Compress on a file in it. The line reads
   'Could not create …: The folder "…" is read-only, so nothing could be put into it.'
 - `npm run check` exits 0. Deploy step: `server`, the owner's.
+
+## Outcome (2026-12-29)
+
+Built as decided. Ready for deploy (`server`). `compress` in `archive.service.ts` asks the folder after its `mkdir`, before either format begins. The
+sentence has one maker for Extract and Compress, `saysReadOnly`.
+
+| Acceptance | Evidence |
+|---|---|
+| Each case in a read-only folder says the sentence with the right name and status 409, and the home is as it was | `archive.read-only-folders.spec.ts`, a zip and a `tar.gz` each: in the folder, in a new one two levels below it, in the home, in the home through a link, and in a link to the folder. The three kinds of Extract into a link too. Each compares the whole home before and after, by names, modes and contents. The status is asked in the first two |
+| The error is in the log once | The same spec, for an archive in the folder itself |
+| The other tests of the archive folder pass unchanged | The whole folder, 515 tests in 13 files, with GNU `tar` and `xz` first in `PATH`. The specs take busybox's `tar` as their second program |
+| Files in the dev container | In the log, with the browser run of briefs 343 and 347 |
+| `npm run check` exits 0 | Prettier, ESLint and the type check exit 0. The whole check wasn't run here: once for the whole batch, on the merged main |
+
+**Tests first.** On the old code these failed, with busybox's `tar`: the single file unpacked into a link, and each of the four cases of making an
+archive, for both formats. The rest hold what stays: a folder that nobody may enter keeps the system's error, and an archive that is there already
+is made anew, also in a read-only folder. All 122 pass with busybox's `tar` and with GNU's.
+
+**It was worse than "Internal server error" for a zip.** The zip's file couldn't be opened, and nothing listened to that error, so it ended the
+server. Now the folder is asked before the file is opened. The same end is still there when a zip can't be written for another reason, a
+full disk or an archive of that name that is itself read-only: `zip-writer.ts` wasn't this brief's.

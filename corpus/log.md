@@ -9069,7 +9069,7 @@ stays, and the rest became these briefs. Nothing was built.
   it is asked for.
 - [Brief 342](briefs/todo/342-linux-apps-take-every-letter.md), Linux apps take every letter from their first second:
   Linux apps start in UTF-8, and text copied before the first X11 app reaches it whole.
-- [Brief 343](briefs/todo/343-compress-names-a-read-only-folder.md), Making an archive in a read-only folder says so:
+- [Brief 343](briefs/done/343-compress-names-a-read-only-folder.md), Making an archive in a read-only folder says so:
   Compress names a read-only folder as Extract does, and a folder chosen through a link keeps its chosen name.
 - [Brief 344](briefs/todo/344-files-says-that-a-pasted-name-is-taken.md), Files says that a pasted name is taken, and
   an upload below a file is refused: a paste onto a taken name says so, and a path below a plain file answers 400 or
@@ -9219,3 +9219,10 @@ The desktop built from the three, in Chrome:
 - **345,** with the request for the animation code held back. Files opened a folder, Notepad took text, Calculator opened and closed, and Start opened,
   each at full opacity in its first frame. In the two seconds after the code was let through no window and no menu changed in any frame. The next
   window went from 0 to 1. With less motion no frame had a fade.
+
+## [2026-12-29] done | Making an archive in a read-only folder says so
+
+Files answered "Could not create" with the system's error when the folder was read-only. It says the sentence that Extract has now: 'The folder "…" is
+read-only, so nothing could be put into it.', or "Your home folder …". The server asks the folder before it writes anything. A single compressed file
+that is unpacked into a link to a read-only folder is refused by the link's name, as a zip and a tar are.
+[Brief 343](briefs/done/343-compress-names-a-read-only-folder.md). Ready for deploy.

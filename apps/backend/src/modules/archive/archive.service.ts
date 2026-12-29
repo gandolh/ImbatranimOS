@@ -531,12 +531,17 @@ export class ArchiveService {
    *
    * Null for every other error, one about reading the archive too, and when the server may write into that folder.
    */
-  private async readOnlyFolder(err: unknown, archiveAbs: string): Promise<ConflictException | null> {
-    const { code, path, dest } = (err ?? {}) as { code?: unknown; path?: unknown; dest?: unknown };
-    if ((code !== "EACCES" && code !== "EPERM") || path === archiveAbs) return null;
+  private async readOnlyFolder(err: unknown, archiveAbs?: string): Promise<ConflictException | null> {
+    const { path, dest } = (err ?? {}) as { path?: unknown; dest?: unknown };
     const refused = dest ?? path;
-    if (typeof refused !== "string") return null;
-    const folder = dirname(refused);
+    if (path === archiveAbs || typeof refused !== "string") return null;
+    return this.saysReadOnly(dirname(refused), err);
+  }
+
+  /** The sentence of {@link readOnlyFolder} for the folder that `err` is about. Its name is the last one in `folder`. */
+  private async saysReadOnly(folder: string, err: unknown): Promise<ConflictException | null> {
+    const { code } = (err ?? {}) as { code?: unknown };
+    if (code !== "EACCES" && code !== "EPERM") return null;
     // One that can't be looked at lies in a folder that nobody may enter, which says nothing about its own mode.
     if (!(await this.exists(folder)) || (await mayWriteInto(folder))) return null;
     logger.warn(`A folder is read-only: ${forTheLog(err)}`);
@@ -1162,6 +1167,10 @@ export class ArchiveService {
         entries: 1,
         totalBytes,
       };
+    } catch (err) {
+      // The error has the real folder's name, and the person may have chosen a link to it.
+      const refused = (err as { path?: unknown }).path === staged;
+      throw (refused ? await this.saysReadOnly(folderAbs, err) : null) ?? err;
     } finally {
       if (created) await fs.rm(staged, { force: true });
       await writer?.close().catch(() => undefined);
@@ -1405,7 +1414,17 @@ export class ArchiveService {
       sources.push({ abs, rel: relative(rootDir, abs) });
     }
 
-    await fs.mkdir(dirname(destAbs), { recursive: true });
+    const folder = dirname(destAbs);
+    await fs.mkdir(folder, { recursive: true }).catch(async (err: unknown) => {
+      throw (await this.readOnlyFolder(err)) ?? err;
+    });
+    // Asked before the work: `tar` would answer with an exit code and words of its own.
+    if (!(await this.exists(destAbs))) {
+      await fs.access(folder, fsConstants.W_OK).catch(async (err: unknown) => {
+        const readOnly = await this.saysReadOnly(folder, err);
+        if (readOnly) throw readOnly;
+      });
+    }
 
     if (format === "zip") {
       return this.compressZip(sources, destAbs);

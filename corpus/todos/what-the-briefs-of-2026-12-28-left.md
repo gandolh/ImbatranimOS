@@ -2,7 +2,7 @@
 title: What the briefs of 2026-12-28 left
 created: 2026-12-28
 status: open
-tags: [media-player, terminal, marketplace, archive, linux-apps, tests]
+tags: [media-player, terminal, marketplace, archive, linux-apps, file-manager, notepad, tests]
 ---
 
 # What the briefs of 2026-12-28 left
@@ -76,5 +76,33 @@ touched by them. None of it blocks those briefs. Each line says whether it was s
   so its name is too small.
 - No test covers the guard for override-redirect windows in `x11_ask_full_screen`
   (`apps/wayland-host/src/session/x11.rs:396`): of brief 313's breaks it is the one nothing noticed.
+
+**What a walk of the built image found (2026-12-29)**
+
+A browser walk of the production image at 1280 and 390 px, light mode, after the day's briefs. Nothing it met stops
+ordinary use, and all of it is older than those briefs. Each line was seen.
+
+- **Files: a long name on the clipboard pushes the toolbar out of the window.** The Paste button shows the whole name
+  (`apps/add-ons/file-manager/src/FileManager.tsx:973`), so Trash, Refresh, the hidden-files switch, the view and the
+  preview leave the window until something else is copied. Seen at 1280 with a name of 200 letters.
+- **Files: a paste where the name already exists gives no reason.** The line says only 'Could not paste "..."', while
+  the server answers "Destination already exists" (`pasteFailureMessage`, `apps/add-ons/file-manager/src/lib/pasteBatch.ts`).
+- **Files: in the details view one very long name pushes Size and Modified out of sight.**
+- **Notepad: the status line is cut at 390 px.** "Ln 1, Col 1", "7 lines" and "wrap on" break into two rows inside
+  a bar of one row (`apps/add-ons/notepad/src/components/NoteEditor.tsx`, the `h-6` bar at its foot).
+- **Marketplace: Clear on a group whose install failed and that was never installed asks "Uninstall Accessories?"**
+  and says that its apps go and their windows close (`uninstall` in
+  `apps/core/src/modules/settings/MarketplaceSettings.tsx`). Nothing is installed, so the question is the wrong one.
+- **Marketplace: a failed install from the catalog shows the git command and "exited with 128"** when the source's
+  server can't be reached. An install from a URL says that plainly.
+- **Marketplace: while a Linux app installs, its row only goes grey;** the line "Installing" wasn't on the screen.
+- **Media Player: in a small window the volume knob touches the Fullscreen icon,** and at 390 px the queue's last row
+  looked half cut (seen once, not scrolled to again).
+- **A restore takes the group's write bit off a file** (664 became 644).
+- **A page that a restore signed out keeps asking for its Linux windows** behind the sign-in screen, about once
+  every 33 seconds, with a warning in the server's log each time.
+
+Not walked: dark mode, a failed install from a URL and its damaged record (brief 327) in the browser, and a changed
+playback speed.
 
 Done when each line is mended, turned into a brief, or struck with its reason.

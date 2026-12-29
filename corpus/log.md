@@ -9039,3 +9039,11 @@ owner, nineteen things a person can meet, and seven about tests and pages. The t
 day's two full checks are in [the busy-machine todo](todos/tests-that-fail-when-the-machine-is-busy.md). `CLAUDE.md`
 said that the 13 px base size is on `html`; it is on `body`, so `rem` is 16 px.
 
+## [2026-12-29] walk | The built image after the briefs of 2026-12-28
+
+A browser walk of the production image at 1.876.0, twelve points at 1280 and 390 px: the start, Start and the palette,
+Files, the save dialog, Notepad, the Media Player (colours equal to a `<video>` of the same film, the second sound
+track, both notices), a failed install, a Terminal that reconnects into the same shell, a backup and its restore, xterm
+from the pane, the phone, and the server's log. Nothing stops ordinary use. Ten things it met, all older than the day's
+briefs, are in [the day's todo](todos/what-the-briefs-of-2026-12-28-left.md) under their own heading.
+

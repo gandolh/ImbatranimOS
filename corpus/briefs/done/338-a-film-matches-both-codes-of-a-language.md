@@ -55,3 +55,19 @@ All settled. None is open.
 - With ffmpeg, an MKV with a DTS track marked `ron` and an AC-3 track marked `rum`. `ffprobe` shows the two codes as
   written. In the built desktop in Chromium the AC-3 track is heard, read with an `AnalyserNode` as in brief 331.
 - `npm run check` exits 0. Deploy step: `server`, the owner's.
+
+## Outcome (2026-12-29)
+
+Built as decided. Ready for deploy (`server`). `chooseSound` in `apps/add-ons/media-player/src/film/openFilm.ts` puts both codes through
+`Intl.getCanonicalLocales` before it compares them. A code that the call refuses is compared as the file has it. Which track comes first and which are left out is as it was.
+
+| Acceptance | Evidence |
+|---|---|
+| The two films with both codes play their second track | "counts the two codes and the tag of a language as one" in `openFilm.test.ts`: `ron` with `rum`, `rum` with `ron`, and `rum` with a tag that begins with `ro`. It failed before the change |
+| The other tests of the file pass unchanged | All 29 pass. The two helpers `open` and `heard` have one more argument, which no older test gives |
+| An MKV from ffmpeg with both codes, heard in the built desktop | In [the log](../../log.md), in the entry about the browser run of briefs 337, 338 and 355 |
+| `npm run check` exits 0 | Prettier, ESLint and the type check of the changed files exit 0. The whole check wasn't run here: once for the whole batch, on the merged main |
+
+- **Two more tests hold what stays,** and passed before the change too: an unknown language is the same as no other, and a tag that names no language (`x-a`)
+  is compared as it is written.
+- **Only a tag can be refused.** Mediabunny turns a code of the wrong shape into "unknown" by itself, but hands on the first part of a tag whatever it is.

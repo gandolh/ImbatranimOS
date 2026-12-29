@@ -1,6 +1,6 @@
 ---
 summary: The owner's calls of 2026-12-23 on persistence, memory, addresses and games - a desktop outlives its tab and the next tab continues it (revising 2026-08-06 and 2026-10-23), 2 GiB is for Linux apps while the OS itself stays under 78 MiB, serving stays one container behind a proxy with a second address such as Tailscale's kept possible, no emulator yet but light games must stay possible, and the Media Player rewraps in the tab only the films the browser can't play.
-updated: 2026-12-28
+updated: 2026-12-29
 ---
 
 # Decisions: sessions, weight, addresses and light games (2026-12-23)
@@ -147,8 +147,9 @@ server write 2.5 to 7 times the bytes.
   ([330](../briefs/done/330-a-film-without-a-colour-matrix-has-the-right-colours.md)): BT.601 under 720 lines, BT.709 from there
   on, and always BT.601 for VP9 and AV1. Media Source Extensions would draw all of them as BT.709.
 - *Consequence*: when the main sound track can't be played (DTS, TrueHD), the next one in the same language that can is played
-  ([331](../briefs/done/331-a-film-plays-the-sound-track-the-browser-can.md)). No decoder for the two: one more large part to
-  load and to license, for films that mostly carry a track that plays.
+  ([331](../briefs/done/331-a-film-plays-the-sound-track-the-browser-can.md)). The browser's own table says which codes are one
+  language, such as `ron` and `rum` ([338](../briefs/done/338-a-film-matches-both-codes-of-a-language.md)). No decoder for
+  DTS or TrueHD: one more large part to load and to license, for films that mostly carry a track that plays.
 - *Consequence*: a phone without Media Source Extensions (Safari on an iPhone) keeps the browser's own player and its message.
 
 ## No emulator yet, but light games must stay possible

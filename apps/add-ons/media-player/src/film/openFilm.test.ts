@@ -7,9 +7,9 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-async function open(film: Parameters<typeof makeFilm>[0], from = 0) {
+async function open(film: Parameters<typeof makeFilm>[0], from = 0, edit = (file: Uint8Array) => file) {
   const browser = browserWithMediaSource();
-  const server = serve(await makeFilm(film));
+  const server = serve(edit(await makeFilm(film)));
   const player = new Player();
   const closing = new AbortController();
   const onFailed = vi.fn();
@@ -131,11 +131,28 @@ describe("a film with more than one sound track", () => {
   const AAC = 'audio/mp4; codecs="mp4a.40.2"';
   const OPUS = 'audio/mp4; codecs="opus"';
 
-  /** What the browser is given beside the picture: the sound that is heard, or nothing for a silent film. */
-  async function heard(sound: Extract<Parameters<typeof makeFilm>[0]["sound"], unknown[]>) {
-    const { browser, start } = await open({ seconds: 10, keyEvery: 5, sound });
+  /**
+   * What the browser is given beside the picture: the sound that is heard, or nothing for a silent film. `tags` turns codes
+   * of the file into language tags of the same length.
+   */
+  async function heard(
+    sound: Extract<Parameters<typeof makeFilm>[0]["sound"], unknown[]>,
+    tags: Record<string, string> = {},
+  ) {
+    const { browser, start } = await open({ seconds: 10, keyEvery: 5, sound }, 0, (file) => withTags(file, tags));
     expect(start).toBe("playing");
     return browser.film().types.slice(1);
+  }
+
+  /** The element of a tag (`LanguageBCP47`) and that of a code (`Language`) differ in the last byte of their ID. */
+  function withTags(file: Uint8Array, tags: Record<string, string>) {
+    const text = (from: number, to: number) => String.fromCharCode(...file.subarray(from, to));
+    for (const [code, tag] of Object.entries(tags)) {
+      const at = [...file.keys()].findIndex((i) => text(i, i + 7) === `\x22\xb5\x9c\x83${code}`);
+      expect(at).toBeGreaterThan(0);
+      file.set([0x9d, 0x83, ...[...tag].map((letter) => letter.charCodeAt(0))], at + 2);
+    }
+    return file;
   }
 
   it("plays the main one when it can, whatever comes after it", async () => {
@@ -162,6 +179,33 @@ describe("a film with more than one sound track", () => {
         { codec: "opus", language: "eng" },
       ]),
     ).toEqual([OPUS]);
+  });
+
+  it("counts the two codes and the tag of a language as one", async () => {
+    const film = (main: string, other: string) =>
+      [
+        { codec: "dts", language: main },
+        { codec: "aac", language: other },
+      ] as const;
+    expect(await heard([...film("ron", "rum")])).toEqual([AAC]);
+    expect(await heard([...film("rum", "ron")])).toEqual([AAC]);
+    expect(await heard([...film("rum", "ron")], { ron: "ro-" })).toEqual([AAC]);
+    expect(await heard([...film("ron", "eng")])).toEqual([]);
+  });
+
+  it("compares a tag that names no language as it is written", async () => {
+    const film = [
+      { codec: "dts", language: "qaa" },
+      { codec: "aac", language: "qab" },
+      { codec: "opus", language: "qac" },
+    ] as const;
+    expect(await heard([...film], { qaa: "x-a", qab: "i-a", qac: "x-b" })).toEqual([OPUS]);
+    expect(await heard([...film], { qaa: "x-a" })).toEqual([]);
+  });
+
+  it("keeps an unknown language apart from every other", async () => {
+    expect(await heard([{ codec: "dts" }, { codec: "aac", language: "ron" }])).toEqual([]);
+    expect(await heard([{ codec: "dts", language: "ron" }, { codec: "aac" }])).toEqual([]);
   });
 
   it("counts two that name no language as the same", async () => {

@@ -9057,7 +9057,7 @@ stays, and the rest became these briefs. Nothing was built.
 - [Brief 337](briefs/done/337-the-blocked-playback-line-goes-on-play.md), The Media Player's line about blocked
   playback goes when the film plays: "Playback was blocked" leaves the picture once Play is pressed, and the last
   curly apostrophes go.
-- [Brief 338](briefs/todo/338-a-film-matches-both-codes-of-a-language.md), A film finds its other sound track under
+- [Brief 338](briefs/done/338-a-film-matches-both-codes-of-a-language.md), A film finds its other sound track under
   both codes of a language: two sound tracks marked `ron` and `rum` count as one language when the first can't be
   played.
 - [Brief 339](briefs/todo/339-a-notes-first-picture-needs-no-dialog.md), A note takes its first picture after a reload
@@ -9160,3 +9160,9 @@ run to their end: the trial on a fresh machine is in the outcome's Owner steps. 
 When a browser refused to start a film by itself, the Media Player said so over the picture, and the line stayed after Play. It goes as soon as the film plays now. A
 start that ended because the film was paused or emptied no longer counts as a block. "Can't" and "Euler's number" have the straight apostrophe in every add-on.
 [Brief 337](briefs/done/337-the-blocked-playback-line-goes-on-play.md). Ready for deploy.
+
+## [2026-12-29] done | A film finds its other sound track under both codes of a language
+
+A film whose main sound can't be played takes the next track in the same language. Romanian is `ron` in one file and `rum` in another, and a film that had both stayed
+silent. The browser's own table of languages decides now, for all twenty languages with two codes.
+[Brief 338](briefs/done/338-a-film-matches-both-codes-of-a-language.md). Ready for deploy.

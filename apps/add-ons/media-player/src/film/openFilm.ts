@@ -378,15 +378,24 @@ async function chooseSound(input: Input, main: InputAudioTrack): Promise<SoundPl
   const plan = await planSound(main);
   if (plan) return plan;
 
-  const language = await main.getLanguageCode();
+  const language = oneForm(await main.getLanguageCode());
   for (const track of await input.getAudioTracks()) {
-    if (track.id === main.id || (await track.getLanguageCode()) !== language) continue;
+    if (track.id === main.id || oneForm(await track.getLanguageCode()) !== language) continue;
     const { commentary, hearingImpaired, visuallyImpaired } = await track.getDisposition();
     if (commentary || hearingImpaired || visuallyImpaired) continue;
     const other = await planSound(track);
     if (other) return other;
   }
   return null;
+}
+
+/** Files write Romanian as `ron`, `rum` or `ro`, and the browser knows them as one. What is no language stays as it is. */
+function oneForm(language: string): string {
+  try {
+    return Intl.getCanonicalLocales(language)[0];
+  } catch {
+    return language;
+  }
 }
 
 /** Null for sound that neither the browser nor the Dolby decoder knows. */

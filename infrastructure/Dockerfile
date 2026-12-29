@@ -162,8 +162,12 @@ RUN chmod 0755 /entrypoint.sh \
  && mkdir -p /home/imbatranim \
  && chown -R imbatranim:imbatranim /home/imbatranim
 USER imbatranim
+# LISTEN_ADDRESS: the server listens on 127.0.0.1 unless told otherwise, which
+# in a container nobody outside it reaches. Which of the machine's addresses
+# the published ports answer on is Docker's to say (docker-compose.yml).
 ENV NODE_ENV=production \
     PORT=8080 \
+    LISTEN_ADDRESS=* \
     STATIC_ROOT=/app/public \
     FRONTEND_URL=http://localhost:8080 \
     DB_PATH=/home/imbatranim/.imbatranim/db.sqlite \
@@ -209,6 +213,7 @@ COPY --chown=imbatranim:imbatranim marketplace ./marketplace
 COPY --chown=imbatranim:imbatranim design/icon-pack/tools/pack.mjs ./design/icon-pack/tools/
 USER imbatranim
 ENV PORT=3001 \
+    LISTEN_ADDRESS=* \
     FRONTEND_URL=http://localhost:5173 \
     DB_PATH=/home/imbatranim/.imbatranim/db.sqlite \
     NOTES_DIR=/home/imbatranim/notes \

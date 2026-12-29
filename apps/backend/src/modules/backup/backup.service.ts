@@ -27,7 +27,7 @@ import { DataMovesService } from "../app-data/data-moves.service";
 import { giveMode, openFolder, removeUnpacked } from "../files/closed-folder";
 import { FilesService } from "../files/files.service";
 import { TRASH_DIR, TrashService } from "../files/trash.service";
-import { ArchiveService, forTheLog, isDiskFull } from "../archive/archive.service";
+import { ArchiveService, forTheLog, isDiskFull, onlyChangedMeanwhile } from "../archive/archive.service";
 import { entryPath, readTarListing, refuseUnsafeEntries, type TarEntry } from "../archive/tar-listing";
 import { LogService } from "../logs/log.service";
 import { LocalIdentityService } from "../local-identity/local-identity.service";
@@ -59,6 +59,8 @@ const RESTORE_TAR_TIMEOUT_MS = 10 * 60 * 1000;
 const UPLOAD_TTL_MS = 30 * 60 * 1000;
 const MAX_PENDING_UPLOADS = 3;
 const MAX_MANIFEST_BYTES = 1024 * 1024;
+/** GNU tar may write a line for each file that changed while it was read. */
+const MAX_TAR_WORDS = 1024 * 1024;
 /** What the disk may use for a file or a folder beyond its bytes. */
 const BLOCK_BYTES = 4096;
 const FREE_SPACE_MARGIN_BYTES = Number(process.env.BACKUP_FREE_MARGIN_BYTES) || 64 * 1024 * 1024;
@@ -454,7 +456,7 @@ export class BackupService implements OnApplicationBootstrap {
       const args = ["-czf", "-", "-C", home, ...excluded.map((p) => `--exclude=${p}`), "."];
       const child = spawn("tar", args, {
         stdio: ["ignore", "pipe", "pipe"],
-        env: childEnv(),
+        env: { ...childEnv(), LC_ALL: "C" },
       });
       if (!child.stdout || !child.stderr) {
         child.kill("SIGKILL");
@@ -464,13 +466,13 @@ export class BackupService implements OnApplicationBootstrap {
       let stderr = "";
       child.stderr.setEncoding("utf8");
       child.stderr.on("data", (chunk: string) => {
-        if (stderr.length < 8192) stderr += chunk;
+        if (stderr.length < MAX_TAR_WORDS) stderr += chunk;
       });
 
       const done = new Promise<void>((resolve, reject) => {
         child.on("error", reject);
         child.on("close", (code) => {
-          if (code === 0) resolve();
+          if (code === 0 || onlyChangedMeanwhile(code, stderr)) resolve();
           else
             reject(
               new InternalServerErrorException(

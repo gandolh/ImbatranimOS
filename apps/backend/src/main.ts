@@ -6,7 +6,7 @@ import { json } from "express";
 import { AppModule } from "./app.module";
 import { securityHeadersFor } from "./security-headers";
 import { precompressedAssets } from "./static-assets";
-import { browserProxyOriginOf, ignoredEnvNotice, type Env } from "./config/env.schema";
+import { browserProxyOriginOf, ignoredEnvNotice, listenHostOf, type Env } from "./config/env.schema";
 import { DbService } from "./db/db.service";
 
 async function bootstrap() {
@@ -44,6 +44,8 @@ async function bootstrap() {
     res.json(db.migrationFailure ? { status: "degraded", reason: db.migrationFailure } : { status: "ok" });
   });
 
-  await app.listen(config.get("PORT"));
+  const port = config.get("PORT", { infer: true });
+  const host = listenHostOf(config.get("LISTEN_ADDRESS", { infer: true }));
+  await (host === undefined ? app.listen(port) : app.listen(port, host));
 }
 void bootstrap();

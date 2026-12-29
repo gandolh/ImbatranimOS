@@ -7253,7 +7253,7 @@ Filed from [the rendering plan](wiki/research-rendering-plan.md), at the owner's
   games stop going through X11.
 - [Brief 206](briefs/todo/206-the-host-listens-to-what-apps-already-say.md), The host listens to what apps already say:
   video starts sooner, the screen stays on during a film, and a cropped video shows right.
-- [Brief 207](briefs/todo/207-imbatranimos-runs-without-docker.md), imbatranimOS runs without Docker: a systemd service on
+- [Brief 207](briefs/done/207-imbatranimos-runs-without-docker.md), imbatranimOS runs without Docker: a systemd service on
   Debian and Ubuntu, listening on the machine itself only.
 
 This commit also carries the version step that the research commit before it (813684ec) left out.
@@ -9047,3 +9047,11 @@ track, both notices), a failed install, a Terminal that reconnects into the same
 from the pane, the phone, and the server's log. Nothing stops ordinary use. Ten things it met, all older than the day's
 briefs, are in [the day's todo](todos/what-the-briefs-of-2026-12-28-left.md) under their own heading.
 
+
+## [2026-12-29] done | imbatranimOS runs without Docker, as a service
+
+`infrastructure/native/` has a systemd service for Debian 13 and Ubuntu 26.04, a script that installs it from the checkout and one that takes it away. The server
+listens on `127.0.0.1` unless `LISTEN_ADDRESS` says otherwise, and the image says every address, as before. On Debian a backup failed when a file changed under it,
+and pictures had no preview; both work with BusyBox's programs and with GNU's now. `systemd-analyze security` gives the service 1.6, "OK". The scripts were read and not
+run to their end: the trial on a fresh machine is in the outcome's Owner steps. See [the outcome](briefs/done/207-imbatranimos-runs-without-docker.md) and
+[the reasons](wiki/running-without-docker.md). Ready for test.

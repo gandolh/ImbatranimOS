@@ -1,3 +1,4 @@
+import { isIP } from "net";
 import { z } from "zod";
 
 const envBool = (def: boolean) =>
@@ -42,9 +43,20 @@ const extraAddresses = z
     });
   });
 
+/** The LISTEN_ADDRESS that means every address of the machine. */
+const EVERY_ADDRESS = "*";
+
 export const envSchema = z
   .object({
     PORT: z.coerce.number().default(3001),
+    // Which of the machine's addresses the desktop's port and the Browser proxy's answer on.
+    LISTEN_ADDRESS: z
+      .string()
+      .optional()
+      .transform((address) => address?.trim() || "127.0.0.1")
+      .refine((address) => address === EVERY_ADDRESS || isIP(address) !== 0, {
+        message: "LISTEN_ADDRESS takes one IP address of this machine, or * for all of them.",
+      }),
     FRONTEND_URL: z.string().url().default("http://localhost:5173"),
     DB_PATH: z.string().default("../../data/db.sqlite"),
     NOTES_DIR: z.string().default("../../data/notes"),
@@ -103,6 +115,11 @@ export const envSchema = z
       }
     }
   });
+
+/** The host a server listens on. Undefined is Node's own way to say every address: IPv6 and IPv4, or IPv4 alone. */
+export function listenHostOf(address: string): string | undefined {
+  return address === EVERY_ADDRESS ? undefined : address;
+}
 
 /**
  * The origin proxied pages run on, or null when the Browser is off: the

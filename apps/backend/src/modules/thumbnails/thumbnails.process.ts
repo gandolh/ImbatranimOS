@@ -26,12 +26,16 @@ export function makeThumbnail(picture: FileHandle, thumbnail: FileHandle): Promi
         "vipsthumbnail",
         "stdin",
         "--size=256x256>",
-        "--output-profile=srgb",
-        "--path=.webp[Q=75,keep=none]",
+        // The short names, because Debian's 8.16 doesn't know `--output-profile` and `--path`. Both work in 8.18 too.
+        "-e",
+        "srgb",
+        "-o",
+        ".webp[Q=75,keep=none]",
       ],
       {
         cwd: "/",
-        env: { ...childEnv(), VIPS_BLOCK_UNTRUSTED: "1", VIPS_CONCURRENCY: "1" },
+        // glibc keeps 64 MiB of addresses for each thread that asks for memory, which the limit counts. musl doesn't.
+        env: { ...childEnv(), VIPS_BLOCK_UNTRUSTED: "1", VIPS_CONCURRENCY: "1", MALLOC_ARENA_MAX: "1" },
         stdio: [picture.fd, thumbnail.fd, "ignore"],
       },
     );

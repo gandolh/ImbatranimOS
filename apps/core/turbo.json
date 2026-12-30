@@ -3,13 +3,31 @@
   "extends": ["//"],
   "tasks": {
     "build": {
-      "inputs": ["$TURBO_DEFAULT$", "../add-ons/*/src/**", "../../packages/*/src/**"]
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "../add-ons/*/src/**",
+        "../add-ons/*/package.json",
+        "../../packages/*/src/**",
+        "../../packages/*/package.json"
+      ]
     },
     "typecheck": {
-      "inputs": ["$TURBO_DEFAULT$", "../add-ons/*/src/**", "../../packages/*/src/**"]
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "../add-ons/*/src/**",
+        "../add-ons/*/package.json",
+        "../../packages/*/src/**",
+        "../../packages/*/package.json"
+      ]
     },
     "test": {
-      "inputs": ["$TURBO_DEFAULT$", "../add-ons/*/src/**", "../../packages/*/src/**"]
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "../add-ons/*/src/**",
+        "../add-ons/*/package.json",
+        "../../packages/*/src/**",
+        "../../packages/*/package.json"
+      ]
     }
   }
 }

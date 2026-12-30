@@ -7,7 +7,7 @@ tags: [build, turbo]
 
 # A new version of an add-on's package doesn't rebuild the desktop
 
-Promoted to [brief 357](../briefs/todo/357-an-add-ons-new-package-rebuilds-the-desktop.md) on 2026-12-29.
+Promoted to [brief 357](../briefs/done/357-an-add-ons-new-package-rebuilds-the-desktop.md) on 2026-12-29.
 
 Found while building [brief 303](../briefs/done/303-the-web-build-lists-the-licences-of-its-packages.md), and older than it.
 

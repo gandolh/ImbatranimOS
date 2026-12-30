@@ -66,3 +66,30 @@ All settled. None is open.
 - The outcome has the hashes of step 3: another version changes the hash of `build`, `typecheck` and `test` of
   `apps/core`, the file put back gives the first hash again, and a version bump leaves it.
 - `npm run check` exits 0. Deploy step: none.
+
+## Outcome (2026-12-30)
+
+Built as decided. `apps/core/turbo.json` names the `package.json` of every add-on and of every folder in `packages/` as inputs of `build`,
+`typecheck` and `test`, `scripts/turbo-inputs.test.mjs` holds the rule, and the root `CLAUDE.md` has its line under "Places that mislead". Deploy
+step: none.
+
+The script test failed before, once for each of the three tasks, and passes now.
+
+The hashes of `apps/core`, from `turbo run build typecheck test --filter=./apps/core --dry=json`, with the other version written into the
+`package.json` and the lockfile. `monaco-editor` went from `^0.57.0` to `^0.56.0` in the Code Editor, and `@base-ui/react` from `1.9.0` to `1.8.0` in
+`packages/ui`, one that `apps/core` doesn't name itself. The version bump is `scripts/bump-version.mjs`.
+
+| Measured | `build` | `typecheck` | `test` |
+|---|---|---|---|
+| Before the change, as it is | `786760210dfe2937` | `662efbbd8f46f133` | `de4c813c7ac5df22` |
+| Before the change, other `monaco-editor` | the same | the same | the same |
+| Before the change, other `@base-ui/react` | the same | `c5d1ff91009fe922` | `cde4855032ca7a47` |
+| After, as it is | `dcac25316369fef6` | `a35f002aa3df1729` | `16c67be3579c5ecd` |
+| After, other `monaco-editor` | `b69daff4a38f5ec5` | `f8285d09aa137c20` | `28f6d87352b4a48d` |
+| After, other `@base-ui/react` | `f2e17e3309a66211` | `3f59d8db642a0e83` | `043285d05ec221d5` |
+| After, each file put back | `dcac25316369fef6` | `a35f002aa3df1729` | `16c67be3579c5ecd` |
+| After, the version of a commit | `dcac25316369fef6` | `a35f002aa3df1729` | `16c67be3579c5ecd` |
+
+`npm update --save` was tried in a scratch workspace with npm 11.21.3: it wrote the new range into the workspace's `package.json`.
+
+Not checked here: the image's build, because Docker Hub is refused. Owner step: `npm run image`.

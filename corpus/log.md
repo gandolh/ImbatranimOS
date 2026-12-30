@@ -9105,7 +9105,7 @@ stays, and the rest became these briefs. Nothing was built.
 - [Brief 356](briefs/todo/356-a-reload-keeps-a-maximised-windows-own-size.md), A maximised window keeps its own size
   over a reload: a maximised or snapped window goes back to its own place and size after a reload, and a Linux window
   after a dropped connection too.
-- [Brief 357](briefs/todo/357-an-add-ons-new-package-rebuilds-the-desktop.md), A new version of an add-on's package
+- [Brief 357](briefs/done/357-an-add-ons-new-package-rebuilds-the-desktop.md), A new version of an add-on's package
   rebuilds the desktop: turbo builds, checks and tests the desktop again when an add-on or the kit gets another
   version of a package.
 - [Brief 358](briefs/todo/358-the-licences-folder-has-every-text.md), The licences folder has every text, and says
@@ -9250,3 +9250,9 @@ The desktop built from the two, in Chrome at 1280x800, with the server in the de
 - **347:** a file of 664, a folder of 775 with a file of 660 in it, and the read-only folder of 555. A backup was downloaded in Settings, the first three
   got 600, 700 and 600, and the backup was restored. After the sign-in `ls -l` in the Terminal showed `-rw-rw-r--`, `drwxrwxr-x`, `-rw-rw----` and
   `dr-xr-xr-x`, as before the backup.
+
+## [2026-12-30] done | A new version of an add-on's package rebuilds the desktop (brief 357)
+
+The `package.json` of every add-on and of every folder in `packages/` is an input of the desktop's `build`, `typecheck` and `test`, so turbo no longer
+hands out a build with an old package in it. A version that moves in the lockfile alone stays unseen: the lockfile is no input, because every commit
+changes it. [Brief 357](briefs/done/357-an-add-ons-new-package-rebuilds-the-desktop.md).

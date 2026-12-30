@@ -21,6 +21,7 @@ A real Linux desktop in the browser: a React desktop (`apps/core`), a UI kit (`p
 ## Places that mislead
 
 - Every commit bumps the minor version (`npm run version:bump -- --stage`), in four files.
+- A version that moves only in the lockfile rebuilds no desktop for an add-on or `packages/`: `npm update --save`.
 - The dev container is Docker, not your shell: `infrastructure-dev-1` and its Nix volume are reused, not rebuilt.
 - The base font size is 13 px on `body`, not on `html` (`apps/core/src/index.css`): `rem` is 16 px, `em` follows the 13.
 - The backend is TypeScript 5.9 with decorators; the rest is TypeScript 6. Lint runs once at the root with typed rules.

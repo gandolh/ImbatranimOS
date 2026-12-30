@@ -185,9 +185,10 @@ function toolkitFiles(
 }
 
 /**
- * Write each toolkit's theme into its files under `configDir`, GTK 3's title
- * bar buttons with it, and answer the files that could not be written, each
- * with its reason. One failing file doesn't stop the others.
+ * Write two settings into the toolkits' files under `configDir`: each
+ * toolkit's icon theme, and the three buttons of a GTK 3 title bar. Answer the
+ * files that could not be written, each with its reason. One failing file
+ * doesn't stop the others.
  *
  * A file is written beside itself and renamed over the old one, so an app
  * that reads it meanwhile gets the old text or the new, never half of one;
@@ -197,7 +198,7 @@ function toolkitFiles(
  * text is read and written byte for byte (Latin-1), so a line that isn't
  * UTF-8 survives.
  */
-export function writeIconTheme(configDir: string, names: ToolkitIconThemes): string[] {
+export function writeToolkitSettings(configDir: string, names: ToolkitIconThemes): string[] {
   const failed: string[] = [];
   for (const { file, change } of toolkitFiles(configDir, names)) {
     try {

@@ -173,7 +173,7 @@ swap needs no app rewrites.
 **They arrived on 2026-10-07** (2026-10-07):
 an app from a GitHub URL runs in an opaque-origin sandboxed iframe, its
 `system` handle proxied over a MessagePort, and the same `mount` module runs
-under either transport. Calls: [decisions-marketplace.md](decisions-marketplace.md#brief-158-apps-from-a-url-2026-10-07). Retired 2026-11-09: URL apps run natively once trusted, so no transport is sandboxed.
+under either transport. Calls: [decisions-marketplace-url-apps.md](decisions-marketplace-url-apps.md). Retired 2026-11-09: URL apps run natively once trusted, so no transport is sandboxed.
 
 ## Deferred (parked, not rejected)
 

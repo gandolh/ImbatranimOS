@@ -149,7 +149,7 @@ What was built (brief 70, 2026-11-06 to 2026-11-09):
 
 ## URL apps run natively once trusted (revisits 2026-10-07)
 
-This revisits [decisions-marketplace.md](decisions-marketplace.md)'s
+This revisits [decisions-marketplace-url-apps.md](decisions-marketplace-url-apps.md)'s
 "Sandboxed apps from a URL": an app from a URL treated as malicious, run
 prebuilt in an opaque-origin frame with `notify` only. The owner wants
 every app to run like the others, as plugins.

@@ -69,3 +69,17 @@ All settled. None is open.
 - Every sentence of the old section is on the new page, and none is on both.
 - No file under `apps/` has the name `writeIconTheme`, and the linter has as many warnings as before.
 - `npm run check` exits 0. Deploy step: none.
+
+## Outcome (2026-12-30)
+
+- The section on apps from a URL is in [decisions-marketplace-url-apps.md](../../wiki/decisions-marketplace-url-apps.md).
+  A diff of the old section against the new page found no changed line of text. The old page has 102 lines with its
+  frontmatter.
+- The old page said "(below)" of the moved section. Those words are now a link to the new page, beside the one line
+  that stands where the section was.
+- The link in `os-layering.md` carried an anchor that no heading had. It points at the new page without one.
+- `writeIconTheme` is `writeToolkitSettings`. The linter gives the same four warnings on the three files, before and
+  after.
+- Checks run: `corpus/lint.sh`, `npm run check:fast`, the two spec files of the toolkit settings and the session bus
+  (42 tests), Prettier on the three files and `npm run check:conventions`. The full gate was the controller's.
+- Deploy step: none.

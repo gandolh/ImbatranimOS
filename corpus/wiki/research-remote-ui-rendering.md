@@ -163,7 +163,7 @@ apps written in them, and the OS's answer to that shape is a kit app with its ow
 (MIT, `@remote-dom/core` 1.12.1 on 2026-10-30; remote-ui lives in the same repo) mirrors a DOM tree
 built in a sandboxed iframe or worker into the host page through an allowlist of custom elements.
 That fits **URL apps**: their code stays in the opaque frame while the desktop draws kit components,
-with the themes and accessibility. It changes 2026-10-07's frame model ([decisions-marketplace.md](decisions-marketplace.md)),
+with the themes and accessibility. It changes 2026-10-07's frame model ([decisions-marketplace-url-apps.md](decisions-marketplace-url-apps.md)),
 an app drawing kit widgets can mimic an OS dialog, and it does nothing for Linux apps.
 
 ## 6. Verdict, and what is cheaper

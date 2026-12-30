@@ -9097,7 +9097,7 @@ stays, and the rest became these briefs. Nothing was built.
 - [Brief 353](briefs/done/353-browser-tests-run-side-by-side.md), The browser tests run side by side, and a reinstall
   is replayed to its end: two runs of the browser tests no longer share a folder, windows close on a phone, and the
   replay of a reinstall gets to its end.
-- [Brief 354](briefs/todo/354-a-full-marketplace-page-gets-room-again.md), A full corpus page is split, a wrong
+- [Brief 354](briefs/done/354-a-full-marketplace-page-gets-room-again.md), A full corpus page is split, a wrong
   sentence goes, and a function says what it writes: the Marketplace's decisions are on two pages, a wrong clause on
   notes is gone, and `writeIconTheme` is `writeToolkitSettings`.
 - [Brief 355](briefs/done/355-a-film-goes-on-after-a-cut-reply.md), A film goes on after a cut reply: the Media Player
@@ -9307,3 +9307,11 @@ Clear on a failed first install removes the failure and closes its log without a
 git command of an install fails, the row says it in the words an install from a URL already uses, and the log keeps the
 command. A build step that fails keeps its command.
 [Brief 349](briefs/done/349-clear-asks-nothing-a-failed-install-says-why.md). Ready for deploy.
+
+## [2026-12-30] done | A full corpus page is split, a wrong sentence goes, and a function says what it writes (brief 354)
+
+The Marketplace's decisions page has room again: apps from a URL moved to
+[their own page](wiki/decisions-marketplace-url-apps.md). The page on sessions no longer says that Notepad's pictures had
+stopped working. `writeToolkitSettings` is the new name of the function that writes the icon theme and the title bar
+buttons. Nothing changes on the desktop.
+[Brief 354](briefs/done/354-a-full-marketplace-page-gets-room-again.md).

@@ -13,7 +13,14 @@ import {
 } from "fs";
 import { tmpdir } from "os";
 import { dirname, join } from "path";
-import { configHome, iconThemeName, toolkitEnv, toolkitIconThemes, withKey, writeIconTheme } from "./toolkit-icons";
+import {
+  configHome,
+  iconThemeName,
+  toolkitEnv,
+  toolkitIconThemes,
+  withKey,
+  writeToolkitSettings,
+} from "./toolkit-icons";
 
 const fs = jest.requireActual<typeof import("node:fs")>("node:fs");
 
@@ -171,7 +178,7 @@ describe("configHome and toolkitEnv", () => {
   });
 });
 
-describe("writeIconTheme", () => {
+describe("writeToolkitSettings: the icon theme and GTK 3's title bar buttons", () => {
   let config: string;
   let keyfile: string;
   let gtk3: string;
@@ -198,7 +205,7 @@ describe("writeIconTheme", () => {
   const BUTTONS = "[org/gnome/desktop/wm/preferences]\nbutton-layout='menu:minimize,maximize,close'\n";
 
   it("makes the three files a toolkit reads the name from, in a home that has none: GTK 3's two and GTK 4's one", () => {
-    expect(writeIconTheme(config, { gtk3: "Fluent-light", gtk4: "Fluent-dark" })).toEqual([]);
+    expect(writeToolkitSettings(config, { gtk3: "Fluent-light", gtk4: "Fluent-dark" })).toEqual([]);
     expect(read(keyfile)).toBe(`[org/gnome/desktop/interface]\nicon-theme='Fluent-light'\n\n${BUTTONS}`);
     expect(read(gtk3)).toBe("[Settings]\ngtk-icon-theme-name=Fluent-light\n");
     expect(read(gtk4)).toBe("[Settings]\ngtk-icon-theme-name=Fluent-dark\n");
@@ -211,7 +218,7 @@ describe("writeIconTheme", () => {
     );
     put(gtk3, "# gtk 3, by hand\n[Settings]\ngtk-icon-theme-name=Papirus\ngtk-font-name=Inter 11\n");
     put(gtk4, "[Settings]\n# gtk 4, by hand\ngtk-cursor-theme-size=24\n");
-    expect(writeIconTheme(config, both("ImbatranimOS-Classic-Dark"))).toEqual([]);
+    expect(writeToolkitSettings(config, both("ImbatranimOS-Classic-Dark"))).toEqual([]);
     expect(read(keyfile)).toBe(
       `# kept by an app\n[org/gnome/desktop/interface]\ncolor-scheme='prefer-dark'\nicon-theme='ImbatranimOS-Classic-Dark'\n\n[org/gtk/settings/file-chooser]\nshow-hidden=true\n\n${BUTTONS}`,
     );
@@ -227,23 +234,23 @@ describe("writeIconTheme", () => {
     put(gtk4, "[Settings]\ngtk-icon-theme-name=Papirus\n");
     const held = join(dirname(gtk4), "held-open");
     linkSync(gtk4, held);
-    writeIconTheme(config, both("Fluent-dark"));
+    writeToolkitSettings(config, both("Fluent-dark"));
     expect(read(gtk4)).toBe("[Settings]\ngtk-icon-theme-name=Fluent-dark\n");
     expect(read(held)).toBe("[Settings]\ngtk-icon-theme-name=Papirus\n");
     expect(readdirSync(dirname(gtk4)).sort()).toEqual(["held-open", "settings.ini"]);
   });
 
   it("leaves a file alone that names the theme already", () => {
-    writeIconTheme(config, both("Fluent-dark"));
+    writeToolkitSettings(config, both("Fluent-dark"));
     const first = [keyfile, gtk3, gtk4].map((file) => statSync(file).ino);
-    writeIconTheme(config, both("Fluent-dark"));
+    writeToolkitSettings(config, both("Fluent-dark"));
     expect([keyfile, gtk3, gtk4].map((file) => statSync(file).ino)).toEqual(first);
   });
 
   it("keeps a file's permissions", () => {
     put(keyfile, "[org/gnome/desktop/interface]\nicon-theme='Adwaita'\n");
     chmodSync(keyfile, 0o600);
-    writeIconTheme(config, both("Fluent-dark"));
+    writeToolkitSettings(config, both("Fluent-dark"));
     expect(read(keyfile)).toBe(`[org/gnome/desktop/interface]\nicon-theme='Fluent-dark'\n\n${BUTTONS}`);
     expect(statSync(keyfile).mode & 0o777).toBe(0o600);
   });
@@ -253,7 +260,7 @@ describe("writeIconTheme", () => {
       keyfile,
       "[org/gnome/desktop/wm/preferences]\naction-double-click-titlebar='none'\n\n[org/gnome/desktop/interface]\nicon-theme='Fluent-dark'\n",
     );
-    writeIconTheme(config, both("Fluent-dark"));
+    writeToolkitSettings(config, both("Fluent-dark"));
     expect(read(keyfile)).toBe(
       "[org/gnome/desktop/wm/preferences]\naction-double-click-titlebar='none'\nbutton-layout='menu:minimize,maximize,close'\n\n[org/gnome/desktop/interface]\nicon-theme='Fluent-dark'\n",
     );
@@ -266,7 +273,7 @@ describe("writeIconTheme", () => {
         keyfile,
         `[org/gnome/desktop/interface]\nicon-theme='Adwaita'\n\n[org/gnome/desktop/wm/preferences]\n${own}\n`,
       );
-      writeIconTheme(config, both("Fluent-dark"));
+      writeToolkitSettings(config, both("Fluent-dark"));
       expect(read(keyfile)).toBe(
         `[org/gnome/desktop/interface]\nicon-theme='Fluent-dark'\n\n[org/gnome/desktop/wm/preferences]\n${own}\n`,
       );
@@ -277,7 +284,7 @@ describe("writeIconTheme", () => {
     const others =
       "[org/gnome/desktop/interface]\nicon-theme='Fluent-dark'\nbutton-layout='close:'\n\n[org/gnome/desktop/wm/preferences]\n#button-layout='close:'\nbutton-layout-before='close:'\n";
     put(keyfile, others);
-    writeIconTheme(config, both("Fluent-dark"));
+    writeToolkitSettings(config, both("Fluent-dark"));
     expect(read(keyfile)).toBe(`${others}button-layout='menu:minimize,maximize,close'\n`);
   });
 
@@ -286,7 +293,7 @@ describe("writeIconTheme", () => {
       "[org/gnome/desktop/interface]\nicon-theme='Fluent-dark'\n\n[org/gnome/desktop/wm/preferences]\nbutton-layout='close:'\n";
     put(keyfile, "[org/gnome/desktop/interface]\nicon-theme='Fluent-dark'\n");
     savedMeanwhile(keyfile, [theirs]);
-    expect(writeIconTheme(config, both("Fluent-dark"))).toEqual([]);
+    expect(writeToolkitSettings(config, both("Fluent-dark"))).toEqual([]);
     expect(read(keyfile)).toBe(theirs);
   });
 
@@ -294,7 +301,7 @@ describe("writeIconTheme", () => {
     const comment = Buffer.concat([Buffer.from("# caf"), Buffer.from([0xe9]), Buffer.from("\n")]);
     mkdirSync(dirname(gtk3), { recursive: true });
     writeFileSync(gtk3, Buffer.concat([comment, Buffer.from("[Settings]\ngtk-font-name=Inter 11\n")]));
-    writeIconTheme(config, both("Fluent-dark"));
+    writeToolkitSettings(config, both("Fluent-dark"));
     expect(readFileSync(gtk3)).toEqual(
       Buffer.concat([comment, Buffer.from("[Settings]\ngtk-font-name=Inter 11\ngtk-icon-theme-name=Fluent-dark\n")]),
     );
@@ -305,7 +312,7 @@ describe("writeIconTheme", () => {
     put(real, "[Settings]\ngtk-font-name=Inter 11\n");
     mkdirSync(dirname(gtk4), { recursive: true });
     symlinkSync(real, gtk4);
-    expect(writeIconTheme(config, both("Fluent-dark"))).toEqual([]);
+    expect(writeToolkitSettings(config, both("Fluent-dark"))).toEqual([]);
     expect(lstatSync(gtk4).isSymbolicLink()).toBe(true);
     expect(read(real)).toBe("[Settings]\ngtk-font-name=Inter 11\ngtk-icon-theme-name=Fluent-dark\n");
     expect(readdirSync(dirname(real))).toEqual(["gtk4.ini"]);
@@ -316,7 +323,7 @@ describe("writeIconTheme", () => {
     put(real, "[org/gnome/desktop/interface]\nicon-theme='Fluent-dark'\n");
     mkdirSync(dirname(keyfile), { recursive: true });
     symlinkSync(real, keyfile);
-    expect(writeIconTheme(config, both("Fluent-dark"))).toEqual([]);
+    expect(writeToolkitSettings(config, both("Fluent-dark"))).toEqual([]);
     expect(lstatSync(keyfile).isSymbolicLink()).toBe(true);
     expect(read(real)).toBe(`[org/gnome/desktop/interface]\nicon-theme='Fluent-dark'\n\n${BUTTONS}`);
     expect(readdirSync(dirname(real))).toEqual(["keyfile"]);
@@ -324,7 +331,7 @@ describe("writeIconTheme", () => {
 
   it("names a file it could not write and still writes the others", () => {
     mkdirSync(gtk3, { recursive: true });
-    const failed = writeIconTheme(config, both("Fluent-dark"));
+    const failed = writeToolkitSettings(config, both("Fluent-dark"));
     expect(failed).toHaveLength(1);
     expect(failed[0]).toContain(gtk3);
     expect(read(keyfile)).toBe(`[org/gnome/desktop/interface]\nicon-theme='Fluent-dark'\n\n${BUTTONS}`);
@@ -350,7 +357,7 @@ describe("writeIconTheme", () => {
     savedMeanwhile(keyfile, [
       "[org/gnome/desktop/interface]\nicon-theme='Adwaita'\n\n[org/gtk/settings/file-chooser]\nshow-hidden=true\n",
     ]);
-    expect(writeIconTheme(config, both("Fluent-dark"))).toEqual([]);
+    expect(writeToolkitSettings(config, both("Fluent-dark"))).toEqual([]);
     expect(read(keyfile)).toBe(
       `[org/gnome/desktop/interface]\nicon-theme='Fluent-dark'\n\n[org/gtk/settings/file-chooser]\nshow-hidden=true\n\n${BUTTONS}`,
     );
@@ -360,14 +367,14 @@ describe("writeIconTheme", () => {
 
   it("keeps a file an app makes while ours is written, an empty one too", () => {
     savedMeanwhile(keyfile, ["[org/gtk/settings/file-chooser]\nshow-hidden=true\n"]);
-    expect(writeIconTheme(config, both("Fluent-dark"))).toEqual([]);
+    expect(writeToolkitSettings(config, both("Fluent-dark"))).toEqual([]);
     expect(read(keyfile)).toBe(
       `[org/gtk/settings/file-chooser]\nshow-hidden=true\n\n[org/gnome/desktop/interface]\nicon-theme='Fluent-dark'\n\n${BUTTONS}`,
     );
     jest.restoreAllMocks();
     rmSync(gtk4);
     savedMeanwhile(gtk4, [""]);
-    expect(writeIconTheme(config, both("Fluent-dark"))).toEqual([]);
+    expect(writeToolkitSettings(config, both("Fluent-dark"))).toEqual([]);
     expect(statSync(gtk4).mode & 0o777).toBe(0o600);
   });
 
@@ -375,7 +382,7 @@ describe("writeIconTheme", () => {
     put(keyfile, "[org/gtk/settings/file-chooser]\nwidth=0\n");
     const theirs = [1, 2, 3, 4].map((width) => `[org/gtk/settings/file-chooser]\nwidth=${width}\n`);
     savedMeanwhile(keyfile, theirs);
-    const failed = writeIconTheme(config, both("Fluent-dark"));
+    const failed = writeToolkitSettings(config, both("Fluent-dark"));
     expect(failed).toHaveLength(1);
     expect(failed[0]).toContain(keyfile);
     expect(read(keyfile)).toBe("[org/gtk/settings/file-chooser]\nwidth=3\n");
@@ -389,7 +396,7 @@ describe("writeIconTheme", () => {
     const read = jest.spyOn(fs, "readFileSync");
     const write = jest.spyOn(fs, "writeFileSync");
     const rename = jest.spyOn(fs, "renameSync");
-    expect(writeIconTheme(config, both("Fluent-dark"))).toEqual([]);
+    expect(writeToolkitSettings(config, both("Fluent-dark"))).toEqual([]);
     expect(read.mock.calls.filter(([file]) => file === keyfile)).toHaveLength(2);
     expect(write).toHaveBeenCalledTimes(3);
     expect(rename).toHaveBeenCalledTimes(3);
@@ -411,7 +418,7 @@ describe("writeIconTheme", () => {
       writeFileSync(file, `${head}${entry(file, "Papirus")}${tail}`, "latin1");
     }
     for (let i = 1; i <= 10; i++) {
-      expect(writeIconTheme(config, both(`Set-${i}`))).toEqual([]);
+      expect(writeToolkitSettings(config, both(`Set-${i}`))).toEqual([]);
       for (const [file, [head, tail]] of Object.entries(parts)) {
         expect(readFileSync(file, "latin1")).toBe(`${head}${entry(file, `Set-${i}`)}${tail}`);
         expect(readdirSync(dirname(file))).toHaveLength(1);

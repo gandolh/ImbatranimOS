@@ -14,7 +14,7 @@ import { WaylandGateway } from "../wayland/wayland.gateway";
 import { KeptNotifications } from "./kept-notifications";
 import { linuxAppsPaths } from "./linux-apps.paths";
 import { sessionBusPath } from "./session-bus.paths";
-import { configHome, toolkitIconThemes, writeIconTheme } from "./toolkit-icons";
+import { configHome, toolkitIconThemes, writeToolkitSettings } from "./toolkit-icons";
 
 const DO_NOT_QUEUE = 4;
 const PRIMARY_OWNER = 1;
@@ -105,7 +105,7 @@ export class SessionBusService implements OnModuleInit {
   /** Name the icon theme of a stored appearance where Linux apps' toolkits read it. Only where there are Linux apps. */
   private nameIconTheme(appearance: string | null): void {
     if (!linuxAppsPaths()) return;
-    for (const failure of writeIconTheme(configHome(), toolkitIconThemes(appearance))) {
+    for (const failure of writeToolkitSettings(configHome(), toolkitIconThemes(appearance))) {
       this.logger.warn(`The icon theme's name was not written: ${failure}`);
     }
   }

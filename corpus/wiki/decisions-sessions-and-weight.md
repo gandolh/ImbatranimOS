@@ -79,7 +79,9 @@ workspace on screen, the page that may write it and when it was left.
 ### The folder comes back with the window
 _2026-12-27_, the owner. Image Viewer, Media Player and Notepad may read the folder of a file that the desktop opened with
 them (`readsOpenedFolder`). After a reload and in the next tab the desktop gives the window that comes back the same folder,
-so next and previous, the playlist and the pictures beside a note work again.
+so next and previous and the playlist work again.
+Notepad's pictures beside a note never needed the folder: its preview draws each by its bare address, which goes out as
+the user's.
 - **The server's own row decides, never a path from the page.** The kept layout names the id that the window had, for these
   apps alone. The server looks for the newest `listing` of that id and that app and writes the same folder for the new id
   (`POST /api/files/grants/again`). It gives back no other kind of grant but the `assets` below, and nothing

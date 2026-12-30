@@ -14,6 +14,7 @@ Everything lands in `$XDG_CACHE_HOME/imbatranim-bench/` (default `~/.cache/imbat
 | `replay.mjs <file.cast>` | Writes a recording's output without its pauses |
 | `run.mjs <workload.mjs> [--warmups 2] [--runs 10]` | Runs a workload: warmups, runs, median and p95, the machine and cap; saves `results/<name>-<time>.json` |
 | `workloads/terminal-cat.mjs` | `cat` of the 50 MB input through a desktop Terminal window (needs `BENCH_STATE`, a signed-in Playwright storage state) |
+| `workloads/linux-window-drag.mjs` | How soon a Linux app's picture fills its window after a dragged edge stops, and what a clip beside it loses (below) |
 | `rendering.mjs` | Where a Linux window's frame spends its time: five workloads, one CPU and two (below) |
 | `memory.mjs <image>` | The OS's own memory in three states of the production image, against a limit for each: 21 minutes (below) |
 
@@ -71,6 +72,42 @@ desktop, the backend and the inputs, and after the memory cap. A changed build s
 that it can't set 1 GiB. `--no-memory-cap` measures without it. The CPU cap works either way.
 
 **`--prepare --raw`** also writes `clip.rgba`, the clip as raw frames, 2.1 GB.
+
+## How soon a Linux app follows a dragged edge
+
+`workloads/linux-window-drag.mjs` puts Files and Mousepad side by side, drags the edge between them to five widths in
+turn, and times each drag from the pointer's last move to the app's picture in its last size, on the screen. It stops
+with an error when the picture's width isn't the window's. With `BENCH_CLIP` a clip plays in mpv beside them, and the
+last lines say how many of its 30 pictures a second came, at rest and beside the drag. The bar: a median of at most
+100 ms, and at most 5% of the clip lost beside the drag.
+
+1. **Start the image**, not the dev server: `docker compose -f infrastructure/docker-compose.yml up imbatranimos`. Open
+   `http://localhost:8080`, install Mousepad and mpv in Settings → Linux apps, and close every window.
+2. **Keep a sign-in** for the script, which needs Playwright's Chromium. Sign in in the window that opens, then close it:
+
+   ```bash
+   mkdir -p ~/.cache/imbatranim-bench && cd apps/core && npx playwright install chromium
+   npx playwright open --save-storage="$HOME/.cache/imbatranim-bench/state.json" http://localhost:8080
+   ```
+
+3. **Make the clip** and drop it on Files' Home: 720p, 30 pictures a second, two minutes.
+
+   ```bash
+   ffmpeg -f lavfi -i testsrc2=size=1280x720:rate=30 -t 20 -c:v libvpx-vp9 -crf 15 -b:v 0 -cpu-used 2 -row-mt 1 -pix_fmt yuv420p part.webm
+   ffmpeg -stream_loop 5 -i part.webm -c copy clip.webm
+   ```
+
+4. **Run it** from the repo root with a load under 2 (`cut -d' ' -f1 /proc/loadavg`) and no other tab on the desktop,
+   first alone and then beside the clip:
+
+   ```bash
+   export BENCH_STATE="$HOME/.cache/imbatranim-bench/state.json"
+   node scripts/bench/run.mjs scripts/bench/workloads/linux-window-drag.mjs --runs 15
+   BENCH_CLIP=clip.webm node scripts/bench/run.mjs scripts/bench/workloads/linux-window-drag.mjs --runs 15
+   ```
+
+`BENCH_LET_GO=1` lets the edge go with the last move, instead of holding it still. `BENCH_URL` names another desktop.
+Delete `state.json` afterwards: it is a signed-in session.
 
 ## How much memory the OS itself takes
 

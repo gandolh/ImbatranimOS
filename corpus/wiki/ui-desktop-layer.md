@@ -1,6 +1,6 @@
 ---
 summary: Rules 47 and 48 of the house UI style, split out of ui-conventions.md on 2026-11-03 with their numbers kept — an app paints outside its window only through `desktopLayer` (mounted always, pointer-events opt-in, above the icons and below every window), and a desktop object is clamped on commit, can leave the desktop without being deleted, and persists once on release; also the Start menu's layout and the command sources it shares with the palette (added 2026-11-06; rewritten 2026-11-13 for brief 88's two-pane Start and phone sheet), and the desktop icons' grid and the phone taskbar (2026-11-13), touch: tap, long press and the installable desktop (2026-12-04), the Desktop folder: icons are ~/Desktop's launchers, folders and files (2026-12-04), and the shared New submenu, Rename and Move to Trash on the desktop (2026-12-04).
-updated: 2026-12-24
+updated: 2026-12-31
 ---
 
 # UI conventions: painting on the desktop
@@ -189,3 +189,8 @@ next `kit:sync`:
 - **Templates in Files** are offered on the home root only (controller's call;
   the owner may overrule): `~/Templates` is on that root, and a copy runs
   within one root.
+
+## A Linux app follows a dragged edge (2026-12-27)
+
+The tab sends its size with the next picture, then every 33 ms and when the pointer lets go; the host answers and shows
+the first picture in that size at once ([brief 317](../briefs/done/317-a-linux-apps-picture-keeps-up-with-a-dragged-edge.md)).

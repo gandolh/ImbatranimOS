@@ -7,7 +7,7 @@ tags: [linux-apps, window-manager, performance]
 
 # A Linux app's picture trails a dragged edge
 
-Promoted on 2026-12-27 to [brief 317](../briefs/todo/317-a-linux-apps-picture-keeps-up-with-a-dragged-edge.md).
+Promoted on 2026-12-27 to [brief 317](../briefs/done/317-a-linux-apps-picture-keeps-up-with-a-dragged-edge.md).
 
 Measured in the walk of [brief 214](../briefs/done/214-snapped-windows-share-their-edge.md), which asked for 100 ms and
 got a median of 118.

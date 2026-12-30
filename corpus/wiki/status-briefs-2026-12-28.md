@@ -1,6 +1,6 @@
 ---
 summary: What the briefs built on 2026-12-28 changed, per area - the Media Player, Files and Notepad, Start and the palette, installs, the Terminal, Linux apps and restores - ready for deploy unless a line says otherwise
-updated: 2026-12-28
+updated: 2026-12-31
 ---
 
 # Status: the briefs of 2026-12-28
@@ -34,6 +34,7 @@ builders noticed and left is in [one todo](../todos/what-the-briefs-of-2026-12-2
   [status-linux-apps-layer.md](status-linux-apps-layer.md).
 - **Restores**: an undo keeps what was made or changed since beside the old files, under `newer-`, and its notice
   comes only when something was undone.
-- **Still open**: [brief 317](../briefs/todo/317-a-linux-apps-picture-keeps-up-with-a-dragged-edge.md), whose code is
-  in and whose bar for lost pictures isn't met in any run yet, and
-  [brief 333](../briefs/todo/333-an-mkv-at-4x-drops-no-more-than-its-mp4.md), whose measurement isn't taken.
+- **A dragged edge** ([brief 317](../briefs/done/317-a-linux-apps-picture-keeps-up-with-a-dragged-edge.md), closed
+  2026-12-31): the picture follows sooner. Its bar for a clip beside the drag isn't met, since the host's step is 33 ms
+  and its own work.
+- **Still open**: [brief 333](../briefs/todo/333-an-mkv-at-4x-drops-no-more-than-its-mp4.md), whose measurement isn't taken.

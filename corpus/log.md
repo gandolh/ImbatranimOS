@@ -8579,7 +8579,7 @@ code before it became a brief. Nothing was built.
   maximised keeps its own size: maximising a snapped window no longer makes its half the size it floats at.
 - [Brief 316](briefs/done/316-a-damaged-window-record-costs-one-window.md), A damaged record in the saved layout costs
   one window, not all: a window's record that can't be read is skipped at a reload, and the others open.
-- [Brief 317](briefs/todo/317-a-linux-apps-picture-keeps-up-with-a-dragged-edge.md), A Linux app's picture keeps up
+- [Brief 317](briefs/done/317-a-linux-apps-picture-keeps-up-with-a-dragged-edge.md), A Linux app's picture keeps up
   with a dragged edge: a window with a new size no longer waits for the host's next step.
 - [Brief 318](briefs/done/318-a-linux-window-opens-as-tall-as-its-picture.md), A Linux window with our title bar opens
   as tall as its picture: a Linux app's window no longer cuts the bottom ten pixels in the Apricot look.
@@ -9387,3 +9387,11 @@ says that it is one goes as a video stream from its third frame. An app that cro
 for, and GStreamer's video window is sharp on a sharp screen.
 [Brief 206](briefs/done/206-the-host-listens-to-what-apps-already-say.md). Ready for deploy; a real screen, Firefox and
 Android are the owner's to try.
+
+## [2026-12-31] done | A Linux app's picture keeps up with a dragged edge (brief 317)
+
+The code came on 2026-12-27; now it is read, and closed with one bar open. On two shared CPUs the picture follows about
+55 ms after the pointer stops, where it took about 65, and no drag takes over 80 ms. A 720p clip beside it still loses
+more than one picture in twenty, also with no drag, since a step of the Wayland host lasts 33 ms and its own work. That
+is for the rendering briefs. `scripts/bench/` has the script, and the owner reads the bar on the laptop.
+[Brief 317](briefs/done/317-a-linux-apps-picture-keeps-up-with-a-dragged-edge.md).

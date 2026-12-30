@@ -30,8 +30,14 @@ export const UNDO_PREFIX = ".imbatranim-undo";
 const UNDO_FILE = `${UNDO_PREFIX}.json`;
 const UNDO_FILE_PART = `${UNDO_FILE}.part`;
 
-/** An empty file beside the plan: the restore failed, its plan could not go, and the desktop went on. */
+/** The plan of a restore that is done, under its other name: what comes after the last move is still to do. */
+const DONE_FILE = `${UNDO_PREFIX}-done.json`;
+
+/** An empty file beside the plan, under either name: it could not go, and the desktop went on. */
 const MARK_FILE = `${UNDO_PREFIX}-open`;
+
+/** What says beside the old files that a restore is done. It goes after them, and is none of them. */
+export const DONE_FILES: readonly string[] = [DONE_FILE, MARK_FILE];
 
 /** The old database, when it lies in no entry that the backup brings. */
 export const OLD_DATABASE = `${UNDO_PREFIX}-database`;
@@ -56,12 +62,16 @@ export interface PlannedEntry {
 }
 
 /** What a restore is about to do, in the order it does it. */
-interface RestorePlan {
+export interface RestorePlan {
   /** The folder with the backup's files, by its name in the home. */
   staging: string;
   entries: PlannedEntry[];
   /** Where the database lies when no entry brings its folder along: the restore moves it by itself. */
   database: string | null;
+  /** The backup's folders that are closed at the end, by their path in the home. An older version wrote none. */
+  folderModes?: [path: string, mode: number][];
+  /** When the backup was made, for the system log. An older version didn't write it. */
+  createdAt?: string;
 }
 
 /** What a start did about restores that were cut short. */
@@ -127,16 +137,45 @@ export async function writeRestorePlan(home: string, folder: string, plan: Resto
   syncFolder(home);
 }
 
-/** From here on no start undoes the restore. The moves in the home are on the disk first. */
+/**
+ * The restore is done: from here on no start undoes it, and one that finds the done file finishes it. The moves in the
+ * home are on the disk first. When this throws, the plan has its first name still or again. When it can't have it back,
+ * the restore stays done, because a start goes by the name.
+ */
+export function markRestoreDone(home: string, folder: string): void {
+  const plan = join(home, folder, UNDO_FILE);
+  const done = join(home, folder, DONE_FILE);
+  syncFolder(home);
+  renameSync(plan, done);
+  try {
+    syncFolder(join(home, folder));
+  } catch (err) {
+    try {
+      renameSync(done, plan);
+    } catch {
+      return;
+    }
+    throw err;
+  }
+}
+
+/** The restore was undone: no start does it again. The moves in the home are on the disk first. */
 export function removeRestorePlan(home: string, folder: string): void {
   syncFolder(home);
   rmSync(join(home, folder, UNDO_FILE), { force: true });
   syncFolder(join(home, folder));
 }
 
+/** Nothing is left to do after the restore. Throws when the disk refuses it. */
+export function removeDoneFile(home: string, folder: string): void {
+  rmSync(join(home, folder, DONE_FILE), { force: true });
+  syncFolder(join(home, folder));
+}
+
 /**
- * The person works on although the undo file is still there: whatever a start finds in the place of an old entry may be
- * theirs from here on, the rows in the database too. Throws when the disk refuses it.
+ * The person works on although the undo file or the done file is still there: whatever a start finds in the place of an
+ * old entry may be theirs from here on, the rows in the database too, and what it doesn't find they may have deleted.
+ * Throws when the disk refuses it.
  */
 export function markOpenDesktop(home: string, folder: string): void {
   closeSync(openSync(join(home, folder, MARK_FILE), "a"));
@@ -152,11 +191,32 @@ export function hasRestorePlan(home: string, folder: string): boolean {
   }
 }
 
+/** Whether the rollback folder has its done file. True when the disk can't say, as {@link hasRestorePlan}. */
+export function hasDoneFile(home: string, folder: string): boolean {
+  try {
+    return isThere(join(home, folder, DONE_FILE));
+  } catch {
+    return true;
+  }
+}
+
+/** Whether the desktop went on beside the undo file or the done file. Throws when the disk can't say. */
+export function isMarkedOpen(home: string, folder: string): boolean {
+  return isThere(join(home, folder, MARK_FILE));
+}
+
+/** The plan of a restore that is done, and when it was written. Throws when it is damaged or can't be read. */
+export function readDoneFile(home: string, folder: string, database: string): { plan: RestorePlan; since: Date } {
+  const path = join(home, folder, DONE_FILE);
+  return { plan: readPlan(path, database), since: lstatSync(path).mtime };
+}
+
 /**
- * Delete the folder of a restore that had moved nothing yet, or that a start has undone. False when the folder holds
- * something. It has no undo file any more, and without one the mark says nothing.
+ * Delete the folder of a restore that had moved nothing yet, or that has nothing left to do or to undo. False when the
+ * folder holds something. Without an undo file or a done file the mark says nothing. Beside a done file it stays.
  */
 export function dropUnusedRollback(home: string, folder: string): boolean {
+  if (hasDoneFile(home, folder)) return false;
   try {
     for (const file of [UNDO_FILE_PART, MARK_FILE]) rmSync(join(home, folder, file), { force: true });
     rmdirSync(join(home, folder));
@@ -324,7 +384,7 @@ function undoRestore(home: string, folder: string, database: string): boolean {
   const rollback = join(home, folder);
   const plan = readPlan(join(rollback, UNDO_FILE), database);
   const { mtimeNs: since } = lstatSync(join(rollback, UNDO_FILE), { bigint: true });
-  const wentOn = isThere(join(rollback, MARK_FILE));
+  const wentOn = isMarkedOpen(home, folder);
   const staging = join(home, plan.staging);
   mkdirSync(staging, { recursive: true });
   let tells = false;
@@ -366,22 +426,36 @@ function undoRestore(home: string, folder: string, database: string): boolean {
 const isPlainName = (value: unknown): value is string =>
   typeof value === "string" && value !== "" && value !== "." && value !== ".." && basename(value) === value;
 
-/** An older version wrote no modes. */
-const isMode = (value: unknown): boolean =>
-  value === undefined || (Number.isInteger(value) && (value as number) >= 0 && (value as number) <= ALL_MODES);
+const isMode = (value: unknown): value is number =>
+  Number.isInteger(value) && (value as number) >= 0 && (value as number) <= ALL_MODES;
+
+/** A path that starts in the home and leads nowhere else, by its text. */
+const isPathInHome = (value: unknown): boolean => typeof value === "string" && value.split("/").every(isPlainName);
+
+const isFolderModes = (value: unknown): boolean =>
+  Array.isArray(value) &&
+  value.every((pair) => Array.isArray(pair) && pair.length === 2 && isPathInHome(pair[0]) && isMode(pair[1]));
+
+/** An older version wrote no modes, and neither of the last two fields. */
+const isLeftOutOr = (value: unknown, isRight: (value: unknown) => boolean): boolean =>
+  value === undefined || isRight(value);
 
 /** A plan names the machine's own database or none; with any other it is damaged. */
 function readPlan(path: string, ownDatabase: string): RestorePlan {
   const plan = JSON.parse(readFileSync(path, "utf8")) as Partial<RestorePlan> | null;
-  const { staging, entries, database } = plan ?? {};
+  const { staging, entries, database, folderModes, createdAt } = plan ?? {};
   if (
     !isPlainName(staging) ||
     !staging.startsWith(RESTORE_STAGING_PREFIX) ||
     !Array.isArray(entries) ||
-    !entries.every((entry) => isPlainName(entry?.name) && typeof entry.existed === "boolean" && isMode(entry.mode)) ||
-    !(database === null || database === ownDatabase)
+    !entries.every(
+      (entry) => isPlainName(entry?.name) && typeof entry.existed === "boolean" && isLeftOutOr(entry.mode, isMode),
+    ) ||
+    !(database === null || database === ownDatabase) ||
+    !isLeftOutOr(folderModes, isFolderModes) ||
+    !isLeftOutOr(createdAt, (value) => typeof value === "string")
   ) {
     throw new Error(`${basename(path)} is damaged`);
   }
-  return { staging, entries, database };
+  return { staging, entries, database, folderModes, createdAt };
 }

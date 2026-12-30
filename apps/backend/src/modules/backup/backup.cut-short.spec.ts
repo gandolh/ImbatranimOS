@@ -13,7 +13,8 @@ import {
   startMachine,
 } from "../../../test/fixtures/stopped-restore";
 
-const LAST_STEP = "rm home/.imbatranim-rollback-ID/.imbatranim-undo.json";
+const LAST_STEP =
+  "rename home/.imbatranim-rollback-ID/.imbatranim-undo.json home/.imbatranim-rollback-ID/.imbatranim-undo-done.json";
 const LOG = "home/.imbatranim/logs/system.log";
 const LONG = 300_000;
 /** What a start answers that had nothing to undo, and one that undid a restore. */
@@ -50,6 +51,8 @@ describe.each([
     await write(root, "home/Music/song.txt", "la la");
     await write(root, "home/shortcut/file.txt", "a folder in the backup");
     if (withLocked) await write(root, "home/Locked/sealed.txt", "sealed in the backup");
+    if (withLocked) await write(root, "home/Locked/vault/deed.txt", "the deed");
+    if (withLocked) await fs.chmod(join(root, "home/Locked/vault"), 0o500);
     if (withLocked) await fs.chmod(join(root, "home/Locked"), 0o555);
     await fs.mkdir(dirname(join(root, db)), { recursive: true });
     await fs.mkdir(join(root, "home/.imbatranim"), { recursive: true });
@@ -66,7 +69,12 @@ describe.each([
     await write(root, "home/Documents/a new one.txt", "written since");
     await write(root, "home/.imbatranim/apps/clock@b1/index.html", "an app since");
     await write(root, "home/Pictures/cat.txt", "in no backup");
-    if (withLocked) await fs.writeFile(join(root, "home/Locked/sealed.txt"), "sealed again since");
+    if (withLocked) {
+      await fs.writeFile(join(root, "home/Locked/sealed.txt"), "sealed again since");
+      await fs.chmod(join(root, "home/Locked/vault"), 0o700);
+      await write(root, "home/Locked/vault/a new deed.txt", "put there since");
+      await fs.chmod(join(root, "home/Locked/vault"), 0o500);
+    }
     await fs.rm(join(root, "home/Music"), { recursive: true });
     await fs.rm(join(root, "home/shortcut"), { recursive: true });
     await fs.symlink("nowhere/at/all", join(root, "home/shortcut"));
@@ -79,7 +87,10 @@ describe.each([
     await fs.rm(scratch, { recursive: true, force: true });
   });
 
-  /** Every file, folder and link under `root`, by hand: a recursive listing would go into linked folders. */
+  /**
+   * Every file, folder and link under `root`, by hand: a recursive listing would go into linked folders. Two restores
+   * send a file to the Trash at two times, so its date is left out.
+   */
   const tree = async (root: string, dir = ""): Promise<Record<string, string>> => {
     const found: Record<string, string> = {};
     for (const entry of await fs.readdir(join(root, dir), { withFileTypes: true })) {
@@ -89,7 +100,8 @@ describe.each([
       if (entry.isSymbolicLink()) found[rel] = `link to ${await fs.readlink(join(root, rel))}`;
       else if (entry.isDirectory()) Object.assign(found, { [rel]: `folder ${mode}` }, await tree(root, rel));
       else {
-        const bytes = await fs.readFile(join(root, rel));
+        let bytes = await fs.readFile(join(root, rel));
+        if (rel.endsWith(".trashinfo")) bytes = Buffer.from(bytes.toString().replace(/^DeletionDate=.*$/m, ""));
         found[rel] = `${bytes.length} bytes ${mode} ${createHash("sha256").update(bytes).digest("hex")}`;
       }
     }
@@ -137,6 +149,18 @@ describe.each([
     return cuts;
   };
 
+  /** A copy of the stopped machine `at`, whose undo file, under either name, says where the copy's database lies. */
+  const copyOf = async (at: Place, name: string): Promise<Place> => {
+    const again = place(name);
+    execFileSync("cp", ["-a", at.root, again.root]);
+    const folder = (await fs.readdir(homeOf(again))).find((n) => n.startsWith(".imbatranim-rollback-"))!;
+    const file = (await fs.readdir(join(homeOf(again), folder))).find((n) => /^\.imbatranim-undo.*\.json$/.test(n))!;
+    const path = join(homeOf(again), folder, file);
+    const text = await fs.readFile(path, "utf8");
+    await fs.writeFile(path, text.replaceAll(join(at.root, "data"), join(again.root, "data")));
+    return again;
+  };
+
   const isWhole = async (at: Place, copy: Place): Promise<boolean> => {
     await start(copy);
     const [now, before] = [await tree(at.root), await tree(copy.root)];
@@ -156,20 +180,14 @@ describe.each([
       expect(moves).toHaveLength(db.startsWith("home/") && !withLocked ? 5 : 6);
       expect(chmodsOf(changes.slice(written, lastStep))).toEqual(LOCKED);
 
-      const stops = await atEach(changes.slice(0, lastStep + 3), (last) => cutShort(`stop-${last}`, last));
+      const stops = await atEach(changes.slice(0, lastStep), (last) => cutShort(`stop-${last}`, last));
       for (const [i, { at, copy, changes: made, ended: cut }] of stops.entries()) {
         const last = i + 1;
         expect({ cut, made }).toEqual({ cut: true, made: changes.slice(0, last) });
         const answer = await start(at);
-        const undoes = last > written && last <= lastStep;
-        expect({ after: changes[i], ...answer }).toEqual({ after: changes[i], ...(undoes ? UNDONE : QUIET) });
-        if (last <= lastStep) {
-          expect(await isWhole(at, copy)).toBe(true);
-          expect(todos(at)).toEqual(["in the backup", "since the backup", "written last, still in the log"]);
-        } else {
-          expect(todos(at)).toEqual(["in the backup"]);
-          expect(await fs.readFile(join(homeOf(at), "Documents/letter.txt"), "utf8")).toBe("dear world");
-        }
+        expect({ after: changes[i], ...answer }).toEqual({ after: changes[i], ...(last > written ? UNDONE : QUIET) });
+        expect(await isWhole(at, copy)).toBe(true);
+        expect(todos(at)).toEqual(["in the backup", "since the backup", "written last, still in the log"]);
       }
     },
     LONG,
@@ -181,12 +199,7 @@ describe.each([
       const whole = (await cutShort("whole", 0)).changes;
       const { at, copy } = await cutShort("most", whole.indexOf(LAST_STEP));
       const cutAgain = async (name: string, last: number) => {
-        const again = place(name);
-        execFileSync("cp", ["-a", at.root, again.root]);
-        const plan = (await fs.readdir(homeOf(again))).find((n) => n.startsWith(".imbatranim-rollback-"))!;
-        const undoFile = join(homeOf(again), plan, ".imbatranim-undo.json");
-        const text = await fs.readFile(undoFile, "utf8");
-        await fs.writeFile(undoFile, text.replaceAll(join(at.root, "data"), join(again.root, "data")));
+        const again = await copyOf(at, name);
         return { again, ...(await inAProcess(program, { does: "start", place: again, last })) };
       };
       const { again: undone, changes, ended } = await cutAgain("undone", 0);
@@ -205,6 +218,69 @@ describe.each([
         expect(answer.closed).toBeNull();
         expect(await isWhole(again, copy)).toBe(true);
         expect(answer.told).toEqual(UNDONE.told);
+      }
+    },
+    LONG,
+  );
+
+  /** How often the system log says that the home was restored. */
+  const restoredLines = async (at: Place) =>
+    (await fs.readFile(join(at.root, LOG), "utf8")).split("\n").filter((line) => line.includes('"backup.restored"'))
+      .length;
+
+  /** The machine after a restore that nobody stopped, and one start. */
+  const restoredWhole = async (name: string) => {
+    const { at, changes } = await cutShort(name, 0);
+    expect(await start(at)).toEqual(QUIET);
+    const whole = await tree(at.root);
+    expect(whole).toMatchObject({ "home/.local/share/Trash/files/shortcut": "link to nowhere/at/all" });
+    expect(Object.keys(whole)).toEqual(expect.arrayContaining(["home/Documents/a new one.txt", "home/Music/song.txt"]));
+    if (withLocked) expect(whole).toMatchObject({ "home/Locked": "folder 555", "home/Locked/vault": "folder 500" });
+    return { whole, changes, lastStep: changes.indexOf(LAST_STEP) };
+  };
+
+  const isFinished = async (at: Place, whole: Record<string, string>) => {
+    expect(await start(at)).toEqual(QUIET);
+    expect(await tree(at.root)).toEqual(whole);
+    expect(todos(at)).toEqual(["in the backup"]);
+    expect(await restoredLines(at)).toBe(1);
+  };
+
+  it(
+    "is finished by the next start, wherever it stopped after its last step",
+    async () => {
+      const { whole, changes, lastStep } = await restoredWhole("unstopped");
+      const after = changes.slice(lastStep);
+
+      const stops = await atEach(after, (nth) => cutShort(`done-${nth}`, lastStep + nth));
+
+      for (const [i, { at, changes: made, ended }] of stops.entries()) {
+        expect({ ended, made }).toEqual({ ended: true, made: changes.slice(0, lastStep + i + 1) });
+        await isFinished(at, whole);
+      }
+    },
+    LONG,
+  );
+
+  it(
+    "is finished also when that start is cut short itself, wherever it stopped",
+    async () => {
+      const { whole, lastStep } = await restoredWhole("unstopped-too");
+      const { at } = await cutShort("just-done", lastStep + 1);
+      const cutAgain = async (name: string, last: number) => {
+        const again = await copyOf(at, name);
+        return { again, ...(await inAProcess(program, { does: "start", place: again, last })) };
+      };
+      const { again: finished, changes, ended } = await cutAgain("finished-by-a-start", 0);
+      expect(ended).toBe(false);
+      expect(changes).toContain("rm home/.imbatranim-rollback-ID/.imbatranim-undo-done.json");
+      await isFinished(finished, whole);
+
+      const stops = await atEach(changes, (last) => cutAgain(`finish-${last}`, last));
+
+      for (const [i, { again, changes: made, ended: cut }] of stops.entries()) {
+        expect({ cut, made }).toEqual({ cut: true, made: changes.slice(0, i + 1) });
+        await isFinished(again, whole);
       }
     },
     LONG,

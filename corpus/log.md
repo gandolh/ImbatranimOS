@@ -9121,7 +9121,7 @@ stays, and the rest became these briefs. Nothing was built.
   very many files into a tar.gz no longer fails after the archive is written.
 - [Brief 362](briefs/done/362-an-app-is-in-start-after-its-install.md), An app is in Start as soon as its install
   ends: the tab follows an install with Settings closed, and learns of an uninstall in another tab when it is shown.
-- [Brief 363](briefs/todo/363-a-restore-stopped-at-its-end-is-finished.md), A restore stopped at its last step is
+- [Brief 363](briefs/done/363-a-restore-stopped-at-its-end-is-finished.md), A restore stopped at its last step is
   finished at the next start: a restore that a stop cuts off after its undo file has gone is finished by the next
   start, newer files and folder modes included.
 - [Brief 364](briefs/todo/364-a-late-undo-starts-with-the-newest-restore.md), A late undo starts with the newest
@@ -9338,3 +9338,11 @@ A tab follows a running install by itself, with Settings closed too, and reads t
 it learns what another tab installed or uninstalled, and closes the windows of apps that are gone. A window with unsaved
 work asks first, and its app stays until the last window has closed. An install or an update elsewhere no longer starts
 such a window afresh. [Brief 362](briefs/done/362-an-app-is-in-start-after-its-install.md). Ready for deploy.
+
+## [2026-12-30] done | A restore stopped at its last step is finished at the next start (brief 363)
+
+When the machine stops after the last move of a restore, the next start brings back what was made since the backup, closes
+the read-only folders again and deletes the old files. Before, the newer files stayed in a hidden folder and only the
+system log said so. The undo file is renamed at that point, not deleted, and the old files go before it. The desktop says
+something only when a file could not go back. `verify-restore` has the rule `DoneMeansFinished` for it.
+[Brief 363](briefs/done/363-a-restore-stopped-at-its-end-is-finished.md). Ready for deploy.

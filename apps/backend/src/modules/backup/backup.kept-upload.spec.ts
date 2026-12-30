@@ -98,11 +98,19 @@ describe("the uploaded backup of a restore that failed", () => {
         when(String(from), String(to)) ? Promise.reject(refused()) : rename(from, to),
       );
   };
-  const refuseToDeleteTheUndoFile = (times: number) => {
-    const { rmSync } = nodeFs;
+  /** A restore that is done renames it, and one that undid itself deletes it. */
+  const refuseToTakeTheUndoFileAway = (times: number) => {
+    const { renameSync, rmSync } = nodeFs;
     let left = times;
-    jest.spyOn(nodeFs, "rmSync").mockImplementation((path, options) => {
+    const refuse = (path: unknown) => {
       if (String(path).endsWith(".imbatranim-undo.json") && left-- > 0) throw refused();
+    };
+    jest.spyOn(nodeFs, "renameSync").mockImplementation((from, to) => {
+      refuse(from);
+      renameSync(from, to);
+    });
+    jest.spyOn(nodeFs, "rmSync").mockImplementation((path, options) => {
+      refuse(path);
       rmSync(path, options);
     });
   };
@@ -145,7 +153,7 @@ describe("the uploaded backup of a restore that failed", () => {
       "EIO",
     ],
     ["the last step failed", failLate, "injected"],
-    ["the undo file didn't go at once", () => refuseToDeleteTheUndoFile(1), "EIO"],
+    ["the undo file didn't go at once", () => refuseToTakeTheUndoFileAway(1), "EIO"],
     ["the free space could not be read", () => jest.spyOn(promises, "statfs").mockRejectedValue(refused()), "EIO"],
   ])("restores with the same id after %s and the home is as it was", async (_, fail, words) => {
     const sent = await upload();
@@ -213,7 +221,7 @@ describe("the uploaded backup of a restore that failed", () => {
 
   it("is gone when the undo file stays, which the next start reads", async () => {
     const sent = await upload();
-    refuseToDeleteTheUndoFile(2);
+    refuseToTakeTheUndoFileAway(2);
 
     await expect(apply(sent)).rejects.toThrow("EIO");
 

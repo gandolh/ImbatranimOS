@@ -7,6 +7,7 @@ import {
   Logger,
   NotFoundException,
   OnApplicationBootstrap,
+  OnModuleInit,
   PayloadTooLargeException,
 } from "@nestjs/common";
 import { execFile, spawn } from "child_process";
@@ -34,18 +35,26 @@ import { LocalIdentityService } from "../local-identity/local-identity.service";
 import { childEnv } from "../../child-env";
 import type { BackupInfo, BackupManifest, BackupNotice, RestoreEntry, RestorePreview } from "./dto/backup.dto";
 import {
+  DONE_FILES,
   dropUnusedRollback,
   giveOldModes,
+  hasDoneFile,
   hasRestorePlan,
+  isMarkedOpen,
   markOpenDesktop,
+  markRestoreDone,
   noticeLeftAt,
   OLD_DATABASE,
   type PlannedEntry,
   planRestore,
+  readDoneFile,
+  removeDoneFile,
   removeNotice,
   removeRestorePlan,
   RESTORE_ROLLBACK_PREFIX,
   RESTORE_STAGING_PREFIX,
+  type RestorePlan,
+  rollbackFolders,
   UNDO_PREFIX,
   writeRestorePlan,
 } from "./restore-plan";
@@ -81,6 +90,9 @@ const UNDONE: BackupNotice = {
 
 /** The name of the system log's line about it. */
 const UNDONE_EVENT = "backup.restore-undone";
+
+/** The name of its line about a restore that is done. */
+const RESTORED_EVENT = "backup.restored";
 
 /** The title of the notice about a restore that failed when nobody was there to read its answer. */
 const FAILED_TITLE = "Restore failed";
@@ -209,7 +221,7 @@ function asPattern(path: string): string {
  * near full.
  */
 @Injectable()
-export class BackupService implements OnApplicationBootstrap {
+export class BackupService implements OnApplicationBootstrap, OnModuleInit {
   private readonly logger = new Logger(BackupService.name);
   /**
    * One backup or restore at a time. Backups share a fixed staging path inside the home, and
@@ -232,6 +244,41 @@ export class BackupService implements OnApplicationBootstrap {
   ) {}
 
   /**
+   * Finish every restore that was done when a stop came. {@link DbService} has undone the others by now and opened the
+   * database, because the global modules start first. The data moves come after this: they write an app's file when there
+   * is none, and a newer one among the old files would then have no place.
+   *
+   * While the database is closed or an undo has steps left, the old files may still be needed, so a later start does it.
+   */
+  async onModuleInit(): Promise<void> {
+    if (this.db.migrationFailure !== null || !this.db.db?.open) return;
+    const home = await this.homeRoot();
+    const folders = rollbackFolders(home);
+    if (folders.some((folder) => hasRestorePlan(home, folder))) return;
+    for (const folder of folders.filter((name) => hasDoneFile(home, name))) {
+      try {
+        await this.finishLeftRestore(home, folder);
+      } catch (err) {
+        this.logger.error(`Could not finish the restore in ${folder}: ${String(err)}`);
+        this.markOpen(home, folder);
+      }
+    }
+  }
+
+  /** With the mark the person has worked since: what they deleted must not come back, so only the done file goes. */
+  private async finishLeftRestore(home: string, folder: string): Promise<void> {
+    if (isMarkedOpen(home, folder)) {
+      removeDoneFile(home, folder);
+      return;
+    }
+    const { plan, since } = readDoneFile(home, folder, resolve(this.db.path()));
+    await this.dropLoneRecords(home, since);
+    const complete = await this.putBackNewer(home, join(home, folder), plan.entries);
+    await this.finishRestore(home, folder, plan, complete, await this.isLogged(RESTORED_EVENT, since));
+    if (!complete) this.tellKept(folder);
+  }
+
+  /**
    * Clear up after a restore that a stop cut short, once {@link DbService} has undone it. The
    * staged copy holds only what the archive does. It stays while an undo has steps left, which
    * read it. The files a restore had moved aside may be the only copy, so they stay.
@@ -246,7 +293,7 @@ export class BackupService implements OnApplicationBootstrap {
     const undoLeft = names.some((name) => name.startsWith(RESTORE_ROLLBACK_PREFIX) && hasRestorePlan(home, name));
     const leftAt = undoLeft ? null : noticeLeftAt(homeRoot());
     if (this.db.restoreUndone || leftAt !== null) this.notice = UNDONE;
-    if (this.db.restoreUndone || (leftAt !== null && !(await this.isUndoLogged(leftAt)))) {
+    if (this.db.restoreUndone || (leftAt !== null && !(await this.isLogged(UNDONE_EVENT, leftAt)))) {
       const words = `${UNDONE.title}. ${UNDONE.body}`;
       this.logger.warn(words);
       this.logs.record("warn", UNDONE_EVENT, words);
@@ -260,12 +307,12 @@ export class BackupService implements OnApplicationBootstrap {
     }
   }
 
-  /** Whether the system log has the line since `leftAt`. False when it can't say: two lines are better than none. */
-  private async isUndoLogged(leftAt: Date): Promise<boolean> {
+  /** Whether the system log has a line `name` since then. False when it can't say: two lines are better than none. */
+  private async isLogged(name: string, since: Date): Promise<boolean> {
     try {
-      const { entries } = await this.logs.tail({ q: UNDONE_EVENT });
+      const { entries } = await this.logs.tail({ q: name });
       return entries.some(
-        ({ event, source, t }) => event === UNDONE_EVENT && source === "server" && Date.parse(t) >= leftAt.getTime(),
+        ({ event, source, t }) => event === name && source === "server" && Date.parse(t) >= since.getTime(),
       );
     } catch {
       return false;
@@ -295,10 +342,12 @@ export class BackupService implements OnApplicationBootstrap {
    */
   private tellNextDesktop(state: RestoreState): void {
     if (state.state === "failed") this.notice = { title: FAILED_TITLE, body: state.message };
-    if (state.state === "done" && state.result.keptIn !== undefined) {
-      const body = `Some newer files could not go back. ${whereKept(state.result.keptIn)}`;
-      this.notice = { title: "Restore complete", body };
-    }
+    if (state.state === "done" && state.result.keptIn !== undefined) this.tellKept(state.result.keptIn);
+  }
+
+  /** The next desktop tells which folder has the files that could not go back. */
+  private tellKept(folder: string): void {
+    this.notice = { title: "Restore complete", body: `Some newer files could not go back. ${whereKept(folder)}` };
   }
 
   /** What became of that try to restore the upload `id`. Null when it isn't the last one of this process. */
@@ -654,7 +703,11 @@ export class BackupService implements OnApplicationBootstrap {
       await this.writeOut(stagingAbs);
 
       await fs.mkdir(rollbackAbs, { recursive: true });
-      const plan = planRestore(home, stagingVirtual, names, this.databaseBeside(home, names));
+      const plan: RestorePlan = {
+        ...planRestore(home, stagingVirtual, names, this.databaseBeside(home, names)),
+        folderModes: [...staged.folderModes],
+        createdAt: upload.manifest.createdAt,
+      };
       const undo: UndoStep[] = [];
       let swapped = false;
       oldTreeNeeded = true;
@@ -665,7 +718,7 @@ export class BackupService implements OnApplicationBootstrap {
         await this.swapIn(home, stagingAbs, rollbackAbs, plan.entries, undo);
         swapped = true;
         await this.installDatabase(home, plan.database === null ? undefined : join(rollbackAbs, OLD_DATABASE), undo);
-        removeRestorePlan(home, rollbackName);
+        markRestoreDone(home, rollbackName);
         planned = false;
       } catch (err) {
         oldTreeNeeded = !(await this.runUndo(undo));
@@ -684,21 +737,7 @@ export class BackupService implements OnApplicationBootstrap {
       }
 
       oldTreeNeeded = !(await this.putBackNewer(home, rollbackAbs, plan.entries));
-      // Newer files went into these folders too. The deepest goes first, because a closed folder may keep its owner out.
-      for (const [path, mode] of [...staged.folderModes].sort(([a], [b]) => b.length - a.length)) {
-        await this.closeFolder(join(home, path), mode);
-      }
-
-      this.logs.record("warn", "backup.restored", "The home directory was restored from a backup", {
-        from: upload.manifest.createdAt,
-        entries: names.length,
-      });
-      if (oldTreeNeeded) {
-        this.reportKept(
-          rollbackName,
-          `The restore is done, but some newer files could not go back. ${whereKept(rollbackName)}`,
-        );
-      }
+      await this.finishRestore(home, rollbackName, plan, !oldTreeNeeded);
 
       try {
         await this.moves.run();
@@ -724,7 +763,76 @@ export class BackupService implements OnApplicationBootstrap {
       else await fs.rm(upload.tarballPath, { force: true });
       if (!planned) {
         if (stagingAbs !== "") await this.discard(stagingAbs);
-        if (!oldTreeNeeded) await this.discard(rollbackAbs);
+        if (!oldTreeNeeded && !hasDoneFile(home, rollbackName)) await this.discard(rollbackAbs);
+      }
+    }
+  }
+
+  /**
+   * The end of a restore that is done, once the newer files are back; `complete` says that all of them are. A start does
+   * the same when the restore was stopped, and each step looks at the disk, so it can be done twice. The old files go
+   * before the done file, so that a stop between the two leaves nothing behind.
+   */
+  private async finishRestore(
+    home: string,
+    folder: string,
+    { entries, folderModes = [], createdAt }: RestorePlan,
+    complete: boolean,
+    isLogged = false,
+  ): Promise<void> {
+    try {
+      // Newer files went into these folders too. The deepest goes first, because a closed folder may keep its owner out.
+      for (const [path, mode] of [...folderModes].sort(([a], [b]) => b.length - a.length)) {
+        await this.closeFolder(join(home, path), mode);
+      }
+      if (!isLogged) {
+        this.logs.record("warn", RESTORED_EVENT, "The home directory was restored from a backup", {
+          from: createdAt,
+          entries: entries.length,
+        });
+      }
+      if (!complete) {
+        this.reportKept(folder, `The restore is done, but some newer files could not go back. ${whereKept(folder)}`);
+      }
+      await this.logs.flush();
+      if (complete) await this.discardOldFiles(join(home, folder));
+    } finally {
+      this.forgetDone(home, folder);
+    }
+  }
+
+  /** Delete the old files. What says that the restore is done stays until they are gone. */
+  private async discardOldFiles(rollbackAbs: string): Promise<void> {
+    for (const name of await fs.readdir(rollbackAbs)) {
+      if (!DONE_FILES.includes(name)) await this.discard(join(rollbackAbs, name));
+    }
+  }
+
+  /** A done file that can't go gets the mark, so that no start brings back what the person deletes from here on. */
+  private forgetDone(home: string, folder: string): void {
+    try {
+      removeDoneFile(home, folder);
+      dropUnusedRollback(home, folder);
+    } catch (err) {
+      this.logger.error(`Could not delete the done file in ${folder}: ${String(err)}`);
+      this.markOpen(home, folder);
+    }
+  }
+
+  /**
+   * The Trash writes a file's record first and moves the file after it. A stop between the two leaves a record without a
+   * file, and the next try would take another name. Those written since the restore began are its own.
+   */
+  private async dropLoneRecords(home: string, since: Date): Promise<void> {
+    const trash = join(home, TRASH_DIR);
+    for (const record of await fs.readdir(join(trash, "info")).catch(() => [] as string[])) {
+      if (!record.endsWith(".trashinfo")) continue;
+      if (await this.exists(join(trash, "files", basename(record, ".trashinfo")))) continue;
+      const path = join(trash, "info", record);
+      try {
+        if ((await fs.lstat(path)).mtime >= since) await fs.rm(path);
+      } catch (err) {
+        this.logger.warn(`Could not delete ${path}: ${String(err)}`);
       }
     }
   }
@@ -840,8 +948,8 @@ export class BackupService implements OnApplicationBootstrap {
    * True when nothing in the old tree is needed any more.
    *
    * Never put back: the old database's files, which would damage the restored one,
-   * whether they lie in their folder or beside the old tree, and an old backup staging
-   * folder, whose place the backup's own took.
+   * whether they lie in their folder or beside the old tree, an old backup staging
+   * folder, whose place the backup's own took, and the restore's own {@link DONE_FILES}.
    *
    * A folder where the backup has a file, or a file where it has a folder, was
    * made since, and has no place left: it goes to the Trash. That waits for the
@@ -850,7 +958,7 @@ export class BackupService implements OnApplicationBootstrap {
    */
   private async putBackNewer(home: string, rollbackAbs: string, entries: PlannedEntry[]): Promise<boolean> {
     const opened = new Map(entries.map(({ name, mode }) => [name, mode]));
-    const replaced = new Set([...this.databaseFiles(home), OLD_DATABASE, STAGING_REL]);
+    const replaced = new Set([...this.databaseFiles(home), OLD_DATABASE, STAGING_REL, ...DONE_FILES]);
     const displaced: string[] = [];
     let complete = true;
     const attempt = async (rel: string, step: () => Promise<void>): Promise<void> => {

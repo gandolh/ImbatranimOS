@@ -107,3 +107,43 @@ All settled. None is open.
 - After a restore that nobody stopped the home has no name that begins with `.imbatranim-undo`, `.imbatranim-restore-`
   or `.imbatranim-rollback-`.
 - `npm run check` exits 0. Deploy step: `server`, the owner's.
+
+## Outcome (2026-12-30)
+
+Built as decided, with one step put before another. The undo file gets its other name as the last step, and a start that
+finds it brings the newer files back, closes the backup's folders, writes the line in the log and clears up. Deploy step:
+`server`, the owner's.
+
+- **The old files go before the done file, not after it.** In the brief's order a stop between the two leaves the old files
+  in their hidden folder, and no start can tell any more whether they are needed. The tests of step 3 failed at exactly that
+  stop when the order was tried. So the files go first, then the done file, then the empty folder. When the done file can't
+  go, nothing is left beside it, unless a file could not go back.
+- **The mark also comes when a start can't read the done file.** The desktop opens then and the person works. A later start
+  that can read it again would otherwise bring back what they deleted. So a damaged done file goes at the start after that,
+  and the folder with the old files stays and is named in the log, as today.
+- **When the folder can't be written out after the renaming,** the file gets its first name back and the restore undoes
+  itself. When the disk refuses that too, the restore stays done, because a start goes by the name.
+- **The Trash writes a file's record before the file moves.** A stop between the two left a record without a file, and the
+  next start took a second name for the same file. That start now deletes such a record first, if the restore wrote it.
+- **The log's line comes once:** a start looks for one since the undo file was written.
+- **The model** has nine new steps for the end of a restore and the start that finishes one, one for the name that goes
+  back and one for a person who deletes something, the rule `DoneMeansFinished` and two configs. All 16 results of before
+  stay, and the new configs break the rules that the brief names. Every new step is reached in a run.
+- **Tests.** `backup.cut-short.spec.ts` ends a real process after each change, up to the last one, in the restore and in
+  the start that finishes it, on three homes. Its fixture now sees a mode that is given through a file handle, too. On the
+  old code all six new tests there failed. Twelve rules, the place of the data moves among them, were then taken away one
+  after the other, and a test saw each. `backup.kept-upload.spec.ts` isn't in the brief's list: it refused the delete that is a renaming now.
+  `backup.keeps-newer.spec.ts` and `backup.read-only-folders.spec.ts` pass unchanged.
+- **Walked** natively at 1280x800, with the built desktop and backend as an ordinary user: the server ended itself with
+  SIGKILL right after the last step of a real restore. After the next start the files made since and the Trash were back, a
+  read-only folder was closed again, nothing hidden was left and nothing was said. With a file that the
+  user may not move, the desktop said "Restore complete. Some newer files could not go back." and the folder.
+- **What stays:** the gap that the brief names, for a folder on its way to the Trash too. And a file that somebody writes
+  from outside the container after the stop, at the name of a newer one, stays, and the newer one goes with the old files.
+  Both are in the skill.
+
+Checks: all specs of `src/modules/backup` (293 passed; the one failure is the known one with this machine's `tar`, in
+`backup.links.spec.ts`), `missing-database.e2e-spec.ts`, the 18 model runs, `check:fast`, Prettier on the changed files,
+`check:conventions` and `corpus/lint.sh`. The full gate was the controller's.
+
+Not checked here: the dev container and the built image, and a real power cut, which can lose what was not written out yet.

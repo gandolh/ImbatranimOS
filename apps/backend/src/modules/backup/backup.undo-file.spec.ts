@@ -3,7 +3,7 @@ import { createHash } from "crypto";
 import nodeFs, { promises } from "fs";
 import * as fs from "fs/promises";
 import { tmpdir } from "os";
-import { dirname, join, relative } from "path";
+import { basename, dirname, join, relative } from "path";
 import Database from "better-sqlite3";
 import {
   backUp,
@@ -13,10 +13,12 @@ import {
   type Place,
   startMachine,
 } from "../../../test/fixtures/stopped-restore";
+import { DbService } from "../../db/db.service";
 import { LocalIdentityService } from "../local-identity/local-identity.service";
 import { LogService } from "../logs/log.service";
 
 const UNDO_FILE = ".imbatranim-undo.json";
+const DONE_FILE = ".imbatranim-undo-done.json";
 const OLD_DATABASE = ".imbatranim-undo-database";
 const NOTICE_FILE = ".imbatranim-undo-notice";
 const MARK_FILE = ".imbatranim-undo-open";
@@ -126,15 +128,16 @@ describe("a restore's undo file", () => {
   const watchDisk = async (): Promise<() => Promise<string[]>> => {
     const log = join(place.root, "order.txt");
     const undoFile = `rollback/${UNDO_FILE}`;
+    const doneFile = `rollback/${DONE_FILE}`;
     const short = (path: string) =>
       relative(place.root, path).replace(/^home\/\.imbatranim-(restore|rollback)-[0-9a-f-]{36}/, "$1");
     const note = (line: string) => nodeFs.appendFileSync(log, `${line}\n`);
     const moved = (to: unknown) => {
       const place = short(String(to));
-      note([undoFile, short(databaseAt())].includes(place) ? `rename to ${place}` : "moves");
+      note([undoFile, doneFile, short(databaseAt())].includes(place) ? `rename to ${place}` : "moves");
     };
     const databaseAt = () => join(place.root, place.db);
-    const { renameSync, rmSync, fsyncSync } = nodeFs;
+    const { renameSync, fsyncSync } = nodeFs;
     const { rename } = promises;
     jest.spyOn(nodeFs, "renameSync").mockImplementation((from, to) => {
       renameSync(from, to);
@@ -143,10 +146,6 @@ describe("a restore's undo file", () => {
     jest.spyOn(promises, "rename").mockImplementation(async (from, to) => {
       await rename(from, to);
       moved(to);
-    });
-    jest.spyOn(nodeFs, "rmSync").mockImplementation((path, options) => {
-      rmSync(path, options);
-      if (short(String(path)) === undoFile) note(`rm ${undoFile}`);
     });
     jest.spyOn(nodeFs, "fsyncSync").mockImplementation((fd) => {
       fsyncSync(fd);
@@ -173,6 +172,15 @@ describe("a restore's undo file", () => {
     jest.spyOn(nodeFs, "rmSync").mockImplementation((path, options) => {
       if (String(path).endsWith(UNDO_FILE) && left-- > 0) throw refused();
       real(path, options);
+    });
+  };
+
+  /** The disk refuses the last step of the restore, which gives the undo file its other name. */
+  const refuseLastStep = () => {
+    const real = nodeFs.renameSync;
+    jest.spyOn(nodeFs, "renameSync").mockImplementation((from, to) => {
+      if (String(to).endsWith(DONE_FILE)) throw refused();
+      real(from, to);
     });
   };
 
@@ -231,9 +239,9 @@ describe("a restore's undo file", () => {
     expect(machine.service.claimNotice()).toBeNull();
   });
 
-  it("is the last thing a restore needs: when it can't go, the restore undoes itself", async () => {
+  it("is the last thing a restore needs: when it can't be renamed, the restore undoes itself", async () => {
     const restore = await withBackup();
-    keepUndoFile(1);
+    refuseLastStep();
 
     await expect(restore()).rejects.toThrow("EIO");
 
@@ -245,7 +253,8 @@ describe("a restore's undo file", () => {
 
   it("keeps the staged copy beside it when it can't go at all, so the next start sees what is back", async () => {
     const restore = await withBackup();
-    keepUndoFile(2);
+    refuseLastStep();
+    keepUndoFile(1);
     await expect(restore()).rejects.toThrow("EIO");
     expect((await leftovers()).map((n) => n.split("-")[1])).toEqual(["restore", "rollback"]);
     await write("Music/mine.txt", "made after the failure");
@@ -458,7 +467,8 @@ describe("a restore's undo file", () => {
 
     it("doesn't come when a failed restore undid itself and only its undo file stayed", async () => {
       const restore = await withBackup();
-      keepUndoFile(2);
+      refuseLastStep();
+      keepUndoFile(1);
       await expect(restore()).rejects.toThrow("EIO");
       jest.restoreAllMocks();
 
@@ -1213,6 +1223,288 @@ describe("a restore's undo file", () => {
     });
   });
 
+  describe("when the restore is done, and it has its other name", () => {
+    const restored = async () => (await machine.logs.tail({ q: "backup.restored" })).entries.length;
+    const keptInLog = async () => {
+      const { entries } = await machine.logs.tail({ q: "backup.old-files-kept" });
+      return entries.map((entry) => entry.msg);
+    };
+
+    /** A backup, and after it an edited letter, two new files, one of them where only the old home has a folder. */
+    const withNewer = async (extra: Record<string, string> = {}) => {
+      const restore = await withBackup(extra);
+      await write("Documents/new.txt", "written since");
+      await write("Documents/Trip/plan.txt", "a folder since");
+      return restore;
+    };
+
+    /** The machine as a stop right after the last move leaves it: a copy from that moment. */
+    const stoppedOnceDone = async (restore: () => Promise<unknown>): Promise<string> => {
+      const copy = `${place.root}-stopped`;
+      const { renameSync } = nodeFs;
+      jest.spyOn(nodeFs, "renameSync").mockImplementation((from, to) => {
+        renameSync(from, to);
+        if (String(to).endsWith(DONE_FILE)) execFileSync("cp", ["-a", place.root, copy]);
+      });
+      await restore();
+      machine.db.onApplicationShutdown();
+      jest.restoreAllMocks();
+      jest.spyOn(console, "error").mockImplementation(() => undefined);
+      execFileSync("chmod", ["-R", "u+rwX", place.root]);
+      await fs.rm(place.root, { recursive: true });
+      await fs.rename(copy, place.root);
+      const [, folder] = await leftovers();
+      expect(await fs.readdir(at(folder))).toEqual(expect.arrayContaining([DONE_FILE, ".imbatranim", "Documents"]));
+      return folder;
+    };
+
+    /** The disk refuses to delete the done file, `times` times. */
+    const keepDoneFile = (times: number) => {
+      const { rmSync } = nodeFs;
+      let left = times;
+      jest.spyOn(nodeFs, "rmSync").mockImplementation((path, options) => {
+        if (String(path).endsWith(DONE_FILE) && left-- > 0) throw refused();
+        rmSync(path, options);
+      });
+    };
+
+    /** The disk refuses to move new.txt out of the old files. */
+    const keepNewFileAway = () => {
+      const { rename } = promises;
+      jest
+        .spyOn(promises, "rename")
+        .mockImplementation((from, to) =>
+          String(from).endsWith("Documents/new.txt") ? Promise.reject(refused()) : rename(from, to),
+        );
+    };
+
+    const isDone = async () => {
+      expect(machine.db.migrationFailure).toBeNull();
+      expect(await read("Documents/letter.txt")).toBe("dear world");
+      expect(await read("Documents/new.txt")).toBe("written since");
+      expect(await read("Documents/Trip/plan.txt")).toBe("a folder since");
+      expect(await read("Music/song.txt")).toBe("la la");
+      expect(todos()).toEqual(["in the backup"]);
+      expect(await restored()).toBe(1);
+      expect(machine.service.claimNotice()).toBeNull();
+      expect(await ofRestores()).toEqual([]);
+      expect(await keptInLog()).toEqual([]);
+    };
+
+    it("nothing of it is left after a restore that nobody stopped, nor after a start that finished one", async () => {
+      const restore = await withNewer();
+      await stoppedOnceDone(async () => {
+        await restore();
+        await isDone();
+      });
+
+      machine = await startMachine(place);
+
+      await isDone();
+      const { entries } = await machine.logs.tail({ q: "backup.restored" });
+      const { from, entries: count } = entries[0].meta as { from: string; entries: number };
+      expect(from).toMatch(/^\d{4}-\d\d-\d\dT/);
+      expect(count).toBe(3);
+    });
+
+    it("a newer app file is back before the data moves run, so the restored tables don't replace it", async () => {
+      const todoFile = ".local/share/imbatranim/todo/unfiled.json";
+      const restore = await withNewer({ ".local/share/imbatranim/README": "in the backup" });
+      await write(todoFile, '{"todos":["newer"]}\n');
+      await stoppedOnceDone(restore);
+
+      machine = await startMachine(place, { withMoves: true });
+
+      expect(await read(todoFile)).toBe('{"todos":["newer"]}\n');
+      const tables = machine.db.db.prepare("SELECT name FROM sqlite_master WHERE name LIKE 'todos%'").pluck().all();
+      expect(tables).toEqual([expect.stringMatching(/^todos_premove_/)]);
+      expect(await leftovers()).toEqual([]);
+    });
+
+    it.each([
+      ["and every old file is needed no more", false],
+      ["and one of the old files could not go back", true],
+    ])("no start moves what was made or deleted since, when it can't go %s", async (_, keepsOne) => {
+      const restore = await withNewer();
+      keepDoneFile(1);
+      if (keepsOne) keepNewFileAway();
+
+      const answer = await restore();
+
+      jest.restoreAllMocks();
+      const [folder] = await leftovers();
+      expect(answer.keptIn).toBe(keepsOne ? folder : undefined);
+      const beside = keepsOne ? [".imbatranim", "Documents"] : [];
+      expect((await fs.readdir(at(folder))).sort()).toEqual([DONE_FILE, MARK_FILE, ...beside].sort());
+      await fs.rm(at("Documents/letter.txt"));
+      await fs.rm(at("Documents/Trip"), { recursive: true });
+      await write("Music/song.txt", "another song");
+      const theirs = async () => (await homeNow()).filter((line) => !/^\.imbatranim(-|\/db\.sqlite)/.test(line));
+      const before = await theirs();
+
+      await restart();
+
+      expect(await theirs()).toEqual(before);
+      expect(machine.service.claimNotice()).toBeNull();
+      expect(await leftovers()).toEqual(keepsOne ? [folder] : []);
+      if (keepsOne) expect((await fs.readdir(at(folder))).sort()).toEqual(beside);
+      if (keepsOne) expect(await read(folder, "Documents/new.txt")).toBe("written since");
+    });
+
+    it("the mark stays with it as long as it can't go", async () => {
+      const restore = await withNewer();
+      keepDoneFile(2);
+      keepNewFileAway();
+      await restore();
+      await fs.rm(at("Documents/letter.txt"));
+
+      await restart();
+
+      const [folder] = await leftovers();
+      expect(await fs.readdir(at(folder))).toEqual(expect.arrayContaining([DONE_FILE, MARK_FILE]));
+      await restart();
+      expect((await fs.readdir(at(folder))).sort()).toEqual([".imbatranim", "Documents"]);
+      expect(await fs.readdir(at("Documents"))).toEqual(["Trip"]);
+    });
+
+    it("a start that can't put one file back says so once, and leaves the folder", async () => {
+      const folder = await stoppedOnceDone(await withNewer());
+      keepNewFileAway();
+
+      machine = await startMachine(place);
+
+      const body = `Some newer files could not go back. They are in ${folder}, in your home folder.`;
+      expect(machine.service.claimNotice()).toEqual({ title: "Restore complete", body });
+      expect(machine.service.claimNotice()).toBeNull();
+      expect(await read("Documents/Trip/plan.txt")).toBe("a folder since");
+      expect(await read(folder, "Documents/new.txt")).toBe("written since");
+      expect((await fs.readdir(at(folder))).sort()).toEqual([".imbatranim", "Documents"]);
+      expect(await keptInLog()).toContain(
+        `The restore is done, but some newer files could not go back. They are in ${folder}, in your home folder.`,
+      );
+      jest.restoreAllMocks();
+      await restart();
+      expect(machine.service.claimNotice()).toBeNull();
+      expect(await leftovers()).toEqual([folder]);
+      expect(await restored()).toBe(1);
+    });
+
+    it.each<[string, (text: string) => string]>([
+      ["is no JSON", () => "{"],
+      ["leads out of the home", (text) => text.replace('"Documents"', '"../Documents"')],
+      ["has a folder out of the home", (text) => text.replace('"folderModes":[]', '"folderModes":[["../x",365]]')],
+      [
+        "has a folder with a path from the root",
+        (text) => text.replace('"folderModes":[]', '"folderModes":[["/x",365]]'),
+      ],
+      ["has a folder's mode that is none", (text) => text.replace('"folderModes":[]', '"folderModes":[["x",4096]]')],
+      ["has a date that is no text", (text) => text.replace(/"createdAt":"[^"]*"/, '"createdAt":1')],
+    ])("the desktop opens and nothing moves when it %s", async (_, damaged) => {
+      const folder = await stoppedOnceDone(await withNewer());
+      const text = await read(folder, DONE_FILE);
+      expect(damaged(text)).not.toBe(text);
+      await write(join(folder, DONE_FILE), damaged(text));
+      const parked = await fs.readdir(at(folder, "Documents"));
+
+      machine = await startMachine(place);
+
+      const kept = `An earlier restore left files behind. They are in ${folder}, in your home folder.`;
+      expect(machine.db.migrationFailure).toBeNull();
+      expect(todos()).toEqual(["in the backup"]);
+      expect(await fs.readdir(at("Documents"))).toEqual(["letter.txt"]);
+      expect(await fs.readdir(at(folder, "Documents"))).toEqual(parked);
+      expect(await keptInLog()).toEqual([kept]);
+      await restart();
+      expect(await fs.readdir(at("Documents"))).toEqual(["letter.txt"]);
+      expect(await fs.readdir(at(folder, "Documents"))).toEqual(parked);
+      expect(await keptInLog()).toEqual([kept, kept]);
+    });
+
+    it("a start that couldn't read it moves nothing, and neither does the next one, which can", async () => {
+      const folder = await stoppedOnceDone(await withNewer());
+      const { readFileSync } = nodeFs;
+      jest.spyOn(nodeFs, "readFileSync").mockImplementation((path, how) => {
+        if (String(path).endsWith(DONE_FILE)) throw refused();
+        return readFileSync(path, how);
+      });
+      machine = await startMachine(place);
+      jest.restoreAllMocks();
+      expect(machine.db.migrationFailure).toBeNull();
+      await fs.rm(at("Documents/letter.txt"));
+
+      await restart();
+
+      expect(await fs.readdir(at("Documents"))).toEqual([]);
+      expect(await read(folder, "Documents/new.txt")).toBe("written since");
+      expect((await fs.readdir(at(folder))).sort()).toEqual([".imbatranim", "Documents"]);
+    });
+
+    it("a start sends a read-only folder to the Trash with its mode where the backup has a file", async () => {
+      const restore = await withNewer({ Locked: "a file in the backup" });
+      await fs.rm(at("Locked"));
+      await write("Locked/sealed.txt", "a folder since");
+      await fs.chmod(at("Locked"), 0o555);
+      await stoppedOnceDone(restore);
+
+      machine = await startMachine(place);
+
+      expect(await read("Locked")).toBe("a file in the backup");
+      const binned = ".local/share/Trash/files/Locked";
+      expect(await read(binned, "sealed.txt")).toBe("a folder since");
+      expect(((await fs.lstat(at(binned))).mode & 0o7777).toString(8)).toBe("555");
+      expect(await leftovers()).toEqual([]);
+    });
+
+    it("a start finishes the restore also when it lacks the two newer fields", async () => {
+      const folder = await stoppedOnceDone(await withNewer());
+      const { folderModes, createdAt, ...older } = JSON.parse(await read(folder, DONE_FILE)) as Record<string, unknown>;
+      expect([folderModes, typeof createdAt]).toEqual([[], "string"]);
+      await write(join(folder, DONE_FILE), JSON.stringify(older));
+
+      machine = await startMachine(place);
+
+      await isDone();
+    });
+
+    it("nothing moves while the desktop is closed, and a later start finishes the restore", async () => {
+      const folder = await stoppedOnceDone(await withNewer());
+      const open = jest.spyOn(DbService.prototype, "migrate").mockImplementationOnce(function (this: DbService) {
+        this.migrationFailure = "injected: a migration failed";
+      });
+      machine = await startMachine(place);
+      expect(open).toHaveBeenCalledTimes(1);
+      expect(await fs.readdir(at("Documents"))).toEqual(["letter.txt"]);
+      expect((await fs.readdir(at(folder))).sort()).toEqual([DONE_FILE, ".imbatranim", "Documents"].sort());
+
+      await restart();
+
+      expect(await read("Documents/new.txt")).toBe("written since");
+      expect(await leftovers()).toEqual([]);
+    });
+
+    it("the restore undoes itself when its folder can't be written out, and the file has its first name again", async () => {
+      const restore = await withNewer();
+      const { fsyncSync, renameSync } = nodeFs;
+      const names: string[] = [];
+      jest.spyOn(nodeFs, "renameSync").mockImplementation((from, to) => {
+        renameSync(from, to);
+        if (/undo[^/]*json$/.test(String(to))) names.push(basename(String(to)));
+      });
+      jest.spyOn(nodeFs, "fsyncSync").mockImplementation((fd) => {
+        if (names.length === 1 && names[0] === DONE_FILE) throw refused();
+        fsyncSync(fd);
+      });
+
+      await expect(restore()).rejects.toThrow("EIO");
+
+      expect(names).toEqual([DONE_FILE, UNDO_FILE]);
+      expect(await read("Documents/letter.txt")).toBe("edited since");
+      expect(await read("Documents/new.txt")).toBe("written since");
+      expect(todos()).toEqual(["in the backup", "since the backup"]);
+      expect(await leftovers()).toEqual([]);
+    });
+  });
+
   it("was never written: a start removes the folder without a word", async () => {
     machine = await startMachine(place);
     await write(`.imbatranim-rollback-1/${UNDO_FILE}.part`, '{"stag');
@@ -1315,7 +1607,7 @@ describe("a restore's undo file", () => {
     await restore();
 
     const lines = await order();
-    expect(lines.slice(0, lines.indexOf(`rm rollback/${UNDO_FILE}`) + 2)).toEqual([
+    expect(lines.slice(0, lines.indexOf(`rename to rollback/${DONE_FILE}`) + 2)).toEqual([
       "sync -f restore",
       `rename to rollback/${UNDO_FILE}`,
       "sync rollback",
@@ -1324,7 +1616,7 @@ describe("a restore's undo file", () => {
       `rename to ${db}`,
       `sync ${folder}`,
       "sync home",
-      `rm rollback/${UNDO_FILE}`,
+      `rename to rollback/${DONE_FILE}`,
       "sync rollback",
     ]);
     expect(await read("Music/song.txt")).toBe("la la");

@@ -1,5 +1,6 @@
 ------------------------------ MODULE Restore ------------------------------
-(* One restore of a backup, from the undo file to the last delete, and what a start does after a stop.
+(* One restore of a backup, from the undo file to the last delete, and what a start does after a stop: it undoes a
+   restore that isn't done, and finishes one that is.
 
    Every action is one change on the disk, so a stop can come after each of them. The comment over an action
    names its function. The process may stop `Stops` times and the disk may refuse `Refusals` changes. *)
@@ -10,7 +11,7 @@ CONSTANTS
   Stops,
   Refusals,
   ByHand,               \* TRUE: somebody also deletes an entry of the staged copy by hand
-  WritesPlan,           \* the eleven rules of the code, TRUE as it is: the undo file comes before the first move,
+  WritesPlan,           \* the thirteen rules of the code, TRUE as it is: the undo file comes before the first move,
   KeepsDatabase,        \* the old database stays until the undo file goes,
   PlanBeforeCopy,       \* the staged copy stays as long as the undo file is there,
   ForgetsAfterOwnUndo,  \* the restore's own undo ends without the file, also when a step failed,
@@ -20,7 +21,9 @@ CONSTANTS
   Marks,                \* a mark beside the undo file says that the desktop went on, and an undo with it keeps all,
   AsksDisk,             \* one without it keeps what changed since the undo file was written,
   TellsFirst,           \* the notice is there before a start moves anything,
-  TellsTruth            \* and an undo with the mark that has nothing to move leaves none
+  TellsTruth,           \* an undo with the mark that has nothing to move leaves none,
+  RenamesPlan,          \* the undo file of a restore that is done becomes the done file, until nothing is left to do,
+  MarksDone             \* and a done file that can't go gets the mark beside it
 
 (* The backup's entries, in the order of the swap. The home had the first two; `system` holds the database. *)
 Entries == <<"system", "letters", "music">>
@@ -39,9 +42,10 @@ VARIABLES
   newer,                \* and what into the rollback folder, which no start deletes while something lies in it
   log,                  \* where the log of the backup's database lies, with the rows written since
   plan,                 \* the undo file is there
+  doneFile,             \* the done file is there: the undo file under its other name
   mark,                 \* and the mark
   done,                 \* the restore counts as done
-  kept,                 \* the restore told that some old files could not go back
+  kept,                 \* the restore, or the start that finished it, told that some old files could not go back
   mine,                 \* what the person made or changed since the desktop opened again
   notice,               \* the empty file is there that says an undone restore has to be told
   word,                 \* the running desktop has the word about it for the first one who asks
@@ -50,12 +54,17 @@ VARIABLES
   loose,                \* the old read-only folders that are open now, wherever they lie
   unshut,               \* those that the restore's own undo could not close: the log names them
   returned,             \* what this process moved back; it counts only where ShutsEvery is FALSE
+  only,                 \* a file that only the old `letters` have: "within" them, "back" in the home or "lost"
+  ajar,                 \* the backup's read-only folders are open, as the staged copy has them
+  said,                 \* the log says that the disk refused one of them its mode
+  wiped,                \* what the person deleted of the backup since the restore was done
   stops, refusals
 
 told == <<notice, word, owed, cut>>
 modes == <<loose, unshut, returned>>
-vars == <<pc, at, live, parked, staged, spare, newer, log, plan, mark, done, kept, mine, told, modes, stops, refusals>>
-rest == <<log, mark>>
+after == <<doneFile, only, ajar, said, wiped>>
+rest == <<log, mark, after>>
+vars == <<pc, at, live, parked, staged, spare, newer, plan, done, kept, mine, told, modes, rest, stops, refusals>>
 disk == <<live, parked, staged, spare, newer, plan, rest>>
 
 Init ==
@@ -66,6 +75,7 @@ Init ==
   /\ spare = {} /\ newer = {} /\ log = "none" /\ plan = FALSE /\ mark = FALSE /\ done = FALSE /\ kept = FALSE /\ mine = {}
   /\ notice = FALSE /\ word = FALSE /\ owed = "no" /\ cut = FALSE
   /\ loose = {} /\ unshut = {} /\ returned = {}
+  /\ doneFile = FALSE /\ only = "within" /\ ajar = TRUE /\ said = FALSE /\ wiped = {}
   /\ stops = 0 /\ refusals = 0
 
 n == Order[at]
@@ -111,10 +121,19 @@ Move ==
   /\ IF at < Len(Order) THEN pc' = "park" /\ at' = at + 1 ELSE pc' = "forget" /\ at' = at
   /\ UNCHANGED <<spare, newer, plan, done, kept, mine, stops, refusals, told, modes, rest>>
 
-(* removeRestorePlan, the last step of installDatabase *)
+(* markRestoreDone: from here on the restore is done, and no start undoes it *)
 Forget ==
-  /\ pc = "forget" /\ pc' = "tidy staged" /\ plan' = FALSE /\ done' = TRUE
-  /\ UNCHANGED <<at, live, parked, staged, spare, newer, kept, mine, stops, refusals, told, modes, rest>>
+  /\ pc = "forget" /\ pc' = "put newer" /\ plan' = FALSE /\ doneFile' = RenamesPlan /\ done' = TRUE
+  /\ UNCHANGED <<at, live, parked, staged, spare, newer, kept, mine, stops, refusals, told, modes>>
+  /\ UNCHANGED <<log, mark, only, ajar, said, wiped>>
+
+(* markRestoreDone, when the folder can't be written out after the renaming: the file gets its old name again, and the
+   restore undoes itself *)
+Unforget ==
+  /\ pc = "put newer" /\ stops = 0 /\ doneFile /\ only = "within" /\ refusals < Refusals
+  /\ pc' = "own away" /\ plan' = TRUE /\ doneFile' = FALSE /\ done' = FALSE /\ refusals' = refusals + 1
+  /\ UNCHANGED <<at, live, parked, staged, spare, newer, kept, mine, stops, told, modes>>
+  /\ UNCHANGED <<log, mark, only, ajar, said, wiped>>
 
 (* Any of those fails: the restore undoes itself, with what it has in memory *)
 Fails ==
@@ -182,9 +201,71 @@ OwnMark ==
   /\ pc = "own mark" /\ pc' = "open"
   /\ \/ mark' = Marks /\ UNCHANGED refusals
      \/ refusals < Refusals /\ refusals' = refusals + 1 /\ UNCHANGED mark
-  /\ UNCHANGED <<at, live, parked, staged, spare, newer, log, plan, done, kept, mine, stops, told, modes>>
+  /\ UNCHANGED <<at, live, parked, staged, spare, newer, log, plan, done, kept, mine, stops, told, modes, after>>
 
-(* applyUpload's `finally` *)
+(* finishRestore, in the restore and in a start that finds the done file. Its last step is another one in each. *)
+Finished == IF stops = 0 THEN "tidy staged" ELSE "sweep"
+
+(* putBackNewer: whatever has no place in the home comes back from the old files. That is what only they had, and the old
+   version of anything that is not in the home any more. *)
+Misses(i) == i # "database" /\ parked[i] = "old" /\ live[i] = "none"
+
+PutNewer ==
+  /\ pc = "put newer" /\ only = "within" /\ parked["letters"] = "old" /\ only' = "back"
+  /\ UNCHANGED <<pc, at, live, parked, staged, spare, newer, plan, done, kept, mine, stops, refusals, told, modes>>
+  /\ UNCHANGED <<log, mark, doneFile, ajar, said, wiped>>
+
+PutOld(i) ==
+  /\ pc = "put newer" /\ Misses(i)
+  /\ live' = [live EXCEPT ![i] = "old"] /\ parked' = [parked EXCEPT ![i] = "none"]
+  /\ only' = IF i = "letters" THEN "back" ELSE only
+  /\ UNCHANGED <<pc, at, staged, spare, newer, plan, done, kept, mine, stops, refusals, told, modes>>
+  /\ UNCHANGED <<log, mark, doneFile, ajar, said, wiped>>
+
+(* It ends when nothing is left, or with files that the disk refused to move *)
+PutEnd ==
+  /\ pc = "put newer" /\ pc' = "shut new"
+  /\ \/ only # "within" /\ (\A i \in Items : ~Misses(i)) /\ UNCHANGED <<kept, refusals>>
+     \/ refusals < Refusals /\ refusals' = refusals + 1 /\ kept' = TRUE
+  /\ UNCHANGED <<at, live, parked, staged, spare, newer, plan, done, mine, stops, told, modes, rest>>
+
+(* The modes of the backup's read-only folders. The log names one that the disk refuses. *)
+ShutNew ==
+  /\ pc = "shut new" /\ pc' = "drop old"
+  /\ \/ ajar' = FALSE /\ UNCHANGED <<said, refusals>>
+     \/ refusals < Refusals /\ refusals' = refusals + 1 /\ said' = TRUE /\ UNCHANGED ajar
+  /\ UNCHANGED <<at, live, parked, staged, spare, newer, plan, done, kept, mine, stops, told, modes>>
+  /\ UNCHANGED <<log, mark, doneFile, only, wiped>>
+
+(* discardOldFiles: they go before the done file, so that a stop between the two leaves nothing behind. The log's line
+   comes before that. *)
+DropOld ==
+  /\ pc = "drop old" /\ pc' = "forget done"
+  /\ \/ /\ ~kept
+        /\ parked' = [i \in Items |-> "none"] /\ only' = IF only = "within" THEN "lost" ELSE only
+        /\ UNCHANGED refusals
+     \/ /\ ~kept /\ refusals < Refusals /\ refusals' = refusals + 1
+        /\ UNCHANGED <<parked, only>>
+     \/ kept /\ UNCHANGED <<parked, only, refusals>>
+  /\ UNCHANGED <<at, live, staged, spare, newer, plan, done, kept, mine, stops, told, modes>>
+  /\ UNCHANGED <<log, mark, doneFile, ajar, said, wiped>>
+
+(* removeDoneFile *)
+ForgetDone ==
+  /\ pc = "forget done"
+  /\ \/ doneFile' = FALSE /\ pc' = Finished /\ UNCHANGED refusals
+     \/ doneFile /\ refusals < Refusals /\ refusals' = refusals + 1 /\ pc' = "mark done" /\ UNCHANGED doneFile
+  /\ UNCHANGED <<at, live, parked, staged, spare, newer, plan, done, kept, mine, stops, told, modes>>
+  /\ UNCHANGED <<log, mark, only, ajar, said, wiped>>
+
+(* markOpenDesktop once more: the done file is still there and the desktop goes on *)
+MarkDone ==
+  /\ pc = "mark done" /\ pc' = Finished
+  /\ \/ mark' = MarksDone /\ UNCHANGED refusals
+     \/ refusals < Refusals /\ refusals' = refusals + 1 /\ UNCHANGED mark
+  /\ UNCHANGED <<at, live, parked, staged, spare, newer, log, plan, done, kept, mine, stops, told, modes, after>>
+
+(* applyUpload's `finally`. It leaves the folder of a done file that could not go. *)
 TidyStaged ==
   /\ pc = "tidy staged" /\ pc' = "tidy parked"
   /\ staged' = [i \in Items |-> "none"] /\ spare' = {}
@@ -192,11 +273,12 @@ TidyStaged ==
 
 TidyParked ==
   /\ pc = "tidy parked" /\ pc' = "open"
-  /\ parked' = IF kept THEN parked ELSE [i \in Items |-> "none"]
+  /\ parked' = IF kept \/ doneFile THEN parked ELSE [i \in Items |-> "none"]
   /\ UNCHANGED <<at, live, staged, spare, newer, plan, done, kept, mine, stops, refusals, told, modes, rest>>
 
 ------------------------------------------------------------------------------
-(* A stop, and the start after it: DbService.onModuleInit, then BackupService.onApplicationBootstrap *)
+(* A stop, and the start after it: DbService.onModuleInit, then BackupService.onModuleInit and its
+   onApplicationBootstrap *)
 
 Stop ==
   /\ pc # "off" /\ stops < Stops
@@ -204,10 +286,28 @@ Stop ==
   /\ cut' = (cut \/ (plan /\ pc \notin {"open", "closed"}))
   /\ UNCHANGED <<at, disk, done, kept, mine, refusals, notice, owed, loose, unshut>>
 
+(* A start that finishes a restore tries every file again, so what an earlier one kept doesn't count *)
 Start ==
   /\ pc = "off"
-  /\ IF plan THEN pc' = "undo" /\ at' = Len(Order) ELSE pc' = "sweep" /\ at' = 1
-  /\ UNCHANGED <<disk, done, kept, mine, stops, refusals, told, modes>>
+  /\ IF plan THEN pc' = "undo" /\ at' = Len(Order)
+     ELSE at' = 1 /\ pc' = IF ~doneFile THEN "sweep" ELSE IF mark THEN "drop done" ELSE "put newer"
+  /\ kept' = IF doneFile /\ ~mark THEN FALSE ELSE kept
+  /\ UNCHANGED <<disk, done, mine, stops, refusals, told, modes>>
+
+(* finishLeftRestore with the mark: the person worked on, so nothing moves and only the two files go *)
+DropDone ==
+  /\ pc = "drop done"
+  /\ \/ doneFile' = FALSE /\ pc' = "drop mark" /\ UNCHANGED refusals
+     \/ refusals < Refusals /\ refusals' = refusals + 1 /\ pc' = "sweep" /\ UNCHANGED doneFile
+  /\ UNCHANGED <<at, live, parked, staged, spare, newer, plan, done, kept, mine, stops, told, modes>>
+  /\ UNCHANGED <<log, mark, only, ajar, said, wiped>>
+
+(* dropUnusedRollback after that. A mark that stays alone does nothing. *)
+DropMark ==
+  /\ pc = "drop mark" /\ pc' = "sweep"
+  /\ \/ mark' = FALSE /\ UNCHANGED refusals
+     \/ refusals < Refusals /\ refusals' = refusals + 1 /\ UNCHANGED mark
+  /\ UNCHANGED <<at, live, parked, staged, spare, newer, log, plan, done, kept, mine, stops, told, modes, after>>
 
 (* What the undo does at the entry it is at, from what lies on the disk *)
 TakesAway == IF n = "database" THEN parked[n] # "none" /\ mark /\ (live[n] # "none" \/ log = "beside")
@@ -258,7 +358,7 @@ UndoAside ==
   /\ IF live[n] # "none"
      THEN live' = [live EXCEPT ![n] = "none"] /\ newer' = newer \cup {live[n]} /\ UNCHANGED log
      ELSE log' = "aside" /\ UNCHANGED <<live, newer>>
-  /\ UNCHANGED <<pc, at, parked, staged, spare, plan, mark, done, kept, mine, stops, refusals, modes>>
+  /\ UNCHANGED <<pc, at, parked, staged, spare, plan, mark, done, kept, mine, stops, refusals, modes, after>>
 
 (* undoRestore: the old one goes back. The database goes over the new one, whose log is deleted first. *)
 UndoBack ==
@@ -267,7 +367,7 @@ UndoBack ==
   /\ log' = IF n = "database" /\ log = "beside" THEN "none" ELSE log
   /\ live' = [live EXCEPT ![n] = parked[n]] /\ parked' = [parked EXCEPT ![n] = "none"]
   /\ at' = at - 1
-  /\ UNCHANGED <<pc, staged, newer, plan, mark, done, kept, mine, stops, refusals, loose, unshut>>
+  /\ UNCHANGED <<pc, staged, newer, plan, mark, done, kept, mine, stops, refusals, loose, unshut, after>>
 
 UndoNothing ==
   /\ pc = "undo" /\ at > 0 /\ Moves /\ ~TakesAway /\ ~PutsBack
@@ -299,7 +399,7 @@ UndoUnmark ==
   /\ pc = "undo unmark" /\ pc' = "sweep"
   /\ \/ mark' = FALSE /\ UNCHANGED refusals
      \/ mark /\ refusals < Refusals /\ refusals' = refusals + 1 /\ UNCHANGED mark
-  /\ UNCHANGED <<at, live, parked, staged, spare, newer, log, plan, done, kept, mine, stops, told, modes>>
+  /\ UNCHANGED <<at, live, parked, staged, spare, newer, log, plan, done, kept, mine, stops, told, modes, after>>
 
 (* A refused step ends the undo there, and the desktop stays closed *)
 UndoRefused ==
@@ -345,7 +445,15 @@ Works(i) ==
         /\ \E work \in {"changed", "mine"} : live' = [live EXCEPT ![i] = work]
      \/ live[i] = "new" /\ i = "database" /\ live' = [live EXCEPT ![i] = "changed"] /\ log' = "beside"
   /\ mine' = mine \cup {i}
-  /\ UNCHANGED <<pc, at, parked, staged, spare, newer, plan, mark, done, kept, stops, refusals, told, modes>>
+  /\ UNCHANGED <<pc, at, parked, staged, spare, newer, plan, mark, done, kept, stops, refusals, told, modes, after>>
+
+(* Or deletes something that the backup brought. That is about a restore that is done: after another one the backup's
+   entries are not the person's. *)
+Wipes(i) ==
+  /\ pc = "open" /\ done /\ i \notin {"system", "database"} /\ live[i] = "new"
+  /\ live' = [live EXCEPT ![i] = "none"] /\ wiped' = wiped \cup {i}
+  /\ UNCHANGED <<pc, at, parked, staged, spare, newer, plan, done, kept, mine, stops, refusals, told, modes>>
+  /\ UNCHANGED <<log, mark, doneFile, only, ajar, said>>
 
 (* claimNotice: the first one who asks is told. When the file can't go, the next start has the word once more. *)
 Asks ==
@@ -358,12 +466,13 @@ Asks ==
 Rests == pc \in {"open", "closed"} /\ UNCHANGED vars
 
 Next ==
-  \/ WritePlan \/ Open \/ Park \/ Move \/ Forget \/ Fails
+  \/ WritePlan \/ Open \/ Park \/ Move \/ Forget \/ Unforget \/ Fails
   \/ OwnAway \/ OwnBack \/ OwnShut \/ OwnForget \/ OwnMark \/ TidyStaged \/ TidyParked
+  \/ PutNewer \/ PutEnd \/ ShutNew \/ DropOld \/ ForgetDone \/ MarkDone \/ DropDone \/ DropMark
   \/ Stop \/ Start \/ UndoAway \/ UndoAside \/ UndoBack \/ UndoNothing \/ UndoShut \/ UndoTell \/ UndoForget
   \/ UndoTellLate
   \/ UndoUnmark \/ UndoRefused \/ LogFolder \/ Sweep
-  \/ \E i \in Items : Works(i) \/ Writes(i) \/ Deletes(i)
+  \/ \E i \in Items : PutOld(i) \/ Works(i) \/ Wipes(i) \/ Writes(i) \/ Deletes(i)
   \/ Asks
   \/ Rests
 
@@ -382,8 +491,9 @@ OpenMeansWhole ==
   pc = "open" /\ ~done /\ ~kept => /\ \A i \in HadOld : live[i] = "old"
                                    /\ live["music"] \in {"none", "mine"}
 
-(* No start moves what the person made or changed since *)
-MineStays == \A i \in mine : live[i] \in {"mine", "changed"}
+(* No start moves what the person made or changed since, or brings back what they deleted *)
+MineStays == /\ \A i \in mine : live[i] \in {"mine", "changed"}
+             /\ \A i \in wiped : live[i] # "old"
 
 (* Nothing that the person or a closed start made, or changed in what the backup brought, is in a folder that a start
    deletes, and no old database went over it *)
@@ -398,4 +508,10 @@ NoticeTrue == pc = "open" /\ word => cut
 (* An open desktop after an undone restore has every old folder with its old mode, but for one that could not go
    back, or whose mode the disk refused when the restore undid itself *)
 ModesBack == pc = "open" /\ ~done => \A i \in loose : live[i] # "old" \/ i \in unshut
+
+(* An open desktop after a restore that is done has back what only the old files had, unless it was told that something
+   could not go back. The backup's folders are closed, unless the log says that the disk refused a mode. *)
+DoneMeansFinished ==
+  pc = "open" /\ done => /\ only = "back" \/ (kept /\ only = "within")
+                         /\ ~ajar \/ said
 =============================================================================

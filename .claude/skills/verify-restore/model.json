@@ -20,14 +20,16 @@
     "Restore.modes-of-moved-alone.cfg": "ModesBack",
     "Restore.no-mark.cfg": "NewWorkKept",
     "Restore.disk-not-asked.cfg": "NewWorkKept",
-    "Restore.newer-work-not-looked-for.cfg": "NewWorkKept"
+    "Restore.newer-work-not-looked-for.cfg": "NewWorkKept",
+    "Restore.no-done-file.cfg": "DoneMeansFinished",
+    "Restore.done-file-without-mark.cfg": "MineStays"
   },
   "confirmed": {
     "code": {
-      "apps/backend/src/modules/backup/restore-plan.ts": "b68cfa9d801470b21c761a220b8b91109877d9a9",
-      "apps/backend/src/modules/backup/backup.service.ts": "0facb7dfc3369327143d4b655deb5b4e22c93b3e",
+      "apps/backend/src/modules/backup/restore-plan.ts": "ca271e57a25a25070898fe59a7d0a537bcadc6b4",
+      "apps/backend/src/modules/backup/backup.service.ts": "361e4de9113d14f06595bca7fc3f78b4b0afe2ad",
       "apps/backend/src/db/db.service.ts": "88365dd0abe76c49b0b39c0d28aae116e32b075f"
     },
-    "model": "d08b3d69ffb694af0536677c4332384ead3a97ac7896e350219d0aa062fa4a8c"
+    "model": "990f96ec699b18ca6d8b2ecb025cd4a1d23e9a4a49fd81ed5fdafac0f8357996"
   }
 }

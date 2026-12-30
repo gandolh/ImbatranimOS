@@ -4,10 +4,14 @@ import { delimiter, dirname, join, relative } from "path";
 import type { ConfigService } from "@nestjs/config";
 import * as ts from "typescript";
 import { DbService } from "../../src/db/db.service";
-import type { DataMovesService } from "../../src/modules/app-data/data-moves.service";
+import { AppDataService } from "../../src/modules/app-data/app-data.service";
+import { DataMovesService } from "../../src/modules/app-data/data-moves.service";
+import type { InstalledApps } from "../../src/modules/app-identity/installed-apps";
+import { ModeStore } from "../../src/modules/app-identity/mode-store.service";
 import { ArchiveService } from "../../src/modules/archive/archive.service";
 import { BackupService } from "../../src/modules/backup/backup.service";
 import { FilesService } from "../../src/modules/files/files.service";
+import { RecentService } from "../../src/modules/files/recent.service";
 import { TrashService } from "../../src/modules/files/trash.service";
 import { makeLocalIdentity } from "../../src/modules/identity/testing";
 import { LogService } from "../../src/modules/logs/log.service";
@@ -20,8 +24,17 @@ export interface Place {
 
 export const homeOf = (place: Place) => join(place.root, "home");
 
-/** The backend's services for a restore, started as Nest starts them, with a relative `DB_PATH` as by default. */
-export async function startMachine(place: Place) {
+/** The real data moves, which empty the tables of Todo and Bookmarks. */
+function dataMoves(db: DbService, files: FilesService, logs: LogService): DataMovesService {
+  const installed = { isGone: () => true } as unknown as InstalledApps;
+  return new DataMovesService(db, new AppDataService(new ModeStore(db), installed), files, new RecentService(db), logs);
+}
+
+/**
+ * The backend's services for a restore, started as Nest starts them, with a relative `DB_PATH` as by default. The data
+ * moves run only `withMoves`.
+ */
+export async function startMachine(place: Place, { withMoves = false } = {}) {
   process.env.FILES_ROOT = homeOf(place);
   const config = {
     get: (key: string) => (key === "DB_PATH" ? relative(process.cwd(), join(place.root, place.db)) : 24),
@@ -31,7 +44,8 @@ export async function startMachine(place: Place) {
   const files = new FilesService();
   const logs = new LogService();
   await logs.onModuleInit();
-  const moves = { run: () => Promise.resolve() } as unknown as DataMovesService;
+  const none = { run: () => Promise.resolve(), onApplicationBootstrap: () => Promise.resolve() };
+  const moves = withMoves ? dataMoves(db, files, logs) : (none as unknown as DataMovesService);
   const service = new BackupService(
     files,
     new ArchiveService(files),
@@ -41,6 +55,8 @@ export async function startMachine(place: Place) {
     moves,
     new TrashService(files),
   );
+  await service.onModuleInit();
+  await moves.onApplicationBootstrap();
   await service.onApplicationBootstrap();
   await logs.flush();
   return { db, logs, service };
@@ -113,6 +129,19 @@ function endAfter(root: string, last: number): void {
       },
     });
   }
+  // A folder gets its mode through a handle too, so that no link is followed.
+  const { open } = promises;
+  Object.assign(promises, {
+    open: async (...args: Parameters<typeof open>) => {
+      const handle = await open(...args);
+      const itsOwn = Object.getPrototypeOf(handle) as typeof handle;
+      handle.chmod = async (mode) => {
+        await itsOwn.chmod.call(handle, mode);
+        changed("chmod", [args[0]]);
+      };
+      return handle;
+    },
+  });
 }
 
 type Work = { place: Place; last: number } & ({ does: "start" } | { does: "restore"; tarball: string; copyTo: string });

@@ -100,7 +100,7 @@ afterEach(() => {
   syncMarketplaceApps([]);
 });
 
-async function render(focusRow: { id: string; n: number } | null = null) {
+async function render(focusRow: { id: string; n: number } | null = null, shown = "Hollow") {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   await act(async () => {
     root.render(
@@ -114,7 +114,7 @@ async function render(focusRow: { id: string; n: number } | null = null) {
   await act(async () => {
     await new Promise((r) => setTimeout(r, 0));
   });
-  expect(container.textContent).toContain("Hollow");
+  expect(container.textContent).toContain(shown);
 }
 
 const button = (label: string) =>
@@ -270,6 +270,52 @@ describe("MarketplaceSettings: the row of a failed install", () => {
     serve({ ...urlApp(), job: { state: "building" } });
     await render();
     expect(labels()).toEqual(["Log"]);
+  });
+
+  /** A server that forgets an install that never ran, so the row's job goes. */
+  const serveNeverInstalled = (apps: MarketplaceApp[], path: string) => {
+    get.mockImplementation((url: string) =>
+      Promise.resolve(
+        url === "/marketplace" ? { data: { apps: apps.map((a) => ({ ...a })), problems: [] } } : { data: "git fetch" },
+      ),
+    );
+    del.mockImplementation((asked: string) => {
+      if (asked !== path) return Promise.reject(new Error(`unexpected: ${asked}`));
+      for (const a of apps) a.job = null;
+      return Promise.resolve({});
+    });
+  };
+
+  it.each([
+    ["an app from a URL", "Hollow", [{ ...urlApp(), installed: null, job: failed }], ID],
+    [
+      "a suite",
+      "Office",
+      [
+        { ...officeApp("office-docs", "Docs", false), job: failed },
+        { ...officeApp("office-sheets", "Sheets", false), job: failed },
+      ],
+      "office",
+    ],
+  ])("Clear on %s that was never installed asks nothing and closes its log", async (_, shown, apps, id) => {
+    serveNeverInstalled(apps, `/marketplace/apps/${id}`);
+    await render(null, shown);
+    await press("Log");
+    expect(container.querySelector("pre")?.textContent).toBe("git fetch");
+
+    await press("Clear");
+    expect(document.querySelector('[role="dialog"], [role="alertdialog"]')).toBeNull();
+    expect(del.mock.calls).toEqual([[`/marketplace/apps/${id}`]]);
+    expect(container.querySelector("pre")).toBeNull();
+    expect(button("Clear")).toBeUndefined();
+  });
+
+  it("asks before it uninstalls an app whose update failed", async () => {
+    serve({ ...urlApp(), job: failed });
+    await render();
+    await press("Uninstall");
+    expect(document.body.textContent).toContain("Uninstall Hollow?");
+    expect(del).not.toHaveBeenCalled();
   });
 
   it("says why when the server refuses, and leaves the failure where it is", async () => {

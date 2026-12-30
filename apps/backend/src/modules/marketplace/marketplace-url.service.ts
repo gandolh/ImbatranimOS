@@ -17,6 +17,7 @@ import { dirname, join, posix } from "path";
 
 import type { Env } from "../../config/env.schema";
 import type { CatalogApp, Descriptor } from "./catalog";
+import { fetchFailure } from "./fetch-failure";
 import type { InstalledRow } from "./installed-row";
 import { manifestVersion, readManifestJson } from "./manifest-file";
 import {
@@ -253,7 +254,7 @@ export class MarketplaceUrlApps {
         ...(commit ? { onStdout: lines.onStdout } : {}),
       });
       if (!listed.ok || listed.stopped) {
-        throw fetchFailure("Reading the branches", listed, parsed.repo);
+        throw fetchError("Reading the branches", listed, parsed.repo);
       }
       lines.end();
       return resolveRef(commit ? kept.join("\n") : listed.output, parsed.refPath, parsed.repo);
@@ -271,7 +272,7 @@ export class MarketplaceUrlApps {
     await fs.mkdir(dir, { recursive: true });
     const step: StepRunner = async (label, argv, cwd, env, timeoutMs) => {
       const result = await runStep(argv, { cwd, env, timeoutMs });
-      if (!result.ok) throw fetchFailure(label, result, source.repo);
+      if (!result.ok) throw fetchError(label, result, source.repo);
       return true;
     };
     await this.marketplace.fetchCommit(
@@ -338,7 +339,7 @@ export class MarketplaceUrlApps {
         `The files at that commit come to more than ${limits.bytes / 1048576} MB, the most an app from a URL may be.`,
       );
     }
-    if (!listed.ok) throw fetchFailure("Listing the files", listed, source.repo);
+    if (!listed.ok) throw fetchError("Listing the files", listed, source.repo);
     if (tally.malformed || tally.partial) {
       throw new BadGatewayException(`Listing the files from ${source.repo} failed: git's answer could not be read.`);
     }
@@ -404,20 +405,7 @@ function asHttpError(err: unknown): unknown {
   return err;
 }
 
-function fetchFailure(label: string, result: StepResult, repo: string): HttpException {
-  if (result.timedOut) {
-    return new GatewayTimeoutException(`${label} from ${repo} took too long. Try again later.`);
-  }
-  const lines = result.output.trim().split("\n");
-  const last = lines[lines.length - 1]?.trim().slice(0, 300);
-  if (
-    /could not read Username|terminal prompts disabled|repository not found|does not appear to be a git repository/i.test(
-      result.output,
-    )
-  ) {
-    return new BadGatewayException(
-      `${repo} was not found, or it is private. Only public repositories can be installed.`,
-    );
-  }
-  return new BadGatewayException(`${label} from ${repo} failed: ${last || result.reason || "git failed"}`);
+function fetchError(label: string, result: StepResult, repo: string): HttpException {
+  const sentence = fetchFailure(label, result, repo);
+  return result.timedOut ? new GatewayTimeoutException(sentence) : new BadGatewayException(sentence);
 }

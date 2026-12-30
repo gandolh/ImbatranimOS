@@ -163,6 +163,11 @@ export function MarketplaceSettings({
     await refresh();
   };
 
+  const clear = async (row: Row) => {
+    await forget(`/marketplace/apps/${row.descriptorId}`);
+    setLog((open) => (open?.id === row.descriptorId ? null : open));
+  };
+
   const removeData = useRef(false);
 
   const uninstall = async (row: Row) => {
@@ -402,7 +407,7 @@ export function MarketplaceSettings({
                     </Button>
                   )}
                   {(installed || failed) && !working && (
-                    <Button size="sm" variant="ghost" onClick={() => void uninstall(row)}>
+                    <Button size="sm" variant="ghost" onClick={() => void (installed ? uninstall(row) : clear(row))}>
                       {installed ? "Uninstall" : "Clear"}
                     </Button>
                   )}

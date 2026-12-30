@@ -25,13 +25,14 @@ import { z } from "zod";
 import { loadCatalog, type Catalog, type CatalogApp, type Descriptor } from "./catalog";
 import { MarketplaceServers, type ServerSpec } from "./marketplace-servers.service";
 import { PendingInspections } from "./pending-inspections";
+import { fetchFailure } from "./fetch-failure";
 import { fetchArchive, unpackArchive } from "./prebuilt";
 import { readManifestJson, manifestVersion } from "./manifest-file";
 import { namesOwnBuild } from "./installed-build";
 import type { InstalledRow } from "./installed-row";
 import { NATIVE_MANIFEST_VERSION, parseNativeManifest } from "./native-manifest";
 import { isAppId, recordedBuild, recordedKitApp } from "./recorded-build";
-import { runStep } from "./run-step";
+import { runStep, type StepResult } from "./run-step";
 import { isUrlAppId, type AppSource } from "./source-url";
 import { readAcceptedUrlInstall, readNativeUrlRow, retiredUrlApp, type UrlTrust } from "./url-app-record";
 import { isVerified, loadVerified, verifiedEntry, type VerifiedList } from "./verified";
@@ -845,23 +846,20 @@ export class MarketplaceService implements OnModuleInit {
       await writeLog().catch(() => undefined);
       await fs.rm(dir, { recursive: true, force: true });
     };
-    const step = async (
-      label: string,
-      argv: readonly string[],
-      cwd: string,
-      env: NodeJS.ProcessEnv,
-      timeoutMs: number,
-    ): Promise<boolean> => {
-      log.push(`$ ${argv.join(" ")}`);
-      const result = await runStep(argv, { cwd, env, timeoutMs });
-      if (result.output) log.push(result.output.trimEnd());
-      await writeLog();
-      if (!result.ok) {
-        await fail(`${label}: ${result.reason ?? "failed"}`);
-        return false;
-      }
-      return true;
-    };
+    const logged =
+      (why: (label: string, result: StepResult) => string): StepRunner =>
+      async (label, argv, cwd, env, timeoutMs) => {
+        log.push(`$ ${argv.join(" ")}`);
+        const result = await runStep(argv, { cwd, env, timeoutMs });
+        if (result.output) log.push(result.output.trimEnd());
+        await writeLog();
+        if (!result.ok) {
+          await fail(why(label, result));
+          return false;
+        }
+        return true;
+      };
+    const step = logged((label, result) => `${label}: ${result.reason ?? "failed"}`);
 
     await this.prepareDirs();
     const emptied = await trimNpmCache(join(this.appsDir(), ".cache", "npm"));
@@ -876,7 +874,8 @@ export class MarketplaceService implements OnModuleInit {
       log.push(`Using the checked clone (${buildId})`);
     } else {
       await fs.mkdir(dir, { recursive: true });
-      if (!(await this.fetchCommit(dir, repo, commit, step, fail))) return;
+      const gitStep = logged((label, result) => fetchFailure(label, result, repo));
+      if (!(await this.fetchCommit(dir, repo, commit, gitStep, fail))) return;
     }
 
     const rootRel = subdir ? posix.normalize(subdir) : "";

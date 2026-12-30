@@ -9082,7 +9082,7 @@ stays, and the rest became these briefs. Nothing was built.
   files and folders the modes in the backup, the group's write bit too.
 - [Brief 348](briefs/done/348-signed-out-pages-stop-asking-for-linux-windows.md), A signed-out page stops asking for
   its Linux windows: behind the sign-in screen the page waits with its Linux windows until somebody signs in.
-- [Brief 349](briefs/todo/349-clear-asks-nothing-a-failed-install-says-why.md), Clear asks nothing, and a failed
+- [Brief 349](briefs/done/349-clear-asks-nothing-a-failed-install-says-why.md), Clear asks nothing, and a failed
   catalog install says why in words: Clear drops a failed first install without a question, and a source that can't be
   fetched is named in words.
 - [Brief 350](briefs/blocked/350-settings-rows-say-what-installs-failed-or-stopped.md), waits for its drawing, A row
@@ -9300,3 +9300,10 @@ is replayed to its end and across a restart. Tests only, nothing to deploy.
 Behind the sign-in screen the page no longer tries its Linux windows socket, and the server's log stays quiet. The next
 sign-in connects at once. A covered screen reconnects as before, so its Linux apps run on.
 [Brief 348](briefs/done/348-signed-out-pages-stop-asking-for-linux-windows.md). Ready for deploy.
+
+## [2026-12-30] done | Clear asks nothing, and a failed catalog install says why in words (brief 349)
+
+Clear on a failed first install removes the failure and closes its log without a question; nothing was installed. When a
+git command of an install fails, the row says it in the words an install from a URL already uses, and the log keeps the
+command. A build step that fails keeps its command.
+[Brief 349](briefs/done/349-clear-asks-nothing-a-failed-install-says-why.md). Ready for deploy.

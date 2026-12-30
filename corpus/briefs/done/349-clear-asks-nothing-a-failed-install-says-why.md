@@ -84,3 +84,26 @@ All settled. None is open.
 - The answers of the URL check are the same as before, and its tests pass unchanged.
 - An installed app whose update failed still has Uninstall with its question.
 - `npm run check` exits 0. Deploy step: `all`, the owner's.
+
+## Outcome (2026-12-30)
+
+Built as decided. The sentences are in `fetch-failure.ts`, and `build` hands `fetchCommit` a step that uses them; the
+build steps keep their own. Deploy step: `all`, the owner's.
+
+- **Tests** were seen to fail without the change: the two about Clear (a question opened), and in the e2e spec the missing
+  repository and the missing commit. The e2e spec's list of catalog ids gained the new entry, `nowhere`.
+- **The model** was run before the change and synced after it, with every config as recorded.
+- **The walk** was native, not in the dev container, which can't be built here: the built desktop and backend as an
+  ordinary user, in Chrome at 1280x800. A catalog entry pointed at a closed port: the row read "Install failed: Fetching
+  the source from …" with git's last line, and the log had the `git fetch` command. Clear sent one `DELETE`, asked
+  nothing, closed the log, and the row was still "Not installed" after a restart. A failed update of an installed app had
+  Dismiss and Uninstall, and Uninstall asked its question.
+- **Across a restart** a failure that wasn't cleared reads "The server restarted before this was installed. Install it
+  again.", not the reason of the fetch: the reason is held in memory, as before this brief.
+
+Checks: `check:fast`, `format:check`, `check:conventions`, `bash corpus/lint.sh`, `check-models` for
+`verify-app-installs`, the pane's test file, and the backend's Marketplace specs and e2e specs. The full gate was the
+controller's.
+
+Not checked here: the dev container and the built image. Owner step: after the deploy (`all`), install a catalog app while
+its repository can't be reached (the machine offline), read the row and its log, and press Clear.

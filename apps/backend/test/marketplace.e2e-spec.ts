@@ -209,6 +209,7 @@ describe("the marketplace (e2e)", () => {
       }),
     );
     write(descriptor("elsewhere", repoUrl, "f".repeat(40)));
+    write(descriptor("nowhere", `file://${join(work, "no-such-repo")}`, ref));
     writeFileSync(join(catalog, "tagged.json"), JSON.stringify(descriptor("tagged", repoUrl, "v1.0.0")));
     writeFileSync(
       join(catalog, "shell.json"),
@@ -291,7 +292,7 @@ describe("the marketplace (e2e)", () => {
   it("lists the catalog and reports the descriptors it refused", async () => {
     const res = await http.get("/api/marketplace").set("Cookie", cookie).expect(200);
     const ids = ((res.body as { apps: unknown }).apps as { id: string }[]).map((a) => a.id).sort();
-    expect(ids).toEqual(["broken", "demo", "elsewhere", "lame", "lean", "sim"]);
+    expect(ids).toEqual(["broken", "demo", "elsewhere", "lame", "lean", "nowhere", "sim"]);
     const refused = ((res.body as { problems: unknown }).problems as { file: string }[]).map((p) => p.file).sort();
     expect(refused).toEqual(["shell.json", "tagged.json"]);
   });
@@ -373,7 +374,18 @@ describe("the marketplace (e2e)", () => {
     const elsewhere = await installAndWait("elsewhere");
     expect(elsewhere.installed).toBeNull();
     expect(elsewhere.job?.state).toBe("failed");
-    expect(elsewhere.job?.reason).toMatch(/^Fetching the source/);
+    expect(elsewhere.job?.reason).toMatch(/^Fetching the source from file:.* failed: .*not our ref f{40}$/);
+    expect(elsewhere.job?.reason).not.toContain("exited with");
+  }, 30_000);
+
+  it("says in words that a repository is not there, and keeps the command for the log", async () => {
+    const nowhere = await installAndWait("nowhere");
+    const reason = `file://${join(work, "no-such-repo")} was not found, or it is private. Only public repositories can be installed.`;
+    expect(nowhere.job).toEqual({ state: "failed", reason });
+    const log = await http.get("/api/marketplace/apps/nowhere/log").set("Cookie", cookie).expect(200);
+    expect(log.text).toMatch(/^\$ git .*fetch -q --depth 1/m);
+    expect(log.text).toContain("does not appear to be a git repository");
+    expect(log.text.trimEnd().split("\n").at(-1)).toBe(`✗ ${reason}`);
   }, 30_000);
 
   it("runs a service app's server behind the session, and stops it when released", async () => {

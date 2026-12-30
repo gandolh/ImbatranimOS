@@ -129,7 +129,7 @@ Derived by reading the code, 2026-07-31. Identity is **locked**: Win7-classic la
     a minute offset, a timezone) displayed the value. Fixed once in `ui/Select.tsx` for all callers; the lookup is by `String(value)`, so a numeric `value` still resolves.
     Actions right-aligned in `<div className="flex justify-end gap-2">`, Cancel
     `variant="default"` first, then primary/destructive, disabled while invalid or pending (`FileManager.tsx:553-565`).
-32. **A poll that feeds only its own window pauses while the window is hidden** (2026-11-22): minimized or on another workspace it stays mounted under `display: none`, where timers and `refetchInterval` keep running. Gate it on `useWindowVisible()` and read once at once when it shows (`refetchInterval: (q) => visible && … ? ms : false` plus `useRefetchOnShow`, `settings/refetchOnShow.ts`; Logs' follow). Not window work, so they keep running: Clock alarms, Calendar reminders, the tray clock, the marketplace server lease, the Snipping Tool's countdown.
+32. **A poll that feeds only its own window pauses while the window is hidden** (2026-11-22): minimized or on another workspace it stays mounted under `display: none`, where timers and `refetchInterval` keep running. Gate it on `useWindowVisible()` and read once at once when it shows (`refetchInterval: (q) => visible && … ? ms : false` plus `useRefetchOnShow`, `settings/refetchOnShow.ts`; Logs' follow). Not window work, so they keep running: the look at a running install, which feeds Start and belongs to the tab (`shared/registry/followInstalls.ts`, 2026-12-30), Clock alarms, Calendar reminders, the tray clock, the marketplace server lease, the Snipping Tool's countdown.
 
 ## 6. Icons
 

@@ -19,7 +19,7 @@ import { runStartupApps, startupHasRun } from "./shared/lib/startup";
 import { copyDesktop, restoreDesktop } from "./shared/lib/leftDesktop";
 import { FilePortalHost } from "./system/filePortal";
 import { OldDataNoticeHost } from "./shared/components/OldDataNotice";
-import { loadMarketplace } from "./shared/registry/marketplace";
+import { followInstalls, readApps } from "./shared/registry/followInstalls";
 import { lazyPart } from "./shared/components/lazyPart";
 import { whenIdle } from "./shared/lib/whenIdle";
 import { keyboardUp, startKeyboardWatch, subscribeKeyboard } from "./shared/lib/keyboardUp";
@@ -41,9 +41,11 @@ export function App() {
 
   const firstListing = useRef<Promise<unknown> | null>(null);
   useEffect(() => {
-    const listing = loadMarketplace();
+    const unfollow = followInstalls();
+    const listing = readApps();
     listing.catch(() => undefined);
     firstListing.current = listing;
+    return unfollow;
   }, []);
 
   useRegisteredHotkeys([

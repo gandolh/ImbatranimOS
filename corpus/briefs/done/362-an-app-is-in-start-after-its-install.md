@@ -105,3 +105,39 @@ All settled. None is open.
   window closes and Start no longer has it.
 - `node vendor/house-style/bin/check-models.mjs` is clean without a `sync`.
 - `npm run check` exits 0. Deploy step: `server`, the owner's.
+
+## Outcome (2026-12-30)
+
+- **Built as written.** `followInstalls.ts` holds the clock, and every reading of the list goes through it: the page's
+  first, the pane's, the one after a press and the one when the tab is shown. `leftDesktop.ts` closes the windows of gone
+  apps at any list, before the registry follows it. `marketplace.tsx` keeps an app while one of its windows is open.
+- **Lists that answer out of order.** One that a newer list has overtaken changes nothing. Before, it would have taken an
+  app out of Start again, and with this brief closed its window. A list from before a press can't end the looking either.
+- **A window is asked once.** After Cancel the next lists leave it alone, or an install elsewhere would bring the question
+  back every two seconds. When the app is installed and uninstalled once more, it asks again.
+- **More than the brief says, for unsaved work.** Each change in the registry used to give every installed app a new
+  component, and React then starts its open windows afresh, without their work. A tab that follows by itself would do
+  that behind the person's back. Now an app whose build is the same keeps its component. An app that got a new build keeps
+  the old one while a window of it holds unsaved work; the others start afresh, as before.
+- **Also:** a list that can't be read is asked for again whoever asked for it, the page's first one too, and the pane goes
+  on saying "No reply from the server" between two tries. The list is read in a browser that calls itself offline as well,
+  because the server may be on the same machine.
+- **Tests:** 21 of the new and changed ones fail on the old code. Then 20 rules were broken once, one after the other, and a
+  test saw each. `leftDesktop.test.ts` and the Marketplace's test in `hiddenPolls.test.tsx` say the new
+  rules. The pane's tests read through the desktop's own client now, as the page does.
+- **Walked** at 1280x800 in Chrome on the built desktop and backend, run natively as an ordinary user, with two small kit
+  apps from a local repository. Settings closed during an install: the app was in Start 1.4 s after the server had it, and
+  no request for the list came in the next 20 s. Two tabs: the window closed and the app left Start with one request when
+  the second tab was shown, and the kept places didn't change. With unsaved work: the question, Cancel, two more lists
+  without a question, and the app gone with its last window. An update and a damaged catalog file left unsaved work where
+  it was, and the old build could still save. Five seconds of lost answers during an install didn't end the looking.
+  "Unknown app" was never drawn. The walk sent the event of a shown tab itself, because the browser it drives calls every
+  tab visible.
+- **Save can't work after an uninstall.** The server gives an app that isn't installed no identity (403), so Save in the
+  question fails, the window stays, and the text can only be copied out. The server is outside this brief.
+- **Not checked here:** the image, a phone, and a real change of tabs. After the deploy, run the second and third points of
+  Acceptance once by hand.
+- `check-models.mjs` is clean without a `sync`: no file of the server changed.
+- **Checks run:** all tests of `apps/core` (1,597), `npm run check:fast`, Prettier on the changed files,
+  `npm run check:conventions` and `corpus/lint.sh`. The full gate was the controller's.
+- Deploy step: `server`, the owner's.

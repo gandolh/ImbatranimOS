@@ -9,6 +9,8 @@ const { get, post, del } = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), del:
 vi.mock("../../lib/axios", () => ({ api: { get, post, delete: del } }));
 vi.mock("../linux-windows/launchers", () => ({ reloadLinuxLaunchers: vi.fn() }));
 
+import { queryClient } from "../../lib/queryClient";
+import { followInstalls } from "../../shared/registry/followInstalls";
 import { syncMarketplaceApps } from "../../shared/registry/marketplace";
 import { LinuxAppsSettings } from "./LinuxAppsSettings";
 import { useStreamStatsSwitch } from "../linux-windows/streamStats";
@@ -57,8 +59,10 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-async function render(node: React.ReactNode) {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+async function render(
+  node: React.ReactNode,
+  client = new QueryClient({ defaultOptions: { queries: { retry: false } } }),
+) {
   await act(async () => {
     root.render(
       <SystemProvider system={system}>
@@ -103,7 +107,7 @@ describe("polls stop while their window is hidden", () => {
     expect(await pollCounts("/linux-apps/job", 1000)).toEqual(PAUSED);
   });
 
-  it("Marketplace: the listing poll while an install runs", async () => {
+  it("Marketplace: none, for the tab looks at a running install by itself and goes on for Start", async () => {
     const building = {
       id: "x-0123456789ab",
       descriptorId: "x-0123456789ab",
@@ -125,8 +129,14 @@ describe("polls stop while their window is hidden", () => {
       server: { state: "stopped" },
     };
     get.mockResolvedValue({ data: { apps: [building], problems: [] } });
-    await render(<MarketplaceSettings />);
-    expect(await pollCounts("/marketplace", 2000)).toEqual(PAUSED);
+    await render(<MarketplaceSettings />, queryClient);
+    expect(await pollCounts("/marketplace", 2000)).toEqual({ polled: false, hidden: 0, onShow: 0 });
+
+    const unfollow = followInstalls();
+    await render(<MarketplaceSettings key="opened again" />, queryClient);
+    expect(await pollCounts("/marketplace", 2000)).toEqual({ polled: true, hidden: 5, onShow: 0 });
+    unfollow();
+    queryClient.clear();
   });
 
   it("Linux apps: the index poll while it builds, and the job poll", async () => {

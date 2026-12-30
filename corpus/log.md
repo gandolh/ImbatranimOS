@@ -9119,7 +9119,7 @@ stays, and the rest became these briefs. Nothing was built.
 - [Brief 361](briefs/done/361-an-archive-that-cant-be-unpacked-says-so.md), An archive that can't be unpacked says so
   in the app's words: a zip with a file and a folder for one path is always refused in the app's words, and packing
   very many files into a tar.gz no longer fails after the archive is written.
-- [Brief 362](briefs/todo/362-an-app-is-in-start-after-its-install.md), An app is in Start as soon as its install
+- [Brief 362](briefs/done/362-an-app-is-in-start-after-its-install.md), An app is in Start as soon as its install
   ends: the tab follows an install with Settings closed, and learns of an uninstall in another tab when it is shown.
 - [Brief 363](briefs/todo/363-a-restore-stopped-at-its-end-is-finished.md), A restore stopped at its last step is
   finished at the next start: a restore that a stop cuts off after its undo file has gone is finished by the next
@@ -9331,3 +9331,10 @@ back. [Brief 359](briefs/done/359-a-notification-its-app-closed-leaves-the-bell.
 
 After its first five tries a Terminal goes on every 30 seconds, and tries at once when the browser is online again or
 the tab is shown. [Brief 360](briefs/done/360-a-terminal-comes-back-when-the-network-does.md). Ready for deploy.
+
+## [2026-12-30] done | An app is in Start as soon as its install ends (brief 362)
+
+A tab follows a running install by itself, with Settings closed too, and reads the list of apps again when it is shown. So
+it learns what another tab installed or uninstalled, and closes the windows of apps that are gone. A window with unsaved
+work asks first, and its app stays until the last window has closed. An install or an update elsewhere no longer starts
+such a window afresh. [Brief 362](briefs/done/362-an-app-is-in-start-after-its-install.md). Ready for deploy.

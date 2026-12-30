@@ -372,14 +372,30 @@ describe("a window whose app was uninstalled meanwhile", () => {
     expect(shown(page)).toEqual(ALL.slice(1));
   });
 
-  it("is looked for once a page: a later list closes nothing", async () => {
+  it("closes at a later list too, when that is the first without the app", async () => {
     listings = [{ ...listing(), apps: [listed("slow-clock", build), listed("orbits", build)] }, listing()];
     const page = await reloaded();
     await page.loadMarketplace();
     await vi.advanceTimersByTimeAsync(0);
+    expect(shown(page)).toEqual(ALL);
     await page.loadMarketplace();
     await vi.advanceTimersByTimeAsync(0);
-    expect(shown(page)).toEqual(ALL);
+    expect(shown(page)).toEqual(ALL.slice(1));
+  });
+
+  it("goes by the newest list, when the desktop comes after two of them", async () => {
+    left = { id: DESKTOP, layout: JSON.stringify({ windows: KEPT, workspace: 1, screen: "1280x800" }) };
+    let arrive!: () => void;
+    leftAnswer = new Promise((resolve) => (arrive = resolve));
+    listings = [{ ...listing(), apps: [listed("slow-clock", build), listed("orbits", build)] }, listing()];
+    sessionStorage.clear();
+    const page = await load();
+    const started = page.start();
+    await page.loadMarketplace();
+    await page.loadMarketplace();
+    arrive();
+    await started;
+    expect(shown(page)).toEqual(ALL.slice(1));
   });
 });
 

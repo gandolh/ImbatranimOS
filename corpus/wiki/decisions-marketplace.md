@@ -1,5 +1,5 @@
 ---
-summary: The app marketplace's locked calls. The marketplace install (2026-10-06) (2026-10-06) — the kill-list revisits for the in-repo catalog (a runtime installer, a supervisor fenced to marketplace servers, native code only at pinned commits) and its build calls (commit ids, argv, per-build dirs, the allowlisted build env, capabilities as a fence). Suites and kit apps (one catalog entry, several apps and the shared kit) are in decisions-marketplace-suites.md.
+summary: The app marketplace's locked calls. The marketplace install (2026-10-06) (2026-10-06) — the kill-list revisits for the in-repo catalog (a runtime installer, a supervisor fenced to marketplace servers, native code only at pinned commits) and its build calls (commit ids, argv, per-build dirs, the allowlisted build env, capabilities as a fence). Since 2026-12-30 each tab follows a running install and closes the windows of apps that are gone, without losing unsaved work. Suites and kit apps (one catalog entry, several apps and the shared kit) are in decisions-marketplace-suites.md.
 updated: 2026-12-30
 ---
 
@@ -96,6 +96,23 @@ brief required, and the build added some calls of its own.
   - `HOST=127.0.0.1` is advice to a server, not a rule. One that binds
     `0.0.0.0` is still unreachable from outside a container that publishes
     none of those ports, but on a host network it would be exposed.
+
+## The tab follows the list (2026-12-30)
+
+[Brief 362](../briefs/done/362-an-app-is-in-start-after-its-install.md). Before, only the pane and the page's start read
+the list of apps, so an install that ended with Settings closed showed nothing.
+
+- **One follower for each tab** (`apps/core/src/shared/registry/followInstalls.ts`). Whoever reads the list, the list
+  says whether to look again: every two seconds while an install waits or runs, and after a list that couldn't be read.
+  The pane has no clock of its own. A tab that is shown asks once. Nothing is asked under the cover screen.
+- **The newest request wins.** Requests can be answered out of order, and an old list would take an app out of Start
+  again and close its window. One that a newer list has overtaken changes nothing.
+- **Any list closes the windows of apps that are gone,** where brief 323 did it once for each page. A window with
+  unsaved work asks once. After Cancel the app runs on, and stays in the registry until its last window has closed.
+- **An open window keeps its build while it holds unsaved work.** A new build is another component to React, so the
+  window would start afresh without the work. It gets the new build once nothing is unsaved, at the next list, or when it
+  is opened again. An install of another app no longer touches an open window at all.
+- **After an uninstall the server refuses the app's calls,** so Save in that question fails and the window stays.
 
 Sandboxed apps from a URL (2026-10-07, retired 2026-11-09): [decisions-marketplace-url-apps.md](decisions-marketplace-url-apps.md).
 

@@ -36,6 +36,7 @@ import { preloadKitApp } from "../../modules/marketplace/kitPreload";
 import { isLinuxWindow } from "../../modules/linux-windows/kind";
 import { APP_REGISTRY } from "../../manifest";
 import { whenIdle } from "../lib/whenIdle";
+import { useWindowStore } from "../store/windowStore";
 import type { AppConfig } from "../../contract";
 
 /**
@@ -272,12 +273,7 @@ const useRegistryStore = create<{
   read: false,
 }));
 
-let noteFirstListing: (listing: MarketplaceListing) => void;
-
-/** The first listing that was read since the page loaded. One that can't be read leaves it to the next. */
-export const firstListing = new Promise<MarketplaceListing>((resolve) => (noteFirstListing = resolve));
-
-/** False until the {@link firstListing}: an app that isn't in the registry may still come. */
+/** False until a listing was read since the page loaded: an app that isn't in the registry may still come. */
 export function useAppsKnown(): boolean {
   return useRegistryStore((s) => s.read);
 }
@@ -358,9 +354,18 @@ export function setKitService(app: MarketplaceApp, Service: ComponentType): void
   noteRegistryChanged();
 }
 
-function toAppConfig(app: MarketplaceApp): AppConfig {
-  const service = services.get(app.id);
-  const component = lazy(async () => {
+/** The apps the last sync registered, each with the component its windows render. */
+let registered = new Map<string, { app: MarketplaceApp; component: AppConfig["component"] }>();
+
+/** Which build of an app a window runs. Another one is another component, and its windows start afresh. */
+function buildOf(app: MarketplaceApp): string {
+  return [app.id, app.runtime ?? "native", app.installed?.buildId, app.installed?.entryPath, app.source?.commit].join(
+    "@",
+  );
+}
+
+function componentOf(app: MarketplaceApp): AppConfig["component"] {
+  return lazy(async () => {
     if (isKitApp(app)) {
       preloadKitApp(app, kitBuildKey(app));
       const [{ KitAppHost }, { startKitApp }] = await Promise.all([
@@ -375,6 +380,10 @@ function toAppConfig(app: MarketplaceApp): AppConfig {
     const Host: ComponentType<{ windowId: string }> = ({ windowId }) => <NativeAppHost windowId={windowId} app={app} />;
     return { default: Host };
   });
+}
+
+function toAppConfig(app: MarketplaceApp, component: AppConfig["component"]): AppConfig {
+  const service = services.get(app.id);
   return {
     id: app.id,
     name: app.name,
@@ -396,24 +405,37 @@ function isRunnable(app: MarketplaceApp): boolean {
   return typeof app.installed.entryPath === "string";
 }
 
+/** The apps of a listing that belong in the registry: an id once, and none that a built-in app has. */
+function registrable(apps: MarketplaceApp[]): MarketplaceApp[] {
+  const taken = builtInIds();
+  return apps.filter((app) => {
+    if (!isRunnable(app) || taken.has(app.id)) return false;
+    taken.add(app.id);
+    return true;
+  });
+}
+
 /**
  * Put the installed, runnable apps of a listing into `APP_REGISTRY`, replacing
  * whatever the previous listing put there. A built-in id always wins: a
- * marketplace app cannot shadow Settings or the Terminal.
+ * marketplace app cannot shadow Settings or the Terminal. The windows of an app
+ * whose build is the same stay as they are.
  */
 export function syncMarketplaceApps(apps: MarketplaceApp[]): void {
-  const previous = new Set(useRegistryStore.getState().ids);
+  const builtIn = builtInIds();
+  const next = registrable(apps);
   for (let i = APP_REGISTRY.length - 1; i >= 0; i--) {
-    if (previous.has(APP_REGISTRY[i].id)) APP_REGISTRY.splice(i, 1);
+    if (!builtIn.has(APP_REGISTRY[i].id)) APP_REGISTRY.splice(i, 1);
   }
-  const builtIn = new Set(APP_REGISTRY.map((a) => a.id));
-  const added: string[] = [];
+  const before = registered;
+  registered = new Map();
   const kitBuilds = new Set<string>();
   const hooked: MarketplaceApp[] = [];
-  for (const app of apps) {
-    if (!isRunnable(app) || builtIn.has(app.id) || added.includes(app.id)) continue;
-    APP_REGISTRY.push(toAppConfig(app));
-    added.push(app.id);
+  for (const app of next) {
+    const old = before.get(app.id);
+    const component = old && buildOf(old.app) === buildOf(app) ? old.component : componentOf(app);
+    registered.set(app.id, { app, component });
+    APP_REGISTRY.push(toAppConfig(app, component));
     if (isKitApp(app)) kitBuilds.add(required(kitBuildKey(app), "the kit build key"));
     if (declaresHooks(app)) hooked.push(app);
   }
@@ -424,7 +446,7 @@ export function syncMarketplaceApps(apps: MarketplaceApp[]): void {
   }
   useRegistryStore.setState((s) => ({
     version: s.version + 1,
-    ids: added,
+    ids: [...registered.keys()],
     clashes: clashesWith(apps, builtIn),
   }));
   syncKitHooks();
@@ -454,28 +476,72 @@ function builtInIds(): Set<string> {
   return new Set(APP_REGISTRY.map((a) => a.id).filter((id) => !ours.has(id)));
 }
 
-/** Fetch the catalog and sync the registry. Resolves the listing for the pane. */
-export async function loadMarketplace(): Promise<MarketplaceListing> {
-  const { data } = await api.get<MarketplaceListing>("/marketplace");
-  const key = (list: MarketplaceApp[]) =>
-    list
-      .filter(isRunnable)
-      .map((a) => `${a.id}@${a.runtime ?? "native"}@${a.installed?.buildId}@${a.source?.commit ?? ""}`)
-      .join(",");
-  if (key(data.apps) !== lastKey) {
-    lastKey = key(data.apps);
-    syncMarketplaceApps(data.apps);
-  } else {
-    const clashes = clashesWith(data.apps, builtInIds());
-    if (clashes.join() !== useRegistryStore.getState().clashes.join()) {
-      useRegistryStore.setState({ clashes });
-    }
-  }
-  if (!useRegistryStore.getState().read) {
-    useRegistryStore.setState({ read: true });
-    noteFirstListing(data);
-  }
-  return data;
+let asked = 0;
+/** The newest listing that was read, by when it was asked for. */
+let latest: { turn: number; listing: MarketplaceListing } | null = null;
+type ListingWatcher = (listing: MarketplaceListing, known: ReadonlySet<string>) => void;
+
+const watchers = new Set<ListingWatcher>();
+
+/**
+ * Hands `watch` the newest listing now, when there is one, and every later one before the registry follows it. `known`
+ * are the ids the registry has by the listing alone, with the desktop's own apps.
+ */
+export function watchListings(watch: ListingWatcher): void {
+  watchers.add(watch);
+  if (latest) watch(latest.listing, knownBy(latest.listing));
 }
 
-let lastKey: string | null = null;
+function knownBy({ apps }: MarketplaceListing): ReadonlySet<string> {
+  return new Set([...builtInIds(), ...apps.filter(isRunnable).map((a) => a.id)]);
+}
+
+/**
+ * The apps a window still needs, as the registry has them: any that the listing no longer has, so that its window can
+ * ask about unsaved work and be used after a Cancel, and one that has a new build while a window holds unsaved work,
+ * which the new build would start without.
+ */
+function appsInUse({ apps }: MarketplaceListing): MarketplaceApp[] {
+  const { windows } = useWindowStore.getState();
+  return [...registered.values()]
+    .map(({ app }) => app)
+    .filter((app) => {
+      const next = apps.find((a) => a.id === app.id && isRunnable(a));
+      if (next && buildOf(next) === buildOf(app)) return false;
+      return windows.some((w) => w.appId === app.id && (!next || w.unsaved));
+    });
+}
+
+/** Bring the registry in line with the newest listing, as far as the open windows allow. */
+function syncWithListing(): void {
+  if (!latest) return;
+  const { listing } = latest;
+  const inUse = appsInUse(listing);
+  const apps = [...listing.apps.filter((a) => !inUse.some((b) => b.id === a.id)), ...inUse];
+  const builds = [...registered.values()].map(({ app }) => buildOf(app));
+  if (registrable(apps).map(buildOf).join() !== builds.join()) {
+    syncMarketplaceApps(apps);
+    return;
+  }
+  const clashes = clashesWith(apps, builtInIds());
+  if (clashes.join() !== useRegistryStore.getState().clashes.join()) useRegistryStore.setState({ clashes });
+}
+
+useWindowStore.subscribe((now, before) => {
+  if (now.windows.length < before.windows.length) syncWithListing();
+});
+
+/**
+ * Fetch the catalog and sync the registry. Resolves the listing for the pane. Requests can be answered out of order, so
+ * one that a newer one has overtaken changes nothing and resolves that one's listing.
+ */
+export async function loadMarketplace(): Promise<MarketplaceListing> {
+  const turn = ++asked;
+  const { data } = await api.get<MarketplaceListing>("/marketplace");
+  if (latest && latest.turn > turn) return latest.listing;
+  latest = { turn, listing: data };
+  for (const watch of watchers) watch(data, knownBy(data));
+  syncWithListing();
+  if (!useRegistryStore.getState().read) useRegistryStore.setState({ read: true });
+  return data;
+}

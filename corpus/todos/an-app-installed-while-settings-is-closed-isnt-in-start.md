@@ -7,7 +7,7 @@ tags: [marketplace, installs]
 
 # An app installed while Settings is closed isn't in Start
 
-Sorted on 2026-12-29 against that day's code and promoted to [brief 362](../briefs/todo/362-an-app-is-in-start-after-its-install.md), [brief 368](../briefs/blocked/368-the-desktop-says-when-an-install-is-over.md) (waits for its drawing).
+Sorted on 2026-12-29 against that day's code and promoted to [brief 362](../briefs/done/362-an-app-is-in-start-after-its-install.md), [brief 368](../briefs/blocked/368-the-desktop-says-when-an-install-is-over.md) (waits for its drawing).
 
 Seen on 2026-12-27 in a walk of the production build.
 

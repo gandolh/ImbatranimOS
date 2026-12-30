@@ -2,13 +2,14 @@
 import { SHARED_KIT_VERSION } from "@imbatranim/ui";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { SystemProvider, type SystemHandle } from "@imbatranim/ui";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const { get, post, del } = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), del: vi.fn() }));
 vi.mock("../../lib/axios", () => ({ api: { get, post, delete: del } }));
 
+import { queryClient } from "../../lib/queryClient";
 import { syncMarketplaceApps, type MarketplaceApp } from "../../shared/registry/marketplace";
 import { MarketplaceSettings } from "./MarketplaceSettings";
 import type { Inspection } from "./urlApps";
@@ -87,6 +88,7 @@ let root: Root;
 
 beforeEach(() => {
   vi.clearAllMocks();
+  queryClient.clear();
   get.mockResolvedValue({ data: { apps: [urlApp()], problems: [] } });
   del.mockResolvedValue({});
   container = document.createElement("div");
@@ -101,11 +103,10 @@ afterEach(() => {
 });
 
 async function render(focusRow: { id: string; n: number } | null = null, shown = "Hollow") {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   await act(async () => {
     root.render(
       <SystemProvider system={system}>
-        <QueryClientProvider client={client}>
+        <QueryClientProvider client={queryClient}>
           <MarketplaceSettings focusRow={focusRow} />
         </QueryClientProvider>
       </SystemProvider>,
@@ -490,11 +491,10 @@ describe("MarketplaceSettings: a descriptor with several apps", () => {
 
   async function renderSuite(apps: MarketplaceApp[]) {
     get.mockResolvedValue({ data: { apps, problems: [] } });
-    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     await act(async () => {
       root.render(
         <SystemProvider system={system}>
-          <QueryClientProvider client={client}>
+          <QueryClientProvider client={queryClient}>
             <MarketplaceSettings />
           </QueryClientProvider>
         </SystemProvider>,

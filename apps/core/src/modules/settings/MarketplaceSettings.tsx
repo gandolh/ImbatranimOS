@@ -1,23 +1,23 @@
 import { required } from "../../shared/lib/required";
 import { useEffect, useRef, useState } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Button, Checkbox, SHARED_KIT_VERSION, cn, useConfirm, useWindowVisible } from "@imbatranim/ui";
-import { useRefetchOnShow } from "./refetchOnShow";
+import { useQuery } from "@tanstack/react-query";
+import { Button, Checkbox, SHARED_KIT_VERSION, cn, useConfirm } from "@imbatranim/ui";
 import { api } from "../../lib/axios";
 import { openApp } from "../../shared/intents/openApp";
 import { useWindowStore } from "../../shared/store/windowStore";
+import { marketplaceQuery, readApps } from "../../shared/registry/followInstalls";
 import {
   descriptorIdOf,
-  loadMarketplace,
   marketplaceIcon,
   rebuildFixesKit,
   useBuiltInClashes,
   type MarketplaceApp,
+  type MarketplaceListing,
 } from "../../shared/registry/marketplace";
 import { ConsentCard, InstallFromUrl, SourceBadge } from "./InstallFromUrl";
 import { apiMessage, sourceLine, trustBadge, type Inspection } from "./urlApps";
 
-type Problem = Awaited<ReturnType<typeof loadMarketplace>>["problems"][number];
+type Problem = MarketplaceListing["problems"][number];
 
 const JOB_LABEL: Record<NonNullable<MarketplaceApp["job"]>["state"], string> = {
   queued: "Waiting for another install…",
@@ -63,27 +63,21 @@ function rowsOf(apps: MarketplaceApp[]): Row[] {
   return rows;
 }
 
-function hasRunningJob(listing: Awaited<ReturnType<typeof loadMarketplace>> | undefined): boolean {
-  return !!listing?.apps.some((a) => a.job && a.job.state !== "failed");
-}
-
 export function MarketplaceSettings({
   focusRow = null,
 }: {
   /** A row to scroll to and highlight; a new `n` asks again for the same `id`. */
   focusRow?: { id: string; n: number } | null;
 } = {}) {
-  const queryClient = useQueryClient();
-  const visible = useWindowVisible();
-  const query = useQuery({
-    queryKey: ["marketplace"],
-    queryFn: loadMarketplace,
-    refetchInterval: (q) => (visible && hasRunningJob(q.state.data) ? 2000 : false),
-  });
-  useRefetchOnShow(visible, hasRunningJob(query.data), query.refetch);
+  // Asked once here. While an install runs, the tab reads the list again by itself (`followInstalls`).
+  const query = useQuery({ ...marketplaceQuery, refetchOnMount: "always" });
   const listing = query.data ?? null;
+  // A new try forgets the error of the one before, and the pane goes on saying it until there is a list.
+  const [lastError, setLastError] = useState(query.error);
+  if (query.error && query.error !== lastError) setLastError(query.error);
+  const listError = listing ? query.error : lastError;
   const [actionError, setActionError] = useState<string | null>(null);
-  const error = actionError ?? (query.error ? errorMessage(query.error) : null);
+  const error = actionError ?? (listError ? errorMessage(listError) : null);
   const [log, setLog] = useState<{ id: string; text: string } | null>(null);
   const { confirm, confirmDialog } = useConfirm();
   const clashes = useBuiltInClashes();
@@ -139,7 +133,8 @@ export function MarketplaceSettings({
     return () => clearTimeout(timer);
   }, [focusRow, loaded]);
 
-  const refresh = () => queryClient.invalidateQueries({ queryKey: ["marketplace"] });
+  /** Reads the list after a change, also when Settings has closed meanwhile. A failure is in the query already. */
+  const refresh = () => readApps().catch(() => undefined);
   const setError = setActionError;
 
   const install = async (row: Row) => {

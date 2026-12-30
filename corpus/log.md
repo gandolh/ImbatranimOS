@@ -9052,7 +9052,7 @@ briefs, are in [the day's todo](todos/what-the-briefs-of-2026-12-28-left.md) und
 Every open todo was read against today's code. What was already repaired is closed, what waits on something outside
 stays, and the rest became these briefs. Nothing was built.
 
-- [Brief 336](briefs/todo/336-two-dots-in-the-save-dialog-go-up.md), Two dots typed in the save dialog open the folder
+- [Brief 336](briefs/done/336-two-dots-in-the-save-dialog-go-up.md), Two dots typed in the save dialog open the folder
   above: `..` typed in the save dialog opens the folder above, as the Up button does.
 - [Brief 337](briefs/done/337-the-blocked-playback-line-goes-on-play.md), The Media Player's line about blocked
   playback goes when the film plays: "Playback was blocked" leaves the picture once Play is pressed, and the last
@@ -9262,3 +9262,9 @@ changes it. [Brief 357](briefs/done/357-an-add-ons-new-package-rebuilds-the-desk
 The build adds `TAILWIND.txt` and `DOMPURIFY.txt` to the desktop's `licenses/`, out of the installed packages, and fails when one is gone. A missing
 file under `/licenses/` or `/assets/` is a 404; it was 200 with the desktop's page.
 [Brief 358](briefs/done/358-the-licences-folder-has-every-text.md). Ready for deploy.
+
+## [2026-12-30] done | Two dots typed in the save dialog open the folder above
+
+A typed path whose last part is `..` names a folder, worked out by the names, and at the top it stays at the top. The
+dialog said that there was no folder "..", or gave the dots to the app as a file name.
+[Brief 336](briefs/done/336-two-dots-in-the-save-dialog-go-up.md). Ready for deploy.

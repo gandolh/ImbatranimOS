@@ -400,6 +400,34 @@ describe("saving under a typed name", () => {
   });
 
   it.each([
+    ["", "..", "/", "draft.txt"],
+    ["", "../", "/", "draft.txt"],
+    ["", "Garden 2027/..", "/", "draft.txt"],
+    ["Garden 2027/photos", "..", "/Garden 2027", "plan.txt"],
+    ["Garden 2027/photos", "../", "/Garden 2027", "plan.txt"],
+    ["Work", "Garden 2027/..", "/Work", "tax.txt"],
+    ["Work", "../..", "/", "draft.txt"],
+    ["Garden 2027/photos", "../..", "/", "draft.txt"],
+  ])("opens the folder above for `..` at the end, typed in /%s: %s", async (from, name, place, row) => {
+    await show({ root: "home", path: from });
+    await save(name);
+    expect([question(), picked, field().value]).toEqual([null, [], ""]);
+    expect([...host.querySelectorAll("span")].map((s) => s.textContent)).toContain(place);
+    expect(host.textContent).toContain(row);
+    expect(host.querySelector('[role="alert"]')).toBeNull();
+  });
+
+  it.each(["Nowhere/x/..", "Nowhere/x/y/..", "draft.txt/x/.."])(
+    "says that what `..` leads to isn't there, by the path as typed: %s",
+    async (name) => {
+      await show();
+      await save(name);
+      expect([question(), picked, field().value]).toEqual([null, [], name]);
+      expect(host.querySelector('[role="alert"]')?.textContent).toBe(`There is no folder "${name}" here.`);
+    },
+  );
+
+  it.each([
     ["New folder/", 'There is no folder "New folder" here.'],
     ["Garden 2027/New folder/", 'There is no folder "Garden 2027/New folder" here.'],
     ["New folder/.", 'There is no folder "New folder" here.'],

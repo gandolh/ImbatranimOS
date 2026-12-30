@@ -60,8 +60,18 @@ const NOTHING: Selection = { keys: new Set(), anchor: null };
 
 const UNREADABLE = "Could not read that folder.";
 
-/** A path's parts, without the empty ones and `.`. What `..` leads to is the server's to say. */
+/** A path's parts, without the empty ones and `.`. What `..` leads to is the server's to say, except in {@link byNames}. */
 const partsOf = (path: string) => path.split("/").filter((p) => p !== "" && p !== ".");
+
+/** The parts with each `..` taking one away, by the names as the Up button does; at the top it takes none. */
+function byNames(parts: string[]): string[] {
+  const left: string[] = [];
+  for (const part of parts) {
+    if (part === "..") left.pop();
+    else left.push(part);
+  }
+  return left;
+}
 
 type Start = { root: string; dir: string; entries: PickerEntry[] };
 
@@ -286,8 +296,13 @@ export function FilePicker({
     if (!typed) return;
     const parts = partsOf(typed);
     if (parts.length === 0) return openTyped(dir);
-    const file = parts[parts.length - 1];
-    const folder = [...partsOf(dir), ...parts.slice(0, -1)].join("/");
+    // `..` at the end names a folder, as in a shell.
+    const up = parts[parts.length - 1] === "..";
+    const joined = [...partsOf(dir), ...parts];
+    const target = up ? byNames(joined) : joined;
+    if (target.length === 0) return openTyped("");
+    const file = target[target.length - 1];
+    const folder = target.slice(0, -1).join("/");
 
     takeSaveBack();
     const save = Symbol();
@@ -306,8 +321,8 @@ export function FilePicker({
     if (saving.current !== save) return;
 
     if (there?.type === "directory") return openTyped(there.path);
-    // A slash at the end can only mean a folder.
-    if (/\/\.?$/.test(typed)) return setNotThere(typed.replace(/\/+\.?$/, ""));
+    // A slash or `..` at the end can only mean a folder.
+    if (up || /\/\.?$/.test(typed)) return setNotThere(typed.replace(/\/+\.?$/, ""));
     if (there) {
       const ok = await confirm({
         title: "Replace file?",

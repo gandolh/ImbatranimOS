@@ -75,7 +75,7 @@ describe("a restore whose request is cut", () => {
     letGo();
     jest.restoreAllMocks();
     await app.close();
-    machine.db.onModuleDestroy();
+    machine.db.onApplicationShutdown();
     if (prevRoot === undefined) delete process.env.FILES_ROOT;
     else process.env.FILES_ROOT = prevRoot;
     await fs.rm(place.root, { recursive: true, force: true });

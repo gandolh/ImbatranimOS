@@ -30,7 +30,7 @@ describe("BrowserProfileService", () => {
     profile = new BrowserProfileService(dbs);
   });
   afterEach(() => {
-    dbs.onModuleDestroy();
+    dbs.onApplicationShutdown();
     rmSync(dir, { recursive: true, force: true });
   });
 

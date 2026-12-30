@@ -71,7 +71,7 @@ describe("the Store, with a row that names no build of its own", () => {
   });
 
   afterEach(async () => {
-    dbs.onModuleDestroy();
+    dbs.onApplicationShutdown();
     await fs.rm(home, { recursive: true, force: true });
   });
 

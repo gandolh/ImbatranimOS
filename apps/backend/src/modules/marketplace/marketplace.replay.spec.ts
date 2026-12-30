@@ -76,7 +76,7 @@ describe("the Marketplace, in the orders the model found", () => {
 
   /** Ends the backend where it is, with the database as it is then, and starts another one on the same files. */
   const restart = async () => {
-    dbs.onModuleDestroy();
+    dbs.onApplicationShutdown();
     for (const stop of stops ?? []) stop();
     stops = null;
     await store.settled();
@@ -125,7 +125,7 @@ describe("the Marketplace, in the orders the model found", () => {
     stops = null;
     await store.settled();
     await servers.onModuleDestroy();
-    dbs.onModuleDestroy();
+    dbs.onApplicationShutdown();
     await fs.rm(home, { recursive: true, force: true });
   });
 

@@ -45,7 +45,7 @@ describe("a restore's undo file", () => {
   /** What restores left in the home, but for the notice's file, which waits for whoever asks first. */
   const leftovers = async () => (await ofRestores()).filter((n) => n !== NOTICE_FILE);
   const restart = async () => {
-    machine.db.onModuleDestroy();
+    machine.db.onApplicationShutdown();
     machine = await startMachine(place);
   };
 
@@ -60,7 +60,7 @@ describe("a restore's undo file", () => {
     jest.restoreAllMocks();
     program?.kill("SIGKILL");
     program = undefined;
-    machine.db.onModuleDestroy();
+    machine.db.onApplicationShutdown();
     if (prevRoot === undefined) delete process.env.FILES_ROOT;
     else process.env.FILES_ROOT = prevRoot;
     process.env.PATH = prevPath;
@@ -187,7 +187,7 @@ describe("a restore's undo file", () => {
   const cutShort = async (): Promise<void> => {
     machine = await startMachine(place);
     addTodo("the owner's");
-    machine.db.onModuleDestroy();
+    machine.db.onApplicationShutdown();
     await write(".imbatranim-rollback-1/Documents/letter.txt", "edited since");
     await write(".imbatranim-restore-1/Music/song.txt", "la la");
     await write(".imbatranim-restore-1/.imbatranim/backup-staging/db.sqlite", "the backup's");
@@ -337,7 +337,7 @@ describe("a restore's undo file", () => {
       await fs.mkdir(dirname(own), { recursive: true });
       machine = await startMachine(place);
       addTodo("the owner's");
-      machine.db.onModuleDestroy();
+      machine.db.onApplicationShutdown();
       await write(join(".imbatranim-rollback-1", UNDO_FILE), planOf([], own));
       await fs.rename(own, at(".imbatranim-rollback-1", OLD_DATABASE));
       for (const suffix of ["", "-wal"]) await fs.writeFile(own + suffix, "the backup's");
@@ -531,7 +531,7 @@ describe("a restore's undo file", () => {
       await cutShort();
       machine = await startMachine(place);
       expect(machine.service.claimNotice()).toEqual(UNDONE);
-      machine.db.onModuleDestroy();
+      machine.db.onApplicationShutdown();
       await stoppedBeforeTheLine();
       expect(await logged()).toBe(1);
 
@@ -596,7 +596,7 @@ describe("a restore's undo file", () => {
           expect(machine.service.claimNotice()).toBeNull();
           expect(await logged()).toBe(1);
 
-          machine.db.onModuleDestroy();
+          machine.db.onApplicationShutdown();
           await cutShort();
           machine = await startMachine(place);
           expect(machine.service.claimNotice()).toEqual(UNDONE);
@@ -641,7 +641,7 @@ describe("a restore's undo file", () => {
   ])("has every file kept that was made at %s while an undo stopped there twice", async (_, name) => {
     machine = await startMachine(place);
     addTodo("the owner's");
-    machine.db.onModuleDestroy();
+    machine.db.onApplicationShutdown();
     await write(`${name}/old.txt`, "the owner's");
     await fs.mkdir(at(".imbatranim-rollback-1"));
     await fs.rename(at(name), at(".imbatranim-rollback-1", name));
@@ -799,7 +799,7 @@ describe("a restore's undo file", () => {
       await fs.mkdir(at("data"));
       await start();
       addTodo("the owner's");
-      machine.db.onModuleDestroy();
+      machine.db.onApplicationShutdown();
       await fs.mkdir(at(FOLDER));
       await fs.rename(at("data"), at(FOLDER, "data"));
       await write("data/list.txt", "in the backup");
@@ -851,7 +851,7 @@ describe("a restore's undo file", () => {
       jest.restoreAllMocks();
       const other = await openElsewhere("SELECT 1");
       addTodo("written after the failure");
-      machine.db.onModuleDestroy();
+      machine.db.onApplicationShutdown();
       other.kill("SIGKILL");
       await new Promise((resolve) => other.once("exit", resolve));
       expect((await fs.stat(join(place.root, "data/db.sqlite-wal"))).size).toBeGreaterThan(0);
@@ -989,7 +989,7 @@ describe("a restore's undo file", () => {
     /** What a stop leaves right before the first move: `Locked` is at `now`, and the file has the mode it had. */
     const stoppedBeforeMoves = async (now: number, before: number, others: Entry[] = []): Promise<void> => {
       machine = await startMachine(place);
-      machine.db.onModuleDestroy();
+      machine.db.onApplicationShutdown();
       await write("Locked/sealed.txt", "the owner's");
       await fs.chmod(at("Locked"), now);
       await write(".imbatranim-restore-1/Locked/sealed.txt", "the backup's");
@@ -1200,7 +1200,7 @@ describe("a restore's undo file", () => {
       failLate();
       await expect(restore()).rejects.toThrow("injected");
       jest.restoreAllMocks();
-      machine.db.onModuleDestroy();
+      machine.db.onApplicationShutdown();
       await fs.mkdir(at(".imbatranim-restore-1"));
       const entries = [{ name: "way-out", existed: true, mode: 0o700 }];
       await write(join(".imbatranim-rollback-1", UNDO_FILE), planOf(entries, null));
@@ -1463,7 +1463,7 @@ describe("a restore's undo file", () => {
   it("a file of the backup at the place of a database right in the home doesn't part it from its log", async () => {
     const elsewhere = "home/db.sqlite";
     const restore = await withBackup({ "db.sqlite": "a file of that name in the backup" });
-    machine.db.onModuleDestroy();
+    machine.db.onApplicationShutdown();
     await fs.rm(at("db.sqlite"));
     await fs.rename(join(place.root, place.db), join(place.root, elsewhere));
     place.db = elsewhere;

@@ -30,7 +30,7 @@ describe("ModeStore", () => {
     store = new ModeStore(dbs);
   });
 
-  afterEach(() => dbs.onModuleDestroy());
+  afterEach(() => dbs.onApplicationShutdown());
 
   it("keys paths absolute and normalised", () => {
     expect(modeKey("/a//b/./c/")).toBe("/a/b/c");

@@ -27,7 +27,7 @@ describe.each(PROGRAMS)("a backup with long names, with %s", (program) => {
   });
 
   afterEach(async () => {
-    machine.db.onModuleDestroy();
+    machine.db.onApplicationShutdown();
     if (prevRoot === undefined) delete process.env.FILES_ROOT;
     else process.env.FILES_ROOT = prevRoot;
     process.env.PATH = prevPath;

@@ -56,7 +56,7 @@ describe("DbService migration ledger", () => {
     const svc = openService(join(dir, "fresh.sqlite"));
     expect(Number(svc.db.pragma("user_version", { simple: true }))).toBe(LEDGER_VERSION);
     expect(svc.migrationFailure).toBeNull();
-    svc.onModuleDestroy();
+    svc.onApplicationShutdown();
   });
 
   it("an OLD-shape database migrates to exactly the fresh schema", () => {
@@ -106,8 +106,8 @@ describe("DbService migration ledger", () => {
     ).map((c) => c.name);
     expect(recentCols).toContain("root");
 
-    migrated.onModuleDestroy();
-    fresh.onModuleDestroy();
+    migrated.onApplicationShutdown();
+    fresh.onApplicationShutdown();
   });
 
   it("an already-migrated PRE-LEDGER database converts, then runs nothing", () => {
@@ -123,7 +123,7 @@ describe("DbService migration ledger", () => {
 
     first.migrate();
     expect(Number(first.db.pragma("user_version", { simple: true }))).toBe(LEDGER_VERSION);
-    first.onModuleDestroy();
+    first.onApplicationShutdown();
   });
 
   it("a REAL failure is recorded, does not stamp past the step, and 503s", () => {
@@ -146,7 +146,7 @@ describe("DbService migration ledger", () => {
     expect(svc.migrationFailure).toBeNull();
     expect(Number(svc.db.pragma("user_version", { simple: true }))).toBe(LEDGER_VERSION);
     expect(new StorageHealthGuard(svc).canActivate()).toBe(true);
-    svc.onModuleDestroy();
+    svc.onApplicationShutdown();
   });
 
   it("a VACUUM INTO snapshot carries the stamp (so restores stay current)", () => {
@@ -159,7 +159,7 @@ describe("DbService migration ledger", () => {
       Number(svc.db.pragma("user_version", { simple: true })),
     );
     copy.close();
-    svc.onModuleDestroy();
+    svc.onApplicationShutdown();
   });
 });
 
@@ -214,14 +214,14 @@ describe("DbService — the old credential tables are dropped", () => {
     expect(tables(copy)).not.toContain("auth_user");
     expect(tables(copy)).not.toContain("auth_sessions");
     copy.close();
-    svc.onModuleDestroy();
+    svc.onApplicationShutdown();
   });
 
   it("a fresh database ends without them too", () => {
     const svc = openService(join(dir, "fresh.sqlite"));
     expect(tables(svc.db)).not.toContain("auth_user");
     expect(tables(svc.db)).not.toContain("auth_sessions");
-    svc.onModuleDestroy();
+    svc.onApplicationShutdown();
   });
 });
 
@@ -249,7 +249,7 @@ describe("DbService — a database that will not open", () => {
     expect(svc.migrationFailure).toMatch(/could not be opened/);
     const guard = new StorageHealthGuard(svc);
     expect(() => guard.canActivate()).toThrow();
-    svc.onModuleDestroy();
+    svc.onApplicationShutdown();
   });
 
   it("replaceWith puts the previous database back when the new one will not open", () => {
@@ -265,7 +265,7 @@ describe("DbService — a database that will not open", () => {
     }[];
     expect(rows.map((r) => r.text)).toEqual(["keep me"]);
     expect(svc.migrationFailure).toBeNull();
-    svc.onModuleDestroy();
+    svc.onApplicationShutdown();
   });
 
   describe("replaceWith while another program has the database open", () => {
@@ -293,7 +293,7 @@ describe("DbService — a database that will not open", () => {
 
     afterEach(() => {
       other.close();
-      svc.onModuleDestroy();
+      svc.onApplicationShutdown();
     });
 
     it("keeps the old one with the row written last", () => {
@@ -331,7 +331,7 @@ describe("DbService — a database that will not open", () => {
   it("the exported ledger version is the one a fresh database ends at", () => {
     const svc = openService(join(dir, "fresh.sqlite"));
     expect(Number(svc.db.pragma("user_version", { simple: true }))).toBe(LEDGER_VERSION);
-    svc.onModuleDestroy();
+    svc.onApplicationShutdown();
   });
 });
 
@@ -372,7 +372,7 @@ describe("DbService — a database that is missing", () => {
     svc.reopen();
     expect(guard.canActivate()).toBe(true);
     expect(svc.db.prepare("SELECT text FROM todos").all()).toEqual([{ text: "keep me" }]);
-    svc.onModuleDestroy();
+    svc.onApplicationShutdown();
   });
 
   it("a database kept outside the home is looked for in the same way", () => {
@@ -385,13 +385,13 @@ describe("DbService — a database that is missing", () => {
   });
 
   it("a folder an earlier restore left doesn't close a machine that has its database", () => {
-    openService(path()).onModuleDestroy();
+    openService(path()).onApplicationShutdown();
     mkdirSync(join(home(), ".imbatranim-rollback-1"));
 
     const svc = openService(path());
 
     expect(svc.migrationFailure).toBeNull();
-    svc.onModuleDestroy();
+    svc.onApplicationShutdown();
   });
 });
 
@@ -420,7 +420,7 @@ describe("DbService — the file modes table", () => {
       .run();
     first.db.exec("DROP TABLE file_modes");
     first.db.pragma(`user_version = ${FILE_MODES_STEP - 1}`);
-    first.onModuleDestroy();
+    first.onApplicationShutdown();
 
     const svc = openService(path);
     expect(svc.migrationFailure).toBeNull();
@@ -433,7 +433,7 @@ describe("DbService — the file modes table", () => {
       }[]
     ).map((c) => c.name);
     expect(cols).toEqual(["path", "owner", "group_name", "mode", "updated_at"]);
-    svc.onModuleDestroy();
+    svc.onApplicationShutdown();
   });
 
   it("running the step again keeps the rows already there", () => {
@@ -448,7 +448,7 @@ describe("DbService — the file modes table", () => {
     svc.migrate();
     expect(svc.migrationFailure).toBeNull();
     expect(svc.db.prepare("SELECT owner, mode FROM file_modes").all()).toEqual([{ owner: "notes", mode: 448 }]);
-    svc.onModuleDestroy();
+    svc.onApplicationShutdown();
   });
 
   it("refuses a mode outside 0 to 0o7777", () => {
@@ -459,7 +459,7 @@ describe("DbService — the file modes table", () => {
     );
     expect(() => insert.run("/a", 0o10000)).toThrow(/CHECK constraint/);
     expect(() => insert.run("/b", -1)).toThrow(/CHECK constraint/);
-    svc.onModuleDestroy();
+    svc.onApplicationShutdown();
   });
 });
 
@@ -485,7 +485,7 @@ describe("DbService — the file grants table", () => {
       .run();
     first.db.exec("DROP TABLE file_grants");
     first.db.pragma("user_version = 13");
-    first.onModuleDestroy();
+    first.onApplicationShutdown();
 
     const svc = openService(path);
     expect(svc.migrationFailure).toBeNull();
@@ -497,7 +497,7 @@ describe("DbService — the file grants table", () => {
       }[]
     ).map((c) => c.name);
     expect(cols).toEqual(["instance_id", "app_id", "path", "kind", "created_at"]);
-    svc.onModuleDestroy();
+    svc.onApplicationShutdown();
   });
 
   it("running the step again keeps the grants already there, and refuses an unknown kind", () => {
@@ -512,7 +512,7 @@ describe("DbService — the file grants table", () => {
     expect(svc.migrationFailure).toBeNull();
     expect(svc.db.prepare("SELECT path FROM file_grants").all()).toEqual([{ path: "/home/imbatranim/a.txt" }]);
     expect(() => insert.run("w1", "/b", "everything")).toThrow(/CHECK constraint/);
-    svc.onModuleDestroy();
+    svc.onApplicationShutdown();
   });
 
   it("a database at step 16 reads its recent files as read only", () => {
@@ -538,7 +538,7 @@ describe("DbService — the file grants table", () => {
     svc.migrate();
     expect(svc.migrationFailure).toBeNull();
     expect(svc.db.prepare("SELECT path, writable FROM recent_files").all()).toEqual([{ path: "a.txt", writable: 0 }]);
-    svc.onModuleDestroy();
+    svc.onApplicationShutdown();
   });
 
   it("a database at step 15 gives its recent repos to Git GUI", () => {
@@ -563,7 +563,7 @@ describe("DbService — the file grants table", () => {
     svc.db.pragma("user_version = 15");
     svc.migrate();
     expect(svc.migrationFailure).toBeNull();
-    svc.onModuleDestroy();
+    svc.onApplicationShutdown();
   });
 
   it("a database at step 14 keeps its grants and takes a listing grant", () => {
@@ -601,7 +601,7 @@ describe("DbService — the file grants table", () => {
                 ('w1', 'notepad', '/home/imbatranim/b.md', 'read', 1)`,
       )
       .run();
-    svc.onModuleDestroy();
+    svc.onApplicationShutdown();
   });
 
   it("a database at step 18 keeps its grants and takes an assets grant", () => {
@@ -652,7 +652,7 @@ describe("DbService — the file grants table", () => {
         )
         .run(),
     ).toThrow(/CHECK constraint/);
-    svc.onModuleDestroy();
+    svc.onApplicationShutdown();
   });
 
   it("a database at step 19 keeps its rows and takes the windows of a desktop", () => {
@@ -666,7 +666,7 @@ describe("DbService — the file grants table", () => {
       PRAGMA user_version = 19;
     `);
     const before = schemaDump(svc.db);
-    svc.onModuleDestroy();
+    svc.onApplicationShutdown();
 
     const next = openService(path);
     expect(next.migrationFailure).toBeNull();
@@ -682,7 +682,7 @@ describe("DbService — the file grants table", () => {
       .split("\n")
       .filter((table) => !before.includes(table));
     expect(added).toEqual(["desktop_layouts(id:TEXT,layout:TEXT,left_at:INTEGER,tab:TEXT)"]);
-    next.onModuleDestroy();
+    next.onApplicationShutdown();
   });
 
   it("a database at step 20 keeps its rows and takes the accepted installs", () => {
@@ -697,7 +697,7 @@ describe("DbService — the file grants table", () => {
       PRAGMA user_version = 20;
     `);
     const before = schemaDump(svc.db);
-    svc.onModuleDestroy();
+    svc.onApplicationShutdown();
 
     const next = openService(path);
     expect(next.migrationFailure).toBeNull();
@@ -713,7 +713,7 @@ describe("DbService — the file grants table", () => {
       .split("\n")
       .filter((table) => !before.includes(table));
     expect(added).toEqual(["marketplace_installs(accepted_at:INTEGER,id:TEXT,manifest:TEXT,source:TEXT)"]);
-    next.onModuleDestroy();
+    next.onApplicationShutdown();
   });
 
   it("a database of a newer build opens as it is, so that a rollback keeps what it holds", () => {
@@ -725,7 +725,7 @@ describe("DbService — the file grants table", () => {
       INSERT INTO sticky_notes (content) VALUES ('milk');
       PRAGMA user_version = ${LEDGER_VERSION + 1};
     `);
-    newer.onModuleDestroy();
+    newer.onApplicationShutdown();
 
     const older = openService(path);
     expect(older.migrationFailure).toBeNull();
@@ -733,7 +733,7 @@ describe("DbService — the file grants table", () => {
     older.db.exec("INSERT INTO sticky_notes (content) VALUES ('bread')");
     expect(older.db.prepare("SELECT content FROM sticky_notes ORDER BY id").pluck().all()).toEqual(["milk", "bread"]);
     expect(older.db.prepare("SELECT id FROM made_later").pluck().all()).toEqual(["x"]);
-    older.onModuleDestroy();
+    older.onApplicationShutdown();
   });
 
   it("the copy for a backup has no desktop's windows, and the database keeps them", () => {
@@ -750,6 +750,6 @@ describe("DbService — the file grants table", () => {
     expect(copy.prepare("SELECT content FROM sticky_notes").pluck().all()).toEqual(["milk"]);
     copy.close();
     expect(svc.db.prepare("SELECT id FROM desktop_layouts").pluck().all()).toEqual(["d1"]);
-    svc.onModuleDestroy();
+    svc.onApplicationShutdown();
   });
 });

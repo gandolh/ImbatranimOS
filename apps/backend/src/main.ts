@@ -7,10 +7,11 @@ import { AppModule } from "./app.module";
 import { securityHeadersFor } from "./security-headers";
 import { precompressedAssets } from "./static-assets";
 import { browserProxyOriginOf, ignoredEnvNotice, listenHostOf, type Env } from "./config/env.schema";
+import { serverOptions } from "./server-options";
 import { DbService } from "./db/db.service";
 
 async function bootstrap() {
-  const app = await NestFactory.create<NestExpressApplication>(AppModule);
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, serverOptions);
   const config = app.get(ConfigService<Env, true>);
   const notice = ignoredEnvNotice(process.env);
   if (notice) new Logger("Config").warn(notice);

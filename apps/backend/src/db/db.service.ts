@@ -1,4 +1,4 @@
-import { Injectable, Optional, OnApplicationBootstrap, OnModuleInit, OnModuleDestroy } from "@nestjs/common";
+import { Injectable, Optional, OnApplicationBootstrap, OnApplicationShutdown, OnModuleInit } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import Database from "better-sqlite3";
 import { existsSync, renameSync, rmSync } from "fs";
@@ -19,7 +19,7 @@ function isAlreadyApplied(err: unknown, pattern: RegExp): boolean {
 export const LEDGER_VERSION = 21;
 
 @Injectable()
-export class DbService implements OnModuleInit, OnApplicationBootstrap, OnModuleDestroy {
+export class DbService implements OnModuleInit, OnApplicationBootstrap, OnApplicationShutdown {
   db: Database.Database;
 
   /**
@@ -216,11 +216,13 @@ export class DbService implements OnModuleInit, OnApplicationBootstrap, OnModule
 
   /**
    * Close the better-sqlite3 handle on shutdown so WAL is checkpointed and the
-   * file descriptor is released. Guarded against a double-close (shutdown hooks
-   * can fire more than once) — better-sqlite3 throws if `close()` is called on
-   * an already-closed handle.
+   * file descriptor is released. This is NestJS's last hook, after every other
+   * service has ended and the HTTP server too, so no request finds the database
+   * closed. Guarded against a double-close (shutdown hooks can fire more than
+   * once) — better-sqlite3 throws if `close()` is called on an already-closed
+   * handle.
    */
-  onModuleDestroy() {
+  onApplicationShutdown() {
     if (this.db?.open) {
       this.db.close();
     }

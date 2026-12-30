@@ -43,7 +43,7 @@ describe("a restore whose disk fills up while the backup is unpacked", () => {
 
   afterEach(async () => {
     Logger.overrideLogger(new ConsoleLogger());
-    machine.db.onModuleDestroy();
+    machine.db.onApplicationShutdown();
     if (prevRoot === undefined) delete process.env.FILES_ROOT;
     else process.env.FILES_ROOT = prevRoot;
     process.env.PATH = prevPath;
@@ -118,7 +118,7 @@ describe("a restore whose disk fills up while the restored database is put in", 
 
   afterEach(async () => {
     jest.restoreAllMocks();
-    machine.db.onModuleDestroy();
+    machine.db.onApplicationShutdown();
     if (prevRoot === undefined) delete process.env.FILES_ROOT;
     else process.env.FILES_ROOT = prevRoot;
     await fs.rm(place.root, { recursive: true, force: true });

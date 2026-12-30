@@ -14,7 +14,7 @@ const PREVIEW = `
   const { startMachine } = require(process.argv[1]);
   void startMachine(JSON.parse(process.argv[2])).then(async ({ db, service }) => {
     const { fileCount, entries } = await service.inspect(process.argv[3]);
-    db.onModuleDestroy();
+    db.onApplicationShutdown();
     console.log(JSON.stringify({ fileCount, entries: entries.map((entry) => entry.name) }));
   });
 `;

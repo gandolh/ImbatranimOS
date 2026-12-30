@@ -38,7 +38,7 @@ describe("the uploaded backup of a restore that failed", () => {
 
   afterEach(async () => {
     jest.restoreAllMocks();
-    machine.db.onModuleDestroy();
+    machine.db.onApplicationShutdown();
     if (prevRoot === undefined) delete process.env.FILES_ROOT;
     else process.env.FILES_ROOT = prevRoot;
     execFileSync("chmod", ["-R", "u+rwX", place.root]);

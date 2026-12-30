@@ -59,7 +59,7 @@ describe.each([
     tarball = join(scratch, "backup.tar.gz");
     await backUp(machine.service, tarball);
     machine.db.db.prepare("INSERT INTO todos (text) VALUES ('since the backup')").run();
-    machine.db.onModuleDestroy();
+    machine.db.onApplicationShutdown();
 
     await write(root, "home/.profile", "the profile since");
     await write(root, "home/Documents/letter.txt", "edited since");
@@ -101,7 +101,7 @@ describe.each([
     const told = service.claimNotice();
     const { entries } = await logs.tail({ q: "backup.restore-undone" });
     const closed = opened.migrationFailure;
-    opened.onModuleDestroy();
+    opened.onApplicationShutdown();
     return { closed, told, logged: entries.map((entry) => `${entry.level}: ${entry.msg}`) };
   };
 

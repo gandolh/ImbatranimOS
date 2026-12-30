@@ -22,7 +22,7 @@ describe("FileGrants", () => {
     grants = new FileGrants(dbs, modes);
   });
 
-  afterEach(() => dbs.onModuleDestroy());
+  afterEach(() => dbs.onApplicationShutdown());
 
   const docs = copy("office-docs", "w1", "imbatranim-office");
 

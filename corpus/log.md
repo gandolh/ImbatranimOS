@@ -9076,7 +9076,7 @@ stays, and the rest became these briefs. Nothing was built.
   403, not 500.
 - [Brief 345](briefs/done/345-a-new-window-shows-at-once.md), A window shows at once on a busy machine: windows and
   Start don't wait, unseen, for the animation code.
-- [Brief 346](briefs/todo/346-the-server-ends-within-seconds.md), The server ends within seconds, and no request meets
+- [Brief 346](briefs/done/346-the-server-ends-within-seconds.md), The server ends within seconds, and no request meets
   a closed database: a stop closes the database last and ends open connections, so the server is gone in seconds.
 - [Brief 347](briefs/done/347-a-restored-file-keeps-its-mode.md), A restored file has the mode it had: a restore gives
   files and folders the modes in the backup, the group's write bit too.
@@ -9280,3 +9280,10 @@ extract with a `dest` there. [Brief 344](briefs/done/344-files-says-that-a-paste
 After a reload Notepad's window gets its leave to add pictures back also when `assets/` isn't there: never made, or removed
 since. The first picture makes the folder, as it does before the reload. A link or a file in its place still gives nothing.
 [Brief 339](briefs/done/339-a-notes-first-picture-needs-no-dialog.md). Ready for deploy.
+
+## [2026-12-30] done | The server ends within seconds, and no request meets a closed database
+
+A stop ends every open connection, in the middle of an answer and WebSockets too, and the database closes last, in NestJS's
+`onApplicationShutdown`. Before, a page that kept asking kept the server alive for as long as it asked, and got a 500 each
+time. A file that is being saved at that moment keeps its old text, and can leave a hidden `.part` file beside it.
+[Brief 346](briefs/done/346-the-server-ends-within-seconds.md). Ready for deploy.

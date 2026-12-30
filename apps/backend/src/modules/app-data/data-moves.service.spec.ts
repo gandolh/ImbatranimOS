@@ -39,7 +39,7 @@ describe("DataMovesService", () => {
 
   afterEach(async () => {
     process.env.FILES_ROOT = prevRoot;
-    dbs.onModuleDestroy();
+    dbs.onApplicationShutdown();
     await fs.rm(home, { recursive: true, force: true });
   });
 

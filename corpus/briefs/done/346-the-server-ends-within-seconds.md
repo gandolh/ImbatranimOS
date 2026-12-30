@@ -75,3 +75,35 @@ All settled. None is open.
   request. The next start lists that install as a failure.
 - The database file has no `-wal` file with content beside it after a stop, as today.
 - `npm run check` exits 0. Deploy step: `server`, the owner's.
+
+## Outcome (2026-12-30)
+
+Built as decided: `forceCloseConnections` in `server-options.ts`, the database closes in `onApplicationShutdown`, and 64
+calls in 17 specs have the new name. Deploy step: `server`, the owner's.
+
+- **The cause, seen.** The wait for an app's server came before the database closed, not after: NestJS ends global modules
+  last, and `DbModule` is one. The errors came after that, from the HTTP server, which went on answering on the connections
+  that were busy when it stopped listening. The old build, walked with a page that asks without a pause: 200 for the five
+  seconds of the wait, then about 8,500 answers of 500, and still there after 30 seconds.
+- **The tests** end the slow service after `DbModule`, so they also hold the hook's name, and not only the option. Each
+  half taken back by hand was seen to fail. A fourth test, beyond the brief: every row that the server said was saved is in
+  the database file after the stop, with no log beside it.
+- **The walk** was native, not in the dev container, which can't be built here (Docker Hub is refused): the built desktop
+  and backend as an ordinary user, in Chrome at 1280x800, with the Marketplace pane open, an app being built, and a second
+  app whose server ignores SIGTERM. The process was gone after 5.0 to 5.1 seconds in four runs, three of them with a page
+  that asked without a pause. No 500, nothing about the database in the log, no `-wal` file. The next start listed the
+  install as "Install failed: The server restarted before this was installed. Install it again."
+- **Writes.** Notes and files were saved again and again while the real server got SIGTERM, six times. All 3,778 notes that
+  it said were saved were in the database, and no file was torn.
+- **What a stop leaves now:** a save of a file that is cut keeps the old file whole, but in one of those six runs its hidden
+  `.….imbatranim-….part` file stayed in the folder. Before, the server finished such a save. Nothing sweeps these files in
+  the home; Docker's kill after 10 seconds could leave one already.
+
+`verify-restore`: every run gave its recorded result, then its step 3. Checks: `check:fast`, `format:check`,
+`check:conventions`, `bash corpus/lint.sh`, the 17 specs, nine e2e specs (77 tests), and the whole backend Jest once (2,945
+passed; the one failure is the known one with this machine's `tar`, in `backup.links.spec.ts`). The full gate was the
+controller's.
+
+Not checked here: the dev container and the built image. Owner step: after the deploy, start an install in the Marketplace,
+leave Settings open, run `docker stop` on the container and see it return within 10 seconds; `docker logs` has no "The
+database connection is not open", and after the next start the install is listed as failed.

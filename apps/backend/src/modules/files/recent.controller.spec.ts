@@ -30,7 +30,7 @@ describe("RecentController, recording a folder", () => {
     recent = new RecentService(db);
   });
   afterEach(async () => {
-    db.onModuleDestroy();
+    db.onApplicationShutdown();
     await fs.rm(home, { recursive: true, force: true });
   });
 

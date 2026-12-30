@@ -63,7 +63,7 @@ describe.each(PROGRAMS)("a restore of a home with read-only folders, with %s", (
     jest.restoreAllMocks();
     Logger.overrideLogger(new ConsoleLogger());
     process.umask(umaskBefore);
-    machine.db.onModuleDestroy();
+    machine.db.onApplicationShutdown();
     if (prevRoot === undefined) delete process.env.FILES_ROOT;
     else process.env.FILES_ROOT = prevRoot;
     process.env.PATH = prevPath;
@@ -274,7 +274,7 @@ describe.each(PROGRAMS)("a restore of a home with read-only folders, with %s", (
   it("clears an unpacked copy with a read-only folder away at the next start", async () => {
     await write(".imbatranim-restore-1/Mod/cache/f.txt", "the backup's copy");
     await close(".imbatranim-restore-1/Mod/cache");
-    machine.db.onModuleDestroy();
+    machine.db.onApplicationShutdown();
 
     machine = await startMachine(place);
 

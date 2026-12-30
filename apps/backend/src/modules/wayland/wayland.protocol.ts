@@ -182,6 +182,7 @@ export type HostOutbound =
       edges?: string;
     }
   | { type: "clipboard"; session: string; text: string }
+  | KeepAwakeMessage
   | TextInputMessage;
 
 /**
@@ -234,6 +235,12 @@ export type ToplevelMessage =
  * brings no message.
  */
 export type RespondingMessage = { type: "responding"; session: string; toplevel: number; responding: boolean };
+
+/**
+ * Whether an app with a window in sight asks to keep the screen on, as a video player does while it plays. The host
+ * sends it when the answer changes, and a tab starts from `false`.
+ */
+export type KeepAwakeMessage = { type: "keep_awake"; session: string; on: boolean };
 
 /**
  * A menu, dropdown or tooltip. Its id shares the toplevels' id space, so

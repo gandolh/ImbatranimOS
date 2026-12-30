@@ -459,6 +459,7 @@ impl Host {
             let mut s = session.borrow_mut();
             s.state.flush_text_input();
             s.state.flush_cursor();
+            s.state.flush_keep_awake();
             outbound.append(&mut s.state.outbox);
         }
         for msg in outbound {

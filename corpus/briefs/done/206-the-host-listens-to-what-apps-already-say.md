@@ -71,3 +71,45 @@ All settled. None is open.
 - The screen stays on during the film, and the lock is let go within a second of pause, minimise and close.
 - The cropped test picture shows the right quarter at both scales.
 - The host's `cargo test --locked` and `npm run check` exit 0. Deploy step: `server`, the owner's.
+
+## Outcome (2026-12-30)
+
+Built as decided. A surface that says `video` or `game` goes lossy with its second change in a row, not counting a frame
+the host sends whole by itself, and stays lossy until it has been still. `keep_awake` goes out once per round of events
+when the answer changes, and again after a `resync`. The tab's part is `keepAwake.ts`. A window on a stretched root is
+drawn again when the tab moves to a sharper screen, since its app has no reason to.
+
+**Where it differs from the brief.** `src/main.rs` got one line, the call that sends the message with the round's others.
+`wayland.gateway.ts` needed no change: it already passes on every message of the host's. A crop that changes without a
+new buffer shows at once only inside the part shown before. Any other waits for the app's next buffer, because the host
+keeps only what shows (`PROTOCOL.md`, "Scale").
+
+**Checked.** `cargo test --locked` in `apps/wayland-host` exits 0 as root and as an ordinary user. The 13 new end-to-end
+tests fail on the base commit, and nine deliberate breaks of the new code each fail a test. Clippy and rustfmt report
+nothing on these changes that the base doesn't. One hand-written client that gives no hint got the same bytes from the
+old host and the new one: 192 pictures, at scale 1 and 2, as WebP, JPEG and copies. The base commit's tab ignores
+`keep_awake`. The tests of both `linux-windows/` and `wayland/`, `check:fast`, `check:conventions`, `format:check` and
+`corpus/lint.sh` were run. The full gate is the controller's.
+
+**Walked natively**, not in the dev container (headless Chrome at 1440x900, the built backend and web, the release host,
+Debian's mpv 0.37 with `--vo=wlshm`).
+
+- mpv's clip was VP8 from the third frame, and from the sixth with its hint turned off. This was counted from the frames on
+  the page's socket, because the stats overlay shows only the last second.
+- Chrome granted the page the real lock. It was let go 34 ms after a pause, 170 ms after minimise and 88 ms after close,
+  and also on another workspace and in a hidden page. It came back each time, and after a reload.
+- GStreamer's `waylandsink` window has scale 2 on a scale-2 screen, where the old host gave it 1. Its `videocrop` cuts the
+  picture itself, so the crop is proven by the hand-written client only.
+- Chrome 159, run as a Linux app with a film, kept the screen on too. Drawing in software, it never said `video`.
+- On the session's bus, all four names Firefox may ask first (`ScreenSaver`, `PowerManagement`, the portal's `Inhibit`,
+  GNOME's `SessionManager`) answer with an error within 35 ms. Firefox's current source goes on to the next way after
+  any error, and Wayland's is the last.
+
+**Not checked here**, the owner's: a real screen, Firefox itself, and Android.
+
+1. Set the laptop's screen timeout to one minute and open the desktop in Chrome over https.
+2. Play a film in mpv for three minutes, then one in Firefox: the screen stays on.
+3. Minimise mpv and wait: the screen turns off.
+4. The same with mpv in Chrome on Android.
+
+Deploy step: `server`.

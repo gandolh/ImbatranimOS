@@ -298,6 +298,11 @@ pub enum Outbound {
         session: String,
         text: String,
     },
+    /// Whether an app in sight asks to keep the screen on.
+    KeepAwake {
+        session: String,
+        on: bool,
+    },
     TextInput {
         session: String,
         #[serde(flatten)]
@@ -305,7 +310,7 @@ pub enum Outbound {
     },
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Rect {
     pub x: u32,
     pub y: u32,
@@ -492,6 +497,13 @@ mod tests {
 
     fn sample_clipboard() -> Vec<u8> {
         encode_json(&Outbound::Clipboard { session: "abcdefghijklmnop".into(), text: "copied ș\n\"x\"".into() })
+    }
+
+    fn sample_keep_awake() -> Vec<u8> {
+        encode_json(&Outbound::KeepAwake {
+            session: "abcdefghijklmnop".into(),
+            on: true,
+        })
     }
 
     fn sample_popup() -> Vec<u8> {
@@ -746,6 +758,7 @@ mod tests {
             ("cursor-image.bin", sample_cursor_image()),
             ("request-attention.bin", sample_attention()),
             ("responding.bin", sample_responding()),
+            ("keep-awake.bin", sample_keep_awake()),
         ];
         for (name, bytes) in cases {
             let path = fixtures_dir().join(name);

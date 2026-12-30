@@ -105,6 +105,11 @@ describe("the Wayland host control protocol", () => {
     });
   });
 
+  it("decodes the host's word that an app wants the screen on", () => {
+    const [d] = new Decoder().push(fixture("keep-awake.bin"));
+    expect(d).toEqual({ kind: "json", message: { type: "keep_awake", session: "abcdefghijklmnop", on: true } });
+  });
+
   it("decodes the host's clipboard fixture", () => {
     const [d] = new Decoder().push(fixture("clipboard.bin"));
     expect(d).toEqual({

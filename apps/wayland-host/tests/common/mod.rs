@@ -54,7 +54,11 @@ impl Drop for Host {
 #[derive(Debug, PartialEq)]
 pub enum Message {
     Json(Value),
-    Frame { window: u64, width: u32, height: u32 },
+    Frame {
+        window: u64,
+        width: u32,
+        height: u32,
+    },
 }
 
 pub struct Control {
@@ -62,6 +66,33 @@ pub struct Control {
     buf: Vec<u8>,
     /// The session's Wayland socket.
     pub socket: PathBuf,
+    /// The rectangles of the last picture that `next` gave.
+    pub drawn: Vec<Drawn>,
+}
+
+/// One rectangle of a picture: x, y, width and height in the window's pixels.
+#[derive(Debug, PartialEq)]
+pub struct Drawn {
+    pub at: [u32; 4],
+    pub encoding: u8,
+    pub data: Vec<u8>,
+}
+
+fn rectangles(body: &[u8]) -> Vec<Drawn> {
+    let word = |i: usize| u32::from_le_bytes(body[i..i + 4].try_into().unwrap());
+    let mut from = 14;
+    let mut out = Vec::new();
+    while from < body.len() {
+        let end = from + 21 + word(from + 17) as usize;
+        let at = [0, 4, 8, 12].map(|i| word(from + i));
+        out.push(Drawn {
+            at,
+            encoding: body[from + 16],
+            data: body[from + 21..end].to_vec(),
+        });
+        from = end;
+    }
+    out
 }
 
 impl Control {
@@ -87,8 +118,15 @@ impl Control {
                     1 => return Some(Message::Json(serde_json::from_slice(&msg[5..]).unwrap())),
                     2 => {
                         let body = &msg[6 + msg[5] as usize..];
-                        let word = |i: usize| u32::from_le_bytes(body[i * 4..i * 4 + 4].try_into().unwrap());
-                        return Some(Message::Frame { window: word(0).into(), width: word(1), height: word(2) });
+                        let word = |i: usize| {
+                            u32::from_le_bytes(body[i * 4..i * 4 + 4].try_into().unwrap())
+                        };
+                        self.drawn = rectangles(body);
+                        return Some(Message::Frame {
+                            window: word(0).into(),
+                            width: word(1),
+                            height: word(2),
+                        });
                     }
                     _ => {}
                 }
@@ -129,7 +167,8 @@ impl Control {
     }
 
     pub fn recv(&mut self, ty: &str) -> Value {
-        self.next_of(&[ty], WAIT).unwrap_or_else(|| panic!("no {ty} from the host"))
+        self.next_of(&[ty], WAIT)
+            .unwrap_or_else(|| panic!("no {ty} from the host"))
     }
 
     /// Everything of type `ty` the host had to say about what it was sent before, for "it sent nothing".
@@ -139,7 +178,9 @@ impl Control {
         for _ in 0..2 {
             self.send(json!({"type": "session_open", "session": SID, "width": 800, "height": 600, "ratio": 1}));
             loop {
-                let v = self.next_of(&[ty, "session_ready"], WAIT).expect("the host answers");
+                let v = self
+                    .next_of(&[ty, "session_ready"], WAIT)
+                    .expect("the host answers");
                 if v["type"] == "session_ready" {
                     break;
                 }
@@ -176,12 +217,22 @@ pub fn start(extra: &[&str]) -> (Host, Control) {
         .env("XDG_RUNTIME_DIR", &dir)
         .spawn()
         .unwrap();
-    let host = Host { child, dir: dir.clone() };
+    let host = Host {
+        child,
+        dir: dir.clone(),
+    };
     let (stream, _) = listener.accept().unwrap();
     stream.set_read_timeout(Some(POLL)).unwrap();
-    let mut control = Control { stream, buf: Vec::new(), socket: PathBuf::new() };
+    let mut control = Control {
+        stream,
+        buf: Vec::new(),
+        socket: PathBuf::new(),
+        drawn: Vec::new(),
+    };
     control.recv("hello");
-    control.send(json!({"type": "session_open", "session": SID, "width": 800, "height": 600, "ratio": 1}));
+    control.send(
+        json!({"type": "session_open", "session": SID, "width": 800, "height": 600, "ratio": 1}),
+    );
     let ready = control.recv("session_ready");
     control.socket = dir.join(ready["display"].as_str().unwrap());
     (host, control)
@@ -203,6 +254,7 @@ pub struct Client {
     pub wm_dialog: u32,
     /// `xwayland_shell_v1`, which only Xwayland is offered.
     pub xwayland_shell: u32,
+    globals: HashMap<String, u32>,
 }
 
 #[derive(Clone, Copy)]
@@ -229,12 +281,16 @@ impl Client {
             seat: 0,
             wm_dialog: 0,
             xwayland_shell: 0,
+            globals: HashMap::new(),
         };
         c.req(1, 1, &REGISTRY.to_le_bytes());
         let mut globals = HashMap::new();
         for (obj, op, a) in c.roundtrip() {
             if obj == REGISTRY && op == 0 {
-                globals.insert(read_string(&a[4..]), u32::from_le_bytes(a[..4].try_into().unwrap()));
+                globals.insert(
+                    read_string(&a[4..]),
+                    u32::from_le_bytes(a[..4].try_into().unwrap()),
+                );
             }
         }
         c.compositor = c.bind(&globals, "wl_compositor", 4);
@@ -247,7 +303,21 @@ impl Client {
         if globals.contains_key("xwayland_shell_v1") {
             c.xwayland_shell = c.bind(&globals, "xwayland_shell_v1", 1);
         }
+        c.globals = globals;
         c
+    }
+
+    /// Binds one more global of the host's.
+    pub fn global(&mut self, iface: &str) -> u32 {
+        let globals = self.globals.clone();
+        self.bind(&globals, iface, 1)
+    }
+
+    /// Asks the global `manager` for an object of this surface, as most extensions of it work.
+    pub fn of_surface(&mut self, manager: u32, surface: u32) -> u32 {
+        let id = self.new_id();
+        self.req(manager, 1, &args(&[id as i32, surface as i32]));
+        id
     }
 
     fn bind(&mut self, globals: &HashMap<String, u32>, iface: &str, version: i32) -> u32 {
@@ -267,7 +337,9 @@ impl Client {
     }
 
     pub fn req(&mut self, obj: u32, op: u16, args: &[u8]) {
-        self.stream.write_all(&Client::message(obj, op, args)).unwrap();
+        self.stream
+            .write_all(&Client::message(obj, op, args))
+            .unwrap();
     }
 
     fn req_with_fd(&mut self, obj: u32, op: u16, args: &[u8], fd: impl AsFd) {
@@ -276,7 +348,13 @@ impl Client {
         let mut cmsg = SendAncillaryBuffer::new(&mut space);
         let fds = [fd.as_fd()];
         assert!(cmsg.push(SendAncillaryMessage::ScmRights(&fds)));
-        sendmsg(&self.stream, &[IoSlice::new(&msg)], &mut cmsg, SendFlags::empty()).unwrap();
+        sendmsg(
+            &self.stream,
+            &[IoSlice::new(&msg)],
+            &mut cmsg,
+            SendFlags::empty(),
+        )
+        .unwrap();
     }
 
     pub fn new_id(&mut self) -> u32 {
@@ -323,10 +401,18 @@ impl Client {
         let surface = self.new_id();
         self.req(self.compositor, 0, &surface.to_le_bytes());
         let xdg_surface = self.new_id();
-        self.req(self.wm_base, 2, &args(&[xdg_surface as i32, surface as i32]));
+        self.req(
+            self.wm_base,
+            2,
+            &args(&[xdg_surface as i32, surface as i32]),
+        );
         let toplevel = self.new_id();
         self.req(xdg_surface, 1, &toplevel.to_le_bytes());
-        Toplevel { surface, xdg_surface, toplevel }
+        Toplevel {
+            surface,
+            xdg_surface,
+            toplevel,
+        }
     }
 
     /// Its first picture, 4 by 4 pixels: the host announces it.
@@ -345,17 +431,23 @@ impl Client {
 
     /// A picture of `size`, every byte of it `shade`. One the host has already changes nothing for it.
     pub fn draw(&mut self, t: Toplevel, (w, h): (i32, i32), shade: u8) {
+        let buffer = self.buffer((w, h), &vec![shade; (w * h * 4) as usize]);
+        self.req(t.surface, 1, &args(&[buffer as i32, 0, 0]));
+        self.req(t.surface, 2, &args(&[0, 0, w, h]));
+        self.req(t.surface, 6, &[]);
+    }
+
+    /// A `wl_buffer` of `size` that holds these bytes: blue, green, red and an unused one for each pixel.
+    pub fn buffer(&mut self, (w, h): (i32, i32), pixels: &[u8]) -> u32 {
         let fd = rustix::fs::memfd_create("buffer", rustix::fs::MemfdFlags::CLOEXEC).unwrap();
         let mut file = std::fs::File::from(fd);
-        file.write_all(&vec![shade; (w * h * 4) as usize]).unwrap();
+        file.write_all(pixels).unwrap();
         let pool = self.new_id();
         let shm = self.shm;
         self.req_with_fd(shm, 0, &args(&[pool as i32, w * h * 4]), &file);
         let buffer = self.new_id();
         self.req(pool, 0, &args(&[buffer as i32, 0, w, h, w * 4, 1]));
-        self.req(t.surface, 1, &args(&[buffer as i32, 0, 0]));
-        self.req(t.surface, 2, &args(&[0, 0, w, h]));
-        self.req(t.surface, 6, &[]);
+        buffer
     }
 
     pub fn destroy(&mut self, t: Toplevel) {
@@ -365,13 +457,21 @@ impl Client {
     }
 
     pub fn set_parent(&mut self, t: Toplevel, parent: Option<Toplevel>) {
-        self.req(t.toplevel, 1, &parent.map_or(0, |p| p.toplevel).to_le_bytes());
+        self.req(
+            t.toplevel,
+            1,
+            &parent.map_or(0, |p| p.toplevel).to_le_bytes(),
+        );
     }
 
     /// The serials of the `xdg_wm_base.ping`s that reached the client by now.
     pub fn pings(&mut self) -> Vec<Vec<u8>> {
         let wm_base = self.wm_base;
-        self.roundtrip().into_iter().filter(|e| e.0 == wm_base && e.1 == 0).map(|e| e.2).collect()
+        self.roundtrip()
+            .into_iter()
+            .filter(|e| e.0 == wm_base && e.1 == 0)
+            .map(|e| e.2)
+            .collect()
     }
 
     pub fn pong(&mut self, serial: &[u8]) {

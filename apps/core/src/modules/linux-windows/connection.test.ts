@@ -776,3 +776,44 @@ describe("a page that is signed out", WITH_WAITS, () => {
     expect(FakeSocket.all).toHaveLength(3);
   });
 });
+
+describe("an app that asks to keep the screen on", WITH_WAITS, () => {
+  let held = 0;
+
+  beforeEach(() => {
+    held = 0;
+    const release = async () => void (held -= 1);
+    const request = async () => {
+      held += 1;
+      return { released: false, release };
+    };
+    Object.defineProperty(navigator, "wakeLock", { configurable: true, value: { request } });
+  });
+  afterEach(() => void Reflect.deleteProperty(navigator, "wakeLock"));
+
+  it("has it until the host says otherwise, or until the connection goes", async () => {
+    const socket = await connected();
+    socket.say({ type: "keep_awake", on: true });
+    await vi.waitFor(() => expect(held).toBe(1), SOON);
+    socket.say({ type: "keep_awake", on: false });
+    await vi.waitFor(() => expect(held).toBe(0), SOON);
+    socket.say({ type: "keep_awake", on: true });
+    await vi.waitFor(() => expect(held).toBe(1), SOON);
+    socket.onclose?.({ code: 1006 });
+    await vi.waitFor(() => expect(held).toBe(0), SOON);
+  });
+});
+
+describe("a message of a newer host", WITH_WAITS, () => {
+  it("changes nothing, and the next one counts", async () => {
+    const socket = await connected();
+    socket.say(created(5));
+    const before = useLinuxWindowsStore.getState();
+    const sent = socket.sent.length;
+    socket.say({ type: "not_known_yet", toplevel: 5, on: true });
+    expect(useLinuxWindowsStore.getState()).toBe(before);
+    expect(socket.sent).toHaveLength(sent);
+    socket.say({ type: "toplevel_destroyed", toplevel: 5 });
+    expect(linuxWindows()).toHaveLength(0);
+  });
+});

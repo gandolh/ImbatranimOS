@@ -1,6 +1,6 @@
 ---
 summary: Research (2026-12-22) on how to organise rendering for the whole OS, asked after LinuxServer's Webtop 4.1 and Selkies posts. Wayland is not the overhead (about 96 bytes of messages a frame; the pixels stay in shared memory), so it stays as the contract with apps and our own work goes into the frame protocol to the tab, which already exists. The OS's own apps keep costing the server nothing to draw. Order - measure again, faster colour conversion, small windows first, VP8 on the GPU; then app compatibility and running without Docker; then a tile cache or our own codec, each only when a number calls for it. Steps 1 to 6 and 8 are briefs 201 to 207 (filed 2026-12-22); nothing is built.
-updated: 2026-12-22
+updated: 2026-12-30
 ---
 
 # Research: a plan for rendering (2026-12-22)
@@ -91,6 +91,7 @@ that evening. They have to be taken again before anything is built on them.
    an SDL game.
 6. **The host listens to what apps already say:** content type (video starts at once), idle inhibit (the screen stays
    on during a film) and viewport crop (GStreamer's video sink needs it). All are standard extensions that smithay has.
+   Built on 2026-12-30 ([brief 206](../briefs/done/206-the-host-listens-to-what-apps-already-say.md)).
 7. **Apps that draw on the GPU,** after step 4 proves the device works in the container. The host can ask for linear
    buffers and read them with `mmap`, with no OpenGL of its own (smithay has the calls; UNVERIFIED on a real device).
    Apps from Nix need Nix's Mesa at `/run/opengl-driver`.

@@ -28,6 +28,7 @@ use smithay::input::pointer::{
 };
 use smithay::input::{Seat, SeatHandler, SeatState};
 use smithay::output::{Mode, Output, PhysicalProperties, Scale, Subpixel};
+use smithay::reexports::wayland_protocols::wp::content_type::v1::server::wp_content_type_v1::Type as ContentType;
 use smithay::reexports::wayland_protocols::xdg::decoration::zv1::server::zxdg_toplevel_decoration_v1::Mode as DecorationMode;
 use smithay::reexports::wayland_protocols::xdg::shell::server::xdg_toplevel;
 use smithay::reexports::wayland_server::backend::{ClientData, ClientId, DisconnectReason, ObjectId};
@@ -44,6 +45,7 @@ use smithay::wayland::compositor::{
     with_surface_tree_upward, BufferAssignment, CompositorClientState, CompositorHandler, CompositorState, Damage,
     SubsurfaceCachedState, SurfaceAttributes, SurfaceData, TraversalAction,
 };
+use smithay::wayland::content_type::ContentTypeSurfaceCachedState;
 use smithay::wayland::cursor_shape::CursorShapeManagerState;
 use smithay::wayland::fractional_scale::with_fractional_scale;
 use smithay::wayland::output::OutputHandler;
@@ -77,8 +79,8 @@ use crate::clipboard::{
 };
 use crate::cursor::{Cursor, Shown};
 use crate::pixels::{
-    clip_signed, map_rect, output_scale, surface_size, window_scale, Canvas, Encoding, Layer, Lossy, ShmFormat,
-    SurfaceImage,
+    clip_signed, intersect, map_rect, output_scale, root_scale, surface_size, Canvas, Crop,
+    Encoding, Layer, Lossy, ShmFormat, SurfaceImage,
 };
 use crate::protocol::{encode_frame_body, Decorations, Geometry, Outbound, PopupInfo, Rect, ToplevelInfo};
 use crate::xwayland::XwaylandConfig;
@@ -388,15 +390,45 @@ fn tell_scale(output: &Output, scale: u32, surface: &WlSurface, states: &Surface
     with_fractional_scale(states, |fs| fs.set_preferred_scale(scale as f64));
 }
 
-fn viewport_size(states: &SurfaceData) -> Option<(i32, i32)> {
-    let viewport = states.cached_state.get::<ViewportCachedState>().current().size();
-    viewport.map(|v| (v.w, v.h))
+/// How an app wants a surface's buffer shown.
+struct View {
+    buffer_scale: i32,
+    /// The part of the buffer (x, y, width and height), in its pixels over its scale, and the size it is shown at.
+    source: Option<[f64; 4]>,
+    size: Option<(i32, i32)>,
+}
+
+impl View {
+    fn of(states: &SurfaceData, buffer_scale: i32) -> View {
+        let viewport = *states.cached_state.get::<ViewportCachedState>().current();
+        View {
+            buffer_scale,
+            source: viewport.src.map(|s| [s.loc.x, s.loc.y, s.size.w, s.size.h]),
+            size: viewport.size().map(|s| (s.w, s.h)),
+        }
+    }
+
+    fn crop(&self, buffer: (u32, u32)) -> Crop {
+        Crop::new(self.source, self.buffer_scale, buffer)
+    }
+
+    fn surface_size(&self, buffer: (u32, u32)) -> (u32, u32) {
+        surface_size(buffer, self.buffer_scale, self.size)
+    }
+}
+
+fn says_video(states: &SurfaceData) -> bool {
+    let mut cached = states.cached_state.get::<ContentTypeSurfaceCachedState>();
+    matches!(
+        cached.current().content_type(),
+        ContentType::Video | ContentType::Game
+    )
 }
 
 fn copy_buffer(
     buffer: &WlBuffer,
     damage: &[Damage],
-    (buffer_scale, viewport): (i32, Option<(i32, i32)>),
+    view: &View,
     image: &mut SurfaceImage,
 ) -> Option<Vec<Rect>> {
     with_buffer_contents(buffer, |ptr, len, data| {
@@ -406,27 +438,33 @@ fn copy_buffer(
             _ => return None,
         };
         let (w, h) = (data.width.max(0) as u32, data.height.max(0) as u32);
-        let (sw, sh) = surface_size((w, h), buffer_scale, viewport);
+        let (sw, sh) = view.surface_size((w, h));
+        let crop = view.crop((w, h));
+        let part = crop.pixels((w, h))?;
+        // Another part of the picture is new here, whatever the app says that it drew.
+        let damage = if image.part == part { damage } else { &[] };
         let rects: Vec<Rect> = damage
             .iter()
             .filter_map(|d| match d {
                 Damage::Surface(r) => clip_signed(r.loc.x, r.loc.y, r.size.w, r.size.h, sw, sh)
-                    .map(|r| map_rect(r, (sw, sh), (w, h))),
+                    .map(|r| crop.under(r, (sw, sh))),
                 Damage::Buffer(r) => clip_signed(r.loc.x, r.loc.y, r.size.w, r.size.h, w, h),
+            })
+            .filter_map(|r| intersect(r, part))
+            .map(|r| Rect {
+                x: r.x - part.x,
+                y: r.y - part.y,
+                ..r
             })
             .collect();
         // SAFETY: smithay hands us the client's mapped pool for the
         // duration of this closure; we only read inside it.
         let pool = unsafe { std::slice::from_raw_parts(ptr, len) };
-        let changed = image.copy_from_shm(
-            pool,
-            data.offset.max(0) as usize,
-            w,
-            h,
-            data.stride.max(0) as usize,
-            format,
-            &rects,
-        )?;
+        let stride = data.stride.max(0) as usize;
+        let start = data.offset.max(0) as usize + part.y as usize * stride + part.x as usize * 4;
+        let changed = image.copy_from_shm(pool, start, part.w, part.h, stride, format, &rects)?;
+        image.buffer = (w, h);
+        image.part = part;
         image.surface_width = sw;
         image.surface_height = sh;
         Some(changed)
@@ -481,6 +519,8 @@ pub struct SessionState {
     cursor_status: CursorImageStatus,
     cursor_changed: bool,
     cursor: Shown,
+    /// Whether the tab was told to keep the screen on.
+    keeps_awake: bool,
     pending_callbacks: Vec<WlSurface>,
     pub outbox: Vec<Outbound>,
     started: Instant,
@@ -564,6 +604,7 @@ impl SessionState {
             cursor_status: CursorImageStatus::default_named(),
             cursor_changed: false,
             cursor: Shown::default(),
+            keeps_awake: false,
             pending_callbacks: Vec::new(),
             outbox: Vec::new(),
             started,
@@ -618,6 +659,12 @@ impl SessionState {
                 },
                 |_, _, _| true,
             );
+        }
+        // A stretched root takes the output's scale, and nothing makes its app draw again.
+        for i in 0..self.windows.len() {
+            if self.windows[i].mapped {
+                self.refresh_window(i, &[]);
+            }
         }
     }
 
@@ -835,6 +882,8 @@ impl SessionState {
         self.send_cursor(cursor);
         self.announce_clients();
         self.text_input_resync();
+        // A new tab lets its screen turn off until it is told.
+        self.keeps_awake = false;
     }
 
     fn redraw_all(&mut self) {
@@ -1115,7 +1164,12 @@ impl SessionState {
             .images
             .get(&root.id())
             .filter(|i| !i.is_empty())
-            .map(|i| ((i.surface_width, i.surface_height), window_scale(i.width, i.surface_width)));
+            .map(|i| {
+                (
+                    (i.surface_width, i.surface_height),
+                    root_scale(i, self.output_scale),
+                )
+            });
         let Some((size, scale)) = root_size else {
             self.windows[index].layout = layout;
             self.unmap(index);
@@ -1629,19 +1683,19 @@ impl CompositorHandler for SessionState {
             |_, _, _| TraversalAction::DoChildren(()),
             |surf, states, _| {
                 tell_scale(output, scale, surf, states);
-                let viewport = viewport_size(states);
+                let says_video = says_video(states);
                 let mut attrs = states.cached_state.get::<SurfaceAttributes>();
                 let current = attrs.current();
                 let buffer = current.buffer.take();
                 let damage = std::mem::take(&mut current.damage);
-                let buffer_scale = current.buffer_scale;
+                let view = View::of(states, current.buffer_scale);
                 if !current.frame_callbacks.is_empty() {
                     wants_frame.push(surf.clone());
                 }
                 match buffer {
                     Some(BufferAssignment::NewBuffer(buffer)) => {
                         let image = images.entry(surf.id()).or_default();
-                        if let Some(rects) = copy_buffer(&buffer, &damage, (buffer_scale, viewport), image) {
+                        if let Some(rects) = copy_buffer(&buffer, &damage, &view, image) {
                             changed.push((surf.id(), rects));
                         }
                         buffer.release();
@@ -1651,10 +1705,17 @@ impl CompositorHandler for SessionState {
                     }
                     None => {
                         if let Some(image) = images.get_mut(&surf.id()).filter(|i| !i.is_empty()) {
-                            let size = surface_size((image.width, image.height), buffer_scale, viewport);
+                            // The app has its buffer back: a part the host didn't keep comes with the next one.
+                            if let Some(part) = view.crop(image.buffer).pixels(image.buffer) {
+                                image.crop_to(part);
+                            }
+                            let size = view.surface_size((image.width, image.height));
                             (image.surface_width, image.surface_height) = size;
                         }
                     }
+                }
+                if let Some(image) = images.get_mut(&surf.id()) {
+                    image.says_video = says_video;
                 }
             },
             |_, _, _| true,
@@ -1682,6 +1743,7 @@ impl CompositorHandler for SessionState {
     fn destroyed(&mut self, surface: &WlSurface) {
         let id = surface.id();
         self.images.remove(&id);
+        self.stubs.inhibitors.retain(|s| s != surface);
         if matches!(&self.cursor_status, CursorImageStatus::Surface(c) if c == surface) {
             self.cursor_changed = true;
         }
@@ -2063,6 +2125,23 @@ impl SessionState {
 
     fn send_cursor(&mut self, cursor: Cursor) {
         self.outbox.push(Outbound::Cursor { session: self.id.clone(), name: cursor.name, image: cursor.image });
+    }
+}
+
+impl SessionState {
+    /// Tells the tab when an app begins or stops to ask for a screen that stays on. Only a window in sight counts.
+    pub fn flush_keep_awake(&mut self) {
+        let on = self.stubs.inhibitors.iter().any(|surface| {
+            self.index_of_root(&root_of(surface))
+                .is_some_and(|i| self.windows[i].mapped && self.is_live(i))
+        });
+        if on != self.keeps_awake {
+            self.keeps_awake = on;
+            self.outbox.push(Outbound::KeepAwake {
+                session: self.id.clone(),
+                on,
+            });
+        }
     }
 }
 

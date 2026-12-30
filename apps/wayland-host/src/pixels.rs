@@ -46,6 +46,8 @@ const SCROLL_MIN_VOTES: u32 = 3;
 
 const LOSSY_MIN_AREA: u64 = 240 * 135;
 const LOSSY_HOT_FRAMES: u32 = 6;
+/// Enough changed frames in a row where the app says that it shows a video or a game.
+const LOSSY_SAID_FRAMES: u32 = 2;
 const LOSSY_SAME_REGION: f64 = 0.5;
 const LOSSY_FOLLOW_GROWTH: f64 = 1.5;
 const LOSSY_SETTLE_TICKS: u32 = 8;
@@ -55,13 +57,86 @@ const JPEG_QUALITY: u8 = 80;
 struct Hot {
     rect: Rect,
     history: u8,
+    /// How many frames in a row changed it, without those the host sent whole by itself.
+    row: u32,
     quiet: u32,
     lossy_sent: bool,
 }
 
 impl Hot {
+    fn new(rect: Rect, whole: bool) -> Hot {
+        Hot {
+            rect,
+            history: 1,
+            row: u32::from(!whole),
+            quiet: 0,
+            lossy_sent: false,
+        }
+    }
+
     fn is_hot(&self) -> bool {
         self.history.count_ones() >= LOSSY_HOT_FRAMES
+    }
+
+    fn is_video(&self, said: bool) -> bool {
+        self.is_hot() || (said && (self.lossy_sent || self.row >= LOSSY_SAID_FRAMES))
+    }
+}
+
+/// The part of a buffer a surface shows, in the buffer's pixels. An app may ask for parts of a pixel.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Crop {
+    x: f64,
+    y: f64,
+    w: f64,
+    h: f64,
+}
+
+impl Crop {
+    /// `source` is a viewport's source rectangle (x, y, width and height), in the buffer's pixels over its scale.
+    pub fn new(source: Option<[f64; 4]>, buffer_scale: i32, buffer: (u32, u32)) -> Crop {
+        let scale = buffer_scale.max(1) as f64;
+        match source {
+            Some([x, y, w, h]) => Crop {
+                x: x * scale,
+                y: y * scale,
+                w: w * scale,
+                h: h * scale,
+            },
+            None => Crop {
+                x: 0.0,
+                y: 0.0,
+                w: buffer.0 as f64,
+                h: buffer.1 as f64,
+            },
+        }
+    }
+
+    /// The whole pixels it touches, or None when it lies outside the buffer.
+    pub fn pixels(&self, buffer: (u32, u32)) -> Option<Rect> {
+        clip(
+            grown(self.x, self.y, self.x + self.w, self.y + self.h),
+            buffer.0,
+            buffer.1,
+        )
+    }
+
+    /// The buffer's pixels under `r`, a part of the surface that shows the crop at `size`.
+    pub fn under(&self, r: Rect, size: (u32, u32)) -> Rect {
+        let x = |at: u32| self.x + at as f64 * self.w / size.0 as f64;
+        let y = |at: u32| self.y + at as f64 * self.h / size.1 as f64;
+        grown(x(r.x), y(r.y), x(r.x + r.w), y(r.y + r.h))
+    }
+}
+
+/// A rectangle's edges, moved outwards to whole pixels.
+fn grown(x0: f64, y0: f64, x1: f64, y1: f64) -> Rect {
+    let (x, y) = (x0.floor() as u32, y0.floor() as u32);
+    Rect {
+        x,
+        y,
+        w: x1.ceil() as u32 - x,
+        h: y1.ceil() as u32 - y,
     }
 }
 
@@ -71,6 +146,11 @@ pub struct SurfaceImage {
     pub height: u32,
     pub surface_width: u32,
     pub surface_height: u32,
+    /// The size of the app's buffer, and the part of it that these pixels are.
+    pub buffer: (u32, u32),
+    pub part: Rect,
+    /// The app says that it shows a video or a game.
+    pub says_video: bool,
     rgba: Vec<u8>,
 }
 
@@ -81,6 +161,23 @@ impl SurfaceImage {
 
     pub fn rgba(&self) -> &[u8] {
         &self.rgba
+    }
+
+    /// Keeps only `part` of the buffer, when it holds that and more.
+    pub fn crop_to(&mut self, part: Rect) {
+        let held = self.part;
+        if held == part || !contains(held, part) {
+            return;
+        }
+        let (left, top) = ((part.x - held.x) as usize, (part.y - held.y) as usize);
+        let (row, span) = (self.width as usize * 4, part.w as usize * 4);
+        let rows = self.rgba.chunks_exact(row).skip(top).take(part.h as usize);
+        self.rgba = rows
+            .flat_map(|r| &r[left * 4..left * 4 + span])
+            .copied()
+            .collect();
+        (self.width, self.height) = (part.w, part.h);
+        self.part = part;
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -251,13 +348,14 @@ impl Canvas {
         }
     }
 
-    fn observe(&mut self, rects: &[Rect]) -> Option<Rect> {
+    fn observe(&mut self, rects: &[Rect], whole: bool, layers: &[Layer]) -> Option<Rect> {
         #[cfg(feature = "profile")]
         let _span = span(Stage::Choose);
         let big = rects.iter().copied().filter(|r| area(*r) >= LOSSY_MIN_AREA).max_by_key(|r| area(*r));
         match (&mut self.hot, big) {
             (Some(hot), Some(b)) if overlap(hot.rect, b) >= LOSSY_SAME_REGION => {
                 hot.history = (hot.history << 1) | 1;
+                hot.row = if whole { 0 } else { hot.row + 1 };
                 if area(b) as f64 <= area(hot.rect) as f64 * LOSSY_FOLLOW_GROWTH {
                     hot.rect = b;
                 }
@@ -265,18 +363,36 @@ impl Canvas {
             }
             (Some(hot), b) => {
                 hot.history <<= 1;
+                hot.row = 0;
                 if let Some(b) = b {
                     if !hot.lossy_sent && !hot.is_hot() {
-                        *hot = Hot { rect: b, history: 1, quiet: 0, lossy_sent: false };
+                        *hot = Hot::new(b, whole);
                     }
                 }
             }
             (None, Some(b)) => {
-                self.hot = Some(Hot { rect: b, history: 1, quiet: 0, lossy_sent: false });
+                self.hot = Some(Hot::new(b, whole));
             }
             (None, None) => {}
         }
-        self.hot.filter(|h| h.is_hot()).map(|h| h.rect)
+        self.hot
+            .filter(|h| h.is_video(self.says_video(h.rect, layers)))
+            .map(|h| h.rect)
+    }
+
+    /// Whether `r` lies on a surface whose app says that it shows a video or a game.
+    fn says_video(&self, r: Rect, layers: &[Layer]) -> bool {
+        layers.iter().filter(|l| l.image.says_video).any(|l| {
+            clip_signed(
+                l.x,
+                l.y,
+                l.width as i32,
+                l.height as i32,
+                self.width,
+                self.height,
+            )
+            .is_some_and(|on| contains(on, r))
+        })
     }
 
     fn opaque(&self, r: Rect) -> bool {
@@ -344,7 +460,7 @@ impl Canvas {
             }
         }
         let lossy = if encoding == Encoding::Webp && !std::mem::take(&mut self.settle) {
-            self.observe(&rects)
+            self.observe(&rects, whole, layers)
         } else {
             None
         };
@@ -700,6 +816,15 @@ pub fn window_scale(buffer_width: u32, surface_width: u32) -> u32 {
     ((buffer_width as f64 / surface_width as f64).round() as u32).clamp(1, MAX_SCALE)
 }
 
+/// The scale of the window on this root. A stretched one, such as a single pixel under a video, says nothing about what
+/// lies on it, so its window is as sharp as the screen.
+pub fn root_scale(root: &SurfaceImage, screen: u32) -> u32 {
+    if root.surface_width > root.width || root.surface_height > root.height {
+        return screen;
+    }
+    window_scale(root.width, root.surface_width)
+}
+
 pub fn map_rect(r: Rect, from: (u32, u32), to: (u32, u32)) -> Rect {
     if from == to || from.0 == 0 || from.1 == 0 {
         return r;
@@ -723,7 +848,7 @@ fn area(r: Rect) -> u64 {
     r.w as u64 * r.h as u64
 }
 
-fn intersect(a: Rect, b: Rect) -> Option<Rect> {
+pub fn intersect(a: Rect, b: Rect) -> Option<Rect> {
     let x0 = a.x.max(b.x);
     let y0 = a.y.max(b.y);
     let x1 = (a.x + a.w).min(b.x + b.w);
@@ -1188,6 +1313,95 @@ mod tests {
     }
 
     #[test]
+    fn a_stretched_roots_window_has_the_screens_scale() {
+        let root = |pixels: (u32, u32), size: (u32, u32)| SurfaceImage {
+            width: pixels.0,
+            height: pixels.1,
+            surface_width: size.0,
+            surface_height: size.1,
+            ..SurfaceImage::default()
+        };
+        assert_eq!(root_scale(&root((1, 1), (640, 360)), 2), 2);
+        assert_eq!(root_scale(&root((1, 1), (640, 360)), 1), 1);
+        assert_eq!(root_scale(&root((640, 1), (640, 360)), 2), 2);
+        assert_eq!(root_scale(&root((640, 360), (640, 360)), 2), 1);
+        assert_eq!(root_scale(&root((1280, 720), (640, 360)), 1), 2);
+    }
+
+    #[test]
+    fn a_crop_takes_every_pixel_it_touches_and_none_outside_the_buffer() {
+        let part = |source: [f64; 4], scale: i32| {
+            Crop::new(Some(source), scale, (100, 50)).pixels((100, 50))
+        };
+        assert_eq!(
+            Crop::new(None, 2, (100, 50)).pixels((100, 50)),
+            Some(Rect {
+                x: 0,
+                y: 0,
+                w: 100,
+                h: 50
+            })
+        );
+        assert_eq!(
+            part([10.0, 5.0, 20.0, 10.0], 1),
+            Some(Rect {
+                x: 10,
+                y: 5,
+                w: 20,
+                h: 10
+            })
+        );
+        assert_eq!(
+            part([10.0, 5.0, 20.0, 10.0], 2),
+            Some(Rect {
+                x: 20,
+                y: 10,
+                w: 40,
+                h: 20
+            })
+        );
+        assert_eq!(
+            part([10.5, 5.25, 20.0, 10.0], 1),
+            Some(Rect {
+                x: 10,
+                y: 5,
+                w: 21,
+                h: 11
+            })
+        );
+        assert_eq!(
+            part([10.5, 5.5, 20.0, 10.0], 2),
+            Some(Rect {
+                x: 21,
+                y: 11,
+                w: 40,
+                h: 20
+            })
+        );
+        assert_eq!(
+            part([90.0, 40.0, 20.0, 20.0], 1),
+            Some(Rect {
+                x: 90,
+                y: 40,
+                w: 10,
+                h: 10
+            })
+        );
+        assert_eq!(part([100.0, 0.0, 20.0, 20.0], 1), None);
+    }
+
+    #[test]
+    fn a_place_on_a_cropped_surface_is_found_in_its_buffer() {
+        let at = |x, y, w, h| Rect { x, y, w, h };
+        let crop = Crop::new(Some([10.5, 0.0, 10.0, 20.0]), 1, (100, 50));
+        assert_eq!(crop.under(at(0, 0, 10, 20), (10, 20)), at(10, 0, 11, 20));
+        assert_eq!(crop.under(at(3, 4, 1, 1), (10, 20)), at(13, 4, 2, 1));
+        assert_eq!(crop.under(at(4, 4, 2, 2), (20, 40)), at(12, 2, 2, 1));
+        let whole = Crop::new(None, 1, (4, 4));
+        assert_eq!(whole.under(at(1, 1, 1, 1), (3, 3)), at(1, 1, 2, 2));
+    }
+
+    #[test]
     fn rectangles_map_between_scales_grown_to_whole_pixels() {
         let r = Rect { x: 1, y: 1, w: 1, h: 1 };
         assert_eq!(map_rect(r, (10, 10), (10, 10)), r);
@@ -1328,6 +1542,124 @@ mod tests {
             assert_eq!(encodings(&next), [ENC_VP8]);
             assert!(!keyframe(&next[0]), "then deltas");
         }
+    }
+
+    fn said_video(alpha: u8) -> (SurfaceImage, Canvas) {
+        let (mut img, c) = video_window(alpha);
+        img.says_video = true;
+        (img, c)
+    }
+
+    #[test]
+    fn a_video_its_app_names_goes_lossy_at_its_second_change_in_a_row() {
+        let (img, mut c) = said_video(255);
+        let words = Rect {
+            x: 0,
+            y: 400,
+            w: 300,
+            h: 18,
+        };
+        assert_eq!(
+            encodings(&vp8_frame(&mut c, &img, &[VIDEO])),
+            [ENC_WEBP_LOSSLESS]
+        );
+        assert_eq!(
+            encodings(&vp8_frame(&mut c, &img, &[words])),
+            [ENC_WEBP_LOSSLESS]
+        );
+        assert_eq!(
+            encodings(&vp8_frame(&mut c, &img, &[VIDEO])),
+            [ENC_WEBP_LOSSLESS],
+            "not in a row"
+        );
+        let second = vp8_frame(&mut c, &img, &[VIDEO]);
+        assert!(keyframe(&second[0]));
+        // It stays a video while other parts of the window change between its pictures.
+        assert_eq!(
+            encodings(&vp8_frame(&mut c, &img, &[words])),
+            [ENC_WEBP_LOSSLESS]
+        );
+        assert_eq!(encodings(&vp8_frame(&mut c, &img, &[VIDEO])), [ENC_VP8]);
+    }
+
+    #[test]
+    fn a_picture_the_host_sends_whole_by_itself_is_no_change_of_a_named_video() {
+        let (img, mut c) = said_video(255);
+        let whole = Rect {
+            x: 0,
+            y: 0,
+            w: 640,
+            h: 480,
+        };
+        c.send_whole();
+        assert_eq!(
+            encodings(&vp8_frame(&mut c, &img, &[])),
+            [ENC_WEBP_LOSSLESS]
+        );
+        assert_eq!(
+            encodings(&vp8_frame(&mut c, &img, &[whole])),
+            [ENC_WEBP_LOSSLESS]
+        );
+        assert_eq!(encodings(&vp8_frame(&mut c, &img, &[whole])), [ENC_VP8]);
+    }
+
+    #[test]
+    fn a_named_video_still_has_to_be_large_and_opaque_and_ends_sharp() {
+        let (img, mut c) = said_video(200);
+        for _ in 0..5 {
+            assert_eq!(
+                encodings(&vp8_frame(&mut c, &img, &[VIDEO])),
+                [ENC_WEBP_LOSSLESS]
+            );
+        }
+        let (img, mut c) = said_video(255);
+        for _ in 0..5 {
+            let small = Rect {
+                w: 239,
+                h: 135,
+                ..VIDEO
+            };
+            assert_eq!(
+                encodings(&vp8_frame(&mut c, &img, &[small])),
+                [ENC_WEBP_LOSSLESS]
+            );
+        }
+        for _ in 0..3 {
+            vp8_frame(&mut c, &img, &[VIDEO]);
+        }
+        for _ in 0..LOSSY_SETTLE_TICKS - 1 {
+            assert!(vp8_frame(&mut c, &img, &[]).is_empty());
+        }
+        assert_eq!(
+            encodings(&vp8_frame(&mut c, &img, &[])),
+            [ENC_WEBP_LOSSLESS]
+        );
+    }
+
+    #[test]
+    fn only_what_lies_on_the_surface_that_says_video_counts_sooner() {
+        let (page, mut c) = video_window(255);
+        let pool = bgra_pool(480, 270, 480 * 4, |x, y| [x as u8, y as u8, 9, 255]);
+        let mut video = SurfaceImage::default();
+        video
+            .copy_from_shm(&pool, 0, 480, 270, 480 * 4, ShmFormat::Argb8888, &[])
+            .unwrap();
+        video.says_video = true;
+        let mut draw = |damage: Rect| {
+            c.tick();
+            c.damage(damage.x as i32, damage.y as i32, damage.w, damage.h);
+            let layers = [
+                Layer::at(0, 0, &page),
+                Layer::at(VIDEO.x as i32, VIDEO.y as i32, &video),
+            ];
+            encodings(&c.take_frame(&layers, Encoding::Webp, Lossy::Vp8))
+        };
+        let beside = Rect { x: 60, ..VIDEO };
+        assert_eq!(
+            [draw(beside), draw(beside), draw(beside)],
+            [[ENC_WEBP_LOSSLESS]; 3]
+        );
+        assert_eq!(draw(VIDEO), [ENC_VP8]);
     }
 
     #[test]

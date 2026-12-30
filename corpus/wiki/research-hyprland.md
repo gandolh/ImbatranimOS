@@ -1,6 +1,6 @@
 ---
 summary: Research (2026-12-23) on what our window manager and Wayland host can take from Hyprland, a tiling Wayland compositor. Its looks and GPU work don't fit; its window rules do. Five gaps in our Linux windows are worth a brief each - a covered window keeps streaming (every window behind the front one on a phone), a hung app can't be closed, dialogs open as strangers, a slow app opens on the wrong workspace and takes the keyboard, and full screen only maximizes. Four more are the owner's taste. Filed the same day as briefs 208 to 214, two of the four taste ideas among them; nothing is built.
-updated: 2026-12-23
+updated: 2026-12-30
 ---
 
 # Research: what we can take from Hyprland (2026-12-23)
@@ -118,8 +118,8 @@ In this order. Sizes are a guess at the change, not a measurement.
 | Plugins, a configuration language | Add-ons and Settings do this job |
 | Using its code | Different language and shape. It is BSD-3-Clause, so ideas and short parts would be allowed with credit |
 
-Content type, keeping the screen on and cropped video are already
-[brief 206](../briefs/todo/206-the-host-listens-to-what-apps-already-say.md).
+Content type, keeping the screen on and cropped video are built since 2026-12-30,
+[brief 206](../briefs/done/206-the-host-listens-to-what-apps-already-say.md).
 
 ## Order and overlap
 

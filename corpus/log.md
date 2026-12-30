@@ -7251,7 +7251,7 @@ Filed from [the rendering plan](wiki/research-rendering-plan.md), at the owner's
   graphics chip: a script the owner runs once; nothing goes into the OS.
 - [Brief 205](briefs/superseded/205-linux-apps-start-on-wayland.md), Linux apps start on Wayland: Chromium, VS Code and SDL
   games stop going through X11.
-- [Brief 206](briefs/todo/206-the-host-listens-to-what-apps-already-say.md), The host listens to what apps already say:
+- [Brief 206](briefs/done/206-the-host-listens-to-what-apps-already-say.md), The host listens to what apps already say:
   video starts sooner, the screen stays on during a film, and a cropped video shows right.
 - [Brief 207](briefs/done/207-imbatranimos-runs-without-docker.md), imbatranimOS runs without Docker: a systemd service on
   Debian and Ubuntu, listening on the machine itself only.
@@ -9379,3 +9379,11 @@ before the first X11 app is offered to it as the old `STRING` type only when Lat
 The Marketplace builds Office, Accessories, Developer and Games from imbatranim-apps `8406869` instead of `3d8f109`, so
 an install gets the repairs since, most of them to what a Sheets save keeps. An older install updates with one button and
 keeps its files. [Brief 367](briefs/done/367-the-app-groups-move-to-the-newest-commit.md). Ready for deploy.
+
+## [2026-12-30] done | The host listens to what apps already say (brief 206)
+
+A film in a Linux app keeps the laptop's or phone's screen on while its window can be seen, over https. A video whose app
+says that it is one goes as a video stream from its third frame. An app that crops its picture shows the part it asked
+for, and GStreamer's video window is sharp on a sharp screen.
+[Brief 206](briefs/done/206-the-host-listens-to-what-apps-already-say.md). Ready for deploy; a real screen, Firefox and
+Android are the owner's to try.

@@ -87,6 +87,7 @@ refused on both sides.
 | `cursor` | `session`, `name`, and `image` (`png`, `width`, `height`, `scale`, `hotspot_x`, `hotspot_y`) when the app drew its own |
 | `request` | `session`, `toplevel`, `action`, `edges` |
 | `clipboard` | `session`, `text` |
+| `keep_awake` | `session`, `on` |
 | `text_input` | `session`, `toplevel`, `enabled`, `purpose`, `hints`, `text`, `cursor`, `anchor`, `rect`, `cause` |
 
 A toplevel is created when it first shows a buffer, and destroyed when the
@@ -190,6 +191,17 @@ mapped toplevel's surface: the host raises and focuses nothing (only the
 owner does), and the tab marks the window's taskbar button. A tab that knows
 no `attention` ignores it, so `hello`'s version didn't move.
 
+`keep_awake` (since 2026-12-30) says whether an app asks to keep the screen on
+(`zwp_idle_inhibit_manager_v1`), as mpv does while it plays. It is for the
+whole session: `on` while at least one window that asks is mapped and can be
+seen, and off once none is, because the app stopped asking, or its window was
+closed or hidden (`toplevel_visible`), or the tab was hidden or the apps
+frozen. The host sends it only when the answer changes. A tab starts from off,
+so after a `resync` the host says it again when it is on. The tab then holds
+the browser's Screen Wake Lock, which needs https or localhost. A tab that
+doesn't know the message ignores it, so `hello`'s version didn't move. The
+desktop's own cover screen doesn't listen to it.
+
 ### Text input
 
 The host speaks text-input-v3 (`zwp_text_input_manager_v3`) itself, for the
@@ -257,10 +269,16 @@ leave the output and enter it again, so apps that read the scale only on
 
 A surface's size in surface coordinates is its viewport's destination when
 it set one (`wp_viewport.set_destination`; an app drawing at the fractional
-scale does), else its buffer's size over its buffer scale. A viewport's
-source rectangle (cropping) is not applied. A window's `scale` is its root
+scale does), else its viewport's source rectangle, else its buffer's size over
+its buffer scale. The source rectangle (`wp_viewport.set_source`) is the part
+of the buffer that shows. The host copies only that part, grown to whole buffer
+pixels. A new source rectangle without a new buffer shows at once when it lies
+inside the last one; any other waits for the app's next buffer, since the host
+kept nothing else. A window's `scale` is its root
 surface's buffer pixels per surface coordinate, rounded, from 1 to 2: 2 for
-an app that drew for a scale-2 output, 1 for one that didn't. Its image is
+an app that drew for a scale-2 output, 1 for one that didn't. A root that is
+larger than its buffer (GStreamer stretches one pixel under its video) says
+nothing about the scale, so its window has the output's. Its image is
 `width × scale` by `height × scale` pixels; a subsurface drawn at another
 scale is resampled to the window's, nearest pixel. Surface damage is grown to
 whole buffer pixels. When a window's scale changes, it is announced again
@@ -428,7 +446,12 @@ lossy; the rest of a rectangle around it (text beside a video) is sent as
 lossless WebP in its own rectangles. Once the region has been still for
 eight ticks (about a quarter of a second) it is sent once more, lossless, so
 a paused video ends up sharp. A window that isn't playing anything is sent
-lossless exactly as before. The constants are in `pixels.rs`.
+lossless exactly as before. An app can say what a surface shows
+(`wp_content_type_v1`, as mpv does). On one that says `video` or
+`game`, a region goes lossy with its second change in a row, so with the third
+frame of a new window, and stays lossy until it has been still. Its size and
+opacity count as before, and `photo` changes nothing. The constants are in
+`pixels.rs`.
 
 For a tab whose `codecs` holds `vp8`, that region goes as VP8 (encoding 4)
 instead: each frame of it is one frame of the window's video stream, a whole
@@ -480,7 +503,7 @@ the socket when the sign-in ends). One socket per session id.
 Server to tab: binary frames (`[2] + body`) and sound packets (`[3] + body`,
 dropped while the socket holds over 1 MiB, never held back and never
 acknowledged), and JSON text: the host's
-toplevel, popup, `responding` and `text_input` messages without `session`, and `{"type":"unavailable","reason"}`
+toplevel, popup, `responding`, `keep_awake` and `text_input` messages without `session`, and `{"type":"unavailable","reason"}`
 before a close with code 4503. First of all, `{"type":"session","resumed"}`:
 `true` when the socket took back a running session (below), so the windows the
 resync announces are ones the tab had and go back to their places, and `false`

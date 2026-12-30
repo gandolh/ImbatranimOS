@@ -1,6 +1,6 @@
 ---
-summary: The first Linux apps layer (briefs 01-06) as built, 2026-11-03 - Nix in the image with Firefox, the Wayland host, input and title bars, popups, the Linux apps pane, lifecycle and sleep - moved unchanged out of status.md to keep it under its line cap. Branch, sizes and what each brief proved. Later: 89 (2026-11-17, fixed 2026-11-19), a playing video as VP8, JPEG when the tab can't decode it. On 2026-12-14 (brief 170) the pin moved to NixOS 26.11; since 2026-12-16 (brief 173) Updates offers Rebuild when a newer image pin left the apps on an older build. Since 2026-12-24 (brief 208) a Linux window that nothing can be seen of goes quiet too, and the idle cover comes no sooner for it. Since 2026-12-26 (brief 271) an open GTK 4 app follows the icon set and the mode.
-updated: 2026-12-28
+summary: The first Linux apps layer (briefs 01-06) as built, 2026-11-03 - Nix in the image with Firefox, the Wayland host, input and title bars, popups, the Linux apps pane, lifecycle and sleep - moved unchanged out of status.md to keep it under its line cap. Branch, sizes and what each brief proved. Later: 89 (2026-11-17, fixed 2026-11-19), a playing video as VP8, JPEG when the tab can't decode it. On 2026-12-14 (brief 170) the pin moved to NixOS 26.11; since 2026-12-16 (brief 173) Updates offers Rebuild when a newer image pin left the apps on an older build. Since 2026-12-24 (brief 208) a Linux window that nothing can be seen of goes quiet too, and the idle cover comes no sooner for it. Since 2026-12-26 (brief 271) an open GTK 4 app follows the icon set and the mode. Since 2026-12-30 (brief 206) a film keeps the screen on, a video its app names is a stream from its third frame, and a cropped picture shows its part.
+updated: 2026-12-30
 ---
 
 > Moved here unchanged from [status.md](status.md) on 2026-11-06.
@@ -175,3 +175,15 @@ paste that was over once more. A finished paste leaves its list since
 [brief 311](../briefs/done/311-an-x11-app-pastes-romanian-letters-whole.md), the fourth change to the vendored smithay.
 The desktop's text is offered as X's old `STRING` only when Latin-1 holds every letter. xterm with no language set
 stays in Latin-1 and shows `#` for `ă`.
+
+## Later: the host hears what an app says about its picture (2026-12-30)
+
+Since [brief 206](../briefs/done/206-the-host-listens-to-what-apps-already-say.md) (ready for deploy) the host takes three
+Wayland extensions that it ignored before.
+
+- **"This is a video"** (content type): VP8 from the third frame instead of the sixth, as mpv says it. Chrome 159, which
+  draws in software here, never does.
+- **"Keep the screen on"** (idle inhibit): while a window that asks can be seen, the tab holds the browser's Screen Wake
+  Lock, over https or on localhost only. The desktop's own cover screen keeps its own rule.
+- **"Show only this part"** (viewport source): the host copies that part alone. A window on one stretched pixel, as
+  GStreamer's video sink makes, is as sharp as the screen.

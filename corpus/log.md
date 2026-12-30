@@ -9127,7 +9127,7 @@ stays, and the rest became these briefs. Nothing was built.
 - [Brief 364](briefs/done/364-a-late-undo-starts-with-the-newest-restore.md), A late undo starts with the newest
   restore, and keeps an older file put there since: two unfinished restores are undone newest first, each undo has its
   own log line, and a file put back with its old time is kept.
-- [Brief 365](briefs/todo/365-windows-read-again-after-a-new-sign-in.md), After a new sign-in the windows read again
+- [Brief 365](briefs/done/365-windows-read-again-after-a-new-sign-in.md), After a new sign-in the windows read again
   what they couldn't: when a sign-in comes back over an open desktop, the reads that had failed are made again.
 - [Brief 366](briefs/todo/366-a-dialog-in-a-low-window-scrolls.md), A dialog in a low window can be scrolled to its
   end: the kit's ordinary dialog scrolls its content when the window is too low for it.
@@ -9354,3 +9354,9 @@ owner's old folder could be deleted with the backup's files. A file that somebod
 after the machine stopped, now goes beside the old files too, because the undo file holds each entry's file number, size
 and time. And a second undo has its line in the system log also when nobody had read the first one's notice.
 [Brief 364](briefs/done/364-a-late-undo-starts-with-the-newest-restore.md). Ready for deploy.
+
+## [2026-12-30] done | After a new sign-in the windows read again what they couldn't (brief 365)
+
+When a sign-in ended while a window read something, its error stayed after the next sign-in. Now the reads that failed are
+made again as soon as the person is signed in. What had been read stays. Files' "rows under the error" was the folder
+tree. [Brief 365](briefs/done/365-windows-read-again-after-a-new-sign-in.md). Ready for deploy.

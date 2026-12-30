@@ -26,6 +26,8 @@ vi.mock("../../shared/store/dotfiles", () => ({
 import { AuthGate } from "./AuthGate";
 import { useAuthStore } from "./store/authStore";
 import { rehydrateDotfileStores } from "../../shared/store/dotfiles";
+import { QueryClientProvider, useQuery } from "@tanstack/react-query";
+import { queryClient } from "../../lib/queryClient";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -137,5 +139,119 @@ describe("AuthGate", () => {
       );
     });
     expect(container.textContent).toContain("Enter this machine's password");
+  });
+});
+
+describe("AuthGate, the desktop's reads after a new sign-in", () => {
+  const ANA = { authenticated: true, session: { subject: "local-owner", username: "Ana" } };
+  const bad = vi.fn<() => Promise<string>>();
+  const good = vi.fn<() => Promise<string>>();
+
+  function Read({ name, read }: { name: string; read: () => Promise<string> }) {
+    const q = useQuery({ queryKey: [name], queryFn: read, retry: false });
+    return (
+      <p>
+        {name}: {q.isError ? "failed" : q.data}
+      </p>
+    );
+  }
+
+  const settle = () => act(async () => new Promise((r) => setTimeout(r, 20)));
+
+  async function desktop() {
+    getStatus.mockResolvedValue(ANA);
+    getIdentity.mockResolvedValue(CLAIMED);
+    await act(async () => {
+      root.render(
+        <QueryClientProvider client={queryClient}>
+          <AuthGate>
+            <Read name="bad" read={bad} />
+            <Read name="good" read={good} />
+          </AuthGate>
+        </QueryClientProvider>,
+      );
+    });
+    await settle();
+  }
+
+  const sessionEnds = () => act(async () => void window.dispatchEvent(new Event("auth:unauthorized")));
+  const signsIn = async () => {
+    await act(async () => useAuthStore.getState().refresh());
+    await settle();
+  };
+
+  beforeEach(() => {
+    bad.mockReset().mockRejectedValueOnce(new Error("status 401")).mockResolvedValue("rows");
+    good.mockReset().mockResolvedValue("kept");
+  });
+  afterEach(() => queryClient.clear());
+
+  it("makes a failed read once more, and leaves one that had worked", async () => {
+    await desktop();
+    expect(container.textContent).toContain("bad: failed");
+    await sessionEnds();
+    expect(bad).toHaveBeenCalledTimes(1);
+    await signsIn();
+    expect(container.textContent).toContain("bad: rows");
+    expect([bad.mock.calls.length, good.mock.calls.length]).toEqual([2, 1]);
+  });
+
+  it("leaves a read that is still under way alone", async () => {
+    let answerIt = (_value: string) => {};
+    bad
+      .mockReset()
+      .mockResolvedValueOnce("old")
+      .mockRejectedValueOnce(new Error("status 401"))
+      .mockImplementation(() => new Promise((resolve) => (answerIt = resolve)));
+    await desktop();
+    await act(async () => queryClient.refetchQueries({ queryKey: ["bad"] }));
+    await act(async () => void queryClient.refetchQueries({ queryKey: ["bad"] }));
+    await sessionEnds();
+    await signsIn();
+    expect(bad).toHaveBeenCalledTimes(3);
+    await act(async () => answerIt("rows"));
+    await settle();
+    expect(container.textContent).toContain("bad: rows");
+  });
+
+  it("makes no read again at the tab's first sign-in", async () => {
+    getStatus.mockResolvedValue(SIGNED_OUT);
+    getIdentity.mockResolvedValue(CLAIMED);
+    // Beside the gate: before the first sign-in there is no desktop to hold a read.
+    await act(async () => {
+      root.render(
+        <QueryClientProvider client={queryClient}>
+          <Read name="bad" read={bad} />
+          <AuthGate>
+            <p>the desktop</p>
+          </AuthGate>
+        </QueryClientProvider>,
+      );
+    });
+    await settle();
+    getStatus.mockResolvedValue(ANA);
+    await signsIn();
+    expect(container.textContent).toContain("the desktop");
+    expect(bad).toHaveBeenCalledTimes(1);
+  });
+
+  it("makes no read again when the screen cover is lifted", async () => {
+    await desktop();
+    act(() => useAuthStore.getState().lock());
+    await act(async () => useAuthStore.getState().unlock());
+    await signsIn();
+    expect(container.textContent).toContain("bad: failed");
+    expect(bad).toHaveBeenCalledTimes(1);
+  });
+
+  it("makes each read once after Log off and a new sign-in, by the new desktop", async () => {
+    await desktop();
+    getStatus.mockResolvedValue(SIGNED_OUT);
+    act(() => useAuthStore.getState().resetToLoggedOut());
+    expect(container.textContent).not.toContain("bad:");
+    getStatus.mockResolvedValue(ANA);
+    await signsIn();
+    expect(container.textContent).toContain("bad: rows");
+    expect([bad.mock.calls.length, good.mock.calls.length]).toEqual([2, 1]);
   });
 });

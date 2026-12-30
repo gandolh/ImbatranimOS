@@ -73,3 +73,28 @@ All settled. None is open.
   error shows. After a new sign-in the rows are back without a click in the window. The same with Settings open at
   Linux apps.
 - `npm run check` exits 0. Deploy step: `server`, the owner's.
+
+## Outcome (2026-12-30)
+
+Built as written. `AuthGate` watches the sign-in store: when a sign-in comes back over a desktop that was there, it makes
+again the reads of the shared client that ended in an error and that something is using, and leaves a read that is under
+way. Log off clears `everAuthenticated`, so the new desktop reads for itself. Ready for deploy: `server`, the owner's.
+
+**What the todo saw.** After a failed re-read the list shows only "Could not load this folder.": no rows. The folder tree
+on the left keeps the folders it had read, so those were the rows under the error. `FileManager.test.tsx` holds this.
+
+**Tests.** Without the call one new test fails: the failed read that isn't made again. The others guard what already held
+(no second read of one that worked, or of one under way, at the first sign-in, after the cover or after Log off). The
+Files test describes the old code and passed before the change.
+
+**Walk** (built backend and web run natively as an ordinary user, Chrome, 1280x800, a scratch home). The session's cookie
+was deleted, then Files was refreshed; in a second step Settings was opened at Linux apps. Each time the person signed in
+on the cover and nothing else was clicked. With the change both showed their content. A build without the call kept both
+errors, and sent none of the reads again. This machine has no Nix, so the walk answered the signed-in status request of
+Linux apps with "available" itself; a refused request passed as the server gave it.
+
+Checks: `check:fast`, the tests of `apps/core/src/modules/auth` and `followInstalls`, `FileManager.test.tsx`,
+`format:check`, `check:conventions` and `corpus/lint.sh`. The full gate was the controller's.
+
+Not checked here: the dev container and the built image. In the image: open Settings at another pane, delete the
+`imb_session` cookie, open Linux apps, sign in again; the pane fills without a click.

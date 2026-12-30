@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useAuthStore } from "./store/authStore";
 import { flushPrefs, flushPrefsKeepalive, hydratePrefs } from "../../lib/prefs";
 import { rehydrateDotfileStores } from "../../shared/store/dotfiles";
+import { queryClient } from "../../lib/queryClient";
 import { checkOldDataAtSignIn } from "../../shared/store/oldDataStore";
 import { tellAboutRestore } from "../../shared/lib/restoreNotice";
 import { AuthShell } from "./AuthShell";
@@ -32,6 +33,9 @@ const RETRY_DELAYS_MS = [1000, 2000, 4000, 8000];
  * the session guard, so the transition into `authenticated` is the one moment
  * hydration is both necessary and possible. The desktop waits for that read:
  * opened on defaults, its next change would write them over the real settings.
+ *
+ * A sign-in that comes back over the desktop also makes the reads that failed
+ * again: the windows were kept, and their errors would stay with them.
  */
 export function AuthGate({ children }: { children: ReactNode }) {
   const ready = useAuthStore((s) => s.ready);
@@ -49,6 +53,20 @@ export function AuthGate({ children }: { children: ReactNode }) {
   useEffect(() => {
     void refresh();
   }, [refresh]);
+
+  useEffect(
+    () =>
+      useAuthStore.subscribe((now, before) => {
+        // Log off forgets `everAuthenticated`: the next desktop is new and reads for itself.
+        if (!now.authenticated || before.authenticated || !before.everAuthenticated) return;
+        void queryClient.refetchQueries(
+          { type: "active", predicate: (query) => query.state.status === "error" },
+          // A read that is under way has its own second try.
+          { cancelRefetch: false },
+        );
+      }),
+    [],
+  );
 
   useEffect(() => {
     if (!authenticated) return;

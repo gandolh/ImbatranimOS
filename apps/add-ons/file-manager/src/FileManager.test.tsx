@@ -57,6 +57,8 @@ type FakeOpts = {
   openerName?: (appId: string) => string | null;
   fileIconUrl?: SystemHandle["appearance"]["fileIconUrl"];
   staleTime?: number;
+  /** Tries after a failed read, without the wait between them. */
+  retry?: number;
   on?: SystemHandle["on"];
   window?: Partial<SystemHandle["window"]>;
 };
@@ -129,7 +131,9 @@ let container: HTMLDivElement;
 let root: Root;
 
 async function renderFileManager(opts: FakeOpts = {}) {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: opts.staleTime } } });
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: opts.retry ?? false, retryDelay: 0, staleTime: opts.staleTime } },
+  });
   await act(async () => {
     root.render(
       <QueryClientProvider client={client}>
@@ -182,6 +186,48 @@ describe("File Manager listing", () => {
     expect(labels).toEqual(expect.arrayContaining(["New", "Upload…"]));
     expect(labels.some((l) => l.startsWith("Paste"))).toBe(true);
     expect(labels).not.toContain("Rename");
+  });
+
+  it("hides the rows under a failed re-read, keeps the tree's folders, and drops the error on the next good read", async () => {
+    const docs: FsEntry = { name: "docs", path: "docs", type: "directory", size: 0, modifiedAt: "" };
+    let failing = false;
+    let failures = 0;
+    const get = vi.fn(async (url: string) => {
+      if (url !== "/files") return answer(url);
+      if (failing) {
+        failures += 1;
+        throw new Error("status 401");
+      }
+      return { data: [docs, ...ENTRIES], status: 200, headers: {} };
+    });
+    let toFront = () => {};
+    const on = ((event: string, handler: () => void) => {
+      if (event === "focus") toFront = handler;
+      return () => {};
+    }) as SystemHandle["on"];
+    const settle = () => act(async () => new Promise((r) => setTimeout(r, 30)));
+    await renderFileManager({ get, on, retry: 1 });
+    const rows = () => [...container.querySelectorAll("[data-fm-listing] tbody tr")].length;
+    const error = "Could not load this folder.";
+    const treeHasDocs = () =>
+      [...container.querySelectorAll("button")].some(
+        (b) => b.textContent === "docs" && !b.closest("[data-fm-listing]"),
+      );
+    expect([rows(), treeHasDocs()]).toEqual([3, true]);
+
+    failing = true;
+    act(() => toFront());
+    await settle();
+    expect(failures).toBe(2);
+    expect(container.textContent).toContain(error);
+    expect(container.querySelector("[data-fm-listing]")).toBeNull();
+    expect(treeHasDocs()).toBe(true);
+
+    failing = false;
+    act(() => toFront());
+    await settle();
+    expect(container.textContent).not.toContain(error);
+    expect(rows()).toBe(3);
   });
 
   it("opens a row's own menu from the row", async () => {

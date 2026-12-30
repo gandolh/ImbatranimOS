@@ -5,7 +5,7 @@
   "description": "Todo and Bookmarks, the organisers: tasks with due dates and lists, and links in folders.",
   "source": {
     "repo": "https://github.com/gandolh/imbatranim-apps",
-    "ref": "3d8f109a2dceabea80ef8adf0fa8efaff73375eb"
+    "ref": "84068690428f3acf8abf309fe579dd0a83ee1547"
   },
   "type": "static",
   "runtime": "native",

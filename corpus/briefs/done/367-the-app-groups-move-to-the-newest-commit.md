@@ -81,3 +81,55 @@ All settled. None is open.
     alone given, the outcome says what a person sees. That answers the open point of the todo in imbatranim-apps.
   - Todo, Bookmarks, REST Client, Minesweeper and Solitaire open and take a key.
 - `npm run check` exits 0. Deploy step: `server`, the owner's.
+
+## Outcome (2026-12-30)
+
+The four groups and `verified.json` name imbatranim-apps `84068690428f3acf8abf309fe579dd0a83ee1547`, the head of its
+public `main` that day (`git ls-remote`), 51 commits after `3d8f109`.
+
+**Before the change.** Each catalog file differed from its template in `source.ref` alone. The templates at the new
+commit differ from those at `3d8f109` in one line, Office's `server.install`, which the catalog file already had.
+`sharedKit` is 1 in all four, as `SHARED_KIT_VERSION` is. No capability, icon, file type, name or description is new, so
+`marketplace/README.md` stays. `scripts/verified-sync.mjs` wrote `verified.json` (its list is still empty).
+
+**Where it was tried.** Not in the dev container (no base image can be pulled here): the backend and desktop of commit
+`87d67cb8`, built and run natively as `dev` with throwaway homes, Chrome at 1280x800. The build environment of an install
+drops this machine's proxy certificate, so `npm` was wrapped in the walk to name it. No product file changed for that.
+
+**An older install.** Todo had a list and a task, Bookmarks a folder and a link, Sheets a saved workbook. Settings →
+Marketplace said "An update is available" for each of the four; Update ended in "Installed · 8406869" (6 to 8 s for the
+small groups, 33 s for Office). All 68 files in the home had the same SHA-256 afterwards, and still had after Todo,
+Bookmarks, Git, the REST Client and the games were opened. The four groups also installed in an empty home.
+
+| Tried, in the empty home | Held |
+|---|---|
+| Sheets: a link, an array formula, a coloured tab, hidden gridlines, a print area, a locked sheet; saved, opened again | yes, all six, on screen and read back with openpyxl. No warning bar |
+| Docs: a line typed, saved, opened again | yes |
+| PDF: "Ștefan Țăran" in a text box and in a form field, saved, opened again | yes, `pdftotext` reads both |
+| Git: `proj` given to the window, then `proj/sub` opened in it, Compare with HEAD on `sub/note.txt` | yes, the file in `sub`. At `3d8f109` the same steps asked for `proj/sub/sub/note.txt` and failed |
+| Todo, Bookmarks, REST Client, Minesweeper, Solitaire: opened, a key | yes |
+
+CAD and Slides were opened too and draw.
+
+**`proj/sub` alone** (the open point of imbatranim-apps' todo `git-what-the-compare-brief-left`). The window shows the
+name `solo/sub` (the test's second repository), empty lists, and a red line: "git-gui may not list home:solo/sub: it was
+not given it. Open it with the app, or pick it in the app's Open or Save dialog." So Compare can't be reached. The same
+four requests are refused with 403 at `3d8f109`. The line's advice doesn't help a person who did pick the folder.
+
+**The lock.** A person can still type into a locked sheet in Sheets; the lock is kept in the file for the programs that
+act on it (imbatranim-apps brief 64, on purpose).
+
+**The console.** Every error line of the walk at the new commit is printed at `3d8f109` too: a 404 for a file of an
+app's own that isn't there yet, the REST Client's 403 for its old file, and the four 403s above.
+
+**Checks:** `check:fast`, `format:check`, `check:conventions`, `corpus/lint.sh`, `verified:sync --check`,
+`scripts/verified-sync.test.mjs`, the backend's marketplace specs and e2e specs. The full gate was the controller's.
+
+**Not checked here:**
+
+- The dev container and the production image. Owner: after the deploy, Settings → Marketplace, press Update on each
+  group, then type ș in a PDF and save it.
+- A phone, and the Classic theme.
+- CAD with a DWG file, so the suite's server was installed but not asked for anything.
+
+**Owner step:** from the vps-deploy checkout, `node cli.ts imbatranim-os server`, as the brief names it.

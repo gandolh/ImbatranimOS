@@ -9131,7 +9131,7 @@ stays, and the rest became these briefs. Nothing was built.
   what they couldn't: when a sign-in comes back over an open desktop, the reads that had failed are made again.
 - [Brief 366](briefs/done/366-a-dialog-in-a-low-window-scrolls.md), A dialog in a low window can be scrolled to its
   end: the kit's ordinary dialog scrolls its content when the window is too low for it.
-- [Brief 367](briefs/todo/367-the-app-groups-move-to-the-newest-commit.md), The app groups move to the apps' newest
+- [Brief 367](briefs/done/367-the-app-groups-move-to-the-newest-commit.md), The app groups move to the apps' newest
   commit: the four app groups and the verified list name the newest commit of imbatranim-apps.
 - [Brief 368](briefs/blocked/368-the-desktop-says-when-an-install-is-over.md), waits for its drawing, The desktop says
   when an install is over: a notification says that an app from the Marketplace was installed or why it wasn't, when
@@ -9373,3 +9373,9 @@ for deploy.
 The image sets `LANG=C.UTF-8`, so an xterm shows `ă`, `ș` and `€` instead of starting in the "C" locale. Text copied
 before the first X11 app is offered to it as the old `STRING` type only when Latin-1 holds every letter.
 [Brief 342](briefs/done/342-linux-apps-take-every-letter.md). Ready for deploy; the image and its walk are the owner's.
+
+## [2026-12-30] done | The app groups move to the apps' newest commit (brief 367)
+
+The Marketplace builds Office, Accessories, Developer and Games from imbatranim-apps `8406869` instead of `3d8f109`, so
+an install gets the repairs since, most of them to what a Sheets save keeps. An older install updates with one button and
+keeps its files. [Brief 367](briefs/done/367-the-app-groups-move-to-the-newest-commit.md). Ready for deploy.

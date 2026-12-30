@@ -65,12 +65,17 @@ export const useAuthStore = create<AuthState>((set) => ({
     }),
 }));
 
+/** True while a desktop that was signed in isn't any more. */
+export function isSignedOut(): boolean {
+  const s = useAuthStore.getState();
+  return s.everAuthenticated && !s.authenticated;
+}
+
 /**
  * True while the shell is visually suspended behind the cover — the one
  * question every keyboard chokepoint asks. A hidden desktop must
  * eat no keys: a stray Delete may not remove a file nobody can see.
  */
 export function isShellSuspended(): boolean {
-  const s = useAuthStore.getState();
-  return s.locked || (s.everAuthenticated && !s.authenticated);
+  return useAuthStore.getState().locked || isSignedOut();
 }

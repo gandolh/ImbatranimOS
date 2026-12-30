@@ -9,7 +9,7 @@ import {
   topVisibleWindowId,
   useWindowStore,
 } from "../../shared/store/windowStore";
-import { useAuthStore } from "../auth/store/authStore";
+import { isSignedOut, useAuthStore } from "../auth/store/authStore";
 import { useLinuxAppsPrefs } from "../../shared/store/keyboardLayout";
 import { busyElsewhere, launchOf, served, watchPresses } from "./launches";
 import { LINUX_APP_PREFIX, linuxWindowChrome, NAMELESS_LINUX_APP } from "./kind";
@@ -283,6 +283,7 @@ export class LinuxWindowsConnection {
     setCoveredLook(() => this.lookAtQuiet());
     this.unsubscribeAuth = useAuthStore.subscribe((s, prev) => {
       if (s.locked !== prev.locked) this.send({ type: "cover", covered: s.locked });
+      if (s.authenticated && !prev.authenticated) this.signedIn();
     });
     this.unsubscribeLayout = useLinuxAppsPrefs.subscribe((s, prev) => {
       if (s.keyboardLayout !== prev.keyboardLayout) this.sendLayout();
@@ -395,7 +396,19 @@ export class LinuxWindowsConnection {
       delay = Math.min(RETRY_MAX_MS, 1000 * 2 ** this.retries);
       this.retries++;
     }
-    this.retryTimer = setTimeout(() => this.connect(), delay);
+    // A signed-out page would only be refused: it waits for signedIn. Asked when the try
+    // is due, since a page often learns of its sign-out after its socket has gone.
+    this.retryTimer = setTimeout(() => {
+      if (!isSignedOut()) this.connect();
+    }, delay);
+  }
+
+  /** A sign-in with no socket: one try at once, and the pauses start again from the shortest. */
+  private signedIn(): void {
+    if (this.ws) return;
+    if (this.retryTimer) clearTimeout(this.retryTimer);
+    this.retries = 0;
+    this.connect();
   }
 
   /** The keyboard layout the owner chose for Linux apps. */

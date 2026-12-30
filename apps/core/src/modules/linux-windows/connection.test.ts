@@ -8,6 +8,7 @@ import { topVisibleWindowId, useWindowStore, type WorkspaceId } from "../../shar
 import { dropLaunch, forgetLaunches, LAUNCH_WAIT_MS, startLaunch } from "./launches";
 import { streamStats, useStreamStatsSwitch } from "./streamStats";
 import { useNotificationStore } from "../../shared/store/notificationStore";
+import { useAuthStore } from "../auth/store/authStore";
 
 class FakeSocket {
   static all: FakeSocket[] = [];
@@ -661,5 +662,98 @@ describe("stream stats on the frame path", WITH_WAITS, () => {
     socket.onmessage?.({ data: frameOf(5) });
     await vi.waitFor(() => expect(streamStats.summary(5, performance.now()).fps).toBe(1), SOON);
     useStreamStatsSwitch.getState().setOn(false);
+  });
+});
+
+describe("a page that is signed out", WITH_WAITS, () => {
+  const auth = () => useAuthStore.getState();
+  const after = (ms: number) => vi.advanceTimersByTimeAsync(ms);
+  const newest = () => FakeSocket.all.at(-1)!;
+
+  beforeEach(() => {
+    useAuthStore.setState({ authenticated: true, everAuthenticated: true, locked: false });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    useAuthStore.setState({ authenticated: false, everAuthenticated: false, locked: false });
+  });
+
+  /** A connected tab whose tries have grown to a pause of four seconds, on fake timers. */
+  async function dropped(): Promise<void> {
+    await connected();
+    vi.useFakeTimers();
+    newest().onclose?.({ code: 1006 });
+    await after(1000);
+    newest().onclose?.({ code: 1006 });
+    await after(2000);
+    expect(FakeSocket.all).toHaveLength(3);
+    newest().onclose?.({ code: 1006 });
+  }
+
+  it("makes no socket until the sign-in, then one at once, and the pauses start again", async () => {
+    await dropped();
+    // The page learns of its sign-out after the socket is gone.
+    auth().setAuthenticated(false);
+    await after(5 * 60_000);
+    expect(FakeSocket.all).toHaveLength(3);
+
+    auth().setAuthenticated(true);
+    await after(0);
+    expect(FakeSocket.all).toHaveLength(4);
+
+    newest().onclose?.({ code: 1006 });
+    await after(999);
+    expect(FakeSocket.all).toHaveLength(4);
+    await after(1);
+    expect(FakeSocket.all).toHaveLength(5);
+  });
+
+  it("tries at once at a sign-in that comes before the try is due, and only once", async () => {
+    await dropped();
+    auth().setAuthenticated(false);
+    auth().setAuthenticated(true);
+    await after(0);
+    expect(FakeSocket.all).toHaveLength(4);
+    newest().onopen?.();
+    await after(5 * 60_000);
+    expect(FakeSocket.all).toHaveLength(4);
+  });
+
+  it("leaves an open socket alone", async () => {
+    const socket = await connected();
+    vi.useFakeTimers();
+    auth().setAuthenticated(false);
+    auth().setAuthenticated(true);
+    await after(5 * 60_000);
+    expect(socket.closed).toBe(false);
+    expect(FakeSocket.all).toHaveLength(1);
+  });
+
+  it("is not a locked one, which tries again in the same steps", async () => {
+    await connected();
+    vi.useFakeTimers();
+    auth().lock();
+    for (const [tries, pause] of [
+      [1, 1000],
+      [2, 2000],
+      [3, 4000],
+    ] as const) {
+      newest().onclose?.({ code: 1006 });
+      await after(pause - 1);
+      expect(FakeSocket.all).toHaveLength(tries);
+      await after(1);
+      expect(FakeSocket.all).toHaveLength(tries + 1);
+    }
+  });
+
+  it("has no timer and makes no later socket once stopped in the wait", async () => {
+    await dropped();
+    auth().setAuthenticated(false);
+    await after(5 * 60_000);
+    connection.stop();
+    expect(vi.getTimerCount()).toBe(0);
+    auth().setAuthenticated(true);
+    await after(5 * 60_000);
+    expect(FakeSocket.all).toHaveLength(3);
   });
 });

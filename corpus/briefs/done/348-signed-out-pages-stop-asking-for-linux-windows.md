@@ -64,3 +64,25 @@ All settled. None is open.
   window without a reload.
 - With the desktop locked, a cut connection comes back while it is still locked.
 - `npm run check` exits 0. Deploy step: `server`, the owner's.
+
+## Outcome (2026-12-30)
+
+Built as decided. `isSignedOut` in `authStore.ts` is asked when a try is due, and the next sign-in makes one try at once
+when there is no socket, with the pauses from the shortest again. Deploy step: `server`, the owner's.
+
+- **Tests** on a stand-in socket with fake timers. The three about the wait were seen to fail without the fix. The locked
+  one was seen to fail with `isShellSuspended` in the condition's place. One more than the brief names: a sign-in that
+  comes before the try is due makes one socket, not two.
+- **The walk** was native, not in the dev container, which can't be built here: the built desktop, backend and Wayland
+  host as an ordinary user, in Chrome at 1280x800, with `foot` started from the Terminal. The session's row was deleted in
+  the database and the sign-in screen came 8 seconds later. In the next 125 seconds there was no new socket and no new
+  warning. After the sign-in a socket opened within 1.5 seconds, the first window was back and a second app opened its
+  window in the same page, with no reload. With the screen covered, the cut connection was back within a second and the
+  screen stayed covered. An upgrade with no sign-in, made at the end, did reach the log as a warning.
+
+Checks: `check:fast`, `format:check`, `check:conventions`, `bash corpus/lint.sh`, and the tests of
+`modules/linux-windows` and `modules/auth` (256). The full gate was the controller's.
+
+Not checked here: the dev container and the built image. Owner step: after the deploy, open a Linux app, sign the desktop
+out from the server's side (delete the row in `local_session`), wait two minutes on the sign-in screen and see no new
+"Rejected an unauthorized Linux windows upgrade" in `docker logs`; sign in and open a Linux app.

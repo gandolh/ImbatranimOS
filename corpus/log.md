@@ -9080,7 +9080,7 @@ stays, and the rest became these briefs. Nothing was built.
   a closed database: a stop closes the database last and ends open connections, so the server is gone in seconds.
 - [Brief 347](briefs/done/347-a-restored-file-keeps-its-mode.md), A restored file has the mode it had: a restore gives
   files and folders the modes in the backup, the group's write bit too.
-- [Brief 348](briefs/todo/348-signed-out-pages-stop-asking-for-linux-windows.md), A signed-out page stops asking for
+- [Brief 348](briefs/done/348-signed-out-pages-stop-asking-for-linux-windows.md), A signed-out page stops asking for
   its Linux windows: behind the sign-in screen the page waits with its Linux windows until somebody signs in.
 - [Brief 349](briefs/todo/349-clear-asks-nothing-a-failed-install-says-why.md), Clear asks nothing, and a failed
   catalog install says why in words: Clear drops a failed first install without a question, and a source that can't be
@@ -9294,3 +9294,9 @@ Each run of the browser tests keeps its session in a temporary folder of its own
 first, so it no longer hangs on a phone. The Marketplace's replay spec writes the app's manifest, and a reinstall from a URL
 is replayed to its end and across a restart. Tests only, nothing to deploy.
 [Brief 353](briefs/done/353-browser-tests-run-side-by-side.md).
+
+## [2026-12-30] done | A signed-out page stops asking for its Linux windows (brief 348)
+
+Behind the sign-in screen the page no longer tries its Linux windows socket, and the server's log stays quiet. The next
+sign-in connects at once. A covered screen reconnects as before, so its Linux apps run on.
+[Brief 348](briefs/done/348-signed-out-pages-stop-asking-for-linux-windows.md). Ready for deploy.

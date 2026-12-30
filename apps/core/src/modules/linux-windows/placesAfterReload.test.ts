@@ -232,6 +232,47 @@ describe("Linux windows after a reload", () => {
   });
 });
 
+describe("a maximised Linux window", () => {
+  const maximisedAtItsOwnPlace = () => {
+    const ws = openTab();
+    ws.say({ type: "session", resumed: false });
+    ws.say(created(5));
+    const { id } = linuxWindows()[0];
+    useWindowStore.getState().updatePosition(id, { x: 260, y: 98 });
+    useWindowStore.getState().updateSize(id, { width: 760, height: 560 });
+    useWindowStore.getState().maximizeWindow(id);
+    return ws;
+  };
+  const restored = () => {
+    useWindowStore.getState().restoreWindow(linuxWindows()[0].id);
+    const { isMaximized, position, size } = linuxWindows()[0];
+    return { isMaximized, position, size };
+  };
+  const OWN = { isMaximized: false, position: { x: 260, y: 98 }, size: { width: 760, height: 560 } };
+
+  it("goes back to its own place and size after the socket drops and comes back", () => {
+    const ws = maximisedAtItsOwnPlace();
+    vi.useFakeTimers();
+    ws.onclose?.({ code: 1006 });
+    vi.advanceTimersByTime(1000);
+    vi.useRealTimers();
+    const again = FakeSocket.last;
+    expect(again).not.toBe(ws);
+    again?.onopen?.();
+    again?.say({ type: "session", resumed: true });
+    again?.say(created(5));
+    expect(restored()).toEqual(OWN);
+  });
+
+  it("goes back to them after a reload", () => {
+    maximisedAtItsOwnPlace();
+    const again = reload();
+    again.say({ type: "session", resumed: true });
+    again.say(created(5));
+    expect(restored()).toEqual(OWN);
+  });
+});
+
 describe("a Linux app opened again", () => {
   const start = () => {
     const ws = openTab();

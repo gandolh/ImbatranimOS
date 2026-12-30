@@ -86,3 +86,20 @@ All settled. None is open.
 - In the built desktop, the steps of the Context end with Notepad at 260,98 and 760x560. A maximised Linux window that
   was at its own size before gets it back after a reload and Restore.
 - `npm run check` exits 0. Deploy step: `server`, the owner's.
+
+## Outcome (2026-12-30)
+
+- A kept window has `floating` while it is maximised or snapped. A reload, a dropped Linux windows connection and a
+  desktop taken on by another tab keep it. A damaged one is dropped, also in a place of another screen size.
+- Two tests of `windowStore.test.ts` besides the one named in step 2 counted on a reload losing the place ("closed …
+  after a reload"). They now strip the field first, as an older layout, and a new one says what a layout with the field
+  gives.
+- Walked at 1280x800 in Chrome, on the built desktop and backend run natively as an ordinary user, with the Wayland
+  host built from this tree. Notepad ended at 260,98 with 760x560 after the steps of the Context. Snapped, reloaded and
+  dragged off its half it had 760x560 again. A maximised `foot` window got its own place and size back after a reload
+  and Restore, and after its connection was cut and Restore.
+- Not checked here: the image and the dev container. After the `server` deploy, run the steps of the Context once.
+- Checks run: `npm run check:fast`, the tests under `apps/core/src/shared` and `apps/core/src/modules/linux-windows`
+  (1157 tests), Prettier on the changed files, `npm run check:conventions` and `corpus/lint.sh`. The full gate was the
+  controller's.
+- Deploy step: `server`, the owner's.

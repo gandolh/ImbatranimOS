@@ -38,6 +38,12 @@ function resetStores() {
   localStorage.clear();
 }
 
+/** The tab's kept layout without what an older version never wrote: where a window goes back to. */
+function asAnOlderVersionKeptIt() {
+  const windows = loadLayout().map((w) => ({ ...w, floating: undefined }));
+  window.sessionStorage.setItem("imbatranimos:window-layout", JSON.stringify(windows));
+}
+
 beforeEach(resetStores);
 
 describe("focusWindow", () => {
@@ -212,9 +218,10 @@ describe("a snapped window that is maximised", () => {
     expect(shown(next)).toEqual(OWN);
   });
 
-  it("keeps its half when a reload lost the place from before it was snapped", () => {
+  it("keeps its half when an older layout has no place from before it was snapped", () => {
     snapped();
     store().persistLayout();
+    asAnOlderVersionKeptIt();
     useWindowStore.setState({ windows: [], preMaximizeStates: {}, preSnapStates: {}, nextZIndex: 1 });
     store().restoreLayout();
     const { id } = store().windows[0];
@@ -226,6 +233,76 @@ describe("a snapped window that is maximised", () => {
       isMaximized: false,
       snapState: undefined,
     });
+  });
+});
+
+describe("a reload of a maximised or snapped window", () => {
+  const { innerWidth, innerHeight } = window;
+  const store = () => useWindowStore.getState();
+  const OWN = { position: { x: 260, y: 98 }, size: { width: 760, height: 560 } };
+  const FLOATING = { ...OWN, isMaximized: false, snapState: undefined };
+  const shown = () => {
+    const { position, size, isMaximized, snapState } = store().windows[0];
+    return { position, size, isMaximized, snapState };
+  };
+  const placed = () => {
+    const id = store().openWindow("notepad", "Notepad", DEFAULT, MIN);
+    store().updatePosition(id, OWN.position);
+    store().updateSize(id, OWN.size);
+    return id;
+  };
+  /** The page again: the store is new, the tab's storage is what it kept. */
+  const reload = () => {
+    store().persistLayout();
+    useWindowStore.setState({ windows: [], preMaximizeStates: {}, preSnapStates: {}, nextZIndex: 1 });
+    store().restoreLayout();
+    return store().windows[0].id;
+  };
+
+  beforeEach(() => {
+    window.sessionStorage.clear();
+    window.innerWidth = 1280;
+    window.innerHeight = 1000;
+  });
+  afterEach(() => {
+    window.sessionStorage.clear();
+    window.innerWidth = innerWidth;
+    window.innerHeight = innerHeight;
+  });
+
+  it("snapped, then maximised: Restore gives its own place and size", () => {
+    const id = placed();
+    store().snapWindow(id, "left");
+    store().maximizeWindow(id);
+    store().restoreWindow(reload());
+    expect(shown()).toEqual(FLOATING);
+  });
+
+  it("maximised: Restore gives its own place and size", () => {
+    store().maximizeWindow(placed());
+    store().restoreWindow(reload());
+    expect(shown()).toEqual(FLOATING);
+  });
+
+  it("snapped: letting go of the half gives its own place and size", () => {
+    store().snapWindow(placed(), "left");
+    store().unsnap(reload());
+    expect(shown()).toEqual(FLOATING);
+  });
+
+  it("snapped, and maximised after the reload: Restore gives its own place and size", () => {
+    store().snapWindow(placed(), "right");
+    const id = reload();
+    store().maximizeWindow(id);
+    store().restoreWindow(id);
+    expect(shown()).toEqual(FLOATING);
+  });
+
+  it("maximised, across two reloads in a row", () => {
+    store().maximizeWindow(placed());
+    reload();
+    store().restoreWindow(reload());
+    expect(shown()).toEqual(FLOATING);
   });
 });
 
@@ -1103,6 +1180,13 @@ describe("a window opens where its app was last closed", () => {
     useWindowStore.setState({ windows: [], preMaximizeStates: {}, preSnapStates: {}, nextZIndex: 1 });
     store().restoreLayout();
   };
+  /** A reload of a layout that an older version wrote: nothing about where a window goes back to. */
+  const reloadOlder = () => {
+    store().persistLayout();
+    asAnOlderVersionKeptIt();
+    useWindowStore.setState({ windows: [], preMaximizeStates: {}, preSnapStates: {}, nextZIndex: 1 });
+    store().restoreLayout();
+  };
 
   beforeEach(() => {
     window.sessionStorage.clear();
@@ -1314,13 +1398,13 @@ describe("a window opens where its app was last closed", () => {
   });
 
   it.each(["maximised", "snapped"])(
-    "closed %s after a reload, which lost its floating place: keeps the one from before",
+    "closed %s after a reload of an older layout, which has no floating place: keeps the one from before",
     (how) => {
       closedAt(620, 30, 960, 700);
       const id = open();
       if (how === "maximised") store().maximizeWindow(id);
       else store().snapWindow(id, "left");
-      reload();
+      reloadOlder();
       store().closeWindow(store().windows[0].id);
       const again = open();
       expect(shown(again).isMaximized).toBe(how === "maximised");
@@ -1329,9 +1413,20 @@ describe("a window opens where its app was last closed", () => {
     },
   );
 
+  it("closed maximised after a reload: the app's next window goes back to the window's own place", () => {
+    const id = open();
+    put(id, 260, 98, 760, 560);
+    store().maximizeWindow(id);
+    reload();
+    store().closeWindow(store().windows[0].id);
+    const again = open();
+    store().restoreWindow(again);
+    expect(shown(again)).toEqual(floating(260, 98, 760, 560));
+  });
+
   it("closed maximised after a reload with no place from before: opens where un-maximising would have put it", () => {
     store().maximizeWindow(open());
-    reload();
+    reloadOlder();
     store().closeWindow(store().windows[0].id);
     const again = open();
     store().restoreWindow(again);

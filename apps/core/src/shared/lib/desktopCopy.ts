@@ -80,6 +80,7 @@ function onThisScreen({ windows, snapSplits, screen }: Kept): Pick<Kept, "window
       isMaximized: w.isMaximized,
       snapState: w.snapState,
       split: w.snapState && snapSplits[workspace],
+      floating: w.floating,
     };
     const others = { ...w.elsewhere };
     if (screen !== null && screen !== here) {
@@ -96,7 +97,7 @@ function onThisScreen({ windows, snapSplits, screen }: Kept): Pick<Kept, "window
       if (place.snapState && place.split) splits[workspace] = place.split;
       delete others[here];
     }
-    const { elsewhere: _before, ...rest } = w;
+    const { elsewhere: _before, floating: _from, ...rest } = w;
     const kept = Object.entries(others).slice(-MAX_SCREENS);
     return {
       ...rest,
@@ -104,6 +105,7 @@ function onThisScreen({ windows, snapSplits, screen }: Kept): Pick<Kept, "window
       size: place.size,
       isMaximized: place.isMaximized,
       snapState: place.snapState,
+      ...(place.floating ? { floating: place.floating } : {}),
       ...(kept.length > 0 ? { elsewhere: Object.fromEntries(kept) } : {}),
     };
   });

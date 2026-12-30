@@ -9102,7 +9102,7 @@ stays, and the rest became these briefs. Nothing was built.
   notes is gone, and `writeIconTheme` is `writeToolkitSettings`.
 - [Brief 355](briefs/done/355-a-film-goes-on-after-a-cut-reply.md), A film goes on after a cut reply: the Media Player
   asks again for a part of a film whose reply was cut, and no longer calls the film corrupt.
-- [Brief 356](briefs/todo/356-a-reload-keeps-a-maximised-windows-own-size.md), A maximised window keeps its own size
+- [Brief 356](briefs/done/356-a-reload-keeps-a-maximised-windows-own-size.md), A maximised window keeps its own size
   over a reload: a maximised or snapped window goes back to its own place and size after a reload, and a Linux window
   after a dropped connection too.
 - [Brief 357](briefs/done/357-an-add-ons-new-package-rebuilds-the-desktop.md), A new version of an add-on's package
@@ -9315,3 +9315,10 @@ The Marketplace's decisions page has room again: apps from a URL moved to
 stopped working. `writeToolkitSettings` is the new name of the function that writes the icon theme and the title bar
 buttons. Nothing changes on the desktop.
 [Brief 354](briefs/done/354-a-full-marketplace-page-gets-room-again.md).
+
+## [2026-12-30] done | A maximised window keeps its own size over a reload (brief 356)
+
+A window that was maximised or snapped when the page reloaded now goes back to its own place and size with Restore, or
+when it is dragged off its half, not to a default in the middle. A Linux window does the same, also after its
+connection drops. [Brief 356](briefs/done/356-a-reload-keeps-a-maximised-windows-own-size.md). Ready for deploy.
+

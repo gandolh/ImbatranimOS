@@ -82,6 +82,12 @@ export type LinuxWindowKey = { session: string; toplevel: number };
 /** The most an app keeps with its window across a reload (`system.window.saveState`), in characters. */
 export const WINDOW_STATE_MAX = 512;
 
+/** A position with a size. */
+export type Frame = {
+  position: { x: number; y: number };
+  size: { width: number; height: number };
+};
+
 /** Where a window is on one size of screen. */
 export type ScreenPlace = {
   position: { x: number; y: number };
@@ -90,6 +96,8 @@ export type ScreenPlace = {
   snapState?: SnapRegion | undefined;
   /** The lines of its workspace, for a snapped window. */
   split?: SnapSplit | undefined;
+  /** Where a maximised or snapped window goes back to. */
+  floating?: Frame | undefined;
 };
 
 export type WindowInstance = {
@@ -141,11 +149,6 @@ export type WindowProgress = {
 };
 
 type Point = { x: number; y: number };
-
-type PreMaximizeState = {
-  position: { x: number; y: number };
-  size: { width: number; height: number };
-};
 
 export const TOPBAR_HEIGHT = 0;
 export const TASKBAR_HEIGHT = 44;
@@ -241,6 +244,8 @@ export type PersistedWindow = {
   linux?: LinuxWindowKey;
   /** What the app kept with the window, handed back to it after the reload. */
   savedState?: string;
+  /** Where a maximised or snapped window goes back to; a floating window has none. */
+  floating?: Frame | undefined;
   elsewhere?: Record<string, ScreenPlace>;
 };
 
@@ -293,7 +298,16 @@ export function loadActiveWorkspace(): WorkspaceId {
   }
 }
 
+/** The frame a maximised or snapped window goes back to: the store's, or the one a kept window came with. */
+function floatingOf(w: PersistedWindow): Frame | undefined {
+  if (!w.isMaximized && !w.snapState) return undefined;
+  const { preMaximizeStates, preSnapStates } = useWindowStore.getState();
+  const before = w.isMaximized ? preMaximizeStates : preSnapStates;
+  return (w.id === undefined ? undefined : before[w.id]) ?? w.floating;
+}
+
 function persisted(w: PersistedWindow): PersistedWindow {
+  const floating = floatingOf(w);
   return {
     ...(w.id !== undefined && readsFolder(w.appId) ? { id: w.id } : {}),
     appId: w.appId,
@@ -308,6 +322,7 @@ function persisted(w: PersistedWindow): PersistedWindow {
     ...(w.fullScreen ? { fullScreen: true } : {}),
     ...(w.linux ? { linux: w.linux } : {}),
     ...(w.savedState !== undefined ? { savedState: w.savedState } : {}),
+    ...(floating ? { floating } : {}),
     ...(w.elsewhere ? { elsewhere: w.elsewhere } : {}),
   };
 }
@@ -553,8 +568,8 @@ type WindowStore = {
   /** The workspace currently on screen. */
   activeWorkspace: WorkspaceId;
   snapSplits: SnapSplits;
-  preMaximizeStates: Record<string, PreMaximizeState>;
-  preSnapStates: Record<string, PreMaximizeState>;
+  preMaximizeStates: Record<string, Frame>;
+  preSnapStates: Record<string, Frame>;
   closeGuards: Record<string, () => boolean | Promise<boolean>>;
   pendingCloses: Set<string>;
   /** {@link WindowStore.askUnsaved} is waiting for an answer. */
@@ -798,8 +813,8 @@ function besideOthers(start: Point, last: Point, taken: Point[]): Point {
 }
 
 /**
- * Keep the closing window's place for the app's next one: the floating place it has or would go back to. A reload
- * loses that for a maximized or snapped window, and then the place from before stays. On a phone or a touch-only
+ * Keep the closing window's place for the app's next one: the floating place it has or would go back to. A maximized
+ * or snapped window that has none leaves the place from before as it is. On a phone or a touch-only
  * screen the screen decided, not the person, so nothing is kept.
  */
 function rememberPlace(w: WindowInstance, { preMaximizeStates, preSnapStates }: WindowStore): void {
@@ -807,6 +822,16 @@ function rememberPlace(w: WindowInstance, { preMaximizeStates, preSnapStates }: 
   const own = w.isMaximized ? preMaximizeStates[w.id] : w.snapState ? preSnapStates[w.id] : w;
   const { position, size } = own ?? readWindowPlace(w.appId) ?? (w.isMaximized ? fallbackFloatingGeometry(w.size) : w);
   rememberWindowPlace(w.appId, isLinuxWindow(w.appId) ? { position } : { position, size, maximized: w.isMaximized });
+}
+
+type Floating = Pick<WindowStore, "preMaximizeStates" | "preSnapStates">;
+
+/** What a kept window goes back to, put into the list its state reads. */
+function withFloating(lists: Floating, id: string, kept: PersistedWindow): Partial<Floating> {
+  const { floating, isMaximized, snapState } = kept;
+  if (floating && isMaximized) return { preMaximizeStates: { ...lists.preMaximizeStates, [id]: floating } };
+  if (floating && snapState) return { preSnapStates: { ...lists.preSnapStates, [id]: floating } };
+  return {};
 }
 
 /** While an id is pending, its guard has asked and `closeWindow` ignores further requests for it. */
@@ -1334,6 +1359,7 @@ export const useWindowStore = create<WindowStore>((set, get) => ({
 
   adoptLinuxWindow: (id, key, place) => {
     set((state) => ({
+      ...(place ? withFloating(state, id, place) : {}),
       windows: state.windows.map((w) =>
         w.id !== id
           ? w
@@ -1388,12 +1414,14 @@ export const useWindowStore = create<WindowStore>((set, get) => ({
       ...(p.elsewhere ? { elsewhere: p.elsewhere } : {}),
     }));
 
+    let before: Floating = { preMaximizeStates: {}, preSnapStates: {} };
+    windows.forEach((w, i) => (before = { ...before, ...withFloating(before, w.id, persisted[i]) }));
+
     set({
       windows,
       nextZIndex: maxZ + 1,
       snapSplits: usedSplits(windows, snapSplits),
-      preMaximizeStates: {},
-      preSnapStates: {},
+      ...before,
       activeWorkspace: loadActiveWorkspace(),
     });
   },

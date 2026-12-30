@@ -74,11 +74,25 @@ describe("a damaged record in the tab's layout", () => {
     ]);
   });
 
+  it.each([
+    ["a word", "large"],
+    ["without a size", { position: { x: 1, y: 2 } }],
+    ["a size that is no number", { position: { x: 1, y: 2 }, size: { width: "wide", height: 300 } }],
+  ])("a place from before that is %s is dropped, and the window stays", (_name, floating) => {
+    expect(reloaded([kept("files", { isMaximized: true, floating })])).toEqual([["files", 300, 120, 640, 500]]);
+    expect(useWindowStore.getState().preMaximizeStates).toEqual({});
+    expect(loadLayout()[0].floating).toBeUndefined();
+  });
+
   it("of its places on other screens, a damaged one is left out and a half that doesn't exist too", () => {
     const place = { position: { x: 10, y: 20 }, size: { width: 500, height: 400 }, isMaximized: false };
     keep([
       kept("files", {
-        elsewhere: { "1280x800": place, "800x600": null, "1920x1080": { ...place, snapState: "middle" } },
+        elsewhere: {
+          "1280x800": place,
+          "800x600": null,
+          "1920x1080": { ...place, snapState: "middle", floating: "large" },
+        },
       }),
       kept("notepad", { elsewhere: { "800x600": "none" } }),
     ]);

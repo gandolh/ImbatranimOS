@@ -506,6 +506,41 @@ describe("another screen", () => {
     expect(back.state().snapSplits[1]?.x).toBe(0.7);
   });
 
+  it("a maximised or snapped window keeps its own place of each size through a smaller screen and back", async () => {
+    screenOf(1600, 1000);
+    const big = await newTab();
+    big.socket(true);
+    const [notes, files] = ["notepad", "files"].map(big.open);
+    for (const id of [notes, files]) {
+      big.state().updatePosition(id, { x: 700, y: 300 });
+      big.state().updateSize(id, { width: 760, height: 560 });
+    }
+    big.state().maximizeWindow(notes);
+    big.state().snapWindow(files, "left");
+    await big.changed();
+    const id = big.ui.desktopSessionId();
+
+    screenOf(1280, 800);
+    left = rowOf(id);
+    const small = await newTab();
+    small.socket(true);
+    small.state().restoreWindow(small.windows()[0].id);
+    expect(box(small.windows()[0])).toEqual([520, 300, 760, 560]);
+    small.state().updatePosition(small.windows()[0].id, { x: 10, y: 20 });
+    small.state().maximizeWindow(small.windows()[0].id);
+    await small.changed();
+
+    screenOf(1600, 1000);
+    left = rowOf(id);
+    const back = await newTab();
+    back.state().restoreWindow(back.windows()[0].id);
+    back.state().unsnap(back.windows()[1].id);
+    expect(back.windows().map(box)).toEqual([
+      [700, 300, 760, 560],
+      [700, 300, 760, 560],
+    ]);
+  });
+
   it("a smaller one shows each window whole, a Linux one too, and keeps the large one's places", async () => {
     const at = { position: { x: 1500, y: 700 }, size: { width: 900, height: 700 } };
     const linux = win("linux:firefox", { ...at, linux: { session: DESKTOP, toplevel: 7 } });

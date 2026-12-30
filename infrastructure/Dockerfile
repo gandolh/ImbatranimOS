@@ -131,6 +131,8 @@ ENV LOCALE_ARCHIVE=$NIX_STATE_HOME/profiles/imbatranim-base/lib/locale/locale-ar
     XDG_DATA_DIRS=$NIX_STATE_HOME/profile/share:$NIX_STATE_HOME/profiles/imbatranim-base/share:/usr/local/share:/usr/share
 COPY infrastructure/nix /tmp/nix-setup
 RUN sh /tmp/nix-setup/setup-image.sh && rm -rf /tmp/nix-setup
+# Text is UTF-8 for every program. LANG and not LC_ALL, so a shell or one app can set its own.
+ENV LANG=C.UTF-8
 
 FROM scratch AS wayland-host-bin
 COPY --from=wayland-host /out/imbatranim-wayland-host /out/imbatranim-wayland-host
@@ -143,7 +145,7 @@ FROM ${PROD_DEPS} AS proddeps-out
 
 FROM ${RUNTIME_BASE} AS prod
 LABEL org.opencontainers.image.title="ImbatranimOS" \
-      org.opencontainers.image.version="1.909.0"
+      org.opencontainers.image.version="1.910.0"
 WORKDIR /app
 COPY --chown=imbatranim:imbatranim --from=proddeps-out /app/node_modules ./node_modules
 COPY --chown=imbatranim:imbatranim --from=proddeps-out /app/apps/backend/node_modules ./apps/backend/node_modules
@@ -174,7 +176,7 @@ ENV NODE_ENV=production \
     NOTES_DIR=/home/imbatranim/notes \
     CONFIGS_DIR=/home/imbatranim/.imbatranim/configs \
     MARKETPLACE_DIR=/app/marketplace \
-    IMAGE_VERSION=1.909.0
+    IMAGE_VERSION=1.910.0
 VOLUME /home/imbatranim
 VOLUME /nix
 EXPOSE 8080

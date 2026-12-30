@@ -1957,11 +1957,13 @@ impl SessionState {
         }
     }
 
-    fn has_text_for_x11(&self, target: SelectionTarget) -> bool {
+    /// The types X11 apps are offered for what `target` holds, or `None` when there is nothing to offer them. A
+    /// Wayland app's text is known only at a paste, so it gets the whole list.
+    fn x11_types_held(&self, target: SelectionTarget) -> Option<Vec<&'static str>> {
         match self.host_selection(target) {
-            Some(HostSelection::Tab(_)) => true,
-            Some(HostSelection::X11 { .. }) => false,
-            None => self.wayland_mime.get(target).is_some(),
+            Some(HostSelection::Tab(text)) => Some(x11_types_for(&text)),
+            Some(HostSelection::X11 { .. }) => None,
+            None => self.wayland_mime.get(target).as_ref().map(|_| X11_OFFERED_MIME_TYPES.to_vec()),
         }
     }
 
@@ -2280,6 +2282,19 @@ mod tests {
         state.set_clipboard(String::new());
         state.set_clipboard("x".repeat(MAX_CLIPBOARD_BYTES + 1));
         assert_eq!(held(&state), (tab("from the desktop"), tab("from the desktop")));
+    }
+
+    #[test]
+    fn a_wayland_apps_text_is_offered_to_x11_with_every_type_and_an_x11_apps_not_at_all() {
+        let (_display, mut state) = session();
+        assert_eq!(state.x11_types_held(SelectionTarget::Primary), None);
+        state.wayland_app_took(SelectionTarget::Primary, true, Some(UTF8.into()));
+        assert_eq!(
+            state.x11_types_held(SelectionTarget::Primary),
+            Some(vec!["text/plain;charset=utf-8", "text/plain", "STRING"])
+        );
+        state.x11_took_selection(SelectionTarget::Primary, Some(UTF8.into()));
+        assert_eq!(state.x11_types_held(SelectionTarget::Primary), None);
     }
 
     #[test]

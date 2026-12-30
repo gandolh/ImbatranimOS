@@ -72,3 +72,29 @@ All settled. None is open.
   same `.tar.gz` with a name in `ș` the same way, and the tests of `apps/backend/src/modules/archive/` pass.
 - After the merge, in the image that the controller builds: the same xterm, and `docker inspect` shows `LANG`.
 - `npm run check` exits 0. Deploy step: `server`, the owner's.
+
+## Outcome (2026-12-30)
+
+Built as written. The image sets `LANG=C.UTF-8` after the Nix setup in `runtime-base`. Text held when Xwayland starts
+is offered to X11 apps by each selection's own content: `x11_types_held` takes the place of `has_text_for_x11`. The
+guard for windows that no window manager handles is unchanged and has its test, with a menu in the play X server. A
+unit test in `session.rs` also covers a Wayland app's text and an X11 app's.
+
+**Checked.** `cargo test --locked` in `apps/wayland-host` exits 0 as root and as an ordinary user, before and after. The
+test for text held at the start failed before the change (`STRING` was offered for `ăâ`). The menu test failed with the
+guard taken out, at the window's state and, with that line removed, at the request to the tab. Clippy and rustfmt report
+nothing on these changes that the base commit doesn't. The tests of `apps/backend/src/modules/archive/` pass with
+`LANG=C.UTF-8` and without it (530 each). `check:fast`, `check:conventions` and `corpus/lint.sh` were run; the full gate
+is the controller's.
+
+**Walked natively** (Chrome 1280x800, the built backend and web, the release host, Debian's xterm, foot and Xwayland,
+the Romanian layout for Linux apps), not in the dev container. With `LANG=C.UTF-8` an xterm from Start showed and wrote
+`ă ș €` typed, pasted with Shift+Insert, and pasted by a middle click from text copied while only foot ran. Without it
+the same walk wrote broken bytes. A Terminal's `locale` said `C.UTF-8`, and `LANG=ro_RO.UTF-8` set there counted. `ls`
+and busybox `ls` had the same order both ways; without the setting busybox showed `ă` and `ș` as `??`. With busybox
+`tar` (Debian's, the image has Alpine's) Files' listing of a `.tar.gz` was the same both ways. With GNU `tar` it was not:
+without the setting the names came out as `\310\231`, with it they were right.
+
+**Not checked here.** The image (no base image can be pulled). Owner: build it, run `docker inspect` on it and see
+`LANG=C.UTF-8` under `Config.Env`, then start xterm from Start and type and paste `ă ș €`, with its font from Nix.
+Deploy step: `server`.

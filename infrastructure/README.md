@@ -472,7 +472,9 @@ nix profile add nixpkgs#firefox    # `nix profile install` is the older name
   the user's, the font cache in `/nix`), `XDG_DATA_DIRS` and a private
   `XDG_RUNTIME_DIR` (`/run/user/1000`). There is no session D-Bus. The
   backend's own `PATH` leaves the profile out, so a Nix copy of `git` or `tar`
-  never replaces the image's.
+  never replaces the image's. The image sets `LANG=C.UTF-8`, so every program
+  takes every letter, with English words, no regional formats and sorting by
+  code point. A `LANG` or `LC_ALL` set in a shell, or for one app, counts there.
 - **Their lifetime.** Linux apps live with their desktop, as its Terminal
   shells do. Closing the tab leaves the desktop: the shells and their jobs run
   on, and the apps freeze 30 s later (SIGSTOP), as they do under the cover

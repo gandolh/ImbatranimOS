@@ -9067,7 +9067,7 @@ stays, and the rest became these briefs. Nothing was built.
 - [Brief 341](briefs/done/341-fast-typing-counts-in-palette-and-start.md), What is typed fast in the palette and in
   Start counts: Enter in the palette opens what was typed, not what the last search found, and Start is ready before
   it is asked for.
-- [Brief 342](briefs/todo/342-linux-apps-take-every-letter.md), Linux apps take every letter from their first second:
+- [Brief 342](briefs/done/342-linux-apps-take-every-letter.md), Linux apps take every letter from their first second:
   Linux apps start in UTF-8, and text copied before the first X11 app reaches it whole.
 - [Brief 343](briefs/done/343-compress-names-a-read-only-folder.md), Making an archive in a read-only folder says so:
   Compress names a read-only folder as Extract does, and a folder chosen through a link keeps its chosen name.
@@ -9367,3 +9367,9 @@ The kit's `Dialog` cut what didn't fit under its greatest height, with no way to
 itself under the title band. It happened at ordinary sizes too: Keyboard shortcuts was cut at 1280x800. No prop
 changed, so the kit's shared version stays 1. [Brief 366](briefs/done/366-a-dialog-in-a-low-window-scrolls.md). Ready
 for deploy.
+
+## [2026-12-30] done | Linux apps take every letter from their first second (brief 342)
+
+The image sets `LANG=C.UTF-8`, so an xterm shows `ă`, `ș` and `€` instead of starting in the "C" locale. Text copied
+before the first X11 app is offered to it as the old `STRING` type only when Latin-1 holds every letter.
+[Brief 342](briefs/done/342-linux-apps-take-every-letter.md). Ready for deploy; the image and its walk are the owner's.

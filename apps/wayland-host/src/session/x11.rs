@@ -35,7 +35,7 @@ use smithay::xwayland::xwm::{Reorder, ResizeEdge, WmWindowProperty, XwmId};
 use smithay::xwayland::{X11Surface, X11Wm, XWayland, XWaylandEvent, XwmHandler};
 
 use super::{PopupShell, Role, SessionState, ToplevelShell, Window};
-use crate::clipboard::{selection_name, text_mime, X11_OFFERED_MIME_TYPES};
+use crate::clipboard::{selection_name, text_mime};
 use crate::protocol::Decorations;
 use crate::xwayland::{set_inherited, Reservation, XwaylandConfig};
 
@@ -179,12 +179,10 @@ impl SessionState {
                     *wm = Some(started);
                     *conn = shutdown;
                 }
-                let holding: Vec<SelectionTarget> = [SelectionTarget::Clipboard, SelectionTarget::Primary]
-                    .into_iter()
-                    .filter(|&target| self.has_text_for_x11(target))
-                    .collect();
-                if !holding.is_empty() {
-                    self.x11_offer(&holding, Some(&X11_OFFERED_MIME_TYPES));
+                for target in [SelectionTarget::Clipboard, SelectionTarget::Primary] {
+                    if let Some(types) = self.x11_types_held(target) {
+                        self.x11_offer(&[target], Some(&types));
+                    }
                 }
                 log(&format!("session {}…: Xwayland is ready on :{display_number}", &self.id[..8]));
             }

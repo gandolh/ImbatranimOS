@@ -34,6 +34,11 @@ impl App {
 
 /// A session whose first X11 app has made its window and hasn't shown it.
 fn with_x11_app() -> (Host, Control, App) {
+    x11_app_after(None)
+}
+
+/// The same, where the tab has sent `clipboard` before the app connects, so before Xwayland starts.
+fn x11_app_after(clipboard: Option<&str>) -> (Host, Control, App) {
     // One at a time: a host lets go of its X display for a moment as it starts Xwayland, and another could take it.
     static STARTING: Mutex<()> = Mutex::new(());
     let _starting = STARTING.lock();
@@ -47,6 +52,10 @@ fn with_x11_app() -> (Host, Control, App) {
     let (host, mut control) = start(&["--xwayland", script.to_str().unwrap()]);
     control.send(json!({"type": "session_open", "session": SID, "width": 800, "height": 600, "ratio": 1}));
     let display = control.recv("session_ready")["x11_display"].as_u64().expect("an X display");
+    if let Some(text) = clipboard {
+        control.send(json!({"type": "clipboard", "session": SID, "text": text}));
+        control.settle();
+    }
     let words = UnixStream::connect(format!("/tmp/.X11-unix/X{display}")).unwrap();
     words.set_read_timeout(Some(Duration::from_secs(10))).unwrap();
     let mut app = App { words: BufReader::new(words) };
@@ -175,6 +184,36 @@ fn text_that_latin_1_can_hold_is_offered_as_string_too() {
     assert_eq!(offered("é ÿ plain"), ["TARGETS TIMESTAMP UTF8_STRING TEXT STRING"; 2]);
 }
 
+/// The same for text that the tab sent before the first X11 app.
+fn offered_at_the_start(text: &str) -> [String; 2] {
+    let (_host, _control, mut app) = x11_app_after(Some(text));
+    [app.does("types CLIPBOARD"), app.does("types PRIMARY")]
+}
+
+#[test]
+fn text_held_when_xwayland_starts_is_offered_as_string_only_if_latin_1_holds_it() {
+    assert_eq!(offered_at_the_start("ăâ"), ["TARGETS TIMESTAMP UTF8_STRING TEXT"; 2]);
+    assert_eq!(offered_at_the_start("é"), ["TARGETS TIMESTAMP UTF8_STRING TEXT STRING"; 2]);
+}
+
+#[test]
+fn a_menu_that_asks_for_full_screen_is_left_as_it_is() {
+    let (_host, mut control, mut app) = with_x11_app();
+    for step in ["map", "surface", "picture"] {
+        app.does(step);
+    }
+    assert_eq!(said(&mut control), "toplevel_created");
+    // No window manager handles a menu, neither before it shows nor after.
+    app.does("menu");
+    app.does("map");
+    assert_eq!(app.does("ask 1"), "none");
+    app.does("surface");
+    app.does("picture");
+    control.recv("popup_created");
+    assert_eq!(app.does("ask 1"), "none");
+    assert_eq!(control.sent_by_now("request"), Vec::<Value>::new());
+}
+
 #[test]
 fn a_window_that_pastes_again_is_answered_again() {
     let (_host, mut control, mut app) = with_x11_app();
@@ -189,10 +228,13 @@ fn a_window_that_pastes_again_is_answered_again() {
 
 const ROOT: u32 = 1;
 const WINDOW: u32 = 0x40_0001;
+/// An override-redirect window, as a menu is.
+const MENU: u32 = 0x40_0002;
 const SERIAL: u32 = 7;
 /// X's own numbers for requests, events and the atom type ATOM.
 const CREATE_NOTIFY: u8 = 16;
 const UNMAP_NOTIFY: u8 = 18;
+const MAP_NOTIFY: u8 = 19;
 const MAP_REQUEST: u8 = 20;
 const PROPERTY_NOTIFY: u8 = 28;
 const SELECTION_REQUEST: u8 = 30;
@@ -368,7 +410,8 @@ fn the_x_server() {
     play(listener.accept().unwrap().0, &x, Client::over(wayland));
 }
 
-/// What the app does: `window` makes its window, `state full` and `state none` write what it wants to be before it
+/// What the app does: `window` makes its window, `menu` makes a menu, to which the words after it then apply,
+/// `state full` and `state none` write what it wants to be before it
 /// shows, `map` asks to show it and `hide` takes it away, `ask 1` and `ask 0` send the message for full screen on and
 /// off, `surface` gives the window its Wayland surface, `picture` draws. `state?` does nothing, for its answer.
 /// `types CLIPBOARD` and `types PRIMARY` ask who holds that selection which types it can be had in. `paste` asks for the
@@ -377,21 +420,28 @@ fn play(told: UnixStream, x: &(Mutex<X>, Condvar), mut wayland: Client) {
     let mut say = told.try_clone().unwrap();
     let mut surface = Toplevel { surface: 0, xdg_surface: 0, toplevel: 0 };
     let mut serial = SERIAL;
+    let mut window = WINDOW;
     for line in BufReader::new(told).lines().map_while(Result::ok) {
         let mut s = x.0.lock().unwrap();
         let (state, full) = (s.atom("_NET_WM_STATE"), s.atom("_NET_WM_STATE_FULLSCREEN"));
         let mut pasted = None;
         match line.as_str() {
             "window" => s.send([CREATE_NOTIFY, 0], &[ROOT, WINDOW, 0, 4 | 4 << 16], &[]),
-            "state full" | "state none" => {
-                s.properties.insert((WINDOW, state), if line == "state full" { vec![full] } else { Vec::new() });
-                s.send([PROPERTY_NOTIFY, 0], &[WINDOW, state], &[]);
+            // The fifth word holds the border's width, then whether it is override-redirect.
+            "menu" => {
+                window = MENU;
+                s.send([CREATE_NOTIFY, 0], &[ROOT, MENU, 0, 4 | 4 << 16, 1 << 16], &[]);
             }
+            "state full" | "state none" => {
+                s.properties.insert((window, state), if line == "state full" { vec![full] } else { Vec::new() });
+                s.send([PROPERTY_NOTIFY, 0], &[window, state], &[]);
+            }
+            "map" if window == MENU => s.send([MAP_NOTIFY, 0], &[ROOT, MENU, 1], &[]),
             "map" => s.send([MAP_REQUEST, 0], &[ROOT, WINDOW], &[]),
-            "hide" => s.send([UNMAP_NOTIFY, 0], &[WINDOW, WINDOW], &[]),
+            "hide" => s.send([UNMAP_NOTIFY, 0], &[window, window], &[]),
             "ask 1" | "ask 0" => {
                 let on = u32::from(line == "ask 1");
-                s.send([CLIENT_MESSAGE, 32], &[WINDOW, state, on, full], &[]);
+                s.send([CLIENT_MESSAGE, 32], &[window, state, on, full], &[]);
             }
             "surface" => {
                 surface.surface = wayland.new_id();
@@ -406,7 +456,7 @@ fn play(told: UnixStream, x: &(Mutex<X>, Condvar), mut wayland: Client) {
                 drop(s);
                 wayland.roundtrip();
                 s = x.0.lock().unwrap();
-                s.send([CLIENT_MESSAGE, 32], &[WINDOW, message, serial, 0], &[]);
+                s.send([CLIENT_MESSAGE, 32], &[window, message, serial, 0], &[]);
             }
             "picture" => {
                 drop(s);
@@ -436,12 +486,12 @@ fn play(told: UnixStream, x: &(Mutex<X>, Condvar), mut wayland: Client) {
         }
         // The window manager takes what it is told in order: once it reads this property again it has had all of it.
         // It reads it for a new window on its own, too.
-        let read = s.hints_read + if line == "window" { 2 } else { 1 };
+        let read = s.hints_read + if line == "window" || line == "menu" { 2 } else { 1 };
         s.send([PROPERTY_NOTIFY, 0], &[WINDOW, WM_HINTS], &[]);
         let s = x.1.wait_while(s, |s| s.hints_read < read).unwrap();
         let list = |s: &X, name: &str| -> Vec<String> {
             let property = s.atoms.get(name).copied().unwrap_or(0);
-            s.properties.get(&(WINDOW, property)).into_iter().flatten().map(|atom| s.name(*atom)).collect()
+            s.properties.get(&(window, property)).into_iter().flatten().map(|atom| s.name(*atom)).collect()
         };
         let answer = match pasted {
             Some(text) => text,

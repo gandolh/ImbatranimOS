@@ -533,6 +533,19 @@ describe("the clipboard two windows of Files share", () => {
     expect(fileClipboard.get()).toEqual({ root: "home", mode: "cut", entries: [{ name: "a.txt", path: "a.txt" }] });
   });
 
+  it.each([
+    ["c", "copy"],
+    ["x", "move"],
+  ] as const)("says that the name is taken, with Ctrl+%s, a %s", async (letter, mode) => {
+    post.mockRejectedValue({ response: { data: { message: "Destination already exists" } } });
+    await open();
+    await take(one, "a.txt", letter);
+    await key(listing(two), "v");
+    expect(two.textContent).toContain('"a.txt" already exists here.');
+    expect(fileClipboard.get()?.entries).toEqual([{ name: "a.txt", path: "a.txt" }]);
+    expect(pasteButton(two)?.textContent).toBe(`Paste (${mode}: a.txt)`);
+  });
+
   it("can't be pasted in Notes, and a window that goes there and back still has it", async () => {
     await open({ navigatePath: "", root: "notes" });
     await take(one, "a.txt", "c");

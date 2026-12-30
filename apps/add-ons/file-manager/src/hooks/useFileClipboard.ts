@@ -3,6 +3,7 @@ import { canPasteInto, fileClipboard, useHeldFiles } from "@imbatranim/ui";
 import type { FsEntry } from "../types";
 import type { useCopyEntriesMutation, useMoveEntriesMutation } from "../queries/filesQueries";
 import { isNoOpPaste, pasteFailureMessage, pasteMoves } from "../lib/pasteBatch";
+import { errorMessage } from "../api/archiveApi";
 
 type UseFileClipboardArgs = {
   root: string;
@@ -11,6 +12,11 @@ type UseFileClipboardArgs = {
   moveMutation: ReturnType<typeof useMoveEntriesMutation>;
   onError: (message: string) => void;
 };
+
+function firstReason(results: readonly PromiseSettledResult<unknown>[]): string | undefined {
+  const rejected = results.find((result) => result.status === "rejected");
+  return rejected && errorMessage(rejected.reason);
+}
 
 /** Files' side of the clipboard that all its windows and the desktop share. */
 export function useFileClipboard({ root, path, copyMutation, moveMutation, onError }: UseFileClipboardArgs) {
@@ -29,7 +35,7 @@ export function useFileClipboard({ root, path, copyMutation, moveMutation, onErr
         moves.map((m) => ({ from: m.from, to: m.to, numbered: isNoOpPaste(m) })),
       );
       const failed = moves.filter((_, i) => results[i].status === "rejected");
-      const message = pasteFailureMessage("copy", failed, moves.length);
+      const message = pasteFailureMessage("copy", failed, moves.length, firstReason(results));
       if (message) onError(message);
       return;
     }
@@ -43,7 +49,7 @@ export function useFileClipboard({ root, path, copyMutation, moveMutation, onErr
     const results = await moveMutation.mutateAsync(real.map((m) => ({ from: m.from, to: m.to })));
     const failed = real.filter((_, i) => results[i].status === "rejected");
     endMove(new Set(failed.map((m) => m.from)));
-    const message = pasteFailureMessage("cut", failed, real.length);
+    const message = pasteFailureMessage("cut", failed, real.length, firstReason(results));
     if (message) onError(message);
   }, [root, path, copyMutation, moveMutation, onError]);
 

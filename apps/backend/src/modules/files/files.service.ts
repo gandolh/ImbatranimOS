@@ -133,10 +133,13 @@ export interface DirSize {
   truncated: boolean;
 }
 
-/** Makes `dir` and each folder missing above it. Something else may have one of their names, such as a link to nothing. */
-export async function makeFolders(dir: string): Promise<void> {
+/**
+ * Makes `dir` and each folder missing above it; the first one it made, if any. Something else may have one of their
+ * names, such as a link to nothing.
+ */
+export async function makeFolders(dir: string): Promise<string | undefined> {
   try {
-    await fs.mkdir(dir, { recursive: true });
+    return await fs.mkdir(dir, { recursive: true });
   } catch (err) {
     if (["ENOENT", "ENOTDIR", "EEXIST"].includes((err as NodeJS.ErrnoException).code ?? "")) {
       throw new BadRequestException("Not a folder");
@@ -259,8 +262,8 @@ export class FilesService {
   }
 
   /**
-   * realpath that tolerates a not-yet-existing leaf: walks up to the nearest
-   * existing ancestor, canonicalises THAT (following symlinks), then re-appends
+   * realpath that tolerates a not-yet-existing leaf, or one named below a plain
+   * file: walks up to the nearest existing ancestor, canonicalises THAT (following symlinks), then re-appends
    * the missing (symlink-free, because non-existent) tail. This is what makes
    * the jail symlink-proof for create/upload/mkdir targets.
    *
@@ -278,7 +281,7 @@ export class FilesService {
         const { code } = e as NodeJS.ErrnoException;
         const name = basename(current);
         if (code === "ENAMETOOLONG" || Buffer.byteLength(name) > MAX_NAME_BYTES) throw nameTooLong();
-        if (code !== "ENOENT") throw e;
+        if (code !== "ENOENT" && code !== "ENOTDIR") throw e;
         const parent = dirname(current);
         if (parent === current) return p;
         missing.push(name);
@@ -503,9 +506,12 @@ export class FilesService {
 
   async list(root: string, virtualPath = "", who: AppIdentity | null = null): Promise<FileEntry[]> {
     const { rootDir, abs } = await this.check(who, "list", root, virtualPath);
-    if (!(await this.exists(abs))) throw new NotFoundException("Directory not found");
-    const stat = await fs.stat(abs);
-    if (!stat.isDirectory()) throw new BadRequestException("Not a directory");
+    // Below a plain file is "Not a directory" too: the save dialog takes a 404 as a name it may write.
+    const stat = await fs.stat(abs).catch((err: NodeJS.ErrnoException) => {
+      if (err.code === "ENOTDIR") return null;
+      throw new NotFoundException("Directory not found");
+    });
+    if (!stat?.isDirectory()) throw new BadRequestException("Not a directory");
 
     const names = await fs.readdir(abs);
     const relDir = relative(rootDir, abs);

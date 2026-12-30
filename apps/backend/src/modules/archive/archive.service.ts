@@ -32,7 +32,7 @@ import {
   type TarEntry,
 } from "./tar-listing";
 import { giveMode, openFolder, OWNER_ONLY, removeUnpacked } from "../files/closed-folder";
-import { FilesService } from "../files/files.service";
+import { FilesService, makeFolders } from "../files/files.service";
 import { numberedName } from "../files/numbered-name";
 import { childEnv } from "../../child-env";
 import type {
@@ -588,7 +588,7 @@ export class ArchiveService {
     const destVirtual = dest ?? (await this.freeDest(root, this.deriveDest(path)));
     const { abs: destAbs } = await this.files.resolveSafe(root, destVirtual);
 
-    const made = await diskFull(() => fs.mkdir(destAbs, { recursive: true }));
+    const made = await diskFull(() => makeFolders(destAbs));
     try {
       return await diskFull(() =>
         format === "zip"
@@ -1466,7 +1466,7 @@ export class ArchiveService {
     }
 
     const folder = dirname(destAbs);
-    await fs.mkdir(folder, { recursive: true }).catch(async (err: unknown) => {
+    await makeFolders(folder).catch(async (err: unknown) => {
       throw (await this.readOnlyFolder(err)) ?? err;
     });
     // Asked before the work: `tar` would answer with an exit code and words of its own.

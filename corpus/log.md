@@ -9071,7 +9071,7 @@ stays, and the rest became these briefs. Nothing was built.
   Linux apps start in UTF-8, and text copied before the first X11 app reaches it whole.
 - [Brief 343](briefs/done/343-compress-names-a-read-only-folder.md), Making an archive in a read-only folder says so:
   Compress names a read-only folder as Extract does, and a folder chosen through a link keeps its chosen name.
-- [Brief 344](briefs/todo/344-files-says-that-a-pasted-name-is-taken.md), Files says that a pasted name is taken, and
+- [Brief 344](briefs/done/344-files-says-that-a-pasted-name-is-taken.md), Files says that a pasted name is taken, and
   an upload below a file is refused: a paste onto a taken name says so, and a path below a plain file answers 400 or
   403, not 500.
 - [Brief 345](briefs/done/345-a-new-window-shows-at-once.md), A window shows at once on a busy machine: windows and
@@ -9268,3 +9268,9 @@ file under `/licenses/` or `/assets/` is a 404; it was 200 with the desktop's pa
 A typed path whose last part is `..` names a folder, worked out by the names, and at the top it stays at the top. The
 dialog said that there was no folder "..", or gave the dots to the app as a file name.
 [Brief 336](briefs/done/336-two-dots-in-the-save-dialog-go-up.md). Ready for deploy.
+
+## [2026-12-30] done | Files says that a pasted name is taken, and an upload below a file is refused (brief 344)
+
+A paste where the name is taken says `"a.txt" already exists here.`. A path through a plain file is refused by the files
+routes (400 "Not a folder" or "Not a directory", 404 for a read or a delete), where it was a 500, and so do compress and
+extract with a `dest` there. [Brief 344](briefs/done/344-files-says-that-a-pasted-name-is-taken.md). Ready for deploy.

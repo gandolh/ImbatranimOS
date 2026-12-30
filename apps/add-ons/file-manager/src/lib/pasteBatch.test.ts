@@ -53,6 +53,24 @@ describe("pasteFailureMessage", () => {
     expect(pasteFailureMessage("cut", [m], 1)).toBe("Could not move “a.txt”.");
   });
 
+  it.each(["copy", "cut"] as const)("says that the name is taken, as a rename does, for a %s", (mode) => {
+    const [m] = pasteMoves([file("a.txt")], "x");
+    expect(pasteFailureMessage(mode, [m], 1, "Destination already exists")).toBe('"a.txt" already exists here.');
+  });
+
+  it("keeps the plain line when the reason is another one", () => {
+    const [m] = pasteMoves([file("a.txt")], "x");
+    expect(pasteFailureMessage("copy", [m], 1, "Source not found")).toBe("Could not paste “a.txt”.");
+    expect(pasteFailureMessage("cut", [m], 1, "Not a folder")).toBe("Could not move “a.txt”.");
+  });
+
+  it("counts several entries, though the name of one was taken", () => {
+    const moves = pasteMoves([file("a.txt"), file("b.txt")], "x");
+    expect(pasteFailureMessage("copy", moves.slice(0, 1), 2, "Destination already exists")).toBe(
+      "Could not paste 1 of 2 items.",
+    );
+  });
+
   it("counts honestly on a partial failure rather than claiming all of it failed", () => {
     const moves = pasteMoves([file("a.txt"), file("b.txt"), file("c.txt")], "x");
     expect(pasteFailureMessage("copy", moves.slice(0, 2), 3)).toBe("Could not paste 2 of 3 items.");

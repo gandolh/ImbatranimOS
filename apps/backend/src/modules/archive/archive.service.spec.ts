@@ -424,3 +424,36 @@ describe("Extract — the names in a zip", () => {
     },
   );
 });
+
+describe.each(["plain.txt", "plain.txt/a"])("a destination in %s, below a plain file", (folder) => {
+  let jail: string;
+  let service: ArchiveService;
+  const prevEnv = process.env.FILES_ROOT;
+
+  beforeEach(async () => {
+    jail = await fs.mkdtemp(join(os.tmpdir(), "imb-arch-below-"));
+    process.env.FILES_ROOT = jail;
+    service = new ArchiveService(new FilesService());
+    await fs.writeFile(join(jail, "plain.txt"), "as it was");
+    await fs.writeFile(join(jail, "a.txt"), "alpha");
+    await service.compress("home", ["a.txt"], "ok.zip", "zip");
+    await service.compress("home", ["a.txt"], "ok.tar.gz", "targz");
+  });
+
+  afterEach(async () => {
+    process.env.FILES_ROOT = prevEnv;
+    await fs.rm(jail, { recursive: true, force: true });
+  });
+
+  it.each<[string, () => Promise<unknown>]>([
+    ["a zip made there", () => service.compress("home", ["a.txt"], `${folder}/x.zip`, "zip")],
+    ["a tar.gz made there", () => service.compress("home", ["a.txt"], `${folder}/x.tar.gz`, "targz")],
+    ["a zip extracted there", () => service.extract("home", "ok.zip", `${folder}/x`)],
+    ["a tar.gz extracted there", () => service.extract("home", "ok.tar.gz", `${folder}/x`)],
+  ])("%s is refused and changes nothing", async (_what, act) => {
+    const before = (await fs.readdir(jail, { recursive: true })).sort();
+    await expect(act()).rejects.toMatchObject({ status: 400, message: "Not a folder" });
+    expect((await fs.readdir(jail, { recursive: true })).sort()).toEqual(before);
+    expect(await fs.readFile(join(jail, "plain.txt"), "utf8")).toBe("as it was");
+  });
+});

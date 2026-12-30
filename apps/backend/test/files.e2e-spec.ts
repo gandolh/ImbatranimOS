@@ -70,6 +70,24 @@ describe("Files (e2e) — auth + binary round-trip", () => {
     });
   });
 
+  it("an upload and a new folder below a file are refused, and the file stays as it was", async () => {
+    await fs.writeFile(join(jail, "plain.txt"), "as it was");
+    const refused = [
+      await http
+        .post("/api/files/upload")
+        .set("Cookie", cookie)
+        .field("root", "home")
+        .field("path", "plain.txt/a/b.bin")
+        .attach("file", Buffer.from("new"), "b.bin"),
+      await http.post("/api/files/directory").set("Cookie", cookie).send({ root: "home", path: "plain.txt/a" }),
+    ];
+    for (const res of refused) {
+      expect(res.status).toBe(400);
+      expect(res.body).toMatchObject({ message: "Not a folder" });
+    }
+    expect(await fs.readFile(join(jail, "plain.txt"), "utf8")).toBe("as it was");
+  });
+
   describe("binary upload/download round-trip", () => {
     const bytes = Buffer.from([0x00, 0x10, 0xff, 0x80, 0x7f, 0x00, 0xde, 0xad]);
 

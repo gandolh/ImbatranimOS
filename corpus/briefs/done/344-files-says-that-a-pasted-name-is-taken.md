@@ -79,3 +79,28 @@ All settled. None is open.
 - In the save dialog a name below a plain file still says "Could not read that folder."
 - The other tests of these files pass unchanged.
 - `npm run check` exits 0. Deploy step: `all`, the owner's.
+
+## Outcome (2026-12-30)
+
+Built as decided. `pasteFailureMessage` takes the server's reason from the hook. `realpathAllowingMissing` walks up on
+`ENOTDIR` too, and `list` answers 400 "Not a directory" below a plain file. Deploy step: `all`, the owner's.
+
+- **Two archive calls, beyond the files the brief names** (the controller's ruling). Compress and extract with their
+  `dest` below a plain file answered 500 from their own `mkdir`. Both now make the folder with `makeFolders`, which
+  hands back the first folder it made, and answer 400 "Not a folder". A lone compressed file already answered 400.
+- **Sizes.** The folder's size below a plain file is a 404, and a search there answers 200 with no items.
+- **The walk** was native, not in the dev container, which can't be built here (Docker Hub is refused): the built
+  desktop and backend as an ordinary user, in Chrome at 1280x800 and at 390x844 (touch, emulated). A file and a folder,
+  copied and cut, then pasted where the name was taken: the line was `"a.txt" already exists here.` (or `"Work"`), a cut
+  stayed on the clipboard, and no file came or went. On the phone the copy and the cut came from a long press.
+- **The save dialog**, at 1280x800: `plain.txt/x` and `plain.txt/a/x` said "Could not read that folder." and made
+  nothing. Not walked at phone width.
+- **The calls** of the files, archive and git routes were sent to the running server for both depths, before the
+  archive fix; the fix is covered by `archive.service.spec.ts`, not walked again.
+
+Checks: `check:fast`, `format:check`, `check:conventions`, `bash corpus/lint.sh`, Jest on `src/modules/files` and
+`src/modules/archive` (1221 tests), the two e2e specs (61 tests), and Vitest on `pasteBatch.test.ts` and `FileManager.test.tsx` (65 tests). The new
+tests were seen to fail before the change. The full gate was the controller's.
+
+Not checked here: the dev container, the built image and a real phone. Owner step: after the deploy, copy a file on the
+phone and paste it into a folder that has the name.

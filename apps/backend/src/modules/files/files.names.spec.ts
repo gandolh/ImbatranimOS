@@ -226,6 +226,86 @@ describe("a name in the files routes", () => {
     }
   });
 
+  describe.each([
+    ["one level", "plain.txt/x"],
+    ["two levels", "plain.txt/a/x"],
+  ])("a path %s below a plain file", (_depth, path) => {
+    beforeEach(async () => {
+      await put(join(home, "plain.txt"), "named");
+      await put(join(home, "x.txt"), "other");
+    });
+
+    const answered = (status: number, message: string | null) => ({
+      status,
+      ...(message ? { body: { message } } : {}),
+    });
+
+    it.each<[string, () => Promise<Reply>, number, string | null]>([
+      ["an upload", () => api.upload(path), 400, "Not a folder"],
+      ["an upload, the old one to the Trash", () => api.upload(path, "trash"), 400, "Not a folder"],
+      ["a write", () => api.save(path), 400, "Not a folder"],
+      ["a new folder", () => api.makeFolder(path), 400, "Not a folder"],
+      ["a move to it", () => api.move("x.txt", path), 400, "Not a folder"],
+      ["a copy to it", () => api.copy("x.txt", path), 400, "Not a folder"],
+      ["a copy to it with a number", () => api.copy("x.txt", path, true), 400, "Not a folder"],
+      ["a move of it", () => api.move(path, "y.txt"), 404, null],
+      ["a copy of it", () => api.copy(path, "y.txt"), 404, null],
+      ["a listing", () => api.list(path), 400, "Not a directory"],
+      ["a read", () => api.read(path), 404, null],
+      ["a download", () => api.download(path), 404, null],
+      ["a look at it", () => api.stat(path), 404, null],
+      ["a delete", () => api.remove(path), 404, null],
+      ["a move to the Trash", () => api.trash(path), 404, null],
+    ])("%s is refused and changes nothing", async (_what, act, status, message) => {
+      const before = await tree(home);
+      expect(await act()).toMatchObject(answered(status, message));
+      expect(await tree(home)).toEqual(before);
+    });
+
+    it("its size is not there, and a search in it finds nothing", async () => {
+      expect(await api.size(path)).toMatchObject({ status: 404 });
+      const found = await send(http().get(`/api/files/search?${query(path)}&query=x`));
+      expect(found).toMatchObject({ status: 200, body: { items: [] } });
+    });
+
+    it("is not where a file from the Trash goes back to", async () => {
+      await fs.rm(join(home, "plain.txt"));
+      await put(join(home, path), "gone");
+      expect((await api.trash(path)).status).toBe(204);
+      await fs.rm(join(home, "plain.txt"), { recursive: true });
+      await put(join(home, "plain.txt"), "named");
+      const before = await tree(home);
+      expect(await api.restore("x")).toMatchObject(answered(400, "Not a folder"));
+      expect(await tree(home)).toEqual(before);
+    });
+  });
+
+  it.each(["out/x", "out/a/x"])("%s, below a link to a file outside the home, is a way out", async (path) => {
+    const outside = await fs.mkdtemp(join(os.tmpdir(), "imb-outside-"));
+    try {
+      await put(join(outside, "secret.txt"), "secret");
+      await put(join(home, "x.txt"), "named");
+      await fs.symlink(join(outside, "secret.txt"), join(home, "out"));
+      const before = await tree(home);
+      for (const act of [
+        () => api.list(path),
+        () => api.read(path),
+        () => api.save(path),
+        () => api.upload(path),
+        () => api.makeFolder(path),
+        () => api.move("x.txt", path),
+        () => api.copy("x.txt", path),
+        () => api.remove(path),
+      ]) {
+        expect(await act()).toMatchObject({ status: 400, body: { message: "Path traversal detected" } });
+      }
+      expect(await tree(home)).toEqual(before);
+      expect(await tree(outside)).toEqual({ [join(outside, "secret.txt")]: "secret" });
+    } finally {
+      await fs.rm(outside, { recursive: true, force: true });
+    }
+  });
+
   it("an upload says what becomes of the old file in one way only, and a wrong one leaves nothing behind", async () => {
     await put(join(home, "b.txt"), "named");
     const twice = http().post("/api/files/upload").field("root", "home").field("path", "b.txt");

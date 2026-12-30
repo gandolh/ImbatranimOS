@@ -133,6 +133,23 @@ describe("Files by grant (e2e)", () => {
     await as(null).list("Documents").expect(200);
   });
 
+  it.each(["Documents/plan.txt/new.txt", "Documents/plan.txt/a/new.txt"])(
+    "%s, below a file, is refused to an app without a grant and to one given the file",
+    async (path) => {
+      const without = await open("hollow");
+      const given = await open("quill");
+      await give(given, "Documents/plan.txt").expect(204);
+      for (const who of [without, given]) {
+        for (const res of [await as(who).upload(path, "x"), await as(who).mkdir(path)]) {
+          expect(res.status).toBe(403);
+          expect(codeOf(res)).toBe(FILE_NOT_GRANTED);
+        }
+      }
+      expect(messageOf(await as(null).upload(path, "x").expect(400))).toBe("Not a folder");
+      expect(readFileSync(join(home, "Documents/plan.txt"), "utf8")).toBe("the plan");
+    },
+  );
+
   it("an app given a link saves the file behind it, again and again, and the link stays", async () => {
     symlinkSync("sub/deep.txt", join(home, "Documents/link.txt"));
     const hollow = await open("hollow");

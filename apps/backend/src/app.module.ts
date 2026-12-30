@@ -32,7 +32,8 @@ const staticModules: DynamicModule[] = process.env.STATIC_ROOT
   ? [
       ServeStaticModule.forRoot({
         rootPath: process.env.STATIC_ROOT,
-        exclude: ["/api/{*path}", "/health"],
+        // A missing file is a 404, not the desktop's page: `serve-static` sends a file that exists before this list.
+        exclude: ["/api/{*path}", "/licenses/{*path}", "/assets/{*path}", "/health"],
         serveStaticOptions: { setHeaders: staticHeadersFor(process.env.STATIC_ROOT) },
       }),
     ]

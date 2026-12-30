@@ -1,6 +1,6 @@
 ---
 summary: The owner's calls of 2026-12-23 on persistence, memory, addresses and games - a desktop outlives its tab and the next tab continues it (revising 2026-08-06 and 2026-10-23), 2 GiB is for Linux apps while the OS itself stays under 78 MiB, serving stays one container behind a proxy with a second address such as Tailscale's kept possible, no emulator yet but light games must stay possible, and the Media Player rewraps in the tab only the films the browser can't play.
-updated: 2026-12-29
+updated: 2026-12-30
 ---
 
 # Decisions: sessions, weight, addresses and light games (2026-12-23)
@@ -137,7 +137,9 @@ install script or native part. Each is loaded when a film first needs it:
 
 The licence texts and a notice that says where the source is ship with the desktop, in `licenses/`
 (`apps/core/public/licenses/`). A new version of either package means a look at the notice, and a test in `scripts/` says so.
-The build writes the licences of every other package it bundles into the same folder.
+The build writes the licences of every other package it bundles into the same folder, and copies out of the installed
+packages the three texts that this list can't see: Monaco's notices, Tailwind CSS and the DOMPurify inside Monaco. A file
+that isn't in that folder, or in `assets/`, is a 404 and not the desktop's page.
 Rejected: `UrlSource`, Mediabunny's own way to read an address. It asks for the rest of the file and hangs up, which made the
 server write 2.5 to 7 times the bytes.
 **Why**: a film is converted by the device that watches it, so the server's memory and CPU stay out of it.

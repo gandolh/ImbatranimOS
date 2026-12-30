@@ -83,17 +83,24 @@ function precompress(): Plugin {
   };
 }
 
-function monacoNotices(): Plugin {
+/** The licence texts that `build.license` can't see, each copied out of the installed package so it follows its version. */
+function licenceTexts(): Plugin {
   return {
-    name: "imbatranim:monaco-notices",
+    name: "imbatranim:licence-texts",
     apply: "build",
     async generateBundle() {
-      const entry = createRequire(CODE_EDITOR).resolve("monaco-editor");
-      this.emitFile({
-        type: "asset",
-        fileName: "licenses/MONACO-NOTICES.txt",
-        source: await readFile(join(dirname(entry), "../../ThirdPartyNotices.txt")),
-      });
+      // Each path starts from the file that the package's own name resolves to.
+      const monaco = createRequire(CODE_EDITOR).resolve("monaco-editor");
+      const texts = {
+        "MONACO-NOTICES.txt": join(dirname(monaco), "../../ThirdPartyNotices.txt"),
+        // Writes the desktop's stylesheet, and `build.license` reads scripts alone.
+        "TAILWIND.txt": join(dirname(createRequire(import.meta.url).resolve("tailwindcss")), "../LICENSE"),
+        // Copied into Monaco's own code, and not in its notices: the text of the DOMPurify that Monaco resolves.
+        "DOMPURIFY.txt": join(dirname(createRequire(monaco).resolve("dompurify")), "../LICENSE"),
+      };
+      for (const [name, path] of Object.entries(texts)) {
+        this.emitFile({ type: "asset", fileName: `licenses/${name}`, source: await readFile(path) });
+      }
     },
   };
 }
@@ -104,7 +111,7 @@ export default defineConfig(({ mode }) => {
 
   return {
     base,
-    plugins: [react(), tailwindcss(), precompress(), monacoNotices()],
+    plugins: [react(), tailwindcss(), precompress(), licenceTexts()],
     build: {
       chunkSizeWarningLimit: 2_800,
       license: { fileName: "licenses/PACKAGES.txt" },

@@ -9108,7 +9108,7 @@ stays, and the rest became these briefs. Nothing was built.
 - [Brief 357](briefs/done/357-an-add-ons-new-package-rebuilds-the-desktop.md), A new version of an add-on's package
   rebuilds the desktop: turbo builds, checks and tests the desktop again when an add-on or the kit gets another
   version of a package.
-- [Brief 358](briefs/todo/358-the-licences-folder-has-every-text.md), The licences folder has every text, and says
+- [Brief 358](briefs/done/358-the-licences-folder-has-every-text.md), The licences folder has every text, and says
   when a file isn't there: the build adds the licences of Tailwind CSS and DOMPurify, and a file that isn't in the
   licences or the assets folder is a 404.
 - [Brief 359](briefs/todo/359-a-notification-its-app-closed-leaves-the-bell.md), A notification that its app took back
@@ -9256,3 +9256,9 @@ The desktop built from the two, in Chrome at 1280x800, with the server in the de
 The `package.json` of every add-on and of every folder in `packages/` is an input of the desktop's `build`, `typecheck` and `test`, so turbo no longer
 hands out a build with an old package in it. A version that moves in the lockfile alone stays unseen: the lockfile is no input, because every commit
 changes it. [Brief 357](briefs/done/357-an-add-ons-new-package-rebuilds-the-desktop.md).
+
+## [2026-12-30] done | The licences folder has every text, and says when a file isn't there
+
+The build adds `TAILWIND.txt` and `DOMPURIFY.txt` to the desktop's `licenses/`, out of the installed packages, and fails when one is gone. A missing
+file under `/licenses/` or `/assets/` is a 404; it was 200 with the desktop's page.
+[Brief 358](briefs/done/358-the-licences-folder-has-every-text.md). Ready for deploy.

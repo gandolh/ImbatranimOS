@@ -77,3 +77,29 @@ All settled. None is open.
   the texts it had. The names and sizes of the files under `assets/` are as before.
 - With one of the two `LICENSE` files moved away in a scratch copy, the build fails and names it.
 - `npm run check` exits 0. Deploy step: `server`, the owner's.
+
+## Outcome (2026-12-30)
+
+Built as decided. `licenceTexts` in `apps/core/vite.config.ts` copies the three texts, `exclude` in
+`apps/backend/src/app.module.ts` has `/licenses/{*path}` and `/assets/{*path}`, and two tests hold both. Deploy step:
+`server`, the owner's.
+
+- **The server's test** failed before the change in its four cases of a missing file (200 for 404) and passes now. It
+  starts the app with `NestFactory.create`: under `Test.createTestingModule` the static server registers nothing, and
+  every file is a 404.
+- **The build,** made natively and not in the dev container, which can't be built here (Docker Hub is refused):
+  `TAILWIND.txt` (1,071 bytes) and `DOMPURIFY.txt` (11,358 bytes) are the packages' bytes. The 652 files
+  under `assets/` have the names and sizes of a build of the commit before. With each `LICENSE` file moved away in a
+  scratch copy, the build failed and named it.
+- **The built server** on those files: the texts and a script are 200 with their own types, a missing file in either
+  folder is 404, `/` and `/nowhere` are the desktop's page, and a range past the end of a script is 404, as the brief
+  expected. The first page loaded in Chrome at 1280x800, with no answer of 400 or more but the 401 of `/api/me` before
+  a sign-in. No signed-in walk was made.
+- DOMPurify's package has two texts: `LICENSE` is Apache-2.0, the one copied, and `LICENSE-MPL` is the other choice.
+
+Checks: `check:fast`, `check:conventions`, Prettier on the four files, `bash corpus/lint.sh`, the new e2e test with
+`app.e2e-spec.ts` and `security.e2e-spec.ts`, `static-assets.spec.ts` and `scripts/licence-texts.test.mjs`. The full gate
+was the controller's.
+
+Not checked here: the image's build and the server in the image. Owner step: `npm run image`, start it, and ask it for
+`/licenses/TAILWIND.txt`, `/licenses/DOMPURIFY.txt` and `/licenses/GONE.txt` (200, 200, 404).

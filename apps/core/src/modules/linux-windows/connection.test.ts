@@ -206,6 +206,25 @@ describe("the notifications of a desktop", WITH_WAITS, () => {
     expect(bell()).toEqual(["sh: live", "sh: while away"]);
     expect(taken(second)).toEqual([{ type: "notifications_ready" }, { type: "notifications_taken", numbers: [8] }]);
   });
+
+  it("leave the bell when their app took them back while the connection was away", async () => {
+    useNotificationStore.setState({ notifications: [], toasts: [] });
+    connection = new LinuxWindowsConnection();
+    connection.start();
+    await vi.waitFor(() => expect(FakeSocket.all).toHaveLength(1), SOON);
+    const first = FakeSocket.all[0];
+    first.onopen?.();
+    first.say({ type: "session", resumed: false });
+    first.say(note(8, "live"));
+    first.onclose?.({ code: 1006 });
+    await vi.waitFor(() => expect(FakeSocket.all).toHaveLength(2), SOON);
+    const second = FakeSocket.all[1];
+    second.onopen?.();
+    second.say({ type: "session", resumed: true });
+    expect(taken(second)).toEqual([{ type: "notifications_ready", shown: [8] }]);
+    second.say({ type: "notification_close", id: 8 });
+    expect(bell()).toEqual([]);
+  });
 });
 
 describe("a tab whose VP8 decoder keeps failing", WITH_WAITS, () => {

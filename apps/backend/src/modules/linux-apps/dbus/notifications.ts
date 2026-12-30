@@ -157,6 +157,11 @@ export class NotificationsServer {
     this.closed(id, CLOSED_BY_CALL);
   }
 
+  /** Which of these ids are not open: closed since they were given, or never given. A replaced one keeps its id. */
+  noLongerOpen(ids: readonly number[]): number[] {
+    return ids.filter((id) => !this.open.has(id));
+  }
+
   /** The owner closed it in the OS. */
   closedByUser(id: number): void {
     if (this.open.delete(id)) this.closed(id, CLOSED_DISMISSED);

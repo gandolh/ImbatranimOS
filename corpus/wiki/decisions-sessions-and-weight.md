@@ -54,6 +54,9 @@ goes.
   [brief 321](../briefs/done/321-notifications-wait-for-the-next-tab.md)). They are in memory only, for each desktop, and go
   with it. A socket that took one proves nothing, since a sleeping laptop's looks open: the page answers with the number
   the server gave it. A page of an older version never answers, so what its socket took counts as delivered.
+- **The page names what its bell shows, and the server closes what the bus no longer has open**
+  (2026-12-30, [brief 359](../briefs/done/359-a-notification-its-app-closed-leaves-the-bell.md)). A list of closed ids on
+  the server would need a limit and a clock.
 
 ### How the next tab finds it
 _2026-12-27_. Each desktop with a window open has one row in the server's database (`desktop_layouts`): its windows, the

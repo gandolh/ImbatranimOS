@@ -245,4 +245,62 @@ withBus("a Linux app's notification while no tab shows its desktop", () => {
     expect(hooks.tabMessage?.(ID, { type: "notification_action", id: first, key: "default" })).toBe(true);
     expect(await call(...notify("new", first as number))).not.toBe(first);
   });
+
+  /** A page that takes kept notifications shows two, confirms them, and loses its connection. */
+  async function twoInTheBell() {
+    const { call } = await app();
+    expect(hooks.tabMessage?.(ID, { type: "notifications_ready" })).toBe(true);
+    const first = (await call(...notify("first"))) as number;
+    const second = (await call(...notify("second"))) as number;
+    const numbers = (took as unknown as { number: number }[]).map((m) => m.number);
+    hooks.tabMessage?.(ID, { type: "notifications_taken", numbers });
+    desktops.left(ID, part);
+    tabOpen = false;
+    took = [];
+    return { call, first, second };
+  }
+  function back(shown: unknown): void {
+    tabOpen = true;
+    desktops.shown(ID, part);
+    desktops.holdsWindows(ID, part, "page-one");
+    expect(hooks.tabMessage?.(ID, { type: "notifications_ready", shown })).toBe(true);
+  }
+
+  it("tells the next connection to close what its app took back, before what waited", async () => {
+    const { call, first, second } = await twoInTheBell();
+    await call("CloseNotification", "u", [first]);
+    const third = await call(...notify("third"));
+    back([first, second]);
+    expect(took.map((m) => m.type)).toEqual(["notification_close", "kept_notifications"]);
+    expect(took[0]).toEqual({ type: "notification_close", id: first });
+    expect(took[1].items).toEqual([expect.objectContaining({ id: third, summary: "third" })]);
+  });
+
+  it("closes nothing for one that its app replaced meanwhile", async () => {
+    const { call, first, second } = await twoInTheBell();
+    await call(...notify("first, again", first));
+    back([first, second]);
+    expect(took.map((m) => m.type)).toEqual(["kept_notifications"]);
+    expect(took[0].items).toEqual([expect.objectContaining({ id: first, summary: "first, again" })]);
+  });
+
+  it("answers the ids a bus can give, up to 100 of them, and takes anything else without an error", async () => {
+    const { call, first, second } = await twoInTheBell();
+    await call("CloseNotification", "u", [first]);
+    back(["7", -1, 0, 1.5, 2 ** 32, null, first, second]);
+    expect(took).toEqual([{ type: "notification_close", id: first }]);
+    for (const none of [undefined, null, "12", 12, { length: 2 }]) {
+      took = [];
+      back(none);
+      expect(took).toEqual([]);
+    }
+    back(Array.from({ length: 100_000 }, (_, i) => 1000 + i));
+    expect(took).toHaveLength(100);
+    expect(took.at(-1)).toEqual({ type: "notification_close", id: 1099 });
+  });
+
+  it("answers nothing for a desktop without a bus, which can't know what was taken back", () => {
+    expect(hooks.tabMessage?.("a-desktop-with-no-bus", { type: "notifications_ready", shown: [1] })).toBe(true);
+    expect(took).toEqual([]);
+  });
 });

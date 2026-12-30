@@ -9111,7 +9111,7 @@ stays, and the rest became these briefs. Nothing was built.
 - [Brief 358](briefs/done/358-the-licences-folder-has-every-text.md), The licences folder has every text, and says
   when a file isn't there: the build adds the licences of Tailwind CSS and DOMPurify, and a file that isn't in the
   licences or the assets folder is a 404.
-- [Brief 359](briefs/todo/359-a-notification-its-app-closed-leaves-the-bell.md), A notification that its app took back
+- [Brief 359](briefs/done/359-a-notification-its-app-closed-leaves-the-bell.md), A notification that its app took back
   leaves the bell: a Linux app's notification that was closed while the page had no connection leaves the bell when
   the connection is back.
 - [Brief 360](briefs/todo/360-a-terminal-comes-back-when-the-network-does.md), A Terminal comes back when the network
@@ -9322,3 +9322,7 @@ A window that was maximised or snapped when the page reloaded now goes back to i
 when it is dragged off its half, not to a default in the middle. A Linux window does the same, also after its
 connection drops. [Brief 356](briefs/done/356-a-reload-keeps-a-maximised-windows-own-size.md). Ready for deploy.
 
+## [2026-12-30] done | A notification that its app took back leaves the bell (brief 359)
+
+A Linux app's notification that the app closed while the page had no connection now leaves the bell when the page is
+back. [Brief 359](briefs/done/359-a-notification-its-app-closed-leaves-the-bell.md). Ready for deploy.

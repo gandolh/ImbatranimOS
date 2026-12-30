@@ -85,3 +85,18 @@ All settled. None is open.
   connection is cut. The client closes one, the connection comes back, and the bell no longer has it. The other is
   still there, and a click on it still reaches its app.
 - `npm run check` exits 0. Deploy step: `server`, the owner's.
+
+## Outcome (2026-12-30)
+
+- Built as written. `notifications_ready` carries `shown`, and the server answers `notification_close` for each of the
+  first 100 entries that is an id the session's bus no longer has open, before the kept list
+  (`NotificationsServer.noLongerOpen`, `SessionBusService.closeTakenBack`).
+- Walked at 1280x800 in Chrome, on the built desktop and backend run natively as an ordinary user, with the Wayland
+  host built from this tree and `gdbus` as the client. It sent two notifications, the Linux windows connection was cut
+  and held off, and it closed the first. The page then said `shown: [1,2]` and heard a close for 1. The bell kept only
+  the second, and a click on it gave the client `ActionInvoked` for 2.
+- Not checked here: the image and the dev container. After the `server` deploy, run the second point of Acceptance once.
+- Checks run: the three backend specs of the bus, the notification service and the kept list (39 tests), the tests
+  under `apps/core/src/modules/linux-windows` (240), `npm run check:fast`, Prettier on the changed files,
+  `npm run check:conventions` and `corpus/lint.sh`. The full gate was the controller's.
+- Deploy step: `server`, the owner's.

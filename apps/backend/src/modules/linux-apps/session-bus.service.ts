@@ -19,6 +19,8 @@ import { configHome, toolkitIconThemes, writeToolkitSettings } from "./toolkit-i
 const DO_NOT_QUEUE = 4;
 const PRIMARY_OWNER = 1;
 const START_TIMEOUT_MS = 5_000;
+/** As many as a page's bell holds: more ids than that are not looked at. */
+const MAX_SHOWN = 100;
 
 /**
  * Says that the bus can start our Settings portal: GTK 4 asks the portal only
@@ -84,7 +86,11 @@ export class SessionBusService implements OnModuleInit {
     });
     this.gateway.addSessionHooks({
       started: (session) => void this.start(session),
-      tabMessage: (session, m) => this.kept.fromTab(session, m) || this.fromTab(session, m),
+      tabMessage: (session, m) => {
+        // Before the kept list answers, so the bell never shows one that was taken back beside a new one.
+        if (m.type === "notifications_ready") this.closeTakenBack(session, m.shown);
+        return this.kept.fromTab(session, m) || this.fromTab(session, m);
+      },
       tabLeft: (session) => this.choosers.get(session)?.tabLeft(),
     });
   }
@@ -273,6 +279,18 @@ export class SessionBusService implements OnModuleInit {
     }
     this.settings.set(session, server);
     this.choosers.set(session, chooser);
+  }
+
+  /**
+   * An app can close its notification while the page has no connection, and that close reaches nobody. So a page names
+   * the ids it shows, and hears a close for each that the bus no longer has open. Without a bus nothing is known.
+   */
+  private closeTakenBack(session: string, shown: unknown): void {
+    const server = this.servers.get(session);
+    if (!server || !Array.isArray(shown)) return;
+    for (const id of server.noLongerOpen(shown.slice(0, MAX_SHOWN).filter(isU32))) {
+      this.gateway.sendToTab(session, { type: "notification_close", id });
+    }
   }
 
   /** The owner answered a Linux app's file dialog, or closed or clicked its notification in the OS. */

@@ -93,6 +93,15 @@ describe("the notification service", () => {
     expect(signals).toHaveLength(1);
   });
 
+  it("says which of some ids are no longer open: closed by their app, by the owner, or never given", () => {
+    const { server } = setup();
+    for (const summary of ["by its app", "by the owner", "stays"]) server.handle(notify("App", 0, summary, ""));
+    server.handle(notify("App", 3, "stays, replaced", ""));
+    server.handle(call("CloseNotification", "u", [1]));
+    server.closedByUser(2);
+    expect(server.noLongerOpen([1, 2, 3, 40])).toEqual([1, 2, 40]);
+  });
+
   it("tells the app once when the owner closes it in the OS", () => {
     const { server, closed, signals } = setup();
     server.handle(notify("App", 0, "S", ""));

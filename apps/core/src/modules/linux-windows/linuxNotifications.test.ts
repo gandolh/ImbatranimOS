@@ -59,6 +59,32 @@ describe("a Linux app's notifications", () => {
   });
 });
 
+describe("what a page says it shows when it has the desktop again", () => {
+  const show = (id: number) => bridge.show({ id, app: "App", summary: `S${id}`, body: "", hasDefault: true });
+  const said = () => {
+    sent = [];
+    bridge.ready();
+    return sent;
+  };
+
+  it("names what is in the bell, not what was removed, clicked or taken back", () => {
+    for (const id of [1, 2, 3, 4]) show(id);
+    bridge.takeKept([{ type: "notification", id: 5, app: "sh", summary: "K", body: "", number: 40, age: 1 }]);
+    const item = (title: string) => store().notifications.filter((n) => n.title === title)[0];
+    store().remove(item("App: S1").id);
+    bridge.close(2);
+    activateNotification(item("App: S3"));
+    expect(said()).toEqual([{ type: "notifications_ready", shown: [4, 5] }]);
+  });
+
+  it("leaves the field out when the page shows none, also after a new session", () => {
+    expect(said()).toEqual([{ type: "notifications_ready" }]);
+    show(1);
+    bridge.forget();
+    expect(said()).toStrictEqual([{ type: "notifications_ready" }]);
+  });
+});
+
 describe("a click on a notification", () => {
   const win = (id: string, appId: string, isVisible = true) => ({ id, appId, isVisible });
   let focusWindow: ReturnType<typeof vi.fn>;

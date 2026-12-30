@@ -7,7 +7,7 @@ tags: [notifications, linux-apps]
 
 # A notification closed while the page was offline stays in the bell
 
-Promoted to [brief 359](../briefs/todo/359-a-notification-its-app-closed-leaves-the-bell.md) on 2026-12-29.
+Promoted to [brief 359](../briefs/done/359-a-notification-its-app-closed-leaves-the-bell.md) on 2026-12-29.
 
 Noticed on 2026-12-27 by the builder of [brief 321](../briefs/done/321-notifications-wait-for-the-next-tab.md).
 It was so before that brief. Read in the code, not seen.

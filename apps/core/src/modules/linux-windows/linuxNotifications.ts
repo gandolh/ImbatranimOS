@@ -13,7 +13,9 @@ import { LINUX_APP_PREFIX } from "./kind";
  *
  * What was sent while no page was there waits on the server, and so does what
  * a dead socket took. This page says which ones it has by their numbers, and
- * only then does the server let go of them.
+ * only then does the server let go of them. It also names the ones it still
+ * shows, so that the server can close those their app took back while no
+ * connection could say so.
  */
 
 export type LinuxNotification = {
@@ -76,9 +78,10 @@ export class LinuxNotifications {
     if (n.number !== undefined) this.confirm([n.number]);
   }
 
-  /** The server has this desktop for the page: ask for what waited. */
+  /** The server has this desktop for the page: say what is in the bell, and ask for what waited. */
   ready(): void {
-    this.send({ type: "notifications_ready" });
+    const shown = [...this.shown.keys()];
+    this.send({ type: "notifications_ready", ...(shown.length > 0 ? { shown } : {}) });
   }
 
   /** Put what waited in the bell, each at the time it was sent, and skip what this page has. */

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { Terminal as XTerm } from "@xterm/xterm";
 import { desktopSessionId } from "@imbatranim/ui";
 import { buildPtyUrl, type StartFolder } from "../ptyUrl";
-import { classifyClose, MAX_RETRIES, retryDelay } from "../lib/closeReason";
+import { classifyClose, LATER_RETRY_DELAY, MAX_RETRIES, retryDelay } from "../lib/closeReason";
 import { closedShells, forgetClosedShell, noteClosedShell, type ClosedShell } from "./closedShells";
 import { endClosedShells } from "./endClosedShells";
 
@@ -51,6 +51,8 @@ export function usePtyConnection({ getTerm, generation, keep, start, onOutput }:
     let socket: WebSocket | null = null;
     let timer: ReturnType<typeof setTimeout> | null = null;
     let attempt = 0;
+    /** Moves on when an answer of `/me` that is still on its way no longer says anything about this window. */
+    let era = 0;
     let pending: string[] = [];
     const kept = keep?.saved() ?? null;
     let token = kept ?? newToken();
@@ -73,24 +75,52 @@ export function usePtyConnection({ getTerm, generation, keep, start, onOutput }:
       }
     };
 
-    const describeAuthFailure = async (): Promise<string | null> => {
+    const describeAuthFailure = async (): Promise<{ message: string; signedOut: boolean } | null> => {
       try {
         const base = (import.meta.env.VITE_API_URL as string | undefined) ?? "/api";
         const res = await fetch(`${base}/me`, { credentials: "include" });
         if (res.ok) return null;
-        if (res.status === 401) return "Signed out. Sign in again from the desktop.";
-        if (res.status === 403) return "This account has no access to this system.";
-        return "The backend is not reachable.";
+        if (res.status === 401) return { message: "Signed out. Sign in again from the desktop.", signedOut: true };
+        if (res.status === 403) return { message: "This account has no access to this system.", signedOut: true };
+        return { message: "The backend is not reachable.", signedOut: false };
       } catch {
-        return "The backend is not reachable.";
+        return { message: "The backend is not reachable.", signedOut: false };
       }
+    };
+
+    /** Ends the wait and drops the socket, whose close is then not heard. */
+    const drop = () => {
+      if (timer) clearTimeout(timer);
+      timer = null;
+      const ws = socket;
+      socket = null;
+      try {
+        ws?.close();
+      } catch {
+        /* already gone */
+      }
+    };
+
+    /** After the last of the first tries the bar says any reason `/me` gives; a later try changes it only for a sign-in. */
+    const sayWhy = (gaveUp: boolean) => {
+      const asked = era;
+      void describeAuthFailure().then((why) => {
+        if (!why || disposed || asked !== era || (!gaveUp && !why.signedOut)) return;
+        if (why.signedOut) {
+          era += 1;
+          drop();
+        }
+        writeStatus(why.message);
+        setStatus({ kind: "closed", message: why.message });
+      });
     };
 
     function connect() {
       const term = getTerm();
       if (disposed || !term) return;
 
-      setStatus({ kind: "connecting" });
+      // A try after the first ones says nothing until it has a connection.
+      if (attempt <= MAX_RETRIES) setStatus({ kind: "connecting" });
       let everOpened = false;
 
       const folder = resume ? keep?.folder?.() : null;
@@ -101,6 +131,7 @@ export function usePtyConnection({ getTerm, generation, keep, start, onOutput }:
       ws.onopen = () => {
         everOpened = true;
         attempt = 0;
+        era += 1;
         resume = true;
         setStatus({ kind: "open" });
         for (const frame of pending) ws.send(frame);
@@ -131,7 +162,7 @@ export function usePtyConnection({ getTerm, generation, keep, start, onOutput }:
       ws.onclose = (ev) => {
         if (closed && ev.wasClean) forgetClosedShell(closed);
         else if (closed) endClosedShells();
-        if (disposed) return;
+        if (disposed || socket !== ws) return;
         socket = null;
         const verdict = classifyClose(ev.code, ev.reason ?? "", everOpened);
 
@@ -145,52 +176,56 @@ export function usePtyConnection({ getTerm, generation, keep, start, onOutput }:
         }
 
         if (!verdict.retry) {
+          era += 1;
           writeStatus(verdict.message);
           setStatus({ kind: "closed", message: verdict.message });
           return;
         }
 
         attempt += 1;
-        if (attempt > MAX_RETRIES) {
-          const give = `${verdict.message} Giving up after ${MAX_RETRIES} attempts.`;
-          writeStatus(give);
-          setStatus({ kind: "closed", message: give });
-          if (verdict.checkAuth) {
-            void describeAuthFailure().then((detail) => {
-              if (!detail || disposed) return;
-              writeStatus(detail);
-              setStatus({ kind: "closed", message: detail });
-            });
-          }
+        if (attempt <= MAX_RETRIES) {
+          const delay = retryDelay(attempt);
+          writeStatus(`${verdict.message} reconnecting in ${Math.round(delay / 1000)}s…`);
+          setStatus({ kind: "retrying", attempt, message: verdict.message });
+          connectIn(delay);
           return;
         }
 
-        const delay = retryDelay(attempt);
-        writeStatus(`${verdict.message} reconnecting in ${Math.round(delay / 1000)}s…`);
-        setStatus({ kind: "retrying", attempt, message: verdict.message });
-        timer = setTimeout(() => {
-          timer = null;
-          connect();
-        }, delay);
+        const gaveUp = attempt === MAX_RETRIES + 1;
+        if (gaveUp) {
+          writeStatus(verdict.message);
+          setStatus({ kind: "closed", message: verdict.message });
+        }
+        connectIn(LATER_RETRY_DELAY);
+        if (verdict.checkAuth) sayWhy(gaveUp);
       };
 
       ws.onerror = () => {};
     }
 
+    function connectIn(delay: number) {
+      timer = setTimeout(() => {
+        timer = null;
+        connect();
+      }, delay);
+    }
+
+    // Only a wait is cut short: a try under way is left alone, and where nothing waits nothing tries.
+    const connectNow = () => {
+      if (!timer) return;
+      clearTimeout(timer);
+      timer = null;
+      connect();
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === "visible") connectNow();
+    };
+
     const reconnect = () => {
       if (disposed) return;
-      if (timer) {
-        clearTimeout(timer);
-        timer = null;
-      }
       attempt = 0;
-      const existing = socket;
-      socket = null;
-      try {
-        existing?.close();
-      } catch {
-        /* already gone */
-      }
+      era += 1;
+      drop();
       writeStatus("reconnecting…");
       connect();
     };
@@ -210,20 +245,16 @@ export function usePtyConnection({ getTerm, generation, keep, start, onOutput }:
       sendClose,
       reconnect,
     };
+    window.addEventListener("online", connectNow);
+    document.addEventListener("visibilitychange", onVisibility);
     connect();
 
     return () => {
       disposed = true;
       apiRef.current = null;
-      if (timer) clearTimeout(timer);
-      timer = null;
-      const ws = socket;
-      socket = null;
-      try {
-        ws?.close();
-      } catch {
-        /* noop */
-      }
+      window.removeEventListener("online", connectNow);
+      document.removeEventListener("visibilitychange", onVisibility);
+      drop();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [generation]);

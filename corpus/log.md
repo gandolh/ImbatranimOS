@@ -9114,7 +9114,7 @@ stays, and the rest became these briefs. Nothing was built.
 - [Brief 359](briefs/done/359-a-notification-its-app-closed-leaves-the-bell.md), A notification that its app took back
   leaves the bell: a Linux app's notification that was closed while the page had no connection leaves the bell when
   the connection is back.
-- [Brief 360](briefs/todo/360-a-terminal-comes-back-when-the-network-does.md), A Terminal comes back when the network
+- [Brief 360](briefs/done/360-a-terminal-comes-back-when-the-network-does.md), A Terminal comes back when the network
   does: a Terminal keeps trying to come back to its shell after the first 23 seconds without a connection.
 - [Brief 361](briefs/done/361-an-archive-that-cant-be-unpacked-says-so.md), An archive that can't be unpacked says so
   in the app's words: a zip with a file and a folder for one path is always refused in the app's words, and packing
@@ -9326,3 +9326,8 @@ connection drops. [Brief 356](briefs/done/356-a-reload-keeps-a-maximised-windows
 
 A Linux app's notification that the app closed while the page had no connection now leaves the bell when the page is
 back. [Brief 359](briefs/done/359-a-notification-its-app-closed-leaves-the-bell.md). Ready for deploy.
+
+## [2026-12-30] done | A Terminal comes back when the network does (brief 360)
+
+After its first five tries a Terminal goes on every 30 seconds, and tries at once when the browser is online again or
+the tab is shown. [Brief 360](briefs/done/360-a-terminal-comes-back-when-the-network-does.md). Ready for deploy.

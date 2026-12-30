@@ -1,6 +1,6 @@
 ---
 summary: Terminal calls of 2026-11-20, from the Ghostty research. A Terminal's shell outlives a close it didn't mean (30 s then, 24 hours since 2026-12-27) and comes back with its screen (revisits the 2026-08-06 deferral of reattach), and bash replaces BusyBox sh as the Terminal's shell, so background jobs follow the usual Unix hang-up (revisits 2026-11-03). Also the switch for screen readers (2026-12-24), letters that show before the shell answers on a slow link (2026-12-27), and the run order of briefs 98-116 and what each waits on.
-updated: 2026-12-28
+updated: 2026-12-30
 ---
 
 # Decisions: the Terminal (2026-11-20)
@@ -38,6 +38,12 @@ window still ends the shell at once.
   [brief 329](../briefs/done/329-a-terminal-reconnects-after-an-ended-sign-in.md)), as after every other close, and the
   button brings the same shell back. Before, only a reload did. The page still doesn't try by itself, because each try is
   refused until somebody signs in.
+- *A Terminal that lost its connection keeps trying* (2026-12-30,
+  [brief 360](../briefs/done/360-a-terminal-comes-back-when-the-network-does.md)). After the first five tries it goes on
+  every 30 seconds, the longest wait of the Linux windows, because a server that was away doesn't make the browser
+  "online" again. It tries at once when the browser says `online` or the tab is shown again. The bar and the lines stay
+  as the first five tries left them until a try has a connection. Nothing tries by itself after an ended sign-in, a
+  shell that exited or couldn't start, or an ordinary close, and a 401 or 403 from `/me` ends the tries.
 - *Added 2026-12-27*: a tab that asks for a shell another socket holds waits up to 2 seconds for that socket to answer.
   Everybody who asks meanwhile waits for the same answer, what a page sends in the wait counts once the shell is its
   own, and its sign-in is looked at again after the wait. A checked model holds these rules

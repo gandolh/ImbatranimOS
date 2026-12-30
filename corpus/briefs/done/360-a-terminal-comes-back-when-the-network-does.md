@@ -82,3 +82,22 @@ All settled. None is open.
   seconds of the backend's return, without a press.
 - `node vendor/house-style/bin/check-models.mjs` is clean without a `sync`.
 - `npm run check` exits 0. Deploy step: `server`, the owner's.
+
+## Outcome (2026-12-30)
+
+- Built as written, in `usePtyConnection.ts`, with `LATER_RETRY_DELAY` in `closeReason.ts`. A socket that the hook
+  gave up (Reconnect over a try under way, or `/me` saying that nobody is signed in) is no longer heard when it closes,
+  so it can't start a second socket.
+- Walked at 1280x800 in Chrome, on the built desktop and backend run natively as an ordinary user, with every
+  connection going through a proxy of the walk that could cut them. With `sleep 600` running, the browser was offline
+  for over a minute: the bar had Reconnect, two more sockets were tried, and no line or bar text changed. Online again,
+  the line and the command were back after 53 ms without a press. Then the backend was stopped for a minute with the
+  browser online: two more quiet tries, and the next one came 29 s after the backend answered again. That was a new
+  shell, which answered.
+- Not checked here: the image and the dev container, and a phone. After the `server` deploy, run the second and third
+  points of Acceptance once.
+- `check-models.mjs` is clean without a `sync`: no file of the server changed.
+- Checks run: the tests of `apps/add-ons/repl-interpreter` (the reconnect and Terminal tests unchanged),
+  `npm run check:fast`, Prettier on the changed files, `npm run check:conventions` and `corpus/lint.sh`. The full gate
+  was the controller's.
+- Deploy step: `server`, the owner's.

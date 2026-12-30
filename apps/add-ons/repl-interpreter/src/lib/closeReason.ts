@@ -90,6 +90,9 @@ export function classifyClose(code: number, reason: string, everOpened: boolean)
 
 export const MAX_RETRIES = 5;
 
+/** The wait between the tries after those, which go on for as long as the window does. */
+export const LATER_RETRY_DELAY = 30_000;
+
 export function retryDelay(attempt: number): number {
   const capped = Math.min(Math.max(attempt, 1), 4);
   return 1000 * 2 ** (capped - 1);

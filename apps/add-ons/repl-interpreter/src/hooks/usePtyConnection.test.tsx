@@ -384,3 +384,215 @@ describe("closing the window", () => {
     await vi.waitFor(() => expect(asked()).toEqual(["DELETE /api/pty/shells/desktop-of-one-tab/closed-in-a-tunnel"]));
   });
 });
+
+describe("after the first five tries", () => {
+  const advance = (ms: number) => {
+    act(() => {
+      vi.advanceTimersByTime(ms);
+    });
+  };
+  const online = () => {
+    act(() => {
+      window.dispatchEvent(new Event("online"));
+    });
+  };
+  const tab = (state: DocumentVisibilityState) => {
+    vi.spyOn(document, "visibilityState", "get").mockReturnValue(state);
+    act(() => {
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+  };
+  const shown = () => tab("visible");
+  const fail = async (code = 1006, reason = "") => {
+    await act(async () => last().end(code, reason));
+  };
+  /** A connected Terminal whose connection drops, and the five tries after it fail too. */
+  const giveUp = async (keep = windowState()) => {
+    mount(keep);
+    act(() => last().open());
+    for (const seconds of [1, 2, 4, 8, 8]) {
+      await fail();
+      advance(seconds * 1000);
+    }
+    await fail();
+    expect(FakeSocket.all).toHaveLength(6);
+    return keep;
+  };
+  const gaveUp = { kind: "closed", message: "Could not reach the shell…" };
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("goes on every 30 seconds, with the same shell, and says nothing while they fail", async () => {
+    const keep = await giveUp();
+    expect(exposed.api?.status).toEqual(gaveUp);
+    const lines = [...written];
+    for (const count of [7, 8, 9]) {
+      advance(29_999);
+      expect(FakeSocket.all).toHaveLength(count - 1);
+      advance(1);
+      expect(FakeSocket.all).toHaveLength(count);
+      expect(last().param("resume")).toBe(keep.value);
+      expect(exposed.api?.status).toEqual(gaveUp);
+      await fail();
+      expect(exposed.api?.status).toEqual(gaveUp);
+    }
+    expect(written).toEqual(lines);
+  });
+
+  it("goes on in silence while the backend restarts", async () => {
+    await giveUp();
+    const lines = [...written];
+    advance(30_000);
+    await fail(1001, "shutdown");
+    advance(30_000);
+    expect(FakeSocket.all).toHaveLength(8);
+    expect(exposed.api?.status).toEqual(gaveUp);
+    expect(written).toEqual(lines);
+  });
+
+  it.each([
+    ["the browser says it is online", online],
+    ["the tab is shown again", shown],
+  ])("tries at once when %s, once however often it is said", async (_name, event) => {
+    await giveUp();
+    event();
+    event();
+    online();
+    expect(FakeSocket.all).toHaveLength(7);
+    expect(exposed.api?.status).toEqual(gaveUp);
+    advance(60_000);
+    expect(FakeSocket.all).toHaveLength(7);
+  });
+
+  it("ends a wait of the first five tries too", () => {
+    mount(windowState());
+    act(() => last().open());
+    act(() => last().end(1006));
+    online();
+    expect(FakeSocket.all).toHaveLength(2);
+    expect(exposed.api?.status).toEqual({ kind: "connecting" });
+    advance(60_000);
+    expect(FakeSocket.all).toHaveLength(2);
+  });
+
+  it("leaves a connected shell alone, and a tab that is hidden", async () => {
+    mount(windowState());
+    act(() => last().open());
+    online();
+    shown();
+    expect(FakeSocket.all).toHaveLength(1);
+    await fail();
+    tab("hidden");
+    expect(FakeSocket.all).toHaveLength(1);
+  });
+
+  it("is open once a quiet try has a connection, and sends what was typed meanwhile once", async () => {
+    await giveUp();
+    act(() => exposed.api?.sendInput("l"));
+    advance(30_000);
+    await fail();
+    advance(30_000);
+    act(() => last().open());
+    expect(exposed.api?.status).toEqual({ kind: "open" });
+    const typed = JSON.stringify({ type: "input", data: "l" });
+    expect(FakeSocket.all.flatMap((s) => s.sent).filter((f) => f === typed)).toEqual([typed]);
+
+    await fail();
+    expect(exposed.api?.status.kind).toBe("retrying");
+    advance(1000);
+    expect(FakeSocket.all).toHaveLength(9);
+  });
+
+  it("starts a new shell when another tab has this one meanwhile", async () => {
+    const keep = await giveUp();
+    const before = keep.value;
+    advance(30_000);
+    expect(FakeSocket.all).toHaveLength(7);
+    act(() => last().open());
+    await fail(4409, "shell-attached");
+    expect(keep.value).not.toBe(before);
+    expect(last().param("shell")).toBe(keep.value);
+    expect(written.join("")).toContain("open in another tab");
+  });
+
+  /** How many sockets there are after both events and a day. */
+  const socketsADayLater = () => {
+    online();
+    shown();
+    advance(24 * 60 * 60 * 1000);
+    return FakeSocket.all.length;
+  };
+
+  it.each([
+    [4401, "session-revoked"],
+    [1000, "pty-exit"],
+    [1000, ""],
+    [1011, ""],
+  ])("tries no more after a close with %i %s", async (code, reason) => {
+    mount(windowState());
+    act(() => last().open());
+    await fail(code, reason);
+    expect(socketsADayLater()).toBe(1);
+  });
+
+  it.each([
+    [4401, "session-revoked"],
+    [1000, "pty-exit"],
+    [1011, ""],
+  ])("tries no more after a quiet try closes with %i %s", async (code, reason) => {
+    await giveUp();
+    advance(30_000);
+    await fail(code, reason);
+    expect(exposed.api?.status.kind).toBe("closed");
+    expect(exposed.api?.status).not.toEqual(gaveUp);
+    expect(socketsADayLater()).toBe(7);
+  });
+
+  it.each([
+    [401, "Signed out. Sign in again from the desktop."],
+    [403, "This account has no access to this system."],
+  ])("tries no more once /me answers %i to a quiet try", async (code, message) => {
+    await giveUp();
+    request.mockImplementation(() => Promise.resolve(new Response(null, { status: code })));
+    advance(30_000);
+    await fail();
+    expect(exposed.api?.status).toEqual({ kind: "closed", message });
+    expect(written.filter((line) => line.includes(message))).toHaveLength(1);
+    expect(socketsADayLater()).toBe(7);
+  });
+
+  it("drops the try under way when the late answer of /me says that nobody is signed in", async () => {
+    let answer: (res: Response) => void = () => undefined;
+    request.mockImplementation(() => new Promise<Response>((resolve) => (answer = resolve)));
+    await giveUp();
+    online();
+    const under = last();
+    await act(async () => answer(new Response(null, { status: 401 })));
+    expect(under.readyState).toBe(3);
+    await act(async () => under.end(1006));
+    expect(socketsADayLater()).toBe(7);
+  });
+
+  it("starts five tries again on Reconnect, also over a quiet try under way", async () => {
+    await giveUp();
+    advance(30_000);
+    const quiet = last();
+    act(() => exposed.api?.reconnect());
+    expect(FakeSocket.all).toHaveLength(8);
+    expect(quiet.readyState).toBe(3);
+    await act(async () => quiet.end(1006));
+    online();
+    expect(FakeSocket.all).toHaveLength(8);
+    await fail();
+    expect(exposed.api?.status).toEqual({ kind: "retrying", attempt: 1, message: "Could not reach the shell…" });
+  });
+
+  it("makes no socket after the window has gone", async () => {
+    await giveUp();
+    act(() => root.unmount());
+    root = createRoot(container);
+    expect(socketsADayLater()).toBe(6);
+  });
+});

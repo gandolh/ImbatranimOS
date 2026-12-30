@@ -93,7 +93,8 @@ Rejected: the folder's path in the kept layout, since whatever writes to the tab
 **Why**: a reload isn't a new decision of the user's, and what comes back is only what the desktop had given.
 - **A note's `assets/` folder comes back with it** (brief 335, _2026-12-28_), so Notepad can attach one more picture: the same
   call gives that id's newest `assets`, when it lies directly in the folder given back and passes the first grant's checks.
-- *Consequence*: a note without an `assets/` folder gets none back, so its first picture after a reload opens the save dialog.
+- *Consequence*: that `assets/` may not be there, never made or removed since, as when a note is opened. The first picture
+  makes it, the call never does ([brief 339](../briefs/done/339-a-notes-first-picture-needs-no-dialog.md), _2026-12-30_). A link or a file there gives nothing.
 
 ## Two GiB are for the apps, not for the OS
 _2026-12-23_. The container may have 2 GiB so that Linux apps fit. The OS itself, meaning the backend, the Wayland

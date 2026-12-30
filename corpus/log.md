@@ -9060,7 +9060,7 @@ stays, and the rest became these briefs. Nothing was built.
 - [Brief 338](briefs/done/338-a-film-matches-both-codes-of-a-language.md), A film finds its other sound track under
   both codes of a language: two sound tracks marked `ron` and `rum` count as one language when the first can't be
   played.
-- [Brief 339](briefs/todo/339-a-notes-first-picture-needs-no-dialog.md), A note takes its first picture after a reload
+- [Brief 339](briefs/done/339-a-notes-first-picture-needs-no-dialog.md), A note takes its first picture after a reload
   without a dialog: a note without an `assets/` folder can attach its first picture after a reload.
 - [Brief 340](briefs/done/340-an-open-terminal-follows-the-desktops-mode.md), An open Terminal follows the desktop's
   mode: a Terminal that is open when the mode changes takes the new colours at once.
@@ -9274,3 +9274,9 @@ dialog said that there was no folder "..", or gave the dots to the app as a file
 A paste where the name is taken says `"a.txt" already exists here.`. A path through a plain file is refused by the files
 routes (400 "Not a folder" or "Not a directory", 404 for a read or a delete), where it was a 500, and so do compress and
 extract with a `dest` there. [Brief 344](briefs/done/344-files-says-that-a-pasted-name-is-taken.md). Ready for deploy.
+
+## [2026-12-30] done | A note takes its first picture after a reload without a dialog
+
+After a reload Notepad's window gets its leave to add pictures back also when `assets/` isn't there: never made, or removed
+since. The first picture makes the folder, as it does before the reload. A link or a file in its place still gives nothing.
+[Brief 339](briefs/done/339-a-notes-first-picture-needs-no-dialog.md). Ready for deploy.

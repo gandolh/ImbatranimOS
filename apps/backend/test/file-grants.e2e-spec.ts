@@ -3,10 +3,20 @@ process.env.DB_PATH = ":memory:";
 import { type INestApplication, ValidationPipe } from "@nestjs/common";
 import { Test, type TestingModule } from "@nestjs/testing";
 import { randomBytes, randomUUID } from "crypto";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readlinkSync, rmSync, symlinkSync, writeFileSync } from "fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  readlinkSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "fs";
 import type { Server } from "http";
 import { tmpdir } from "os";
-import { join } from "path";
+import { dirname, join } from "path";
 import request from "supertest";
 
 import { ConfigModule } from "../src/config/config.module";
@@ -437,12 +447,13 @@ describe("Files by grant (e2e)", () => {
         .send({ instanceId: to.instanceId, appId: to.appId, from, ...more });
       return via ? req.set(APP_TOKEN_HEADER, via.token) : req;
     };
-    const opened = async (appId: string, path: string) => {
+    /** Opened by the desktop, which gives `assets` only to an app that declares it: Notepad. */
+    const opened = async (appId: string, path: string, withAssets = appId === "notepad") => {
       const who = await open(appId);
       await http
         .post("/api/files/grants")
         .set("Cookie", TEST_COOKIE)
-        .send({ instanceId: who.instanceId, appId, root: "home", path, withFolder: true, withAssets: true })
+        .send({ instanceId: who.instanceId, appId, root: "home", path, withFolder: true, withAssets })
         .expect(204);
       return who;
     };
@@ -570,10 +581,17 @@ describe("Files by grant (e2e)", () => {
       };
       it.each<[string, () => void]>([
         ["is a link now", instead((path) => symlinkSync(join(home, "Elsewhere"), path))],
+        ["is a link to nothing now", instead((path) => symlinkSync(join(home, "Elsewhere/none"), path))],
         ["is a file now", instead((path) => writeFileSync(path, "a file"))],
-        ["is gone", instead(() => {})],
         ["is another app's now", () => own("Documents/assets")],
         ["lies in a folder that is another app's now", () => own("Documents")],
+        [
+          "is gone, from a folder that is another app's now",
+          () => {
+            instead(() => {})();
+            own("Documents");
+          },
+        ],
       ])("has only the note's folder again when the assets folder %s", async (_what, change) => {
         const before = await opened("notepad", "Documents/plan.txt");
         change();
@@ -583,6 +601,79 @@ describe("Files by grant (e2e)", () => {
         await as(back).list("Documents/assets").expect(403);
         await as(back).upload("Documents/assets/new.png", "no");
         expect(existsSync(join(home, "Documents/assets/new.png"))).toBe(false);
+      });
+
+      it.each<[string, string, () => void]>([
+        ["was never there", "Documents/sub/deep.txt", () => {}],
+        ["was removed after the note was opened", "Documents/plan.txt", instead(() => {})],
+      ])("adds the first picture when the assets folder %s, and nothing else", async (_what, note, change) => {
+        const before = await opened("notepad", note);
+        change();
+        const was = rows();
+        const dir = dirname(note);
+        const back = await open("notepad");
+        await as(back).upload(`${dir}/assets/first.png`, "no").expect(403);
+
+        await again(back, before.instanceId).expect(204);
+        expect(rows().slice(0, was.length)).toEqual(was);
+        expect(givenTo(back)).toEqual([listing(dir), assets(`${dir}/assets`)]);
+        const next = await open("notepad");
+        await again(next, back.instanceId).expect(204);
+
+        await as(back).upload(`${dir}/first.png`, "no").expect(403);
+        await as(back).upload(`${dir}/assets/own/first.png`, "no").expect(403);
+        await as(back).mkdir(`${dir}/assets/own`).expect(403);
+        await as(back).upload(`${dir}/assets`, "no").expect(403);
+        expect(existsSync(join(home, dir, "assets"))).toBe(false);
+        expect(existsSync(join(home, dir, "first.png"))).toBe(false);
+
+        await as(back).upload(`${dir}/assets/first.png`, "first").expect(201);
+        await as(next).upload(`${dir}/assets/next.png`, "next").expect(201);
+        await as(next).upload(`${dir}/assets/first.png`, "mine").expect(409);
+        await as(next).remove(`${dir}/assets/first.png`).expect(403);
+        expect(readdirSync(join(home, dir, "assets")).sort()).toEqual(["first.png", "next.png"]);
+        expect(readFileSync(join(home, dir, "assets/first.png"), "utf8")).toBe("first");
+      });
+
+      it("goes by what the window was given, not by its app", async () => {
+        const kindsOf = (who: Copy) => givenTo(who).map(([, kind]) => kind);
+        const other = await opened("hollow", "Documents/sub/deep.txt", true);
+        const otherBack = await open("hollow");
+        await again(otherBack, other.instanceId).expect(204);
+        expect(kindsOf(otherBack)).toEqual(["listing", "assets"]);
+        await as(otherBack).upload("Documents/sub/assets/first.png", "first").expect(201);
+        rmSync(join(home, "Documents/sub/assets"), { recursive: true });
+
+        const reader = await opened("notepad", "Documents/sub/deep.txt", false);
+        const readerBack = await open("notepad");
+        await again(readerBack, reader.instanceId).expect(204);
+        expect(kindsOf(readerBack)).toEqual(["listing"]);
+        await as(readerBack).upload("Documents/sub/assets/first.png", "no").expect(403);
+        expect(existsSync(join(home, "Documents/sub/assets"))).toBe(false);
+      });
+
+      it("writes nothing through a link that takes the place of the missing folder later", async () => {
+        const before = await opened("notepad", "Documents/sub/deep.txt");
+        const back = await open("notepad");
+        await again(back, before.instanceId).expect(204);
+        const place = join(home, "Documents/sub/assets");
+
+        symlinkSync(join(home, "Elsewhere"), place);
+        await as(back).upload("Documents/sub/assets/new.png", "no").expect(403);
+        await as(back).list("Documents/sub/assets").expect(403);
+        rmSync(place);
+        symlinkSync(join(home, "Elsewhere/none"), place);
+        await as(back).upload("Documents/sub/assets/new.png", "no").expect(400);
+        expect(readdirSync(join(home, "Elsewhere"))).toEqual([]);
+      });
+
+      it("has nothing again from a window that was closed", async () => {
+        const before = await opened("notepad", "Documents/sub/deep.txt");
+        await http.delete(`/api/files/grants/${before.instanceId}`).set("Cookie", TEST_COOKIE).expect(204);
+        const back = await open("notepad");
+        await again(back, before.instanceId).expect(204);
+        expect(givenTo(back)).toEqual([]);
+        await as(back).upload("Documents/sub/assets/new.png", "no").expect(403);
       });
 
       it("has the assets folder only with the folder it lies in", async () => {
@@ -618,13 +709,13 @@ describe("Files by grant (e2e)", () => {
       });
     });
 
-    it("a folder that is gone gives nothing", async () => {
-      const before = await opened("image-viewer", "Pictures/a.png");
+    it.each(["image-viewer", "notepad"])("a folder that is gone gives nothing (%s)", async (appId) => {
+      const before = await opened(appId, "Pictures/a.png");
       rmSync(join(home, "Pictures"), { recursive: true });
       const was = rows();
-      await again(await open("image-viewer"), before.instanceId).expect(204);
+      await again(await open(appId), before.instanceId).expect(204);
       writeFileSync(join(home, "Pictures"), "a file now");
-      await again(await open("image-viewer"), before.instanceId).expect(204);
+      await again(await open(appId), before.instanceId).expect(204);
       expect(rows()).toEqual(was);
     });
   });

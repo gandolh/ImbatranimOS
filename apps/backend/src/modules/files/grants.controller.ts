@@ -88,6 +88,12 @@ export class GrantAgainDto {
   from!: string;
 }
 
+/** True when nothing is at `path` yet or a real folder is; false for a file and for any link, one to nothing too. */
+async function canBeFolder(path: string): Promise<boolean> {
+  const there = await fs.lstat(path).catch(() => null);
+  return there === null || there.isDirectory();
+}
+
 /**
  * `/api/files/grants`: how a running copy of an app is given a file.
  *
@@ -108,8 +114,9 @@ export class GrantAgainDto {
  *   tab, the folder its window had before: the newest `listing` of that id and
  *   that app, and nothing when there is none or the folder is gone. With it
  *   comes that window's newest `assets`, when it lies directly in that folder,
- *   is a real folder still, and neither is another app's by now. The user's
- *   alone.
+ *   neither is another app's by now, and a real folder or nothing is there:
+ *   one not made yet, or removed since, is made by the first upload into it,
+ *   never by this call. The user's alone.
  * - `DELETE :instanceId` ends what a copy was given: its window closed. The
  *   user's alone.
  *
@@ -163,10 +170,9 @@ export class GrantsController {
     if (dirname(key) === key || !there?.isDirectory()) return;
     if (dto.withFolder) this.grants.grant(target, dirname(key), "listing");
     if (dto.withAssets) {
-      const assets = await fs.lstat(join(dirname(abs), "assets")).catch(() => null);
       const assetsKey = join(dirname(key), "assets");
       if (
-        (assets === null || assets.isDirectory()) &&
+        (await canBeFolder(join(dirname(abs), "assets"))) &&
         !this.grants.ownedByAnother(dto.appId, [dirname(key), assetsKey])
       ) {
         this.grants.grant(target, assetsKey, "assets");
@@ -186,8 +192,7 @@ export class GrantsController {
     this.grants.grant(target, folder, "listing");
     const assets = this.grants.newestAssets(dto.from, dto.appId, folder);
     if (assets === null || this.grants.ownedByAnother(dto.appId, [folder, assets])) return;
-    const real = await fs.lstat(assets).catch(() => null);
-    if (real?.isDirectory()) this.grants.grant(target, assets, "assets");
+    if (await canBeFolder(assets)) this.grants.grant(target, assets, "assets");
   }
 
   /**

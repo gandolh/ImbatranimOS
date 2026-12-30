@@ -1,11 +1,13 @@
 import { randomUUID } from "crypto";
 import {
   accessSync,
+  type BigIntStats,
   chmodSync,
   closeSync,
   constants,
   fsyncSync,
   lstatSync,
+  lutimesSync,
   mkdirSync,
   openSync,
   promises as fs,
@@ -54,11 +56,22 @@ const ALL_MODES = 0o7777;
 /** An empty file right in the home: a start undoes a restore, and the person still has to be told. */
 const NOTICE_FILE = `${UNDO_PREFIX}-notice`;
 
+/** What a move leaves as it is. In text, because the numbers can be larger than those that JSON holds exactly. */
+interface Identity {
+  /** The number that the disk gave the file. */
+  number: string;
+  size: string;
+  /** When its content changed, in nanoseconds. */
+  time: string;
+}
+
 /** One entry of the backup. Only an old folder that has to be opened before it moves brings its `mode`. */
 export interface PlannedEntry {
   name: string;
   existed: boolean;
   mode?: number;
+  /** The backup's entry as it lay in the staging folder. An older version wrote nothing about it. */
+  staged?: Identity;
 }
 
 /** What a restore is about to do, in the order it does it. */
@@ -112,11 +125,16 @@ function modeWhenClosed(path: string): number | undefined {
   }
 }
 
+function identityOf({ ino, size, mtimeNs }: BigIntStats): Identity {
+  return { number: String(ino), size: String(size), time: String(mtimeNs) };
+}
+
 /** The plan for moving `names` from the staging folder into the home. */
 export function planRestore(home: string, staging: string, names: string[], database: string | null): RestorePlan {
   const entries = names.map((name) => {
     const live = join(home, name);
-    return { name, existed: isThere(live), mode: modeWhenClosed(live) };
+    const staged = identityOf(lstatSync(join(home, staging, name), { bigint: true }));
+    return { name, existed: isThere(live), mode: modeWhenClosed(live), staged };
   });
   return { staging, entries, database };
 }
@@ -261,15 +279,19 @@ function syncIfReadable(folder: string): void {
 }
 
 /**
- * Every start finds the notice from here on, until somebody was told. A full disk may take no new file, and something
- * else of that name, a pipe say, is somebody's and stays closed. That doesn't end the undo: then only this start has the
- * notice.
+ * Every start finds the notice from here on, until somebody was told. One that an earlier undo left gets the present
+ * time, or that undo's line in the system log would count for this one too. A full disk may take no new file, and
+ * something else of that name, a pipe say, is somebody's and stays closed. That doesn't end the undo: then only this
+ * start has the notice.
  */
 function leaveNotice(home: string): void {
+  const path = join(home, NOTICE_FILE);
+  const now = new Date();
   try {
-    closeSync(openSync(join(home, NOTICE_FILE), "wx"));
+    if (noticeLeftAt(home) === null) closeSync(openSync(path, "wx"));
+    else lutimesSync(path, now, now);
   } catch {
-    // An earlier start left it, or this one tells it from memory.
+    // This start tells it from memory.
   }
 }
 
@@ -294,23 +316,37 @@ export function rollbackFolders(home: string): string[] {
   return readdirSync(home).filter((name) => name.startsWith(RESTORE_ROLLBACK_PREFIX));
 }
 
+function notUndone(folder: string, err: unknown): CutShortRestores {
+  const reason = err instanceof Error ? err.message : String(err);
+  return {
+    undone: false,
+    failure: `a restore did not finish, and putting the old files back failed: ${reason}. Those that are not back yet are in ${folder}, in the home folder. Start the system again to try once more.`,
+  };
+}
+
 /**
  * Undo every restore that has its undo file still. Runs at a start, before the database opens.
  * `database` is the path where it lies, as the plan names it.
+ * The newest one goes first: its old files are what the one before it had left in the home. So nothing moves while the
+ * time of one can't be read.
  * The first step that fails ends it: the file stays, so the next start goes on from there.
  */
 export function undoCutShortRestores(home: string, database: string): CutShortRestores {
-  let undone = false;
-  for (const folder of rollbackFolders(home)) {
+  const left: { folder: string; since: bigint }[] = [];
+  for (const folder of rollbackFolders(home).filter((name) => hasRestorePlan(home, name))) {
     try {
-      if (!hasRestorePlan(home, folder)) continue;
-      if (undoRestore(home, folder, database)) undone = true;
+      left.push({ folder, since: lstatSync(join(home, folder, UNDO_FILE), { bigint: true }).mtimeNs });
     } catch (err) {
-      const reason = err instanceof Error ? err.message : String(err);
-      return {
-        undone: false,
-        failure: `a restore did not finish, and putting the old files back failed: ${reason}. Those that are not back yet are in ${folder}, in the home folder. Start the system again to try once more.`,
-      };
+      return notUndone(folder, err);
+    }
+  }
+  left.sort((a, b) => Number(b.since - a.since));
+  let undone = false;
+  for (const { folder, since } of left) {
+    try {
+      if (undoRestore(home, folder, since, database)) undone = true;
+    } catch (err) {
+      return notUndone(folder, err);
     }
   }
   return { undone, failure: null };
@@ -343,12 +379,24 @@ function setDatabaseAside(rollback: string, path: string): void {
 }
 
 /**
- * Whether something in the backup's entry `top` changed after `since`, when the undo file was written. Below the entry the
- * change time says so. The entry itself got a new one when it moved into its place, so there the time of its content
- * counts. The restore writes the database after that file, so its files and the time of their folder say nothing.
+ * Whether the entry in the home that `stat` is about differs from the backup's one, `staged`. Its change time can't say so:
+ * the entry got a new one when it moved into its place. The folder that holds the database is told by its number alone,
+ * because the restore writes into it. An undo file of an older version says nothing of the entry. Then a content that
+ * changed after `since` tells, and one put there with its old time doesn't.
+ */
+function isAnother(stat: BigIntStats, staged: Identity | undefined, since: bigint, holdsDatabase: boolean): boolean {
+  if (staged === undefined) return !holdsDatabase && stat.mtimeNs > since;
+  const { number, size, time } = identityOf(stat);
+  return number !== staged.number || (!holdsDatabase && (size !== staged.size || time !== staged.time));
+}
+
+/**
+ * Whether the backup's entry at `top` is another one now, or something below it changed after `since`, when the undo file
+ * was written. Below the entry the change time says so, which nobody can set. The restore writes the database after that
+ * file, so its files and the time of their folder say nothing.
  * True when the disk can't say. The names stay bytes, because not every one is text.
  */
-function hasChanged(top: string, since: bigint, database: string): boolean {
+function hasChanged(top: string, staged: Identity | undefined, since: bigint, database: string): boolean {
   const ignored = new Set(["", ...SIDECARS].map((suffix) => database + suffix));
   const left = [Buffer.from(top)];
   try {
@@ -356,8 +404,10 @@ function hasChanged(top: string, since: bigint, database: string): boolean {
       const name = path.toString();
       if (ignored.has(name)) continue;
       const stat = lstatSync(path, { bigint: true });
-      const changed = name === top ? stat.mtimeNs : stat.ctimeNs;
-      if (changed > since && name !== dirname(database)) return true;
+      const holdsDatabase = name === dirname(database);
+      if (name === top ? isAnother(stat, staged, since, holdsDatabase) : stat.ctimeNs > since && !holdsDatabase) {
+        return true;
+      }
       if (!stat.isDirectory()) continue;
       for (const inner of readdirSync(path, { encoding: "buffer" })) {
         left.push(Buffer.concat([path, Buffer.from("/"), inner]));
@@ -373,17 +423,16 @@ function hasChanged(top: string, since: bigint, database: string): boolean {
  * Undo in reverse, and look at the disk before each step, so an undo that was cut short goes on where it
  * stopped. A backup's entry goes to the staging folder, which the start then deletes. What may be the person's goes
  * beside the old files: everything when the desktop went on after the restore, else what changed since the undo file was
- * written, and what lies in the place of an entry that is in the staging folder already. That can also be
+ * written, at `since`, and what lies in the place of an entry that is in the staging folder already. That can also be
  * the log of a start that stayed closed.
  *
  * True when the person has to be told. The notice is there before the first move, so that a stop after it loses nothing.
  * It comes also when nothing is left to move, because a stop may have come after the last move. Only when the desktop went
  * on, the restore has told how it ended, and an undo that moves nothing says nothing.
  */
-function undoRestore(home: string, folder: string, database: string): boolean {
+function undoRestore(home: string, folder: string, since: bigint, database: string): boolean {
   const rollback = join(home, folder);
   const plan = readPlan(join(rollback, UNDO_FILE), database);
-  const { mtimeNs: since } = lstatSync(join(rollback, UNDO_FILE), { bigint: true });
   const wentOn = isMarkedOpen(home, folder);
   const staging = join(home, plan.staging);
   mkdirSync(staging, { recursive: true });
@@ -399,22 +448,23 @@ function undoRestore(home: string, folder: string, database: string): boolean {
     if (wentOn) setDatabaseAside(rollback, plan.database);
     putDatabaseBack(kept, plan.database);
   }
-  const takeAway = (name: string): void => {
+  const takeAway = ({ name, staged }: PlannedEntry): void => {
     const live = join(home, name);
-    const staged = join(staging, name);
-    const keeps = wentOn || isThere(staged) || (name !== SYSTEM_FOLDER && hasChanged(live, since, database));
+    const place = join(staging, name);
+    const keeps = wentOn || isThere(place) || (name !== SYSTEM_FOLDER && hasChanged(live, staged, since, database));
     tell();
-    renameSync(live, keeps ? newerPlace(rollback, name) : staged);
+    renameSync(live, keeps ? newerPlace(rollback, name) : place);
   };
-  for (const { name, existed } of [...plan.entries].reverse()) {
+  for (const entry of [...plan.entries].reverse()) {
+    const { name, existed } = entry;
     const live = join(home, name);
     const parked = join(rollback, name);
     if (isThere(parked)) {
-      if (isThere(live)) takeAway(name);
+      if (isThere(live)) takeAway(entry);
       tell();
       renameSync(parked, live);
     } else if (!existed && !isThere(join(staging, name)) && isThere(live)) {
-      takeAway(name);
+      takeAway(entry);
     }
   }
   giveOldModes(home, folder, plan.entries);
@@ -436,7 +486,14 @@ const isFolderModes = (value: unknown): boolean =>
   Array.isArray(value) &&
   value.every((pair) => Array.isArray(pair) && pair.length === 2 && isPathInHome(pair[0]) && isMode(pair[1]));
 
-/** An older version wrote no modes, and neither of the last two fields. */
+const isNumberInText = (value: unknown): boolean => typeof value === "string" && /^-?\d+$/.test(value);
+
+const isIdentity = (value: unknown): boolean => {
+  const { number, size, time } = (value ?? {}) as Partial<Identity>;
+  return [number, size, time].every(isNumberInText);
+};
+
+/** An older version wrote no modes, nothing of the staged entries, and neither of the last two fields. */
 const isLeftOutOr = (value: unknown, isRight: (value: unknown) => boolean): boolean =>
   value === undefined || isRight(value);
 
@@ -449,7 +506,11 @@ function readPlan(path: string, ownDatabase: string): RestorePlan {
     !staging.startsWith(RESTORE_STAGING_PREFIX) ||
     !Array.isArray(entries) ||
     !entries.every(
-      (entry) => isPlainName(entry?.name) && typeof entry.existed === "boolean" && isLeftOutOr(entry.mode, isMode),
+      (entry) =>
+        isPlainName(entry?.name) &&
+        typeof entry.existed === "boolean" &&
+        isLeftOutOr(entry.mode, isMode) &&
+        isLeftOutOr(entry.staged, isIdentity),
     ) ||
     !(database === null || database === ownDatabase) ||
     !isLeftOutOr(folderModes, isFolderModes) ||

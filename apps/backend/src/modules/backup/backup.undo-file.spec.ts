@@ -184,10 +184,27 @@ describe("a restore's undo file", () => {
     });
   };
 
+  /** `restore` goes up to its last step and never further, and the machine is off: a stop there leaves it like this. */
+  const stopBeforeLastStep = async (restore: () => Promise<unknown>): Promise<void> => {
+    const { rm } = promises;
+    await new Promise<void>((stopped, failed) => {
+      jest.spyOn(promises, "rm").mockImplementation(async (path, options) => {
+        await rm(path, options);
+        if (!String(path).endsWith("/backup-staging")) return;
+        stopped();
+        await new Promise(() => undefined);
+      });
+      restore().then(() => failed(new Error("the restore went on to its end")), failed);
+    });
+    machine.db.onApplicationShutdown();
+    jest.restoreAllMocks();
+    jest.spyOn(console, "error").mockImplementation(() => undefined);
+  };
+
   /** How SQLite writes a commit out: 2 is at once ("full"), 1 is when the system does it ("normal"). */
   const syncLevel = (db: Database.Database) => db.pragma("synchronous", { simple: true });
 
-  type Entry = { name: string; existed: boolean; mode?: unknown };
+  type Entry = { name: string; existed: boolean; mode?: unknown; staged?: unknown };
   const planOf = (entries: Entry[], database: string | null) =>
     JSON.stringify({ staging: ".imbatranim-restore-1", entries, database });
 
@@ -294,6 +311,8 @@ describe("a restore's undo file", () => {
     expect(await leftovers()).toEqual([]);
   });
 
+  const documentsAs = (staged: unknown): Entry => ({ name: "Documents", existed: true, staged });
+
   /** A database with its log and all, which isn't this machine's. */
   const another = () => join(place.root, "another/db.sqlite");
   const OF_ANOTHER = ["", "-wal", "-shm", "-journal"];
@@ -305,6 +324,10 @@ describe("a restore's undo file", () => {
     ["names another database", () => planOf([{ name: "Documents", existed: true }], another())],
     ["has a mode in words", () => planOf([{ name: "Documents", existed: true, mode: "555" }], null)],
     ["has a mode that is none", () => planOf([{ name: "Documents", existed: true, mode: 0o10000 }], null)],
+    ["has a file number that is no text", () => planOf([documentsAs({ number: 1, size: "4096", time: "1" })], null)],
+    ["has a size that is no number", () => planOf([documentsAs({ number: "1", size: "4 kB", time: "1" })], null)],
+    ["lacks the time of an entry", () => planOf([documentsAs({ number: "1", size: "4096" })], null)],
+    ["says nothing of an entry in words", () => planOf([documentsAs(null)], null)],
   ])("keeps the desktop closed, and moves nothing, when it %s", async (_, text) => {
     await cutShort();
     await write(join(".imbatranim-rollback-1", UNDO_FILE), text());
@@ -550,6 +573,40 @@ describe("a restore's undo file", () => {
       expect(await logged()).toBe(2);
     });
 
+    it("has a line of its own also when nobody asked about an earlier restore", async () => {
+      await cutShort();
+      machine = await startMachine(place);
+      machine.db.onApplicationShutdown();
+      await stoppedBeforeTheLine();
+      expect(await logged()).toBe(1);
+
+      await restart();
+      await restart();
+
+      expect(await logged()).toBe(2);
+      expect(machine.service.claimNotice()).toEqual(UNDONE);
+    });
+
+    it("comes all the same when its file is there already and the disk refuses it a new time", async () => {
+      await cutShort();
+      await write(NOTICE_FILE, "");
+      let refusals = 0;
+      for (const name of ["utimesSync", "lutimesSync", "futimesSync"] as const) {
+        jest.spyOn(nodeFs, name).mockImplementation(() => {
+          refusals++;
+          throw refused();
+        });
+      }
+
+      machine = await startMachine(place);
+
+      expect(refusals).toBe(1);
+      expect(machine.db.migrationFailure).toBeNull();
+      expect(await read("Documents/letter.txt")).toBe("edited since");
+      expect(machine.service.claimNotice()).toEqual(UNDONE);
+      expect(await ofRestores()).toEqual([]);
+    });
+
     it("has its line also when an older log can't be read", async () => {
       await stoppedBeforeTheLine();
       await write(".imbatranim/logs/system.log.1", "older");
@@ -612,6 +669,34 @@ describe("a restore's undo file", () => {
           expect(machine.service.claimNotice()).toEqual(UNDONE);
           expect(await look()).toEqual(content);
           expect(await ofRestores()).toEqual([NOTICE_FILE]);
+        },
+        2 * LIMIT,
+      );
+
+      it.each([
+        ["a folder", () => fs.mkdir(at(NOTICE_FILE))],
+        ["a link", () => fs.symlink("not-there", at(NOTICE_FILE))],
+        ["a link to a file", () => fs.symlink("mine.txt", at(NOTICE_FILE))],
+        ["a pipe", () => Promise.resolve(execFileSync("mkfifo", [at(NOTICE_FILE)]))],
+      ])(
+        "changes nothing about %s, not its times either",
+        async (_, make) => {
+          await write("mine.txt", "mine");
+          await make();
+          const look = () =>
+            Promise.all(
+              [NOTICE_FILE, "mine.txt"].map(async (name) => {
+                const { ino, mode, size, mtimeNs, ctimeNs } = await fs.lstat(at(name), { bigint: true });
+                return { name, ino, mode, size, mtimeNs, ctimeNs };
+              }),
+            );
+          const before = await look();
+          await cutShort();
+
+          await inAProcess(backend, { does: "start", place, last: 0 }, LIMIT);
+
+          expect(await read("Documents/letter.txt")).toBe("edited since");
+          expect(await look()).toEqual(before);
         },
         2 * LIMIT,
       );
@@ -682,6 +767,65 @@ describe("a restore's undo file", () => {
       (await fs.readdir(at(".imbatranim-rollback-1", n))).filter((f) => f !== "logs"),
     );
     expect((await Promise.all(files)).flat().sort()).toEqual(["first.txt", "second.txt"]);
+  });
+
+  describe("when there are two of them", () => {
+    it.each([
+      ["older", 1, 2],
+      ["newer", 2, 1],
+    ])("the newest goes first, also when the %s one's folder has the first name", async (_, older, newest) => {
+      const restore = await withBackup();
+      const again = join(place.root, "again.tar.gz");
+      await fs.copyFile(join(place.root, "backup.tar.gz"), again);
+      failLate();
+      keepDocumentsAway();
+      keepUndoFile(1);
+      await expect(restore()).rejects.toThrow("some of your files could not go back");
+      jest.restoreAllMocks();
+      await write("Documents/letter.txt", "written after the failure");
+      const folders = async () => (await leftovers()).filter((n) => n.includes("-rollback-"));
+      const [failed] = await folders();
+      await stopBeforeLastStep(async () => machine.service.apply((await machine.service.inspect(again)).id));
+      const [stopped] = (await folders()).filter((n) => n !== failed);
+      expect(await read(failed, "Documents/letter.txt")).toBe("edited since");
+      expect(await read(stopped, "Documents/letter.txt")).toBe("written after the failure");
+      expect(await read("Documents/letter.txt")).toBe("dear world");
+      await fs.rename(at(failed), at(`.imbatranim-rollback-${older}`));
+      await fs.rename(at(stopped), at(`.imbatranim-rollback-${newest}`));
+
+      machine = await startMachine(place);
+
+      expect(machine.db.migrationFailure).toBeNull();
+      expect(await read("Documents/letter.txt")).toBe("edited since");
+      expect(await fs.readdir(homeOf(place))).not.toContain("Music");
+      expect(todos()).toEqual(["in the backup", "since the backup"]);
+      expect(await leftovers()).toEqual([`.imbatranim-rollback-${older}`]);
+      const kept = await newerIn(`.imbatranim-rollback-${older}`);
+      expect(kept).toEqual([expect.stringMatching(/^newer-.*-Documents$/)]);
+      expect(await read(`.imbatranim-rollback-${older}`, kept[0], "letter.txt")).toBe("written after the failure");
+    });
+
+    it("the desktop stays closed, and nothing moves, while the time of one can't be read", async () => {
+      await cutShort();
+      await write(join(".imbatranim-rollback-2", UNDO_FILE), planOf([], null));
+      const { lstatSync } = nodeFs;
+      jest.spyOn(nodeFs, "lstatSync").mockImplementation(((path: string, options: object) => {
+        if (path === at(".imbatranim-rollback-2", UNDO_FILE)) throw refused();
+        return lstatSync(path, options);
+      }) as typeof lstatSync);
+
+      machine = await startMachine(place);
+
+      expect(machine.db.migrationFailure).toContain("putting the old files back failed: EIO");
+      expect(machine.db.migrationFailure).toContain(".imbatranim-rollback-2");
+      expect(await read("Documents/letter.txt")).toBe("dear world");
+      expect(await read(".imbatranim-rollback-1/Documents/letter.txt")).toBe("edited since");
+      jest.restoreAllMocks();
+      machine = await startMachine(place);
+      expect(machine.db.migrationFailure).toBeNull();
+      expect(await read("Documents/letter.txt")).toBe("edited since");
+      expect(await leftovers()).toEqual([]);
+    });
   });
 
   describe("keeps what was made since it was written, beside the old files", () => {
@@ -786,6 +930,134 @@ describe("a restore's undo file", () => {
 
       expect(await read("Documents/letter.txt")).toBe("edited since");
       expect(Object.keys(await newer())).toEqual(["Documents"]);
+    });
+
+    /** A restore that was stopped before its last step: the backup's entries are in, and the owner's beside them. */
+    const stoppedWith = async (...names: string[]): Promise<string> => {
+      const restore = await withBackup(Object.fromEntries(names.map((name) => [name, "in the backup"])));
+      for (const name of names) await write(name, "the owner's");
+      await stopBeforeLastStep(restore);
+      for (const name of names) expect(await read(name)).toBe("in the backup");
+      return theFolder();
+    };
+    /** With the desktop off: an old file goes over one entry with its times, and then into the place of another. */
+    const putOldFile = async (over: string, inPlaceOf: string) => {
+      const old = join(place.root, "old.txt");
+      await fs.writeFile(old, "an old file");
+      await fs.utimes(old, 1, 1);
+      execFileSync("cp", ["-p", old, at(over)]);
+      execFileSync("mv", ["-f", old, at(inPlaceOf)]);
+    };
+
+    it("when an old file was put over an entry with its times, or in its place", async () => {
+      const folder = await stoppedWith("list.txt", "plan.txt");
+      await putOldFile("list.txt", "plan.txt");
+
+      await start();
+
+      expect([await read("list.txt"), await read("plan.txt")]).toEqual(["the owner's", "the owner's"]);
+      const kept = await newer(folder);
+      expect(Object.keys(kept).sort()).toEqual(["list.txt", "plan.txt"]);
+      for (const path of Object.values(kept)) expect(await fs.readFile(path, "utf8")).toBe("an old file");
+    });
+
+    it("but no such file when an older version wrote it, which said nothing of the entries", async () => {
+      const folder = await stoppedWith("list.txt", "plan.txt");
+      const plan = JSON.parse(await read(folder, UNDO_FILE)) as { entries: Entry[] };
+      const entries = plan.entries.map(({ staged, ...entry }) => {
+        expect(staged).toBeDefined();
+        return entry;
+      });
+      await write(join(folder, UNDO_FILE), JSON.stringify({ ...plan, entries }));
+      await putOldFile("list.txt", "plan.txt");
+
+      await start();
+
+      expect([await read("list.txt"), await read("plan.txt")]).toEqual(["the owner's", "the owner's"]);
+      expect(await leftovers()).toEqual([]);
+    });
+
+    const numbersOf = async (path: string) => {
+      const { ino, size, mtimeNs } = await fs.lstat(path, { bigint: true });
+      return { ino, size, mtimeNs };
+    };
+
+    it.each<[string, (entry: string, twin: string) => Promise<unknown>]>([
+      ["ino", (entry, twin) => fs.rename(twin, entry)],
+      [
+        "size",
+        async (entry, twin) => {
+          await fs.appendFile(entry, ", changed");
+          execFileSync("touch", ["-r", twin, entry]);
+        },
+      ],
+      [
+        "mtimeNs",
+        async (entry) => {
+          await fs.writeFile(entry, "IN THE BACKUP");
+          await fs.utimes(entry, 1, 1);
+        },
+      ],
+    ])("when an entry has another %s and nothing else about it tells", async (name, change) => {
+      const folder = await stoppedWith("list.txt");
+      const twin = join(place.root, "twin.txt");
+      execFileSync("cp", ["-p", at("list.txt"), twin]);
+      const before = await numbersOf(at("list.txt"));
+      await change(at("list.txt"), twin);
+      const after = await numbersOf(at("list.txt"));
+      expect(Object.entries(after).filter(([key, value]) => value !== before[key as keyof typeof before])).toEqual([
+        [name, after[name as keyof typeof after]],
+      ]);
+
+      await start();
+
+      expect(await read("list.txt")).toBe("the owner's");
+      expect(Object.keys(await newer(folder))).toEqual(["list.txt"]);
+    });
+
+    it("when an old folder took the place of the one with the database", async () => {
+      place.db = "home/data/db.sqlite";
+      await fs.mkdir(at("data"));
+      const other = join(place.root, "other");
+      await fs.mkdir(other);
+      await fs.writeFile(join(other, "old.txt"), "an old file");
+      const folder = await stoppedWith("data/list.txt");
+      await fs.rename(at("data"), join(place.root, "the backup's"));
+      await fs.rename(other, at("data"));
+
+      await start();
+
+      expect(todos()).toEqual(["in the backup", "since the backup"]);
+      expect(await read("data/list.txt")).toBe("the owner's");
+      const { data, ...others } = await newer(folder);
+      expect(await fs.readdir(data)).toEqual(["old.txt"]);
+      expect(others).toEqual({});
+    });
+
+    it("and no file, folder or link that only moved, nor the folder with the database", async () => {
+      place.db = "home/data/db.sqlite";
+      await fs.mkdir(at("data"));
+      await write("later.txt", "in the backup");
+      await fs.utimes(at("later.txt"), 4_102_444_800, 4_102_444_800);
+      await write("earlier.txt", "in the backup");
+      execFileSync("touch", ["-d", "1960-01-01T00:00:00Z", at("earlier.txt")]);
+      await fs.symlink("nowhere", at("link"));
+      const names = ["later.txt", "earlier.txt", "data/list.txt", "deep/down/file.txt"];
+      const restore = await withBackup({ "data/list.txt": "in the backup", "deep/down/file.txt": "in the backup" });
+      for (const name of names) await write(name, "the owner's");
+      await fs.rm(at("link"));
+      await fs.symlink("elsewhere", at("link"));
+      await stopBeforeLastStep(restore);
+      expect([await read("later.txt"), await fs.readlink(at("link"))]).toEqual(["in the backup", "nowhere"]);
+      expect((await fs.lstat(at("later.txt"))).mtimeMs).toBe(4_102_444_800_000);
+      expect((await fs.lstat(at("earlier.txt"))).mtimeMs).toBeLessThan(0);
+
+      await start();
+
+      expect(await leftovers()).toEqual([]);
+      for (const name of names) expect(await read(name)).toBe("the owner's");
+      expect(await fs.readlink(at("link"))).toBe("elsewhere");
+      expect(todos()).toEqual(["in the backup", "since the backup"]);
     });
 
     it("and nothing of the backup that only moved, whatever letters its names have", async () => {

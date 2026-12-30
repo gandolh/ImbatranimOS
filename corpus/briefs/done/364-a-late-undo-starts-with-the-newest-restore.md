@@ -87,3 +87,38 @@ All settled. None is open.
   unchanged.
 - `node vendor/house-style/bin/check-models.mjs run verify-restore` gives every recorded result.
 - `npm run check` exits 0. Deploy step: `server`, the owner's.
+
+## Outcome (2026-12-30)
+
+Built as decided. Nothing is open. Deploy step: `server`, the owner's.
+
+- **The newest restore is undone first.** The start reads the times of all undo files before it moves anything, so with
+  one that can't be read nothing moves at all. Before, two restores whose folders' names sorted that way lost the owner's
+  old folder: the older undo put it back, and the newer one took it for the backup's and sent it to the staging folder.
+  Seen on the old code: after the start the old letter was nowhere in the home.
+- **The notice's file gets the present time** when an earlier undo left it. Something else of that name keeps even its
+  times, and a disk that refuses the new time ends nothing.
+- **The undo file holds `staged` for each entry:** `number`, `size` and `time` in nanoseconds, all as text. They take the
+  place of the question about the content's time. So an untouched file of the backup with a date in the future now goes
+  with the backup's files, where it used to be kept under `newer-`. An undo file in which `staged` is damaged keeps the
+  desktop closed, like every other damage.
+- **An undo file of an older version** is undone as before, and so it still loses a file put there with an old date. That
+  can only be a restore from before this version was installed. It is in the skill.
+- **The model has no change.** All 18 results were the same before and after, and the skill's list of gaps is one shorter.
+  It said that only the last two gaps are there for a change from outside the container. That holds for a change in
+  `.imbatranim` too, so it says "both" for the two that stay.
+- **Tests.** Those about the order and about what counts as changed run real restores, held right before their last step.
+  So the file numbers are the disk's own. 15 of the 20 new tests in `backup.undo-file.spec.ts` failed on the old code. The
+  other five guard what already held. Then 17 rules were taken out of the new code, one after the other, and a test saw
+  each; the five failed there too. Four of the 20 are rows in the table of damaged undo files. The older tests are as they
+  were.
+- **`copyOf` in `backup.cut-short.spec.ts`** writes the copy's file numbers into the undo file, because `cp -a` gives every
+  file a new one. What the spec checks is unchanged, and the tests that stop a restore itself use no copy.
+- `docs/backup.md` also says now that a restore stopped after its last move is finished and not undone (brief 363).
+
+Checks: all specs of `src/modules/backup` (313 passed; the one failure is the known one with this machine's `tar`, in
+`backup.links.spec.ts`), `missing-database.e2e-spec.ts`, the 18 model runs, `check:fast`, Prettier on the changed files,
+`check:conventions` and `corpus/lint.sh`. The full gate was the controller's.
+
+Not checked here: the dev container and the built image, and a file system that gives files other numbers after a restart.
+There an untouched entry should end under `newer-`.

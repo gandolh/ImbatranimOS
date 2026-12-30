@@ -19,9 +19,10 @@ A restore that failed undoes itself, and its undo file goes. When the disk refus
 leaves the empty `.imbatranim-undo-open` beside the undo file: from then on, the person works. An undo with that mark puts
 whatever lies in the place of an old entry into the rollback folder, under a name that begins with `newer-`, the backup's
 database with its log too. Without the mark, the undo asks the disk. A backup's entry goes to the staging folder, which the
-start deletes, only when nothing in it changed after the undo file was written. `.imbatranim` and the database are left out
-of that question, because the restore and the server write there themselves. An undo with the mark that has nothing to move
-leaves no notice, because the failed restore told how it ended.
+start deletes, only when it has the file number, the size and the time that the undo file holds for it, and nothing below it
+changed after that file was written. `.imbatranim` and the database are left out of that question, because the restore and
+the server write there themselves, and the folder that holds the database is told by its number alone. An undo with the mark
+that has nothing to move leaves no notice, because the failed restore told how it ended.
 
 A restore that is done still puts back what only the old files have, gives the backup's read-only folders their modes,
 writes its line in the system log and deletes the old files, then the done file and the empty folder. A start that finds
@@ -76,10 +77,11 @@ What it leaves out: what the person does while a restore runs, an entry that com
 move, the rows in the database's log (`replaceWith` writes them into the file before it moves that), the order in which
 a power cut loses changes that were not synced (the code syncs the restored files before the undo file is written, then
 the undo file and the folders, and the last writes to the backup's database before the undo file goes), and four refusals
-in one restore. The fourth can be the mark's, and then `NewWorkKept` has three gaps: what changed in `.imbatranim`, the rows
-written to the backup's database, and an entry put right in the home with an old time, such as a file copied with its
-times. The last two are there for a change from outside the container too, which leaves no mark. That the database and its
-log lie in one folder after a stop between the two is a test's, not the model's.
+in one restore. The fourth can be the mark's, and then `NewWorkKept` has two gaps: what changed in `.imbatranim`, and the rows
+written to the backup's database. Both are there for a change from outside the container too, which leaves no mark. That the
+database and its log lie in one folder after a stop between the two is a test's, not the model's. So are two restores that
+both left an undo file, where the newest is undone first, and an undo file of an older version, which holds nothing about the
+entries: there an entry put right in the home with an old time still goes with the backup's files.
 About a restore that is done it leaves out: the log's line, which comes once; the record that the Trash writes before its
 file moves, which a start deletes when it is alone; a done file that is damaged or can't be read; and a start whose database
 stays closed, which finishes nothing. They are tests' alone. One gap stays: a read-only folder deep in the old files, or one

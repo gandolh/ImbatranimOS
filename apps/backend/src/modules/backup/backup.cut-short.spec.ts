@@ -149,15 +149,33 @@ describe.each([
     return cuts;
   };
 
-  /** A copy of the stopped machine `at`, whose undo file, under either name, says where the copy's database lies. */
+  /** The file number of `path`, as an undo file has it. Null when nothing is there. */
+  const numberOf = async (path: string): Promise<string | null> =>
+    fs.lstat(path, { bigint: true }).then(
+      ({ ino }) => String(ino),
+      () => null,
+    );
+
+  /**
+   * A copy of the stopped machine `at`, whose undo file, under either name, says where the copy's database lies. A copied
+   * file gets another number, so the undo file gets those too, of every entry that has its old one in `at` still.
+   */
   const copyOf = async (at: Place, name: string): Promise<Place> => {
     const again = place(name);
     execFileSync("cp", ["-a", at.root, again.root]);
     const folder = (await fs.readdir(homeOf(again))).find((n) => n.startsWith(".imbatranim-rollback-"))!;
     const file = (await fs.readdir(join(homeOf(again), folder))).find((n) => /^\.imbatranim-undo.*\.json$/.test(n))!;
     const path = join(homeOf(again), folder, file);
-    const text = await fs.readFile(path, "utf8");
-    await fs.writeFile(path, text.replaceAll(join(at.root, "data"), join(again.root, "data")));
+    const text = (await fs.readFile(path, "utf8")).replaceAll(join(at.root, "data"), join(again.root, "data"));
+    const plan = JSON.parse(text) as { staging: string; entries: { name: string; staged: { number: string } }[] };
+    for (const { name: entry, staged } of plan.entries) {
+      const before = staged.number;
+      for (const rel of [entry, join(plan.staging, entry)]) {
+        if ((await numberOf(join(homeOf(at), rel))) !== before) continue;
+        staged.number = (await numberOf(join(homeOf(again), rel))) ?? before;
+      }
+    }
+    await fs.writeFile(path, JSON.stringify(plan));
     return again;
   };
 

@@ -9124,7 +9124,7 @@ stays, and the rest became these briefs. Nothing was built.
 - [Brief 363](briefs/done/363-a-restore-stopped-at-its-end-is-finished.md), A restore stopped at its last step is
   finished at the next start: a restore that a stop cuts off after its undo file has gone is finished by the next
   start, newer files and folder modes included.
-- [Brief 364](briefs/todo/364-a-late-undo-starts-with-the-newest-restore.md), A late undo starts with the newest
+- [Brief 364](briefs/done/364-a-late-undo-starts-with-the-newest-restore.md), A late undo starts with the newest
   restore, and keeps an older file put there since: two unfinished restores are undone newest first, each undo has its
   own log line, and a file put back with its old time is kept.
 - [Brief 365](briefs/todo/365-windows-read-again-after-a-new-sign-in.md), After a new sign-in the windows read again
@@ -9346,3 +9346,11 @@ the read-only folders again and deletes the old files. Before, the newer files s
 system log said so. The undo file is renamed at that point, not deleted, and the old files go before it. The desktop says
 something only when a file could not go back. `verify-restore` has the rule `DoneMeansFinished` for it.
 [Brief 363](briefs/done/363-a-restore-stopped-at-its-end-is-finished.md). Ready for deploy.
+
+## [2026-12-30] done | A late undo starts with the newest restore, and keeps an older file put there since (brief 364)
+
+When a start undoes two restores, the newest goes first, so the older one's files end where they belong. Before, the
+owner's old folder could be deleted with the backup's files. A file that somebody put into the home with its old date,
+after the machine stopped, now goes beside the old files too, because the undo file holds each entry's file number, size
+and time. And a second undo has its line in the system log also when nobody had read the first one's notice.
+[Brief 364](briefs/done/364-a-late-undo-starts-with-the-newest-restore.md). Ready for deploy.

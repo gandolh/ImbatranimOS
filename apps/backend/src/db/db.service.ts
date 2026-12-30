@@ -28,7 +28,7 @@ export class DbService implements OnModuleInit, OnApplicationBootstrap, OnApplic
    */
   migrationFailure: string | null = null;
 
-  /** Whether this start undid a restore that was cut short. */
+  /** Whether this start undid at least one restore that the person has to be told about. */
   restoreUndone = false;
 
   constructor(

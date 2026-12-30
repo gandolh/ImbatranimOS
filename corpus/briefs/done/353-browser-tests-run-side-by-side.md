@@ -76,3 +76,29 @@ All settled. None is open.
 - The other tests of the replay spec pass unchanged, and `verify-app-installs` needs nothing: no file it watches
   changed.
 - `npm run check` exits 0. Deploy step: none.
+
+## Outcome (2026-12-30)
+
+Built as written, in the tests alone. No app file changed, so there is nothing to deploy.
+
+- **The folder.** The config makes one with `mkdtemp` (mode 700) when `OS_E2E_DIR` is empty, and the teardown deletes
+  the session and the kept look from it, also when putting the look back fails. A folder set by hand is used as it is.
+  When that folder doesn't exist yet, the setup makes it with the usual mode, and the session in it stays: the
+  sentence in `docs/getting-started.md` says so.
+- **`closeWindows`** finds the front window by what lies on top at the middle of its Close button. A window that stays
+  fails the run and is named. Seen once by a spec that was not kept: Notepad with unsaved words is named, and a
+  minimised Clock stays.
+- **Red first.** The new phone test hung on the old helper at its 20 s limit, with the Calendar window over the first
+  Close button. Both new replay tests failed before `writeApp` wrote the manifest.
+- **The walks** were native, not in the dev container, which can't be built here (Docker Hub is refused): the built
+  desktop and backend as an ordinary user, Chrome 1280x800 to 360x800 as the four projects set them. `calculator`,
+  `touchTablet`, `theme` and `windowsSheet` passed (17 run, 47 skipped by their projects). Two runs of `calculator`
+  started together against one server both passed, each with a folder of its own and no session file left. A run with
+  `OS_E2E_DIR` set used it and left it.
+
+Checks: `check:fast`, `format:check`, `check:conventions`, `bash corpus/lint.sh`, the replay spec (35 passed, three
+more times after that) and the four browser specs. The full gate was the controller's. `verify-app-installs` needed
+nothing.
+
+Not checked here: the dev container. Owner step: `OS_E2E_PASSWORD=<the dev owner's password> npm run e2e -w
+@imbatranim/core -- calculator.spec.ts`, started twice at the same moment.

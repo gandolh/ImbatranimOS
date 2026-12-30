@@ -9094,7 +9094,7 @@ stays, and the rest became these briefs. Nothing was built.
 - [Brief 352](briefs/blocked/352-three-narrow-bars-keep-words-and-buttons.md), waits for its drawing, Three narrow
   bars keep their words and buttons: the bars of the Terminal, Notepad and the Media Player keep their words and
   buttons whole in a narrow window.
-- [Brief 353](briefs/todo/353-browser-tests-run-side-by-side.md), The browser tests run side by side, and a reinstall
+- [Brief 353](briefs/done/353-browser-tests-run-side-by-side.md), The browser tests run side by side, and a reinstall
   is replayed to its end: two runs of the browser tests no longer share a folder, windows close on a phone, and the
   replay of a reinstall gets to its end.
 - [Brief 354](briefs/todo/354-a-full-marketplace-page-gets-room-again.md), A full corpus page is split, a wrong
@@ -9287,3 +9287,10 @@ A stop ends every open connection, in the middle of an answer and WebSockets too
 `onApplicationShutdown`. Before, a page that kept asking kept the server alive for as long as it asked, and got a 500 each
 time. A file that is being saved at that moment keeps its old text, and can leave a hidden `.part` file beside it.
 [Brief 346](briefs/done/346-the-server-ends-within-seconds.md). Ready for deploy.
+
+## [2026-12-30] done | The browser tests run side by side, and a reinstall is replayed to its end
+
+Each run of the browser tests keeps its session in a temporary folder of its own, and `closeWindows` closes the front window
+first, so it no longer hangs on a phone. The Marketplace's replay spec writes the app's manifest, and a reinstall from a URL
+is replayed to its end and across a restart. Tests only, nothing to deploy.
+[Brief 353](briefs/done/353-browser-tests-run-side-by-side.md).

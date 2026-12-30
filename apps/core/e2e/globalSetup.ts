@@ -1,7 +1,6 @@
 import { mkdirSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
 import { request, type FullConfig } from "@playwright/test";
-import { E2E_DIR, STATE_FILE } from "../playwright.config";
+import { E2E_DIR, LOOK_FILE, STATE_FILE } from "../playwright.config";
 import { APPEARANCE_KEY } from "./desktop";
 
 export default async function globalSetup(config: FullConfig) {
@@ -16,6 +15,6 @@ export default async function globalSetup(config: FullConfig) {
   await api.storageState({ path: STATE_FILE });
 
   const prefs = (await (await api.get("/api/prefs")).json()) as Record<string, string>;
-  writeFileSync(join(E2E_DIR, "appearance.json"), JSON.stringify({ value: prefs[APPEARANCE_KEY] ?? null }));
+  writeFileSync(LOOK_FILE, JSON.stringify({ value: prefs[APPEARANCE_KEY] ?? null }));
   await api.dispose();
 }

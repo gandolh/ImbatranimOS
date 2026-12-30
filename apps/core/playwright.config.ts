@@ -1,9 +1,18 @@
+import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { defineConfig } from "@playwright/test";
 
-export const E2E_DIR = join(tmpdir(), "imbatranimos-e2e");
+// A folder for each run, which only its user can read: the session is in it. The config is read again in each worker, so
+// the first reading hands the path on in the environment. A folder set by hand is used as it is.
+if (!process.env.OS_E2E_DIR) {
+  process.env.OS_E2E_DIR = mkdtempSync(join(tmpdir(), "imbatranimos-e2e-"));
+  process.env.OS_E2E_DIR_MADE = "1";
+}
+
+export const E2E_DIR = process.env.OS_E2E_DIR;
 export const STATE_FILE = join(E2E_DIR, "session.json");
+export const LOOK_FILE = join(E2E_DIR, "appearance.json");
 
 const phone = { isMobile: true, hasTouch: true, deviceScaleFactor: 2 };
 

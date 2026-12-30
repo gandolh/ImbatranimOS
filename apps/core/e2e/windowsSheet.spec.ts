@@ -64,6 +64,18 @@ test("on a phone the windows button replaces the task strip and its sheet switch
   await page.context().close();
 });
 
+test("closeWindows closes windows that cover each other on a phone", async ({ browser }, info) => {
+  const page = await desktopAt(browser, info, { width: 390, height: 844, touch: true });
+  await openFromStart(page, "Calculator");
+  await openFromStart(page, "Clock");
+  await openFromStart(page, "Calendar");
+
+  await closeWindows(page);
+
+  await expect(page.getByTestId("taskbar").getByRole("button", { name: "Windows, 0 open" })).toBeVisible();
+  await page.context().close();
+});
+
 for (const screen of [
   { width: 768, height: 1024, touch: true },
   { width: 390, height: 844, touch: false },

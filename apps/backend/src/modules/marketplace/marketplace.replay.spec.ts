@@ -19,6 +19,15 @@ const SERVER = `require("http").createServer((_, res) => res.end()).listen(proce
 process.on("SIGTERM", () => setTimeout(() => process.exit(), 500));`;
 
 const URL_ID = deriveAppId(REPO, null);
+/** What an app from a URL says of itself, at the root of its source. */
+const MANIFEST = {
+  schemaVersion: 2,
+  name: "Notes",
+  type: "static",
+  build: { command: ["node", "-e", "0"], entry: "dist/app.mjs" },
+  capabilities: [],
+  minSystemVersion: 2,
+};
 const CUT_OFF = { state: "failed", reason: "The server restarted before this was installed. Install it again." };
 
 /**
@@ -50,6 +59,7 @@ describe("the Marketplace, in the orders the model found", () => {
     await fs.mkdir(join(dir, "dist"), { recursive: true });
     await fs.writeFile(join(dir, "dist", "app.mjs"), "export function mount() {}");
     await fs.writeFile(join(dir, "server.cjs"), SERVER);
+    await fs.writeFile(join(dir, "imbatranim.json"), JSON.stringify(MANIFEST));
   };
 
   const start = (db: DbService, held: PendingInspections, run: MarketplaceServers) => {
@@ -154,20 +164,12 @@ describe("the Marketplace, in the orders the model found", () => {
   /** A checked app from a URL, "Notes", that waits for Install or Cancel, with its clone on the disk. */
   const checked = async (build: string) => {
     const source = { url: REPO, repo: REPO, ref: "main", commit: SHA, subdir: null };
-    const manifest = {
-      schemaVersion: 2,
-      name: "Notes",
-      type: "static",
-      build: { command: ["node", "-e", "0"], entry: "dist/app.mjs" },
-      capabilities: [],
-      minSystemVersion: 2,
-    };
-    const parsed = parseNativeManifest(manifest, source, { allowLocalRepos: false });
+    const parsed = parseNativeManifest(MANIFEST, source, { allowLocalRepos: false });
     if (!parsed.ok) throw new Error(parsed.problem);
     const buildId = `${SHA.slice(0, 12)}-${build}`;
     const dir = store.buildDir(URL_ID, buildId);
     await writeApp(dir);
-    const native = { descriptor: parsed.descriptor, manifest };
+    const native = { descriptor: parsed.descriptor, manifest: MANIFEST };
     return pendings.add({ id: URL_ID, buildId, dir, root: "", source, native });
   };
 
@@ -334,6 +336,30 @@ describe("the Marketplace, in the orders the model found", () => {
     await store.settled();
     await restart();
     expect(await store.listed(URL_ID)).toMatchObject([{ name: "Notes", installed: { missing: false }, job: null }]);
+  });
+
+  it("an app from a URL that is installed again by its id ends as the app", async () => {
+    await installFromUrl("00000001");
+    await store.settled();
+    stops = [];
+    store.install(URL_ID);
+    await waiting(1);
+    stops[0]();
+    await store.settled();
+
+    expect(fetches).toEqual([SHA]);
+    expect(await store.listed(URL_ID)).toMatchObject([{ name: "Notes", installed: { missing: false }, job: null }]);
+  });
+
+  it("an app from a URL whose reinstall a restart cut off is still installed, with the failure beside it", async () => {
+    await installFromUrl("00000001");
+    await store.settled();
+    stops = [];
+    store.install(URL_ID);
+    await waiting(1);
+    await restart();
+
+    expect(await store.listed(URL_ID)).toMatchObject([{ name: "Notes", installed: { missing: false }, job: CUT_OFF }]);
   });
 
   it("an install that had failed before the restart is still a failure, and its log says why", async () => {

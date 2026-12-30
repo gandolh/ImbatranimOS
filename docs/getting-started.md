@@ -122,7 +122,7 @@ All run from the repo root; `build`, `typecheck`, `test` and `docs` go through T
 | `npm run docs` | Builds the documentation site in `apps/docs` (corpus pages plus the generated API reference) |
 | `npm run version:bump -- --stage` | Bumps the minor version; the project runs it before each commit |
 
-The browser checks are Playwright, run by hand against the dev container on <http://localhost:5173>: `OS_E2E_PASSWORD=<the dev owner's password> npm run e2e -w @imbatranim/core`. They cover the focus ring, reduced motion, the type size, the theme switch and the phone widths; `npm run check` never runs them. The password is the one in [infrastructure/README.md](../infrastructure/README.md#the-dev-containers-sign-in).
+The browser checks are Playwright, run by hand against the dev container on <http://localhost:5173>: `OS_E2E_PASSWORD=<the dev owner's password> npm run e2e -w @imbatranim/core`. They cover the focus ring, reduced motion, the type size, the theme switch and the phone widths; `npm run check` never runs them. The password is the one in [infrastructure/README.md](../infrastructure/README.md#the-dev-containers-sign-in). Each run keeps its session and results in a temporary folder of its own, so runs against two servers can go side by side, while two against one server still share its settings, the theme among them; `OS_E2E_DIR` names a folder that lasts, for `--last-failed`, and the session stays in it.
 
 To add an app to the desktop, see [adding-an-app.md](adding-an-app.md).
 

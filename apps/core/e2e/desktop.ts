@@ -56,9 +56,33 @@ export async function openFromStart(page: Page, name: string): Promise<Locator> 
   return win;
 }
 
+/** The window whose Close button nothing covers at its own middle. On a phone the windows lie over each other. */
+function frontWindow(windows: Element[]): string | null {
+  const front = windows.find((w) => {
+    const close = w.querySelector("button[title='Close']");
+    if (!close) return false;
+    const r = close.getBoundingClientRect();
+    return close.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+  });
+  return front?.getAttribute("data-window-id") ?? null;
+}
+
+/** Closes every window that can be seen, the front one each time. A minimised window stays. */
 export async function closeWindows(page: Page): Promise<void> {
-  for (const close of await page.locator("[data-window-id] button[title='Close']").all()) {
-    if (await close.isVisible()) await close.click();
+  const windows = page.locator("[data-window-id]");
+  const shown = windows.filter({ visible: true });
+  while ((await shown.count()) > 0) {
+    const names = await shown.evaluateAll((all) => all.map((w) => w.querySelector("span.truncate")?.textContent));
+    let front: string | null = null;
+    await expect
+      .poll(async () => (front = await windows.evaluateAll(frontWindow)), {
+        message: `the Close button of none of these windows is on top: ${names.join(", ")}`,
+      })
+      .not.toBeNull();
+    const win = page.locator(`[data-window-id="${front}"]`);
+    const name = await win.locator("span.truncate").first().textContent();
+    await win.locator("button[title='Close']").first().click();
+    await expect(win, `the window "${name}" did not close`).toBeHidden();
   }
 }
 

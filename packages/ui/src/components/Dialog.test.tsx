@@ -173,6 +173,22 @@ describe("Dialog (kit)", () => {
     expect(popup.children[1]!.contains(body)).toBe(true);
   });
 
+  it("makes the body the part that scrolls, with the title outside it", async () => {
+    act(() =>
+      root.render(
+        <Dialog open onOpenChange={() => {}} title="Long">
+          text
+        </Dialog>,
+      ),
+    );
+    await settle();
+    const body = document.querySelector<HTMLElement>("[data-dialog-body]")!;
+    expect(body.classList).toContain("overflow-y-auto");
+    expect(body.classList).toContain("min-h-0");
+    expect(body.classList).toContain("flex-1");
+    expect(body.textContent).toBe("text");
+  });
+
   it("makes the X 44 px on a touch-only screen and 24 px otherwise", async () => {
     act(() =>
       root.render(

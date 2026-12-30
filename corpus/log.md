@@ -9129,7 +9129,7 @@ stays, and the rest became these briefs. Nothing was built.
   own log line, and a file put back with its old time is kept.
 - [Brief 365](briefs/done/365-windows-read-again-after-a-new-sign-in.md), After a new sign-in the windows read again
   what they couldn't: when a sign-in comes back over an open desktop, the reads that had failed are made again.
-- [Brief 366](briefs/todo/366-a-dialog-in-a-low-window-scrolls.md), A dialog in a low window can be scrolled to its
+- [Brief 366](briefs/done/366-a-dialog-in-a-low-window-scrolls.md), A dialog in a low window can be scrolled to its
   end: the kit's ordinary dialog scrolls its content when the window is too low for it.
 - [Brief 367](briefs/todo/367-the-app-groups-move-to-the-newest-commit.md), The app groups move to the apps' newest
   commit: the four app groups and the verified list name the newest commit of imbatranim-apps.
@@ -9360,3 +9360,10 @@ and time. And a second undo has its line in the system log also when nobody had 
 When a sign-in ended while a window read something, its error stayed after the next sign-in. Now the reads that failed are
 made again as soon as the person is signed in. What had been read stays. Files' "rows under the error" was the folder
 tree. [Brief 365](briefs/done/365-windows-read-again-after-a-new-sign-in.md). Ready for deploy.
+
+## [2026-12-30] done | A dialog in a low window can be scrolled to its end (brief 366)
+
+The kit's `Dialog` cut what didn't fit under its greatest height, with no way to scroll to it. Its body now scrolls by
+itself under the title band. It happened at ordinary sizes too: Keyboard shortcuts was cut at 1280x800. No prop
+changed, so the kit's shared version stays 1. [Brief 366](briefs/done/366-a-dialog-in-a-low-window-scrolls.md). Ready
+for deploy.

@@ -61,8 +61,9 @@ test.describe("on a desktop", () => {
     const dialog = page.getByRole("dialog", { name: "Keyboard shortcuts" });
     await expect(dialog).toBeVisible();
     await dialog.getByRole("button", { name: "Close" }).focus();
-    await page.keyboard.press("Shift+Tab");
+    // Away and back by keyboard, so the ring shows: the list under the title is the dialog's next tab stop.
     await page.keyboard.press("Tab");
+    await page.keyboard.press("Shift+Tab");
     await expect(dialog.getByRole("button", { name: "Close" })).toBeFocused();
     const close = await focusRing(page);
     expect(close.width, "dialog ring width").toBeGreaterThanOrEqual(2);

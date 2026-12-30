@@ -1,7 +1,6 @@
 import { Dialog as BaseDialog } from "@base-ui/react/dialog";
 import { isValidElement, useRef, type ReactNode } from "react";
 import { cn } from "../cn";
-import { ScrollArea } from "./ScrollArea";
 
 export type DialogChangeDetails = BaseDialog.Root.ChangeEventDetails;
 
@@ -77,14 +76,19 @@ export function Dialog({
               </BaseDialog.Close>
             </div>
           )}
-          <ScrollArea className="min-h-0 flex-1">
-            <div ref={bodyRef} data-dialog-body="" className="font-content text-on-surface text-body p-3">
-              {description && (
-                <BaseDialog.Description className="text-on-surface-variant mb-3">{description}</BaseDialog.Description>
-              )}
-              {children}
-            </div>
-          </ScrollArea>
+          <div
+            ref={bodyRef}
+            data-dialog-body=""
+            className={cn(
+              "font-content text-on-surface text-body custom-scrollbar relative min-h-0 flex-1 overflow-y-auto p-3",
+              "outline-primary focus-visible:outline-2 focus-visible:-outline-offset-2",
+            )}
+          >
+            {description && (
+              <BaseDialog.Description className="text-on-surface-variant mb-3">{description}</BaseDialog.Description>
+            )}
+            {children}
+          </div>
         </BaseDialog.Popup>
       </BaseDialog.Portal>
     </BaseDialog.Root>

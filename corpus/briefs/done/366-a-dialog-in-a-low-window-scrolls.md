@@ -69,3 +69,49 @@ All settled. None is open.
   difference. A dialog that was cut at that size may scroll now.
 - The older tests of `Dialog.test.tsx` pass unchanged.
 - `npm run check` exits 0. Deploy step: `server`, the owner's.
+
+## Outcome (2026-12-30)
+
+Built as written. The kit's `ScrollArea` left `Dialog.tsx`: the body is now the scrolling part, with the question
+dialog's classes and `relative`, which the `ScrollArea` had, so that what is placed absolutely in a body scrolls with it.
+With the keyboard it has a 2 px outline of the primary colour inside its edge, drawn over the content. Ready for deploy:
+`server`, the owner's. imbatranim-apps gets the change with its next copy of the kit.
+
+**Wider than the brief said.** A window didn't have to be low: Keyboard shortcuts was cut at 1280x800 and at 390x844.
+
+**Captures** (built backend and web run natively as an ordinary user, Chrome with its scrollbars shown, both sizes,
+light and dark: Power, Keyboard shortcuts, Extract, Properties, Trash, a Calendar event, the new folder's name).
+
+- Keyboard shortcuts, both sizes: the same box, now with a scrollbar. The rows are 10 px narrower, and at 390 one line
+  wraps at another word.
+- Properties and Trash at 390: their content is wider than the screen and was cut on the right before too. It could be
+  swiped sideways, and can still; a sideways scrollbar is now drawn, so each box is 10 px taller and starts 5 px higher.
+- Everything else: the same box and place. At 1280 a few pixels of smoothing differ (at most 15 of 255), and Properties
+  shows another creation time, from the other run's file.
+
+**A window 200 px high.**
+
+- A mouse at 1280: the wheel shows Extract's first line and its last button. Tab reaches the buttons and shows the last
+  one; the first line is what the dialog opens on, and the arrow keys bring it back, Tab alone doesn't.
+- A phone at 390 with the keyboard's room freed: the wheel and a finger show both ends, Tab the last button. On New
+  folder, whose focused field makes the app itself see a keyboard, Create is whole.
+- A touch screen with the taskbar shown (a phone or a tablet, no keyboard): **not met.** The dialog keeps 56 px clear
+  above and below, so it is 72 px high and its body shows about 13 px. It scrolls, but no whole line or button fits.
+  That cap is older than this brief and was not changed.
+
+**Tests.** `lowWindow.spec.ts` (Power by the wheel; Keyboard shortcuts by Tab and End) failed 4 of 4 before and passes
+at 1280 and 390. No emulation shows a phone's keyboard, so at 390 the test sets the dialog's kept room to nothing and
+hides the taskbar itself. `Dialog.test.tsx` has one new test; the older ones are unchanged.
+
+`floor.spec.ts` changed by one step, outside the brief's files: it went Shift+Tab, then Tab, and expected Close again,
+which held while Close was the only tab stop of Keyboard shortcuts. The list is a second stop now, so it goes Tab, then
+Shift+Tab. Shift+Tab on Close stays on Close; Tab is the way to the list.
+
+The other browser checks of dialogs (`shortcuts`, `filePicker`, `handRolled`, `floor`) have failures that the build
+without this change has too.
+
+Checks: `check:fast`, the unit tests of `packages/ui`, `apps/core`, `file-manager` and `calendar`, `format:check`,
+`check:conventions` and `corpus/lint.sh`. The full gate was the controller's.
+
+Not checked here: Firefox, Safari (which may not let Tab reach a scrolling part), a real phone with its keyboard, and
+the dev container or built image.

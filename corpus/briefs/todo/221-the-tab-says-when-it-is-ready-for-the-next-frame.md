@@ -6,6 +6,10 @@
 
 **Before you start:** run `brief-board guide`.
 
+**Where it is measured (owner, 2026-12-31):** in the cloud workspace, natively, for any computer and not for one laptop: rule 8
+of [how-we-measure.md](../../wiki/how-we-measure.md). It adds the half CPU to this brief's caps, and it stands where the text
+below says "the dev container" or "a laptop".
+
 Filed 2026-12-23 from [the weight and reach research](../../wiki/research-weight-and-reach.md). Calls marked (planner)
 are Claude's. Line numbers are from that day.
 

@@ -13,11 +13,8 @@ because no brief named them. The named lines were looked up again on 2026-12-31.
 
 ## Linux windows
 
-- **A film at 30 pictures a second loses 26 to 29 in a hundred with nothing else going on.** `ensure_frame_clock` in
-  `apps/wayland-host/src/main.rs` asks for the next step `TimeoutAction::ToDuration(TICK)` after the encoding, so a step
-  lasts 33 ms plus its own work. A scratch build with `TimeoutAction::ToInstant(host.last_tick + TICK)` lost 1 to 5, for
-  about 40% more pictures to encode, and a dragged edge came a little later beside the film (brief 317, measured). It may
-  belong in [brief 223](../briefs/todo/223-the-window-in-front-may-draw-60-times-a-second.md).
+- **A film at 30 pictures a second loses 26 to 29 in a hundred with nothing else going on** (brief 317, measured). Filed as
+  [brief 373](../briefs/todo/373-a-step-of-the-frame-clock-lasts-33-ms.md).
 - **X11 windows still wait for the step when an edge is dragged:** `configure` in `apps/wayland-host/src/session.rs`
   returns early for them (brief 317, read).
 - **Damage that lies wholly outside the buffer or the crop counts as "everything",** and a crop that changes without a new

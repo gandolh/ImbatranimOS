@@ -9493,3 +9493,12 @@ What the builders of briefs 206, 317, 336, 339, 342, 344, 346, 348, 349, 353, 35
 noticed and left is in [one todo](todos/what-the-later-briefs-of-2026-12-30-left.md). The first one there may matter most: a
 film at 30 pictures a second loses about 28 in a hundred in a Linux window, because a step lasts 33 ms and its own work.
 Briefs 201, 202, 203, 204, 221, 223, 227 and 333 are still in `todo/`: each needs the owner's own machine or phone first.
+
+## [2026-12-31] decision | The performance briefs are measured in the cloud workspace, for any computer
+
+The owner's words: "Do the performance one check on this cloud environment. The goal is to optimize it for any hardware not
+only mine". So briefs 201, 202, 203, 221 and 223 no longer wait for a quiet hour on the laptop. What that means for a reading
+is rule 8 of [how-we-measure.md](wiki/how-we-measure.md): before and after take turns on one machine, three caps stand for
+three computers, and no speed is a constant.
+[Brief 373](briefs/todo/373-a-step-of-the-frame-clock-lasts-33-ms.md) is new. It mends the frame clock that brief 317 found, and
+comes right after 201, because it moves the numbers of the others. The order: 201, 373, 202, 203, 221, 223.

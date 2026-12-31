@@ -1,10 +1,14 @@
 # Brief 223: The window in front may draw 60 times a second
 
-**Depends on:** 201, 203 and 221. The last of the rendering work: it spends what they save.
+**Depends on:** 201, 203, 221 and 373. The last of the rendering work: it spends what they save.
 
 **Builder:** Opus: more frames on one CPU core, without making anything else late.
 
 **Before you start:** run `brief-board guide`.
+
+**Where it is measured (owner, 2026-12-31):** in the cloud workspace, natively, for any computer and not for one laptop: rule 8
+of [how-we-measure.md](../../wiki/how-we-measure.md). It adds the half CPU to this brief's caps, and it stands where the text
+below says "the dev container" or "a laptop".
 
 Filed 2026-12-23 from [the weight and reach research](../../wiki/research-weight-and-reach.md). Calls marked (planner)
 are Claude's.

@@ -1,5 +1,5 @@
 ---
-summary: How the OS measures before it builds (2026-11-22): the bar is written first, inputs are generated from fixed seeds into ~/.cache/imbatranim-bench (never the repo), five asciicast recordings, one runner (two warmups, ten runs, median and p95, a lock), production's one-CPU and 1 GiB cap, "measured, not built" as a valid end, the first baseline: a 50 MB cat through the Terminal, and the check of the OS's own memory (2026-12-27).
+summary: How the OS measures before it builds (2026-11-22): the bar is written first, inputs are generated from fixed seeds into ~/.cache/imbatranim-bench (never the repo), five asciicast recordings, one runner (two warmups, ten runs, median and p95, a lock), production's one-CPU and 1 GiB cap, "measured, not built" as a valid end, the first baseline: a 50 MB cat through the Terminal, the check of the OS's own memory (2026-12-27), and the rule that nothing is tuned to one computer (2026-12-31).
 updated: 2026-12-31
 ---
 
@@ -29,6 +29,18 @@ the same inputs, the same method and the same cap, so every such brief uses what
    v2, as brief 89 did: `echo "100000 100000" > /sys/fs/cgroup/cpu.max` and
    `echo 1073741824 > /sys/fs/cgroup/memory.max` (from a root shell in the container); the runner reads both
    files and records them.
+8. **For any computer, not for one** (owner, 2026-12-31). The rendering briefs are measured in the cloud workspace, a Linux
+   machine with two CPUs and no graphics chip, and nothing is tuned to it or to the owner's laptop. That means:
+   - A change is judged against the build before it, on the same machine in the same sitting, the two taking turns
+     (before, after, before, after). The workspace can wake up on another processor, so every set names the model, and a
+     set that spans two models is dropped.
+   - Three caps stand for three computers: half a CPU (a weak one), one CPU (production's) and two, each with 1 GiB. A
+     change ships only when it makes none of the three worse than its brief allows.
+   - A number in the code that depends on how fast the computer is gets measured while the code runs. It is never a
+     constant that was read off one machine. Faster instructions are chosen at run time, and a processor without them still
+     works.
+   - The tab runs beside the cap, on the same two CPUs. So the times say better or worse, and not how long it takes
+     somewhere else.
 
 ## Checks with a limit
 

@@ -9486,3 +9486,10 @@ The model of `verify-restore` had the answer and the end of the file as one step
 and a new config has the old order, which breaks `NoticeWaits`. Three lines of the entry above that no test held have one
 each. Tests: `archive.work-names.spec.ts`, `trash.service.spec.ts`, `system-places.spec.ts`, `backup.followed-restore.spec.ts`
 and `backup.undo-file.spec.ts`. Ready for deploy.
+
+## [2026-12-31] todo | What the later briefs of 2026-12-30 left
+
+What the builders of briefs 206, 317, 336, 339, 342, 344, 346, 348, 349, 353, 354, 356 to 360, 362 to 367 and two auditors
+noticed and left is in [one todo](todos/what-the-later-briefs-of-2026-12-30-left.md). The first one there may matter most: a
+film at 30 pictures a second loses about 28 in a hundred in a Linux window, because a step lasts 33 ms and its own work.
+Briefs 201, 202, 203, 204, 221, 223, 227 and 333 are still in `todo/`: each needs the owner's own machine or phone first.

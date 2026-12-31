@@ -1,6 +1,7 @@
 # Brief 373: A step of the frame clock lasts 33 ms, not 33 and its own work
 
-**Depends on:** 201, for its workloads and its native runs. Before 202, 203 and 223, whose numbers it moves.
+**Depends on:** 201, for its workloads and its native runs, and 374, which makes a step's work shorter. Before 202, 203 and 223, whose
+numbers it moves.
 
 **Builder:** Opus: the pace of every Linux window, on computers of any speed.
 

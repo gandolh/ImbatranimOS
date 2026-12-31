@@ -9529,3 +9529,14 @@ And the old key-to-frame reading left out late keys, so a slow computer looked b
 
 The measuring runs on any Linux computer now, with or without a container, and compares two builds in turns. The five briefs
 after this one are judged with it ([scripts/bench/README.md](../scripts/bench/README.md)).
+
+## [2026-12-31] decision | The order of the rendering briefs, by what 201 measured
+
+[Brief 374](briefs/todo/374-a-video-keeps-its-place-from-frame-to-frame.md) is new and goes first: on half a CPU the CPU runs out
+and not the clock, so only less work per picture helps there. The order now: 374, 373, 203, 202, 221, 223. 202 comes after 203,
+because its own bar is out of reach (the colour conversion is 8% of the host's work on the clip, and the bar asks for 20%).
+
+## [2026-12-31] maintenance | mise.toml beside .nvmrc
+
+`mise.toml` names Node 26.15.0 beside `.nvmrc`, because mise doesn't read that file by itself. `mise install` and
+`nvm install` now give the same Node, and a change of the version changes both files.

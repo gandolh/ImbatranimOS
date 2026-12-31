@@ -1,6 +1,6 @@
 # Brief 223: The window in front may draw 60 times a second
 
-**Depends on:** 201, 203, 221 and 373. The last of the rendering work: it spends what they save.
+**Depends on:** 201, 203, 221, 373 and 374. The last of the rendering work: it spends what they save.
 
 **Builder:** Opus: more frames on one CPU core, without making anything else late.
 

@@ -1,6 +1,6 @@
 # Brief 202: Video colours are converted faster
 
-**Depends on:** 201, for its clip workload, and 373, which changes how many of the clip's frames are drawn.
+**Depends on:** 201, for its clip workload, and 373 and 374, which change how many of the clip's frames are drawn and what one costs.
 
 **Builder:** Sonnet: one function, with a number to pass.
 

@@ -1,6 +1,6 @@
 # Brief 203: The window you type in goes first
 
-**Depends on:** 201 and 373. Build it after 202, which shortens the wait it is about.
+**Depends on:** 201, 373 and 374. Measure the gap again after those two, which shorten the wait it is about.
 
 **Builder:** Opus: threads and ordering in the host.
 

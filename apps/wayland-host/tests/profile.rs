@@ -3,7 +3,7 @@
 use std::io::{BufRead, BufReader, Read, Write};
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::process::{Command, Stdio};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use serde_json::{json, Value};
 
@@ -51,9 +51,16 @@ fn the_totals_come_over_the_socket_and_as_one_line_when_the_session_closes() {
     send(&mut control, json!({"type": "session_open", "session": SID, "width": 800, "height": 600, "ratio": 1.0, "codecs": []}));
     wait_for(&mut control, "session_ready");
 
-    let mut answer = String::new();
-    UnixStream::connect(dir.join("imbatranim-profile.sock")).unwrap().read_to_string(&mut answer).unwrap();
-    let so_far: Value = serde_json::from_str(&answer).unwrap();
+    // The host counts a write once it is done, and by then this side can already have read what was written.
+    let asked = Instant::now();
+    let so_far = loop {
+        let mut answer = String::new();
+        UnixStream::connect(dir.join("imbatranim-profile.sock")).unwrap().read_to_string(&mut answer).unwrap();
+        let totals: Value = serde_json::from_str(&answer).unwrap();
+        if totals["stages"]["write"]["calls"].as_u64().unwrap() >= 2 || asked.elapsed() > WAIT {
+            break totals;
+        }
+    };
 
     send(&mut control, json!({"type": "session_close", "session": SID}));
     drop(control);

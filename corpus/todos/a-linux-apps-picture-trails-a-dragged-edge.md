@@ -20,7 +20,7 @@ got a median of 118.
   reach the number, and the 50 ms stayed.
 - **Why it wasn't mended there:** the host was not brief 214's to change.
 
-It belongs with the rendering plan ([201](../briefs/todo/201-where-a-linux-windows-frame-spends-its-time.md) and
+It belongs with the rendering plan ([201](../briefs/done/201-where-a-linux-windows-frame-spends-its-time.md) and
 the briefs after it), which measures the host's path on a quiet machine first.
 
 Done when the number is read again on a quiet machine, and either it is within 100 ms or a rendering brief names the

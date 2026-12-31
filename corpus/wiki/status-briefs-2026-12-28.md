@@ -37,4 +37,7 @@ builders noticed and left is in [one todo](../todos/what-the-briefs-of-2026-12-2
 - **A dragged edge** ([brief 317](../briefs/done/317-a-linux-apps-picture-keeps-up-with-a-dragged-edge.md), closed
   2026-12-31): the picture follows sooner. Its bar for a clip beside the drag isn't met, since the host's step is 33 ms
   and its own work.
+- **Rendering, measured** ([brief 201](../briefs/done/201-where-a-linux-windows-frame-spends-its-time.md), 2026-12-31). The
+  host kept the memory of every video stream it ended, about 600 MiB a minute of film without Docker: fixed in 1.920.0,
+  ready for deploy (`server`).
 - **Still open**: [brief 333](../briefs/todo/333-an-mkv-at-4x-drops-no-more-than-its-mp4.md), whose measurement isn't taken.

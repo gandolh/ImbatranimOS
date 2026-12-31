@@ -65,3 +65,30 @@ All settled. None is open.
 - A build without the feature gives the same frames byte for byte: the host's tests pass both ways.
 - A stranger can repeat it from `scripts/bench/README.md`.
 - `npm run check` and the host's `cargo test --locked` exit 0. Nothing to deploy.
+
+## Outcome (2026-12-31)
+
+**Measured**, 150 runs for five workloads on half a CPU, one and two:
+[research-rendering-measured.md](../../wiki/research-rendering-measured.md), with the method on
+[research-rendering-method.md](../../wiki/research-rendering-method.md). Commits: "(brief 201)", after a fix of its own for the
+memory leak that the readings found ("The Wayland host gives a video stream's memory back when the stream ends", 1.920.0).
+
+- **A native way** (`--native`) beside the container's, in one script: any Linux computer, root or a delegated cgroup. Tried
+  for real with cgroup version 1 here, and with version 2 on a 6.8 kernel in a small virtual machine (root, a delegated group,
+  one that was refused, one without the CPU controller). Ctrl+C, a stop and `kill -9` with `--restore` leave nothing behind.
+- **`--compare <a> <b>`**: two builds in turns, one table with the spread. **`--clip film`**: a clip in which every pixel moves.
+- **A key's time is to the frame that shows it.** The first frame after a key was often an earlier key's on half a CPU, and
+  late keys weren't counted at all, so the p95 looked better the slower the computer was.
+- **New video streams** for 7 to 8 frames in 10 of the clip, because the video's place is each frame's changed rectangle. Its
+  cost, where else it happens and what a trial of a mend saved are on the page. Not mended here.
+
+**Acceptance.** The tables have the machine, the load and the spread. The stages and the rest are within 1% of `/proc`. The
+host's tests pass without the feature (195) and with it (197). The README's native steps were walked here as root, except `sudo` and `systemd-run`.
+
+**Not judged here.** Firefox: there is none on this machine, Chrome stood in. The container's way: there is no dev container
+here, so its code was changed by reading and wasn't run. A check for the owner: `node scripts/bench/rendering.mjs --prepare`,
+then `--try --no-memory-cap`.
+
+**Checks run:** `check:fast`, `format:check` and ESLint on the changed files, `check:conventions`, `corpus/lint.sh`,
+`node --test scripts/bench/*.test.mjs`, `cargo test --locked` both ways. The full gate was the controller's. Nothing to deploy
+from this brief; the leak's fix is `server`.

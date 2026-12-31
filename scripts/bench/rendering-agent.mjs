@@ -55,21 +55,24 @@ function threads(pid) {
   return out;
 }
 
-function roleOf(p, all) {
-  const app = /(?:^|\0)BENCH_APP=([a-z]+)/.exec(read(`/proc/${p.pid}/environ`));
-  if (app) return app[1];
-  const backend = children.find((c) => c.name === "backend")?.pid;
-  if (p.pid === backend) return "backend";
-  if (p.comm.startsWith("imbatranim-wayl") && descendants(backend, all).includes(p.pid)) return "host";
-  return null;
-}
-
+/** By descent and not by name or environment alone: Chrome hides both of its page's process. */
 function processTimes() {
   const all = processes();
-  return all.flatMap((p) => {
-    const role = roleOf(p, all);
-    return role ? [{ role, pid: p.pid, ticks: p.ticks, threads: threads(p.pid) }] : [];
-  });
+  const roles = new Map();
+  for (const { name, pid } of children) {
+    for (const own of descendants(pid, all)) if (name !== "backend") roles.set(own, name);
+    roles.set(pid, name);
+  }
+  const backend = children.find((c) => c.name === "backend")?.pid;
+  const ofBackend = new Set(descendants(backend, all));
+  for (const p of all) {
+    const app = /(?:^|\0)BENCH_APP=([a-z]+)/.exec(read(`/proc/${p.pid}/environ`));
+    if (app) roles.set(p.pid, app[1]);
+    if (p.comm.startsWith("imbatranim-wayl") && ofBackend.has(p.pid)) roles.set(p.pid, "host");
+  }
+  return all
+    .filter((p) => roles.has(p.pid))
+    .map((p) => ({ role: roles.get(p.pid), pid: p.pid, ticks: p.ticks, threads: threads(p.pid) }));
 }
 
 function profile(socket) {
@@ -83,24 +86,44 @@ function profile(socket) {
   });
 }
 
-function cgroup() {
-  const field = (file, name) =>
-    Number(new RegExp(`^${name} (\\d+)`, "m").exec(read(`/sys/fs/cgroup/${file}`))?.[1] ?? 0);
+const trimmed = (dir, file) => read(path.join(dir, file)).trim();
+const field = (dir, file, name) => Number(new RegExp(`^${name} (\\d+)`, "m").exec(trimmed(dir, file))?.[1] ?? 0);
+
+/** The same readings from either version of cgroups, in version 2's words. */
+function cgroup({ cpu, usage, memory }) {
+  const quota = Number(trimmed(cpu.dir, "cpu.cfs_quota_us"));
+  const limit = Number(trimmed(memory.dir, "memory.limit_in_bytes"));
   return {
-    cpuMax: read("/sys/fs/cgroup/cpu.max").trim(),
-    memoryMax: read("/sys/fs/cgroup/memory.max").trim(),
-    usageUs: field("cpu.stat", "usage_usec"),
-    throttledUs: field("cpu.stat", "throttled_usec"),
-    throttledPeriods: field("cpu.stat", "nr_throttled"),
-    anonBytes: field("memory.stat", "anon"),
-    swapBytes: Number(read("/sys/fs/cgroup/memory.swap.current")),
-    oomKills: field("memory.events", "oom_kill"),
+    ...(cpu.version === 2
+      ? { cpuMax: trimmed(cpu.dir, "cpu.max"), throttledUs: field(cpu.dir, "cpu.stat", "throttled_usec") }
+      : {
+          cpuMax: `${quota < 0 ? "max" : quota} ${trimmed(cpu.dir, "cpu.cfs_period_us")}`,
+          throttledUs: field(cpu.dir, "cpu.stat", "throttled_time") / 1000,
+        }),
+    usageUs:
+      usage.version === 2
+        ? field(usage.dir, "cpu.stat", "usage_usec")
+        : Number(trimmed(usage.dir, "cpuacct.usage")) / 1000,
+    ...(memory.version === 2
+      ? {
+          memoryMax: trimmed(memory.dir, "memory.max"),
+          anonBytes: field(memory.dir, "memory.stat", "anon"),
+          swapBytes: Number(trimmed(memory.dir, "memory.swap.current")),
+          oomKills: field(memory.dir, "memory.events", "oom_kill"),
+        }
+      : {
+          memoryMax: limit > 2 ** 60 ? "max" : String(limit),
+          anonBytes: field(memory.dir, "memory.stat", "total_rss"),
+          swapBytes: field(memory.dir, "memory.stat", "total_swap"),
+          oomKills: field(memory.dir, "memory.oom_control", "oom_kill"),
+        }),
   };
 }
 
 const commands = {
   /** Frees the dev servers' ports and memory. Turbo is only paused: the container ends when its first process does. */
   quiet() {
+    if (!existsSync("/.dockerenv")) throw new Error("only a container's own processes may be ended");
     const own = descendants(1, processes()).map((pid) => ({
       pid,
       turbo: read(`/proc/${pid}/cmdline`).replaceAll("\0", " ").trim().endsWith("turbo dev"),
@@ -125,19 +148,19 @@ const commands = {
   },
 
   /** A window opens on the profile and closes on it, so the reading itself stays outside. */
-  async read({ edge, runtimeDir }) {
+  async read({ edge, runtimeDir, places }) {
     const socket = path.join(runtimeDir, "imbatranim-profile.sock");
     const at = () => Number(process.hrtime.bigint()) / 1e6;
     if (edge === "start") {
-      const group = cgroup();
+      const group = cgroup(places);
       const times = processTimes();
       return { group, times, profile: await profile(socket), at: at() };
     }
     const answer = { profile: await profile(socket), at: at() };
-    return { ...answer, times: processTimes(), group: cgroup() };
+    return { ...answer, times: processTimes(), group: cgroup(places) };
   },
 
-  stopAll() {
+  stopAll({ run }) {
     for (const { pid } of children.splice(0)) {
       try {
         process.kill(-pid, "SIGKILL");
@@ -147,7 +170,7 @@ const commands = {
     }
     for (const p of processes()) {
       const env = read(`/proc/${p.pid}/environ`);
-      if (p.pid !== process.pid && env.includes("BENCH_RUN=1")) process.kill(p.pid, "SIGKILL");
+      if (p.pid !== process.pid && env.split("\0").includes(`BENCH_RUN=${run}`)) process.kill(p.pid, "SIGKILL");
     }
     return null;
   },

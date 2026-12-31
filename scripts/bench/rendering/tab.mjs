@@ -17,14 +17,22 @@ function hookSocket() {
     if (view.getUint8(0) !== 2) return;
     const encodings = [];
     let keyframe = false;
+    let video = null;
+    let right = 0;
     let offset = 15;
     for (let i = view.getUint16(13, true); i > 0; i--) {
       const encoding = view.getUint8(offset + 16);
       encodings.push(encoding);
-      if (encoding === 4) keyframe ||= (view.getUint8(offset + 21) & 1) === 0;
+      const rect = [0, 4, 8, 12].map((at) => view.getUint32(offset + at, true));
+      right = Math.max(right, rect[0] + rect[2]);
+      if (encoding === 4) {
+        video = rect;
+        keyframe ||= (view.getUint8(offset + 21) & 1) === 0;
+      }
       offset += 21 + view.getUint32(offset + 17, true);
     }
-    bench.frames.push({ at, toplevel: view.getUint32(1, true), bytes: buffer.byteLength, encodings, keyframe });
+    const [toplevel, width] = [view.getUint32(1, true), view.getUint32(5, true)];
+    bench.frames.push({ at, toplevel, width, bytes: buffer.byteLength, encodings, keyframe, video, right });
   };
   const onText = (message) => {
     if (message.type === "toplevel_created" || message.type === "toplevel_updated") {
@@ -85,8 +93,8 @@ export class Tab {
     return this.#page.evaluate(() => window.__bench.session);
   }
 
-  /** The toplevel of the app's window once its title matches. */
-  async window(app, title, timeout = 60_000) {
+  /** The toplevel of the window once its title matches, of any app or of the one named. */
+  async window(title, app = "", timeout = 60_000) {
     const found = await this.#page.waitForFunction(
       ([name, pattern]) => {
         const all = Object.entries(window.__bench.windows);
@@ -98,13 +106,13 @@ export class Tab {
     return Number(await found.jsonValue());
   }
 
-  /** A press inside a Linux window, `x` and `y` from its top left corner, also gives it the keyboard. */
+  /** A press inside a Linux window also gives it the keyboard. `x` counts from the left edge, or below 0 from the right. */
   async click(toplevel, x, y) {
     const box = await this.#page.locator(`[data-linux-toplevel-id="${toplevel}"]`).boundingBox();
-    await this.#page.mouse.click(box.x + x, box.y + y);
+    await this.#page.mouse.click(box.x + (x < 0 ? box.width : 0) + x, box.y + y);
   }
 
-  /** Drags a window by the empty right end of its title bar, where Firefox has no tabs. */
+  /** Drags a window by the empty right end of its title bar, where a browser has no tabs. */
   async place(toplevel, x, y) {
     const frame = this.#page.locator("[data-window-id]").filter({
       has: this.#page.locator(`[data-linux-toplevel-id="${toplevel}"]`),
@@ -152,7 +160,7 @@ export class Tab {
     return { page: total(processInfo.filter((p) => p.type === "renderer")), all: total(processInfo) };
   }
 
-  screenshot(file) {
+  async screenshot(file) {
     return this.#page.screenshot({ path: file });
   }
 

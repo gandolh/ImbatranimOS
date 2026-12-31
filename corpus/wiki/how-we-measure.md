@@ -32,7 +32,7 @@ the same inputs, the same method and the same cap, so every such brief uses what
 8. **For any computer, not for one** (owner, 2026-12-31). The rendering briefs are measured in the cloud workspace, a Linux
    machine with two CPUs and no graphics chip, and nothing is tuned to it or to the owner's laptop. That means:
    - A change is judged against the build before it, on the same machine in the same sitting, the two taking turns
-     (before, after, before, after). The workspace can wake up on another processor, so every set names the model, and a
+     (before, after, before, after). `scripts/bench/rendering.mjs --native --compare` does that for Linux windows. The workspace can wake up on another processor, so every set names the model, and a
      set that spans two models is dropped.
    - Three caps stand for three computers: half a CPU (a weak one), one CPU (production's) and two, each with 1 GiB. A
      change ships only when it makes none of the three worse than its brief allows.

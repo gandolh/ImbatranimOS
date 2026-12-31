@@ -1,4 +1,5 @@
 import { percentile } from "../run.mjs";
+import { BROWSERS, TERMINAL } from "./apps.mjs";
 
 export const STAGES = {
   copy: "Copy and compare",
@@ -17,10 +18,14 @@ const TICK_MS = 10;
 const START = "<!-- tables: node scripts/bench/rendering.mjs --fill -->";
 const END = "<!-- end of the tables -->";
 const NOT_YET = "not measured yet";
+const CLIP_RATE = 30;
+const CAP_NAMES = { 0.5: "half a CPU", 1: "one CPU", 2: "two CPUs" };
+
+export const capName = (cpus) => CAP_NAMES[cpus];
 
 const sum = (values) => values.reduce((a, b) => a + b, 0);
 const sorted = (values) => [...values].sort((a, b) => a - b);
-export const median = (values) => percentile(sorted(values), 0.5);
+const median = (values) => percentile(sorted(values), 0.5);
 
 /**
  * A role's CPU between two readings. Threads give nanoseconds, but one that ended took its time with it; the process's
@@ -39,14 +44,22 @@ export function spentMs(before, after, role) {
   );
 }
 
-/** From each key to the first frame of the window after it. A key whose frame hadn't come by the next key is missed. */
+/**
+ * From each key to the first frame that shows it. A slow computer draws two or three keys at once, so the first frame
+ * after a key can still be an earlier one's. A frame's right edge tells: a typed line grows by a letter a key, and the
+ * cursor stands behind the letter. `late` counts the keys that came after the next one was pressed.
+ */
 export function keyDelays(keys, frames) {
   const delays = [];
+  let late = 0;
   for (const [i, key] of keys.entries()) {
-    const frame = frames.find((f) => f.at > key);
-    if (frame && frame.at < (keys[i + 1] ?? Infinity)) delays.push(frame.at - key);
+    const letters = TERMINAL.prompt.length + i + 2;
+    const frame = frames.find((f) => f.at > key && f.right >= (letters * f.width) / TERMINAL.columns);
+    if (!frame) continue;
+    delays.push(frame.at - key);
+    if (frame.at > (keys[i + 1] ?? Infinity)) late += 1;
   }
-  return { delays, missed: keys.length - delays.length };
+  return { delays, late, missed: keys.length - delays.length };
 }
 
 export function hostTimes(before, after) {
@@ -66,15 +79,24 @@ function spread(values, digits = 1) {
 }
 
 const row = (cells) => `| ${cells.join(" | ")} |`;
-const table = (head, rows) => [row(head), row(head.map(() => "---")), ...rows.map(row)].join("\n");
+export const table = (head, rows) => [row(head), row(head.map(() => "---")), ...rows.map(row)].join("\n");
 const share = (ms, run) => (ms / run.ms) * 100;
 
-export function tables(workloads, caps, runs) {
+function conditionsLine(about) {
+  if (!about) return "No set of runs yet.";
+  const { cpu, cpus, memoryGiB, native } = about.machine;
+  const where = native ? "natively, without a container" : "in the dev container";
+  return (
+    `**Read** ${where}, on ${cpu}, ${cpus} CPUs, ${memoryGiB} GiB. **The browser** is ${BROWSERS[about.browser].title}. ` +
+    `**The build** is ${about.builds.map((b) => b.commit).join(", ")}.`
+  );
+}
+
+export function tables(workloads, caps, runs, about = null) {
   const cells = workloads.flatMap((w) =>
     caps.map((cpus) => ({ w, cpus, runs: runs.filter((r) => r.workload === w.name && r.cpus === cpus) })),
   );
   const kept = (cell) => cell.runs.filter((r) => !r.dropped);
-  const shown = (w, r) => r.frames[w.app];
 
   const keys = cells
     .filter(({ w }) => w.types)
@@ -88,24 +110,29 @@ export function tables(workloads, caps, runs) {
         ms(0.5),
         ms(0.95),
         perRun,
-        all.length ? sum(kept(cell).map((r) => r.missed)) : NOT_YET,
+        all.length ? `${sum(kept(cell).map((r) => r.late))} of ${all.length}` : NOT_YET,
       ];
     });
 
   const cpu = cells.map((cell) => {
     const of = (pick, digits) => spread(kept(cell).map(pick), digits);
-    const apps = cell.w.apps.map((app) => `${app} ${of((r) => share(r.apps[app], r))}`).join("<br>");
     const measured = kept(cell).length > 0;
+    const byApp = (pick) =>
+      measured ? cell.w.apps.map((app) => `${app} ${of((r) => pick(r, app))}`).join("<br>") : NOT_YET;
+    const aSecond = (r, app) => ((r.frames[app]?.count ?? 0) / r.ms) * 1000;
+    const frames = (r) => sum(Object.values(r.frames).map((f) => f.count));
     return [
       cell.w.what,
       cell.cpus,
-      measured ? apps : NOT_YET,
+      byApp((r, app) => share(r.apps[app], r)),
       of((r) => share(r.host.cpuMs, r)),
       of((r) => share(r.backendMs, r)),
       of((r) => share(r.tab.page, r)),
       of((r) => share(r.tab.all, r)),
-      of((r) => (shown(cell.w, r).count / r.ms) * 1000),
-      of((r) => r.host.cpuMs / sum(Object.values(r.frames).map((f) => f.count)), 2),
+      byApp(aSecond),
+      cell.w.clip ? of((r) => 100 - (aSecond(r, "browser") / CLIP_RATE) * 100, 0) : "",
+      of((r) => sum(Object.values(r.frames).map((f) => f.bytes)) / 1024 / frames(r)),
+      of((r) => r.host.cpuMs / frames(r), 2),
     ];
   });
 
@@ -124,7 +151,7 @@ export function tables(workloads, caps, runs) {
     rows.push(line("The rest: Wayland, input, the event loop", (r) => r.host.restMs));
     rows.push(line("**Stages and rest**", (r) => r.host.cpuMs));
     rows.push(line("The host from `/proc`", (r) => r.host.procMs));
-    return `### The host by stage, ${cpus === 1 ? "one CPU" : "two CPUs"}\n\n${table(["Stage", ...columns.map((c) => c.w.what)], rows)}`;
+    return `### The host by stage, ${capName(cpus)}, in percent of one core\n\n${table(["Stage", ...columns.map((c) => c.w.what)], rows)}`;
   });
 
   const conditions = cells.map((cell) => {
@@ -144,8 +171,9 @@ export function tables(workloads, caps, runs) {
 
   const by = ["Workload", "CPUs"];
   return [
-    `### Key to frame\n\n${table([...by, "Median", "p95", "The runs' medians, ms", "Keys without a frame"], keys)}`,
-    `### CPU by process, in percent of one core\n\n${table([...by, "App", "Host", "Backend", "Tab, its page", "Tab, all of Chromium", "Frames a second", "Host ms a frame"], cpu)}`,
+    conditionsLine(about),
+    `### Key to frame\n\n${table([...by, "Median", "p95", "The runs' medians, ms", "Shown after the next key"], keys)}`,
+    `### CPU by process, in percent of one core\n\n${table([...by, "App", "Host", "Backend", "Tab, its page", "Tab, all of Chromium", "Frames a second", "Of the clip's 30 a second, lost, %", "KiB a frame", "Host ms a frame"], cpu)}`,
     ...stages,
     `### The conditions\n\n${table([...by, "Runs (dropped)", "Load at the start", "Other work, cores", "Throttled, ms a second", "Memory in use, MiB", "Memory cap"], conditions)}`,
   ].join("\n\n");

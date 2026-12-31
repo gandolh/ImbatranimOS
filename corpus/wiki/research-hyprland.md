@@ -125,4 +125,4 @@ Content type, keeping the screen on and cropped video are built since 2026-12-30
 
 The first brief touches only the tab, so it can go any time except beside 206. The other four change the host, as 202, 203 and 206 do, so they go one
 at a time with those. None needs the numbers from
-[brief 201](../briefs/todo/201-where-a-linux-windows-frame-spends-its-time.md).
+[brief 201](../briefs/done/201-where-a-linux-windows-frame-spends-its-time.md).

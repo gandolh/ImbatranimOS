@@ -1,6 +1,6 @@
 ---
-summary: Research (2026-12-22) on how to organise rendering for the whole OS, asked after LinuxServer's Webtop 4.1 and Selkies posts. Wayland is not the overhead (about 96 bytes of messages a frame; the pixels stay in shared memory), so it stays as the contract with apps and our own work goes into the frame protocol to the tab, which already exists. The OS's own apps keep costing the server nothing to draw. Order - measure again, faster colour conversion, small windows first, VP8 on the GPU; then app compatibility and running without Docker; then a tile cache or our own codec, each only when a number calls for it. Steps 1 to 6 and 8 are briefs 201 to 207 (filed 2026-12-22); nothing is built.
-updated: 2026-12-30
+summary: Research (2026-12-22) on how to organise rendering for the whole OS, asked after LinuxServer's Webtop 4.1 and Selkies posts. Wayland is not the overhead (about 96 bytes of messages a frame; the pixels stay in shared memory), so it stays as the contract with apps and our own work goes into the frame protocol to the tab, which already exists. The OS's own apps keep costing the server nothing to draw. Order - measure again, faster colour conversion, small windows first, VP8 on the GPU; then app compatibility and running without Docker; then a tile cache or our own codec, each only when a number calls for it. Steps 1 to 6 and 8 are briefs 201 to 207 (filed 2026-12-22); step 1 was measured on 2026-12-31 (brief 201), and what it says about the others is on research-rendering-measured.md.
+updated: 2026-12-31
 ---
 
 # Research: a plan for rendering (2026-12-22)
@@ -12,7 +12,8 @@ between the Wayland host and the tab, starting with a fresh measurement.
 The owner's order: performance first, then compatibility with software the Linux community trusts, then performance
 again through our own implementations. Sources and what wasn't read:
 [research-rendering-plan-sources.md](research-rendering-plan-sources.md). Nothing was run for this page: the machine
-was busy, so a benchmark would have measured the other work. Every number below is an earlier one of ours, or quoted.
+was busy, so a benchmark would have measured the other work. Every number below is an earlier one of ours, or quoted. The
+stage table is newer (2026-12-31).
 
 **Filed the same day**, at the owner's word: steps 1 to 6 are briefs 201 to 206, in order, and step 8 is brief 207. Step 7
 and phase 3 have no brief; each waits for the number or the trial named beside it.
@@ -31,21 +32,19 @@ The rule from 2026-11-06 stays: Linux apps are for heavy work, and the OS's own 
 
 ## Where a Linux app's frame goes today
 
-| Stage | Where | What we know |
-|---|---|---|
-| 1. The app draws | the app | Firefox scrolling: 25% of a core (2026-11-06) |
-| 2. It tells the host | Wayland | About 96 bytes a frame, both ways, for one changed area. The pixels are in shared memory |
-| 3. Compare and compose | `pixels.rs` | Not measured alone. Two full copies of each window are kept |
-| 4. Choose and encode | `pixels.rs`, `video.rs` | Lossless: about 5 ms for a full 1280×800 terminal. VP8: about 10 ms for a 720p frame, 3.3 of them our own colour conversion |
-| 5. Relay | the backend | About 0.1 ms of JavaScript a frame; the rest is socket work |
-| 6. Draw | the tab | Under 0.1 ms of JavaScript, about 0.3 ms to draw |
+Measured on 2026-12-31 on one CPU of a machine without a graphics chip, in CPU time a frame, Chrome in place of Firefox. All
+of it, at three caps: [research-rendering-measured.md](research-rendering-measured.md).
 
-A key typed in foot reached the tab as a frame in 5.0 ms (median, uncapped machine, 2026-11-23), and that is all six
-stages. Whatever Wayland adds is inside it.
+| Stage | Where | A scroll in the browser | A scroll in foot | A 720p clip in the browser |
+|---|---|---|---|---|
+| 1. The app draws | the app | 15.8 ms | 0.8 ms | 19.7 ms |
+| 2. It tells the host | Wayland, with input and the event loop | 0.6 ms at most | 0.8 ms at most | 0.5 ms at most |
+| 3. Copy, compare and compose | `pixels.rs` | 5.6 ms | 1.6 ms | 4.3 ms |
+| 4. Search, choose and encode | `pixels.rs`, `video.rs` | 7.0 ms, 4.9 of it lossless WebP | 5.9 ms, 4.7 of it lossless WebP | 15.9 ms, 9.9 of it VP8, 1.7 the colours and 2.1 new streams |
+| 5. Relay | the backend | 3.0 ms | 3.7 ms | 1.8 ms |
+| 6. Draw | the tab, all of its Chromium | 38.7 ms | 28.6 ms | 30.9 ms |
 
-**Some of these numbers are stale.** The Firefox figures are from 2026-11-06, and brief 115's (typing beside a video)
-from the morning of 2026-11-23. Sending only changed rows, moving scrolled rows and letting the clock sleep all came
-that evening. They have to be taken again before anything is built on them.
+A key typed in foot alone reaches the tab as a frame in 3.8 ms (median), and in 60 ms beside the clip.
 
 ## The shape: three contracts
 
@@ -72,7 +71,7 @@ that evening. They have to be taken again before anything is built on them.
 
 ## Phase 1: performance, with what exists
 
-1. **Measure again.** Time per stage for five cases: typing, a foot scroll, a Firefox scroll, a 720p clip, typing
+1. **Measure again** (done, brief 201). Time per stage for five cases: typing, a foot scroll, a Firefox scroll, a 720p clip, typing
    beside the clip; on one CPU and on two. No bar: this one sets the others'.
 2. **Faster colour conversion.** `rgba_to_i420` goes pixel by pixel. Use a vector library (pixelflux uses the `yuv`
    crate). Bar: 20% less host CPU per 720p frame, picture quality within 0.1 dB. Smallest change, helps every machine.

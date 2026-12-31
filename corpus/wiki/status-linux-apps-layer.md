@@ -58,8 +58,8 @@ frames on the one CPU; an encoder thread wasn't built, since one queue on one CP
 ([research-host-encoder-thread.md](research-host-encoder-thread.md)).
 Since brief 116 (2026-11-23), Settings → Linux apps → "Show stream stats" draws each frame's rectangles by
 encoding and the last second's fps, kB/s, shares and decode time over every Linux window.
-Since 2026-12-23 one command measures where a frame's time goes, stage by stage, for five workloads on one CPU and on two
-([research-rendering-measured.md](research-rendering-measured.md), brief 201's first half). The runs wait for a quiet hour.
+Since 2026-12-31 one command measures where a frame's time goes, stage by stage, on any Linux computer, and compares two
+builds in turns. The numbers: [research-rendering-measured.md](research-rendering-measured.md) (brief 201).
 
 ## Later: a covered window goes quiet (2026-12-24)
 

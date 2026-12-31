@@ -1,19 +1,17 @@
 import { execFileSync, spawn } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import readline from "node:readline";
 import { benchDir } from "../lib.mjs";
-import { files, hostBinary, root } from "./prepare.mjs";
+import { Agent } from "./agent.mjs";
+import { Place } from "./place.mjs";
+import { inputs, root } from "./prepare.mjs";
 
 const NAME = process.env.BENCH_CONTAINER ?? "infrastructure-dev-1";
 const GIB = 1024 ** 3;
 const PERIOD = 100_000;
 const DIR = "/tmp/bench";
 const BACKEND_DIST = "/app/apps/backend/dist-bench";
-const RUNTIME_DIR = `${DIR}/run`;
-
-export const inside = (name) => `${DIR}/${name}`;
-export const PORT = 3001;
+const CGROUP = { version: 2, dir: "/sys/fs/cgroup" };
 
 function docker(...args) {
   return execFileSync("docker", args, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
@@ -32,12 +30,29 @@ function asRoot(script) {
  * The dev container, borrowed for one matrix: started, its dev servers put aside, one backend of our own per cell, and
  * at the end stopped again with the limits it had.
  */
-export class Container {
-  #agent = null;
+export class Container extends Place {
+  #build;
+  #clip;
   #started = false;
-  #waiting = new Map();
-  #next = 1;
   #before = path.join(benchDir(), "limits-before.json");
+
+  constructor({ build, clip } = {}) {
+    super({
+      dir: DIR,
+      port: 3001,
+      run: "1",
+      path: "/nix/var/imbatranim/state/profile/bin:/usr/local/bin:/usr/bin:/bin",
+      places: { cpu: CGROUP, usage: CGROUP, memory: CGROUP },
+      backend: {
+        host: "localhost",
+        argv: ["node", "--max-semi-space-size=2", `${BACKEND_DIST}/main`],
+        cwd: "/app",
+        env: {},
+      },
+    });
+    this.#build = build;
+    this.#clip = clip;
+  }
 
   open() {
     const state = JSON.parse(docker("inspect", "-f", "{{json .State.Running}}", NAME));
@@ -56,77 +71,22 @@ export class Container {
       NAME,
       "sh",
       "-c",
-      `rm -rf ${DIR} ${BACKEND_DIST}; mkdir -p ${DIR}/home ${RUNTIME_DIR} && chmod 700 ${RUNTIME_DIR}`,
+      `rm -rf ${DIR} ${BACKEND_DIST}; mkdir -p ${DIR}/home ${DIR}/logs ${this.runtimeDir} && chmod 700 ${this.runtimeDir}`,
     );
-    docker("cp", hostBinary, `${NAME}:${DIR}/imbatranim-wayland-host`);
-    docker("cp", path.join(root, "apps/core/dist"), `${NAME}:${DIR}/public`);
-    docker("cp", path.join(root, "apps/backend/dist"), `${NAME}:${BACKEND_DIST}`);
-    docker("cp", path.join(root, "scripts/bench/container-agent.mjs"), `${NAME}:${DIR}/agent.mjs`);
-    for (const file of Object.values(files)) docker("cp", path.join(benchDir(), file), `${NAME}:${DIR}/${file}`);
-    this.#agent = spawn("docker", ["exec", "-i", NAME, "node", `${DIR}/agent.mjs`], {
-      stdio: ["pipe", "pipe", "inherit"],
-    });
-    readline.createInterface({ input: this.#agent.stdout }).on("line", (line) => {
-      const { id, value, error } = JSON.parse(line);
-      const { resolve, reject } = this.#waiting.get(id);
-      this.#waiting.delete(id);
-      if (error) reject(new Error(`in the container: ${error}`));
-      else resolve(value);
-    });
-    this.#agent.on("exit", () => {
-      for (const { reject } of this.#waiting.values()) reject(new Error("the container's agent ended"));
-      this.#waiting.clear();
-    });
-    return this.#ask("quiet");
-  }
-
-  #ask(command, args = {}) {
-    const id = this.#next++;
-    return new Promise((resolve, reject) => {
-      this.#waiting.set(id, { resolve, reject });
-      this.#agent.stdin.write(`${JSON.stringify({ id, command, ...args })}\n`);
-    });
-  }
-
-  startBackend() {
-    const env = {
-      HOME: `${DIR}/home`,
-      NODE_ENV: "production",
-      PORT: String(PORT),
-      FRONTEND_URL: `http://localhost:${PORT}`,
-      BROWSER_PROXY_PORT: null,
-      STATIC_ROOT: `${DIR}/public`,
-      DB_PATH: `${DIR}/home/data/db.sqlite`,
-      NOTES_DIR: `${DIR}/home/notes`,
-      CONFIGS_DIR: `${DIR}/home/configs`,
-      XDG_RUNTIME_DIR: RUNTIME_DIR,
-      WAYLAND_HOST_BIN: `${DIR}/imbatranim-wayland-host`,
-      BENCH_RUN: "1",
-    };
-    docker(
-      "exec",
-      NAME,
-      "sh",
-      "-c",
-      `rm -rf ${DIR}/home && mkdir -p ${DIR}/home/data ${DIR}/home/notes ${DIR}/home/configs`,
+    docker("cp", path.join(this.#build, "imbatranim-wayland-host"), `${NAME}:${DIR}/imbatranim-wayland-host`);
+    docker("cp", path.join(this.#build, "public"), `${NAME}:${DIR}/public`);
+    docker("cp", path.join(this.#build, "backend"), `${NAME}:${BACKEND_DIST}`);
+    docker("cp", path.join(root, "scripts/bench/rendering-agent.mjs"), `${NAME}:${DIR}/agent.mjs`);
+    for (const { from, name } of inputs(this.#clip)) docker("cp", from, `${NAME}:${DIR}/${name}`);
+    this.agent = new Agent(
+      spawn("docker", ["exec", "-i", NAME, "node", `${DIR}/agent.mjs`], { stdio: ["pipe", "pipe", "inherit"] }),
     );
-    const argv = ["node", "--max-semi-space-size=2", `${BACKEND_DIST}/main`];
-    return this.#ask("start", { name: "backend", argv, env, cwd: "/app", log: `${DIR}/backend.log` });
+    return this.agent.ask("quiet");
   }
 
-  startApp({ app, argv }, session) {
-    const env = {
-      HOME: `${DIR}/home`,
-      XDG_RUNTIME_DIR: RUNTIME_DIR,
-      WAYLAND_DISPLAY: `wayland-${session}`,
-      DISPLAY: null,
-      PATH: "/nix/var/imbatranim/state/profile/bin:/usr/local/bin:/usr/bin:/bin",
-      PS1: "$ ",
-      BENCH_APP: app,
-      BENCH_RUN: "1",
-    };
-    const display = `${RUNTIME_DIR}/wayland-${session}`;
-    return this.#ask("start", { name: app, argv, env, cwd: `${DIR}/home`, log: `${DIR}/${app}.log`, after: display });
+  freshHome() {
+    const home = `${DIR}/home`;
+    docker("exec", NAME, "sh", "-c", `rm -rf ${home} && mkdir -p ${home}/data ${home}/notes ${home}/configs`);
   }
 
   write(file, text) {
@@ -135,12 +95,13 @@ export class Container {
     });
   }
 
-  read(edge) {
-    return this.#ask("read", { edge, runtimeDir: RUNTIME_DIR });
-  }
-
-  stopAll() {
-    return this.#ask("stopAll");
+  hasApp(command) {
+    try {
+      docker("exec", NAME, "sh", "-c", `PATH=${this.path} ${command} --version`);
+      return true;
+    } catch {
+      return false;
+    }
   }
 
   capCpus(cpus) {
@@ -160,7 +121,7 @@ export class Container {
 
   /** Synchronous, so that it also runs to its end when the matrix is interrupted. */
   close() {
-    this.#agent?.kill();
+    this.agent?.kill();
     if (this.#started) this.restore();
   }
 

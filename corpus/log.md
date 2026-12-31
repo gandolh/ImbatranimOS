@@ -7241,7 +7241,7 @@ Nothing is decided or filed yet. [research-rendering-plan.md](wiki/research-rend
 
 Filed from [the rendering plan](wiki/research-rendering-plan.md), at the owner's word:
 
-- [Brief 201](briefs/todo/201-where-a-linux-windows-frame-spends-its-time.md), Where a Linux window's frame spends its
+- [Brief 201](briefs/done/201-where-a-linux-windows-frame-spends-its-time.md), Where a Linux window's frame spends its
   time: measure every stage again, since the old numbers are from before November's speedups.
 - [Brief 202](briefs/todo/202-video-colours-are-converted-faster.md), Video colours are converted faster: a third of a
   video frame's encoding is one slow loop.
@@ -7298,7 +7298,7 @@ their times. [Brief 194](briefs/done/194-a-backup-of-an-ordinary-home-restores.m
 ## [2026-12-23] bench | Brief 201, first half: a frame's stages, and five workloads
 
 The measuring of [the rendering plan](wiki/research-rendering-plan.md)'s first step is built. No number is taken yet.
-[Brief 201](briefs/todo/201-where-a-linux-windows-frame-spends-its-time.md) stays in progress until the runs, which wait
+[Brief 201](briefs/done/201-where-a-linux-windows-frame-spends-its-time.md) stays in progress until the runs, which wait
 for a quiet hour.
 
 - **The host** has a cargo feature `profile`, off by default: CPU time and calls for ten stages, one JSON line when a
@@ -9517,3 +9517,15 @@ wrote to these. That was read and imitated, not measured there.
 
 The encoded bytes are the same for 300 frames in five sizes. The test makes 400 streams and counts the process's memory: 132 MiB
 stayed before, under 60 is the limit. The Opus encoder and the image encoders free what they make. Ready for deploy (`server`).
+
+## [2026-12-31] done | Brief 201: where a Linux window's frame spends its time, on three speeds of computer
+
+[Brief 201](briefs/done/201-where-a-linux-windows-frame-spends-its-time.md). The numbers are on
+[research-rendering-measured.md](wiki/research-rendering-measured.md): on half a CPU the CPU runs out, on one and two the host's
+clock is what holds a clip back, and the stages cost the same share at each. Three things weren't expected. The host leaked a
+picture for every video stream (the entry above). It starts a new stream for 7 to 8 frames in 10 of the clip, since the video's
+place is each frame's changed rectangle, and that costs nearly three times what the colour conversion does.
+And the old key-to-frame reading left out late keys, so a slow computer looked better than it was.
+
+The measuring runs on any Linux computer now, with or without a container, and compares two builds in turns. The five briefs
+after this one are judged with it ([scripts/bench/README.md](../scripts/bench/README.md)).

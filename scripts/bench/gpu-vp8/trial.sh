@@ -1,10 +1,12 @@
 #!/bin/sh
-# Can this machine's graphics chip encode the desktop's video? Runs inside the image of the Dockerfile beside
-# it, as README.md says, and prints one block of text. It writes only in the folder it is given (the first
-# argument, /tmp/trial when there is none) and holds no machine name or address.
+# Can this machine's graphics chip encode the desktop's video? Made to run in the image of the Dockerfile beside
+# it, as README.md says, and runs in any Linux with ffmpeg too. It prints one block of text with no machine name
+# or address. It writes only in the folder it is given (the first argument, /tmp/trial when there is none).
+# "--opens" only says who can open the device, and "--make-clip <file>" only makes the bench clip.
 
-DEVICE=/dev/dri/renderD128
-GIVEN=/clip/clip.rgba
+DEVICE=${TRIAL_DEVICE:-/dev/dri/renderD128}
+GIVEN=${TRIAL_CLIP:-/clip/clip.rgba}
+WEBM=${TRIAL_WEBM:-/opt/clip.webm}
 FRAME_BYTES=3686400
 # What the host asks libvpx for at 1280x720 and 30 frames a second is 0.2 bits a pixel: 5530 kbit/s
 # (apps/wayland-host/src/video.rs). One step is 20% down and up. 5000 is the row on the wiki page.
@@ -146,10 +148,11 @@ encode_all() {
   for k in $LOW $WIKI $HOST $HIGH; do
     encode libvpx ivf "$k" "$converted" format=yuv420p "$(libvpx_args "$k")" || status=1
   done
+  echo "  (libvpx $(sed -n 's/^\[libvpx @ [^]]*\] \(v[0-9][^ ]*\).*/\1/p' "$WORK/enc.log" | head -n 1))"
   echo "  (only reading the frames: $(a_frame "$READ" 0); ffmpeg's colour conversion: $(a_frame "$converted" "$READ"))"
 
   chip=""
-  if [ -e "$DEVICE" ]; then
+  if opens_here; then
     DEVICE_ARGS="-vaapi_device $DEVICE"
     uploaded=$(baseline "$UPLOAD")
     if [ "$uploaded" = - ]; then
@@ -195,51 +198,103 @@ encode_all() {
   return $status
 }
 
-if [ "${1:-}" = --encode ]; then
+# The recipe of the clip on corpus/wiki/research-rendering-measured.md.
+make_clip() {
+  ffmpeg -hide_banner -nostdin -loglevel error -y -f lavfi -i testsrc2=size=1280x720:rate=30 -t 20 \
+    -c:v libvpx-vp9 -crf 15 -b:v 0 -deadline good -cpu-used 2 -row-mt 1 -threads 4 -pix_fmt yuv420p -an \
+    -fflags +bitexact "$1"
+}
+
+open_command() { echo 'exec 3<>'"$DEVICE"; }
+opens_here() { sh -c "$(open_command)" 2>/dev/null; }
+as_trial() { su -s /bin/sh trial -c "$1"; }
+
+# Root in the image can drop to its user 1000. Anywhere else the trial runs as whoever started it.
+can_switch() { [ "$(id -u)" = 0 ] && id trial >/dev/null 2>&1; }
+
+# says_opens <who> <command…>: whether the command, which opens the device, works.
+says_opens() {
+  who=$1
+  shift
+  message=$("$@" 2>&1) && answer=yes || answer="no (${message##*: })"
+  echo "  opens as $who: $answer"
+}
+
+report_device() {
+  if [ ! -e "$DEVICE" ]; then
+    echo "No graphics device at $DEVICE: only the CPU half runs."
+    return
+  fi
+  echo "Device: mode $(stat -c '%a, owner %u, group %g' "$DEVICE")"
+  if can_switch; then
+    says_opens "root, with only the device" sh -c "$(open_command)"
+    says_opens "user 1000, with only the device" as_trial "$(open_command)"
+  else
+    says_opens "uid $(id -u), with groups $(id -G | tr ' ' ',')" sh -c "$(open_command)"
+  fi
+}
+
+# Gives user 1000 the group that owns the device, and leaves its number in $gid.
+add_device_group() {
+  gid=$(stat -c %g "$DEVICE")
+  group=$(awk -F: -v g="$gid" '$3 == g { print $1 }' /etc/group)
+  [ -n "$group" ] || { group=chip; addgroup -g "$gid" "$group"; }
+  addgroup trial "$group"
+}
+
+case "${1:-}" in
+--encode)
   encode_all "$2" "$3"
   exit
-fi
+  ;;
+--make-clip)
+  make_clip "$2"
+  exit
+  ;;
+--opens)
+  echo "----- imbatranim graphics chip trial: copy from here -----"
+  report_device
+  # The group is the one right the trial may have to add to the device.
+  if [ -e "$DEVICE" ] && can_switch && ! as_trial "$(open_command)" 2>/dev/null; then
+    add_device_group
+    says_opens "user 1000, with the device's group ($gid) added" as_trial "$(open_command)"
+  fi
+  echo "----- copy to here -----"
+  exit 0
+  ;;
+esac
 
-DEADLINE=$(($(date +%s) + BUDGET))
 start=$(date +%s)
+DEADLINE=$((start + BUDGET))
 folder=${1:-/tmp/trial}
 mkdir -p "$folder" || exit 1
 WORK=$(mktemp -d "$folder/work.XXXXXX") || exit 1
 trap 'rm -rf "$WORK"' EXIT
 trap 'exit 130' INT TERM
 chmod 755 "$WORK"
-chown trial "$WORK"
+if can_switch; then chown trial "$WORK"; fi
 
-as_trial() { su -s /bin/sh trial -c "$1"; }
-opens() { echo 'exec 3<>'"$DEVICE"; }
+if [ -f /etc/alpine-release ]; then
+  system="Alpine $(cat /etc/alpine-release)"
+  packages=", $(apk list -I libvpx intel-media-driver 2>/dev/null | awk '{ print $1 }' | sort | tr '\n' ' ')"
+else
+  system=$(sed -n 's/^PRETTY_NAME="\{0,1\}\([^"]*\).*/\1/p' /etc/os-release)
+  packages=""
+fi
 
 echo "----- imbatranim graphics chip trial: copy from here -----"
 echo "CPU: $(sed -n 's/^model name[^:]*: //p' /proc/cpuinfo | head -n 1), $(nproc) threads, $(uname -m)"
-echo "Image: Alpine $(cat /etc/alpine-release), $(ffmpeg -version | sed -n '1s/^\(ffmpeg version [^ ]*\).*/\1/p'), $(apk list -I libvpx intel-media-driver 2>/dev/null | awk '{ print $1 }' | sort | tr '\n' ' ')"
+echo "Runs on: $system, $(ffmpeg -version | sed -n '1s/^\(ffmpeg version [^ ]*\).*/\1/p')$packages"
 echo "Load when it began: $(cut -d' ' -f1-3 /proc/loadavg)"
 
-if [ ! -e "$DEVICE" ]; then
-  echo "No graphics device in the container: only the CPU half runs."
-else
-  echo "Device: mode $(stat -c '%a, owner %u, group %g' "$DEVICE")"
-  for who in root "user 1000"; do
-    if [ "$who" = root ]; then
-      message=$(sh -c "$(opens)" 2>&1) && answer=yes || answer="no (${message##*: })"
-    else
-      message=$(as_trial "$(opens)" 2>&1) && answer=yes || answer="no (${message##*: })"
-    fi
-    echo "  opens as $who, with only the device: $answer"
-  done
-fi
+report_device
 
 # Encode as user 1000 where that user can, since the OS runs as it. Where it can't, say what it would take.
-USER_1000=yes
-if [ -e "$DEVICE" ] && ! as_trial "$(opens)" 2>/dev/null; then
-  gid=$(stat -c %g "$DEVICE")
-  group=$(awk -F: -v g="$gid" '$3 == g { print $1 }' /etc/group)
-  [ -n "$group" ] || { group=chip; addgroup -g "$gid" "$group"; }
-  addgroup trial "$group"
-  if as_trial "$(opens)" 2>/dev/null; then
+USER_1000=no
+if can_switch; then USER_1000=yes; fi
+if [ "$USER_1000" = yes ] && [ -e "$DEVICE" ] && ! as_trial "$(open_command)" 2>/dev/null; then
+  add_device_group
+  if as_trial "$(open_command)" 2>/dev/null; then
     echo "  opens as user 1000 with the device's group ($gid) added: yes (a right beyond the device)"
     echo "  Encoding below runs as user 1000 with that group."
   else
@@ -249,20 +304,34 @@ if [ -e "$DEVICE" ] && ! as_trial "$(opens)" 2>/dev/null; then
   fi
 fi
 
-if [ -e "$DEVICE" ]; then
+if [ -e "$DEVICE" ] && ! can_switch && ! opens_here; then
+  echo "The device doesn't open, so only the CPU half runs."
+fi
+
+if [ -e "$DEVICE" ] && opens_here; then
   echo "vainfo, VP8 and H.264:"
-  timeout 20 vainfo --display drm --device "$DEVICE" >"$WORK/vainfo" 2>&1 || { echo "  vainfo failed:"; tail -n 2 "$WORK/vainfo" | sed 's/^/    /'; }
-  grep -E 'Driver version|VAProfileVP8|VAProfileH264|rror|fail' "$WORK/vainfo" | sed 's/^ */  /'
-  grep -qE 'VAProfileVP8.*Enc' "$WORK/vainfo" || echo "  (no VP8 encoder listed)"
+  if timeout 20 vainfo --display drm --device "$DEVICE" >"$WORK/vainfo" 2>&1; then
+    grep -E 'Driver version|VAProfileVP8|VAProfileH264|rror|fail' "$WORK/vainfo" | sed 's/^ */  /'
+    grep -qE 'VAProfileVP8.*Enc' "$WORK/vainfo" || echo "  (no VP8 encoder listed)"
+  else
+    echo "  vainfo failed:"
+    tail -n 2 "$WORK/vainfo" | sed 's/^/    /'
+  fi
 fi
 
 if [ -f "$GIVEN" ]; then
   CLIP=$GIVEN
-  from="the file mounted at $GIVEN"
+  from="a raw file that was given"
 else
   CLIP=$WORK/clip.rgba
-  from="decoded here from the image's clip"
-  if ! run "$WORK/clip.log" -i /opt/clip.webm -f rawvideo -pix_fmt rgba "$CLIP"; then
+  from="decoded here from the clip's WebM"
+  if [ ! -f "$WEBM" ]; then
+    echo "Making the clip first. That time isn't part of the three minutes."
+    WEBM=$WORK/clip.webm
+    make_clip "$WEBM" || exit 1
+    DEADLINE=$(($(date +%s) + BUDGET))
+  fi
+  if ! run "$WORK/clip.log" -i "$WEBM" -f rawvideo -pix_fmt rgba "$CLIP"; then
     echo "The clip can't be decoded (it needs 2.3 GB of free disk):"
     why "$WORK/clip.log"
     exit 1

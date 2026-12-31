@@ -9430,3 +9430,21 @@ Why the model didn't see it: `verify-restore` took "some files stayed behind" fo
 knew no earlier notice. It was corrected first and failed on the old code's behaviour. It has two new rules, `KeptWaits` and
 `KeptTrue`, and three new configs. Tests: `archive.work-names.spec.ts`, `backup.undo-file.spec.ts` and
 `backup.followed-restore.spec.ts`. Ready for deploy.
+
+## [2026-12-31] bench | the graphics chip trial: its libvpx half read, the chip half still the owner's (brief 204)
+
+The trial's script now runs outside its image too, and as user 1000 from the start. Its libvpx half was read with `dash`
+on a machine with no graphics chip: 8.2 ms a 720p frame and 20 495 bytes at 5 000 kbit/s, within 20% of brief 89's row.
+The image wasn't built (no Alpine there), and no chip ran it, so
+[brief 204](briefs/todo/204-a-trial-of-video-encoding-on-the-graphics-chip.md) stays in `todo/`. Numbers on
+[research-video-encoding-on-the-graphics-chip.md](wiki/research-video-encoding-on-the-graphics-chip.md).
+
+Owner steps, from the repo root on a machine with an Intel graphics chip, then paste back the two printed blocks:
+
+```bash
+docker build -t imbatranim-gpu-trial scripts/bench/gpu-vp8
+docker run --rm --network none --device /dev/dri imbatranim-gpu-trial --opens
+docker run --rm --network none --user 1000 --device /dev/dri \
+  --group-add "$(stat -c %g /dev/dri/renderD128)" imbatranim-gpu-trial
+docker rmi imbatranim-gpu-trial
+```

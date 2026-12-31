@@ -1,6 +1,6 @@
 ---
 summary: The owner's calls of 2026-12-23 on persistence, memory, addresses and games - a desktop outlives its tab and the next tab continues it (revising 2026-08-06 and 2026-10-23), 2 GiB is for Linux apps while the OS itself stays under 78 MiB, serving stays one container behind a proxy with a second address such as Tailscale's kept possible, no emulator yet but light games must stay possible, and the Media Player rewraps in the tab only the films the browser can't play.
-updated: 2026-12-30
+updated: 2026-12-31
 ---
 
 # Decisions: sessions, weight, addresses and light games (2026-12-23)
@@ -158,6 +158,8 @@ server write 2.5 to 7 times the bytes.
   ([331](../briefs/done/331-a-film-plays-the-sound-track-the-browser-can.md)). The browser's own table says which codes are one
   language, such as `ron` and `rum` ([338](../briefs/done/338-a-film-matches-both-codes-of-a-language.md)). No decoder for
   DTS or TrueHD: one more large part to load and to license, for films that mostly carry a track that plays.
+- *Consequence*: the frames an MKV drops at 4x have no named cause yet. On 2026-12-31 a two-CPU Linux machine showed no
+  difference from the MP4 ([how we measure](how-we-measure.md#an-mkv-beside-its-mp4-at-four-times-the-speed)).
 - *Consequence*: a phone without Media Source Extensions (Safari on an iPhone) keeps the browser's own player and its message.
 
 ## No emulator yet, but light games must stay possible

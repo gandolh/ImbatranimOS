@@ -1,6 +1,6 @@
 ---
 summary: How the OS measures before it builds (2026-11-22): the bar is written first, inputs are generated from fixed seeds into ~/.cache/imbatranim-bench (never the repo), five asciicast recordings, one runner (two warmups, ten runs, median and p95, a lock), production's one-CPU and 1 GiB cap, "measured, not built" as a valid end, the first baseline: a 50 MB cat through the Terminal, and the check of the OS's own memory (2026-12-27).
-updated: 2026-12-27
+updated: 2026-12-31
 ---
 
 # How we measure
@@ -37,6 +37,36 @@ A benchmark compares two builds. A check has a limit, and fails when a build pas
 | Check | What it reads | When to run it |
 |---|---|---|
 | `node scripts/bench/memory.mjs <image>`, 21 minutes | The OS's own memory: `Pss_Anon` plus `SwapPss` over the backend, the Wayland host and the session buses, in three states of the production image. Readings and limits: [research-memory-measured.md](research-memory-measured.md) | Before a deploy that changes the backend's dependencies, the Node version or the Wayland host |
+
+## An MKV beside its MP4 at four times the speed
+
+`node scripts/bench/mkv-at-4x.mjs` plays one film four ways in Chrome and reads the browser's own count of dropped
+frames: the MP4 in `<video>`, the MKV through the player's `openFilm.ts` in a bare page, the same streams appended
+whole before the play, and the MKV with nothing removed. It makes its films with ffmpeg (540 s, H.264 and AAC, 25
+frames a second). The bar: the MKV drops at most 5 in a hundred more than its MP4. Name the machine and whether the
+frame rate was limited: at 60 pictures a second every way drops two in five at 4x.
+
+Read 2026-12-31 on a Linux machine with two CPUs and no graphics chip, Chrome 159, load under 2 before each reading,
+two minutes at 4x, 640x360, dropped of shown and dropped frames:
+
+| Way | 60 Hz | No frame limit |
+|---|---:|---:|
+| MP4 | 4,795 of 11,993 (40.0%) | 1 of 11,990 (0.0%) |
+| MKV | 4,940 of 12,012 (41.1%) | 23 of 12,013 (0.2%) |
+| Appended whole | 4,792 of 11,992 (40.0%) | 3 of 11,991 (0.0%) |
+| Nothing removed | 4,922 of 12,011 (41.0%) | 19 of 12,013 (0.2%) |
+
+The built desktop's own player, three rounds of one minute, MP4 and MKV:
+
+| Film | Frame rate | Round 1 | Round 2 | Round 3 |
+|---|---|---|---|---|
+| 640x360 | 60 Hz | 40.1% and 40.8% | 40.0% and 40.5% | 40.0% and 40.5% |
+| 640x360 | no limit | 0.1% and 0.2% | 0.1% and 0.3% | 0.1% and 0.3% |
+| 1920x1080 | 60 Hz | 40.1% and 41.3% | 40.1% and 40.6% | 40.2% and 40.7% |
+| 1920x1080 | no limit | 0.7% and 0.9% | 1.0% and 1.1% | 1.2% and 1.3% |
+
+The fault of [brief 333](../briefs/todo/333-an-mkv-at-4x-drops-no-more-than-its-mp4.md) (two frames in five for the MKV,
+three in a hundred for the MP4) didn't show here, so its cause is still unnamed.
 
 ## The inputs
 

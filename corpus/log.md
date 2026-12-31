@@ -9395,3 +9395,10 @@ The code came on 2026-12-27; now it is read, and closed with one bar open. On tw
 more than one picture in twenty, also with no drag, since a step of the Wayland host lasts 33 ms and its own work. That
 is for the rendering briefs. `scripts/bench/` has the script, and the owner reads the bar on the laptop.
 [Brief 317](briefs/done/317-a-linux-apps-picture-keeps-up-with-a-dragged-edge.md).
+
+## [2026-12-31] blocked | An MKV's lost frames at 4x didn't show here (brief 333)
+
+On a two-CPU Linux machine the MKV and the MP4 drop alike: two in five each when the picture is drawn 60 times a second,
+about one in a hundred or fewer without that limit. No cause is named, so the player is as it was. The measurement is
+`scripts/bench/mkv-at-4x.mjs`, the numbers are on [how we measure](wiki/how-we-measure.md), and
+[brief 333](briefs/todo/333-an-mkv-at-4x-drops-no-more-than-its-mp4.md) waits for a machine that shows the fault.

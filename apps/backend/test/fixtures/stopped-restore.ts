@@ -48,12 +48,12 @@ export async function startMachine(place: Place, { withMoves = false } = {}) {
   const moves = withMoves ? dataMoves(db, files, logs) : (none as unknown as DataMovesService);
   const service = new BackupService(
     files,
-    new ArchiveService(files),
+    new ArchiveService(files, db),
     db,
     logs,
     makeLocalIdentity(db),
     moves,
-    new TrashService(files),
+    new TrashService(files, undefined, db),
   );
   await service.onModuleInit();
   await moves.onApplicationBootstrap();

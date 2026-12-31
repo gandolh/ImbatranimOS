@@ -71,7 +71,7 @@ const LOGS = ["-wal", "-journal"];
 const SIDECARS = [...LOGS, "-shm"];
 
 /** The folder that a restore and the server write in themselves, whatever the person does. */
-const SYSTEM_FOLDER = ".imbatranim";
+export const SYSTEM_FOLDER = ".imbatranim";
 
 const ALL_MODES = 0o7777;
 

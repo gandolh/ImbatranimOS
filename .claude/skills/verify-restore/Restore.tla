@@ -11,7 +11,7 @@ CONSTANTS
   Stops,
   Refusals,
   ByHand,               \* TRUE: somebody also deletes an entry of the staged copy by hand
-  WritesPlan,           \* the sixteen rules of the code, TRUE as it is: the undo file comes before the first move,
+  WritesPlan,           \* the seventeen rules of the code, TRUE as it is: the undo file comes before the first move,
   KeepsDatabase,        \* the old database stays until the undo file goes,
   PlanBeforeCopy,       \* the staged copy stays as long as the undo file is there,
   ForgetsAfterOwnUndo,  \* the restore's own undo ends without the file, also when a step failed,
@@ -26,7 +26,8 @@ CONSTANTS
   MarksDone,            \* a done file that can't go gets the mark beside it,
   KeepsWord,            \* the rollback folder has a file that says that nobody was told yet what could not go back,
   DropsNotice,          \* a restore that is done takes the notice of an earlier undo away,
-  TellsBoth             \* and of two words that wait, neither takes the other's place
+  TellsBoth,            \* of two words that wait, neither takes the other's place,
+  AnswersFirst          \* and the file of a word goes when the answer with it has left, not before
 
 (* The backup's entries, in the order of the swap. The home had the first two; `system` holds the database. *)
 Entries == <<"system", "letters", "music">>
@@ -314,16 +315,33 @@ TidyParked ==
   /\ parked' = IF kept \/ doneFile THEN parked ELSE [i \in Items |-> "none"]
   /\ UNCHANGED <<at, live, staged, spare, newer, plan, done, kept, mine, stops, refusals, told, modes, rest>>
 
-(* apply, once it is over: the page got the answer, which names the folder, or its request was cut. Then the next desktop
-   has to be told. *)
+(* forgetKeptWord. When the disk refuses it, the next start has the word once more. *)
+KeptFileGoes ==
+  \/ keptFile' = FALSE /\ UNCHANGED refusals
+  \/ keptFile /\ refusals < Refusals /\ refusals' = refusals + 1 /\ UNCHANGED keptFile
+
+(* An answer that names the folder leaves, and then the word's file goes. Where AnswersFirst is FALSE it is the other way
+   round. *)
+TellsKept ==
+  \/ AnswersFirst /\ pc' = "forget kept" /\ keptOwed' = "no" /\ UNCHANGED <<keptFile, refusals>>
+  \/ ~AnswersFirst /\ pc' = "tell kept" /\ KeptFileGoes /\ UNCHANGED keptOwed
+
+(* apply, once it is over: the page gets the answer, or its request was cut, also when only the answer was lost. Then the
+   next desktop has to be told. *)
 Answer ==
-  /\ pc = "answer" /\ pc' = "open"
-  /\ \/ ~kept /\ UNCHANGED <<word, heard, refusals>>
-     \/ kept /\ keptOwed' = "no" /\ keptFile' = FALSE /\ UNCHANGED <<word, keptWord, refusals>>
-     \/ /\ kept /\ keptOwed' = "no" /\ keptFile /\ refusals < Refusals /\ refusals' = refusals + 1
-        /\ UNCHANGED <<word, keptFile, keptWord>>
-     \/ kept /\ keptWord' = TRUE /\ word' = (word /\ TellsBoth) /\ UNCHANGED <<keptFile, keptOwed, refusals>>
+  /\ pc = "answer"
+  /\ \/ ~kept /\ pc' = "open" /\ UNCHANGED <<word, heard, refusals>>
+     \/ kept /\ TellsKept /\ UNCHANGED <<word, keptWord>>
+     \/ /\ kept /\ pc' = "open" /\ keptWord' = TRUE /\ word' = (word /\ TellsBoth)
+        /\ UNCHANGED <<keptFile, keptOwed, refusals>>
   /\ UNCHANGED <<at, disk, done, kept, mine, stops, notice, owed, cut, stale, modes>>
+
+(* settle, for either answer *)
+KeptTold ==
+  /\ pc' = "open"
+  /\ \/ pc = "forget kept" /\ KeptFileGoes /\ UNCHANGED keptOwed
+     \/ pc = "tell kept" /\ keptOwed' = "no" /\ UNCHANGED <<keptFile, refusals>>
+  /\ UNCHANGED <<at, disk, done, kept, mine, stops, undone, keptWord, modes>>
 
 ------------------------------------------------------------------------------
 (* A stop, and the start after it: DbService.onModuleInit, then BackupService.onModuleInit and its
@@ -332,7 +350,7 @@ Answer ==
 Stop ==
   /\ pc # "off" /\ stops < Stops
   /\ pc' = "off" /\ stops' = stops + 1 /\ word' = FALSE /\ keptWord' = FALSE /\ returned' = {}
-  /\ cut' = (cut \/ (plan /\ pc \notin {"open", "closed"}))
+  /\ cut' = (cut \/ (plan /\ pc \notin {"open", "closed", "forget kept", "forget notice"}))
   /\ UNCHANGED <<at, disk, done, kept, mine, refusals, notice, owed, stale, keptFile, keptOwed, loose, unshut>>
 
 (* A start that finishes a restore tries every file again, so what an earlier one kept doesn't count *)
@@ -517,20 +535,27 @@ Wipes(i) ==
   /\ UNCHANGED <<pc, at, parked, staged, spare, newer, plan, done, kept, mine, stops, refusals, told, modes>>
   /\ UNCHANGED <<log, mark, doneFile, only, ajar, said>>
 
-(* claimNotice: the first one who asks is told. When the file can't go, the next start has the word once more. *)
+(* claimNotice: the first one who asks is told. The word waits again when the answer is lost, as if nobody had asked. When
+   the file can't go, the next start has the word once more. *)
+NoticeFileGoes ==
+  \/ notice' = FALSE /\ UNCHANGED refusals
+  \/ notice /\ refusals < Refusals /\ refusals' = refusals + 1 /\ UNCHANGED notice
+
 Asks ==
-  /\ pc = "open" /\ word
-  /\ word' = FALSE /\ owed' = "no"
-  /\ \/ notice' = FALSE /\ UNCHANGED refusals
-     \/ notice /\ refusals < Refusals /\ refusals' = refusals + 1 /\ UNCHANGED notice
-  /\ UNCHANGED <<pc, at, disk, done, kept, mine, stops, cut, stale, heard, modes>>
+  /\ pc = "open" /\ word /\ word' = FALSE
+  /\ \/ AnswersFirst /\ pc' = "forget notice" /\ owed' = "no" /\ UNCHANGED <<notice, refusals>>
+     \/ ~AnswersFirst /\ pc' = "tell notice" /\ NoticeFileGoes /\ UNCHANGED owed
+  /\ UNCHANGED <<at, disk, done, kept, mine, stops, cut, stale, heard, modes>>
+
+NoticeTold ==
+  /\ pc' = "open"
+  /\ \/ pc = "forget notice" /\ NoticeFileGoes /\ UNCHANGED owed
+     \/ pc = "tell notice" /\ owed' = "no" /\ UNCHANGED <<notice, refusals>>
+  /\ UNCHANGED <<at, disk, done, kept, mine, stops, word, cut, stale, heard, modes>>
 
 AsksKept ==
-  /\ pc = "open" /\ keptWord
-  /\ keptWord' = FALSE /\ keptOwed' = "no"
-  /\ \/ keptFile' = FALSE /\ UNCHANGED refusals
-     \/ keptFile /\ refusals < Refusals /\ refusals' = refusals + 1 /\ UNCHANGED keptFile
-  /\ UNCHANGED <<pc, at, disk, done, kept, mine, stops, undone, modes>>
+  /\ pc = "open" /\ keptWord /\ keptWord' = FALSE /\ TellsKept
+  /\ UNCHANGED <<at, disk, done, kept, mine, stops, undone, modes>>
 
 Rests == pc \in {"open", "closed"} /\ UNCHANGED vars
 
@@ -542,7 +567,7 @@ Next ==
   \/ UndoTellLate \/ UndoWord
   \/ UndoUnmark \/ UndoRefused \/ LogFolder \/ Sweep
   \/ \E i \in Items : PutOld(i) \/ Works(i) \/ Wipes(i) \/ Writes(i) \/ Deletes(i)
-  \/ Asks \/ AsksKept
+  \/ Asks \/ AsksKept \/ NoticeTold \/ KeptTold
   \/ Rests
 
 Spec == Init /\ [][Next]_vars

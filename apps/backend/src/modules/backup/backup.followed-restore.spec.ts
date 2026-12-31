@@ -1,3 +1,4 @@
+import { execFileSync } from "child_process";
 import { promises } from "fs";
 import * as fs from "fs/promises";
 import { type IncomingMessage, request, type Server } from "http";
@@ -456,6 +457,158 @@ describe("a restore whose request is cut", () => {
 
     expect(machine.service.claimNotice()).toEqual(keptIn(folder));
     expect(machine.service.claimNotice()).toBeNull();
+  });
+
+  describe("and a word that has to be told", () => {
+    const NOTICE_FILE = ".imbatranim-undo-notice";
+    const undone = { title: "A restore was interrupted", body: "Your files are as they were before it." };
+    const failedAway = (folder: string) => ({
+      title: "Restore failed",
+      body: `The restore failed, and some of your files could not go back. They are in ${folder}, in your home folder.`,
+    });
+
+    /** The old Documents can't go back after a restore that fails late. */
+    const keepDocuments = () => {
+      failAfterTheSessionsEnded();
+      const { rename } = promises;
+      jest
+        .spyOn(promises, "rename")
+        .mockImplementation((from, to) =>
+          String(from).includes(".imbatranim-rollback-") && to === at("Documents")
+            ? Promise.reject(Object.assign(new Error("EIO: i/o error, rename"), { code: "EIO" }))
+            : rename(from, to),
+        );
+    };
+
+    /** Send a restore whose answer waits for {@link letGo} when all its work is done. Resolves when it has come that far. */
+    const holdAnswer = async () => {
+      const id = await upload();
+      const { service } = machine;
+      const gate = new Promise<void>((resolve) => (letGo = resolve));
+      const ended = new Promise<void>((resolve) => {
+        jest.spyOn(service, "apply").mockImplementationOnce(async (...args) => {
+          try {
+            return await service.apply(...args);
+          } finally {
+            resolve();
+            await gate;
+          }
+        });
+      });
+      const started = apply(id);
+      await ended;
+      return started;
+    };
+    const wordFiles = async (folder: string) =>
+      (await fs.readdir(at(folder))).filter((name) => name.startsWith(".imbatranim-undo"));
+    const until = async (isSo: () => Promise<boolean>) => {
+      while (!(await isSo())) await new Promise((resolve) => setTimeout(resolve, 5));
+    };
+    const startAgain = async () => {
+      jest.restoreAllMocks();
+      machine.db.onApplicationShutdown();
+      machine = await startMachine(place);
+    };
+
+    it.each<[string, () => unknown, (folder: string) => object]>([
+      ["was done", keepOneFile, keptIn],
+      ["failed", keepDocuments, failedAway],
+    ])("has it from the next start when a stop came before the answer of one that %s", async (_, refuse, told) => {
+      await refuse();
+      await holdAnswer();
+      const [folder] = await keptFolder();
+
+      await startAgain();
+
+      expect(machine.service.claimNotice()).toEqual(told(folder));
+      expect(machine.service.claimNotice()).toBeNull();
+    });
+
+    it.each<[string, () => unknown, (folder: string) => object]>([
+      ["was done", keepOneFile, keptIn],
+      ["failed", keepDocuments, failedAway],
+      ["failed and left nothing behind", failAfterTheSessionsEnded, () => failed],
+    ])("has it from the next desktop when only the answer was lost of one that %s", async (_, refuse, told) => {
+      await refuse();
+      const started = await holdAnswer();
+      const [folder] = await keptFolder();
+
+      await cut(started);
+      letGo();
+
+      await until(() => Promise.resolve(machine.service.hasNotice()));
+      expect(await claim()).toEqual({ notice: told(folder) });
+      expect(await claim()).toEqual({ notice: null });
+    });
+
+    it.each<[string, () => unknown, number]>([
+      ["was done", keepOneFile, 200],
+      ["failed", keepDocuments, 500],
+    ])("has it from no other once the page got the answer of one that %s", async (_, refuse, status) => {
+      await refuse();
+      const { answer } = await holdAnswer();
+      const [folder] = await keptFolder();
+      expect(await wordFiles(folder)).toHaveLength(1);
+
+      letGo();
+
+      expect((await answer).status).toBe(status);
+      await until(async () => (await wordFiles(folder)).length === 0);
+      await startAgain();
+      expect(machine.service.claimNotice()).toBeNull();
+    });
+
+    /** Two words wait: an earlier restore was undone, and another one left a file behind. */
+    const FOLDER = ".imbatranim-rollback-1";
+    const twoWait = async () => {
+      await write(NOTICE_FILE, "");
+      await write(`${FOLDER}/Documents/new.txt`, "since");
+      await write(`${FOLDER}/.imbatranim-undo-kept`, "");
+      await machine.service.onApplicationBootstrap();
+    };
+
+    it("has it once more from the next start when a stop came before a desktop's answer", async () => {
+      await twoWait();
+      const stops: string[] = [];
+      const { service } = machine;
+      const stopInTheAnswer = () =>
+        jest.spyOn(service, "hasNotice").mockImplementationOnce(() => {
+          stops.push(`${place.root}-stopped-${stops.length}`);
+          execFileSync("cp", ["-a", place.root, stops[stops.length - 1]]);
+          return service.hasNotice();
+        });
+
+      stopInTheAnswer();
+      expect(await claim()).toEqual({ notice: undone, more: true });
+      await until(async () => !(await fs.readdir(homeOf(place))).includes(NOTICE_FILE));
+      stopInTheAnswer();
+      expect(await claim()).toEqual({ notice: keptIn(FOLDER) });
+      await until(async () => (await wordFiles(FOLDER)).length === 0);
+
+      const told: unknown[] = [];
+      for (const root of stops) {
+        const stopped = await startMachine({ ...place, root });
+        told.push(stopped.service.claimNotice());
+        stopped.db.onApplicationShutdown();
+        await fs.rm(root, { recursive: true });
+      }
+      expect(told).toEqual([undone, keptIn(FOLDER)]);
+    });
+
+    it("has it once more for the next desktop when the answer to one was lost", async () => {
+      await twoWait();
+      const { service } = machine;
+      jest.spyOn(service, "hasNotice").mockImplementationOnce(() => {
+        connections[connections.length - 1].destroy();
+        return true;
+      });
+
+      await expect(claim()).rejects.toThrow();
+
+      expect(await claim()).toEqual({ notice: undone, more: true });
+      expect(await claim()).toEqual({ notice: keptIn(FOLDER) });
+      expect(await claim()).toEqual({ notice: null });
+    });
   });
 
   it("is told apart from an earlier try with the same upload", async () => {

@@ -2,6 +2,7 @@
   "covers": [
     "apps/backend/src/modules/backup/restore-plan.ts",
     "apps/backend/src/modules/backup/backup.service.ts",
+    "apps/backend/src/modules/backup/backup.controller.ts",
     "apps/backend/src/db/db.service.ts"
   ],
   "runs": {
@@ -25,14 +26,16 @@
     "Restore.done-file-without-mark.cfg": "MineStays",
     "Restore.kept-word-in-memory.cfg": "KeptWaits",
     "Restore.earlier-notice-stays.cfg": "NoticeTrue",
-    "Restore.one-word-alone.cfg": "NoticeWaits"
+    "Restore.one-word-alone.cfg": "NoticeWaits",
+    "Restore.word-before-answer.cfg": "NoticeWaits"
   },
   "confirmed": {
     "code": {
-      "apps/backend/src/modules/backup/restore-plan.ts": "d07bb5d2402d6de4f63359cf2d410b804bd44cd3",
-      "apps/backend/src/modules/backup/backup.service.ts": "d1669bc2d214b23dca9b484e3aabdcb606e5bf59",
+      "apps/backend/src/modules/backup/restore-plan.ts": "2d045c0549bcef2fe10b4f6f6b15fcf64fd8f108",
+      "apps/backend/src/modules/backup/backup.service.ts": "5b47810906153c13f28f8aa85d1aaf2f09bde7df",
+      "apps/backend/src/modules/backup/backup.controller.ts": "a0e0fd88b56eb9132742dde531132877a7978a4d",
       "apps/backend/src/db/db.service.ts": "9cc5014eb195a8332e4caf22316288a836af9e77"
     },
-    "model": "1511a93333813ef1d5ed6ead4620c26c5820ff363b0d564deea7a14c99abc622"
+    "model": "7b3c385cd62592fb56483a2e2faacf25573d2431dab2d78ab9236d581d02ed40"
   }
 }

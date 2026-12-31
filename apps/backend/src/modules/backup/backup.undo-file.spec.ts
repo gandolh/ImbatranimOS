@@ -1860,6 +1860,34 @@ describe("a restore's undo file", () => {
         expect(machine.service.claimNotice()).toEqual(UNDONE);
         expect(machine.service.claimNotice()).toBeNull();
       });
+
+      it("and of that one also by the next start, when nobody asked before", async () => {
+        await stoppedOnceDone(await withNewer());
+        await write(join(".imbatranim-rollback-1", UNDO_FILE), planOf([], null));
+        machine = await startMachine(place);
+
+        await restart();
+
+        expect(machine.service.claimNotice()).toEqual(UNDONE);
+        expect(machine.service.claimNotice()).toBeNull();
+      });
+
+      it("and of later ones, when all that is left of the one that is done is a file that couldn't go", async () => {
+        const restore = await withNewer();
+        keepDoneFile(1);
+        await restore();
+        expect(await fs.readdir(at((await leftovers()).join()))).toEqual([DONE_FILE, MARK_FILE]);
+        await write(NOTICE_FILE, "");
+        await write(".imbatranim-rollback-2/Documents/letter.txt", "the only copy");
+        await write(join(".imbatranim-rollback-2", KEPT_FAILED_FILE), "");
+
+        await restart();
+
+        expect(machine.service.claimNotice()).toEqual(UNDONE);
+        expect(machine.service.claimNotice()?.title).toBe("Restore failed");
+        expect(machine.service.claimNotice()).toBeNull();
+        expect(await leftovers()).toEqual([".imbatranim-rollback-2"]);
+      });
     });
 
     it.each<[string, (text: string) => string]>([
@@ -2030,6 +2058,25 @@ describe("a restore's undo file", () => {
       await restart();
 
       expect(await read("Documents/letter.txt")).toBe("edited since");
+      expect(machine.service.claimNotice()).toEqual(UNDONE);
+      expect(machine.service.claimNotice()).toBeNull();
+    });
+
+    it("and says no more when the folder stays for what was made since", async () => {
+      await withBackup();
+      const { id } = await machine.service.inspect(join(place.root, "backup.tar.gz"));
+      failLate();
+      keepDocumentsAway();
+      keepUndoFile(1);
+      await expect(machine.service.apply(id, undefined, () => true)).rejects.toThrow("could not go back");
+      jest.restoreAllMocks();
+      await write("Documents/mine.txt", "made since");
+
+      await restart();
+
+      expect(await read("Documents/letter.txt")).toBe("edited since");
+      const [folder] = await leftovers();
+      expect(await fs.readdir(at(folder))).toEqual([expect.stringMatching(/^newer-.*-Documents$/)]);
       expect(machine.service.claimNotice()).toEqual(UNDONE);
       expect(machine.service.claimNotice()).toBeNull();
     });

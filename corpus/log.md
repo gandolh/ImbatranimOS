@@ -9448,3 +9448,41 @@ docker run --rm --network none --user 1000 --device /dev/dri \
   --group-add "$(stat -c %g /dev/dri/renderD128)" imbatranim-gpu-trial
 docker rmi imbatranim-gpu-trial
 ```
+
+## [2026-12-31] incident | The system's own folder was open to an archive, and a stop could swallow a word
+
+A second audit of the restore and the unpacking, after the entry "A start could delete folders by a file from an archive"
+above, found three faults that were left. Each was reproduced before the change, and all are closed.
+
+**An archive could bring the system's own files.** Unpacking refused the names that a restore works with, but not the folder
+where the server keeps its files. So an archive unpacked into the top of the home could replace what the machine goes by, the
+database too. That was older than the restore's work. Now unpacking refuses that folder with a 400 that names the entry,
+before it writes anything: every format, a job, a selection, a destination in the folder itself, and the home under any
+spelling or behind a link.
+
+The whole `.imbatranim` is refused, and not the database's files alone. In the image it has the database (the owner, the
+sign-ins, what each app may do, the settings, the list of installed apps), the builds of those apps, which the server runs,
+the Browser's key, the drafts of unsaved text, the system log, which a start reads, and a backup's staging. A list of the
+dangerous ones would have to grow with each new file, and nobody has a reason to unpack over a running system. When `DB_PATH`
+leads elsewhere, the same goes for the database, SQLite's files beside it, the builds, the drafts and the key, where they
+really lie, and for a link on the way there. The rest of that folder is the person's. Left alone on purpose: `.bashrc`,
+`.config` and the like, because to unpack over a home means that everywhere.
+
+For a person this means: an archive of a whole home unpacks into another folder as before, and into the top only without
+that folder, by a choice of entries. A restore in Settings is the way to bring a whole home back.
+
+**The Trash could put such a file back.** Its records are plain files in the home, so an archive could hold one too. Restore
+now refuses the same places with a 400, and the item stays in the Trash. That is also so for what a person deleted there by
+hand, a restore's leftover folder among it: a record that the Trash wrote is no different from one that came in an archive.
+Rejected: a list of the real ones in the database, for something that rare. The files can be taken out of the Trash's own
+folder by hand.
+
+**A stop could swallow a word.** The file that says that somebody has to be told went just before the answer was sent. A stop
+between the two, or a connection that was lost there, left nobody told. Now the file goes once the answer has left, for a
+restore's own answer and for the desktop that asks, and after a lost answer the next desktop has the word. A stop right after
+the answer can have it told twice, which is the better mistake.
+
+The model of `verify-restore` had the answer and the end of the file as one step, so it couldn't see that. They are two now,
+and a new config has the old order, which breaks `NoticeWaits`. Three lines of the entry above that no test held have one
+each. Tests: `archive.work-names.spec.ts`, `trash.service.spec.ts`, `system-places.spec.ts`, `backup.followed-restore.spec.ts`
+and `backup.undo-file.spec.ts`. Ready for deploy.

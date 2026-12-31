@@ -25,10 +25,26 @@ import { pipeline } from "stream/promises";
 import type { Response } from "express";
 import { UserOnlyGuard } from "../app-identity/calling-app";
 import { MulterExceptionFilter } from "../files/multer-exception.filter";
-import { BackupService, type RestoreState } from "./backup.service";
+import { BackupService, type RestoreState, type WhenAnswered } from "./backup.service";
 import { type BackupNotice, RestoreApplyDto } from "./dto/backup.dto";
 
 const MAX_BACKUP_UPLOAD_BYTES = Number(process.env.BACKUP_MAX_UPLOAD_BYTES) || 4 * 1024 * 1024 * 1024;
+
+/**
+ * When the answer in `res` has left, or its connection was gone before that. It has left once the system took all of it:
+ * nobody here can tell whether it came through the network.
+ */
+const answerOf =
+  (res: Response | undefined): WhenAnswered =>
+  (then) => {
+    if (res === undefined || res.destroyed) {
+      then(res === undefined);
+      return;
+    }
+    let hasLeft = false;
+    res.once("finish", () => (hasLeft = true));
+    res.once("close", () => then(hasLeft));
+  };
 
 /**
  * Back up and restore the home volume.
@@ -108,8 +124,8 @@ export class BackupController {
    */
   @Post("notice/claim")
   @HttpCode(HttpStatus.OK)
-  claimNotice(): { notice: BackupNotice | null; more?: true } {
-    const notice = this.backup.claimNotice();
+  claimNotice(@Res({ passthrough: true }) res?: Response): { notice: BackupNotice | null; more?: true } {
+    const notice = this.backup.claimNotice(answerOf(res));
     return { notice, ...(this.backup.hasNotice() ? { more: true } : {}) };
   }
 
@@ -126,7 +142,7 @@ export class BackupController {
     @Query("attempt", new ParseIntPipe({ optional: true })) attempt?: number,
   ) {
     try {
-      return await this.backup.apply(dto.id, attempt, () => res?.destroyed === true);
+      return await this.backup.apply(dto.id, attempt, () => res?.destroyed === true, answerOf(res));
     } catch (err) {
       throw this.backup.hasUpload(dto.id) ? this.withRetry(err) : err;
     }

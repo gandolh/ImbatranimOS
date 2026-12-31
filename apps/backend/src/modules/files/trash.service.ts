@@ -13,6 +13,10 @@ import { giveMode, openFolder, removeUnpacked } from "./closed-folder";
 import { FilesService, makeFolders, NO_HARD_LINKS } from "./files.service";
 import { numberedName } from "./numbered-name";
 import { LogService } from "../logs/log.service";
+import { DbService } from "../../db/db.service";
+import { homeRoot } from "../app-data/app-data.paths";
+import { isWorkFolder } from "../backup/restore-plan";
+import { systemsOwn } from "../backup/system-places";
 
 const ITEMS_PER_TURN = 256;
 
@@ -113,6 +117,7 @@ export class TrashService {
   constructor(
     private readonly files: FilesService,
     @Optional() private readonly logs?: LogService,
+    @Optional() private readonly db?: DbService,
   ) {}
 
   /**
@@ -300,6 +305,7 @@ export class TrashService {
     if (!rel || climbsOut(rel)) {
       throw new BadRequestException("Trash entry has an invalid original path");
     }
+    await this.refuseSystemsOwn(target);
 
     const source = join(filesDir, id);
     const entry = await fs.lstat(source).catch(() => null);
@@ -321,6 +327,22 @@ export class TrashService {
     }
     await fs.rm(join(infoDir, `${id}.trashinfo`), { force: true });
     return { path: relative(rootDir, dest).split(sep).join("/") };
+  }
+
+  /**
+   * Refuse a place that a start or the running server takes for its own, as unpacking an archive does. The record may come
+   * from an archive too, and nothing tells it from one that {@link moveIn} wrote. So what the person deleted there by hand
+   * stays in the Trash as well.
+   */
+  private async refuseSystemsOwn(target: string): Promise<void> {
+    const place = join(await this.files.realpathAllowingMissing(dirname(target)), basename(target));
+    const inHome = join((await this.files.placeInHome(dirname(target))) ?? "", basename(target));
+    if (isWorkFolder(inHome)) {
+      throw new BadRequestException(`Can't restore it: only a restore may use its name in the home folder: ${inHome}`);
+    }
+    if ((await systemsOwn(homeRoot(), this.db?.path()))(place)) {
+      throw new BadRequestException(`Can't restore it: only the system may use its place: ${inHome}`);
+    }
   }
 
   /**

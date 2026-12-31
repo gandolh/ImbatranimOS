@@ -2,6 +2,7 @@ import { BadRequestException, NotFoundException } from "@nestjs/common";
 import * as fs from "fs/promises";
 import * as os from "os";
 import { join } from "path";
+import type { DbService } from "../../db/db.service";
 import { FilesService } from "./files.service";
 import { TRASH_DIR, TrashService } from "./trash.service";
 
@@ -378,6 +379,76 @@ describe("TrashService", () => {
   it("refuses to trash the home root", async () => {
     await expect(trash.trash("")).rejects.toThrow(BadRequestException);
   });
+
+  /** What a restore of the entry `id` answers. The entry stays in the Trash, and nothing in the home changes. */
+  async function refusalOf(id: string, service = trash): Promise<string> {
+    const before = await fs.readdir(home, { recursive: true });
+    const answer = await service.restore(id).then(
+      ({ path }) => `it went to ${path}`,
+      (err: { status?: number; message?: string }) => `${err.status}: ${err.message}`,
+    );
+    expect((await fs.readdir(home, { recursive: true })).sort()).toEqual(before.sort());
+    return answer;
+  }
+
+  it.each([
+    [".imbatranim-rollback-x", ".imbatranim-rollback-x"],
+    ["/.imbatranim-restore-x/deep/a.txt", ".imbatranim-restore-x/deep/a.txt"],
+    ["Documents/../%2Eimbatranim-undo-notice", ".imbatranim-undo-notice"],
+    ["the%20home/.archive-tmp-x", ".archive-tmp-x"],
+  ])("puts nothing back under the name of a restore's work, as in %s", async (path, place) => {
+    await fs.symlink(".", join(home, "the home"));
+    await foreignEntry(path);
+
+    expect(await refusalOf("x")).toBe(
+      `400: Can't restore it: only a restore may use its name in the home folder: ${place}`,
+    );
+  });
+
+  const onlySystems = (place: string) => `400: Can't restore it: only the system may use its place: ${place}`;
+
+  it.each([
+    [".imbatranim", ".imbatranim"],
+    ["%2Eimbatranim/db.sqlite", ".imbatranim/db.sqlite"],
+    ["the%20home/.imbatranim/apps/todo@1", ".imbatranim/apps/todo@1"],
+  ])("puts nothing back where only the system may, as in %s", async (path, place) => {
+    await fs.symlink(".", join(home, "the home"));
+    await foreignEntry(path);
+
+    expect(await refusalOf("x")).toBe(onlySystems(place));
+  });
+
+  it("puts nothing back where the database lies, or beside it for the server to run", async () => {
+    const db = { path: () => join(home, "data/box/machine.db") } as unknown as DbService;
+    const service = new TrashService(files, undefined, db);
+
+    for (const place of ["data/box/machine.db", "data/box/machine.db-wal", "data/box/apps/todo@1"]) {
+      await foreignEntry(place);
+      expect(await refusalOf("x", service)).toBe(onlySystems(place));
+    }
+    await foreignEntry("data/box/cat.txt");
+    expect((await service.restore("x")).path).toBe("data/box/cat.txt");
+  });
+
+  it("keeps what the person deleted from the system's folder in the Trash", async () => {
+    await put(".imbatranim/logs/old.log", "mine");
+    const { id } = await trash.trash(".imbatranim/logs/old.log");
+
+    expect(await refusalOf(id)).toBe(onlySystems(".imbatranim/logs/old.log"));
+
+    expect(await contents()).toEqual(["mine"]);
+  });
+
+  it.each(["Documents/.imbatranim-rollback-x", "photos/.imbatranim/db.sqlite", ".imbatranim-photos/cat.txt"])(
+    "puts %s back, where the name means nothing",
+    async (path) => {
+      await foreignEntry(path);
+
+      expect((await trash.restore("x")).path).toBe(path);
+
+      expect(await fs.readFile(join(home, path), "utf8")).toBe("long");
+    },
+  );
 
   it("empties everything", async () => {
     await trash.trash("Documents/a.txt");

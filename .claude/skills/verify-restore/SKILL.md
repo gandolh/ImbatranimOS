@@ -37,7 +37,9 @@ desktop when the answer never came or a start finished the restore. Until then t
 folder, or `.imbatranim-undo-kept-failed` when the restore failed, from before the done file or the undo file goes. A start
 that puts everything back takes it away. A restore that is done takes away the notice of an earlier undo that nobody has
 read, and an earlier failure gets the name of the first file, so that no desktop says that the last restore failed or was
-undone. The words wait in a row, one for each folder, and `claimNotice` gives one at a time.
+undone. The words wait in a row, one for each folder, and `claimNotice` gives one at a time. The file of a word goes once the answer
+with it has left, for the restore's own answer and for a desktop's. An answer that was lost counts as none, and the word
+waits on.
 
 Linux moves no read-only folder into another one. So a restore opens such an old folder first, and the undo file has the mode
 it had. An undo gives the modes back after its last move, whether it moved the folder or found it in its place.
@@ -65,7 +67,7 @@ the staged copy by hand, and the disk may refuse the mark, so that the notice co
 `MineStays`, `NoticeTrue` and `KeptTrue` hold in both. After a restore that is done, the same three refusals are a file that
 can't go back, the done file and its mark: then the next start can bring back an old file that the person deleted. Or the
 disk refuses to move a file back, and at the next start, which can, to delete the word about it and the old files: then the
-word still comes, and the folder it names is there. Sixteen configs each take one rule of the code away, and a seventeenth takes away
+word still comes, and the folder it names is there. Seventeen configs each take one rule of the code away, and an eighteenth takes away
 the two about newer work together:
 
 | Config | Without this | Breaks |
@@ -87,9 +89,11 @@ the two about newer work together:
 | `Restore.kept-word-in-memory.cfg` | the file that says that nobody was told yet what could not go back | `KeptWaits` |
 | `Restore.earlier-notice-stays.cfg` | a restore that is done taking away the notice of an earlier undo | `NoticeTrue` |
 | `Restore.one-word-alone.cfg` | a place for each of two words that wait | `NoticeWaits` |
+| `Restore.word-before-answer.cfg` | the file of a word staying until the answer with it has left | `NoticeWaits`, and `KeptWaits` when that is the only rule |
 
-The last three are how the code was until 2026-12-31. The model let that pass, because it took `kept` for "was told", also
-after a stop, and began without an earlier notice.
+The last four are how the code was until 2026-12-31. The model let the first three of them pass, because it took `kept` for
+"was told", also after a stop, and began without an earlier notice. It let the fourth pass, because the answer and the
+file's end were one step.
 
 What it leaves out: what the person does while a restore runs, an entry that comes or goes between the undo file and its
 move, the rows in the database's log (`replaceWith` writes them into the file before it moves that), the order in which
@@ -101,7 +105,9 @@ That the database and its log lie in one folder after a stop between the two is 
 restores that both left an undo file, where the newest is undone first, and the folders of two restores that both wait to be
 told. And so is an undo file that says nothing about the backup's entries, of an older version or of no restore at all: such
 an entry can't be told from the person's, so it goes beside the old files, and the rollback folder stays. No model shows
-that unpacking an archive can't write such a file: `archive.work-names.spec.ts` does.
+that unpacking an archive can't write such a file, or that the Trash puts none back: `archive.work-names.spec.ts` and
+`trash.service.spec.ts` do. An answer has left when the system took all of it. Whether it came through the network, nobody
+knows: `backup.followed-restore.spec.ts` has the connection that is gone before.
 About a restore that is done it leaves out: the log's line, which comes once; the record that the Trash writes before its
 file moves, which a start deletes when it is alone; a done file that is damaged or can't be read; and a start whose database
 stays closed, which finishes nothing. They are tests' alone. One gap stays: a read-only folder deep in the old files, or one

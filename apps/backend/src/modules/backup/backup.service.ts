@@ -19,10 +19,7 @@ import type { Readable } from "stream";
 import { promisify } from "util";
 import Database from "better-sqlite3";
 import { DbService, LEDGER_VERSION } from "../../db/db.service";
-import { browserProfileKeyPath } from "../browser/browser-profile.service";
-import { draftsDir } from "../drafts/drafts.paths";
 import { dropForeignBuilds } from "../marketplace/installed-build";
-import { marketplaceAppsDir } from "../marketplace/marketplace.service";
 import { homeRoot, KIND_DIRS, VENDOR_DIR } from "../app-data/app-data.paths";
 import { DataMovesService } from "../app-data/data-moves.service";
 import { giveMode, openFolder, removeUnpacked } from "../files/closed-folder";
@@ -65,6 +62,7 @@ import {
   WORK_PREFIXES,
   writeRestorePlan,
 } from "./restore-plan";
+import { besideDatabase, SIDECAR_SUFFIXES } from "./system-places";
 
 const execFileAsync = promisify(execFile);
 
@@ -85,7 +83,6 @@ const SYSTEM_REL = ".imbatranim";
 const STAGING_REL = join(SYSTEM_REL, "backup-staging");
 const MANIFEST_MEMBER = `${STAGING_REL}/manifest.json`;
 const DB_SNAPSHOT_MEMBER = `${STAGING_REL}/db.sqlite`;
-const SIDECAR_SUFFIXES = ["-wal", "-shm", "-journal"];
 
 const UNDONE: BackupNotice = {
   title: "A restore was interrupted",
@@ -122,7 +119,18 @@ const KEPT: Record<Ending, (folder: string) => BackupNotice> = {
 interface Word {
   notice: BackupNotice;
   folder?: string;
+  /** A desktop asked, and the answer with it has not left yet. */
+  isLeaving?: boolean;
 }
+
+/**
+ * Calls back once the answer to a request has left, with true, or was lost before that, with false. A word that waits on
+ * the disk goes only then: a stop before it, and the next start still has the word.
+ */
+export type WhenAnswered = (then: (hasLeft: boolean) => void) => void;
+
+/** For a caller that is no request. */
+const AT_ONCE: WhenAnswered = (then) => then(true);
 
 /** The answer of a restore that failed and left files in `folder`. */
 class FilesKeptException extends InternalServerErrorException {
@@ -311,10 +319,7 @@ export class BackupService implements OnApplicationBootstrap, OnModuleInit {
    */
   private forgetEarlierEnds(home: string, { undone }: { undone: boolean }): void {
     if (undone) this.words = this.words.filter(({ notice }) => notice !== UNDONE);
-    this.words = this.words.map(({ notice, folder }) => ({
-      notice: folder === undefined ? notice : KEPT.done(folder),
-      folder,
-    }));
+    for (const word of this.words) if (word.folder !== undefined) word.notice = KEPT.done(word.folder);
     if (undone) this.tryTo("delete the file of the notice about an earlier restore", () => removeNotice(home));
     this.tryTo("end the word about an earlier restore that failed", () => endFailures(home));
   }
@@ -375,21 +380,32 @@ export class BackupService implements OnApplicationBootstrap, OnModuleInit {
 
   /**
    * What a desktop has to tell the person, once: the first one that asks gets it, after this start or a
-   * later one. When its file can't go, the next start has it once more. It asks again while {@link hasNotice}.
+   * later one. When its answer is lost, the next one that asks gets it. When its file can't go, the next start has it
+   * once more. It asks again while {@link hasNotice}.
    */
-  claimNotice(): BackupNotice | null {
-    const word = this.words.shift();
+  claimNotice(whenAnswered: WhenAnswered = AT_ONCE): BackupNotice | null {
+    const word = this.words.find(({ isLeaving }) => !isLeaving);
     if (word === undefined) return null;
+    word.isLeaving = true;
+    whenAnswered((hasLeft) => {
+      word.isLeaving = false;
+      if (hasLeft) this.endWord(word);
+    });
+    return word.notice;
+  }
+
+  /** Somebody was told. */
+  private endWord(word: Word): void {
+    this.words = this.words.filter((other) => other !== word);
     if (word.folder !== undefined) this.forgetKeptWord(homeRoot(), word.folder);
     if (word.notice === UNDONE) {
       this.tryTo("delete the file of the notice about the restore", () => removeNotice(homeRoot()));
     }
-    return word.notice;
   }
 
   /** Whether something is left to tell after {@link claimNotice}. */
   hasNotice(): boolean {
-    return this.words.length > 0;
+    return this.words.some(({ isLeaving }) => !isLeaving);
   }
 
   /**
@@ -689,9 +705,15 @@ export class BackupService implements OnApplicationBootstrap, OnModuleInit {
    * The upload is there for another try when the home is as it was and the backup isn't the reason
    * ({@link hasUpload}). Otherwise its file is deleted.
    *
-   * `isCut` says whether the request is gone, so that nobody gets the answer.
+   * `isCut` says whether the request is gone, so that nobody gets the answer. `whenAnswered` says so of one that was
+   * still there when the restore ended.
    */
-  async apply(id: string, attempt?: number, isCut: () => boolean = () => false): Promise<RestoreResult> {
+  async apply(
+    id: string,
+    attempt?: number,
+    isCut: () => boolean = () => false,
+    whenAnswered: WhenAnswered = AT_ONCE,
+  ): Promise<RestoreResult> {
     this.begin("restore");
     // The same request sent again finds no upload. It starts nothing, so it says nothing about the last restore.
     const starts = this.pending.has(id);
@@ -699,21 +721,28 @@ export class BackupService implements OnApplicationBootstrap, OnModuleInit {
     if (starts) {
       this.words = this.words.filter(({ notice, folder }) => notice.title !== FAILED_TITLE || folder !== undefined);
     }
-    const remember = (state: RestoreState, folder?: string) => {
+    const remember = (state: RestoreState) => {
+      if (starts) this.last = { id, attempt, state };
+    };
+    const end = (state: RestoreState, folder: string | undefined) => {
+      remember(state);
       if (!starts) return;
-      this.last = { id, attempt, state };
-      if (isCut()) this.tellNextDesktop(state, folder);
-      else if (folder !== undefined) this.forgetKeptWord(homeRoot(), folder);
+      const answered = (hasLeft: boolean) => {
+        if (!hasLeft) this.tellNextDesktop(state, folder);
+        else if (folder !== undefined) this.forgetKeptWord(homeRoot(), folder);
+      };
+      if (isCut()) answered(false);
+      else whenAnswered(answered);
     };
     remember({ state: "running" });
     try {
       const result = await this.applyUpload(id);
-      remember({ state: "done", result }, result.keptIn);
+      end({ state: "done", result }, result.keptIn);
       return result;
     } catch (err) {
       const message = err instanceof HttpException ? err.message : "Internal server error";
       const folder = err instanceof FilesKeptException ? err.folder : undefined;
-      remember({ state: "failed", message, ...(this.hasUpload(id) ? { retry: true } : {}) }, folder);
+      end({ state: "failed", message, ...(this.hasUpload(id) ? { retry: true } : {}) }, folder);
       throw err;
     } finally {
       this.running = null;
@@ -1247,13 +1276,10 @@ export class BackupService implements OnApplicationBootstrap, OnModuleInit {
    * SQLite keeps beside a database. The system reads, runs or deletes what lies there.
    */
   private leftOut(home: string): string[] {
-    const dbPath = this.db.path();
     return [
       TRASH_DIR,
       join(KIND_DIRS.cache, VENDOR_DIR),
-      ...[browserProfileKeyPath(dbPath), marketplaceAppsDir(dbPath), draftsDir(dbPath)].flatMap(
-        (abs) => pathInHome(home, abs) ?? [],
-      ),
+      ...besideDatabase(this.db.path()).flatMap((abs) => pathInHome(home, abs) ?? []),
       ...this.databaseFiles(home),
       ...SIDECAR_SUFFIXES.map((suffix) => `${DB_SNAPSHOT_MEMBER}${suffix}`),
     ];

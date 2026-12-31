@@ -7,6 +7,7 @@ import {
   InternalServerErrorException,
   Logger,
   NotFoundException,
+  Optional,
   PayloadTooLargeException,
   RequestTimeoutException,
   ServiceUnavailableException,
@@ -31,7 +32,10 @@ import {
   refuseUnsafeEntries,
   type TarEntry,
 } from "./tar-listing";
+import { DbService } from "../../db/db.service";
+import { homeRoot } from "../app-data/app-data.paths";
 import { isWorkFolder } from "../backup/restore-plan";
+import { systemsOwn } from "../backup/system-places";
 import { giveMode, openFolder, OWNER_ONLY, removeUnpacked } from "../files/closed-folder";
 import { FilesService, makeFolders } from "../files/files.service";
 import { numberedName } from "../files/numbered-name";
@@ -242,22 +246,6 @@ async function readerOfListedNames(): Promise<(listed: string) => string> {
     ).toString();
 }
 
-/**
- * Refuse a name that a restore works with, right in the home: a start takes what has one for its own, and moves and deletes
- * by what it says. `place` is where the entries go, by its path in the home, or null when that is elsewhere, and there
- * the names mean nothing. An entry's path is taken as text, because the merge follows no link below that place.
- */
-function refuseWorkNames(place: string | null, paths: Iterable<string>): void {
-  if (place === null) return;
-  for (const path of paths) {
-    const inHome = posix.join(place, path);
-    if (!isWorkFolder(inHome)) continue;
-    throw new BadRequestException(
-      `Refusing archive entry with a name that only a restore may use in the home folder: ${inHome}`,
-    );
-  }
-}
-
 /** Whether `path` is one of `paths`, or lies below one of them. */
 function isAtOrBelow(path: string, paths: ReadonlySet<string>): boolean {
   for (let at = path; at !== ""; at = at.slice(0, Math.max(at.lastIndexOf("/"), 0))) if (paths.has(at)) return true;
@@ -334,7 +322,11 @@ export interface CompressResult {
 export class ArchiveService {
   private readonly loneSlot = new Slots(LONE_CONCURRENCY);
 
-  constructor(private readonly files: FilesService) {}
+  /** Without the database's service, as many specs have it, only the system's folder in the home is known. */
+  constructor(
+    private readonly files: FilesService,
+    @Optional() private readonly db?: DbService,
+  ) {}
 
   /**
    * In-flight and recently finished extractions, keyed by an unguessable id.
@@ -604,10 +596,9 @@ export class ArchiveService {
     }
     const destVirtual = dest ?? (await this.freeDest(root, this.deriveDest(path)));
     const { abs: destAbs } = await this.files.resolveSafe(root, destVirtual);
-    const place = await this.files.placeInHome(destAbs);
+    const mayUnpack = await this.refusalFor(destAbs);
     // The folder has its name from the archive when nobody chose one.
-    refuseWorkNames(place, [""]);
-    const mayUnpack = (paths: Iterable<string>) => refuseWorkNames(place, paths);
+    mayUnpack([""]);
 
     const made = await diskFull(() => makeFolders(destAbs));
     try {
@@ -797,6 +788,31 @@ export class ArchiveService {
     } finally {
       await removeUnpacked(staged.stagingAbs);
     }
+  }
+
+  /**
+   * What throws for an entry, by its path in `folderAbs`, that a start or the running server would take for its own. That
+   * is a name that a restore works with, right in the home: a start moves and deletes by what it says. And it is the place
+   * of anything that only the server may write ({@link systemsOwn}). In any other folder the same names mean nothing. The
+   * paths are taken as text, because the merge follows no link below the folder.
+   */
+  private async refusalFor(folderAbs: string): Promise<(paths: Iterable<string>) => void> {
+    const folder = await this.files.realpathAllowingMissing(folderAbs);
+    const place = await this.files.placeInHome(folderAbs);
+    const isSystems = await systemsOwn(homeRoot(), this.db?.path());
+    return (paths) => {
+      for (const path of paths) {
+        const named = posix.join(place ?? basename(folder), path);
+        if (place !== null && isWorkFolder(named)) {
+          throw new BadRequestException(
+            `Refusing archive entry with a name that only a restore may use in the home folder: ${named}`,
+          );
+        }
+        if (isSystems(join(folder, path))) {
+          throw new BadRequestException(`Refusing archive entry in a place that only the system may use: ${named}`);
+        }
+      }
+    };
   }
 
   /** Say why `tar` failed, in the app's own words. Its own words, with the command and the paths, go to the log. */
@@ -1208,7 +1224,7 @@ export class ArchiveService {
     const parent = posix.dirname(path);
     const folderVirtual = dest ?? (parent === "." ? "" : parent);
     const { abs: folderAbs } = await this.files.resolveSafe(root, folderVirtual);
-    refuseWorkNames(await this.files.placeInHome(folderAbs), [name]);
+    (await this.refusalFor(folderAbs))([name]);
     let notMade: unknown;
     const made = await fs.mkdir(folderAbs, { recursive: true }).catch((err: unknown) => {
       notMade = err;

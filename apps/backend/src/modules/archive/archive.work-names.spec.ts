@@ -1,7 +1,8 @@
 import { execFileSync } from "child_process";
 import * as fs from "fs/promises";
 import { tmpdir } from "os";
-import { basename, join } from "path";
+import { basename, join, relative } from "path";
+import type { DbService } from "../../db/db.service";
 import { FilesService } from "../files/files.service";
 import { ArchiveService } from "./archive.service";
 import { filesBelow, zipFile } from "./testing";
@@ -164,5 +165,174 @@ describe("Files — unpacking what has a name that a restore works with", () => 
     );
     await service.extract("home", `Documents/.imbatranim-undo-notice.${ending}`);
     expect(await fs.readFile(at("Documents/.imbatranim-undo-notice"), "utf8")).toBe("text");
+  });
+
+  const DATABASE = ".imbatranim/db.sqlite";
+  const systems = (entry: string) => `400: Refusing archive entry in a place that only the system may use: ${entry}`;
+
+  describe("what only the system may keep in the home", () => {
+    beforeEach(async () => {
+      await fs.mkdir(at(".imbatranim"));
+      await fs.writeFile(at(DATABASE), "the machine's own");
+    });
+
+    it.each([...TARS, "found.zip"])("refuses its database from %s, and names the entry", async (path) => {
+      await pack(path, ["photos/cat.txt", DATABASE]);
+
+      expect(await answerTo(() => service.extract("home", path, ""))).toBe(systems(DATABASE));
+      expect(await fs.readFile(at(DATABASE), "utf8")).toBe("the machine's own");
+    });
+
+    it.each([`${DATABASE}-wal`, ".imbatranim/apps/todo@1/server.mjs", ".imbatranim/new/a.txt", ".imbatranim"])(
+      "refuses %s too",
+      async (entry) => {
+        await pack("found.zip", ["photos/cat.txt", entry]);
+
+        expect(await answerTo(() => service.extract("home", "found.zip", ""))).toBe(systems(entry));
+      },
+    );
+
+    describe.each(["found.tar.gz", "found.zip"])("%s", (path) => {
+      it.each(["/", ".", "Documents/..", "the home", "Documents/up"])(
+        "is refused when the home is named as %s",
+        async (dest) => {
+          await pack(path, [`././/${DATABASE}`]);
+
+          expect(await answerTo(() => service.extract("home", path, dest))).toBe(systems(DATABASE));
+        },
+      );
+
+      it.each([
+        [".imbatranim", ".imbatranim"],
+        ["the home/.imbatranim/", ".imbatranim"],
+        ["Documents/up/.imbatranim/new/deep", ".imbatranim/new/deep"],
+      ])("is refused into %s, whatever is in it", async (dest, place) => {
+        await pack(path, ["cat.txt"]);
+
+        expect(await answerTo(() => service.extract("home", path, dest))).toBe(systems(place));
+      });
+
+      it("is refused beside itself when it lies in that folder", async () => {
+        await pack(path, ["cat.txt"]);
+        await fs.rename(at(path), at(".imbatranim", path));
+
+        expect(await answerTo(() => service.extract("home", `.imbatranim/${path}`))).toBe(systems(".imbatranim/found"));
+      });
+
+      it("is refused as a job too", async () => {
+        await pack(path, [DATABASE]);
+
+        const { id } = service.startExtractJob("home", path, "");
+        while (service.getJob(id).state === "running") await new Promise((resolve) => setTimeout(resolve, 5));
+
+        expect(service.getJob(id).state).toBe("failed");
+        expect(service.getJob(id).error).toContain(DATABASE);
+        expect(await fs.readFile(at(DATABASE), "utf8")).toBe("the machine's own");
+      });
+
+      it("is refused when that entry alone is chosen, and unpacks the others", async () => {
+        await pack(path, ["photos/cat.txt", DATABASE]);
+
+        expect(await answerTo(() => service.extract("home", path, "", [DATABASE]))).toBe(systems(DATABASE));
+        await service.extract("home", path, "", ["photos/cat.txt"]);
+
+        expect(await fs.readFile(at("photos/cat.txt"), "utf8")).toBe("text");
+        expect(await fs.readFile(at(DATABASE), "utf8")).toBe("the machine's own");
+      });
+
+      it.each([
+        ["its own new folder", undefined, "found", DATABASE],
+        ["a folder of the person's", "Documents", "Documents", DATABASE],
+        ["the top, where another folder has such a name", "", "", `photos/${DATABASE}`],
+        ["the top, where a name only begins like it", "", "", ".imbatranim-photos/cat.txt"],
+      ])("is unpacked into %s", async (_, dest, folder, entry) => {
+        await pack(path, [entry]);
+
+        await service.extract("home", path, dest);
+
+        expect(await fs.readFile(at(folder, entry), "utf8")).toBe("text");
+        expect(await fs.readFile(at(DATABASE), "utf8")).toBe("the machine's own");
+      });
+    });
+
+    it.each([
+      ["gz", "gzip"],
+      ["bz2", "bzip2"],
+      ["xz", "xz"],
+    ])("refuses a lone .%s file there, beside itself and from elsewhere", async (ending, program) => {
+      const log = `db.sqlite-wal.${ending}`;
+      await compress(`.imbatranim/${log}`, program);
+      await compress(`Documents/${log}`, program);
+
+      const refused = systems(`${DATABASE}-wal`);
+      expect(await answerTo(() => service.extract("home", `.imbatranim/${log}`))).toBe(refused);
+      expect(await answerTo(() => service.extract("home", `Documents/${log}`, "the home/.imbatranim"))).toBe(refused);
+      await service.extract("home", `Documents/${log}`);
+      expect(await fs.readFile(at("Documents/db.sqlite-wal"), "utf8")).toBe("text");
+    });
+  });
+
+  describe("a database that lies elsewhere", () => {
+    const databaseAt = (path: string) =>
+      new ArchiveService(new FilesService(), { path: () => path } as unknown as DbService);
+    const unpackTop = async (archives: ArchiveService, entry: string) => {
+      await fs.rm(work, { recursive: true, force: true });
+      await pack("found.tar.gz", [entry]);
+      await pack("found.zip", [entry]);
+      return [
+        await answerTo(() => archives.extract("home", "found.tar.gz", "")),
+        await answerTo(() => archives.extract("home", "found.zip", "")),
+      ];
+    };
+
+    it.each(["data/box/", ""])(
+      "is refused in the folder '%s', with what the server keeps beside it",
+      async (folder) => {
+        await fs.mkdir(at(folder), { recursive: true });
+        const archives = databaseAt(relative(process.cwd(), at(folder, "machine.db")));
+
+        for (const name of [
+          "machine.db",
+          "machine.db-wal",
+          "machine.db-shm",
+          "machine.db-journal",
+          "apps/todo@1/server.mjs",
+          "drafts/1.json",
+          "browser-profile.key",
+        ]) {
+          const refused = systems(`${folder}${name}`);
+          expect(await unpackTop(archives, `${folder}${name}`)).toEqual([refused, refused]);
+        }
+      },
+    );
+
+    it("leaves the rest of that folder to the person", async () => {
+      await fs.mkdir(at("data/box"), { recursive: true });
+      await pack("found.zip", ["data/box/cat.txt"]);
+
+      await databaseAt(at("data/box/machine.db")).extract("home", "found.zip", "");
+
+      expect(await fs.readFile(at("data/box/cat.txt"), "utf8")).toBe("text");
+    });
+
+    it("is refused where it really lies, and in the place of a link that leads there", async () => {
+      await fs.mkdir(at("var/state/box"), { recursive: true });
+      await fs.symlink("var/state", at("middle"));
+      await fs.symlink("middle", at("data"));
+      const archives = databaseAt(at("data/box/machine.db"));
+
+      for (const entry of ["var/state/box/machine.db", "middle/a.txt", "data/a.txt"]) {
+        expect(await unpackTop(archives, entry)).toEqual([systems(entry), systems(entry)]);
+      }
+    });
+
+    it("is refused where the system's folder leads", async () => {
+      await fs.mkdir(at("var/system"), { recursive: true });
+      await fs.symlink(at("var/system"), at(".imbatranim"));
+
+      for (const entry of [DATABASE, "var/system/db.sqlite"]) {
+        expect(await unpackTop(service, entry)).toEqual([systems(entry), systems(entry)]);
+      }
+    });
   });
 });

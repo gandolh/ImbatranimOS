@@ -270,7 +270,7 @@ export class FilesService {
    * A name that is too long for the disk is refused here, so every action says the
    * same. In a folder that is missing too, the disk answers only that it is missing.
    */
-  private async realpathAllowingMissing(p: string): Promise<string> {
+  async realpathAllowingMissing(p: string): Promise<string> {
     const missing: string[] = [];
     let current = p;
     for (;;) {

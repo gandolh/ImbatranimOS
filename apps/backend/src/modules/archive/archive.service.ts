@@ -31,6 +31,7 @@ import {
   refuseUnsafeEntries,
   type TarEntry,
 } from "./tar-listing";
+import { isWorkFolder } from "../backup/restore-plan";
 import { giveMode, openFolder, OWNER_ONLY, removeUnpacked } from "../files/closed-folder";
 import { FilesService, makeFolders } from "../files/files.service";
 import { numberedName } from "../files/numbered-name";
@@ -239,6 +240,22 @@ async function readerOfListedNames(): Promise<(listed: string) => string> {
         ),
       "latin1",
     ).toString();
+}
+
+/**
+ * Refuse a name that a restore works with, right in the home: a start takes what has one for its own, and moves and deletes
+ * by what it says. `place` is where the entries go, by its path in the home, or null when that is elsewhere, and there
+ * the names mean nothing. An entry's path is taken as text, because the merge follows no link below that place.
+ */
+function refuseWorkNames(place: string | null, paths: Iterable<string>): void {
+  if (place === null) return;
+  for (const path of paths) {
+    const inHome = posix.join(place, path);
+    if (!isWorkFolder(inHome)) continue;
+    throw new BadRequestException(
+      `Refusing archive entry with a name that only a restore may use in the home folder: ${inHome}`,
+    );
+  }
 }
 
 /** Whether `path` is one of `paths`, or lies below one of them. */
@@ -587,13 +604,17 @@ export class ArchiveService {
     }
     const destVirtual = dest ?? (await this.freeDest(root, this.deriveDest(path)));
     const { abs: destAbs } = await this.files.resolveSafe(root, destVirtual);
+    const place = await this.files.placeInHome(destAbs);
+    // The folder has its name from the archive when nobody chose one.
+    refuseWorkNames(place, [""]);
+    const mayUnpack = (paths: Iterable<string>) => refuseWorkNames(place, paths);
 
     const made = await diskFull(() => makeFolders(destAbs));
     try {
       return await diskFull(() =>
         format === "zip"
-          ? this.extractZip(root, destVirtual, destAbs, archiveAbs, only)
-          : this.extractTar(root, destVirtual, destAbs, archiveAbs, format, only),
+          ? this.extractZip(root, destVirtual, destAbs, archiveAbs, mayUnpack, only)
+          : this.extractTar(root, destVirtual, destAbs, archiveAbs, format, mayUnpack, only),
       );
     } catch (err) {
       if (made !== undefined) await removeMade(destAbs, made);
@@ -621,6 +642,7 @@ export class ArchiveService {
     destVirtual: string,
     destAbs: string,
     archiveAbs: string,
+    mayUnpack: (paths: Iterable<string>) => void,
     only?: Set<string>,
   ): Promise<ExtractResult> {
     let directory: Awaited<ReturnType<typeof readZipDirectory>>;
@@ -667,6 +689,7 @@ export class ArchiveService {
       byPath.set(isFolder ? `${rel}/` : rel, { rel, entry, isFolder });
     }
     if (hasFileAsFolder([...byPath.values()])) throw new BadRequestException(UNREADABLE_ZIP);
+    mayUnpack([...byPath.values()].map(({ rel }) => rel));
 
     const tmpVirtual = join(
       dirname(destVirtual) || ".",
@@ -751,6 +774,7 @@ export class ArchiveService {
     destAbs: string,
     archiveAbs: string,
     flavour: TarFlavour,
+    mayUnpack: (paths: Iterable<string>) => void,
     only?: Set<string>,
   ): Promise<ExtractResult> {
     const tmpVirtual = join(
@@ -764,6 +788,7 @@ export class ArchiveService {
       archiveAbs,
       flavour,
       only,
+      mayUnpack,
       openFolders: true,
     }).catch((err: unknown) => this.tarFailed(err, flavour));
     try {
@@ -831,6 +856,8 @@ export class ArchiveService {
     archiveAbs: string;
     flavour: TarFlavour;
     only?: Set<string>;
+    /** Throws for a path that may not come out of the archive. It gets every one that will, before anything is written. */
+    mayUnpack?: (paths: Iterable<string>) => void;
     maxTotalBytes?: number;
     maxEntries?: number;
     timeoutMs?: number;
@@ -865,6 +892,12 @@ export class ArchiveService {
           throw new BadRequestException(`That archive does not contain an entry named ${wanted}`);
         }
       }
+    }
+
+    if (opts.mayUnpack) {
+      const chosen = only && new Set([...only].map(entryPath));
+      const paths = entries.map(({ name }) => entryPath(name));
+      opts.mayUnpack(chosen ? paths.filter((path) => isAtOrBelow(path, chosen)) : paths);
     }
 
     const picked = only && [...only].some((name) => PATTERN_LETTER.test(name)) ? only : undefined;
@@ -1175,6 +1208,7 @@ export class ArchiveService {
     const parent = posix.dirname(path);
     const folderVirtual = dest ?? (parent === "." ? "" : parent);
     const { abs: folderAbs } = await this.files.resolveSafe(root, folderVirtual);
+    refuseWorkNames(await this.files.placeInHome(folderAbs), [name]);
     let notMade: unknown;
     const made = await fs.mkdir(folderAbs, { recursive: true }).catch((err: unknown) => {
       notMade = err;

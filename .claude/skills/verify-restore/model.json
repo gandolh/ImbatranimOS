@@ -22,14 +22,17 @@
     "Restore.disk-not-asked.cfg": "NewWorkKept",
     "Restore.newer-work-not-looked-for.cfg": "NewWorkKept",
     "Restore.no-done-file.cfg": "DoneMeansFinished",
-    "Restore.done-file-without-mark.cfg": "MineStays"
+    "Restore.done-file-without-mark.cfg": "MineStays",
+    "Restore.kept-word-in-memory.cfg": "KeptWaits",
+    "Restore.earlier-notice-stays.cfg": "NoticeTrue",
+    "Restore.one-word-alone.cfg": "NoticeWaits"
   },
   "confirmed": {
     "code": {
-      "apps/backend/src/modules/backup/restore-plan.ts": "ac4c3f3b76586b72e3b3ed999f26a8bb21c51174",
-      "apps/backend/src/modules/backup/backup.service.ts": "361e4de9113d14f06595bca7fc3f78b4b0afe2ad",
+      "apps/backend/src/modules/backup/restore-plan.ts": "d07bb5d2402d6de4f63359cf2d410b804bd44cd3",
+      "apps/backend/src/modules/backup/backup.service.ts": "d1669bc2d214b23dca9b484e3aabdcb606e5bf59",
       "apps/backend/src/db/db.service.ts": "9cc5014eb195a8332e4caf22316288a836af9e77"
     },
-    "model": "990f96ec699b18ca6d8b2ecb025cd4a1d23e9a4a49fd81ed5fdafac0f8357996"
+    "model": "1511a93333813ef1d5ed6ead4620c26c5820ff363b0d564deea7a14c99abc622"
   }
 }

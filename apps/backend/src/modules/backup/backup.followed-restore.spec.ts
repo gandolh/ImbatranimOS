@@ -399,6 +399,65 @@ describe("a restore whose request is cut", () => {
     expect(machine.service.claimNotice()?.body).toContain(folder);
   });
 
+  const claim = async () => (await send("POST", "/notice/claim").answer).body;
+  const keptIn = (folder: string) => ({
+    title: "Restore complete",
+    body: `Some newer files could not go back. They are in ${folder}, in your home folder.`,
+  });
+
+  it("has the folders of two restores told, one after the other", async () => {
+    await keepOneFile();
+    await cutAndFinish();
+    const [older] = await keptFolder();
+    jest.restoreAllMocks();
+    await keepOneFile();
+    await cutAndFinish();
+    const [newer] = (await keptFolder()).filter((folder) => folder !== older);
+
+    expect(await claim()).toEqual({ notice: keptIn(older), more: true });
+    expect(await claim()).toEqual({ notice: keptIn(newer) });
+    expect(await claim()).toEqual({ notice: null });
+  });
+
+  /** A restore that fails late, whose undo can't move the old Documents back. Nobody is told. */
+  const failAndKeepDocuments = async (): Promise<string> => {
+    const id = await upload();
+    failAfterTheSessionsEnded();
+    const { rename } = promises;
+    jest
+      .spyOn(promises, "rename")
+      .mockImplementation((from, to) =>
+        String(from).includes(".imbatranim-rollback-") && to === at("Documents")
+          ? Promise.reject(Object.assign(new Error("EIO: i/o error, rename"), { code: "EIO" }))
+          : rename(from, to),
+      );
+    const { state } = await cutAndFinish(id);
+    jest.restoreAllMocks();
+    const [folder] = await keptFolder();
+    expect((state.body as { message: string }).message).toContain(folder);
+    return folder;
+  };
+
+  it("still tells the folder of an older one that failed, and not that it failed, once the next one is done", async () => {
+    const folder = await failAndKeepDocuments();
+
+    expect((await apply(await upload()).answer).status).toBe(200);
+
+    expect(await claim()).toEqual({ notice: keptIn(folder) });
+    expect(await claim()).toEqual({ notice: null });
+  });
+
+  it("tells that folder in the same way when the machine starts before anybody asks", async () => {
+    const folder = await failAndKeepDocuments();
+    expect((await apply(await upload()).answer).status).toBe(200);
+    machine.db.onApplicationShutdown();
+
+    machine = await startMachine(place);
+
+    expect(machine.service.claimNotice()).toEqual(keptIn(folder));
+    expect(machine.service.claimNotice()).toBeNull();
+  });
+
   it("is told apart from an earlier try with the same upload", async () => {
     const id = await upload();
     jest.spyOn(ArchiveService.prototype, "stageTarExtraction").mockRejectedValueOnce(EIO);

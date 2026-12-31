@@ -344,6 +344,13 @@ export class FilesService {
     };
   }
 
+  /** Where `abs` really lies in the home, links on the way followed: "" for the home itself, null for a place elsewhere. */
+  async placeInHome(abs: string): Promise<string | null> {
+    const home = await this.realpathAllowingMissing(this.homeRoot());
+    const place = relative(home, await this.realpathAllowingMissing(abs));
+    return place === ".." || place.startsWith(`..${sep}`) ? null : place;
+  }
+
   /** Why `who` may do `op` to `key`, or null. The user always may. */
   can(who: AppIdentity | null, op: ModeOp, key: string): Access | null {
     if (who === null) return "user";

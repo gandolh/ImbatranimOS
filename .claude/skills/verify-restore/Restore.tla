@@ -11,7 +11,7 @@ CONSTANTS
   Stops,
   Refusals,
   ByHand,               \* TRUE: somebody also deletes an entry of the staged copy by hand
-  WritesPlan,           \* the thirteen rules of the code, TRUE as it is: the undo file comes before the first move,
+  WritesPlan,           \* the sixteen rules of the code, TRUE as it is: the undo file comes before the first move,
   KeepsDatabase,        \* the old database stays until the undo file goes,
   PlanBeforeCopy,       \* the staged copy stays as long as the undo file is there,
   ForgetsAfterOwnUndo,  \* the restore's own undo ends without the file, also when a step failed,
@@ -23,7 +23,10 @@ CONSTANTS
   TellsFirst,           \* the notice is there before a start moves anything,
   TellsTruth,           \* an undo with the mark that has nothing to move leaves none,
   RenamesPlan,          \* the undo file of a restore that is done becomes the done file, until nothing is left to do,
-  MarksDone             \* and a done file that can't go gets the mark beside it
+  MarksDone,            \* a done file that can't go gets the mark beside it,
+  KeepsWord,            \* the rollback folder has a file that says that nobody was told yet what could not go back,
+  DropsNotice,          \* a restore that is done takes the notice of an earlier undo away,
+  TellsBoth             \* and of two words that wait, neither takes the other's place
 
 (* The backup's entries, in the order of the swap. The home had the first two; `system` holds the database. *)
 Entries == <<"system", "letters", "music">>
@@ -45,12 +48,16 @@ VARIABLES
   doneFile,             \* the done file is there: the undo file under its other name
   mark,                 \* and the mark
   done,                 \* the restore counts as done
-  kept,                 \* the restore, or the start that finished it, told that some old files could not go back
+  kept,                 \* some old files could not go back, in the restore or in the start that finished it
   mine,                 \* what the person made or changed since the desktop opened again
   notice,               \* the empty file is there that says an undone restore has to be told
   word,                 \* the running desktop has the word about it for the first one who asks
   owed,                 \* nobody was told yet; "here" when only the start that did the undo can do it
   cut,                  \* a stop came before the restore told how it ended, or a start moved something back
+  stale,                \* the disk refused to take that file away once the restore was done
+  keptFile,             \* the empty file in the rollback folder that says that nobody was told about `kept` yet
+  keptWord,             \* the running desktop has the word about it for whoever asks
+  keptOwed,             \* nobody was told yet; "here" when only this process can do it
   loose,                \* the old read-only folders that are open now, wherever they lie
   unshut,               \* those that the restore's own undo could not close: the log names them
   returned,             \* what this process moved back; it counts only where ShutsEvery is FALSE
@@ -60,7 +67,9 @@ VARIABLES
   wiped,                \* what the person deleted of the backup since the restore was done
   stops, refusals
 
-told == <<notice, word, owed, cut>>
+undone == <<notice, word, owed, cut, stale>>
+heard == <<keptFile, keptWord, keptOwed>>
+told == <<undone, heard>>
 modes == <<loose, unshut, returned>>
 after == <<doneFile, only, ajar, said, wiped>>
 rest == <<log, mark, after>>
@@ -73,7 +82,9 @@ Init ==
   /\ parked = [i \in Items |-> "none"]
   /\ staged = [i \in Items |-> "new"]
   /\ spare = {} /\ newer = {} /\ log = "none" /\ plan = FALSE /\ mark = FALSE /\ done = FALSE /\ kept = FALSE /\ mine = {}
-  /\ notice = FALSE /\ word = FALSE /\ owed = "no" /\ cut = FALSE
+  \* Maybe an earlier restore was undone, and the desktop that is open now has not asked since.
+  /\ notice \in BOOLEAN /\ word = notice /\ owed = (IF notice THEN "yes" ELSE "no") /\ cut = notice /\ stale = FALSE
+  /\ keptFile = FALSE /\ keptWord = FALSE /\ keptOwed = "no"
   /\ loose = {} /\ unshut = {} /\ returned = {}
   /\ doneFile = FALSE /\ only = "within" /\ ajar = TRUE /\ said = FALSE /\ wiped = {}
   /\ stops = 0 /\ refusals = 0
@@ -123,14 +134,14 @@ Move ==
 
 (* markRestoreDone: from here on the restore is done, and no start undoes it *)
 Forget ==
-  /\ pc = "forget" /\ pc' = "put newer" /\ plan' = FALSE /\ doneFile' = RenamesPlan /\ done' = TRUE
+  /\ pc = "forget" /\ pc' = "drop notice" /\ plan' = FALSE /\ doneFile' = RenamesPlan /\ done' = TRUE
   /\ UNCHANGED <<at, live, parked, staged, spare, newer, kept, mine, stops, refusals, told, modes>>
   /\ UNCHANGED <<log, mark, only, ajar, said, wiped>>
 
 (* markRestoreDone, when the folder can't be written out after the renaming: the file gets its old name again, and the
    restore undoes itself *)
 Unforget ==
-  /\ pc = "put newer" /\ stops = 0 /\ doneFile /\ only = "within" /\ refusals < Refusals
+  /\ pc = "drop notice" /\ stops = 0 /\ doneFile /\ refusals < Refusals
   /\ pc' = "own away" /\ plan' = TRUE /\ doneFile' = FALSE /\ done' = FALSE /\ refusals' = refusals + 1
   /\ UNCHANGED <<at, live, parked, staged, spare, newer, kept, mine, stops, told, modes>>
   /\ UNCHANGED <<log, mark, only, ajar, said, wiped>>
@@ -176,7 +187,7 @@ OwnBack ==
 (* giveOldModes after runUndo, also when one of its steps failed. A mode that the disk refuses ends nothing. *)
 OwnShut ==
   /\ pc = "own shut"
-  /\ IF at < Len(Order) THEN pc' = pc /\ at' = at + 1 ELSE pc' = "own forget" /\ at' = at
+  /\ IF at < Len(Order) THEN pc' = pc /\ at' = at + 1 ELSE pc' = "own word" /\ at' = at
   /\ \/ /\ Closes /\ loose' = loose \ {n}
         /\ UNCHANGED <<refusals, unshut>>
      \/ /\ Closes /\ refusals < Refusals
@@ -185,6 +196,19 @@ OwnShut ==
      \/ /\ ~Closes
         /\ UNCHANGED <<refusals, loose, unshut>>
   /\ UNCHANGED <<disk, done, kept, mine, stops, told, returned>>
+
+(* leaveKeptWord: from here on every start has the word, until somebody was told. A file of an earlier start goes when all
+   is back by now. The disk may refuse both. Then a start has the word in memory. *)
+LeavesWord ==
+  /\ \/ /\ keptFile' = (kept /\ KeepsWord) /\ keptOwed' = IF kept THEN "yes" ELSE "no"
+        /\ UNCHANGED refusals
+     \/ /\ keptFile # (kept /\ KeepsWord) /\ refusals < Refusals /\ refusals' = refusals + 1
+        /\ keptOwed' = IF kept THEN "here" ELSE "no"
+        /\ UNCHANGED keptFile
+  /\ keptWord' = (kept /\ stops > 0)
+  /\ UNCHANGED <<at, disk, done, kept, mine, stops, undone, modes>>
+
+OwnWord == pc = "own word" /\ pc' = "own forget" /\ LeavesWord
 
 (* removeRestorePlan after that. When the disk refuses it, both folders stay. *)
 OwnForget ==
@@ -198,10 +222,21 @@ OwnForget ==
 
 (* markOpenDesktop: the undo file is still there and the desktop goes on. A mark that the disk refuses ends nothing. *)
 OwnMark ==
-  /\ pc = "own mark" /\ pc' = "open"
+  /\ pc = "own mark" /\ pc' = "answer"
   /\ \/ mark' = Marks /\ UNCHANGED refusals
      \/ refusals < Refusals /\ refusals' = refusals + 1 /\ UNCHANGED mark
   /\ UNCHANGED <<at, live, parked, staged, spare, newer, log, plan, done, kept, mine, stops, told, modes, after>>
+
+(* The restore is done, so the word that an earlier one was undone is no longer true: "your files are as they were". The
+   disk may refuse to delete its file, and then the next start has it once more. *)
+DropNotice ==
+  /\ pc = "drop notice" /\ pc' = "put newer"
+  /\ \/ ~DropsNotice /\ UNCHANGED <<notice, word, owed, stale, refusals>>
+     \/ DropsNotice /\ notice' = FALSE /\ word' = FALSE /\ owed' = "no" /\ UNCHANGED <<stale, refusals>>
+     \/ /\ DropsNotice /\ notice /\ refusals < Refusals /\ refusals' = refusals + 1
+        /\ word' = FALSE /\ owed' = "no" /\ stale' = TRUE
+        /\ UNCHANGED notice
+  /\ UNCHANGED <<at, disk, done, kept, mine, stops, cut, heard, modes>>
 
 (* finishRestore, in the restore and in a start that finds the done file. Its last step is another one in each. *)
 Finished == IF stops = 0 THEN "tidy staged" ELSE "sweep"
@@ -224,10 +259,13 @@ PutOld(i) ==
 
 (* It ends when nothing is left, or with files that the disk refused to move *)
 PutEnd ==
-  /\ pc = "put newer" /\ pc' = "shut new"
+  /\ pc = "put newer" /\ pc' = "leave word"
   /\ \/ only # "within" /\ (\A i \in Items : ~Misses(i)) /\ UNCHANGED <<kept, refusals>>
      \/ refusals < Refusals /\ refusals' = refusals + 1 /\ kept' = TRUE
   /\ UNCHANGED <<at, live, parked, staged, spare, newer, plan, done, mine, stops, told, modes, rest>>
+
+(* The first step of finishRestore *)
+LeaveWord == pc = "leave word" /\ pc' = "shut new" /\ LeavesWord
 
 (* The modes of the backup's read-only folders. The log names one that the disk refuses. *)
 ShutNew ==
@@ -272,9 +310,20 @@ TidyStaged ==
   /\ UNCHANGED <<at, live, parked, newer, plan, done, kept, mine, stops, refusals, told, modes, rest>>
 
 TidyParked ==
-  /\ pc = "tidy parked" /\ pc' = "open"
+  /\ pc = "tidy parked" /\ pc' = "answer"
   /\ parked' = IF kept \/ doneFile THEN parked ELSE [i \in Items |-> "none"]
   /\ UNCHANGED <<at, live, staged, spare, newer, plan, done, kept, mine, stops, refusals, told, modes, rest>>
+
+(* apply, once it is over: the page got the answer, which names the folder, or its request was cut. Then the next desktop
+   has to be told. *)
+Answer ==
+  /\ pc = "answer" /\ pc' = "open"
+  /\ \/ ~kept /\ UNCHANGED <<word, heard, refusals>>
+     \/ kept /\ keptOwed' = "no" /\ keptFile' = FALSE /\ UNCHANGED <<word, keptWord, refusals>>
+     \/ /\ kept /\ keptOwed' = "no" /\ keptFile /\ refusals < Refusals /\ refusals' = refusals + 1
+        /\ UNCHANGED <<word, keptFile, keptWord>>
+     \/ kept /\ keptWord' = TRUE /\ word' = (word /\ TellsBoth) /\ UNCHANGED <<keptFile, keptOwed, refusals>>
+  /\ UNCHANGED <<at, disk, done, kept, mine, stops, notice, owed, cut, stale, modes>>
 
 ------------------------------------------------------------------------------
 (* A stop, and the start after it: DbService.onModuleInit, then BackupService.onModuleInit and its
@@ -282,15 +331,15 @@ TidyParked ==
 
 Stop ==
   /\ pc # "off" /\ stops < Stops
-  /\ pc' = "off" /\ stops' = stops + 1 /\ word' = FALSE /\ returned' = {}
+  /\ pc' = "off" /\ stops' = stops + 1 /\ word' = FALSE /\ keptWord' = FALSE /\ returned' = {}
   /\ cut' = (cut \/ (plan /\ pc \notin {"open", "closed"}))
-  /\ UNCHANGED <<at, disk, done, kept, mine, refusals, notice, owed, loose, unshut>>
+  /\ UNCHANGED <<at, disk, done, kept, mine, refusals, notice, owed, stale, keptFile, keptOwed, loose, unshut>>
 
 (* A start that finishes a restore tries every file again, so what an earlier one kept doesn't count *)
 Start ==
   /\ pc = "off"
   /\ IF plan THEN pc' = "undo" /\ at' = Len(Order)
-     ELSE at' = 1 /\ pc' = IF ~doneFile THEN "sweep" ELSE IF mark THEN "drop done" ELSE "put newer"
+     ELSE at' = 1 /\ pc' = IF ~doneFile THEN "sweep" ELSE IF mark THEN "drop done" ELSE "drop notice"
   /\ kept' = IF doneFile /\ ~mark THEN FALSE ELSE kept
   /\ UNCHANGED <<disk, done, mine, stops, refusals, told, modes>>
 
@@ -315,8 +364,9 @@ TakesAway == IF n = "database" THEN parked[n] # "none" /\ mark /\ (live[n] # "no
              ELSE n \notin HadOld /\ staged[n] = "none" /\ live[n] # "none"
 PutsBack == ~TakesAway /\ parked[n] # "none"
 
-(* hasChanged: what the disk says about the backup's entry. The restore and the server write in `system` themselves. *)
-Changed == n # "system" /\ live[n] # "new"
+(* hasChanged: what the disk says about the backup's entry. The restore and the server write in `system` themselves, so only
+   its file number tells: whether it is that folder still. *)
+Changed == live[n] \notin (IF n = "system" THEN {"new", "changed"} ELSE {"new"})
 Keeps == mark \/ (AsksDisk /\ Changed)
 
 (* leaveNotice, right before the first move. Without the mark it comes also when nothing is left to move, because a stop
@@ -331,7 +381,7 @@ Tell ==
      \/ /\ refusals < Refusals /\ refusals' = refusals + 1
         /\ owed' = IF notice THEN "yes" ELSE "here"
         /\ UNCHANGED notice
-  /\ UNCHANGED cut
+  /\ UNCHANGED <<cut, stale, heard>>
 
 UndoTell ==
   /\ pc = "undo" /\ at > 0 /\ ~Moves /\ Tell
@@ -340,7 +390,7 @@ UndoTell ==
 (* What a move by a start means for the notice *)
 Owes ==
   /\ owed' = (IF owed = "here" THEN "here" ELSE "yes") /\ cut' = TRUE /\ word' = TRUE
-  /\ UNCHANGED notice
+  /\ UNCHANGED <<notice, stale, heard>>
 
 (* undoRestore: the live entry goes to the staging folder. It goes to the rollback folder when the staged copy is back
    there already, because then it is somebody's new work or a closed start's log, and when Keeps says so. *)
@@ -378,9 +428,15 @@ UndoNothing ==
 UndoShut ==
   /\ \/ pc = "undo" /\ at = 0 /\ pc' = "undo shut" /\ at' = 1 /\ UNCHANGED loose
      \/ /\ pc = "undo shut"
-        /\ IF at < Len(Order) THEN pc' = pc /\ at' = at + 1 ELSE pc' = "undo end" /\ at' = at
+        /\ IF at < Len(Order) THEN pc' = pc /\ at' = at + 1 ELSE pc' = "undo word" /\ at' = at
         /\ loose' = IF Closes THEN loose \ {n} ELSE loose
   /\ UNCHANGED <<disk, done, kept, mine, stops, refusals, told, unshut, returned>>
+
+(* removeKeptWord: all is back now, whatever the restore's own undo had left *)
+UndoWord ==
+  /\ pc = "undo word" /\ pc' = "undo end"
+  /\ keptFile' = FALSE /\ keptOwed' = "no"
+  /\ UNCHANGED <<at, disk, done, kept, mine, stops, refusals, undone, keptWord, modes>>
 
 (* Only where TellsFirst is FALSE: the notice comes after the moves *)
 UndoTellLate ==
@@ -405,6 +461,7 @@ UndoUnmark ==
 UndoRefused ==
   /\ refusals < Refusals
   /\ \/ pc = "undo forget" \/ (pc = "undo end" /\ TellsFirst) \/ (pc = "undo shut" /\ Closes)
+     \/ pc = "undo word" /\ keptFile
      \/ pc = "undo" /\ at > 0 /\ Moves /\ (TakesAway \/ PutsBack)
   /\ pc' = "closed" /\ at' = 1 /\ refusals' = refusals + 1
   /\ UNCHANGED <<disk, done, kept, mine, stops, told, modes>>
@@ -429,11 +486,16 @@ Deletes(i) ==
   /\ staged' = [staged EXCEPT ![i] = "none"]
   /\ UNCHANGED <<pc, at, live, parked, spare, newer, plan, done, kept, mine, stops, refusals, told, modes, rest>>
 
-(* onApplicationBootstrap takes the word from the file, and deletes the staged copy unless an undo file is there *)
+(* onApplicationBootstrap takes the words from their files, and deletes the staged copy unless an undo file is there. A
+   rollback folder with nothing else in it goes, and nobody has to hear of it. *)
+IsEmpty == ~doneFile /\ (\A i \in Items : parked[i] = "none") /\ newer = {} /\ log # "aside"
+
 Sweep ==
   /\ pc = "sweep" /\ pc' = "open"
   /\ staged' = [i \in Items |-> "none"] /\ spare' = {} /\ word' = (word \/ notice)
-  /\ UNCHANGED <<at, live, parked, newer, plan, done, kept, mine, stops, refusals, notice, owed, cut, modes, rest>>
+  /\ keptFile' = (keptFile /\ ~IsEmpty) /\ keptOwed' = IF IsEmpty THEN "no" ELSE keptOwed
+  /\ keptWord' = ((keptWord \/ keptFile) /\ ~IsEmpty /\ (TellsBoth \/ ~word'))
+  /\ UNCHANGED <<at, live, parked, newer, plan, done, kept, mine, stops, refusals, notice, owed, cut, stale, modes, rest>>
 
 ------------------------------------------------------------------------------
 (* The person works on: a new entry, a change in one that the backup brought, or a new one in its place. In the
@@ -461,19 +523,26 @@ Asks ==
   /\ word' = FALSE /\ owed' = "no"
   /\ \/ notice' = FALSE /\ UNCHANGED refusals
      \/ notice /\ refusals < Refusals /\ refusals' = refusals + 1 /\ UNCHANGED notice
-  /\ UNCHANGED <<pc, at, disk, done, kept, mine, stops, cut, modes>>
+  /\ UNCHANGED <<pc, at, disk, done, kept, mine, stops, cut, stale, heard, modes>>
+
+AsksKept ==
+  /\ pc = "open" /\ keptWord
+  /\ keptWord' = FALSE /\ keptOwed' = "no"
+  /\ \/ keptFile' = FALSE /\ UNCHANGED refusals
+     \/ keptFile /\ refusals < Refusals /\ refusals' = refusals + 1 /\ UNCHANGED keptFile
+  /\ UNCHANGED <<pc, at, disk, done, kept, mine, stops, undone, modes>>
 
 Rests == pc \in {"open", "closed"} /\ UNCHANGED vars
 
 Next ==
   \/ WritePlan \/ Open \/ Park \/ Move \/ Forget \/ Unforget \/ Fails
-  \/ OwnAway \/ OwnBack \/ OwnShut \/ OwnForget \/ OwnMark \/ TidyStaged \/ TidyParked
-  \/ PutNewer \/ PutEnd \/ ShutNew \/ DropOld \/ ForgetDone \/ MarkDone \/ DropDone \/ DropMark
+  \/ OwnAway \/ OwnBack \/ OwnShut \/ OwnWord \/ OwnForget \/ OwnMark \/ TidyStaged \/ TidyParked \/ Answer
+  \/ DropNotice \/ LeaveWord \/ PutNewer \/ PutEnd \/ ShutNew \/ DropOld \/ ForgetDone \/ MarkDone \/ DropDone \/ DropMark
   \/ Stop \/ Start \/ UndoAway \/ UndoAside \/ UndoBack \/ UndoNothing \/ UndoShut \/ UndoTell \/ UndoForget
-  \/ UndoTellLate
+  \/ UndoTellLate \/ UndoWord
   \/ UndoUnmark \/ UndoRefused \/ LogFolder \/ Sweep
   \/ \E i \in Items : PutOld(i) \/ Works(i) \/ Wipes(i) \/ Writes(i) \/ Deletes(i)
-  \/ Asks
+  \/ Asks \/ AsksKept
   \/ Rests
 
 Spec == Init /\ [][Next]_vars
@@ -502,15 +571,22 @@ NewWorkKept == \A i \in Items : {"mine", "log", "changed"} \cap (spare \cup {sta
 (* As long as nobody was told that a restore was undone, every open desktop has the word *)
 NoticeWaits == pc = "open" /\ owed = "yes" => word
 
-(* The notice comes only when a restore was cut short or a start moved something back *)
-NoticeTrue == pc = "open" /\ word => cut
+(* The notice comes only when a restore was cut short or a start moved something back, and never after one that is done,
+   unless the disk refused to delete the file of an earlier one *)
+NoticeTrue == pc = "open" /\ word => cut /\ (~done \/ stale)
+
+(* As long as nobody was told that some files could not go back, every open desktop has the word, and with it the folder *)
+KeptWaits == pc = "open" /\ keptOwed = "yes" => keptWord
+
+(* And only then *)
+KeptTrue == pc = "open" /\ keptWord => kept
 
 (* An open desktop after an undone restore has every old folder with its old mode, but for one that could not go
    back, or whose mode the disk refused when the restore undid itself *)
 ModesBack == pc = "open" /\ ~done => \A i \in loose : live[i] # "old" \/ i \in unshut
 
-(* An open desktop after a restore that is done has back what only the old files had, unless it was told that something
-   could not go back. The backup's folders are closed, unless the log says that the disk refused a mode. *)
+(* An open desktop after a restore that is done has back what only the old files had, unless something could not go back,
+   which KeptWaits is about. The backup's folders are closed, unless the log says that the disk refused a mode. *)
 DoneMeansFinished ==
   pc = "open" /\ done => /\ only = "back" \/ (kept /\ only = "within")
                          /\ ~ajar \/ said

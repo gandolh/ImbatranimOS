@@ -9402,3 +9402,31 @@ On a two-CPU Linux machine the MKV and the MP4 drop alike: two in five each when
 about one in a hundred or fewer without that limit. No cause is named, so the player is as it was. The measurement is
 `scripts/bench/mkv-at-4x.mjs`, the numbers are on [how we measure](wiki/how-we-measure.md), and
 [brief 333](briefs/todo/333-an-mkv-at-4x-drops-no-more-than-its-mp4.md) waits for a machine that shows the fault.
+
+## [2026-12-31] incident | A start could delete folders by a file from an archive, and files that stayed behind went untold
+
+An audit of the restore code found two faults. Each was reproduced before the change, and both are closed.
+
+**A file from an archive could pass for a restore's own.** A start undoes a restore that was cut short, by a file in the
+home. Unpacking checked where the entries went, but not whether one had such a name. So an archive unpacked into the top
+folder, or one that gave its own folder such a name, could make the next start take the person's folders for a backup's and
+delete them, the database's folder too. That was so since the undo file came. Now unpacking refuses these names there with a
+400 that names the entry, before it writes anything: every format, a job, a selection, and the home under any spelling or
+behind a link. As a second guard a start deletes only what its file describes exactly. An entry without a description goes
+beside the old files, and so does `.imbatranim`, unless the old one is there to take its place and the number is the
+backup's. Rejected: never deleting the backup's `.imbatranim`, because then every undone restore would leave a folder behind.
+
+For a person this means: when a version before 1.907 began a restore and this one undoes it, the home is as it was, and what
+that restore had moved in stays in the `.imbatranim-rollback-…` folder, under names that begin with `newer-`. Nothing is
+deleted, and the Logs app names the folder at each start until somebody deletes it.
+
+**The word about files that could not go back was lost, or replaced by its opposite.** It lived in memory, so a second start
+before a desktop opened lost it. An unread "A restore was interrupted" from an earlier restore took its place, and came after
+a finished one too. Now an empty file in the folder keeps the word until somebody was told, a restore that is done takes the
+older notice away, and the words wait in a row, one for each folder. The same holds for a restore that failed and could not
+put everything back, and for one that was stopped before its answer. No sentence changed.
+
+Why the model didn't see it: `verify-restore` took "some files stayed behind" for "somebody was told", also after a stop, and
+knew no earlier notice. It was corrected first and failed on the old code's behaviour. It has two new rules, `KeptWaits` and
+`KeptTrue`, and three new configs. Tests: `archive.work-names.spec.ts`, `backup.undo-file.spec.ts` and
+`backup.followed-restore.spec.ts`. Ready for deploy.

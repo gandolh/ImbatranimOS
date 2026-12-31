@@ -28,6 +28,19 @@ export const RESTORE_ROLLBACK_PREFIX = ".imbatranim-rollback-";
 /** How the names begin of what a restore keeps for itself among the old files. No backup holds one. */
 export const UNDO_PREFIX = ".imbatranim-undo";
 
+/** How the names begin, right in the home, that a restore or an unpacking works with. A start acts on what has one. */
+export const WORK_PREFIXES: readonly string[] = [
+  RESTORE_STAGING_PREFIX,
+  RESTORE_ROLLBACK_PREFIX,
+  UNDO_PREFIX,
+  ".archive-tmp-",
+];
+
+/** Whether `path`, or what it lies in right in the home, is something a restore or an unpacking works with. */
+export function isWorkFolder(path: string): boolean {
+  return WORK_PREFIXES.some((prefix) => path.startsWith(prefix));
+}
+
 /** The restore's plan. As long as the rollback folder has it, the restore isn't done, and a start undoes it. */
 const UNDO_FILE = `${UNDO_PREFIX}.json`;
 const UNDO_FILE_PART = `${UNDO_FILE}.part`;
@@ -37,6 +50,15 @@ const DONE_FILE = `${UNDO_PREFIX}-done.json`;
 
 /** An empty file beside the plan, under either name: it could not go, and the desktop went on. */
 const MARK_FILE = `${UNDO_PREFIX}-open`;
+
+/**
+ * An empty file beside the old files, from when some of them could not go back until somebody was told. Its name says how
+ * that restore ended.
+ */
+const KEPT_FILES = { done: `${UNDO_PREFIX}-kept`, failed: `${UNDO_PREFIX}-kept-failed` } as const;
+
+/** How a restore ended whose old files could not all go back. */
+export type Ending = keyof typeof KEPT_FILES;
 
 /** What says beside the old files that a restore is done. It goes after them, and is none of them. */
 export const DONE_FILES: readonly string[] = [DONE_FILE, MARK_FILE];
@@ -70,7 +92,7 @@ export interface PlannedEntry {
   name: string;
   existed: boolean;
   mode?: number;
-  /** The backup's entry as it lay in the staging folder. An older version wrote nothing about it. */
+  /** The backup's entry as it lay in the staging folder. An older version wrote nothing, and then no start deletes it. */
   staged?: Identity;
 }
 
@@ -229,14 +251,44 @@ export function readDoneFile(home: string, folder: string, database: string): { 
   return { plan: readPlan(path, database), since: lstatSync(path).mtime };
 }
 
+/** Every start finds the word about the files in `folder` from here on. Throws when the disk refuses it. */
+export function leaveKeptWord(home: string, folder: string, ending: Ending): void {
+  closeSync(openSync(join(home, folder, KEPT_FILES[ending]), "a"));
+  syncFolder(join(home, folder));
+}
+
+/** How the restore ended that left files in `folder`, as long as nobody was told of them. Throws when the disk can't say. */
+export function keptWordIn(home: string, folder: string): Ending | null {
+  const isLeft = (ending: Ending): boolean => isThere(join(home, folder, KEPT_FILES[ending]));
+  return isLeft("done") ? "done" : isLeft("failed") ? "failed" : null;
+}
+
+/** Somebody was told, or the files went back after all. Throws when the disk refuses it. */
+export function removeKeptWord(home: string, folder: string): void {
+  for (const file of Object.values(KEPT_FILES).map((name) => join(home, folder, name))) {
+    if (isThere(file)) rmSync(file);
+  }
+}
+
+/** After a restore that is done, an earlier one that failed counts no more, but its files are still where they are. */
+export function endFailures(home: string): void {
+  for (const folder of rollbackFolders(home)) {
+    if (keptWordIn(home, folder) !== "failed") continue;
+    renameSync(join(home, folder, KEPT_FILES.failed), join(home, folder, KEPT_FILES.done));
+  }
+}
+
 /**
  * Delete the folder of a restore that had moved nothing yet, or that has nothing left to do or to undo. False when the
- * folder holds something. Without an undo file or a done file the mark says nothing. Beside a done file it stays.
+ * folder holds something. Without an undo file or a done file the mark says nothing. Beside a done file it stays. With no
+ * file left that could go back, nobody has to hear of the folder.
  */
 export function dropUnusedRollback(home: string, folder: string): boolean {
   if (hasDoneFile(home, folder)) return false;
   try {
     for (const file of [UNDO_FILE_PART, MARK_FILE]) rmSync(join(home, folder, file), { force: true });
+    const words: string[] = Object.values(KEPT_FILES);
+    if (readdirSync(join(home, folder)).every((name) => words.includes(name))) removeKeptWord(home, folder);
     rmdirSync(join(home, folder));
     return true;
   } catch {
@@ -380,14 +432,11 @@ function setDatabaseAside(rollback: string, path: string): void {
 
 /**
  * Whether the entry in the home that `stat` is about differs from the backup's one, `staged`. Its change time can't say so:
- * the entry got a new one when it moved into its place. The folder that holds the database is told by its number alone,
- * because the restore writes into it. An undo file of an older version says nothing of the entry. Then a content that
- * changed after `since` tells, and one put there with its old time doesn't.
+ * the entry got a new one when it moved into its place. A folder that the restore writes into is told by its number alone.
  */
-function isAnother(stat: BigIntStats, staged: Identity | undefined, since: bigint, holdsDatabase: boolean): boolean {
-  if (staged === undefined) return !holdsDatabase && stat.mtimeNs > since;
+function isAnother(stat: BigIntStats, staged: Identity, byNumber: boolean): boolean {
   const { number, size, time } = identityOf(stat);
-  return number !== staged.number || (!holdsDatabase && (size !== staged.size || time !== staged.time));
+  return number !== staged.number || (!byNumber && (size !== staged.size || time !== staged.time));
 }
 
 /**
@@ -396,7 +445,7 @@ function isAnother(stat: BigIntStats, staged: Identity | undefined, since: bigin
  * file, so its files and the time of their folder say nothing.
  * True when the disk can't say. The names stay bytes, because not every one is text.
  */
-function hasChanged(top: string, staged: Identity | undefined, since: bigint, database: string): boolean {
+function hasChanged(top: string, staged: Identity, since: bigint, database: string): boolean {
   const ignored = new Set(["", ...SIDECARS].map((suffix) => database + suffix));
   const left = [Buffer.from(top)];
   try {
@@ -405,7 +454,7 @@ function hasChanged(top: string, staged: Identity | undefined, since: bigint, da
       if (ignored.has(name)) continue;
       const stat = lstatSync(path, { bigint: true });
       const holdsDatabase = name === dirname(database);
-      if (name === top ? isAnother(stat, staged, since, holdsDatabase) : stat.ctimeNs > since && !holdsDatabase) {
+      if (name === top ? isAnother(stat, staged, holdsDatabase) : stat.ctimeNs > since && !holdsDatabase) {
         return true;
       }
       if (!stat.isDirectory()) continue;
@@ -420,11 +469,21 @@ function hasChanged(top: string, staged: Identity | undefined, since: bigint, da
 }
 
 /**
+ * Whether the system's folder in the home is surely the backup's one, `staged`. The restore and the server write there
+ * themselves, so its number has to tell. No start is without that folder, so the one that a restore replaced is there too,
+ * at `parked`; without it, no restore put this one in.
+ */
+function isBackupsSystem(live: string, staged: Identity, parked: string): boolean {
+  return isThere(parked) && !isAnother(lstatSync(live, { bigint: true }), staged, true);
+}
+
+/**
  * Undo in reverse, and look at the disk before each step, so an undo that was cut short goes on where it
  * stopped. A backup's entry goes to the staging folder, which the start then deletes. What may be the person's goes
  * beside the old files: everything when the desktop went on after the restore, else what changed since the undo file was
  * written, at `since`, and what lies in the place of an entry that is in the staging folder already. That can also be
- * the log of a start that stayed closed.
+ * the log of a start that stayed closed. So does an entry that the undo file says too little of to tell it from the
+ * person's: an older version wrote nothing about the backup's one, and nor does a file that no restore wrote.
  *
  * True when the person has to be told. The notice is there before the first move, so that a stop after it loses nothing.
  * It comes also when nothing is left to move, because a stop may have come after the last move. Only when the desktop went
@@ -451,9 +510,15 @@ function undoRestore(home: string, folder: string, since: bigint, database: stri
   const takeAway = ({ name, staged }: PlannedEntry): void => {
     const live = join(home, name);
     const place = join(staging, name);
-    const keeps = wentOn || isThere(place) || (name !== SYSTEM_FOLDER && hasChanged(live, staged, since, database));
+    const isBackups =
+      !wentOn &&
+      staged !== undefined &&
+      !isThere(place) &&
+      (name === SYSTEM_FOLDER
+        ? isBackupsSystem(live, staged, join(rollback, name))
+        : !hasChanged(live, staged, since, database));
     tell();
-    renameSync(live, keeps ? newerPlace(rollback, name) : place);
+    renameSync(live, isBackups ? place : newerPlace(rollback, name));
   };
   for (const entry of [...plan.entries].reverse()) {
     const { name, existed } = entry;
@@ -468,6 +533,7 @@ function undoRestore(home: string, folder: string, since: bigint, database: stri
     }
   }
   giveOldModes(home, folder, plan.entries);
+  removeKeptWord(home, folder);
   removeRestorePlan(home, folder);
   dropUnusedRollback(home, folder);
   return tells;

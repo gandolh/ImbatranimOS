@@ -1,6 +1,6 @@
 ---
 name: verify-restore
-description: Model-checks a restore of a backup and the start after a stop, so that every old file is in one place at any moment, an undone restore leaves the home as it was and one that is done gets finished. Use before and after a change to restore-plan.ts, to BackupService's applyUpload, swapIn, installDatabase, runUndo, putBackNewer, finishRestore, onModuleInit, onApplicationBootstrap or claimNotice, or to DbService's onModuleInit, replaceWith or putBack.
+description: Model-checks a restore of a backup and the start after a stop, so that every old file is in one place at any moment, an undone restore leaves the home as it was, one that is done gets finished, and somebody hears of files that could not go back. Use before and after a change to restore-plan.ts, to BackupService's apply, applyUpload, swapIn, installDatabase, runUndo, putBackNewer, finishRestore, onModuleInit, onApplicationBootstrap or claimNotice, or to DbService's onModuleInit, replaceWith or putBack.
 ---
 
 # Verify a restore
@@ -20,16 +20,24 @@ leaves the empty `.imbatranim-undo-open` beside the undo file: from then on, the
 whatever lies in the place of an old entry into the rollback folder, under a name that begins with `newer-`, the backup's
 database with its log too. Without the mark, the undo asks the disk. A backup's entry goes to the staging folder, which the
 start deletes, only when it has the file number, the size and the time that the undo file holds for it, and nothing below it
-changed after that file was written. `.imbatranim` and the database are left out of that question, because the restore and
-the server write there themselves, and the folder that holds the database is told by its number alone. An undo with the mark
-that has nothing to move leaves no notice, because the failed restore told how it ended.
+changed after that file was written. The folder that holds the database and `.imbatranim` are told by their number alone,
+because the restore and the server write there themselves, and `.imbatranim` goes there only when the old one is in the
+rollback folder. An undo with the mark that has nothing to move leaves no notice, because the failed restore told how it
+ended.
 
 A restore that is done still puts back what only the old files have, gives the backup's read-only folders their modes,
 writes its line in the system log and deletes the old files, then the done file and the empty folder. A start that finds
 the done file does all of it again, before the data moves. Each step looks at the disk, so that start may be cut off too.
 When the disk refuses to delete the done file, the restore leaves the mark beside it. A start that finds both moves
 nothing and deletes the two, because what is missing in the home may be what the person deleted. A start that can't read
-the done file leaves the mark as well. Files that could not go back stay in the rollback folder, and the person is told.
+the done file leaves the mark as well.
+
+Files that could not go back stay in the rollback folder, and the person is told: by the restore's answer, or by the next
+desktop when the answer never came or a start finished the restore. Until then the empty `.imbatranim-undo-kept` lies in that
+folder, or `.imbatranim-undo-kept-failed` when the restore failed, from before the done file or the undo file goes. A start
+that puts everything back takes it away. A restore that is done takes away the notice of an earlier undo that nobody has
+read, and an earlier failure gets the name of the first file, so that no desktop says that the last restore failed or was
+undone. The words wait in a row, one for each folder, and `claimNotice` gives one at a time.
 
 Linux moves no read-only folder into another one. So a restore opens such an old folder first, and the undo file has the mode
 it had. An undo gives the modes back after its last move, whether it moved the folder or found it in its place.
@@ -41,9 +49,11 @@ it had. An undo gives the modes back after its last move, whether it moved the f
 | `MineStays`: no start moves what the person made or changed since the desktop opened again, or brings back what they deleted | Work done after a restore is gone from its place |
 | `NewWorkKept`: nothing that the person or a closed start made, or changed in what the backup brought, is in a folder that a start deletes, and no old database goes over it | New work is deleted with the backup's files |
 | `ModesBack`: an open desktop after an undone restore has every old folder with its old mode, unless the folder could not go back or the log says that the disk refused its mode | A folder that the person had closed is open, and nobody knows |
-| `DoneMeansFinished`: an open desktop after a restore that is done has back what only the old files had, and the backup's folders are closed, unless it was told that something could not go back or the log says that the disk refused a mode | Newer files lie in a hidden folder, and only the log says so |
+| `DoneMeansFinished`: an open desktop after a restore that is done has back what only the old files had, and the backup's folders are closed, unless something could not go back or the log says that the disk refused a mode | Newer files lie in a hidden folder, and only the log says so |
 | `NoticeWaits`: as long as nobody was told that a restore was undone, every open desktop has the word | The person thinks the backup is in |
-| `NoticeTrue`: a desktop has the word only when a restore was cut short or a start moved something back | The person hears of an interruption that never was |
+| `NoticeTrue`: a desktop has the word only when a restore was cut short or a start moved something back, and no restore was done since, unless the disk refused to delete the notice then | The person hears of an interruption that never was, or that the old files are there when the backup's are |
+| `KeptWaits`: as long as nobody was told that some files could not go back, every open desktop has the word with their folder | The person's newer files lie in a hidden folder, and only the log says so |
+| `KeptTrue`: a desktop has that word only when some could not go back | The person looks for files that are in their place |
 
 ## What it says
 
@@ -52,9 +62,11 @@ and beside them (`Restore.today-database-beside.cfg`). With three refusals (`Res
 `Restore.three-refusals-database-beside.cfg`) an entry of the backup can stay in its place although the desktop opens, and
 the undo file too, so the next start does move newer work. It goes into the rollback folder. There somebody may also delete
 the staged copy by hand, and the disk may refuse the mark, so that the notice comes as after a stop. All rules but
-`MineStays` and `NoticeTrue` hold in both. After a restore that is done, the same three refusals are a file that can't go
-back, the done file and its mark: then the next start can bring back an old file that the person deleted. Thirteen configs
-each take one rule of the code away, and a fourteenth takes away the two about newer work together:
+`MineStays`, `NoticeTrue` and `KeptTrue` hold in both. After a restore that is done, the same three refusals are a file that
+can't go back, the done file and its mark: then the next start can bring back an old file that the person deleted. Or the
+disk refuses to move a file back, and at the next start, which can, to delete the word about it and the old files: then the
+word still comes, and the folder it names is there. Sixteen configs each take one rule of the code away, and a seventeenth takes away
+the two about newer work together:
 
 | Config | Without this | Breaks |
 |---|---|---|
@@ -72,16 +84,24 @@ each take one rule of the code away, and a fourteenth takes away the two about n
 | `Restore.newer-work-not-looked-for.cfg` | the mark and that question | `NewWorkKept` |
 | `Restore.no-done-file.cfg` | the undo file's other name, so that it goes as the last step | `DoneMeansFinished` |
 | `Restore.done-file-without-mark.cfg` | the mark beside a done file that could not go | `MineStays` |
+| `Restore.kept-word-in-memory.cfg` | the file that says that nobody was told yet what could not go back | `KeptWaits` |
+| `Restore.earlier-notice-stays.cfg` | a restore that is done taking away the notice of an earlier undo | `NoticeTrue` |
+| `Restore.one-word-alone.cfg` | a place for each of two words that wait | `NoticeWaits` |
+
+The last three are how the code was until 2026-12-31. The model let that pass, because it took `kept` for "was told", also
+after a stop, and began without an earlier notice.
 
 What it leaves out: what the person does while a restore runs, an entry that comes or goes between the undo file and its
 move, the rows in the database's log (`replaceWith` writes them into the file before it moves that), the order in which
 a power cut loses changes that were not synced (the code syncs the restored files before the undo file is written, then
 the undo file and the folders, and the last writes to the backup's database before the undo file goes), and four refusals
-in one restore. The fourth can be the mark's, and then `NewWorkKept` has two gaps: what changed in `.imbatranim`, and the rows
-written to the backup's database. Both are there for a change from outside the container too, which leaves no mark. That the
-database and its log lie in one folder after a stop between the two is a test's, not the model's. So are two restores that
-both left an undo file, where the newest is undone first, and an undo file of an older version, which holds nothing about the
-entries: there an entry put right in the home with an old time still goes with the backup's files.
+in one restore. The fourth can be the mark's, and then `NewWorkKept` has two gaps: what changed in `.imbatranim`, and the
+rows written to the backup's database. Both are there for a change from outside the container too, which leaves no mark.
+That the database and its log lie in one folder after a stop between the two is a test's, not the model's. So are two
+restores that both left an undo file, where the newest is undone first, and the folders of two restores that both wait to be
+told. And so is an undo file that says nothing about the backup's entries, of an older version or of no restore at all: such
+an entry can't be told from the person's, so it goes beside the old files, and the rollback folder stays. No model shows
+that unpacking an archive can't write such a file: `archive.work-names.spec.ts` does.
 About a restore that is done it leaves out: the log's line, which comes once; the record that the Trash writes before its
 file moves, which a start deletes when it is alone; a done file that is damaged or can't be read; and a start whose database
 stays closed, which finishes nothing. They are tests' alone. One gap stays: a read-only folder deep in the old files, or one
@@ -99,14 +119,14 @@ tests' alone.
 
 ```sh
 node vendor/house-style/bin/check-models.mjs run verify-restore
-npm test -w apps/backend -- backup.cut-short backup.undo-file
+npm test -w apps/backend -- backup.cut-short backup.undo-file backup.followed-restore
 ```
 
 The first needs Java 11 or later and takes seconds. The second runs in the dev container. `backup.cut-short.spec.ts` ends
 a real process after each change on the disk, in the restore, in the undo and in the start that finishes a restore. It
 compares the home and the database with a copy from just before, or, once the restore is done, with one that nobody
 stopped. `backup.undo-file.spec.ts` has the cases where the disk refuses a change, and those where somebody worked on
-before the undo or beside the done file.
+before the undo or beside the done file. `backup.followed-restore.spec.ts` has two restores that both have something to tell.
 
 ## When you change the code
 

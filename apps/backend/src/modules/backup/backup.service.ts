@@ -37,10 +37,15 @@ import type { BackupInfo, BackupManifest, BackupNotice, RestoreEntry, RestorePre
 import {
   DONE_FILES,
   dropUnusedRollback,
+  endFailures,
+  type Ending,
   giveOldModes,
   hasDoneFile,
   hasRestorePlan,
   isMarkedOpen,
+  isWorkFolder,
+  keptWordIn,
+  leaveKeptWord,
   markOpenDesktop,
   markRestoreDone,
   noticeLeftAt,
@@ -49,6 +54,7 @@ import {
   planRestore,
   readDoneFile,
   removeDoneFile,
+  removeKeptWord,
   removeNotice,
   removeRestorePlan,
   RESTORE_ROLLBACK_PREFIX,
@@ -56,6 +62,7 @@ import {
   type RestorePlan,
   rollbackFolders,
   UNDO_PREFIX,
+  WORK_PREFIXES,
   writeRestorePlan,
 } from "./restore-plan";
 
@@ -80,9 +87,6 @@ const MANIFEST_MEMBER = `${STAGING_REL}/manifest.json`;
 const DB_SNAPSHOT_MEMBER = `${STAGING_REL}/db.sqlite`;
 const SIDECAR_SUFFIXES = ["-wal", "-shm", "-journal"];
 
-/** How the names begin, right in the home, that a restore or an unpacking works with. */
-const WORK_PREFIXES = [RESTORE_STAGING_PREFIX, RESTORE_ROLLBACK_PREFIX, UNDO_PREFIX, ".archive-tmp-"];
-
 const UNDONE: BackupNotice = {
   title: "A restore was interrupted",
   body: "Your files are as they were before it.",
@@ -101,6 +105,31 @@ const FAILED_TITLE = "Restore failed";
 const MAX_LINKS = 100;
 
 const whereKept = (folder: string) => `They are in ${folder}, in your home folder.`;
+
+/** What a restore says that left files in `folder`, by how it ended. */
+const KEPT: Record<Ending, (folder: string) => BackupNotice> = {
+  done: (folder) => ({
+    title: "Restore complete",
+    body: `Some newer files could not go back. ${whereKept(folder)}`,
+  }),
+  failed: (folder) => ({
+    title: FAILED_TITLE,
+    body: `The restore failed, and some of your files could not go back. ${whereKept(folder)}`,
+  }),
+};
+
+/** Something that waits for the next desktop. `folder` has the files that could not go back, when it is about those. */
+interface Word {
+  notice: BackupNotice;
+  folder?: string;
+}
+
+/** The answer of a restore that failed and left files in `folder`. */
+class FilesKeptException extends InternalServerErrorException {
+  constructor(readonly folder: string) {
+    super(KEPT.failed(folder).body);
+  }
+}
 
 /** The first path segment of a member name, or '' for the archive root itself. */
 export function topLevelOf(member: string): string {
@@ -197,11 +226,6 @@ function isAt(place: string, path: string): boolean {
   return path === place || path.startsWith(`${place}/`);
 }
 
-/** Whether `path`, or what it lies in right in the home, is something a restore or an unpacking works with. */
-function isWorkFolder(path: string): boolean {
-  return WORK_PREFIXES.some((prefix) => path.startsWith(prefix));
-}
-
 /** `path` for `--exclude`, whose `*`, `?`, `[` and backslash both tars read as a pattern. */
 function asPattern(path: string): string {
   return `./${path.replace(/[\\*?[\]]/g, "\\$&")}`;
@@ -229,7 +253,8 @@ export class BackupService implements OnApplicationBootstrap, OnModuleInit {
    */
   private running: "backup" | "restore" | null = null;
   private readonly pending = new Map<string, PendingUpload>();
-  private notice: BackupNotice | null = null;
+  /** What desktops still have to tell, one after the other. None takes the place of another, because each has its folder. */
+  private words: Word[] = [];
   /** The last restore, by its upload and the page's number for the try, until the next one or the end of the process. */
   private last: { id: string; attempt: number | undefined; state: RestoreState } | null = null;
 
@@ -257,6 +282,8 @@ export class BackupService implements OnApplicationBootstrap, OnModuleInit {
     if (folders.some((folder) => hasRestorePlan(home, folder))) return;
     for (const folder of folders.filter((name) => hasDoneFile(home, name))) {
       try {
+        // Such a restore came after every undo but one of this very start.
+        if (!isMarkedOpen(home, folder)) this.forgetEarlierEnds(home, { undone: !this.db.restoreUndone });
         await this.finishLeftRestore(home, folder);
       } catch (err) {
         this.logger.error(`Could not finish the restore in ${folder}: ${String(err)}`);
@@ -275,7 +302,30 @@ export class BackupService implements OnApplicationBootstrap, OnModuleInit {
     await this.dropLoneRecords(home, since);
     const complete = await this.putBackNewer(home, join(home, folder), plan.entries);
     await this.finishRestore(home, folder, plan, complete, await this.isLogged(RESTORED_EVENT, since));
-    if (!complete) this.tellKept(folder);
+    if (!complete && (await this.exists(join(home, folder)))) this.tellKept(folder, "done");
+  }
+
+  /**
+   * A restore is done. From here on "your files are as they were before it" is not true of an earlier one that was undone,
+   * and one that failed is not the last. The folder that such a one left files in stays to be told.
+   */
+  private forgetEarlierEnds(home: string, { undone }: { undone: boolean }): void {
+    if (undone) this.words = this.words.filter(({ notice }) => notice !== UNDONE);
+    this.words = this.words.map(({ notice, folder }) => ({
+      notice: folder === undefined ? notice : KEPT.done(folder),
+      folder,
+    }));
+    if (undone) this.tryTo("delete the file of the notice about an earlier restore", () => removeNotice(home));
+    this.tryTo("end the word about an earlier restore that failed", () => endFailures(home));
+  }
+
+  /** A step that only what desktops are told depends on. Failing to is logged. */
+  private tryTo(what: string, step: () => void): void {
+    try {
+      step();
+    } catch (err) {
+      this.logger.warn(`Could not ${what}: ${String(err)}`);
+    }
   }
 
   /**
@@ -285,14 +335,14 @@ export class BackupService implements OnApplicationBootstrap, OnModuleInit {
    *
    * The notice about the undo comes from this start or from an earlier one that nobody asked, and waits while an undo
    * has steps left. The system log has it from the start that did the undo, or from the next one when that one stopped
-   * before its line.
+   * before its line. The word about files that could not go back waits in the same way, in their folder.
    */
   async onApplicationBootstrap(): Promise<void> {
     const home = await this.homeRoot();
     const names = await fs.readdir(home).catch(() => [] as string[]);
     const undoLeft = names.some((name) => name.startsWith(RESTORE_ROLLBACK_PREFIX) && hasRestorePlan(home, name));
     const leftAt = undoLeft ? null : noticeLeftAt(homeRoot());
-    if (this.db.restoreUndone || leftAt !== null) this.notice = UNDONE;
+    if (this.db.restoreUndone || leftAt !== null) this.words.push({ notice: UNDONE });
     if (this.db.restoreUndone || (leftAt !== null && !(await this.isLogged(UNDONE_EVENT, leftAt)))) {
       const words = `${UNDONE.title}. ${UNDONE.body}`;
       this.logger.warn(words);
@@ -303,6 +353,10 @@ export class BackupService implements OnApplicationBootstrap, OnModuleInit {
       if (name.startsWith(RESTORE_STAGING_PREFIX)) await this.discard(join(home, name));
       if (name.startsWith(RESTORE_ROLLBACK_PREFIX) && !dropUnusedRollback(home, name)) {
         this.reportKept(name, `An earlier restore left files behind. ${whereKept(name)}`);
+        this.tryTo(`see whether somebody was told about ${name}`, () => {
+          const ending = keptWordIn(home, name);
+          if (ending !== null) this.tellKept(name, ending);
+        });
       }
     }
   }
@@ -321,18 +375,21 @@ export class BackupService implements OnApplicationBootstrap, OnModuleInit {
 
   /**
    * What a desktop has to tell the person, once: the first one that asks gets it, after this start or a
-   * later one. When its file can't go, the next start has it once more.
+   * later one. When its file can't go, the next start has it once more. It asks again while {@link hasNotice}.
    */
   claimNotice(): BackupNotice | null {
-    const notice = this.notice;
-    if (notice === null) return null;
-    this.notice = null;
-    try {
-      removeNotice(homeRoot());
-    } catch (err) {
-      this.logger.warn(`Could not delete the file of the notice about the restore: ${String(err)}`);
+    const word = this.words.shift();
+    if (word === undefined) return null;
+    if (word.folder !== undefined) this.forgetKeptWord(homeRoot(), word.folder);
+    if (word.notice === UNDONE) {
+      this.tryTo("delete the file of the notice about the restore", () => removeNotice(homeRoot()));
     }
-    return notice;
+    return word.notice;
+  }
+
+  /** Whether something is left to tell after {@link claimNotice}. */
+  hasNotice(): boolean {
+    return this.words.length > 0;
   }
 
   /**
@@ -340,14 +397,25 @@ export class BackupService implements OnApplicationBootstrap, OnModuleInit {
    * restore whose request was gone when it ended: its page may be signed out by then, so it can't ask. A page
    * that was signed out has said "Restore complete", also when a later step failed and the restore undid itself.
    */
-  private tellNextDesktop(state: RestoreState): void {
-    if (state.state === "failed") this.notice = { title: FAILED_TITLE, body: state.message };
-    if (state.state === "done" && state.result.keptIn !== undefined) this.tellKept(state.result.keptIn);
+  private tellNextDesktop(state: RestoreState, folder: string | undefined): void {
+    if (folder !== undefined) this.tellKept(folder, state.state === "failed" ? "failed" : "done");
+    else if (state.state === "failed") this.words.push({ notice: { title: FAILED_TITLE, body: state.message } });
   }
 
   /** The next desktop tells which folder has the files that could not go back. */
-  private tellKept(folder: string): void {
-    this.notice = { title: "Restore complete", body: `Some newer files could not go back. ${whereKept(folder)}` };
+  private tellKept(folder: string, ending: Ending): void {
+    if (this.words.some((word) => word.folder === folder)) return;
+    this.words.push({ notice: KEPT[ending](folder), folder });
+  }
+
+  /** {@link leaveKeptWord}. When the disk refuses it, only this process can tell. */
+  private keepKeptWord(home: string, folder: string, ending: Ending): void {
+    this.tryTo(`note in ${folder} that somebody has to be told`, () => leaveKeptWord(home, folder, ending));
+  }
+
+  /** {@link removeKeptWord}. When the disk refuses it, the next start tells it once more. */
+  private forgetKeptWord(home: string, folder: string): void {
+    this.tryTo(`delete the word about ${folder}`, () => removeKeptWord(home, folder));
   }
 
   /** What became of that try to restore the upload `id`. Null when it isn't the last one of this process. */
@@ -627,21 +695,25 @@ export class BackupService implements OnApplicationBootstrap, OnModuleInit {
     this.begin("restore");
     // The same request sent again finds no upload. It starts nothing, so it says nothing about the last restore.
     const starts = this.pending.has(id);
-    // The next desktop would take an older failure for the end of this one.
-    if (starts && this.notice?.title === FAILED_TITLE) this.notice = null;
-    const remember = (state: RestoreState) => {
+    // The next desktop would take an older failure for the end of this one. One that left files behind still names them.
+    if (starts) {
+      this.words = this.words.filter(({ notice, folder }) => notice.title !== FAILED_TITLE || folder !== undefined);
+    }
+    const remember = (state: RestoreState, folder?: string) => {
       if (!starts) return;
       this.last = { id, attempt, state };
-      if (isCut()) this.tellNextDesktop(state);
+      if (isCut()) this.tellNextDesktop(state, folder);
+      else if (folder !== undefined) this.forgetKeptWord(homeRoot(), folder);
     };
     remember({ state: "running" });
     try {
       const result = await this.applyUpload(id);
-      remember({ state: "done", result });
+      remember({ state: "done", result }, result.keptIn);
       return result;
     } catch (err) {
       const message = err instanceof HttpException ? err.message : "Internal server error";
-      remember({ state: "failed", message, ...(this.hasUpload(id) ? { retry: true } : {}) });
+      const folder = err instanceof FilesKeptException ? err.folder : undefined;
+      remember({ state: "failed", message, ...(this.hasUpload(id) ? { retry: true } : {}) }, folder);
       throw err;
     } finally {
       this.running = null;
@@ -723,6 +795,7 @@ export class BackupService implements OnApplicationBootstrap, OnModuleInit {
       } catch (err) {
         oldTreeNeeded = !(await this.runUndo(undo));
         this.closeOldFolders(home, rollbackName, plan.entries);
+        if (oldTreeNeeded) this.keepKeptWord(home, rollbackName, "failed");
         planned = !this.forgetPlan(home, rollbackName);
         homeAsBefore = !oldTreeNeeded && !planned;
         if (swapped) {
@@ -736,6 +809,7 @@ export class BackupService implements OnApplicationBootstrap, OnModuleInit {
         throw err;
       }
 
+      this.forgetEarlierEnds(home, { undone: true });
       oldTreeNeeded = !(await this.putBackNewer(home, rollbackAbs, plan.entries));
       await this.finishRestore(home, rollbackName, plan, !oldTreeNeeded);
 
@@ -755,9 +829,9 @@ export class BackupService implements OnApplicationBootstrap, OnModuleInit {
       tryAgain = homeAsBefore && !isTheBackupsOwn(err);
       if (!oldTreeNeeded) throw this.translateDiskFull(err);
       this.logger.error(`The restore failed: ${String(err)}`);
-      const message = `The restore failed, and some of your files could not go back. ${whereKept(rollbackName)}`;
-      this.reportKept(rollbackName, message);
-      throw new InternalServerErrorException(message);
+      const answer = new FilesKeptException(rollbackName);
+      this.reportKept(rollbackName, answer.message);
+      throw answer;
     } finally {
       if (tryAgain) this.keepUpload(id, upload);
       else await fs.rm(upload.tarballPath, { force: true });
@@ -771,7 +845,8 @@ export class BackupService implements OnApplicationBootstrap, OnModuleInit {
   /**
    * The end of a restore that is done, once the newer files are back; `complete` says that all of them are. A start does
    * the same when the restore was stopped, and each step looks at the disk, so it can be done twice. The old files go
-   * before the done file, so that a stop between the two leaves nothing behind.
+   * before the done file, so that a stop between the two leaves nothing behind. And the word about those that could not go
+   * back is there before the done file goes, because no later start would find out.
    */
   private async finishRestore(
     home: string,
@@ -780,6 +855,8 @@ export class BackupService implements OnApplicationBootstrap, OnModuleInit {
     complete: boolean,
     isLogged = false,
   ): Promise<void> {
+    if (complete) this.forgetKeptWord(home, folder);
+    else this.keepKeptWord(home, folder, "done");
     try {
       // Newer files went into these folders too. The deepest goes first, because a closed folder may keep its owner out.
       for (const [path, mode] of [...folderModes].sort(([a], [b]) => b.length - a.length)) {
@@ -949,7 +1026,7 @@ export class BackupService implements OnApplicationBootstrap, OnModuleInit {
    *
    * Never put back: the old database's files, which would damage the restored one,
    * whether they lie in their folder or beside the old tree, an old backup staging
-   * folder, whose place the backup's own took, and the restore's own {@link DONE_FILES}.
+   * folder, whose place the backup's own took, and what the restore keeps there for itself.
    *
    * A folder where the backup has a file, or a file where it has a folder, was
    * made since, and has no place left: it goes to the Trash. That waits for the
@@ -958,7 +1035,7 @@ export class BackupService implements OnApplicationBootstrap, OnModuleInit {
    */
   private async putBackNewer(home: string, rollbackAbs: string, entries: PlannedEntry[]): Promise<boolean> {
     const opened = new Map(entries.map(({ name, mode }) => [name, mode]));
-    const replaced = new Set([...this.databaseFiles(home), OLD_DATABASE, STAGING_REL, ...DONE_FILES]);
+    const replaced = new Set([...this.databaseFiles(home), STAGING_REL]);
     const displaced: string[] = [];
     let complete = true;
     const attempt = async (rel: string, step: () => Promise<void>): Promise<void> => {
@@ -975,7 +1052,7 @@ export class BackupService implements OnApplicationBootstrap, OnModuleInit {
       );
       for (const old of await fs.readdir(join(rollbackAbs, dir), { withFileTypes: true })) {
         const rel = join(dir, old.name);
-        if (replaced.has(rel)) continue;
+        if (replaced.has(rel) || rel.startsWith(UNDO_PREFIX)) continue;
         const restoredIsFolder = restored.get(old.name);
         if (restoredIsFolder === undefined) {
           await attempt(rel, () =>

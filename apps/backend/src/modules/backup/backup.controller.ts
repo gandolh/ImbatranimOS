@@ -102,11 +102,15 @@ export class BackupController {
     return this.backup.inspect(file.path);
   }
 
-  /** POST /api/backup/notice/claim → what the last start did about a restore, told to one desktop */
+  /**
+   * POST /api/backup/notice/claim → what the last start did about a restore, told to one desktop. With `more: true`
+   * something else waits, and the desktop asks again.
+   */
   @Post("notice/claim")
   @HttpCode(HttpStatus.OK)
-  claimNotice(): { notice: BackupNotice | null } {
-    return { notice: this.backup.claimNotice() };
+  claimNotice(): { notice: BackupNotice | null; more?: true } {
+    const notice = this.backup.claimNotice();
+    return { notice, ...(this.backup.hasNotice() ? { more: true } : {}) };
   }
 
   /**

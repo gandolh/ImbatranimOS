@@ -9502,3 +9502,18 @@ is rule 8 of [how-we-measure.md](wiki/how-we-measure.md): before and after take 
 three computers, and no speed is a constant.
 [Brief 373](briefs/todo/373-a-step-of-the-frame-clock-lasts-33-ms.md) is new. It mends the frame clock that brief 317 found, and
 comes right after 201, because it moves the numbers of the others. The order: 201, 373, 202, 203, 221, 223.
+
+## [2026-12-31] incident | The Wayland host kept a picture's worth of memory for every video stream it ended
+
+Found while taking brief 201's readings: the desktop's memory grew by about 100 MiB with every run of the clip, up to the cap of
+1 GiB, and then it swapped. `csrc/vp8.c` asked libvpx to wrap a picture without giving it one. Then libvpx allocates the
+picture itself, 1.5 bytes for each pixel, and nobody freed it: 1.3 MiB for each stream at 720p. Since 1.337.0 (video as VP8).
+
+A stream ends whenever the moving part of a window changes its size, and on the generated clip that is about eleven times a
+second. The host grew by about 600 MiB a minute of film. Now the encoder wraps our own pixels for each frame and allocates
+nothing: after four minutes and 2,602 streams the host stands at 25 MiB. Both on Ubuntu (glibc), so this is what an install
+without Docker had. In the image it was probably address space only, because musl maps each large block on its own and nothing
+wrote to these. That was read and imitated, not measured there.
+
+The encoded bytes are the same for 300 frames in five sizes. The test makes 400 streams and counts the process's memory: 132 MiB
+stayed before, under 60 is the limit. The Opus encoder and the image encoders free what they make. Ready for deploy (`server`).

@@ -9,7 +9,6 @@
 typedef struct {
   vpx_codec_ctx_t ctx;
   vpx_codec_enc_cfg_t cfg;
-  vpx_image_t img;
   int width, height;
 } imbatranim_vp8;
 
@@ -49,7 +48,6 @@ imbatranim_vp8 *imbatranim_vp8_new(int width, int height, int kbps) {
   vpx_codec_control(&e->ctx, VP8E_SET_STATIC_THRESHOLD, 1);
   vpx_codec_control(&e->ctx, VP8E_SET_TOKEN_PARTITIONS, 0);
   vpx_codec_control(&e->ctx, VP8E_SET_MAX_INTRA_BITRATE_PCT, 300);
-  vpx_img_wrap(&e->img, VPX_IMG_FMT_I420, width, height, 1, NULL);
   e->width = width;
   e->height = height;
   return e;
@@ -62,14 +60,10 @@ int imbatranim_vp8_set_bitrate(imbatranim_vp8 *e, int kbps) {
 
 int imbatranim_vp8_encode(imbatranim_vp8 *e, uint8_t *i420, int64_t pts_ms, unsigned long duration_ms, int keyframe,
                           imbatranim_vp8_sink sink, void *user) {
-  size_t luma = (size_t)e->width * e->height;
-  e->img.planes[VPX_PLANE_Y] = i420;
-  e->img.planes[VPX_PLANE_U] = i420 + luma;
-  e->img.planes[VPX_PLANE_V] = i420 + luma + luma / 4;
-  e->img.stride[VPX_PLANE_Y] = e->width;
-  e->img.stride[VPX_PLANE_U] = e->width / 2;
-  e->img.stride[VPX_PLANE_V] = e->width / 2;
-  if (vpx_codec_encode(&e->ctx, &e->img, pts_ms, duration_ms, keyframe ? VPX_EFLAG_FORCE_KF : 0, VPX_DL_REALTIME))
+  // Around our own pixels: given none, libvpx allocates a picture that somebody has to free.
+  vpx_image_t img;
+  if (!vpx_img_wrap(&img, VPX_IMG_FMT_I420, e->width, e->height, 1, i420)) return -1;
+  if (vpx_codec_encode(&e->ctx, &img, pts_ms, duration_ms, keyframe ? VPX_EFLAG_FORCE_KF : 0, VPX_DL_REALTIME))
     return -1;
   vpx_codec_iter_t iter = NULL;
   const vpx_codec_cx_pkt_t *pkt;

@@ -260,6 +260,26 @@ mod tests {
         assert!(is_keyframe(&again.encode(&gradient(64, 48, 9), 64, 1.0).unwrap()));
     }
 
+    /// A film whose moving part changes its size starts streams all the time, so what one keeps after its end adds up.
+    #[test]
+    fn a_stream_that_ends_gives_its_memory_back() {
+        let own_mib = || {
+            let status = std::fs::read_to_string("/proc/self/status").unwrap();
+            let line = status.lines().find(|l| l.starts_with("VmData:")).unwrap();
+            line.split_whitespace().nth(1).unwrap().parse::<usize>().unwrap() / 1024
+        };
+        let r = Rect { x: 0, y: 0, w: 640, h: 360 };
+        let px = gradient(640, 360, 0);
+        let one = || Vp8Stream::new(r, 1.0).unwrap().encode(&px, 640, 1.0).unwrap();
+        one();
+        let before = own_mib();
+        for _ in 0..400 {
+            one();
+        }
+        let grown = own_mib().saturating_sub(before);
+        assert!(grown < 60, "400 streams left {grown} MiB");
+    }
+
     #[test]
     fn odd_or_empty_rectangles_get_no_stream() {
         assert!(Vp8Stream::new(Rect { x: 0, y: 0, w: 63, h: 48 }, 1.0).is_none());
